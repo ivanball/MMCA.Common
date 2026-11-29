@@ -189,6 +189,9 @@ public static class DependencyInjection
             // TryAdd prevents duplicate registration when called from multiple hosts
             services.TryAddScoped<IAuthUIService, AuthUIService>();
 
+            // Sign out and land on a chosen page in one navigation, without RedirectToLogin racing it.
+            services.TryAddScoped<SignOutNavigator>();
+
             // The /confirm-email page's client (ADR-116). A separate interface rather than new
             // IAuthUIService members, so a consumer's own IAuthUIService implementation keeps compiling.
             services.TryAddScoped<IEmailConfirmationUIService, EmailConfirmationUIService>();
