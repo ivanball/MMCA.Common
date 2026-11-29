@@ -1,6 +1,7 @@
-﻿using System.Net;
+using System.Net;
 using AwesomeAssertions;
 using Bunit;
+using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
@@ -213,6 +214,8 @@ public sealed class BiometricGateTests : BunitTestBase
         _tokenStorage.AccessToken.Should().BeNull("declining offers sign-out, which clears the session");
         _tokenStorage.RefreshToken.Should().BeNull();
         Services.GetRequiredService<NavigationManager>().Uri.Should().EndWith("/login");
+        Services.GetRequiredService<BunitNavigationManager>().History.Should().ContainSingle()
+            .Which.Options.ForceLoad.Should().BeTrue("the one navigation is a full load, which drops the signed-out session from memory");
     }
 
     // ── Sign-out goes through the app's own logout path (A-22) ──
@@ -254,6 +257,8 @@ public sealed class BiometricGateTests : BunitTestBase
             Times.Once,
             "the previous session's offline snapshots must not survive the sign-out");
         Services.GetRequiredService<NavigationManager>().Uri.Should().EndWith("/login");
+        Services.GetRequiredService<BunitNavigationManager>().History.Should().ContainSingle()
+            .Which.Options.ForceLoad.Should().BeTrue("the one navigation is a full load, which drops the signed-out session from memory");
     }
 
     // ── Focus and the inert background (Store manual test Run 4, O13) ──

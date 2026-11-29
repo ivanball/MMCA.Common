@@ -260,15 +260,18 @@ public partial class BiometricGate
     /// <summary>
     /// The app's own logout, never a bare token clear: clearing the tokens alone left Blazor's auth
     /// state signed in and the previous session's read cache and offline snapshots on the device.
+    /// It runs through <see cref="Services.Navigation.SignOutNavigator"/>, so the page behind the
+    /// overlay, when it is <c>[Authorize]</c>, cannot send the next person to sign in back to the
+    /// previous owner's page through <c>RedirectToLogin</c>'s <c>returnUrl</c>; the one navigation
+    /// is a full load, which discards everything the signed-out session held in memory.
     /// </summary>
     private async Task SignOutAsync()
     {
-        await AuthService.LogoutAsync();
+        await SignOutNavigator.SignOutAsync("/login");
         _locked = false;
         _focusUnlockPending = false;
         _inertPending = false;
         await ReleaseBackgroundAsync();
-        Navigation.NavigateTo("/login");
     }
 
     /// <summary>Lifts the inert background, when a lock applied one.</summary>

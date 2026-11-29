@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MMCA.Common.Testing.UI;
 using MMCA.Common.UI.Services.Capabilities.Auth;
 using MMCA.Common.UI.Services.Capabilities.DeviceStatus;
@@ -44,6 +45,12 @@ public abstract class BunitTestBase : BunitComponentTestBase
         // The not-found page's 403 re-execution question: the shared always-false default AddUIShared
         // registers. A test of the Access Denied branch registers its own detector (last wins).
         Services.AddSingleton<IForbiddenReExecutionDetector, NoForbiddenReExecutionDetector>();
+
+        // The layout chrome, the terms and app-lock gates and the two-factor page sign out through
+        // SignOutNavigator, which AddUIShared registers over the host's IAuthUIService. It resolves
+        // the test's own IAuthUIService double when a component asks for it, so registration order
+        // does not matter.
+        Services.TryAddScoped<SignOutNavigator>();
 
         // The toast and confirm-dialog facades come from the shared harness (AddCommonUiFacades,
         // called by BunitComponentTestBase over the MudBlazor services it registers), so a component

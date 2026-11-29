@@ -7,7 +7,6 @@ using MMCA.Common.Shared.Auth.Responses;
 using MMCA.Common.UI.Common;
 using MMCA.Common.UI.Common.Interfaces;
 using MMCA.Common.UI.Resources;
-using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.TwoFactor;
 using MMCA.Common.UI.Services.Navigation;
 using MudBlazor;
@@ -88,9 +87,7 @@ public partial class TwoFactorAccount : IDisposable
 
     [Inject] private ITwoFactorUIService TwoFactorService { get; set; } = default!;
 
-    [Inject] private IAuthUIService AuthService { get; set; } = default!;
-
-    [Inject] private NavigationManager Navigation { get; set; } = default!;
+    [Inject] private SignOutNavigator SignOutNavigator { get; set; } = default!;
 
     [Inject] private IAppDialogService Dialogs { get; set; } = default!;
 
@@ -304,12 +301,14 @@ public partial class TwoFactorAccount : IDisposable
 
     private Task SignInAgainAsync() => SignOutAndSignInAgainAsync(LoginRefusals.TwoFactorRequiredReason);
 
-    /// <summary>Ends this session and opens the sign-in page with a notice and the return address.</summary>
+    /// <summary>
+    /// Ends this session and opens the sign-in page with a notice and the return address, through
+    /// <see cref="SignOutNavigator"/>: this page is <c>[Authorize]</c>, so a plain sign-out re-rendered it
+    /// into <c>RedirectToLogin</c>, whose own <c>/login?returnUrl=...</c> navigation dropped the notice.
+    /// </summary>
     /// <param name="reason">The notice the sign-in page shows.</param>
-    private async Task SignOutAndSignInAgainAsync(string reason)
+    private Task SignOutAndSignInAgainAsync(string reason)
     {
-        await AuthService.LogoutAsync();
-
         var target = $"{LoginRoute}?reason={Uri.EscapeDataString(reason)}";
         var returnUrl = ReturnUrlProtector.Sanitize(ReturnUrl, "/");
         if (!string.Equals(returnUrl, "/", StringComparison.Ordinal))
@@ -317,7 +316,7 @@ public partial class TwoFactorAccount : IDisposable
             target += $"&returnUrl={Uri.EscapeDataString(returnUrl)}";
         }
 
-        Navigation.NavigateTo(target, forceLoad: true);
+        return SignOutNavigator.SignOutAsync(target);
     }
 
     /// <summary>Clears the previous refusal and claims the busy flag; false when an action is already running.</summary>

@@ -65,11 +65,9 @@ public partial class NavMenu
             .OrderBy(unit => unit.Order)
         ];
 
-    private async Task HandleLogoutAsync()
-    {
-        await AuthService.LogoutAsync();
-        Navigation.NavigateTo("/login", forceLoad: true);
-    }
+    // One navigation, to the login page: a plain sign-out on a protected page was raced by
+    // RedirectToLogin's own navigation (see SignOutNavigator).
+    private Task HandleLogoutAsync() => SignOutNavigator.SignOutAsync("/login");
 
     protected override async Task OnInitializedAsync()
     {
