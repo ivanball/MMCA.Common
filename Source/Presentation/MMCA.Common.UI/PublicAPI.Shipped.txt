@@ -1690,6 +1690,9 @@ MMCA.Common.UI.Services.Navigation.NavigationPublicLinkBuilder
 MMCA.Common.UI.Services.Navigation.NavigationPublicLinkBuilder.BuildAbsolute(string! relativePath) -> System.Uri!
 MMCA.Common.UI.Services.Navigation.NavigationPublicLinkBuilder.NavigationPublicLinkBuilder(Microsoft.AspNetCore.Components.NavigationManager! navigationManager) -> void
 MMCA.Common.UI.Services.Navigation.ReturnUrlProtector
+MMCA.Common.UI.Services.Navigation.SignOutNavigator
+MMCA.Common.UI.Services.Navigation.SignOutNavigator.SignOutAsync(string! destination) -> System.Threading.Tasks.Task!
+MMCA.Common.UI.Services.Navigation.SignOutNavigator.SignOutNavigator(MMCA.Common.UI.Services.Auth.IAuthUIService! authService, Microsoft.AspNetCore.Components.NavigationManager! navigation) -> void
 MMCA.Common.UI.Services.Notifications.INotificationInboxUIService
 MMCA.Common.UI.Services.Notifications.INotificationInboxUIService.GetInboxAsync(int pageNumber = 1, int pageSize = 20, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Abstractions.PagedCollectionResult<MMCA.Common.Shared.Notifications.UserNotifications.UserNotificationDTO!>!>!>!
 MMCA.Common.UI.Services.Notifications.INotificationInboxUIService.GetUnreadCountAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<int>!>!

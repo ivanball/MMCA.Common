@@ -1,4 +1,1 @@
 ﻿#nullable enable
-MMCA.Common.UI.Services.Navigation.SignOutNavigator
-MMCA.Common.UI.Services.Navigation.SignOutNavigator.SignOutAsync(string! destination) -> System.Threading.Tasks.Task!
-MMCA.Common.UI.Services.Navigation.SignOutNavigator.SignOutNavigator(MMCA.Common.UI.Services.Auth.IAuthUIService! authService, Microsoft.AspNetCore.Components.NavigationManager! navigation) -> void
