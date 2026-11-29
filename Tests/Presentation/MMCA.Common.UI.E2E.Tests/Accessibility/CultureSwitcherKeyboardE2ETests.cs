@@ -62,6 +62,34 @@ public sealed class CultureSwitcherKeyboardE2ETests : GalleryAxeTestBase
         await Expect(Page.Locator(".mud-popover-open .mud-menu-item").First).ToBeVisibleAsync();
     }
 
+    // Store run 6 D3 (WCAG 2.4.3): Escape closed the Language menu and dropped focus onto <body>, at
+    // desktop and phone width, so the next Tab restarted at "Skip to main content". Focus must come
+    // back to the control that opened the menu, as it does for the nav menu's toggle.
+    [Theory]
+    [InlineData(1280, 800, ".appbar-icon-actions")]
+    [InlineData(390, 844, ".toprow-actions")]
+    public async Task EscapeClosesTheMenu_AndReturnsFocusToTheLanguageControl(int width, int height, string container)
+    {
+        await Page.SetViewportSizeAsync(width, height);
+        await Page.GotoAsync("/");
+        await Page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+
+        var selector = $"{container} .culture-switcher > div.mud-menu-activator";
+        var activator = Page.Locator(selector).First;
+        await Expect(activator).ToBeAttachedAsync();
+        await activator.EvaluateAsync("e => e.focus()");
+
+        await Page.Keyboard.PressAsync("Enter");
+        var openItems = Page.Locator(".mud-popover-open .mud-menu-item");
+        await Expect(openItems.First).ToBeVisibleAsync();
+
+        await Page.Keyboard.PressAsync("Escape");
+        await Expect(openItems).ToHaveCountAsync(0);
+
+        // The return is dispatched after the close, so poll for it rather than reading focus once.
+        await Expect(activator).ToBeFocusedAsync();
+    }
+
     private Task<bool> IsFocusedAsync(string selector) =>
         Page.EvaluateAsync<bool>("s => !!document.activeElement && document.activeElement.matches(s)", selector);
 }

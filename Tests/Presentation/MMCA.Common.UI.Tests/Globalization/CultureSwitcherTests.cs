@@ -18,6 +18,8 @@ namespace MMCA.Common.UI.Tests.Globalization;
 /// </summary>
 public sealed class CultureSwitcherTests : BunitTestBase
 {
+    private const string CultureModulePath = "./_content/MMCA.Common.UI/culture.js";
+
     private readonly RecordingCultureApplier _applier = new();
 
     public CultureSwitcherTests() => Services.AddScoped<ICultureApplier>(_ => _applier);
@@ -153,6 +155,56 @@ public sealed class CultureSwitcherTests : BunitTestBase
         cut.Find("div[role=button][aria-haspopup=menu]").KeyDown(new KeyboardEventArgs { Key = key });
 
         providers.Popover.FindAll("div.mud-menu-item").Should().NotBeEmpty();
+    }
+
+    // Store run 6 D3: closing the Language menu dropped focus onto <body>, so the next Tab restarted
+    // at "Skip to main content". Closing must hand culture.js this switcher's own menu id so it can
+    // put focus back on the activator (the browser half is CultureSwitcherKeyboardE2ETests).
+    [Fact]
+    public void ClosingTheMenu_AsksCultureJsToReturnFocusToThisSwitchersActivator()
+    {
+        var module = JSInterop.SetupModule(CultureModulePath);
+        module.SetupVoid("returnFocusToMenuActivator", _ => true);
+        var providers = RenderMudProviders();
+        var cut = RenderUnderTest<CultureSwitcher>(_ => { });
+        var menuId = cut.Find(".mud-menu.culture-switcher").Id;
+        menuId.Should().NotBeNullOrEmpty("culture.js finds the activator through the menu root's id");
+
+        var activator = cut.Find("div[role=button][aria-haspopup=menu]");
+        activator.Click();
+        providers.Popover.FindAll("div.mud-menu-item").Should().NotBeEmpty();
+        module.Invocations["returnFocusToMenuActivator"].Should().BeEmpty("opening the menu moves no focus");
+
+        cut.Find("div[role=button][aria-haspopup=menu]").Click();
+
+        cut.WaitForAssertion(() => module.Invocations["returnFocusToMenuActivator"].Should().ContainSingle()
+            .Which.Arguments.Should().Equal(menuId));
+    }
+
+    [Fact]
+    public async Task ChoosingACulture_AlsoReturnsFocusToTheActivator()
+    {
+        // On a MAUI head the switch happens in place, so the page survives the choice and focus must
+        // not be left on the removed menu item.
+        var module = JSInterop.SetupModule(CultureModulePath);
+        module.SetupVoid("returnFocusToMenuActivator", _ => true);
+
+        await SpanishItem().ClickAsync();
+
+        _applier.Culture.Should().Be("es");
+        module.Invocations["returnFocusToMenuActivator"].Should().ContainSingle();
+    }
+
+    [Fact]
+    public void TwoSwitchersOnOnePage_HaveDistinctMenuIds()
+    {
+        // The app bar and the phone top row each render one; a shared id would send focus to the wrong one.
+        RenderMudProviders();
+
+        var first = RenderUnderTest<CultureSwitcher>(_ => { }).Find(".mud-menu.culture-switcher").Id;
+        var second = RenderUnderTest<CultureSwitcher>(_ => { }).Find(".mud-menu.culture-switcher").Id;
+
+        first.Should().NotBe(second);
     }
 
     private sealed class RecordingCultureApplier : ICultureApplier

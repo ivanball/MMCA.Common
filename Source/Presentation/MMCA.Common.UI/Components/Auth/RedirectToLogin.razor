@@ -1,9 +1,19 @@
 @using MMCA.Common.UI.Services.Navigation
+@using Microsoft.Extensions.DependencyInjection
 @inject NavigationManager Navigation
+@inject IServiceProvider Services
 
 @code {
     protected override void OnInitialized()
     {
+        // A sign-out with a chosen destination is under way (SignOutNavigator): the auth flip is what
+        // rendered this, and the navigator issues the one navigation itself. Resolved optionally so a
+        // host or test that never registers it keeps the plain redirect.
+        if (Services.GetService<SignOutNavigator>() is { IsSigningOut: true })
+        {
+            return;
+        }
+
         var current = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
         Navigation.NavigateTo(LoginPathFor(current), forceLoad: true);
     }

@@ -59,6 +59,19 @@ public sealed class MudToastServiceTests
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
+    // Store run 6 D2: a second identical action toast must not be dropped as a duplicate, or its
+    // action (an Undo for a different line) is lost. MudToastServiceDuplicateActionTests renders it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ShowAction_OptsOutOfDuplicatePrevention(bool requireInteraction)
+    {
+        var options = CaptureOptions(toast =>
+            toast.ShowAction("Item removed", "Undo", () => Task.CompletedTask, requireInteraction: requireInteraction));
+
+        options.DuplicatesBehavior.Should().Be(SnackbarDuplicatesBehavior.Allow);
+    }
+
     [Fact]
     public void ShowAction_WithoutRequireInteraction_LeavesTheHostTimerDefaultsAlone()
     {

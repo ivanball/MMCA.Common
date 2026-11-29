@@ -22,6 +22,33 @@ export function getCulture() {
     return null;
 }
 
+// The browser's preferred languages, most preferred first: the same list the browser turns into the
+// Accept-Language header the server's request localization falls back to when there is no cookie, so
+// the WebAssembly bootstrap can resolve the culture the server prerendered (ADR-027). Matching against
+// the supported cultures happens in MmcaCultureBootstrap, not here.
+export function getBrowserLanguages() {
+    if (navigator.languages && navigator.languages.length > 0) {
+        return Array.from(navigator.languages);
+    }
+    return navigator.language ? [navigator.language] : [];
+}
+
+// Returns focus to the culture switcher's activator once its menu has closed (WCAG 2.4.3): MudMenu
+// removes the open list without moving focus, so Escape, or choosing a language, otherwise drops focus
+// onto <body>. Only when focus was left with the menu (inside its popover, or already dropped onto
+// <body>): a click that closed the menu by focusing another control keeps that control.
+export function returnFocusToMenuActivator(menuId) {
+    const menu = document.getElementById(menuId);
+    const activator = menu ? menu.querySelector('.mud-menu-activator') : null;
+    if (!activator) {
+        return;
+    }
+    const active = document.activeElement;
+    if (!active || active === document.body || active.closest('.mud-popover')) {
+        activator.focus();
+    }
+}
+
 // Sets <html lang> to the active UI language (ADR-027 Decision 10). A Blazor Web head emits the right
 // value server-side from CurrentCulture, so this is a no-op there. A MAUI Blazor Hybrid head serves a
 // STATIC index.html that cannot be templated, so without this the document keeps declaring whatever

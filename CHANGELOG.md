@@ -4,6 +4,20 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [1.321.0] - 2026-11-28
+
+### Fixed
+
+- **A repeated action toast is no longer dropped** (MMCA.Common.UI, `IToastService.ShowAction`): MudBlazor keys a snackbar on its text and, under the default `PreventDuplicates`, discarded a second identical toast while the first was on screen, so removing two cart lines in a row lost the second Undo. Action toasts now opt out of duplicate prevention, so each is shown with its own action; plain toasts keep the host's de-duplication.
+- **Closing the Language menu returns focus to the Language control** (MMCA.Common.UI, `CultureSwitcher`): Escape, or choosing a language, left focus on `<body>`, so the next Tab restarted at the skip link (WCAG 2.4.3). Focus goes back to the switcher's own activator unless the close moved it to another control.
+- **The WebAssembly render follows the browser language when there is no culture cookie** (MMCA.Common.UI, `MmcaCultureBootstrap.SetBrowserCultureAsync`): with no cookie the server picks the culture from `Accept-Language`, but the bootstrap fell back to en-US, so a Spanish browser saw a Spanish prerender and an English interactive page. The bootstrap now tries the cookie, then `navigator.languages` (exact or parent culture, at most three, as request localization matches), then `SupportedCultures.Default`. The cookie still wins, so a chosen or stored preference is unchanged.
+- **The culture cookie is Secure on HTTPS Development requests** (MMCA.Common.API, `MapCultureEndpoint`): it was Secure outside Development only; it now follows the session cookie rule (always outside Development, and in Development whenever the request is HTTPS).
+- **A list page's first visit loads the grid once** (MMCA.Common.UI, `DataGridListPageBase`): on a fresh session the first-render `sessionStorage` hydrate took the page's own first-load save, written while the hydrate was outstanding, for recovered state, so the grid reloaded with the state it had just used and a page that toasts on a failed lookup during its load (Store OrderList, ShoppingCartList, InventoryItemList) toasted twice. The 1.320.0 layout gate, which sends the hydrate one viewport round trip later, made that order much more likely. Only state the hydrate actually recovered reloads the grid now.
+
+### Added
+
+- **`SignOutNavigator.SignOutAsync(destination)`** (MMCA.Common.UI, registered scoped by `AddUIShared`): signs this device out and force-loads `destination` (a safe local path, otherwise `/`) with exactly one navigation. `LogoutAsync` followed by a forced `NavigateTo` from a protected page is raced by `RedirectToLogin`, whose own navigation to `/login?returnUrl=...` reaches the browser first; while this sign-out is in flight `RedirectToLogin` stands down.
+
 ## [1.320.0] - 2026-11-27
 
 ### Fixed

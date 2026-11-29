@@ -85,12 +85,46 @@ public sealed class CultureEndpointTests
         CultureCookie(response).Should().Contain("c%3Des%7Cuic%3Des");
     }
 
+    // Store run 6 O13: on https://localhost (a Development host) the cookie went out without Secure,
+    // because Secure followed the environment alone. It now follows the SessionCookieJar rule: always
+    // outside Development, and in Development whenever the request itself is HTTPS.
+    [Fact]
+    public async Task MapCultureEndpoint_InDevelopmentOverHttps_WritesASecureCookie()
+    {
+        await using var app = await StartAsync(static app => app.MapCultureEndpoint(), Environments.Development);
+        using var client = app.GetTestClient();
+        client.BaseAddress = new Uri("https://localhost/");
+
+        using var response = await client.GetAsync(
+            new Uri("/culture/set?culture=es", UriKind.Relative),
+            TestContext.Current.CancellationToken);
+
+        var cookie = CultureCookie(response);
+        cookie.Should().ContainEquivalentOf("secure");
+        cookie.Should().ContainEquivalentOf("samesite=lax");
+    }
+
+    [Fact]
+    public async Task MapCultureEndpoint_InDevelopmentOverPlainHttp_LeavesSecureOff()
+    {
+        // A browser drops a Secure cookie set over plain HTTP, so an http-only dev host would never
+        // keep the user's language.
+        await using var app = await StartAsync(static app => app.MapCultureEndpoint(), Environments.Development);
+        using var client = app.GetTestClient();
+
+        using var response = await client.GetAsync(
+            new Uri("/culture/set?culture=es", UriKind.Relative),
+            TestContext.Current.CancellationToken);
+
+        CultureCookie(response).Should().NotContainEquivalentOf("secure");
+    }
+
     private static string CultureCookie(HttpResponseMessage response) =>
         response.Headers.GetValues("Set-Cookie").Single(v => v.StartsWith(CultureCookieName, StringComparison.Ordinal));
 
-    private static async Task<WebApplication> StartAsync(Action<WebApplication> map)
+    private static async Task<WebApplication> StartAsync(Action<WebApplication> map, string environment = "Production")
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
         builder.WebHost.UseTestServer();
         var app = builder.Build();
         map(app);

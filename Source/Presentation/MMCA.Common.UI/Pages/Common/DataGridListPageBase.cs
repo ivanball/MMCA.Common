@@ -179,6 +179,10 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
     private bool _navigatingAway;
     private bool _locationHandlerRegistered;
     private bool _deferSessionPersist;
+
+    // The entry this page last wrote to ListPageStateService, so the first-render hydrate can tell
+    // state recovered from sessionStorage apart from the page's own first-load save.
+    private ListPageState? _lastOwnSavedState;
     private readonly string _scrollTrackerId = Guid.NewGuid().ToString();
 
     /// <inheritdoc />
@@ -638,9 +642,14 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
     {
         // Cross-circuit fallback: when neither URL nor in-memory state was available
         // during OnInitialized (new circuit after forceLoad or session teardown),
-        // check if sessionStorage hydration recovered any list-page state.
+        // check if sessionStorage hydration recovered any list-page state. The in-memory entry may
+        // instead be this page's own save: a first load that completed while the hydrate was
+        // outstanding saved it, and an empty sessionStorage leaves it in place. That is the state the
+        // first load already used, so restoring it reloaded the grid for nothing, and a page that
+        // toasts on a failure during its load toasted twice.
         var hydrated = ListPageStateService.GetState(routePath);
-        var needsSessionRestore = _deferSessionPersist && hydrated is not null && HasListPageState(hydrated);
+        var recovered = hydrated is not null && !ReferenceEquals(hydrated, _lastOwnSavedState);
+        var needsSessionRestore = _deferSessionPersist && recovered && HasListPageState(hydrated!);
 
         if (needsSessionRestore)
         {
@@ -1838,6 +1847,7 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
             ScrollPosition = existing?.ScrollPosition ?? 0,
         };
         ListPageStateService.SaveState(routePath, state);
+        _lastOwnSavedState = state;
 
         // Mirror to URL (replace current entry: filter changes must not pollute the back stack)
         // and to sessionStorage so the state survives circuit teardown / forceLoad navigations.
@@ -1917,6 +1927,7 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
         var existing = ListPageStateService.GetState(routePath) ?? new ListPageState();
         var updated = existing with { DenseGrid = DenseGrid };
         ListPageStateService.SaveState(routePath, updated);
+        _lastOwnSavedState = updated;
 
         _suppressNextLocationChanged = true;
         QueryStateService.ReplaceState(routePath, updated);
