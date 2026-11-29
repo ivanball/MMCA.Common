@@ -102,6 +102,14 @@ internal sealed class MudToastService : IToastService
             // action is described entirely by the delegate the caller passed.
             options.OnClick = _ => onAction();
 
+            // Every action toast is its own offer, so it is never folded into an open one with the
+            // same text. MudBlazor keys a snackbar on its message and, under the default
+            // PreventDuplicates, drops a second "Item removed." while the first is still up, and
+            // with it the second Undo. Plain toasts keep the host's de-duplication: two identical
+            // "Saved" notices say nothing the first one did not, but two Undo offers undo two
+            // different things.
+            options.DuplicatesBehavior = SnackbarDuplicatesBehavior.Allow;
+
             if (requireInteraction)
             {
                 // Stated outright rather than left to MudBlazor's null default (which already
