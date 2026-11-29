@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.UI.Services.Auth;
 
 namespace MMCA.Common.UI.Services.Navigation;
@@ -43,14 +44,37 @@ public sealed class SignOutNavigator(IAuthUIService authService, NavigationManag
     /// path (see <see cref="ReturnUrlProtector"/>) lands on <c>"/"</c> instead.
     /// </param>
     /// <returns>A task that completes once the navigation has been issued.</returns>
-    public async Task SignOutAsync(string destination)
+    public Task SignOutAsync(string destination) =>
+        SignOutAsync(
+            async () =>
+            {
+                await authService.LogoutAsync();
+                return Result.Success();
+            },
+            destination);
+
+    /// <summary>
+    /// Runs a sign-out that can be refused (the account-wide revoke behind "Sign out everywhere")
+    /// with the same claim on the next navigation, held for the whole round trip. On success it
+    /// force-loads <paramref name="destination"/>, the only navigation the sign-out produces. On a
+    /// failure, or an exception, the sign-out did not happen and the session stays: the claim is
+    /// released, nothing navigates, and the caller reports the failure as before.
+    /// </summary>
+    /// <param name="signOut">The sign-out to run, answering whether it ended the session.</param>
+    /// <param name="destination">
+    /// The base-relative page to land on. Anything that is not a safe local path (see
+    /// <see cref="ReturnUrlProtector"/>) lands on <c>"/"</c> instead.
+    /// </param>
+    /// <returns>The sign-out's own result, once the navigation (if any) has been issued.</returns>
+    internal async Task<Result> SignOutAsync(Func<Task<Result>> signOut, string destination)
     {
         var target = ReturnUrlProtector.Sanitize(destination, "/");
 
         IsSigningOut = true;
+        Result result;
         try
         {
-            await authService.LogoutAsync();
+            result = await signOut();
         }
         catch
         {
@@ -58,6 +82,13 @@ public sealed class SignOutNavigator(IAuthUIService authService, NavigationManag
             throw;
         }
 
+        if (result.IsFailure)
+        {
+            IsSigningOut = false;
+            return result;
+        }
+
         navigation.NavigateTo(target, forceLoad: true);
+        return result;
     }
 }

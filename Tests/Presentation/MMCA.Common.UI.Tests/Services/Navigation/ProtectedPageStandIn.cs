@@ -20,12 +20,17 @@ internal sealed class ProtectedPageStandIn
     private readonly TaskCompletionSource _signOut = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly IRenderedComponent<CascadingAuthenticationState> _page;
     private readonly BunitNavigationManager _navigation;
+    private readonly Action _flipToAnonymous;
     private int _navigationsBefore;
 
-    private ProtectedPageStandIn(IRenderedComponent<CascadingAuthenticationState> page, BunitNavigationManager navigation)
+    private ProtectedPageStandIn(
+        IRenderedComponent<CascadingAuthenticationState> page,
+        BunitNavigationManager navigation,
+        Action flipToAnonymous)
     {
         _page = page;
         _navigation = navigation;
+        _flipToAnonymous = flipToAnonymous;
     }
 
     /// <summary>
@@ -43,6 +48,21 @@ internal sealed class ProtectedPageStandIn
         Mock<IAuthUIService> auth,
         Action flipToAnonymous)
     {
+        var standIn = Render(context, navigation, flipToAnonymous);
+        auth.Setup(a => a.LogoutAsync()).Returns(standIn.SignOutInFlightAsync);
+        return standIn;
+    }
+
+    /// <summary>
+    /// Renders the protected page under the current (signed-in) user; the test wires
+    /// <see cref="SignOutInFlightAsync"/> into whichever sign-out call the component makes.
+    /// </summary>
+    /// <param name="context">The test's bUnit context.</param>
+    /// <param name="navigation">The context's navigation manager.</param>
+    /// <param name="flipToAnonymous">Turns the test's auth state anonymous, as the real sign-out does.</param>
+    /// <returns>The stand-in, to drive with <see cref="CompleteSignOutAsync"/>.</returns>
+    public static ProtectedPageStandIn Render(BunitContext context, BunitNavigationManager navigation, Action flipToAnonymous)
+    {
         var page = context.Render<CascadingAuthenticationState>(state => state.AddChildContent<AuthorizeView>(view => view
             .Add(v => v.Authorized, _ => builder => builder.AddContent(0, "Protected page"))
             .Add(v => v.NotAuthorized, _ => builder =>
@@ -50,14 +70,19 @@ internal sealed class ProtectedPageStandIn
                 builder.OpenComponent<RedirectToLogin>(0);
                 builder.CloseComponent();
             })));
-        var standIn = new ProtectedPageStandIn(page, navigation);
-        auth.Setup(a => a.LogoutAsync()).Returns(() =>
-        {
-            standIn._navigationsBefore = navigation.History.Count;
-            flipToAnonymous();
-            return standIn._signOut.Task;
-        });
-        return standIn;
+        return new ProtectedPageStandIn(page, navigation, flipToAnonymous);
+    }
+
+    /// <summary>
+    /// The sign-out as the component sees it: records where the navigation history stood, turns the
+    /// user anonymous, and stays open until <see cref="CompleteSignOutAsync"/> lets it finish.
+    /// </summary>
+    /// <returns>A task that completes when the test releases the sign-out.</returns>
+    public Task SignOutInFlightAsync()
+    {
+        _navigationsBefore = _navigation.History.Count;
+        _flipToAnonymous();
+        return _signOut.Task;
     }
 
     /// <summary>
