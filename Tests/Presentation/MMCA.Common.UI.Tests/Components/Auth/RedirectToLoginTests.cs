@@ -2,6 +2,8 @@ using AwesomeAssertions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.UI.Components.Auth;
+using MMCA.Common.UI.Services.Auth;
+using Moq;
 
 namespace MMCA.Common.UI.Tests.Components.Auth;
 
@@ -11,6 +13,9 @@ namespace MMCA.Common.UI.Tests.Components.Auth;
 /// </summary>
 public sealed class RedirectToLoginTests : BunitTestBase
 {
+    // The redirect asks for the SignOutNavigator the base registers, which needs a sign-out to wrap.
+    public RedirectToLoginTests() => Services.AddSingleton(Mock.Of<IAuthUIService>());
+
     [Fact]
     public void WhenAtRoot_RedirectsToLoginWithoutReturnUrl()
     {

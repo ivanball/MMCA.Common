@@ -8,6 +8,7 @@ using MMCA.Common.UI.Resources;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.Devices;
 using MMCA.Common.UI.Services.Culture;
+using MMCA.Common.UI.Services.Navigation;
 using MudBlazor;
 
 namespace MMCA.Common.UI.Pages.Auth;
@@ -28,7 +29,7 @@ namespace MMCA.Common.UI.Pages.Auth;
 public partial class Sessions : IDisposable
 {
     [Inject] private IAuthUIService AuthService { get; set; } = default!;
-    [Inject] private NavigationManager Navigation { get; set; } = default!;
+    [Inject] private SignOutNavigator SignOutNavigator { get; set; } = default!;
     [Inject] private IToastService Toast { get; set; } = default!;
     [Inject] private IAppDialogService Dialogs { get; set; } = default!;
     [Inject] private IStringLocalizer<SharedResource> L { get; set; } = default!;
@@ -238,12 +239,12 @@ public partial class Sessions : IDisposable
 
         try
         {
-            var result = await AuthService.RevokeAllSessionsAsync(_cts.LifetimeToken());
-            if (result.IsSuccess)
-            {
-                Navigation.NavigateTo(LoginRoute, forceLoad: true);
-            }
-            else
+            // Through SignOutNavigator: this page is [Authorize], so the local sign-out re-rendered it
+            // into RedirectToLogin, whose own navigation (offering to come back here) went first. A
+            // refused revoke keeps the session, and the navigator then navigates nowhere.
+            var token = _cts.LifetimeToken();
+            var result = await SignOutNavigator.SignOutAsync(() => AuthService.RevokeAllSessionsAsync(token), LoginRoute);
+            if (result.IsFailure)
             {
                 result.NotifyOnFailure(Toast, L);
             }

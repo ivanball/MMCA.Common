@@ -1,6 +1,8 @@
 using AwesomeAssertions;
 using Bunit;
+using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Http;
@@ -11,6 +13,7 @@ using MMCA.Common.UI.Services.Api;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Capabilities.Interop;
 using MMCA.Common.UI.Services.Legal;
+using MMCA.Common.UI.Tests.Services.Navigation;
 using Moq;
 
 namespace MMCA.Common.UI.Tests.Components.Legal;
@@ -152,6 +155,27 @@ public sealed class TermsAcceptanceGateTests : BunitTestBase
         providers.Dialog.WaitForAssertion(() => _auth.Verify(a => a.LogoutAsync(), Times.Once));
         Services.GetRequiredService<NavigationManager>().Uri.Should().EndWith("/login");
         _legal.Verify(l => l.AcceptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task SigningOut_OverAProtectedPage_EndsInOneNavigationToLogin()
+    {
+        // The gate sits over whatever page is open; on an [Authorize] one the sign-out re-rendered the
+        // page into RedirectToLogin, whose own navigation went first.
+        var navigation = Services.GetRequiredService<BunitNavigationManager>();
+        navigation.NavigateTo("/orders/7");
+        StandingIs(Result.Success(LegalAcceptanceDTO.Evaluate("v2", acceptedVersion: null, acceptedOn: null)));
+        var providers = RenderSignedIn();
+        var page = ProtectedPageStandIn.Render(this, navigation, _auth, () => SetUser(Anonymous));
+        await providers.Dialog.WaitForAssertionAsync(() => providers.Dialog.FindAll("h2").Should().ContainSingle());
+
+        var click = providers.Dialog.FindButtonByText("Sign out").ClickAsync(new MouseEventArgs());
+
+        var navigations = await page.CompleteSignOutAsync("/login");
+        await click;
+        navigations.Should().ContainSingle("RedirectToLogin stands down while the sign-out owns the navigation");
+        navigations[0].Uri.Should().Be("/login");
+        navigations[0].Options.ForceLoad.Should().BeTrue();
     }
 
     // ── Navigation must not dismiss the gate (A-45) ──

@@ -3,12 +3,11 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using MMCA.Common.UI.Common.Interfaces
 @using MMCA.Common.UI.Pages.Common
-@using MMCA.Common.UI.Services.Auth
 @using Microsoft.Extensions.Options
 @using MMCA.Common.UI.Common.Settings
 @using MMCA.Common.UI.Components.Capabilities
 @inject NavigationManager Navigation
-@inject IAuthUIService AuthService
+@inject SignOutNavigator SignOutNavigator
 @inject IEnumerable<IUIModule> UIModules
 @inject IOptions<LayoutSettings> LayoutSettingsOptions
 @inject IOptions<LegalSettings> LegalSettingsOptions
@@ -214,9 +213,7 @@
     /// <inheritdoc />
     public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
 
-    private async Task HandleLogoutAsync()
-    {
-        await AuthService.LogoutAsync();
-        Navigation.NavigateTo("/login", forceLoad: true);
-    }
+    // One navigation, to the login page: a plain sign-out on a protected page was raced by
+    // RedirectToLogin's own navigation (see SignOutNavigator).
+    private Task HandleLogoutAsync() => SignOutNavigator.SignOutAsync("/login");
 }

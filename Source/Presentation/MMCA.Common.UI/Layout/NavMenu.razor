@@ -5,11 +5,9 @@
 @using MMCA.Common.UI.Common
 @using MMCA.Common.UI.Common.Interfaces
 @using MMCA.Common.UI.Common.Settings
-@using MMCA.Common.UI.Services.Auth
 @inject IEnumerable<IUIModule> UIModules
 @inject AuthenticationStateProvider AuthStateProvider
-@inject IAuthUIService AuthService
-@inject NavigationManager Navigation
+@inject SignOutNavigator SignOutNavigator
 @inject IOptions<LayoutSettings> LayoutSettingsOptions
 @inject IStringLocalizer<SharedResource> L
 @inject IStringLocalizerFactory LocalizerFactory

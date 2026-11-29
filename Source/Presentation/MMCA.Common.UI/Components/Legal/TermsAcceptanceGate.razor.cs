@@ -10,8 +10,8 @@ using MMCA.Common.Shared.Legal;
 using MMCA.Common.UI.Common;
 using MMCA.Common.UI.Common.Settings;
 using MMCA.Common.UI.Resources;
-using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Legal;
+using MMCA.Common.UI.Services.Navigation;
 using MudBlazor;
 
 namespace MMCA.Common.UI.Components.Legal;
@@ -61,10 +61,7 @@ public partial class TermsAcceptanceGate : IDisposable
     private ILegalAcceptanceUIService LegalAcceptance { get; set; } = default!;
 
     [Inject]
-    private IAuthUIService AuthService { get; set; } = default!;
-
-    [Inject]
-    private NavigationManager Navigation { get; set; } = default!;
+    private SignOutNavigator SignOutNavigator { get; set; } = default!;
 
     [Inject]
     private IOptions<LegalSettings> LegalOptions { get; set; } = default!;
@@ -229,11 +226,12 @@ public partial class TermsAcceptanceGate : IDisposable
         }
     }
 
-    private async Task SignOutAsync()
+    // One navigation, to the login page: the gate sits over whatever page the user is on, and a plain
+    // sign-out on a protected one was raced by RedirectToLogin's own navigation (see SignOutNavigator).
+    private Task SignOutAsync()
     {
         _busy = true;
-        await AuthService.LogoutAsync();
-        Navigation.NavigateTo("/login", forceLoad: true);
+        return SignOutNavigator.SignOutAsync("/login");
     }
 
     private void Hide()

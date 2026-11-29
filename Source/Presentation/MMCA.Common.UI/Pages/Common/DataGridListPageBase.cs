@@ -179,10 +179,6 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
     private bool _navigatingAway;
     private bool _locationHandlerRegistered;
     private bool _deferSessionPersist;
-
-    // The entry this page last wrote to ListPageStateService, so the first-render hydrate can tell
-    // state recovered from sessionStorage apart from the page's own first-load save.
-    private ListPageState? _lastOwnSavedState;
     private readonly string _scrollTrackerId = Guid.NewGuid().ToString();
 
     /// <inheritdoc />
@@ -589,7 +585,7 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
         // (the SSR-time OnInitialized only saw the in-memory dictionary, which is
         // empty after a circuit teardown or forceLoad navigation).
         var routePath = GetRoutePath();
-        await ListPageStateService.HydrateFromSessionAsync(routePath);
+        var recovered = await ListPageStateService.RecoverFromSessionAsync(routePath);
 
         // M236: every await here is an interop round trip the user can navigate away during.
         // DisposeAsync has then already run with nothing to clean up, so each continuation
@@ -600,7 +596,7 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
             return;
         }
 
-        var needsSessionRestore = await ApplyHydratedStateAsync(routePath);
+        var needsSessionRestore = await ApplyHydratedStateAsync(routePath, recovered);
         _deferSessionPersist = false;
 
         if (!await StartScrollTrackingAsync())
@@ -637,23 +633,26 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
     /// Applies the list state <c>sessionStorage</c> hydration recovered, and the scroll position it holds.
     /// </summary>
     /// <param name="routePath">This page's route.</param>
+    /// <param name="recovered">The state the hydrate read from <c>sessionStorage</c>, or <see langword="null"/>.</param>
     /// <returns><see langword="true"/> when the hydrated state replaced the state the first load used.</returns>
-    private async Task<bool> ApplyHydratedStateAsync(string routePath)
+    private async Task<bool> ApplyHydratedStateAsync(string routePath, ListPageState? recovered)
     {
         // Cross-circuit fallback: when neither URL nor in-memory state was available
         // during OnInitialized (new circuit after forceLoad or session teardown),
-        // check if sessionStorage hydration recovered any list-page state. The in-memory entry may
-        // instead be this page's own save: a first load that completed while the hydrate was
-        // outstanding saved it, and an empty sessionStorage leaves it in place. That is the state the
-        // first load already used, so restoring it reloaded the grid for nothing, and a page that
-        // toasts on a failure during its load toasted twice.
-        var hydrated = ListPageStateService.GetState(routePath);
-        var recovered = hydrated is not null && !ReferenceEquals(hydrated, _lastOwnSavedState);
-        var needsSessionRestore = _deferSessionPersist && recovered && HasListPageState(hydrated!);
+        // restore the list-page state sessionStorage hydration recovered. Only the hydrate's own
+        // answer counts, never the in-memory entry: a first load that completed while the hydrate was
+        // outstanding saved its own state there (restoring that reloaded the grid for nothing, and a
+        // page that toasts on a failure during its load toasted twice), and one that completed after
+        // the hydrate wrote but before this continuation ran saved over the recovered entry, which
+        // dropped the user's restored page and filters.
+        var needsSessionRestore = _deferSessionPersist && recovered is not null && HasListPageState(recovered);
 
         if (needsSessionRestore)
         {
-            ApplyRestoredState(hydrated!);
+            // Put the recovered entry back in case the first load's save replaced it, so the
+            // sessionStorage persist below cannot write the unrestored state over it.
+            ListPageStateService.SaveState(routePath, recovered!);
+            ApplyRestoredState(recovered!);
 
             // A phone card list that rendered on the first notification fetched with the
             // filters from before this restore: start it over on the restored ones (the grid reloads
@@ -664,9 +663,9 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
             }
         }
 
-        if (_pendingScrollRestore is null && hydrated is { ScrollPosition: > 0 })
+        if (_pendingScrollRestore is null && (recovered ?? ListPageStateService.GetState(routePath)) is { ScrollPosition: > 0 } scrolled)
         {
-            _pendingScrollRestore = hydrated.ScrollPosition;
+            _pendingScrollRestore = scrolled.ScrollPosition;
         }
 
         return needsSessionRestore;
@@ -1847,7 +1846,6 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
             ScrollPosition = existing?.ScrollPosition ?? 0,
         };
         ListPageStateService.SaveState(routePath, state);
-        _lastOwnSavedState = state;
 
         // Mirror to URL (replace current entry: filter changes must not pollute the back stack)
         // and to sessionStorage so the state survives circuit teardown / forceLoad navigations.
@@ -1927,7 +1925,6 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
         var existing = ListPageStateService.GetState(routePath) ?? new ListPageState();
         var updated = existing with { DenseGrid = DenseGrid };
         ListPageStateService.SaveState(routePath, updated);
-        _lastOwnSavedState = updated;
 
         _suppressNextLocationChanged = true;
         QueryStateService.ReplaceState(routePath, updated);

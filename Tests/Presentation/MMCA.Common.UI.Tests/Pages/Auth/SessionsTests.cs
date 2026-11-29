@@ -2,7 +2,9 @@ using System.Globalization;
 using AngleSharp.Dom;
 using AwesomeAssertions;
 using Bunit;
+using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Responses;
@@ -10,6 +12,8 @@ using MMCA.Common.Testing.UI;
 using MMCA.Common.UI.Common.Interfaces;
 using MMCA.Common.UI.Pages.Auth;
 using MMCA.Common.UI.Services.Auth;
+using MMCA.Common.UI.Services.Navigation;
+using MMCA.Common.UI.Tests.Services.Navigation;
 using Moq;
 
 namespace MMCA.Common.UI.Tests.Pages.Auth;
@@ -490,6 +494,51 @@ public sealed class SessionsTests : BunitTestBase
             _toast.Verify(t => t.Show("Your other devices could not be signed out.", ToastSeverity.Error), Times.Once()));
         navigation.Uri.Should().Be(uriBefore);
         _auth.Verify(a => a.LogoutAsync(), Times.Never());
+    }
+
+    [Fact]
+    public async Task SignOutEverywhere_EndsInOneForcedNavigationToLogin_NotTheRedirectsReturnUrl()
+    {
+        // The page is [Authorize]: the revoke's local sign-out re-rendered it into RedirectToLogin,
+        // whose own navigation to /login?returnUrl=%2Fprofile%2Fsessions went first.
+        var navigation = Services.GetRequiredService<BunitNavigationManager>();
+        navigation.NavigateTo("/profile/sessions");
+        var cut = RenderSessions();
+        var page = ProtectedPageStandIn.Render(this, navigation, () => SetUser(Anonymous));
+        _auth.Setup(a => a.RevokeAllSessionsAsync(It.IsAny<CancellationToken>())).Returns(async () =>
+        {
+            await page.SignOutInFlightAsync();
+            return Result.Success();
+        });
+        await cut.WaitForAssertionAsync(() => cut.FindAll("tbody tr").Should().HaveCount(2));
+
+        var click = SignOutEverywhere(cut).ClickAsync(new MouseEventArgs());
+
+        var navigations = await page.CompleteSignOutAsync("/login");
+        await click;
+        navigations.Should().ContainSingle("RedirectToLogin stands down while the sign-out owns the navigation");
+        navigations[0].Uri.Should().Be("/login");
+        navigations[0].Options.ForceLoad.Should().BeTrue("a sign-out discards the session's in-memory state");
+    }
+
+    [Fact]
+    public async Task WhenSignOutEverywhereFails_ReleasesTheNavigationClaim_AndNavigatesNowhere()
+    {
+        _auth.Setup(a => a.RevokeAllSessionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure(Error.Failure("Auth.Sessions.RevokeAllFailed", "Your other devices could not be signed out.")));
+        var navigation = Services.GetRequiredService<BunitNavigationManager>();
+        navigation.NavigateTo("/profile/sessions");
+        var cut = RenderSessions();
+        await cut.WaitForAssertionAsync(() => cut.FindAll("tbody tr").Should().HaveCount(2));
+        var navigationsBefore = navigation.History.Count;
+
+        await SignOutEverywhere(cut).ClickAsync(new MouseEventArgs());
+
+        await cut.WaitForAssertionAsync(() =>
+            _toast.Verify(t => t.Show("Your other devices could not be signed out.", ToastSeverity.Error), Times.Once()));
+        navigation.History.Should().HaveCount(navigationsBefore, "a refused revoke keeps the session, so nothing navigates");
+        Services.GetRequiredService<SignOutNavigator>().IsSigningOut.Should().BeFalse(
+            "the session stayed, so a later sign-in redirect must not stand down");
     }
 
     // ==================== Busy state behind a real (asynchronous) confirm dialog ====================
