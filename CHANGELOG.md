@@ -4,6 +4,12 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+### Fixed
+
+- **A list page's restored state is no longer overwritten by its own first load** (MMCA.Common.UI, `DataGridListPageBase`): when `sessionStorage` held state for a fresh visit, the first-render hydrate wrote the recovered entry into `ListPageStateService`, and a first load that completed and saved between that write and the page reading it back replaced the entry, so the page saw its own save, skipped the restore and the user lost the restored page and filters. The page now restores from the hydrate's own answer and puts the recovered entry back before the `sessionStorage` persist. A fresh visit with empty `sessionStorage` still loads the grid once.
+
 ## [1.321.0] - 2026-11-28
 
 ### Fixed

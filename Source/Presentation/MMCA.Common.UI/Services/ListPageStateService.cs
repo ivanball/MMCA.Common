@@ -107,14 +107,25 @@ public sealed class ListPageStateService(IJSRuntime js) : IAsyncDisposable
     /// <c>OnAfterRenderAsync(firstRender: true)</c> — JS interop is unavailable during
     /// SSR prerender and the call is silently a no-op in that case.
     /// </summary>
-    public async ValueTask HydrateFromSessionAsync(string routePath)
+    public async ValueTask HydrateFromSessionAsync(string routePath) =>
+        await RecoverFromSessionAsync(routePath).ConfigureAwait(false);
+
+    /// <summary>
+    /// The hydrate behind <see cref="HydrateFromSessionAsync"/>, which also hands back the entry it
+    /// recovered. A caller that applies the recovered state reads it from here, never back out of the
+    /// dictionary: the write lands off the caller's render thread, so a save the caller makes before its
+    /// own continuation runs (a list page's first load completing) can replace the entry in between.
+    /// </summary>
+    /// <param name="routePath">The route the state is keyed by.</param>
+    /// <returns>The state read from <c>sessionStorage</c>, or <see langword="null"/> when there was none or storage was unavailable.</returns>
+    internal async Task<ListPageState?> RecoverFromSessionAsync(string routePath)
     {
         try
         {
             var module = await GetModuleAsync().ConfigureAwait(false);
             if (module is null)
             {
-                return;
+                return null;
             }
 
             var persisted = await module.InvokeAsync<ListPageState?>("sessionGet", SessionKeyPrefix + routePath).ConfigureAwait(false);
@@ -122,10 +133,13 @@ public sealed class ListPageStateService(IJSRuntime js) : IAsyncDisposable
             {
                 _states[routePath] = persisted;
             }
+
+            return persisted;
         }
         catch (Exception ex) when (IsInteropUnavailable(ex))
         {
             // Defensive: never let storage failures break the calling page.
+            return null;
         }
     }
 
