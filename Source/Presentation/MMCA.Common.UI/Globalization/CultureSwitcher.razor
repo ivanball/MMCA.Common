@@ -4,6 +4,7 @@
 @inject NavigationManager Navigation
 @inject IServiceProvider Services
 @inject ICultureApplier CultureApplier
+@inject IJSRuntime JS
 @inject IStringLocalizer<SharedResource> L
 
 @* The name is text inside the activator, not MudMenu's AriaLabel: the Android WebView exposes no name
@@ -13,8 +14,13 @@
    The focusable control is MudMenu's own activator wrapper (role=button, tabindex 0, Enter and Space
    handled by MudMenu), never a button placed inside it (axe nested-interactive). MudBlazor renders
    that wrapper display: contents, which takes no focus, so the culture-switcher class lets app.css
-   give it a box: then forward Tab reaches it and the .mud-menu-activator focus rings draw around it. *@
-<MudMenu @ref="_menu" Class="culture-switcher" Dense="true" @onclick="@(args => _menu.ToggleMenuAsync(args))">
+   give it a box: then forward Tab reaches it and the .mud-menu-activator focus rings draw around it.
+   Closing the menu (Escape, or choosing a language) returns focus to that activator (WCAG 2.4.3), as
+   the nav menu does for its toggle: MudMenu removes the open list from the DOM without moving focus,
+   which otherwise drops onto <body>. The id is what lets culture.js find THIS switcher's activator,
+   since the app bar and the phone top row each render one. *@
+<MudMenu @ref="_menu" id="@_menuId" Class="culture-switcher" Dense="true" @onclick="@(args => _menu.ToggleMenuAsync(args))"
+         OpenChanged="OnOpenChangedAsync">
     <ActivatorContent>
         <MudIcon Icon="@Icons.Material.Filled.Translate" Color="Color.Inherit" />
         <span class="visually-hidden">@L["Culture.Switcher.Label"]</span>
@@ -28,7 +34,32 @@
 </MudMenu>
 
 @code {
+    private readonly string _menuId = $"culture-switcher-{Guid.NewGuid():N}";
     private MudMenu _menu = default!;
+
+    private async Task OnOpenChangedAsync(bool open)
+    {
+        if (open)
+        {
+            return;
+        }
+
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./_content/MMCA.Common.UI/culture.js");
+            await module.InvokeVoidAsync("returnFocusToMenuActivator", _menuId);
+        }
+        catch (JSDisconnectedException)
+        {
+            // Circuit gone (a culture choice reloads the page): there is no document to move focus in.
+        }
+        catch (JSException)
+        {
+            // The document is mid-reload or the module failed to load. Focus return is a courtesy,
+            // never a reason to fault the circuit.
+        }
+    }
 
     // The supported cultures, plus the pseudo-localization locale in Development only (ADR-027 §8).
     // IHostEnvironment is registered on the Blazor Server host; on a WASM-only render it resolves to
