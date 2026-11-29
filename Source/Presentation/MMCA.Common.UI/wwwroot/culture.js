@@ -22,6 +22,17 @@ export function getCulture() {
     return null;
 }
 
+// The browser's preferred languages, most preferred first: the same list the browser turns into the
+// Accept-Language header the server's request localization falls back to when there is no cookie, so
+// the WebAssembly bootstrap can resolve the culture the server prerendered (ADR-027). Matching against
+// the supported cultures happens in MmcaCultureBootstrap, not here.
+export function getBrowserLanguages() {
+    if (navigator.languages && navigator.languages.length > 0) {
+        return Array.from(navigator.languages);
+    }
+    return navigator.language ? [navigator.language] : [];
+}
+
 // Sets <html lang> to the active UI language (ADR-027 Decision 10). A Blazor Web head emits the right
 // value server-side from CurrentCulture, so this is a no-op there. A MAUI Blazor Hybrid head serves a
 // STATIC index.html that cannot be templated, so without this the document keeps declaring whatever

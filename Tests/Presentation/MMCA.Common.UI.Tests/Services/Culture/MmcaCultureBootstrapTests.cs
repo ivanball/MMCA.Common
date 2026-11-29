@@ -59,6 +59,66 @@ public sealed class MmcaCultureBootstrapTests : IDisposable
         CultureInfo.DefaultThreadCurrentUICulture!.Name.Should().Be(SupportedCultures.Default);
     }
 
+    // Store run 6 D4: with no culture cookie the server picks the culture from Accept-Language, but the
+    // bootstrap went straight to en-US, so a Spanish browser got a Spanish prerender and an English
+    // WebAssembly render. The browser's own preferred languages are what it sends as Accept-Language.
+    [Fact]
+    public async Task NoCookie_ResolvesTheFirstSupportedBrowserLanguage_ByItsParentCulture()
+    {
+        await MmcaCultureBootstrap.SetBrowserCultureAsync(BrowserRuntime(cookieCulture: null, "es-ES", "en"));
+
+        // es-ES is not on the allowlist; request localization falls back to its parent "es", and so must
+        // the bootstrap, or the two renders disagree.
+        CultureInfo.DefaultThreadCurrentUICulture!.Name.Should().Be("es");
+        CultureInfo.DefaultThreadCurrentCulture!.Name.Should().Be("es");
+    }
+
+    [Fact]
+    public async Task CookiePresent_WinsOverTheBrowserLanguages()
+    {
+        // The cookie carries the user's choice (the switcher, or the stored profile preference on sign-in).
+        await MmcaCultureBootstrap.SetBrowserCultureAsync(BrowserRuntime(SupportedCultures.Default, "es-ES"));
+
+        CultureInfo.DefaultThreadCurrentUICulture!.Name.Should().Be(SupportedCultures.Default);
+    }
+
+    [Fact]
+    public async Task NoCookie_AndNoSupportedBrowserLanguage_FallsBackToTheDefault()
+    {
+        await MmcaCultureBootstrap.SetBrowserCultureAsync(BrowserRuntime(cookieCulture: null, "fr-FR", "de"));
+
+        CultureInfo.DefaultThreadCurrentUICulture!.Name.Should().Be(SupportedCultures.Default);
+    }
+
+    [Fact]
+    public async Task NoCookie_MatchesParentsOnly_SoASiblingRegionDoesNotMatch()
+    {
+        // en-GB walks to "en", which is not "en-US": the server does not match siblings, so the next
+        // language decides, exactly as request localization's parent fallback does.
+        await MmcaCultureBootstrap.SetBrowserCultureAsync(BrowserRuntime(cookieCulture: null, "en-GB", "es-MX"));
+
+        CultureInfo.DefaultThreadCurrentUICulture!.Name.Should().Be("es");
+    }
+
+    [Fact]
+    public async Task NoCookie_TriesOnlyAsManyLanguagesAsTheServerDoes()
+    {
+        // Request localization tries at most three Accept-Language values, so a supported fourth choice
+        // never reaches the server render and must not reach the WebAssembly one either.
+        await MmcaCultureBootstrap.SetBrowserCultureAsync(
+            BrowserRuntime(cookieCulture: null, "fr-FR", "de-DE", "it-IT", "es"));
+
+        CultureInfo.DefaultThreadCurrentUICulture!.Name.Should().Be(SupportedCultures.Default);
+    }
+
+    [Fact]
+    public async Task NoCookie_AndNoBrowserLanguagesReported_FallsBackToTheDefault()
+    {
+        await MmcaCultureBootstrap.SetBrowserCultureAsync(BrowserRuntime(cookieCulture: null));
+
+        CultureInfo.DefaultThreadCurrentUICulture!.Name.Should().Be(SupportedCultures.Default);
+    }
+
     public void Dispose()
     {
         CultureInfo.DefaultThreadCurrentCulture = _originalCulture;
@@ -79,12 +139,17 @@ public sealed class MmcaCultureBootstrapTests : IDisposable
         return (Task)overload!.Invoke(null, [jsRuntime, allowPseudoLocale])!;
     }
 
-    // A JS runtime whose culture.js module reports the given culture cookie value.
-    private static IJSRuntime CookieRuntime(string? cookieCulture)
+    // A JS runtime whose culture.js module reports the given culture cookie value (and no browser languages).
+    private static IJSRuntime CookieRuntime(string? cookieCulture) => BrowserRuntime(cookieCulture);
+
+    // A JS runtime whose culture.js module reports the given cookie value and browser languages.
+    private static IJSRuntime BrowserRuntime(string? cookieCulture, params string[] browserLanguages)
     {
         var module = new Mock<IJSObjectReference>();
         module.Setup(m => m.InvokeAsync<string?>("getCulture", It.IsAny<object?[]?>()))
             .ReturnsAsync(cookieCulture);
+        module.Setup(m => m.InvokeAsync<string[]?>("getBrowserLanguages", It.IsAny<object?[]?>()))
+            .ReturnsAsync(browserLanguages);
 
         var runtime = new Mock<IJSRuntime>();
         runtime.Setup(r => r.InvokeAsync<IJSObjectReference>("import", It.IsAny<object?[]?>()))
