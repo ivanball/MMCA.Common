@@ -20,7 +20,7 @@ internal sealed class CommonArchitectureMap : ArchitectureMapBase
     [
         Framework(Layer.Shared, typeof(Common.Shared.Abstractions.Result).Assembly),
         Framework(Layer.Domain, typeof(Common.Domain.Entities.BaseEntity<>).Assembly),
-        Framework(Layer.Application, typeof(Common.Application.Services.DomainEventDispatcher).Assembly),
+        Framework(Layer.Application, typeof(Common.Application.Services.Events.DomainEventDispatcher).Assembly),
         Framework(Layer.Infrastructure, typeof(Common.Infrastructure.Persistence.DbContexts.ApplicationDbContext).Assembly),
         Framework(Layer.Api, typeof(Common.API.Controllers.ApiControllerBase).Assembly),
         Framework(Layer.Grpc, typeof(Common.Grpc.ResultGrpcExtensions).Assembly),

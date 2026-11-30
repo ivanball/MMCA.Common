@@ -6,13 +6,13 @@ using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.Interfaces.Navigation;
 using MMCA.Common.Application.Services.Filtering;
-using MMCA.Common.Application.Services.Query;
+using MMCA.Common.Application.Services.Navigation;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Domain.Interfaces;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.DTOs;
 
-namespace MMCA.Common.Application.Services;
+namespace MMCA.Common.Application.Services.Query;
 
 /// <summary>
 /// Generic query service that provides filtered, sorted, paginated, and field-projected

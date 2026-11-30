@@ -2,7 +2,7 @@
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.Interfaces.Navigation;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Navigation;
 using MMCA.Common.Application.Services.Query;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Domain.Specifications;
@@ -10,7 +10,7 @@ using MMCA.Common.Shared.DTOs;
 using MMCA.Common.Testing.Support;
 using Moq;
 
-namespace MMCA.Common.Application.Tests.Services.Query;
+namespace MMCA.Common.Application.Tests.Services.Query.EntityQuery;
 
 /// <summary>
 /// Covers the opt-in projection path of <see cref="EntityQueryService{TEntity, TEntityDTO, TIdentifierType}"/>:

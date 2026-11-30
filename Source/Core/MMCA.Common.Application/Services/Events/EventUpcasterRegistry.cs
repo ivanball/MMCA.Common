@@ -3,7 +3,7 @@ using System.Reflection;
 using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Domain.Interfaces;
 
-namespace MMCA.Common.Application.Services;
+namespace MMCA.Common.Application.Services.Events;
 
 /// <summary>
 /// Default <see cref="IEventUpcasterRegistry"/>: indexes every registered <see cref="IEventUpcaster"/>

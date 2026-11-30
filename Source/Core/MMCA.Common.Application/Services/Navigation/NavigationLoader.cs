@@ -3,7 +3,7 @@ using System.Linq.Expressions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Domain.Entities;
 
-namespace MMCA.Common.Application.Services;
+namespace MMCA.Common.Application.Services.Navigation;
 
 /// <summary>
 /// Batch-loads related entities for a collection of parents, avoiding N+1 query problems.

@@ -3,7 +3,7 @@ using AwesomeAssertions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.Interfaces.Navigation;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Navigation;
 using MMCA.Common.Application.Services.Query;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Domain.Interfaces;
@@ -12,7 +12,7 @@ using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.DTOs;
 using Moq;
 
-namespace MMCA.Common.Application.Tests.Services;
+namespace MMCA.Common.Application.Tests.Services.Query.EntityQuery;
 
 /// <summary>
 /// The query service's keyset read: the sort column is validated against the response contract and

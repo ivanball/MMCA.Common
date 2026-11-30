@@ -4,7 +4,7 @@ using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Interfaces.Navigation;
 using MMCA.Common.Domain.Attributes;
 
-namespace MMCA.Common.Application.Services.Query;
+namespace MMCA.Common.Application.Services.Navigation;
 
 /// <summary>
 /// Discovers navigation properties on entity types via <see cref="NavigationAttribute"/>

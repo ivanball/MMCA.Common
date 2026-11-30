@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MMCA.Common.Application;
 using MMCA.Common.Application.Interfaces.Events;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Events;
 using MMCA.Common.Domain.DomainEvents;
 using MMCA.Common.Domain.Interfaces;
 using MMCA.Common.Infrastructure.Messaging;

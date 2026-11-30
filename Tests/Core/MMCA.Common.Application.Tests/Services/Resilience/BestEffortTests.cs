@@ -1,9 +1,9 @@
 using System.Diagnostics.Metrics;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Resilience;
 
-namespace MMCA.Common.Application.Tests.Services;
+namespace MMCA.Common.Application.Tests.Services.Resilience;
 
 /// <summary>
 /// Unit tests for <see cref="BestEffort"/>: the success path is transparent, a failure is swallowed

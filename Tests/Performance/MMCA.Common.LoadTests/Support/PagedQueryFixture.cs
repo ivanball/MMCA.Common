@@ -2,7 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.Interfaces.Navigation;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Query;
 using MMCA.Common.Shared.Abstractions;
 
 namespace MMCA.Common.LoadTests.Support;

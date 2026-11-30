@@ -12,7 +12,7 @@ namespace MMCA.Common.Architecture.Tests.Governance;
 /// </summary>
 public sealed class FrameworkSanityTests
 {
-    private static Assembly Application => typeof(Common.Application.Services.DomainEventDispatcher).Assembly;
+    private static Assembly Application => typeof(Common.Application.Services.Events.DomainEventDispatcher).Assembly;
 
     private static Assembly Infrastructure => typeof(Common.Infrastructure.Persistence.DbContexts.ApplicationDbContext).Assembly;
 

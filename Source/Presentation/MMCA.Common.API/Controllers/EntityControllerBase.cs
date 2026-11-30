@@ -10,7 +10,7 @@ using MMCA.Common.API.Export;
 using MMCA.Common.API.ModelBinders;
 using MMCA.Common.API.Pagination;
 using MMCA.Common.Application.Interfaces.Mapping;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Query;
 using MMCA.Common.Application.Settings;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Domain.Specifications;

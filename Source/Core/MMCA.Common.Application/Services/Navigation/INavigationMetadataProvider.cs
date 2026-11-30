@@ -1,6 +1,6 @@
 using MMCA.Common.Application.Interfaces.Navigation;
 
-namespace MMCA.Common.Application.Services.Query;
+namespace MMCA.Common.Application.Services.Navigation;
 
 /// <summary>
 /// Discovers navigation properties on entity types and classifies them as supported

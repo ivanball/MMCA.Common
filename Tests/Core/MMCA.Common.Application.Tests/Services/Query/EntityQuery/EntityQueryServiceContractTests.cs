@@ -3,13 +3,13 @@ using AwesomeAssertions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.Interfaces.Navigation;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Navigation;
 using MMCA.Common.Application.Services.Query;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Shared.DTOs;
 using Moq;
 
-namespace MMCA.Common.Application.Tests.Services.Query;
+namespace MMCA.Common.Application.Tests.Services.Query.EntityQuery;
 
 /// <summary>
 /// SEC-Common-24: <c>?nameProperty=</c> used to project ANY public entity property into the lookup

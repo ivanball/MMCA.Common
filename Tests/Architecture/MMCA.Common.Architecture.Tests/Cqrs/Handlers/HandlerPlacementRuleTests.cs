@@ -117,7 +117,7 @@ public sealed class HandlerPlacementRuleTests
     public void ServiceArity_AtTheDefaultCeiling_PassesTheFrameworkServices()
     {
         var act = () => ArchitectureRules.ApplicationServicesRespectConstructorArity(Map(
-            Module(Layer.Application, typeof(Common.Application.Services.DomainEventDispatcher).Assembly)));
+            Module(Layer.Application, typeof(Common.Application.Services.Events.DomainEventDispatcher).Assembly)));
 
         act.Should().NotThrow("no framework Application service takes more than the default eight dependencies");
     }

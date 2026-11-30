@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Domain.Interfaces;
 
-namespace MMCA.Common.Application.Services;
+namespace MMCA.Common.Application.Services.Events;
 
 /// <summary>
 /// Dispatches domain events to all registered <see cref="IDomainEventHandler{T}"/> instances,

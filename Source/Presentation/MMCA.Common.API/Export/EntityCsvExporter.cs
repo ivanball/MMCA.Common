@@ -2,7 +2,7 @@ using System.Collections;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Query;
 using MMCA.Common.Shared.Abstractions;
 
 namespace MMCA.Common.API.Export;

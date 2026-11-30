@@ -1,6 +1,6 @@
 using AwesomeAssertions;
 using MMCA.Common.Application.Interfaces.Navigation;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Navigation;
 using MMCA.Common.Domain.Entities;
 
 namespace MMCA.Common.Application.Tests.Services.Navigation;

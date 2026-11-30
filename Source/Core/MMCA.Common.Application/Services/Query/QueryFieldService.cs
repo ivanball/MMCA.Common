@@ -6,7 +6,7 @@ using System.Reflection;
 using System.Text.Json;
 using MMCA.Common.Shared.Abstractions;
 
-namespace MMCA.Common.Application.Services;
+namespace MMCA.Common.Application.Services.Query;
 
 /// <summary>
 /// Provides field validation, data shaping (field projection on DTOs), dynamic sorting,

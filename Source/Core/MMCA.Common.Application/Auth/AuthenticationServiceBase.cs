@@ -13,7 +13,7 @@ using MMCA.Common.Application.Auth.TwoFactor;
 using MMCA.Common.Application.Extensions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Resilience;
 using MMCA.Common.Domain.Auth;
 using MMCA.Common.Domain.Auth.Credentials;
 using MMCA.Common.Domain.Entities;

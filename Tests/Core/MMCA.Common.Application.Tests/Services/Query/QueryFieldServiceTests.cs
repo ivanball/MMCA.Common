@@ -1,5 +1,5 @@
 ﻿using AwesomeAssertions;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Query;
 
 namespace MMCA.Common.Application.Tests.Services.Query;
 

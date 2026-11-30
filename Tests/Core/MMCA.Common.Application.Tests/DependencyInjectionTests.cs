@@ -1,7 +1,8 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Application.Interfaces.Events;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Events;
+using MMCA.Common.Application.Services.Navigation;
 using MMCA.Common.Application.Services.Query;
 
 namespace MMCA.Common.Application.Tests;

@@ -1,7 +1,7 @@
 using System.Diagnostics.Metrics;
 using Microsoft.Extensions.Logging;
 
-namespace MMCA.Common.Application.Services;
+namespace MMCA.Common.Application.Services.Resilience;
 
 /// <summary>
 /// Runs a side effect that must never fail its caller: cache eviction after a committed command,

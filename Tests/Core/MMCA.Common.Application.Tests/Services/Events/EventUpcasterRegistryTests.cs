@@ -1,10 +1,10 @@
 using AwesomeAssertions;
 using MMCA.Common.Application.Interfaces.Events;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Events;
 using MMCA.Common.Domain.DomainEvents;
 using MMCA.Common.Domain.Interfaces;
 
-namespace MMCA.Common.Application.Tests.Services;
+namespace MMCA.Common.Application.Tests.Services.Events;
 
 /// <summary>
 /// Unit tests for <see cref="EventUpcasterRegistry"/> (ADR-090): identity for an unregistered
