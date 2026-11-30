@@ -7,13 +7,10 @@ using MMCA.Common.Shared.Auth.Permissions;
 namespace MMCA.Common.Application.UseCases.Decorators;
 
 /// <summary>
-/// Decorator that checks the command's required permission, and then its required second
-/// authentication factor, before executing the inner handler. Commands that implement neither
-/// <see cref="IRequiresPermission"/> nor <see cref="IRequiresMfa"/> pass through unchanged. When neither
-/// a caller's role nor a permission claim on the principal grants the permission, or when an
-/// <see cref="IRequiresMfa"/> command is
-/// reached by a principal carrying no <c>mfa</c> claim, returns a failure result with
-/// <see cref="ErrorType.Forbidden"/> without invoking the handler.
+/// Decorator that checks the command's required permission before executing the inner handler.
+/// Commands that do not implement <see cref="IRequiresPermission"/> pass through unchanged. When
+/// neither a caller's role nor a permission claim on the principal grants the permission, returns a
+/// failure result with <see cref="ErrorType.Forbidden"/> without invoking the handler.
 /// <para>
 /// Registered directly inside the feature gate and outside logging, so a denied command never
 /// starts a transaction, never touches the cache, and never runs validation, while a disabled

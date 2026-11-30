@@ -43,6 +43,37 @@ public static partial class Extensions
     internal const string AiTelemetryName = "MMCA.Common.AI";
 
     /// <summary>
+    /// Gets every meter the MMCA.Common packages publish, the one list <c>AddServiceDefaults</c>
+    /// subscribes: outbox counters and dispatch lag; CQRS RED histograms plus query cache hit/miss;
+    /// the idempotency filter's replay, conflict and degraded counters; the recurring scheduler's run
+    /// outcomes, duration and schedule lag; the broker transport's consumer faults and outbox
+    /// circuit-breaker openings; the output-cache eviction consumer's failed tag evictions; the
+    /// swallowed failures of best-effort side effects; the internal-command queue's completions,
+    /// dead letters, latency and backlog; the optimistic-concurrency conflicts the API answers; the
+    /// password sign-in outcomes; and the optional AI package's token spend and call duration.
+    /// </summary>
+    /// <remarks>
+    /// Literal names, because this package references none of the defining assemblies (the AI one is
+    /// barred outright). A meter with no publisher in a host is inert, so subscribing all of them
+    /// costs nothing where a capability is off. A fitness test holds this list equal to the meters
+    /// the Common packages actually create, so a new meter cannot ship unexported.
+    /// </remarks>
+    public static IReadOnlyList<string> FrameworkMeterNames { get; } =
+    [
+        "MMCA.Common.Outbox",
+        "MMCA.Common.Cqrs",
+        "MMCA.Common.Idempotency",
+        "MMCA.Common.Scheduler",
+        "MMCA.Common.Broker",
+        "MMCA.Common.OutputCache",
+        "MMCA.Common.BestEffort",
+        "MMCA.Common.InternalCommands",
+        "MMCA.Common.Persistence",
+        "MMCA.Common.Auth",
+        AiTelemetryName,
+    ];
+
+    /// <summary>
     /// Polly's resilience-event counter: one increment per strategy event, tagged with
     /// <c>pipeline.name</c>, <c>strategy.name</c>, <c>event.name</c> (OnRetry / OnCircuitOpened /
     /// OnCircuitClosed / OnTimeout / ...), <c>event.severity</c> and <c>exception.type</c>. Always
@@ -293,31 +324,11 @@ public static partial class Extensions
             metrics.AddMeter("System.Runtime");
         }
 
-        // MMCA.Common meters (literal names, because Aspire has no reference to the
-        // defining assemblies): outbox counters and dispatch lag, the internal-command
-        // queue's completions, dead letters, latency and backlog, CQRS RED histograms
-        // plus query cache hit/miss, the idempotency filter's replay, conflict and
-        // degraded counters, the recurring scheduler's run outcomes, duration and
-        // schedule lag (inert in a host that never enables Scheduler:Enabled), the
-        // broker transport's consumer faults plus outbox circuit-breaker openings
-        // (inert in a host that stays on the in-process bus), the output-cache
-        // eviction consumer's failed tag evictions, the swallowed failures of
-        // best-effort side effects (both inert until a host opts into them), the
-        // optimistic-concurrency conflicts the API answers, the password sign-in
-        // outcomes, and the
-        // optional AI package's token spend plus call duration (inert until a host
-        // adds that package and enables Ai:Enabled).
-        metrics.AddMeter("MMCA.Common.Outbox")
-            .AddMeter("MMCA.Common.Cqrs")
-            .AddMeter("MMCA.Common.Idempotency")
-            .AddMeter("MMCA.Common.Scheduler")
-            .AddMeter("MMCA.Common.Broker")
-            .AddMeter("MMCA.Common.OutputCache")
-            .AddMeter("MMCA.Common.BestEffort")
-            .AddMeter("MMCA.Common.InternalCommands")
-            .AddMeter("MMCA.Common.Persistence")
-            .AddMeter("MMCA.Common.Auth")
-            .AddMeter(AiTelemetryName);
+        // Every MMCA.Common meter (see FrameworkMeterNames for what each one carries).
+        // Several are inert until a host opts into the capability behind them: the
+        // scheduler (Scheduler:Enabled), the broker (a non in-process bus), best-effort
+        // side effects and the AI package (Ai:Enabled).
+        metrics.AddMeter([.. FrameworkMeterNames]);
 
         // Polly's own meter (ADR-009). The standard resilience handler above is on every
         // HttpClient and every gRPC typed client, so it is the component that decides

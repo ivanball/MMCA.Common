@@ -1,5 +1,7 @@
+using AwesomeAssertions;
 using FluentValidation.TestHelper;
 using MMCA.Common.Application.Validation;
+using MMCA.Common.Shared.ValueObjects.Contact;
 
 namespace MMCA.Common.Application.Tests.Validation;
 
@@ -129,7 +131,7 @@ public sealed class CommonValidationRulesTests
     [Theory]
     [InlineData("user@example.com", true)]
     [InlineData("first.last+tag@sub.example.co.uk", true)]
-    [InlineData("a@b", true)]
+    [InlineData("a@b", false)]
     [InlineData("plainaddress", false)]
     [InlineData("@example.com", false)]
     [InlineData("user@", false)]
@@ -310,11 +312,11 @@ public sealed class CommonValidationRulesTests
         result.ShouldNotHaveValidationErrorFor(x => x.CategoryId);
     }
 
-    // ── PasswordRules ──
+    // ── StrongPasswordRules ──
     [Fact]
-    public void PasswordRules_WhenEmpty_HasValidationError()
+    public void StrongPasswordRules_WhenEmpty_HasValidationError()
     {
-        var validator = new PasswordRules<TestStringModel>(x => x.Name);
+        var validator = new StrongPasswordRules<TestStringModel>(x => x.Name);
         var model = new TestStringModel { Name = string.Empty };
 
         TestValidationResult<TestStringModel> result = validator.TestValidate(model);
@@ -324,10 +326,10 @@ public sealed class CommonValidationRulesTests
     }
 
     [Fact]
-    public void PasswordRules_WhenTooShort_HasValidationError()
+    public void StrongPasswordRules_WhenTooShort_HasValidationError()
     {
-        var validator = new PasswordRules<TestStringModel>(x => x.Name);
-        var model = new TestStringModel { Name = "short" };
+        var validator = new StrongPasswordRules<TestStringModel>(x => x.Name);
+        var model = new TestStringModel { Name = "Sh0rt!" };
 
         TestValidationResult<TestStringModel> result = validator.TestValidate(model);
 
@@ -336,10 +338,10 @@ public sealed class CommonValidationRulesTests
     }
 
     [Fact]
-    public void PasswordRules_WhenTooLong_HasValidationError()
+    public void StrongPasswordRules_WhenTooLong_HasValidationError()
     {
-        var validator = new PasswordRules<TestStringModel>(x => x.Name);
-        var model = new TestStringModel { Name = new string('a', 129) };
+        var validator = new StrongPasswordRules<TestStringModel>(x => x.Name);
+        var model = new TestStringModel { Name = "Aa1!" + new string('a', 125) };
 
         TestValidationResult<TestStringModel> result = validator.TestValidate(model);
 
@@ -347,18 +349,119 @@ public sealed class CommonValidationRulesTests
             .WithErrorMessage("Password cannot be longer than 128 characters.");
     }
 
+    // ── Code prefix: one rule set, one code per rule (G6-2) ──
     [Fact]
-    public void PasswordRules_WhenValid_NoErrors()
+    public void StrongPasswordRules_WithCodePrefix_ShortPasswordYieldsPrefixedMinLength()
     {
-        var validator = new PasswordRules<TestStringModel>(x => x.Name);
-        var model = new TestStringModel { Name = "validpassword" };
+        var validator = new StrongPasswordRules<TestStringModel>(x => x.Name, codePrefix: "Register.Password");
 
-        TestValidationResult<TestStringModel> result = validator.TestValidate(model);
+        var result = validator.TestValidate(new TestStringModel { Name = "Ab1!" });
 
-        result.ShouldNotHaveValidationErrorFor(x => x.Name);
+        result.Errors.Select(e => e.ErrorCode).Should().Equal("Register.Password.MinLength");
     }
 
-    // ── StrongPasswordRules ──
+    // The exact codes Store's RegisterRequestValidator ships today, one per rule.
+    [Theory]
+    [InlineData("", "Register.Password.Required")]
+    [InlineData("Ab1!", "Register.Password.MinLength")]
+    [InlineData("lowercase1!", "Register.Password.Uppercase")]
+    [InlineData("UPPERCASE1!", "Register.Password.Lowercase")]
+    [InlineData("NoDigits!!", "Register.Password.Digit")]
+    [InlineData("NoSpecial1", "Register.Password.SpecialCharacter")]
+    public void StrongPasswordRules_WithCodePrefix_MatchesTheStoreRegisterCodes(string password, string expectedCode)
+    {
+        var validator = new StrongPasswordRules<TestStringModel>(x => x.Name, codePrefix: "Register.Password");
+
+        var result = validator.TestValidate(new TestStringModel { Name = password });
+
+        result.Errors.Select(e => e.ErrorCode).Should().Contain(expectedCode)
+            .And.OnlyContain(code => code.StartsWith("Register.Password.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void StrongPasswordRules_WithCodePrefix_TooLongYieldsPrefixedMaxLength()
+    {
+        var validator = new StrongPasswordRules<TestStringModel>(x => x.Name, codePrefix: "Register.Password");
+
+        var result = validator.TestValidate(new TestStringModel { Name = "Aa1!" + new string('a', 125) });
+
+        result.Errors.Select(e => e.ErrorCode).Should().Equal("Register.Password.MaxLength");
+    }
+
+    [Theory]
+    [InlineData("", "Checkout.Shipping.City.Required")]
+    [InlineData("A city name far too long", "Checkout.Shipping.City.MaxLength")]
+    public void RequiredStringRules_WithCodePrefix_AppendsTheRuleName(string value, string expectedCode)
+    {
+        var validator = new RequiredStringRules<TestStringModel>(x => x.Name, "city", 10, codePrefix: "Checkout.Shipping.City");
+
+        var result = validator.TestValidate(new TestStringModel { Name = value });
+
+        result.Errors.Select(e => e.ErrorCode).Should().Equal(expectedCode);
+    }
+
+    [Theory]
+    [InlineData("", "Register.Email.Required")]
+    [InlineData("a@b", "Register.Email.Invalid")]
+    [InlineData("averyveryverylong@example.com", "Register.Email.MaxLength")]
+    public void EmailRules_WithCodePrefix_AppendsTheRuleName(string value, string expectedCode)
+    {
+        var validator = new EmailRules<TestStringModel>(x => x.Name, "Email", 20, codePrefix: "Register.Email");
+
+        var result = validator.TestValidate(new TestStringModel { Name = value });
+
+        result.Errors.Select(e => e.ErrorCode).Should().Equal(expectedCode);
+    }
+
+    [Theory]
+    [InlineData("https://example.com/a-very-long-path/logo.png", "Sponsor.LogoUrl.MaxLength")]
+    [InlineData("javascript:1", "Sponsor.LogoUrl.Invalid")]
+    public void AbsoluteUrlRules_WithCodePrefix_AppendsTheRuleName(string value, string expectedCode)
+    {
+        var validator = new AbsoluteUrlRules<TestOptionalStringModel>(x => x.Description, "Logo URL", 20, codePrefix: "Sponsor.LogoUrl");
+
+        var result = validator.TestValidate(new TestOptionalStringModel { Description = value });
+
+        result.Errors.Select(e => e.ErrorCode).Should().Equal(expectedCode);
+    }
+
+    [Fact]
+    public void Rules_WhenBothErrorCodeAndCodePrefixSupplied_Throw()
+    {
+        var act = () => new StrongPasswordRules<TestStringModel>(x => x.Name, "User.Password.Weak", "User.Password");
+
+        act.Should().Throw<ArgumentException>();
+    }
+
+    // ── EmailRules agrees with the Email value object (G6-3) ──
+    [Fact]
+    public void EmailRules_AddressWithoutADotInTheDomain_FailsWithTheEmailValueObjectCode()
+    {
+        var voCode = Email.Create("a@b").Errors.Single().Code;
+        var validator = new EmailRules<TestStringModel>(x => x.Name, "Email", 100);
+
+        var result = validator.TestValidate(new TestStringModel { Name = "a@b" });
+
+        result.Errors.Select(e => e.ErrorCode).Should().Equal(voCode);
+    }
+
+    [Fact]
+    public void EmailRules_WellFormedAddress_Passes()
+    {
+        var validator = new EmailRules<TestStringModel>(x => x.Name, "Email", 100);
+
+        validator.TestValidate(new TestStringModel { Name = "someone@example.com" }).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void EmailRules_EmptyValue_ReportsOnlyRequired()
+    {
+        var validator = new EmailRules<TestStringModel>(x => x.Name, "Email", 100);
+
+        var result = validator.TestValidate(new TestStringModel { Name = string.Empty });
+
+        result.Errors.Select(e => e.ErrorCode).Should().Equal("NotEmptyValidator");
+    }
     [Theory]
     [InlineData("lowercase1!", "Password must contain at least one uppercase letter.")]
     [InlineData("UPPERCASE1!", "Password must contain at least one lowercase letter.")]
@@ -421,7 +524,6 @@ public sealed class CommonValidationRulesTests
     [InlineData("EmailRules", "User.Email.Invalid")]
     [InlineData("PositiveDecimalRules", "Product.Price.NotPositive")]
     [InlineData("NonNegativeIntRules", "Activity.SortOrder.Negative")]
-    [InlineData("PasswordRules", "User.CurrentPassword.Required")]
     [InlineData("StrongPasswordRules.EveryComplexityRule", "User.NewPassword.Weak")]
     [InlineData("AbsoluteUrlRules", "Sponsor.LogoUrl.Invalid")]
     public void Rules_WhenErrorCodeSupplied_AppliesIt(string rules, string errorCode)
@@ -449,9 +551,6 @@ public sealed class CommonValidationRulesTests
             "NonNegativeIntRules" => new NonNegativeIntRules<TestIntModel>(x => x.Quantity, "Sort Order", errorCode)
                 .TestValidate(new TestIntModel { Quantity = -1 })
                 .ShouldHaveValidationErrorFor(x => x.Quantity),
-            "PasswordRules" => new PasswordRules<TestStringModel>(x => x.Name, errorCode)
-                .TestValidate(new TestStringModel { Name = string.Empty })
-                .ShouldHaveValidationErrorFor(x => x.Name),
             "StrongPasswordRules.EveryComplexityRule" => new StrongPasswordRules<TestStringModel>(x => x.Name, errorCode)
                 .TestValidate(new TestStringModel { Name = "nospecial1" })
                 .ShouldHaveValidationErrorFor(x => x.Name),

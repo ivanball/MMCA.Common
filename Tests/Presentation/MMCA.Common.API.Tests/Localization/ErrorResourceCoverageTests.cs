@@ -44,7 +44,7 @@ public sealed partial class ErrorResourceCoverageTests
         "UserOwnershipRule.cs: code",
         "CurrentUserServiceExtensions.cs: code",
         "AuditableAggregateRootEntity.cs: notDeletedErrorCode",
-        "ValidationFailureExtensions.cs: f.ErrorCode",
+        "ValidationFailureExtensions.cs: WireCode(f)",
     };
 
     private static readonly string[] ScannedProjects =

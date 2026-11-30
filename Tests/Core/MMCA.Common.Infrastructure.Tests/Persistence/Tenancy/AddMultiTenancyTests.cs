@@ -169,15 +169,36 @@ public sealed class AddMultiTenancyTests
     }
 
     [Fact]
-    public void Validate_RejectsTheHostStrategy()
+    public void Validate_RejectsAnUnknownStrategy_SuchAsTheRemovedHostValue()
     {
         var settings = new TenancySettings();
-        settings.ResolutionOrder.Add(TenantResolutionStrategy.Host);
+
+        // 2 was Host, the strategy that was defined but never implemented; a numeric config value
+        // still binds to it, so the validator must refuse it as unknown.
+        settings.ResolutionOrder.Add((TenantResolutionStrategy)Enum.ToObject(typeof(TenantResolutionStrategy), 2));
 
         var result = Validate(settings);
 
         result.Failed.Should().BeTrue();
-        result.FailureMessage.Should().Contain("not implemented");
+        result.FailureMessage.Should().Contain("unknown resolution strategy");
+    }
+
+    [Fact]
+    public void AddMultiTenancy_ConfiguredHostStrategy_FailsAsAnUnknownValue()
+    {
+        var services = new ServiceCollection();
+        services.AddMultiTenancy(Configuration(new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            ["Tenancy:Enabled"] = "true",
+            ["Tenancy:ResolutionOrder:0"] = "Host",
+        }));
+
+        using var provider = services.BuildServiceProvider();
+        var act = () => provider.GetRequiredService<IOptions<TenancySettings>>().Value;
+
+        act.Should().Throw<OptionsValidationException>(
+                "\"Host\" is no longer a TenantResolutionStrategy, and the binder would otherwise drop it silently")
+            .Which.Message.Should().Contain("unknown resolution strategy");
     }
 
     [Fact]

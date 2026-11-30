@@ -1,12 +1,13 @@
 using System.ComponentModel.DataAnnotations;
+using MMCA.Common.Shared.ValueObjects.Contact;
 
 namespace MMCA.Common.UI.Validation;
 
 /// <summary>
 /// Client-side rule for an OPTIONAL email address: a blank value passes, a non-blank one must be a
 /// valid address by the same rule the server applies (<c>EmailRules</c> in MMCA.Common.Application,
-/// whose FluentValidation <c>EmailAddress()</c> check accepts a value with exactly one <c>@</c> that
-/// is neither the first nor the last character), so a form gives the same verdict the API would
+/// whose format check is <see cref="EmailInvariants.EnsureEmailIsValid"/>, the check the
+/// <see cref="Email"/> value object runs), so a form gives the same verdict the API would
 /// (rubric section 24 validation parity).
 /// <para>
 /// Null, empty and whitespace pass. The stock <see cref="EmailAddressAttribute"/> cannot express an
@@ -50,17 +51,18 @@ public sealed class OptionalEmailAttribute : ValidationAttribute
     }
 
     /// <summary>
-    /// Returns whether <paramref name="value"/> passes the server's email format rule: exactly one
-    /// <c>@</c>, with at least one character on each side of it. Blank values are not judged here;
-    /// <see cref="IsValid(object?, ValidationContext)"/> lets them through before calling this.
+    /// Returns whether <paramref name="value"/> passes the server's email format rule: the trimmed
+    /// value satisfies <see cref="EmailInvariants.EnsureEmailIsValid"/>. A value longer than
+    /// <see cref="EmailInvariants.MaxLength"/> is left to a length rule, as the server leaves it.
+    /// Blank values are not judged here; <see cref="IsValid(object?, ValidationContext)"/> lets them
+    /// through before calling this.
     /// </summary>
     /// <param name="value">The non-blank candidate address.</param>
     /// <returns><see langword="true"/> when the format is acceptable.</returns>
     private static bool IsValidEmailFormat(string value)
     {
-        var index = value.IndexOf('@', StringComparison.Ordinal);
-        return index > 0
-            && index != value.Length - 1
-            && index == value.AsSpan().LastIndexOf('@');
+        var trimmed = value.Trim();
+        return trimmed.Length > EmailInvariants.MaxLength
+            || EmailInvariants.EnsureEmailIsValid(trimmed, nameof(OptionalEmailAttribute)).IsSuccess;
     }
 }

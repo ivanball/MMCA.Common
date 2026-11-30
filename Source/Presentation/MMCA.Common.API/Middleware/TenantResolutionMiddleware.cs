@@ -99,9 +99,8 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
     /// <see langword="null"/> when none yields one.
     /// </summary>
     /// <remarks>
-    /// <see cref="TenantResolutionStrategy.Host"/> is skipped rather than guessed at: it is defined
-    /// but not implemented, and options validation already refuses to start a host that selected it,
-    /// so reaching it here would mean validation was bypassed.
+    /// An undefined strategy value resolves nothing: options validation already refuses to start a
+    /// host that configured one, so reaching it here would mean validation was bypassed.
     /// </remarks>
     private static string? Resolve(HttpContext context, TenancySettings settings)
     {
@@ -112,7 +111,6 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
                 TenantResolutionStrategy.Claim => context.User?.FindFirst(settings.ClaimType)?.Value,
                 TenantResolutionStrategy.Header when settings.TrustTenantHeader =>
                     context.Request.Headers[settings.HeaderName].FirstOrDefault(),
-                TenantResolutionStrategy.Host => null,
                 _ => null,
             };
 

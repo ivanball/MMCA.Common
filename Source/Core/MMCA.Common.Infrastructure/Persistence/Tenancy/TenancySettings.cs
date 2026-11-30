@@ -19,13 +19,6 @@ public enum TenantResolutionStrategy
     /// it in <c>Tenancy:ResolutionOrder</c> explicitly, after <see cref="Claim"/>.
     /// </summary>
     Header = 1,
-
-    /// <summary>
-    /// Derive the tenant from the request host name. <b>Defined but not implemented.</b> The member
-    /// exists so the configuration contract is stable when host-based resolution ships; selecting it
-    /// today fails options validation at startup rather than silently resolving nothing.
-    /// </summary>
-    Host = 2,
 }
 
 /// <summary>

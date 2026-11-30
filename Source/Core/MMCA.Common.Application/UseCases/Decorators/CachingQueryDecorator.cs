@@ -34,7 +34,7 @@ namespace MMCA.Common.Application.UseCases.Decorators;
 /// <para>
 /// The wait on that stampede lock is bounded by
 /// <see cref="QueryCachePipelineSettings.PopulateLockTimeout"/> (<c>Cache:PopulateLockTimeout</c>),
-/// which is unbounded by default. A waiter that gives up is fail-open like every other cache
+/// five seconds by default. A waiter that gives up is fail-open like every other cache
 /// failure here: it runs the inner handler and returns its result uncached.
 /// </para>
 /// </summary>

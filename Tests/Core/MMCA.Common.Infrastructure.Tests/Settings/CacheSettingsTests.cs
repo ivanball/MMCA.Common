@@ -33,8 +33,8 @@ public sealed class CacheSettingsTests
         },
         {
             nameof(CacheSettings.PopulateLockTimeout),
-            Timeout.InfiniteTimeSpan,
-            "the unbounded wait is the stampede protection the populate lock exists for"
+            QueryCachePipelineSettings.DefaultPopulateLockTimeout,
+            "the Infrastructure and Application views of Cache:PopulateLockTimeout share one finite default"
         },
     };
 

@@ -321,9 +321,17 @@ public static partial class DependencyInjection
         /// </remarks>
         public IServiceCollection AddMultiTenancy(IConfiguration configuration)
         {
+            var section = configuration.GetSection(TenancySettings.SectionName);
+
+            // The binder silently drops a list element it cannot convert, so a strategy name the
+            // enum does not define (the removed "Host", a typo) would otherwise vanish and leave the
+            // default order in force. The raw values are checked instead, failing the boot.
             services.AddOptions<TenancySettings>()
-                .Bind(configuration.GetSection(TenancySettings.SectionName))
+                .Bind(section)
                 .ValidateDataAnnotations()
+                .Validate(
+                    _ => !TenancySettingsValidator.HasUnknownConfiguredStrategy(section),
+                    "Tenancy:ResolutionOrder names an unknown resolution strategy. Use \"Claim\" and/or \"Header\".")
                 .ValidateOnStart();
 
             // TryAddEnumerable: two modules calling this must not run the same validation twice.

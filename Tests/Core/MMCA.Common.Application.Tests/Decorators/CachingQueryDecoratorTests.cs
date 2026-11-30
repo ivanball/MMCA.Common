@@ -192,6 +192,43 @@ public sealed class CachingQueryDecoratorTests
 
     // ── Populate-lock budget: a waiter that cannot take the stripe runs uncached ──
     [Fact]
+    public async Task HandleAsync_WithNoConfiguredBudget_AHeldPopulateLockYieldsAnUncachedExecutionNotAHang()
+    {
+        QueryCachePipelineSettings.DefaultPopulateLockTimeout.Should().Be(
+            TimeSpan.FromSeconds(5), "the default wait is finite, so a wedged populate cannot queue requests forever");
+
+        var inner = new Mock<IQueryHandler<DefaultPopulateLockBudgetQuery, Result<string>>>();
+        var cacheService = new Mock<ICacheService>();
+        cacheService.Setup(x => x.GetAsync<Result<string>>("default-populate-lock-budget-key", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Result<string>?)null);
+        inner.Setup(x => x.HandleAsync(It.IsAny<DefaultPopulateLockBudgetQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success("uncached-data"));
+
+        // No pipeline settings at all: the host never called AddCaching, so the default applies.
+        var sut = new CachingQueryDecorator<DefaultPopulateLockBudgetQuery, Result<string>>(
+            inner.Object,
+            cacheService.Object,
+            NullLogger<CachingQueryDecorator<DefaultPopulateLockBudgetQuery, Result<string>>>.Instance);
+
+        Result<string> result;
+        using (await QueryCacheKeyLocks.Locks.AcquireAsync("default-populate-lock-budget-key"))
+        {
+            // The guard is well past the default budget: reaching it means the waiter hung.
+            result = await sut.HandleAsync(new DefaultPopulateLockBudgetQuery())
+                .WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        }
+
+        result.Value.Should().Be("uncached-data");
+        inner.Verify(
+            x => x.HandleAsync(It.IsAny<DefaultPopulateLockBudgetQuery>(), It.IsAny<CancellationToken>()),
+            Times.Once,
+            "fail-open: the expired default budget degrades the query to an uncached read");
+        cacheService.Verify(
+            x => x.SetAsync(It.IsAny<string>(), It.IsAny<Result<string>>(), It.IsAny<TimeSpan?>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
     public async Task HandleAsync_WhenThePopulateLockIsHeldPastTheBudget_ExecutesTheHandlerUncached()
     {
         var inner = new Mock<IQueryHandler<PopulateLockTimeoutQuery, Result<string>>>();
@@ -446,6 +483,12 @@ public sealed record CacheReadFailureQuery : IQueryCacheable
 public sealed record CacheReadCanceledQuery : IQueryCacheable
 {
     public string CacheKey => "cache-read-canceled-key";
+    public TimeSpan CacheDuration => TimeSpan.FromMinutes(5);
+}
+
+public sealed record DefaultPopulateLockBudgetQuery : IQueryCacheable
+{
+    public string CacheKey => "default-populate-lock-budget-key";
     public TimeSpan CacheDuration => TimeSpan.FromMinutes(5);
 }
 

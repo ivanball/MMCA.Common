@@ -162,8 +162,8 @@ internal static class AmbientOrigin
     /// <para>
     /// <b>The <c>mfa</c> claim is intentionally not propagated.</b> A step-up proves a live
     /// interaction at the moment it happened; deferred work (an internal command, an outbox row, a
-    /// broker message) runs later, without that person present, so it never inherits the proof. An
-    /// <c>IRequiresMfa</c> command therefore cannot run deferred: run it inline, inside the request
+    /// broker message) runs later, without that person present, so it never inherits the proof. Work
+    /// that needs a second factor therefore cannot run deferred: run it inline, inside the request
     /// that carried the step-up.
     /// </para>
     /// </remarks>

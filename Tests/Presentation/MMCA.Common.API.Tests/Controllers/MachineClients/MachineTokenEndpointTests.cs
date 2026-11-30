@@ -52,7 +52,7 @@ public sealed class MachineTokenEndpointTests
         var claims = ReadClaims(body.GetProperty("access_token").GetString()!);
         claims.Should().NotContain(c => c.Type == AuthClaimTypes.AuthTime, "no interactive sign-in stands behind a machine token");
         claims.Should().NotContain(c => c.Type == AuthClaimTypes.SessionId, "no refresh session is opened");
-        claims.Should().NotContain(c => c.Type == AuthClaimTypes.MultiFactor, "IRequiresMfa use cases must refuse a machine");
+        claims.Should().NotContain(c => c.Type == AuthClaimTypes.MultiFactor, "a role that requires a second factor must refuse a machine");
     }
 
     [Fact]

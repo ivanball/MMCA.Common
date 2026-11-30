@@ -4,3 +4,8 @@ MMCA.Common.Infrastructure.Context.TenantContext.SetAllTenants() -> void
 MMCA.Common.Infrastructure.Persistence.DbContexts.ApplicationDbContext.IsAllTenantsScope.get -> bool
 MMCA.Common.Infrastructure.Persistence.Tenancy.TenancySettings.TrustTenantHeader.get -> bool
 MMCA.Common.Infrastructure.Persistence.Tenancy.TenancySettings.TrustTenantHeader.init -> void
+*REMOVED*MMCA.Common.Infrastructure.Persistence.ValueGenerators.CosmosIntIdValueGenerator
+*REMOVED*MMCA.Common.Infrastructure.Persistence.ValueGenerators.CosmosIntIdValueGenerator.CosmosIntIdValueGenerator() -> void
+*REMOVED*override MMCA.Common.Infrastructure.Persistence.ValueGenerators.CosmosIntIdValueGenerator.GeneratesTemporaryValues.get -> bool
+*REMOVED*override MMCA.Common.Infrastructure.Persistence.ValueGenerators.CosmosIntIdValueGenerator.Next(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry! entry) -> int
+*REMOVED*MMCA.Common.Infrastructure.Persistence.Tenancy.TenantResolutionStrategy.Host = 2 -> MMCA.Common.Infrastructure.Persistence.Tenancy.TenantResolutionStrategy

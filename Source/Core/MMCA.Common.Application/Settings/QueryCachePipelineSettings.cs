@@ -23,21 +23,22 @@ public sealed class QueryCachePipelineSettings
     public static readonly string SectionName = "Cache";
 
     /// <summary>
-    /// The wait applied when nothing is configured: unbounded, which is the behavior the per-key
-    /// populate lock had before this setting existed.
+    /// The wait applied when nothing is configured: five seconds. Long enough for one request to
+    /// populate a hot key while the rest wait to be served from it, short enough that a wedged
+    /// populate degrades its waiters to uncached reads instead of queueing them indefinitely.
     /// </summary>
-    public static readonly TimeSpan DefaultPopulateLockTimeout = Timeout.InfiniteTimeSpan;
+    public static readonly TimeSpan DefaultPopulateLockTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Gets how long a request that missed the cache waits for the per-key populate lock before
     /// giving up and executing the inner handler uncached.
     /// </summary>
     /// <remarks>
-    /// The default waits indefinitely, so exactly one request per key populates the entry and the
-    /// rest are served from it (stampede protection). A finite value bounds the wait instead: once
-    /// it elapses the waiter proceeds uncached, so a pathologically slow populate cannot hold a
-    /// queue of requests behind it. The trade is that several requests may then run the same query
-    /// at once. Zero or a negative value means no bound, exactly like the default.
+    /// Within the wait exactly one request per key populates the entry and the rest are served from
+    /// it (stampede protection). Once it elapses the waiter proceeds uncached, so a pathologically
+    /// slow populate cannot hold a queue of requests behind it. The trade is that several requests
+    /// may then run the same query at once. Zero or a negative value means no bound: waiters block
+    /// until the populate finishes.
     /// </remarks>
     public TimeSpan PopulateLockTimeout { get; init; } = DefaultPopulateLockTimeout;
 }

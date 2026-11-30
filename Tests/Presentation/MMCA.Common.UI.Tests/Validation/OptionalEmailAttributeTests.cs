@@ -8,8 +8,8 @@ namespace MMCA.Common.UI.Tests.Validation;
 /// <summary>
 /// Unit tests for <see cref="OptionalEmailAttribute"/>: a blank value passes (the field is optional),
 /// and a non-blank value gets the verdict the server's <c>EmailRules</c> gives it. The server rule is
-/// FluentValidation's default <c>EmailAddress()</c> check: exactly one <c>@</c>, neither the first
-/// nor the last character. The accepted and rejected values below are the client half of a parity
+/// the <c>Email</c> value object's own format check (<c>EmailInvariants.EnsureEmailIsValid</c>): one
+/// <c>@</c> and a dotted domain. The accepted and rejected values below are the client half of a parity
 /// corpus whose server half is <c>EmailRules_FormatVerdict_MatchesTheClientParityCorpus</c> in
 /// CommonValidationRulesTests; the two lists must stay identical.
 /// </summary>
@@ -26,11 +26,11 @@ public sealed class OptionalEmailAttributeTests
     [Theory]
     [InlineData("user@example.com")]
     [InlineData("first.last+tag@sub.example.co.uk")]
-    [InlineData("a@b")]
     public void Accepts_WhatTheServerAccepts(string email) =>
         Validate(email).Should().BeEmpty();
 
     [Theory]
+    [InlineData("a@b")]
     [InlineData("plainaddress")]
     [InlineData("@example.com")]
     [InlineData("user@")]

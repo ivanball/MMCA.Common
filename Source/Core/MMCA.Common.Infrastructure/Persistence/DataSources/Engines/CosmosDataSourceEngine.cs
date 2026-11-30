@@ -6,7 +6,6 @@ using MMCA.Common.Domain.Extensions;
 using MMCA.Common.Infrastructure.Persistence.Configuration.EntityTypeConfiguration;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.Tenancy;
-using MMCA.Common.Infrastructure.Persistence.ValueGenerators;
 
 namespace MMCA.Common.Infrastructure.Persistence.DataSources.Engines;
 
@@ -83,11 +82,27 @@ internal sealed class CosmosDataSourceEngine : IDataSourceEngine
         new CosmosDbContext(Options, serviceProvider, assemblyProvider, physical);
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Cosmos DB generates no keys, and a client-side counter cannot be unique across instances or
+    /// across a restart, so an entity marked <c>[IdValueGenerated]</c> is refused here, at model
+    /// build, rather than handed colliding ids at run time. A Cosmos entity assigns its own id
+    /// (a <see cref="Guid"/>, or any value its factory derives).
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The entity is marked <c>[IdValueGenerated]</c>.</exception>
     public void ApplyKeyAndTableMapping<TEntity, TIdentifierType>(EntityTypeBuilder<TEntity> builder)
         where TEntity : AuditableBaseEntity<TIdentifierType>
         where TIdentifierType : notnull
     {
         ArgumentNullException.ThrowIfNull(builder);
+
+        if (typeof(TEntity).IsIdValueGenerated)
+        {
+            throw new InvalidOperationException(
+                $"Entity '{typeof(TEntity).FullName}' is mapped to Cosmos DB but marked [IdValueGenerated]. "
+                + "Cosmos DB generates no keys and a client-side counter cannot be unique across instances, "
+                + "so a Cosmos entity must assign its own id: remove [IdValueGenerated] and set the id in the "
+                + "entity's factory (a Guid key is the usual choice).");
+        }
 
         // All of a module's entities share one container, so relationships and the navigation
         // populators work; the entity Id is the partition key.
@@ -95,10 +110,7 @@ internal sealed class CosmosDataSourceEngine : IDataSourceEngine
             .ToContainer(NamespaceConventions.GetModuleName(typeof(TEntity)) ?? typeof(TEntity).Name)
             .HasPartitionKey(p => p.Id);
         builder.HasKey(p => p.Id);
-        if (typeof(TEntity).IsIdValueGenerated)
-            builder.Property(p => p.Id).HasValueGenerator<CosmosIntIdValueGenerator>();
-        else
-            builder.Property(p => p.Id).ValueGeneratedNever();
+        builder.Property(p => p.Id).ValueGeneratedNever();
     }
 
     /// <inheritdoc />
