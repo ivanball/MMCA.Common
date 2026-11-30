@@ -129,7 +129,9 @@ MMCA.Common.Infrastructure.Context.CurrentUserService.Role.get -> string?
 MMCA.Common.Infrastructure.Context.CurrentUserService.User.get -> System.Security.Claims.ClaimsPrincipal!
 MMCA.Common.Infrastructure.Context.CurrentUserService.UserId.get -> int?
 MMCA.Common.Infrastructure.Context.TenantContext
+MMCA.Common.Infrastructure.Context.TenantContext.IsAllTenants.get -> bool
 MMCA.Common.Infrastructure.Context.TenantContext.IsResolved.get -> bool
+MMCA.Common.Infrastructure.Context.TenantContext.SetAllTenants() -> void
 MMCA.Common.Infrastructure.Context.TenantContext.SetTenant(string! tenantId) -> void
 MMCA.Common.Infrastructure.Context.TenantContext.TenantContext() -> void
 MMCA.Common.Infrastructure.Context.TenantContext.TenantId.get -> string?
@@ -566,6 +568,7 @@ MMCA.Common.Infrastructure.Persistence.DbContexts.ApplicationDbContext.ApplyTena
 MMCA.Common.Infrastructure.Persistence.DbContexts.ApplicationDbContext.ConfigureConcurrencyTokens(Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder) -> void
 MMCA.Common.Infrastructure.Persistence.DbContexts.ApplicationDbContext.CurrentTenantId.get -> string?
 MMCA.Common.Infrastructure.Persistence.DbContexts.ApplicationDbContext.DataSourceKey.get -> MMCA.Common.Application.Interfaces.Infrastructure.Persistence.DataSourceKey
+MMCA.Common.Infrastructure.Persistence.DbContexts.ApplicationDbContext.IsAllTenantsScope.get -> bool
 MMCA.Common.Infrastructure.Persistence.DbContexts.ApplicationDbContext.SaveChanges(int? userId) -> int
 MMCA.Common.Infrastructure.Persistence.DbContexts.ApplicationDbContext.SaveChangesAsync(int? userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
 MMCA.Common.Infrastructure.Persistence.DbContexts.CosmosDbContext
@@ -576,6 +579,7 @@ MMCA.Common.Infrastructure.Persistence.DbContexts.DataSourceModelCacheKeyFactory
 MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextHelper
 MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOptions
 MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOptions.AddConfigurationAssembly(System.Reflection.Assembly! assembly) -> MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOptions!
+MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOptions.AddModelContributor(MMCA.Common.Infrastructure.Persistence.DbContexts.IModelContributor! contributor) -> MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOptions!
 MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOptions.AddStronglyTypedIdAssembly(System.Reflection.Assembly! assembly) -> MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOptions!
 MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOptions.ConfigurationAssemblies.get -> System.Collections.Generic.IList<System.Reflection.Assembly!>!
 MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOptions.ConnectionStrings.get -> MMCA.Common.Infrastructure.Persistence.DataSources.ConnectionStringSettings!
@@ -602,6 +606,7 @@ MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOpti
 MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOptions.EnableViewAsGrants.set -> void
 MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOptions.EnableWebhooks.get -> bool
 MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOptions.EnableWebhooks.set -> void
+MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOptions.ModelContributors.get -> System.Collections.Generic.IList<MMCA.Common.Infrastructure.Persistence.DbContexts.IModelContributor!>!
 MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOptions.StronglyTypedIdAssemblies.get -> System.Collections.Generic.IList<System.Reflection.Assembly!>!
 MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOptions.UseSqlServerServiceDatabase(string! dataSourceName, string! connectionStringVariable, string! localDatabaseName, System.Reflection.Assembly! migrationsAssembly) -> MMCA.Common.Infrastructure.Persistence.DbContexts.Design.DesignTimeDbContextOptions!
 MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.DbContextFactory
@@ -647,8 +652,15 @@ MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.TransactionCommitAmbig
 MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.TransactionCommitAmbiguousException.TransactionCommitAmbiguousException(System.Exception! innerException, System.Collections.Generic.IReadOnlyList<string!>! committedSources, string? ambiguousSource, System.Collections.Generic.IReadOnlyList<string!>! rolledBackSources) -> void
 MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.TransactionCommitAmbiguousException.TransactionCommitAmbiguousException(string! message) -> void
 MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.TransactionCommitAmbiguousException.TransactionCommitAmbiguousException(string! message, System.Exception! innerException) -> void
+MMCA.Common.Infrastructure.Persistence.DbContexts.IModelContributor
+MMCA.Common.Infrastructure.Persistence.DbContexts.IModelContributor.AppliesTo(MMCA.Common.Infrastructure.Persistence.DataSources.PhysicalDataSource! source) -> bool
+MMCA.Common.Infrastructure.Persistence.DbContexts.IModelContributor.Configure(Microsoft.EntityFrameworkCore.ModelBuilder! modelBuilder, MMCA.Common.Application.Interfaces.Infrastructure.Persistence.DataSource engine) -> void
+MMCA.Common.Infrastructure.Persistence.DbContexts.IModelContributor.Phase.get -> MMCA.Common.Infrastructure.Persistence.DbContexts.ModelContributorPhase
 MMCA.Common.Infrastructure.Persistence.DbContexts.INpgsqlDataSourceConfigurator
 MMCA.Common.Infrastructure.Persistence.DbContexts.INpgsqlDataSourceConfigurator.Configure(Npgsql.NpgsqlDataSourceBuilder! builder) -> void
+MMCA.Common.Infrastructure.Persistence.DbContexts.ModelContributorPhase
+MMCA.Common.Infrastructure.Persistence.DbContexts.ModelContributorPhase.AfterEntityPasses = 1 -> MMCA.Common.Infrastructure.Persistence.DbContexts.ModelContributorPhase
+MMCA.Common.Infrastructure.Persistence.DbContexts.ModelContributorPhase.BeforeEntityPasses = 0 -> MMCA.Common.Infrastructure.Persistence.DbContexts.ModelContributorPhase
 MMCA.Common.Infrastructure.Persistence.DbContexts.PostgreSQLDbContext
 MMCA.Common.Infrastructure.Persistence.DbContexts.PostgreSQLDbContext.PostgreSQLDbContext(Microsoft.EntityFrameworkCore.DbContextOptions<MMCA.Common.Infrastructure.Persistence.DbContexts.PostgreSQLDbContext!>! options, System.IServiceProvider! serviceProvider, MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IEntityConfigurationAssemblyProvider! assemblyProvider, MMCA.Common.Infrastructure.Persistence.DataSources.PhysicalDataSource! physicalDataSource) -> void
 MMCA.Common.Infrastructure.Persistence.DbContexts.SQLServerDbContext
@@ -693,19 +705,15 @@ MMCA.Common.Infrastructure.Persistence.EntityConfigurationOptions.AdditionalAsse
 MMCA.Common.Infrastructure.Persistence.EntityConfigurationOptions.EntityConfigurationOptions() -> void
 MMCA.Common.Infrastructure.Persistence.FeatureFlags.FeatureFlagOverrideModelBuilderExtensions
 MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxStore
-MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxStore.Abandon(System.Guid messageId) -> bool
-MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxStore.AlreadyProcessedAsync(System.Guid messageId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
-MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxStore.CompleteAsync(System.Guid messageId, string! eventType, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxStore.EfInboxStore(MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.IDbContextFactory! dbContextFactory, MMCA.Common.Infrastructure.Persistence.DataSources.IDataSourceResolver! dataSourceResolver, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxSettings!>! outboxOptions, MMCA.Common.Application.Interfaces.Infrastructure.Auth.ICurrentUserService! currentUserService, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxStore!>! logger, System.TimeProvider! timeProvider) -> void
-MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxStore.MarkProcessedAsync(System.Guid messageId, string! eventType, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
-MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxStore.TryBeginAsync(System.Guid messageId, string! eventType, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxStore.IsProcessedAsync(System.Guid messageId, string! consumer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxStore.RecordAsync(System.Guid messageId, string! eventType, string! consumer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Persistence.Inbox.IInboxStore
-MMCA.Common.Infrastructure.Persistence.Inbox.IInboxStore.Abandon(System.Guid messageId) -> bool
-MMCA.Common.Infrastructure.Persistence.Inbox.IInboxStore.AlreadyProcessedAsync(System.Guid messageId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
-MMCA.Common.Infrastructure.Persistence.Inbox.IInboxStore.CompleteAsync(System.Guid messageId, string! eventType, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
-MMCA.Common.Infrastructure.Persistence.Inbox.IInboxStore.MarkProcessedAsync(System.Guid messageId, string! eventType, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
-MMCA.Common.Infrastructure.Persistence.Inbox.IInboxStore.TryBeginAsync(System.Guid messageId, string! eventType, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.Infrastructure.Persistence.Inbox.IInboxStore.IsProcessedAsync(System.Guid messageId, string! consumer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.Infrastructure.Persistence.Inbox.IInboxStore.RecordAsync(System.Guid messageId, string! eventType, string! consumer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Persistence.Inbox.InboxMessage
+MMCA.Common.Infrastructure.Persistence.Inbox.InboxMessage.Consumer.get -> string!
+MMCA.Common.Infrastructure.Persistence.Inbox.InboxMessage.Consumer.init -> void
 MMCA.Common.Infrastructure.Persistence.Inbox.InboxMessage.EventType.get -> string!
 MMCA.Common.Infrastructure.Persistence.Inbox.InboxMessage.EventType.init -> void
 MMCA.Common.Infrastructure.Persistence.Inbox.InboxMessage.Id.get -> System.Guid
@@ -850,6 +858,10 @@ MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxSettings.Retr
 MMCA.Common.Infrastructure.Persistence.Outbox.OutboxMessage
 MMCA.Common.Infrastructure.Persistence.Outbox.OutboxMessage.CorrelationId.get -> string?
 MMCA.Common.Infrastructure.Persistence.Outbox.OutboxMessage.CorrelationId.init -> void
+MMCA.Common.Infrastructure.Persistence.Outbox.OutboxMessage.DeadLetterReason.get -> string?
+MMCA.Common.Infrastructure.Persistence.Outbox.OutboxMessage.DeadLetterReason.set -> void
+MMCA.Common.Infrastructure.Persistence.Outbox.OutboxMessage.DeadLetteredOn.get -> System.DateTime?
+MMCA.Common.Infrastructure.Persistence.Outbox.OutboxMessage.DeadLetteredOn.set -> void
 MMCA.Common.Infrastructure.Persistence.Outbox.OutboxMessage.DeserializeEvent() -> MMCA.Common.Domain.Interfaces.IDomainEvent?
 MMCA.Common.Infrastructure.Persistence.Outbox.OutboxMessage.EventType.get -> string!
 MMCA.Common.Infrastructure.Persistence.Outbox.OutboxMessage.EventType.init -> void
@@ -889,10 +901,10 @@ MMCA.Common.Infrastructure.Persistence.Outbox.OutboxMessage.UserRoles.init -> vo
 MMCA.Common.Infrastructure.Persistence.Outbox.OutboxOrigin
 MMCA.Common.Infrastructure.Persistence.Outbox.OutboxOrigin.CorrelationId.get -> string?
 MMCA.Common.Infrastructure.Persistence.Outbox.OutboxOrigin.CorrelationId.init -> void
-MMCA.Common.Infrastructure.Persistence.Outbox.OutboxOrigin.Deconstruct(out int? UserId, out string? UserRoles, out string? TenantId, out string? CorrelationId) -> void
+MMCA.Common.Infrastructure.Persistence.Outbox.OutboxOrigin.Deconstruct(out int? UserId, out string? UserRoles, out string? UserPermissions, out string? TenantId, out string? CorrelationId) -> void
 MMCA.Common.Infrastructure.Persistence.Outbox.OutboxOrigin.Equals(MMCA.Common.Infrastructure.Persistence.Outbox.OutboxOrigin other) -> bool
 MMCA.Common.Infrastructure.Persistence.Outbox.OutboxOrigin.OutboxOrigin() -> void
-MMCA.Common.Infrastructure.Persistence.Outbox.OutboxOrigin.OutboxOrigin(int? UserId, string? UserRoles, string? TenantId, string? CorrelationId) -> void
+MMCA.Common.Infrastructure.Persistence.Outbox.OutboxOrigin.OutboxOrigin(int? UserId, string? UserRoles, string? UserPermissions, string? TenantId, string? CorrelationId) -> void
 MMCA.Common.Infrastructure.Persistence.Outbox.OutboxOrigin.TenantId.get -> string?
 MMCA.Common.Infrastructure.Persistence.Outbox.OutboxOrigin.TenantId.init -> void
 MMCA.Common.Infrastructure.Persistence.Outbox.OutboxOrigin.UserId.get -> int?
@@ -943,6 +955,8 @@ MMCA.Common.Infrastructure.Persistence.Tenancy.TenancySettings.RequireTenant.ini
 MMCA.Common.Infrastructure.Persistence.Tenancy.TenancySettings.ResolutionOrder.get -> System.Collections.Generic.List<MMCA.Common.Infrastructure.Persistence.Tenancy.TenantResolutionStrategy>!
 MMCA.Common.Infrastructure.Persistence.Tenancy.TenancySettings.TenancySettings() -> void
 MMCA.Common.Infrastructure.Persistence.Tenancy.TenancySettings.Tenants.get -> System.Collections.Generic.Dictionary<string!, MMCA.Common.Infrastructure.Persistence.Tenancy.TenantEntrySettings!>!
+MMCA.Common.Infrastructure.Persistence.Tenancy.TenancySettings.TrustTenantHeader.get -> bool
+MMCA.Common.Infrastructure.Persistence.Tenancy.TenancySettings.TrustTenantHeader.init -> void
 MMCA.Common.Infrastructure.Persistence.Tenancy.TenantDataSourceOverrideSettings
 MMCA.Common.Infrastructure.Persistence.Tenancy.TenantDataSourceOverrideSettings.CosmosConnectionString.get -> string?
 MMCA.Common.Infrastructure.Persistence.Tenancy.TenantDataSourceOverrideSettings.CosmosConnectionString.init -> void
@@ -961,9 +975,6 @@ MMCA.Common.Infrastructure.Persistence.Tenancy.TenantEntrySettings.TenantEntrySe
 MMCA.Common.Infrastructure.Persistence.Tenancy.TenantResolutionStrategy
 MMCA.Common.Infrastructure.Persistence.Tenancy.TenantResolutionStrategy.Claim = 0 -> MMCA.Common.Infrastructure.Persistence.Tenancy.TenantResolutionStrategy
 MMCA.Common.Infrastructure.Persistence.Tenancy.TenantResolutionStrategy.Header = 1 -> MMCA.Common.Infrastructure.Persistence.Tenancy.TenantResolutionStrategy
-MMCA.Common.Infrastructure.Persistence.Tenancy.TenantResolutionStrategy.Host = 2 -> MMCA.Common.Infrastructure.Persistence.Tenancy.TenantResolutionStrategy
-MMCA.Common.Infrastructure.Persistence.ValueGenerators.CosmosIntIdValueGenerator
-MMCA.Common.Infrastructure.Persistence.ValueGenerators.CosmosIntIdValueGenerator.CosmosIntIdValueGenerator() -> void
 MMCA.Common.Infrastructure.Persistence.Webhooks.WebhookSubscriptionModelBuilderExtensions
 MMCA.Common.Infrastructure.Scheduling.ScheduledJobEntry
 MMCA.Common.Infrastructure.Scheduling.ScheduledJobEntry.CronExpression.get -> string!
@@ -1121,8 +1132,6 @@ override MMCA.Common.Infrastructure.Persistence.Interceptors.DomainEventSaveChan
 override MMCA.Common.Infrastructure.Persistence.Interceptors.TenantSaveChangesInterceptor.SavingChanges(Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData! eventData, Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result) -> Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>
 override MMCA.Common.Infrastructure.Persistence.Interceptors.TenantSaveChangesInterceptor.SavingChangesAsync(Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData! eventData, Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>>
 override MMCA.Common.Infrastructure.Persistence.Outbox.OutboxOrigin.GetHashCode() -> int
-override MMCA.Common.Infrastructure.Persistence.ValueGenerators.CosmosIntIdValueGenerator.GeneratesTemporaryValues.get -> bool
-override MMCA.Common.Infrastructure.Persistence.ValueGenerators.CosmosIntIdValueGenerator.Next(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry! entry) -> int
 override sealed MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition.Completed.Equals(MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition? other) -> bool
 override sealed MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition.DeadLetter.Equals(MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition? other) -> bool
 override sealed MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition.Redeliver.Equals(MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition? other) -> bool

@@ -144,6 +144,7 @@ MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.In
 MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.ResetDatabaseAsync() -> System.Threading.Tasks.Task!
 MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.Services.get -> System.IServiceProvider!
 MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.SqlServerIntegrationTestFixtureBase() -> void
+MMCA.Common.Testing.Registrations.RegistrationGraphSnapshot
 MMCA.Common.Testing.Support.DependencyInjectionAssert
 MMCA.Common.Testing.Support.EvictOutputCacheAssertions
 MMCA.Common.Testing.Support.FeatureManagementTestExtensions
@@ -267,6 +268,9 @@ static MMCA.Common.Testing.Fixtures.CrossServiceDataSource.operator ==(MMCA.Comm
 static MMCA.Common.Testing.Fixtures.CrossServiceFixtureBase.ComposeConnectionString(string! baseConnectionString, string! databaseName, string? applicationName = null) -> string!
 static MMCA.Common.Testing.Fixtures.CrossServiceHostIsolation.IsolateCrossServiceHost<TEntryPoint>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Testing.Fixtures.IntegrationTestBase<TFixture>.NextId() -> int
+static MMCA.Common.Testing.Registrations.RegistrationGraphSnapshot.Capture(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> System.Collections.Generic.IReadOnlyList<string!>!
+static MMCA.Common.Testing.Registrations.RegistrationGraphSnapshot.CaptureText(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> string!
+static MMCA.Common.Testing.Registrations.RegistrationGraphSnapshot.TypeName(System.Type! type) -> string!
 static MMCA.Common.Testing.Support.DependencyInjectionAssert.ReturnsSameCollection(System.Func<Microsoft.Extensions.DependencyInjection.IServiceCollection!, Microsoft.Extensions.DependencyInjection.IServiceCollection!>! register) -> void
 static MMCA.Common.Testing.Support.EvictOutputCacheAssertions.EvictedTagsOf<TController>(string! actionName) -> string![]!
 static MMCA.Common.Testing.Support.FeatureManagementTestExtensions.ConfigureTestFeatureFlags(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Collections.Generic.Dictionary<string!, bool>! features) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
@@ -279,6 +283,7 @@ static MMCA.Common.Testing.Support.ServiceCollectionFakeExtensions.ReplaceWithFa
 static MMCA.Common.Testing.Support.TestPolling.PollUntilAsync<T>(System.Func<System.Threading.Tasks.Task<T>!>! probe, System.Func<T, bool>! isSatisfied, System.TimeSpan? timeout = null, System.TimeSpan? interval = null) -> System.Threading.Tasks.Task<T>!
 virtual MMCA.Common.Testing.Conformance.DecoratorPipelineOrderTestsBase<TCommand, TCommandResult, TQuery, TQueryResult>.ExpectedCommandDecorators.get -> System.Collections.Generic.IReadOnlyList<string!>!
 virtual MMCA.Common.Testing.Conformance.DecoratorPipelineOrderTestsBase<TCommand, TCommandResult, TQuery, TQueryResult>.ExpectedQueryDecorators.get -> System.Collections.Generic.IReadOnlyList<string!>!
+virtual MMCA.Common.Testing.Conformance.DecoratorPipelineOrderTestsBase<TCommand, TCommandResult, TQuery, TQueryResult>.UsesQueryCaching.get -> bool
 virtual MMCA.Common.Testing.Conformance.GracefulShutdownTestsBase<TEntryPoint>.CreateFactory() -> MMCA.Common.Testing.Fixtures.ProductionHostApplicationFactory<TEntryPoint!>!
 virtual MMCA.Common.Testing.Conformance.GracefulShutdownTestsBase<TEntryPoint>.ShutdownTimeoutSeconds.get -> int
 virtual MMCA.Common.Testing.Conformance.MiddlewarePipelineOrderTestsBase.Configure.get -> System.Action<MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineBuilder!>?

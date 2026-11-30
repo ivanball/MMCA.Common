@@ -102,6 +102,9 @@ MMCA.Common.Testing.Architecture.CostTagConventionTestsBase
 MMCA.Common.Testing.Architecture.CostTagConventionTestsBase.CostTagConventionTestsBase() -> void
 MMCA.Common.Testing.Architecture.CostTagConventionTestsBase.EveryContainerApp_CarriesAServiceTag() -> void
 MMCA.Common.Testing.Architecture.CostTagConventionTestsBase.ServiceDatabases_CarryTheServiceTagOfTheOwningApp() -> void
+MMCA.Common.Testing.Architecture.CqrsContractTestsBase
+MMCA.Common.Testing.Architecture.CqrsContractTestsBase.CqrsContractTestsBase() -> void
+MMCA.Common.Testing.Architecture.CqrsContractTestsBase.CqrsContracts_ShouldMatch_TheirHandlers() -> void
 MMCA.Common.Testing.Architecture.CrossModuleReferenceTestsBase
 MMCA.Common.Testing.Architecture.CrossModuleReferenceTestsBase.CrossModuleProjectReferences_ShouldMatch_TheAllowlist() -> void
 MMCA.Common.Testing.Architecture.CrossModuleReferenceTestsBase.CrossModuleReferenceTestsBase() -> void
@@ -149,6 +152,7 @@ MMCA.Common.Testing.Architecture.EventConventionTestsBase.EventUpcasters_ShouldI
 MMCA.Common.Testing.Architecture.EventConventionTestsBase.IntegrationEvents_ShouldDeclare_EventName() -> void
 MMCA.Common.Testing.Architecture.EventConventionTestsBase.IntegrationEvents_ShouldDeclare_SchemaVersion() -> void
 MMCA.Common.Testing.Architecture.EventConventionTestsBase.IntegrationEvents_ShouldInherit_BaseIntegrationEvent() -> void
+MMCA.Common.Testing.Architecture.EventConventionTestsBase.IntegrationEvents_ShouldNotHold_Entities() -> void
 MMCA.Common.Testing.Architecture.EventConventionTestsBase.IntegrationEvents_ShouldResideIn_SharedIntegrationEventsNamespace() -> void
 MMCA.Common.Testing.Architecture.FeatureFlagLifecycleTestsBase
 MMCA.Common.Testing.Architecture.FeatureFlagLifecycleTestsBase.FeatureFlagLifecycleTestsBase() -> void
@@ -407,6 +411,9 @@ MMCA.Common.Testing.Architecture.UIArchitectureConventionTestsBase
 MMCA.Common.Testing.Architecture.UIArchitectureConventionTestsBase.CodeBehinds_StayWithinTheLineCap() -> void
 MMCA.Common.Testing.Architecture.UIArchitectureConventionTestsBase.RazorFiles_KeepInlineCodeBlocksSmall() -> void
 MMCA.Common.Testing.Architecture.UIArchitectureConventionTestsBase.UIArchitectureConventionTestsBase() -> void
+MMCA.Common.Testing.Architecture.ValidationErrorCodeTestsBase
+MMCA.Common.Testing.Architecture.ValidationErrorCodeTestsBase.ValidationErrorCodeTestsBase() -> void
+MMCA.Common.Testing.Architecture.ValidationErrorCodeTestsBase.ValidationErrorCodes_ShouldNotBe_FluentValidationDefaults() -> void
 abstract MMCA.Common.Testing.Architecture.AggregateConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.AiDependencyIsolationTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.AnonymousEndpointTestsBase.AllowedAnonymousEndpoints.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
@@ -430,6 +437,7 @@ abstract MMCA.Common.Testing.Architecture.ContractImplementationTestsBase.Map.ge
 abstract MMCA.Common.Testing.Architecture.ControllerConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.CostTagConventionTestsBase.DatabaseNamePrefix.get -> string!
 abstract MMCA.Common.Testing.Architecture.CostTagConventionTestsBase.MinimumContainerApps.get -> int
+abstract MMCA.Common.Testing.Architecture.CqrsContractTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.CrossModuleReferenceTestsBase.AllowedCrossModuleReferences.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 abstract MMCA.Common.Testing.Architecture.CrossModuleReferenceTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.CrossModuleReferenceTestsBase.RepoRoot.get -> string!
@@ -502,6 +510,7 @@ abstract MMCA.Common.Testing.Architecture.StronglyTypedIdTestsBase.Map.get -> MM
 abstract MMCA.Common.Testing.Architecture.SubstitutabilityTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.TenantScopeConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.UIArchitectureConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
+abstract MMCA.Common.Testing.Architecture.ValidationErrorCodeTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 const MMCA.Common.Testing.Architecture.ArchitectureRules.GovernedAiPackageNamespace = "MMCA.Common.AI" -> string!
 const MMCA.Common.Testing.Architecture.ArchitectureRules.GovernedAiPackagePrefix = "MMCA.Common.AI." -> string!
 const MMCA.Common.Testing.Architecture.ArchitectureRules.ServiceContractAttributeFullName = "MMCA.Common.Shared.Abstractions.ServiceContractAttribute" -> string!
@@ -554,6 +563,7 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.ControllersInheritApiC
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ConventionForeignKeysRestrictDeletes(object! model) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.CountMcpTools(System.Collections.Generic.IEnumerable<System.Reflection.Assembly!>! assemblies) -> int
 static MMCA.Common.Testing.Architecture.ArchitectureRules.CountNamedPermissions(System.Collections.Generic.IEnumerable<System.Reflection.Assembly!>! assemblies) -> int
+static MMCA.Common.Testing.Architecture.ArchitectureRules.CqrsContractsMatchHandlers(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.CrossModuleReferencesMatchAllowlist(string! repoRoot, string! modulesFolder, string! repoToken, System.Collections.Generic.IReadOnlyCollection<string!>! moduleNames, System.Collections.Generic.IReadOnlyCollection<string!>! allowedReferences) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.DirectTokenReads(string! relativePath, System.Collections.Generic.IReadOnlyList<string!>! lines) -> System.Collections.Generic.IEnumerable<string!>!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.DistinctErrorCodeCount(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> int
@@ -600,6 +610,7 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.HardDeletesOnlyInAllow
 static MMCA.Common.Testing.Architecture.ArchitectureRules.InfrastructureDoesNotDependOnApi(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.InlineStyleViolations(string! relativePath, System.Collections.Generic.IReadOnlyList<string!>! lines) -> System.Collections.Generic.IEnumerable<string!>!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.IntegrationEventPayloadsAreDomainFree(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.IntegrationEventPayloadsHoldNoEntities(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.IntegrationEventsAreImmutable(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.IntegrationEventsDeclareEventName(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.IntegrationEventsDeclareSchemaVersion(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
@@ -670,6 +681,7 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.UiDoesNotDependOnDomai
 static MMCA.Common.Testing.Architecture.ArchitectureRules.UiDoesNotDependOnInfrastructure(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.UpdateRequestsAreNotConcurrencyAware(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.UserVisibleTextIsLocalized(string! sourceRoot, System.Collections.Generic.IReadOnlyCollection<string!>! allowedFileSuffixes, int minimumScannedFiles = 0) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.ValidationErrorCodesAreNotValidatorNames(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ValidatorsAreCoLocatedWithTheirContracts(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ValidatorsHaveValidatorOrRulesSuffix(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ValidatorsResideInApplicationLayer(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
