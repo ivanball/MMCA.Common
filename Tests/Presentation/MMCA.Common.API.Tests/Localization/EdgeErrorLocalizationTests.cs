@@ -18,7 +18,7 @@ public sealed class EdgeErrorLocalizationTests
     private sealed class StubErrorLocalizer : IErrorLocalizer
     {
         public string Localize(string code, string fallbackMessage) =>
-            code == "PhoneNumber.Empty" ? "ES: teléfono vacío" : fallbackMessage;
+            code == "Email.Empty" ? "ES: correo vacío" : fallbackMessage;
     }
 
     private sealed class TestController : ApiControllerBase
@@ -47,7 +47,7 @@ public sealed class EdgeErrorLocalizationTests
     public void HandleFailure_LocalizesMessage_ButKeepsTitleCodeSourceTarget()
     {
         TestController sut = CreateController(new StubErrorLocalizer());
-        Error[] errors = [Error.Invariant("PhoneNumber.Empty", "Phone number cannot be empty.", "Ensure", "phoneNumber")];
+        Error[] errors = [Error.Invariant("Email.Empty", "Email address cannot be empty.", "Ensure", "email")];
 
         ObjectResult result = sut.Invoke(errors);
 
@@ -59,23 +59,23 @@ public sealed class EdgeErrorLocalizationTests
         entries.Should().NotBeNull();
         object entry = entries![0];
         System.Type type = entry.GetType();
-        type.GetProperty("Code")!.GetValue(entry).Should().Be("PhoneNumber.Empty");
-        type.GetProperty("Message")!.GetValue(entry).Should().Be("ES: teléfono vacío");
+        type.GetProperty("Code")!.GetValue(entry).Should().Be("Email.Empty");
+        type.GetProperty("Message")!.GetValue(entry).Should().Be("ES: correo vacío");
         type.GetProperty("Source")!.GetValue(entry).Should().Be("Ensure");
-        type.GetProperty("Target")!.GetValue(entry).Should().Be("phoneNumber");
+        type.GetProperty("Target")!.GetValue(entry).Should().Be("email");
     }
 
     [Fact]
     public void HandleFailure_WithNoLocalizerRegistered_KeepsEnglishMessage()
     {
         TestController sut = CreateController(localizer: null);
-        Error[] errors = [Error.Invariant("PhoneNumber.Empty", "Phone number cannot be empty.")];
+        Error[] errors = [Error.Invariant("Email.Empty", "Email address cannot be empty.")];
 
         ObjectResult result = sut.Invoke(errors);
 
         var problem = result.Value as ProblemDetails;
         var entries = problem!.Extensions["errors"] as object[];
         object entry = entries![0];
-        entry.GetType().GetProperty("Message")!.GetValue(entry).Should().Be("Phone number cannot be empty.");
+        entry.GetType().GetProperty("Message")!.GetValue(entry).Should().Be("Email address cannot be empty.");
     }
 }

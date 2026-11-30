@@ -155,7 +155,7 @@ public interface IAuthenticationService
         string lastName,
         CancellationToken cancellationToken = default)
         => Task.FromResult(Result.Failure<AuthenticationResponse>(
-            Error.Failure("Auth.ExternalLoginNotSupported", "External login is not supported.")));
+            Error.Validation("Auth.ExternalLoginNotSupported", "External login is not supported.")));
 
     /// <summary>
     /// Opens a session for an account whose owner has just proved control of its email address by

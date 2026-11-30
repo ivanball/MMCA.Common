@@ -644,7 +644,7 @@ public sealed class StubTwoFactorSecretProtector : ITwoFactorSecretProtector
     public Result<string> Unprotect(string protectedSecret) =>
         protectedSecret.StartsWith(Prefix, StringComparison.Ordinal)
             ? Result.Success(protectedSecret[Prefix.Length..])
-            : Result.Failure<string>(Error.Failure("Test.Unreadable", "Unreadable."));
+            : Result.Failure<string>(Error.Validation("Test.Unreadable", "Unreadable."));
 }
 
 /// <summary>Concrete begin-enrollment handler supplying the account-label hook.</summary>

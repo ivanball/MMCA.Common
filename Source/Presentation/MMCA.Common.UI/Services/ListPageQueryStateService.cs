@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Primitives;
+using MMCA.Common.Shared.Abstractions;
 
 namespace MMCA.Common.UI.Services;
 
@@ -42,9 +43,10 @@ public sealed class ListPageQueryStateService(NavigationManager navigation)
     private const string DenseMarker = "1";
 
     /// <summary>
-    /// Largest page size a URL may ask for; the same ceiling <c>KeysetPageRequest.MaxPageSize</c> states.
+    /// Largest page size a URL may ask for: <see cref="KeysetPageRequest.MaxPageSize"/>, the one
+    /// framework page cap.
     /// </summary>
-    private const int MaxPageSize = 1000;
+    private const int MaxPageSize = KeysetPageRequest.MaxPageSize;
 
     /// <summary>
     /// Reads list-page state from the current <see cref="NavigationManager.Uri"/>.

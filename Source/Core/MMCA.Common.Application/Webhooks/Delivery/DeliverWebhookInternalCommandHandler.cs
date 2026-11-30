@@ -43,7 +43,7 @@ internal sealed partial class DeliverWebhookInternalCommandHandler(
             // The table is only mapped while webhooks are on, so a row queued before they were switched
             // off is left to retry and dead-letter, where it stays requeue-able.
             LogWebhooksDisabled(logger, command.DeliveryId);
-            return Result.Failure(Error.Failure(
+            return Result.Failure(Error.Unexpected(
                 WebhookErrorCodes.DeliveryFailed,
                 "Webhooks are disabled in this host (Webhooks:Enabled is false).",
                 nameof(HandleAsync)));
@@ -114,11 +114,11 @@ internal sealed partial class DeliverWebhookInternalCommandHandler(
         // SecretUnreadable: the processor retries with backoff and dead-letters after MaxAttempts.
         LogDeliveryFailed(logger, command.DeliveryId, command.SubscriptionId, reason);
         return Result.Failure(outcome.Status == WebhookSendStatus.SecretUnreadable
-            ? Error.Failure(
+            ? Error.Unexpected(
                 WebhookErrorCodes.SecretUnreadable,
                 "The webhook signing secret could not be unprotected on this replica.",
                 nameof(HandleAsync))
-            : Error.Failure(
+            : Error.Unavailable(
                 WebhookErrorCodes.DeliveryFailed,
                 $"The webhook delivery failed: {reason}.",
                 nameof(HandleAsync)));

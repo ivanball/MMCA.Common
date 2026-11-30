@@ -44,7 +44,7 @@ public sealed class NotificationInboxTests : BunitTestBase
     // A failed call. The message is not a resource key, so the localizer passes it through verbatim
     // and the toast text can be asserted exactly.
     private static Result<T> LoadFailure<T>(string message)
-        => Result.Failure<T>(Error.Failure("Notif.Inbox.LoadFailed", message));
+        => Result.Failure<T>(Error.Validation("Notif.Inbox.LoadFailed", message));
 
     private static UserNotificationDTO Unread(int id)
         => new()
@@ -161,7 +161,7 @@ public sealed class NotificationInboxTests : BunitTestBase
             .ReturnsAsync(Inbox(Unread(7)));
         _inbox
             .Setup(x => x.MarkReadAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(Error.Failure("Notif.MarkRead.Failed", "That notification could not be marked read.")));
+            .ReturnsAsync(Result.Failure(Error.Validation("Notif.MarkRead.Failed", "That notification could not be marked read.")));
 
         var cut = RenderUnderTest<NotificationInbox>(_ => { });
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("Notice 7"));
@@ -292,7 +292,7 @@ public sealed class NotificationInboxTests : BunitTestBase
             .ReturnsAsync(Inbox(Unread(1), Unread(2)));
         _inbox
             .Setup(x => x.MarkAllReadAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(Error.Failure("Notif.MarkAllRead.Failed", "Nothing could be marked read.")));
+            .ReturnsAsync(Result.Failure(Error.Validation("Notif.MarkAllRead.Failed", "Nothing could be marked read.")));
         _state.SetUnreadCount(2);
 
         var cut = RenderUnderTest<NotificationInbox>(_ => { });

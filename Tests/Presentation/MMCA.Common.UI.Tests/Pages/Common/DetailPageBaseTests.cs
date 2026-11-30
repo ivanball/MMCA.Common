@@ -91,7 +91,7 @@ public sealed class DetailPageBaseTests : BunitTestBase
         var page = new ProbePage();
         var (_, generation) = page.CallBeginLoad();
 
-        var adopt = page.CallCompleteLoad(generation, Result.Failure<int>(Error.Failure("Http.Unavailable", "Service unavailable")));
+        var adopt = page.CallCompleteLoad(generation, Result.Failure<int>(Error.Validation("Http.Unavailable", "Service unavailable")));
 
         adopt.Should().BeFalse();
         page.State.Should().Be(DetailLoadState.Failed);

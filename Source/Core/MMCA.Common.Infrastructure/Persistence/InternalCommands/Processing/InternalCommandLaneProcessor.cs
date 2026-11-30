@@ -530,7 +530,7 @@ internal sealed partial class InternalCommandLaneProcessor(
             batch.Context,
             row,
             batch.ClaimToken,
-            Result.Failure(Error.Failure(CoolingDownErrorCode, CoolingDownErrorMessage)),
+            Result.Failure(Error.Unavailable(CoolingDownErrorCode, CoolingDownErrorMessage)),
             failure: null,
             new KeyValuePair<string, object?>("command_type", row.CommandType),
             activity,

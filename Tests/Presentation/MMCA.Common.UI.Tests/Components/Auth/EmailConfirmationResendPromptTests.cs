@@ -88,7 +88,7 @@ public sealed class EmailConfirmationResendPromptTests : BunitTestBase
         // A 429 reaches the UI as a failure whose message is already localized by the API.
         _confirmation
             .Setup(x => x.ResendEmailConfirmationAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(Error.Failure("Http.429", "Too many requests. Try again in a few minutes.")));
+            .ReturnsAsync(Result.Failure(Error.Validation("Http.429", "Too many requests. Try again in a few minutes.")));
         var cut = RenderPrompt("ada@example.com");
 
         cut.Find(ResendButton).Click();

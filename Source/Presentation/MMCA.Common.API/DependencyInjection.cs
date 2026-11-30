@@ -160,7 +160,6 @@ public static class DependencyInjection
                 => options.CustomizeProblemDetails = context
                 => context.ProblemDetails.Extensions.TryAdd("requestId", context.HttpContext.TraceIdentifier));
             services.AddExceptionHandler<OperationCanceledExceptionHandler>();
-            services.AddExceptionHandler<DomainExceptionHandler>();
             services.AddExceptionHandler<DbUpdateExceptionHandler>();
             services.AddExceptionHandler<ValidationExceptionHandler>();
             services.AddExceptionHandler<GlobalExceptionHandler>();

@@ -12,7 +12,7 @@ public interface IErrorLocalizer
     /// Returns the localized message for <paramref name="code"/> against the current UI culture, or
     /// <paramref name="fallbackMessage"/> when the code is empty or no registered resource source has a key.
     /// </summary>
-    /// <param name="code">The stable machine error code (e.g. <c>"PhoneNumber.Empty"</c>).</param>
+    /// <param name="code">The stable machine error code (e.g. <c>"Email.Empty"</c>).</param>
     /// <param name="fallbackMessage">The original English message to use when no translation exists.</param>
     string Localize(string code, string fallbackMessage);
 }

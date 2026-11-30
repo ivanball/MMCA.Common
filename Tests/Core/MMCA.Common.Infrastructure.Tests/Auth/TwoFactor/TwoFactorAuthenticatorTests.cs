@@ -121,7 +121,7 @@ public sealed class TwoFactorAuthenticatorTests
     {
         // Letting it through would hand out a sign-in on a code that is still live.
         var (sut, store, _) = CreateSut(enabled: true, recoveryCodeCount: 2);
-        store.ConsumeFailure = Error.Failure("Test.SaveFailed", "The store could not persist the redemption.");
+        store.ConsumeFailure = Error.Validation("Test.SaveFailed", "The store could not persist the redemption.");
 
         Result<TwoFactorOutcome> result = await sut.ChallengeAsync(TestUserId, store.PlaintextRecoveryCodes[0]);
 

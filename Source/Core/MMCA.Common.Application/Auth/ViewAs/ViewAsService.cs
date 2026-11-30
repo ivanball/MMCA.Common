@@ -81,7 +81,7 @@ public sealed class ViewAsService(
 
         if (subjects is null)
         {
-            return Result.Failure<ViewAsGrantResponse>(Error.Failure(
+            return Result.Failure<ViewAsGrantResponse>(Error.Unexpected(
                 "ViewAs.NotConfigured",
                 "View-as is enabled but the host registered no IViewAsSubjectResolver."));
         }

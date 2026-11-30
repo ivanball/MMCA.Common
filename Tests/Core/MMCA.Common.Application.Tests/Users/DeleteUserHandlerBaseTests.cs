@@ -422,7 +422,7 @@ public sealed class DeleteUserHandlerBaseTests
         var scheduler = new Mock<IInternalCommandScheduler>();
         scheduler
             .Setup(x => x.ScheduleAsync(It.IsAny<IInternalCommand>(), It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<Guid>(Error.Failure("InternalCommands.ScheduleFailed", "no row")));
+            .ReturnsAsync(Result.Failure<Guid>(Error.Validation("InternalCommands.ScheduleFailed", "no row")));
         var (sut, mocks) = CreateSut(internalCommandScheduler: scheduler.Object);
         ArrangeUser(mocks, new TestHidingDeleteUser { Id = 1 });
 

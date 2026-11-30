@@ -10,12 +10,12 @@ namespace MMCA.Common.Application.UseCases.Decorators;
 /// <see cref="IHasTimeout"/> pass through unchanged. When a query does, the decorator links a
 /// cancellation source to the caller's token, cancels it after <see cref="IHasTimeout.Timeout"/>,
 /// and converts the resulting cancellation into a failure result with
-/// <see cref="ErrorType.Failure"/> and the code <c>Request.TimedOut</c>.
+/// <see cref="ErrorType.Unavailable"/> and the code <c>Request.TimedOut</c>.
 /// <para>
-/// The framework's <see cref="ErrorType"/> taxonomy has no timeout member (it maps to HTTP status
-/// codes and nothing in it corresponds to 408 or 504), so an expired budget is reported as the
-/// general <see cref="ErrorType.Failure"/> classification. The machine-readable
-/// <c>Request.TimedOut</c> code, not the type, is what callers branch on.
+/// An expired budget means the work (usually a dependency such as the database) did not answer in
+/// time, not that the request was wrong, so it is <see cref="ErrorType.Unavailable"/>: HTTP 503 at
+/// the edge, which a caller may retry later. The machine-readable <c>Request.TimedOut</c> code tells
+/// a timeout apart from other outages.
 /// </para>
 /// <para>
 /// Registered as the innermost query decorator, so the budget covers the handler's own work only:
@@ -78,7 +78,7 @@ public sealed class TimeoutQueryDecorator<TQuery, TResult>(
             CqrsMetrics.RecordTimeout(queryName);
 
             var createFailure = CreateFailure();
-            return createFailure([Error.Failure(
+            return createFailure([Error.Unavailable(
                 "Request.TimedOut",
                 string.Create(
                     CultureInfo.InvariantCulture,

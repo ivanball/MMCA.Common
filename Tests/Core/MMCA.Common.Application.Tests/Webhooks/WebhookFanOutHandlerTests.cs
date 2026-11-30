@@ -336,7 +336,7 @@ public sealed class WebhookFanOutHandlerTests : IDisposable
         {
             Scheduled.Enqueue((command, unitOfWork.InTransaction));
             return Task.FromResult(Scheduled.Count == FailOnCallNumber
-                ? Result.Failure<Guid>(Error.Failure("Test.ScheduleFailed", "The row could not be written."))
+                ? Result.Failure<Guid>(Error.Validation("Test.ScheduleFailed", "The row could not be written."))
                 : Result.Success(Guid.NewGuid()));
         }
     }

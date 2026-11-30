@@ -79,7 +79,7 @@ public sealed class S3FileStorageService(
         catch (AmazonServiceException ex)
         {
             logger.LogError(ex, "S3 object upload failed");
-            return Result.Failure<Uri>(Error.Failure(
+            return Result.Failure<Uri>(Error.Unavailable(
                 code: "FileStorage.UploadFailed",
                 message: "The file could not be stored.",
                 source: nameof(S3FileStorageService)));
@@ -87,7 +87,7 @@ public sealed class S3FileStorageService(
         catch (Exception ex) when (IsTransportFailure(ex, cancellationToken))
         {
             logger.LogError(ex, "S3 object upload failed");
-            return Result.Failure<Uri>(Error.Failure(
+            return Result.Failure<Uri>(Error.Unavailable(
                 code: "FileStorage.UploadFailed",
                 message: "The file could not be stored.",
                 source: nameof(S3FileStorageService)));
@@ -109,7 +109,7 @@ public sealed class S3FileStorageService(
         catch (AmazonServiceException ex)
         {
             logger.LogError(ex, "S3 object delete failed");
-            return Result.Failure(Error.Failure(
+            return Result.Failure(Error.Unavailable(
                 code: "FileStorage.DeleteFailed",
                 message: "The file could not be deleted.",
                 source: nameof(S3FileStorageService)));
@@ -117,7 +117,7 @@ public sealed class S3FileStorageService(
         catch (Exception ex) when (IsTransportFailure(ex, cancellationToken))
         {
             logger.LogError(ex, "S3 object delete failed");
-            return Result.Failure(Error.Failure(
+            return Result.Failure(Error.Unavailable(
                 code: "FileStorage.DeleteFailed",
                 message: "The file could not be deleted.",
                 source: nameof(S3FileStorageService)));

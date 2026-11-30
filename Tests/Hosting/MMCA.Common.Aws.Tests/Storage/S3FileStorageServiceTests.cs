@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Storage;
 using MMCA.Common.Aws.Storage;
+using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Tests.Shared.Hosting;
 using Moq;
 
@@ -121,6 +122,7 @@ public sealed class S3FileStorageServiceTests : FileStorageServiceFailureTestsBa
         var result = await CreateSut().UploadAsync("a.png", content, "image/png", TestContext.Current.CancellationToken);
 
         result.Errors.Should().ContainSingle().Which.Code.Should().Be("FileStorage.UploadFailed");
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
     }
 
     [Fact]
@@ -148,6 +150,7 @@ public sealed class S3FileStorageServiceTests : FileStorageServiceFailureTestsBa
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle().Which.Code.Should().Be("FileStorage.DeleteFailed");
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
     }
 
     // L252: once the caller has cancelled, a transport exception raised by the aborted call is the

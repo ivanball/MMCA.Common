@@ -47,7 +47,7 @@ public sealed class DataGridListPageBaseTests : BunitTestBase
     // through verbatim and the toast text can be asserted exactly.
     private static Task<Result<(IReadOnlyList<WidgetRow> Items, int TotalItems)>> LoadFailure(string message)
         => Task.FromResult(Result.Failure<(IReadOnlyList<WidgetRow> Items, int TotalItems)>(
-            Error.Failure("Widgets.LoadFailed", message)));
+            Error.Validation("Widgets.LoadFailed", message)));
 
     private sealed class TestGridPage : DataGridListPageBase<WidgetRow>
     {
@@ -785,7 +785,7 @@ public sealed class DataGridListPageBaseTests : BunitTestBase
         await cut.InvokeAsync(() => cut.Instance.LoadMobileAsync());
 
         supersededFetch.SetResult(Result.Failure<(IReadOnlyList<WidgetRow> Items, int TotalItems)>(
-            Error.Failure("Widgets.LoadFailed", "The request was cancelled.")));
+            Error.Validation("Widgets.LoadFailed", "The request was cancelled.")));
         await supersededLoad!;
 
         cut.Instance.MobileItemsNow.Should().ContainSingle().Which.Name.Should().Be("Ada");

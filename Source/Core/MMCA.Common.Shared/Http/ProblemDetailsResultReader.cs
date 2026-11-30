@@ -37,7 +37,7 @@ namespace MMCA.Common.Shared.Http;
 ///   </item>
 ///   <item>
 ///     <b>Plain Problem Details.</b> No <c>errors</c> extension at all, as emitted by
-///     <c>DomainExceptionHandler</c> and <c>GlobalExceptionHandler</c>: a single
+///     <c>GlobalExceptionHandler</c>: a single
 ///     <see cref="Error"/> is synthesized with <c>Code</c> = <c>"Http.{status}"</c> and
 ///     <c>Message</c> taken from <c>detail</c>, then <c>title</c>.
 ///   </item>
@@ -47,12 +47,13 @@ namespace MMCA.Common.Shared.Http;
 ///     a generic message.
 ///   </item>
 /// </list>
-/// <para><b>Fidelity.</b> Only case 1 preserves the original <see cref="ErrorType"/> verbatim.
-/// Cases 2 to 4 derive it from the HTTP status via <see cref="FromHttpStatusCode(int)"/>, which is
-/// <b>lossy for 400 Bad Request</b>: the API maps <see cref="ErrorType.Validation"/>,
-/// <see cref="ErrorType.Invariant"/> and <see cref="ErrorType.Failure"/> all onto 400, and the
-/// reverse mapping can only pick one of the three (it picks
-/// <see cref="ErrorType.Validation"/>). Callers that need the distinction must consume an endpoint
+/// <para><b>Fidelity.</b> Only case 1 preserves the original <see cref="ErrorType"/> verbatim
+/// (a type name the reader does not know, such as one a newer server added, falls back to the
+/// status-derived type). Cases 2 to 4 derive it from the HTTP status via
+/// <see cref="FromHttpStatusCode(int)"/>, which is one-to-one for every status the API emits except
+/// <b>400 Bad Request</b>: the API maps both <see cref="ErrorType.Validation"/> and
+/// <see cref="ErrorType.Invariant"/> onto 400, and the reverse mapping picks
+/// <see cref="ErrorType.Validation"/>. Callers that need that distinction must consume an endpoint
 /// that emits the MMCA error array.</para>
 /// </summary>
 public static class ProblemDetailsResultReader
@@ -90,13 +91,14 @@ public static class ProblemDetailsResultReader
     /// <summary>
     /// The exact reverse of <c>ErrorHttpMapping.ErrorTypeToStatusCode</c> in
     /// <c>MMCA.Common.API</c> for the statuses that map one-to-one. 400, which the forward map
-    /// uses for three error types, cannot be reversed exactly and resolves to
+    /// uses for two error types, cannot be reversed exactly and resolves to
     /// <see cref="ErrorType.Validation"/> here.
     /// </summary>
     private static readonly FrozenDictionary<int, ErrorType> StatusCodeToErrorType =
         new Dictionary<int, ErrorType>
         {
             [500] = ErrorType.Unexpected,
+            [503] = ErrorType.Unavailable,
             [401] = ErrorType.Unauthorized,
             [403] = ErrorType.Forbidden,
             [409] = ErrorType.Conflict,
@@ -110,6 +112,7 @@ public static class ProblemDetailsResultReader
     /// Reverses the API edge's <see cref="ErrorType"/> to HTTP status mapping.
     /// <list type="bullet">
     ///   <item>500 -&gt; <see cref="ErrorType.Unexpected"/></item>
+    ///   <item>503 -&gt; <see cref="ErrorType.Unavailable"/></item>
     ///   <item>401 -&gt; <see cref="ErrorType.Unauthorized"/></item>
     ///   <item>403 -&gt; <see cref="ErrorType.Forbidden"/></item>
     ///   <item>409 -&gt; <see cref="ErrorType.Conflict"/></item>
@@ -117,13 +120,13 @@ public static class ProblemDetailsResultReader
     ///   <item>422 -&gt; <see cref="ErrorType.UnprocessableEntity"/></item>
     ///   <item>429 -&gt; <see cref="ErrorType.TooManyRequests"/></item>
     ///   <item>400 -&gt; <see cref="ErrorType.Validation"/></item>
-    ///   <item>any other 4xx -&gt; <see cref="ErrorType.Failure"/></item>
-    ///   <item>anything else, 5xx included -&gt; <see cref="ErrorType.Unexpected"/></item>
+    ///   <item>any other 4xx -&gt; <see cref="ErrorType.Validation"/></item>
+    ///   <item>anything else, every other 5xx included -&gt; <see cref="ErrorType.Unexpected"/></item>
     /// </list>
     /// <para>The forward mapping is many-to-one on 400, so this reverse mapping is lossy there:
-    /// an <see cref="ErrorType.Invariant"/> or <see cref="ErrorType.Failure"/> that reached the
-    /// wire as a bare 400 comes back as <see cref="ErrorType.Validation"/>. It is only used when
-    /// the payload does not state the type itself.</para>
+    /// an <see cref="ErrorType.Invariant"/> that reached the wire as a bare 400 comes back as
+    /// <see cref="ErrorType.Validation"/>. It is only used when the payload does not state the type
+    /// itself.</para>
     /// </summary>
     /// <param name="statusCode">The HTTP status code of the response.</param>
     /// <returns>The error category the status code most likely came from.</returns>
@@ -134,7 +137,7 @@ public static class ProblemDetailsResultReader
             return errorType;
         }
 
-        return statusCode is >= 400 and < 500 ? ErrorType.Failure : ErrorType.Unexpected;
+        return statusCode is >= 400 and < 500 ? ErrorType.Validation : ErrorType.Unexpected;
     }
 
     /// <summary>

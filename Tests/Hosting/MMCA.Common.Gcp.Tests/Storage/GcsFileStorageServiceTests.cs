@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Storage;
 using MMCA.Common.Gcp.Storage;
+using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Tests.Shared.Hosting;
 using Moq;
 using StorageObject = Google.Apis.Storage.v1.Data.Object;
@@ -175,6 +176,7 @@ public sealed class GcsFileStorageServiceTests : FileStorageServiceFailureTestsB
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle().Which.Code.Should().Be("FileStorage.DeleteFailed");
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
     }
 
     [Fact]

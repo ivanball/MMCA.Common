@@ -69,7 +69,7 @@ internal sealed class AzureNotificationHubDeviceRegistrar(
         catch (NotificationHubException ex)
         {
             logger.LogError(ex, "Device installation upsert failed");
-            return Result.Failure(Error.Failure(
+            return Result.Failure(Error.Unavailable(
                 code: "PushDevice.UpsertFailed",
                 message: "The device could not be registered for push notifications.",
                 source: nameof(AzureNotificationHubDeviceRegistrar)));
@@ -218,7 +218,7 @@ internal sealed class AzureNotificationHubDeviceRegistrar(
         installation?.Tags is { } tags && tags.Contains(NativePushUserTags.UserTag(userId), StringComparer.Ordinal);
 
     private static Result DeleteFailed() =>
-        Result.Failure(Error.Failure(
+        Result.Failure(Error.Unavailable(
             code: "PushDevice.DeleteFailed",
             message: "The device could not be unregistered from push notifications.",
             source: nameof(AzureNotificationHubDeviceRegistrar)));

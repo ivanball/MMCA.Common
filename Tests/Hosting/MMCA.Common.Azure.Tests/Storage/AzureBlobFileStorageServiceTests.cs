@@ -4,6 +4,7 @@ using Azure.Storage.Blobs.Models;
 using Microsoft.Extensions.Logging.Abstractions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Storage;
 using MMCA.Common.Azure.Storage;
+using MMCA.Common.Shared.Abstractions;
 using Moq;
 
 namespace MMCA.Common.Azure.Tests.Storage;
@@ -36,6 +37,7 @@ public sealed class AzureBlobFileStorageServiceTests
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle().Which.Code.Should().Be("FileStorage.UploadFailed");
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
     }
 
     [Fact]

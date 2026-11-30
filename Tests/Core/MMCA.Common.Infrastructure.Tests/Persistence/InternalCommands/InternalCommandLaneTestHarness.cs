@@ -182,7 +182,7 @@ internal sealed class LaneProbeLog(TimeProvider clock)
     /// <summary>The failure a failing receiver returns: what the delivery handler returns for a 503.</summary>
     /// <returns>A failed result.</returns>
     public static Result FailedDelivery() =>
-        Result.Failure(Error.Failure("Probe.DeliveryFailed", "The receiver answered 503."));
+        Result.Failure(Error.Validation("Probe.DeliveryFailed", "The receiver answered 503."));
 
     /// <summary>The values of the rows sent to <paramref name="receiver"/>, in order.</summary>
     /// <param name="receiver">The receiver.</param>

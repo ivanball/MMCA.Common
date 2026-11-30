@@ -61,7 +61,7 @@ public sealed class DataGridListPageBaseMobileFetchTests : BunitTestBase
         Result.Success<(IReadOnlyList<WidgetRow> Items, int TotalItems)>((items, totalItems));
 
     private static Result<(IReadOnlyList<WidgetRow> Items, int TotalItems)> Failure(string message) =>
-        Result.Failure<(IReadOnlyList<WidgetRow> Items, int TotalItems)>(Error.Failure("Widgets.LoadFailed", message));
+        Result.Failure<(IReadOnlyList<WidgetRow> Items, int TotalItems)>(Error.Validation("Widgets.LoadFailed", message));
 
     /// <summary>A fetch delegate that records every call and answers <paramref name="answer"/> (an empty success by default).</summary>
     private static Func<Dictionary<string, (string Operator, string Value)>, int, int, string?, string?, CancellationToken, Task<Result<(IReadOnlyList<WidgetRow> Items, int TotalItems)>>> Recording(

@@ -100,7 +100,7 @@ public sealed class EntityCsvExporterTests
                 ? Result.Success(new PagedCollectionResult<object>(
                     [.. Enumerable.Range(1, 50).Select(i => (object)new ExportRow(i, name))],
                     new PaginationMetadata(100, 50, 1)))
-                : Result.Failure<PagedCollectionResult<object>>(Error.Failure("Export.Down", "The store is unavailable."))),
+                : Result.Failure<PagedCollectionResult<object>>(Error.Validation("Export.Down", "The store is unavailable."))),
             pageSize: 50,
             maxExportRows: 100_000,
             fields: null,

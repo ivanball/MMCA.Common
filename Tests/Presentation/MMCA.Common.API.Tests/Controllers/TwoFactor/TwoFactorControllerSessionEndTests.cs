@@ -54,7 +54,7 @@ public sealed class TwoFactorControllerSessionEndTests : IDisposable
     {
         _authentication
             .Setup(x => x.RevokeAllSessionsAsync(It.IsAny<UserIdentifierType>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(Error.Failure("Sessions.StoreUnavailable", "Could not reach the store for " + Address)));
+            .ReturnsAsync(Result.Failure(Error.Validation("Sessions.StoreUnavailable", "Could not reach the store for " + Address)));
         await using var host = await StartAsync();
         using var client = SignedIn(host);
 

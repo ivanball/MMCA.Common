@@ -16,7 +16,6 @@ public sealed class ResultGrpcExtensionsTests
     [Theory]
     [InlineData(ErrorType.Validation, StatusCode.InvalidArgument)]
     [InlineData(ErrorType.Invariant, StatusCode.InvalidArgument)]
-    [InlineData(ErrorType.Failure, StatusCode.InvalidArgument)]
     [InlineData(ErrorType.NotFound, StatusCode.NotFound)]
     [InlineData(ErrorType.Conflict, StatusCode.Aborted)]
     [InlineData(ErrorType.Unauthorized, StatusCode.Unauthenticated)]
@@ -24,6 +23,7 @@ public sealed class ResultGrpcExtensionsTests
     [InlineData(ErrorType.UnprocessableEntity, StatusCode.FailedPrecondition)]
     [InlineData(ErrorType.Unexpected, StatusCode.Internal)]
     [InlineData(ErrorType.TooManyRequests, StatusCode.ResourceExhausted)]
+    [InlineData(ErrorType.Unavailable, StatusCode.Unavailable)]
     public void ErrorType_MapsToExpectedGrpcStatus(ErrorType errorType, StatusCode expected)
     {
         // Act
@@ -38,15 +38,15 @@ public sealed class ResultGrpcExtensionsTests
     /// <summary>
     /// Exhaustiveness pin: the map is private and its fallback (<see cref="StatusCode.InvalidArgument"/>)
     /// is also a legitimate explicit answer, so "explicit" is asserted as: every value maps somewhere
-    /// other than the fallback, except the three that deliberately map there (Validation, Invariant,
-    /// Failure, mirroring the 400 they get over HTTP). A new ErrorType left unmapped fails here.
+    /// other than the fallback, except the two that deliberately map there (Validation and Invariant,
+    /// mirroring the 400 they get over HTTP). A new ErrorType left unmapped fails here.
     /// </summary>
     /// <param name="errorType">Each value of the enum.</param>
     [Theory]
     [MemberData(nameof(AllErrorTypes))]
     public void EveryErrorType_MapsExplicitly_NotThroughTheFallback(ErrorType errorType)
     {
-        ErrorType[] legitimatelyInvalidArgument = [ErrorType.Validation, ErrorType.Invariant, ErrorType.Failure];
+        ErrorType[] legitimatelyInvalidArgument = [ErrorType.Validation, ErrorType.Invariant];
 
         var actual = errorType.ToGrpcStatusCode();
 
@@ -147,6 +147,21 @@ public sealed class ResultGrpcExtensionsTests
         // Assert
         exception.StatusCode.Should().Be(StatusCode.Internal);
         exception.Trailers.GetValue("error-0-type").Should().Be(nameof(ErrorType.Unexpected));
+    }
+
+    [Fact]
+    public void ToRpcException_OnUnavailableError_UsesUnavailableStatus_AndDecodesBackToUnavailable()
+    {
+        // Arrange
+        IReadOnlyList<Error> errors = [Error.Unavailable("Test.Unavailable", "The dependency did not answer")];
+
+        // Act
+        var exception = errors.ToRpcException();
+        var decoded = exception.Trailers.ToErrors();
+
+        // Assert
+        exception.StatusCode.Should().Be(StatusCode.Unavailable);
+        decoded.Should().ContainSingle().Which.Type.Should().Be(ErrorType.Unavailable);
     }
 
     [Fact]

@@ -16,13 +16,14 @@ namespace MMCA.Common.Shared.Abstractions;
 /// The ranking, most to least severe:
 /// <list type="number">
 ///   <item><see cref="ErrorType.Unexpected"/>: the server itself is broken.</item>
+///   <item><see cref="ErrorType.Unavailable"/>: a dependency is down or slow; retrying later can succeed.</item>
 ///   <item><see cref="ErrorType.Unauthorized"/>: the caller has not proven who they are, so nothing else can be judged.</item>
 ///   <item><see cref="ErrorType.Forbidden"/>: the caller is known but not allowed.</item>
 ///   <item><see cref="ErrorType.TooManyRequests"/>: the caller is temporarily refused (a lockout), whatever the request says.</item>
 ///   <item><see cref="ErrorType.Conflict"/>: the request lost a race with the current state.</item>
 ///   <item><see cref="ErrorType.NotFound"/>: the target does not exist.</item>
 ///   <item><see cref="ErrorType.UnprocessableEntity"/>: well-formed but semantically rejected.</item>
-///   <item><see cref="ErrorType.Invariant"/>, <see cref="ErrorType.Validation"/>, <see cref="ErrorType.Failure"/>: the caller can fix the request.</item>
+///   <item><see cref="ErrorType.Invariant"/>, <see cref="ErrorType.Validation"/>: the caller can fix the request.</item>
 /// </list>
 /// Equal ranks keep the earliest error, so a list of same-rank errors behaves exactly as a
 /// positional selection would.
@@ -38,6 +39,7 @@ public static class ErrorTypeSeverity
     private static readonly FrozenDictionary<ErrorType, int> Ranks = new Dictionary<ErrorType, int>
     {
         [ErrorType.Unexpected] = 70,
+        [ErrorType.Unavailable] = 65,
         [ErrorType.Unauthorized] = 60,
         [ErrorType.Forbidden] = 50,
         [ErrorType.TooManyRequests] = 45,
@@ -46,7 +48,6 @@ public static class ErrorTypeSeverity
         [ErrorType.UnprocessableEntity] = 20,
         [ErrorType.Invariant] = 10,
         [ErrorType.Validation] = 10,
-        [ErrorType.Failure] = 10,
     }.ToFrozenDictionary();
 
     /// <summary>

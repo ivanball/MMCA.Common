@@ -9,7 +9,7 @@ public sealed class ProfilingCommandDecoratorTests : ProfilingDecoratorTestsBase
 {
     protected override Result SuccessResult => Result.Success();
 
-    protected override Result FailureResult => Result.Failure(Error.Failure("test", "failed"));
+    protected override Result FailureResult => Result.Failure(Error.Validation("test", "failed"));
 
     protected override Func<CancellationToken, Task<Result>> CreateSut(Func<CancellationToken, Task<Result>> inner)
     {

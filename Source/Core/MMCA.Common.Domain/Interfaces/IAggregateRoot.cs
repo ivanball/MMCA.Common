@@ -16,12 +16,6 @@ public interface IAggregateRoot
     void AddDomainEvent(IDomainEvent domainEvent);
 
     /// <summary>
-    /// Clears all pending domain events. The persistence pipeline does not call it: it uses
-    /// <see cref="RemoveDomainEvents"/> so events raised during dispatch survive.
-    /// </summary>
-    void ClearDomainEvents();
-
-    /// <summary>
     /// Removes only the specified events, leaving any raised since they were captured.
     /// </summary>
     /// <param name="domainEvents">The events to remove.</param>

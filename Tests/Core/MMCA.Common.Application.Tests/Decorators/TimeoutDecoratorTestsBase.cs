@@ -82,6 +82,7 @@ public abstract class TimeoutDecoratorTestsBase<TResult>
         result.IsFailure.Should().BeTrue();
         var error = result.Errors.Should().ContainSingle().Subject;
         error.Code.Should().Be("Request.TimedOut");
+        error.Type.Should().Be(ErrorType.Unavailable, "a dependency that did not answer in time is retryable, not a bad request");
         error.Source.Should().Be(BudgetedRequestName);
     }
 

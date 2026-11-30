@@ -30,9 +30,10 @@ public record Error(
 
     /// <summary>
     /// Gets how long the caller should wait before trying again, when the producer knows it: set on a
-    /// <see cref="ErrorType.TooManyRequests"/> error (a sign-in lockout, for one) with
+    /// <see cref="ErrorType.TooManyRequests"/> error (a sign-in lockout, for one) or an
+    /// <see cref="ErrorType.Unavailable"/> error (a dependency that said when it will be back) with
     /// <c>with { RetryAfter = ... }</c>. <c>ApiControllerBase.HandleFailure</c> answers it as the
-    /// <c>Retry-After</c> header of a 429. <see langword="null"/> (the default) sends no header.
+    /// <c>Retry-After</c> header of a 429 or a 503. <see langword="null"/> (the default) sends no header.
     /// </summary>
     public TimeSpan? RetryAfter { get; init; }
 
@@ -111,20 +112,25 @@ public record Error(
     public static Error TooManyRequests(string code, string message, string? source = null, string? target = null) =>
         new(code, message, ErrorType.TooManyRequests, source, target);
 
-    /// <summary>Creates a general <see cref="ErrorType.Failure"/> error for unclassified failures.</summary>
+    /// <summary>
+    /// Creates an <see cref="ErrorType.Unavailable"/> error when a dependency failed or did not
+    /// answer in time (HTTP 503): the request was fine and retrying later can succeed. Set
+    /// <see cref="RetryAfter"/> when the wait is known.
+    /// </summary>
     /// <param name="code">Machine-readable error code.</param>
     /// <param name="message">Human-readable error message.</param>
     /// <param name="source">Optional origin context.</param>
     /// <param name="target">Optional target field or entity.</param>
-    /// <returns>A new <see cref="Error"/> with <see cref="ErrorType.Failure"/>.</returns>
-    public static Error Failure(string code, string message, string? source = null, string? target = null) =>
-        new(code, message, ErrorType.Failure, source, target);
+    /// <returns>A new <see cref="Error"/> with <see cref="ErrorType.Unavailable"/>.</returns>
+    public static Error Unavailable(string code, string message, string? source = null, string? target = null) =>
+        new(code, message, ErrorType.Unavailable, source, target);
 
     /// <summary>
     /// Creates an <see cref="ErrorType.Unexpected"/> error for a genuine server-side fault
-    /// (HTTP 500). Use it only when the caller cannot fix the request: a dependency that
-    /// failed, an unreachable branch, or a corrupt state. Business rule violations belong on
-    /// <see cref="Invariant"/> or <see cref="Failure"/>.
+    /// (HTTP 500). Use it only when the caller cannot fix the request and retrying will not cure
+    /// it: a misconfigured host, an unreachable branch, or a corrupt state. A dependency that failed
+    /// or timed out belongs on <see cref="Unavailable"/>; business rule violations belong on
+    /// <see cref="Invariant"/> or <see cref="Validation"/>.
     /// </summary>
     /// <param name="code">Machine-readable error code.</param>
     /// <param name="message">Human-readable error message.</param>

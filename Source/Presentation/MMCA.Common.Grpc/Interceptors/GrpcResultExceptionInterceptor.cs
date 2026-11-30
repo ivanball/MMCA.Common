@@ -113,8 +113,8 @@ public sealed partial class GrpcResultExceptionInterceptor(ILogger<GrpcResultExc
     /// When it carries none, which is what the message-only constructors produce, that mapping
     /// answers the placeholder detail "Unspecified failure" and the real
     /// <see cref="Exception.Message"/> is lost: the caller sees a failure with no cause. Synthesizing
-    /// an <c>Error.Failure</c> to carry the message is not the fix, because <c>ErrorType.Failure</c>
-    /// maps to <see cref="StatusCode.InvalidArgument"/>
+    /// a 400-family error (such as <c>Error.Validation</c>) to carry the message is not the fix,
+    /// because that family maps to <see cref="StatusCode.InvalidArgument"/>
     /// (<c>ResultGrpcExtensions</c>), which would blame the caller for a server-side fault. So the
     /// empty case keeps <see cref="StatusCode.Internal"/>, the status the shared mapping already
     /// chooses for an empty list, and replaces only the detail. An inner exception's message is

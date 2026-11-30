@@ -105,7 +105,7 @@ public sealed class DomainEventCaptureExclusionTests : IDisposable
         // The authentication-service shape: an already-persisted user raises a registration event
         // on a later save. A blanket "skip Unchanged aggregates" filter would silently drop it.
         var user = Aggregate(1, "registered");
-        user.ClearDomainEvents();
+        user.RemoveDomainEvents([.. user.DomainEvents]);
         _dbContext.Add(user);
         await _dbContext.SaveChangesAsync();
         _dispatched.Clear();

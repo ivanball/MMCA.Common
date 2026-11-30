@@ -45,7 +45,7 @@ public static partial class ArchitectureRules
     /// type in the Domain or Shared layer that exposes a public static <c>Create(...)</c> must have at least
     /// one <c>Create</c> overload returning <c>Result&lt;TSelf&gt;</c>. This generalizes
     /// <see cref="AggregateRootsHaveResultFactory"/> from aggregate roots to value objects (e.g. <c>Money</c>,
-    /// <c>Email</c>, <c>DateRange</c>), locking in the "factories always return Result&lt;T&gt;" convention so a
+    /// <c>Email</c>, <c>Address</c>), locking in the "factories always return Result&lt;T&gt;" convention so a
     /// future bare-entity/bare-value-object factory fails the build. Types that expose no <c>Create</c> are
     /// unaffected (construction sugar such as <c>Money.Zero()</c> / arithmetic operators is out of scope: only
     /// the <c>Create</c> factory name is governed).

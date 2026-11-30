@@ -173,7 +173,7 @@ public sealed class ServiceAccountAuthenticationService(
         Task.FromResult(true);
 
     protected override Result<ServiceAccountCapableUser> CreateUser(RegisterRequest request, byte[] passwordHash, byte[] passwordSalt) =>
-        Result.Failure<ServiceAccountCapableUser>(Error.Failure("Test.NoRegistration", "Not used by these tests."));
+        Result.Failure<ServiceAccountCapableUser>(Error.Validation("Test.NoRegistration", "Not used by these tests."));
 
     protected override string CreateAccessToken(ServiceAccountCapableUser user) =>
         TokenService.GenerateAccessToken(user.Id, "user@example.com", "Member", "Test User");

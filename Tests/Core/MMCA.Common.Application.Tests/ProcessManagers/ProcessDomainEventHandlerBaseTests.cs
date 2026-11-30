@@ -148,7 +148,7 @@ public sealed class ProcessDomainEventHandlerBaseTests
     [Fact]
     public async Task FailedStep_DefaultThrowsProcessStepFailedExceptionWithErrors()
     {
-        IReadOnlyList<Error> errors = [Error.Failure("Inventory.RestoreFailed", "The stock could not be restored.")];
+        IReadOnlyList<Error> errors = [Error.Validation("Inventory.RestoreFailed", "The stock could not be restored.")];
         ReturnsProcess(new StepTestProcess { Id = ProcessId });
         await using var provider = BuildProvider();
         var handler = new TestStepHandler(provider.GetRequiredService<IServiceScopeFactory>(), _log)
@@ -172,7 +172,7 @@ public sealed class ProcessDomainEventHandlerBaseTests
     [Fact]
     public async Task FailedStep_OverrideReturnsNormally()
     {
-        IReadOnlyList<Error> errors = [Error.Failure("Inventory.RestoreFailed", "The stock could not be restored.")];
+        IReadOnlyList<Error> errors = [Error.Validation("Inventory.RestoreFailed", "The stock could not be restored.")];
         ReturnsProcess(new StepTestProcess { Id = ProcessId });
         await using var provider = BuildProvider();
         var handler = new TestStepHandler(provider.GetRequiredService<IServiceScopeFactory>(), _log)

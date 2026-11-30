@@ -40,7 +40,7 @@ internal sealed class NoOpAuthUIService : IAuthUIService
     public const string WrongCode = "000000";
 
     private static readonly Error Unavailable =
-        Error.Failure("Gallery.AuthUnavailable", "The gallery has no backend.");
+        Error.Unavailable("Gallery.AuthUnavailable", "The gallery has no backend.");
 
     public Task<Result<AuthenticationResponse>> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default) =>
         Task.FromResult(CannedLogin(request));

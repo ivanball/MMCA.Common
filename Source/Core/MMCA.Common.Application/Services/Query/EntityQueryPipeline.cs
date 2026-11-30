@@ -2,6 +2,7 @@ using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Interfaces.Navigation;
 using MMCA.Common.Application.Services.Filtering;
 using MMCA.Common.Domain.Entities;
+using MMCA.Common.Shared.Abstractions;
 
 namespace MMCA.Common.Application.Services.Query;
 
@@ -18,9 +19,10 @@ public sealed class EntityQueryPipeline(IQueryableExecutor queryableExecutor) : 
     /// has its page size clamped to this ceiling as well (defense in depth). The per-request page
     /// size is also clamped to <c>ApplicationSettings.MaxPageSize</c> at the API boundary, but this
     /// in-pipeline guard means a direct service caller that bypasses that boundary can never trigger
-    /// an unbounded full-table load.
+    /// an unbounded full-table load. Defined as <see cref="KeysetPageRequest.MaxPageSize"/>, so the
+    /// offset and keyset entry points share one cap.
     /// </summary>
-    public const int MaxUnboundedResultLimit = 1000;
+    public const int MaxUnboundedResultLimit = KeysetPageRequest.MaxPageSize;
 
     /// <summary>
     /// The key property appended as a final ascending sort key on every paginated read, making the

@@ -6,8 +6,8 @@ namespace MMCA.Common.Domain.Attributes;
 /// <para>
 /// This is deliberately NOT a personal-data marker. A <see cref="SensitiveAttribute"/> property is
 /// not data-subject PII, so it does not feed the mechanisms <see cref="PiiAttribute"/> drives: it
-/// does not make <c>PiiRedactor.HasPii</c> true, it is not masked by <c>PiiRedactor.Redact</c>, and
-/// it does not oblige the entity to implement <c>IAnonymizable</c>. The audit trail
+/// does not make <c>PiiRedactor.HasPii</c> true and it does not oblige the entity to implement
+/// <c>IAnonymizable</c>. The audit trail
 /// (<c>AuditTrailSaveChangesInterceptor</c>) records the redaction placeholder in place of its old
 /// and new values.
 /// </para>

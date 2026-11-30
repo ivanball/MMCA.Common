@@ -154,7 +154,7 @@ public sealed class SupportAccessLogTests : BunitTestBase
     {
         _grants.Setup(g => g.GetPageAsync(It.IsAny<ViewAsGrantListRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<PagedCollectionResult<ViewAsGrantSummaryResponse>>(
-                Error.Failure("Admin.ViewAsGrants.LoadFailed", "The support access log could not be loaded.")));
+                Error.Validation("Admin.ViewAsGrants.LoadFailed", "The support access log could not be loaded.")));
 
         var cut = RenderLog();
 

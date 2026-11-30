@@ -383,7 +383,7 @@ public sealed class EntityControllerBaseExportTests : IDisposable
         SetupPages()
             .ReturnsAsync(Result.Success(Page([Dto(1), Dto(2)], totalItemCount: 10)))
             .ReturnsAsync(Result.Failure<PagedCollectionResult<object>>(
-                Error.Failure("Test.Failure", "Query blew up")));
+                Error.Validation("Test.Failure", "Query blew up")));
         ExportTestController sut = CreateController(maxPageSize: 2);
 
         IActionResult result = await sut.ExportAsync(cancellationToken: CancellationToken.None);

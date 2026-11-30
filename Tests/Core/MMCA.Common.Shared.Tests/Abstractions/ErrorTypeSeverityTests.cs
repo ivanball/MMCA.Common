@@ -10,6 +10,8 @@ namespace MMCA.Common.Shared.Tests.Abstractions;
 public sealed class ErrorTypeSeverityTests
 {
     [Theory]
+    [InlineData(ErrorType.Unexpected, ErrorType.Unavailable)]
+    [InlineData(ErrorType.Unavailable, ErrorType.Unauthorized)]
     [InlineData(ErrorType.Unexpected, ErrorType.Unauthorized)]
     [InlineData(ErrorType.Unauthorized, ErrorType.Forbidden)]
     [InlineData(ErrorType.Forbidden, ErrorType.Conflict)]
@@ -19,7 +21,6 @@ public sealed class ErrorTypeSeverityTests
     [InlineData(ErrorType.NotFound, ErrorType.UnprocessableEntity)]
     [InlineData(ErrorType.UnprocessableEntity, ErrorType.Validation)]
     [InlineData(ErrorType.UnprocessableEntity, ErrorType.Invariant)]
-    [InlineData(ErrorType.UnprocessableEntity, ErrorType.Failure)]
     public void Rank_FollowsTheDocumentedOrder(ErrorType moreSevere, ErrorType lessSevere) =>
         ErrorTypeSeverity.Rank(moreSevere).Should().BeGreaterThan(ErrorTypeSeverity.Rank(lessSevere));
 
@@ -29,7 +30,6 @@ public sealed class ErrorTypeSeverityTests
         var validation = ErrorTypeSeverity.Rank(ErrorType.Validation);
 
         ErrorTypeSeverity.Rank(ErrorType.Invariant).Should().Be(validation);
-        ErrorTypeSeverity.Rank(ErrorType.Failure).Should().Be(validation);
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class ErrorTypeSeverityTests
         [
             first,
             Error.Invariant("Test.Invariant", "Invariant violated"),
-            Error.Failure("Test.Failure", "General failure"),
+            Error.Validation("Test.Validation.Second", "Another validation failure"),
         ];
 
         ErrorTypeSeverity.MostSevere(errors).Should().BeSameAs(first);
@@ -96,6 +96,15 @@ public sealed class ErrorTypeSeverityTests
             Result.Failure(Error.Validation("Test.Validation", "Validation failed")));
 
         ErrorTypeSeverity.MostSevere(combined.Errors).Type.Should().Be(ErrorType.Unexpected);
+    }
+
+    [Fact]
+    public void MostSevere_ValidationBesideUnavailable_ClassifiesAsUnavailable()
+    {
+        var unavailable = Error.Unavailable("Test.Unavailable", "The dependency did not answer");
+        IReadOnlyList<Error> errors = [Error.Validation("Test.Validation", "Validation failed"), unavailable];
+
+        ErrorTypeSeverity.MostSevere(errors).Should().BeSameAs(unavailable);
     }
 
     [Fact]

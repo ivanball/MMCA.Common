@@ -67,15 +67,6 @@
   <data name="Error.InvalidEntityField" xml:space="preserve">
     <value>The provided entity field isn't valid.</value>
   </data>
-  <data name="PhoneNumber.Empty" xml:space="preserve">
-    <value>Phone number cannot be empty.</value>
-  </data>
-  <data name="PhoneNumber.InvalidLength" xml:space="preserve">
-    <value>Phone number must be between 7 and 20 characters.</value>
-  </data>
-  <data name="PhoneNumber.InvalidFormat" xml:space="preserve">
-    <value>Phone number contains invalid characters.</value>
-  </data>
   <data name="Email.Empty" xml:space="preserve">
     <value>Email address cannot be empty.</value>
   </data>
@@ -96,12 +87,6 @@
   </data>
   <data name="Money.CurrencyMismatch" xml:space="preserve">
     <value>Currencies have to be equal.</value>
-  </data>
-  <data name="DateTimeRange.Invalid" xml:space="preserve">
-    <value>End date must be greater than or equal to start date.</value>
-  </data>
-  <data name="DateRange.Invalid" xml:space="preserve">
-    <value>End date must be greater than or equal to start date.</value>
   </data>
   <data name="Address.Line1.Empty" xml:space="preserve">
     <value>Address Line 1 cannot be empty.</value>

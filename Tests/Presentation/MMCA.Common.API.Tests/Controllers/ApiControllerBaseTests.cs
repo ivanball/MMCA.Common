@@ -129,7 +129,7 @@ public sealed class ApiControllerBaseTests
         [
             Error.Validation("Test.Validation", "Validation failed"),
             Error.Invariant("Test.Invariant", "Invariant violated"),
-            Error.Failure("Test.Failure", "General failure")
+            Error.Validation("Test.Validation.Second", "Another validation failure")
         ];
 
         ObjectResult result = sut.InvokeHandleFailure(errors);
@@ -259,6 +259,35 @@ public sealed class ApiControllerBaseTests
 
         result.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
         sut.Response.Headers.ContainsKey("Retry-After").Should().BeFalse();
+    }
+
+    // ── 503 for a dependency outage, with Retry-After when the producer knows it ──
+    [Fact]
+    public void HandleFailure_Unavailable_Returns503()
+    {
+        TestApiController sut = CreateController();
+        Error[] errors = [Error.Unavailable("Storage.Unavailable", "The store did not answer")];
+
+        ObjectResult result = sut.InvokeHandleFailure(errors);
+
+        result.StatusCode.Should().Be(StatusCodes.Status503ServiceUnavailable);
+        sut.Response.Headers.ContainsKey("Retry-After").Should().BeFalse();
+    }
+
+    [Fact]
+    public void HandleFailure_UnavailableWithRetryAfter_SetsTheHeader()
+    {
+        TestApiController sut = CreateController();
+        Error[] errors =
+        [
+            Error.Validation("Field.Required", "Name is required"),
+            Error.Unavailable("Storage.Unavailable", "The store did not answer") with { RetryAfter = TimeSpan.FromSeconds(30) },
+        ];
+
+        ObjectResult result = sut.InvokeHandleFailure(errors);
+
+        result.StatusCode.Should().Be(StatusCodes.Status503ServiceUnavailable);
+        sut.Response.Headers.RetryAfter.ToString().Should().Be("30");
     }
 }
 

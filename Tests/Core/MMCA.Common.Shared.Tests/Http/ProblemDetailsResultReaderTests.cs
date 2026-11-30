@@ -94,6 +94,16 @@ public sealed class ProblemDetailsResultReaderTests
     }
 
     [Fact]
+    public void ParseProblemDetails_UnknownTypeNameOnA503_FallsBackToUnavailable()
+    {
+        const string payload = """{ "status": 503, "errors": [ { "code": "Some.Code", "message": "later", "type": "NotAnErrorType" } ] }""";
+
+        var errors = ProblemDetailsResultReader.ParseProblemDetails(503, payload);
+
+        errors[0].Type.Should().Be(ErrorType.Unavailable);
+    }
+
+    [Fact]
     public void ParseProblemDetails_NumericTypeName_IsRejected()
     {
         const string payload = """{ "status": 404, "errors": [ { "code": "Some.Code", "message": "nope", "type": "9999" } ] }""";
@@ -146,7 +156,7 @@ public sealed class ProblemDetailsResultReaderTests
     [Fact]
     public void ParseProblemDetails_PlainProblemDetails_SynthesizesOneErrorFromDetail()
     {
-        // The shape DomainExceptionHandler emits: no errors extension at all.
+        // A plain ProblemDetails (the shape GlobalExceptionHandler emits): no errors extension at all.
         const string payload = """{ "title": "Domain Exception", "status": 400, "detail": "An order must have at least one line" }""";
 
         var errors = ProblemDetailsResultReader.ParseProblemDetails(400, payload);
@@ -227,8 +237,9 @@ public sealed class ProblemDetailsResultReaderTests
     [InlineData(422, ErrorType.UnprocessableEntity)]
     [InlineData(400, ErrorType.Validation)]
     [InlineData(429, ErrorType.TooManyRequests)]
-    [InlineData(405, ErrorType.Failure)]
-    [InlineData(503, ErrorType.Unexpected)]
+    [InlineData(503, ErrorType.Unavailable)]
+    [InlineData(405, ErrorType.Validation)]
+    [InlineData(502, ErrorType.Unexpected)]
     [InlineData(0, ErrorType.Unexpected)]
     public void FromHttpStatusCode_ReversesTheDocumentedMapping(int statusCode, ErrorType expected) =>
         ProblemDetailsResultReader.FromHttpStatusCode(statusCode).Should().Be(expected);
@@ -263,6 +274,28 @@ public sealed class ProblemDetailsResultReaderTests
         result.IsFailure.Should().BeTrue();
         result.Errors[0].Code.Should().Be("Order.Duplicate");
         result.Errors[0].Type.Should().Be(ErrorType.Conflict);
+    }
+
+    [Fact]
+    public async Task ReadAsync_OnABare503_TypesTheErrorUnavailable()
+    {
+        using var response = CreateResponse(HttpStatusCode.ServiceUnavailable, null);
+
+        var result = await ProblemDetailsResultReader.ReadAsync(response, TestContext.Current.CancellationToken);
+
+        result.IsFailure.Should().BeTrue();
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
+    }
+
+    [Fact]
+    public async Task ReadAsync_OnABare405_TypesTheErrorValidation()
+    {
+        using var response = CreateResponse(HttpStatusCode.MethodNotAllowed, null);
+
+        var result = await ProblemDetailsResultReader.ReadAsync(response, TestContext.Current.CancellationToken);
+
+        result.IsFailure.Should().BeTrue();
+        result.Errors[0].Type.Should().Be(ErrorType.Validation);
     }
 
     [Fact]

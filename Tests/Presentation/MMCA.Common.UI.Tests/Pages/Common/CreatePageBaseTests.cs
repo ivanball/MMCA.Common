@@ -218,7 +218,7 @@ public sealed class CreatePageBaseTests : BunitTestBase
         // A failed save first, so there is a SaveResult to clear.
         await SubmitOnDispatcherAsync(
             cut,
-            _ => Task.FromResult(Result.Failure<CreatedWidget>(Error.Failure("Widgets.SaveFailed", "Could not save."))),
+            _ => Task.FromResult(Result.Failure<CreatedWidget>(Error.Validation("Widgets.SaveFailed", "Could not save."))),
             _ => { },
             new CreateSubmitOptions { ToastOnFailure = false });
         cut.Instance.CurrentSaveResult.Should().NotBeNull();
@@ -279,7 +279,7 @@ public sealed class CreatePageBaseTests : BunitTestBase
         var cut = RenderProbe();
         cut.Instance.CallMarkDirty();
         bool? dirtyInOnCreated = null;
-        var saveResultInOnCreated = Result.Failure(Error.Failure("Sentinel", "not observed"));
+        var saveResultInOnCreated = Result.Failure(Error.Validation("Sentinel", "not observed"));
         CreatedWidget? createdValue = null;
 
         var submitted = await SubmitOnDispatcherAsync(
@@ -318,7 +318,7 @@ public sealed class CreatePageBaseTests : BunitTestBase
     {
         var cut = RenderProbe();
         cut.Instance.CallMarkDirty();
-        var failed = Result.Failure<CreatedWidget>(Error.Failure("Widgets.SaveFailed", "Widgets.SaveFailedMessage"));
+        var failed = Result.Failure<CreatedWidget>(Error.Validation("Widgets.SaveFailed", "Widgets.SaveFailedMessage"));
         var localizer = new StubLocalizer(new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["Widgets.SaveFailedMessage"] = "The widget could not be saved.",
@@ -344,7 +344,7 @@ public sealed class CreatePageBaseTests : BunitTestBase
     public async Task SubmitAsync_Failure_ToastOnFailureFalse_NoToast()
     {
         var cut = RenderProbe();
-        var failed = Result.Failure<CreatedWidget>(Error.Failure("Widgets.SaveFailed", "Could not save."));
+        var failed = Result.Failure<CreatedWidget>(Error.Validation("Widgets.SaveFailed", "Could not save."));
 
         var submitted = await SubmitOnDispatcherAsync(
             cut,

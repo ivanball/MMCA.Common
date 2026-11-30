@@ -28,12 +28,6 @@ public abstract class AuditableAggregateRootEntity<TIdentifierType> : AuditableB
         _domainEvents.Add(domainEvent);
     }
 
-    /// <summary>
-    /// Removes all pending domain events. The persistence pipeline does not call it: it removes
-    /// exactly the events it captured (<see cref="RemoveDomainEvents"/>).
-    /// </summary>
-    public void ClearDomainEvents() => _domainEvents.Clear();
-
     /// <inheritdoc />
     public void RemoveDomainEvents(IEnumerable<IDomainEvent> domainEvents)
     {

@@ -20,8 +20,9 @@ namespace MMCA.Common.Shared.Abstractions;
 public sealed record KeysetPageRequest
 {
     /// <summary>
-    /// Framework ceiling on a keyset page, mirroring the query pipeline's own unbounded-result
-    /// ceiling so neither entry point can be talked into an unbounded read.
+    /// The one framework page cap. The query pipeline's unbounded-result ceiling
+    /// (<c>EntityQueryPipeline.MaxUnboundedResultLimit</c>) and the list page URL ceiling are
+    /// defined as this value, so no entry point can be talked into an unbounded read.
     /// </summary>
     public const int MaxPageSize = 1000;
 

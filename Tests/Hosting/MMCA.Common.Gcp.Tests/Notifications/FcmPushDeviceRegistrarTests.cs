@@ -129,6 +129,7 @@ public sealed class FcmPushDeviceRegistrarTests
         var result = await CreateSut().UpsertAsync(Owner, Request(), TestContext.Current.CancellationToken);
 
         result.Errors.Should().ContainSingle().Which.Code.Should().Be("PushDevice.UpsertFailed");
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
     }
 
     [Fact]
@@ -171,6 +172,7 @@ public sealed class FcmPushDeviceRegistrarTests
         var result = await CreateSut().DeleteAsync(Owner, InstallationId, TestContext.Current.CancellationToken);
 
         result.Errors.Should().ContainSingle().Which.Code.Should().Be("PushDevice.DeleteFailed");
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
     }
 
     [Fact]
@@ -206,5 +208,6 @@ public sealed class FcmPushDeviceRegistrarTests
         var result = await CreateSut().DeleteAllForUserAsync(Owner, TestContext.Current.CancellationToken);
 
         result.Errors.Should().ContainSingle().Which.Code.Should().Be("PushDevice.DeleteFailed");
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
     }
 }

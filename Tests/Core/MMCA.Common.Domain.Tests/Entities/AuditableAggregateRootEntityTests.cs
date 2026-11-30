@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using MMCA.Common.Domain.DomainEvents;
 using MMCA.Common.Domain.Entities;
+using MMCA.Common.Domain.Interfaces;
 
 namespace MMCA.Common.Domain.Tests.Entities;
 
@@ -121,17 +122,14 @@ public class AuditableAggregateRootEntityTests
         FluentActions.Invoking(() => new TestAggregate { Id = 1 }.AddDomainEvent(null!))
             .Should().Throw<ArgumentNullException>();
 
-    // ── ClearDomainEvents ──
+    // ── No public way to drop raised events: only the save pipeline removes captured ones ──
     [Fact]
-    public void ClearDomainEvents_RemovesAllEvents()
+    public void AggregateRoot_ExposesNoMemberThatClearsItsEvents()
     {
-        var aggregate = new TestAggregate { Id = 1 };
-        aggregate.AddDomainEvent(new TestDomainEvent("A"));
-        aggregate.AddDomainEvent(new TestDomainEvent("B"));
-
-        aggregate.ClearDomainEvents();
-
-        aggregate.DomainEvents.Should().BeEmpty();
+        typeof(IAggregateRoot).GetMethods().Select(static m => m.Name)
+            .Should().NotContain(static name => name.StartsWith("Clear", StringComparison.Ordinal));
+        typeof(TestAggregate).GetMethods().Select(static m => m.Name)
+            .Should().NotContain(static name => name.StartsWith("Clear", StringComparison.Ordinal));
     }
 
     // ── DomainEvents starts empty ──

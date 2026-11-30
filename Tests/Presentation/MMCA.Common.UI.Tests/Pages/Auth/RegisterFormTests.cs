@@ -170,7 +170,7 @@ public sealed class RegisterFormTests : BunitTestBase
         // Messages travel as resource keys with pass-through (ADR-027), so a client-side or server
         // key resolves to the active culture's wording instead of leaking the key itself.
         RegistrationReturns(Result.Failure<AuthenticationResponse>(
-            Error.Failure("Auth.Register.Failed", "Auth.Register.Failed")));
+            Error.Validation("Auth.Register.Failed", "Auth.Register.Failed")));
         var cut = RenderUnderTest<Register>(_ => { });
         FillRequiredFields(cut);
 
@@ -203,7 +203,7 @@ public sealed class RegisterFormTests : BunitTestBase
     public void WhenTheFailureIsNotADuplicateEmail_ShowsOnlyTheGenericAlert()
     {
         RegistrationReturns(Result.Failure<AuthenticationResponse>(
-            Error.Failure("Auth.Register.Unavailable", "Registration is temporarily unavailable.")));
+            Error.Validation("Auth.Register.Unavailable", "Registration is temporarily unavailable.")));
         var cut = RenderUnderTest<Register>(_ => { });
         FillRequiredFields(cut);
 

@@ -1,3 +1,4 @@
+using System.Reflection;
 using AwesomeAssertions;
 using MMCA.Common.Shared.Abstractions;
 
@@ -284,7 +285,7 @@ public class ResultTests
         act.Should().Throw<ArgumentNullException>();
     }
 
-    // ── Result.Match / OnFailure / Bind (non-generic) ──
+    // ── Result.Match / Bind (non-generic) ──
     [Fact]
     public void NonGenericMatch_OnSuccess_CallsOnSuccessFunc()
     {
@@ -303,30 +304,6 @@ public class ResultTests
             onFailure: errors => errors.First().Code);
 
         output.Should().Be("dup");
-    }
-
-    [Fact]
-    public void OnFailure_OnFailure_RunsActionAndReturnsSameInstance()
-    {
-        var failure = Result.Failure(Error.Validation("err1", "first"));
-        IReadOnlyList<Error>? seen = null;
-
-        var returned = failure.OnFailure(errors => seen = errors);
-
-        returned.Should().BeSameAs(failure);
-        seen.Should().ContainSingle().Which.Code.Should().Be("err1");
-    }
-
-    [Fact]
-    public void OnFailure_OnSuccess_DoesNotRunAction()
-    {
-        var invoked = false;
-        var success = Result.Success();
-
-        var returned = success.OnFailure(_ => invoked = true);
-
-        returned.Should().BeSameAs(success);
-        invoked.Should().BeFalse("a successful result must never run the failure side effect");
     }
 
     [Fact]
@@ -381,94 +358,24 @@ public class ResultTests
         binderInvoked.Should().BeFalse();
     }
 
-    // ── Tap ──
+    // ── Sealed construction: only the factories and Result<T> build a Result ──
     [Fact]
-    public void Tap_OnSuccess_RunsActionAndReturnsSameInstance()
+    public void Result_ExposesNoPublicOrProtectedConstructor()
     {
-        var success = Result.Success(42);
-        var seen = 0;
+        var constructors = typeof(Result).GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
 
-        var returned = success.Tap(v => seen = v);
-
-        returned.Should().BeSameAs(success);
-        seen.Should().Be(42);
+        constructors.Should().NotContain(
+            static c => c.IsPublic || c.IsFamily || c.IsFamilyOrAssembly,
+            "a subclass outside the assembly could otherwise bypass the failure guards");
     }
 
     [Fact]
-    public void Tap_OnFailure_DoesNotRunAction()
+    public void Result_ExposesNoProtectedAddErrors()
     {
-        var invoked = false;
-        var failure = Result.Failure<int>(Error.Validation("err1", "first"));
+        var addErrors = typeof(Result).GetMethod("AddErrors", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
 
-        var returned = failure.Tap(_ => invoked = true);
-
-        returned.Should().BeSameAs(failure);
-        invoked.Should().BeFalse("a failed result carries no value to tap");
-    }
-
-    // ── Ensure ──
-    [Fact]
-    public void Ensure_OnSuccess_PredicateHolds_ReturnsSameInstance()
-    {
-        var success = Result.Success(42);
-
-        var returned = success.Ensure(v => v > 0, Error.Validation("neg", "must be positive"));
-
-        returned.Should().BeSameAs(success);
-    }
-
-    [Fact]
-    public void Ensure_OnSuccess_PredicateFails_ReturnsSuppliedError()
-    {
-        var result = Result.Success(-1).Ensure(v => v > 0, Error.Validation("neg", "must be positive"));
-
-        result.IsFailure.Should().BeTrue();
-        result.Errors.Should().ContainSingle().Which.Code.Should().Be("neg");
-    }
-
-    [Fact]
-    public void Ensure_OnFailure_ShortCircuitsWithoutInvokingPredicate()
-    {
-        var predicateInvoked = false;
-        var failure = Result.Failure<int>(Error.NotFoundError("gone", "missing"));
-
-        var result = failure.Ensure(
-            v =>
-            {
-                predicateInvoked = true;
-                return v > 0;
-            },
-            Error.Validation("neg", "must be positive"));
-
-        result.Should().BeSameAs(failure);
-        predicateInvoked.Should().BeFalse("a failed result carries no value to test");
-    }
-
-    // ── MatchAsync ──
-    [Fact]
-    public async Task MatchAsync_OnSuccess_AwaitsSuccessBranch()
-    {
-        var output = await Result.Success(21).MatchAsync(
-            onSuccess: v => Task.FromResult(v * 2),
-            onFailure: _ => Task.FromResult(-1));
-
-        output.Should().Be(42);
-    }
-
-    [Fact]
-    public async Task MatchAsync_OnFailure_AwaitsFailureBranch()
-    {
-        var successInvoked = false;
-
-        var output = await Result.Failure<int>(Error.Validation("err1", "first")).MatchAsync(
-            onSuccess: v =>
-            {
-                successInvoked = true;
-                return Task.FromResult(v * 2);
-            },
-            onFailure: errors => Task.FromResult(errors.Count()));
-
-        output.Should().Be(1);
-        successInvoked.Should().BeFalse();
+        addErrors.Should().NotBeNull();
+        (addErrors!.IsPublic || addErrors.IsFamily || addErrors.IsFamilyOrAssembly).Should().BeFalse(
+            "appending errors to an existing Result would let a success turn into a failure after the fact");
     }
 }

@@ -33,6 +33,7 @@ public sealed class FileUploadOptionsOverloadTests
         withOptions.IsFailure.Should().BeTrue();
         withOptions.Errors.Should().ContainSingle().Which.Code.Should().Be("FileStorage.NotConfigured");
         withoutOptions.Errors.Should().ContainSingle().Which.Code.Should().Be("FileStorage.NotConfigured");
+        withOptions.Errors[0].Type.Should().Be(ErrorType.Unexpected, "a host that never configured storage is a server fault, not a bad request");
         sut.IsConfigured.Should().BeFalse();
     }
 }

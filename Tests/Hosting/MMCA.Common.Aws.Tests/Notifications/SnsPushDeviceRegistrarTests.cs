@@ -264,6 +264,7 @@ public sealed class SnsPushDeviceRegistrarTests
         var result = await CreateSut().UpsertAsync(Owner, Request(), TestContext.Current.CancellationToken);
 
         result.Errors.Should().ContainSingle().Which.Code.Should().Be("PushDevice.UpsertFailed");
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
     }
 
     // L252: a transport failure the AWS SDK lets escape is the same UpsertFailed Result as a service
@@ -277,6 +278,7 @@ public sealed class SnsPushDeviceRegistrarTests
         var result = await CreateSut().UpsertAsync(Owner, Request(), TestContext.Current.CancellationToken);
 
         result.Errors.Should().ContainSingle().Which.Code.Should().Be("PushDevice.UpsertFailed");
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
     }
 
     [Fact]
@@ -288,6 +290,7 @@ public sealed class SnsPushDeviceRegistrarTests
         var result = await CreateSut().UpsertAsync(Owner, Request(), TestContext.Current.CancellationToken);
 
         result.Errors.Should().ContainSingle().Which.Code.Should().Be("PushDevice.UpsertFailed");
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
     }
 
     [Fact]
@@ -382,6 +385,7 @@ public sealed class SnsPushDeviceRegistrarTests
         var result = await CreateSut().DeleteAllForUserAsync(Owner, TestContext.Current.CancellationToken);
 
         result.Errors.Should().ContainSingle().Which.Code.Should().Be("PushDevice.DeleteFailed");
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
         _dynamoDb.Verify(x => x.DeleteItemAsync(It.IsAny<DeleteItemRequest>(), It.IsAny<CancellationToken>()), Times.Never,
             "endpoints go first and rows last, so a retry still finds the rows");
     }
@@ -418,6 +422,7 @@ public sealed class SnsPushDeviceRegistrarTests
         var result = await CreateSut().DeleteAsync(Owner, InstallationId, TestContext.Current.CancellationToken);
 
         result.Errors.Should().ContainSingle().Which.Code.Should().Be("PushDevice.DeleteFailed");
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
         _dynamoDb.Verify(x => x.DeleteItemAsync(It.IsAny<DeleteItemRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -431,6 +436,7 @@ public sealed class SnsPushDeviceRegistrarTests
         var result = await CreateSut().DeleteAsync(Owner, InstallationId, TestContext.Current.CancellationToken);
 
         result.Errors.Should().ContainSingle().Which.Code.Should().Be("PushDevice.DeleteFailed");
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
         _dynamoDb.Verify(x => x.DeleteItemAsync(It.IsAny<DeleteItemRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

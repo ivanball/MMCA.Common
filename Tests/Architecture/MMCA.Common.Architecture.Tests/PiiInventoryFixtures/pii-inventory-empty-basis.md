@@ -1,7 +1,7 @@
 # Privacy Policy (fixture)
 
 Fixture for PiiInventoryTestsBase. The inventory must also list the [Pii] members of the other
-fixture in this test assembly (DataSubjectSample), because the gate scans the whole assembly.
+fixtures in this test assembly (DataSubjectSample, AuditedWithPiiSecret), because the gate scans the whole assembly.
 
 ## Personal-data inventory
 
@@ -11,3 +11,4 @@ fixture in this test assembly (DataSubjectSample), because the gate scans the wh
 | `FixturePiiSubject.Phone` | Delivery contact |  | 90 days after the last order |
 | `DataSubjectSample.Email` | Representative data subject in PiiErasureContractFitnessTests | Contract | Until erasure |
 | `DataSubjectSample.FullName` | Representative data subject in PiiErasureContractFitnessTests | Contract | Until erasure |
+| `AuditedWithPiiSecret.ApiTokenHash` | Audited-secret rule fixture in AuditedSecretConventionTests | Contract | Until erasure |

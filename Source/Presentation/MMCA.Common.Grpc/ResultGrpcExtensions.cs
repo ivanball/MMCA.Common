@@ -14,7 +14,7 @@ namespace MMCA.Common.Grpc;
 /// gRPC transport layer. The mapping mirrors the HTTP error mapping used by
 /// <c>ApiControllerBase.HandleFailure</c> in <c>MMCA.Common.API</c>:
 /// <list type="bullet">
-///   <item><see cref="ErrorType.Validation"/>, <see cref="ErrorType.Invariant"/>, <see cref="ErrorType.Failure"/> → <see cref="StatusCode.InvalidArgument"/></item>
+///   <item><see cref="ErrorType.Validation"/>, <see cref="ErrorType.Invariant"/> → <see cref="StatusCode.InvalidArgument"/></item>
 ///   <item><see cref="ErrorType.NotFound"/> → <see cref="StatusCode.NotFound"/></item>
 ///   <item><see cref="ErrorType.Conflict"/> → <see cref="StatusCode.Aborted"/></item>
 ///   <item><see cref="ErrorType.Unauthorized"/> → <see cref="StatusCode.Unauthenticated"/></item>
@@ -22,6 +22,7 @@ namespace MMCA.Common.Grpc;
 ///   <item><see cref="ErrorType.UnprocessableEntity"/> → <see cref="StatusCode.FailedPrecondition"/></item>
 ///   <item><see cref="ErrorType.Unexpected"/> → <see cref="StatusCode.Internal"/></item>
 ///   <item><see cref="ErrorType.TooManyRequests"/> → <see cref="StatusCode.ResourceExhausted"/></item>
+///   <item><see cref="ErrorType.Unavailable"/> -&gt; <see cref="StatusCode.Unavailable"/></item>
 /// </list>
 /// </summary>
 [SuppressMessage(
@@ -44,9 +45,9 @@ public static class ResultGrpcExtensions
             [ErrorType.Unauthorized] = StatusCode.Unauthenticated,
             [ErrorType.Forbidden] = StatusCode.PermissionDenied,
             [ErrorType.UnprocessableEntity] = StatusCode.FailedPrecondition,
-            [ErrorType.Failure] = StatusCode.InvalidArgument,
             [ErrorType.Unexpected] = StatusCode.Internal,
             [ErrorType.TooManyRequests] = StatusCode.ResourceExhausted,
+            [ErrorType.Unavailable] = StatusCode.Unavailable,
         }.ToFrozenDictionary();
 
     extension(ErrorType errorType)
@@ -162,7 +163,7 @@ public static class ResultGrpcExtensions
         /// <c>error-{i}-source</c>/<c>error-{i}-target</c> as <see langword="null"/>, mirroring the
         /// encoder's decision to omit an empty source or target entirely. Message, source and target
         /// are percent-decoded, the inverse of the encoder's escaping. An unrecognized
-        /// <c>error-{i}-type</c> falls back to <see cref="ErrorType.Failure"/> rather than throwing,
+        /// <c>error-{i}-type</c> falls back to <see cref="ErrorType.Unexpected"/> rather than throwing,
         /// so a newer peer that adds an error type cannot break an older client.
         /// </para>
         /// </summary>
@@ -268,19 +269,19 @@ public static class ResultGrpcExtensions
             [ErrorType.Unauthorized] = Error.Unauthorized,
             [ErrorType.Forbidden] = Error.Forbidden,
             [ErrorType.UnprocessableEntity] = Error.UnprocessableEntity,
-            [ErrorType.Failure] = Error.Failure,
             [ErrorType.Unexpected] = Error.Unexpected,
             [ErrorType.TooManyRequests] = Error.TooManyRequests,
+            [ErrorType.Unavailable] = Error.Unavailable,
         }.ToFrozenDictionary();
 
     /// <summary>
     /// Parses the <see cref="ErrorType"/> from the enum-name wire form the encoder writes,
-    /// defaulting to <see cref="ErrorType.Failure"/> on any mismatch.
+    /// defaulting to <see cref="ErrorType.Unexpected"/> on any mismatch.
     /// </summary>
     private static ErrorType ParseErrorType(string? typeText) =>
         Enum.TryParse<ErrorType>(typeText, ignoreCase: false, out var errorType)
             ? errorType
-            : ErrorType.Failure;
+            : ErrorType.Unexpected;
 
     /// <summary>
     /// Percent-encodes, as UTF-8, every character a gRPC text trailer cannot carry (anything outside
@@ -323,7 +324,7 @@ public static class ResultGrpcExtensions
     private static Error BuildError(ErrorType errorType, string code, string message, string? source, string? target) =>
         ErrorFactories.TryGetValue(errorType, out var factory)
             ? factory(code, message, source, target)
-            : Error.Failure(code, message, source, target);
+            : Error.Unexpected(code, message, source, target);
 
     /// <summary>
     /// Builds the stand-in error for an <see cref="RpcException"/> that carries no structured
@@ -334,8 +335,8 @@ public static class ResultGrpcExtensions
     /// A fault with no trailers never came from the peer's own <see cref="Result"/> (the peer would
     /// have sent them), so it says nothing about the request: the peer was down, slow or unreachable.
     /// It is therefore <see cref="ErrorType.Unexpected"/> (HTTP 500 at the edge, the top rank in
-    /// <see cref="ErrorTypeSeverity"/>), which callers treat as retryable, and never
-    /// <see cref="ErrorType.Failure"/>, which reaches clients as a definitive 400.
+    /// <see cref="ErrorTypeSeverity"/>), which callers treat as retryable, and never a 400-family
+    /// type, which reaches clients as a definitive "fix your request".
     /// </remarks>
     private static Error TransportError(RpcException exception, string source) =>
         Error.Unexpected(

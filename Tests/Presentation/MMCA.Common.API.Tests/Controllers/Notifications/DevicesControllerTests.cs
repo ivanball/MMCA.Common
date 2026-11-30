@@ -137,7 +137,7 @@ public sealed class DevicesControllerTests
     {
         _registrar
             .Setup(x => x.DeleteAsync(42, "abc123", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(Error.Failure("PushDevice.DeleteFailed", "Hub unavailable.")));
+            .ReturnsAsync(Result.Failure(Error.Validation("PushDevice.DeleteFailed", "Hub unavailable.")));
         var controller = CreateController();
 
         var result = await controller.DeleteAsync("abc123", TestContext.Current.CancellationToken);
