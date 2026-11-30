@@ -582,6 +582,20 @@ internal class EFReadRepository<TEntity, TIdentifierType>(
     }
 
     /// <inheritdoc />
+    public virtual IQueryable<TEntity> QueryFor(ISpecification<TEntity, TIdentifierType> specification)
+    {
+        ArgumentNullException.ThrowIfNull(specification);
+
+        // Criteria (and the query tag) without the shape, then the includes on their own: ordering
+        // and Skip/Take belong to the caller composing on top.
+        var query = SpecificationEvaluator.Apply<TEntity, TIdentifierType>(BaseQueryFor(specification), specification, applyShape: false);
+
+        return specification is QuerySpecification<TEntity, TIdentifierType> querySpecification
+            ? ApplyIncludes(query, querySpecification.IncludePaths)
+            : query;
+    }
+
+    /// <inheritdoc />
     public virtual async Task<IReadOnlyCollection<TEntity>> ListAsync(
         ISpecification<TEntity, TIdentifierType> specification,
         CancellationToken cancellationToken = default)

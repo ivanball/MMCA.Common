@@ -220,6 +220,101 @@ public sealed class QueryFieldService
     }
 
     /// <summary>
+    /// The list read's sort: the request's sort column when it resolves, otherwise
+    /// <paramref name="defaultOrdering"/> (a specification's ordering, server-authored), otherwise
+    /// the tie-break alone. The request always wins, so a specification's ordering is a default and
+    /// never a second sort key layered under the client's.
+    /// </summary>
+    /// <typeparam name="TEntity">The entity type.</typeparam>
+    /// <param name="query">The queryable to sort.</param>
+    /// <param name="sortColumn">The client's sort column, or null.</param>
+    /// <param name="sortDirection">"asc" or "desc".</param>
+    /// <param name="dtoToEntityPropertyMap">DTO-to-entity property name mapping.</param>
+    /// <param name="fieldContract">The response contract, or null.</param>
+    /// <param name="defaultOrdering">The ordering used when the request gives none, or null.</param>
+    /// <param name="tieBreakProperty">Server-supplied final ascending key for a paginated read, or null.</param>
+    /// <returns>The sorted queryable.</returns>
+    internal static IQueryable<TEntity> ApplyListSorting<TEntity>(
+        IQueryable<TEntity> query,
+        string? sortColumn,
+        string? sortDirection,
+        IReadOnlyDictionary<string, string> dtoToEntityPropertyMap,
+        Query.QueryFieldContract? fieldContract,
+        IReadOnlyList<Domain.Specifications.OrderExpression>? defaultOrdering,
+        string? tieBreakProperty)
+    {
+        if (defaultOrdering is not { Count: > 0 }
+            || ResolveSortExpression<TEntity>(sortColumn, dtoToEntityPropertyMap, fieldContract) is not null)
+        {
+            return ApplySorting(query, sortColumn, sortDirection, dtoToEntityPropertyMap, fieldContract, defaultSort: null, tieBreakProperty);
+        }
+
+        for (var i = 0; i < defaultOrdering.Count; i++)
+            query = ApplyOrderingStep(query, defaultOrdering[i].KeySelector, defaultOrdering[i].Descending, isFirst: i == 0);
+
+        // The tie-break only when the default ordering does not already sort by that key: repeating a
+        // column in an ORDER BY is redundant, and SQL Server rejects it outright.
+        if (string.IsNullOrWhiteSpace(tieBreakProperty)
+            || defaultOrdering.Any(o => IsMemberOfParameter(o.KeySelector, tieBreakProperty)))
+        {
+            return query;
+        }
+
+        var parameter = Expression.Parameter(typeof(TEntity), "e");
+        var tieBreak = Expression.Lambda(Expression.Property(parameter, tieBreakProperty), parameter);
+        return ApplyOrderingStep(query, tieBreak, descending: false, isFirst: false);
+    }
+
+    /// <summary>Whether a key selector is the bare member <paramref name="memberName"/> of its parameter (a boxing convert aside).</summary>
+    private static bool IsMemberOfParameter(LambdaExpression keySelector, string memberName)
+    {
+        var body = keySelector.Body is UnaryExpression { NodeType: ExpressionType.Convert } convert ? convert.Operand : keySelector.Body;
+
+        return body is MemberExpression { Expression: ParameterExpression } member
+            && string.Equals(member.Member.Name, memberName, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Applies one typed ordering step from an untyped key selector, binding it back to its concrete
+    /// key type: the first key is <c>OrderBy</c>/<c>OrderByDescending</c>, later keys
+    /// <c>ThenBy</c>/<c>ThenByDescending</c>.
+    /// </summary>
+    private static IQueryable<TEntity> ApplyOrderingStep<TEntity>(
+        IQueryable<TEntity> query,
+        LambdaExpression keySelector,
+        bool descending,
+        bool isFirst)
+    {
+        var name = (isFirst, descending) switch
+        {
+            (true, false) => nameof(Queryable.OrderBy),
+            (true, true) => nameof(Queryable.OrderByDescending),
+            (false, false) => nameof(Queryable.ThenBy),
+            (false, true) => nameof(Queryable.ThenByDescending),
+        };
+
+        var method = OrderingMethods[name].MakeGenericMethod(typeof(TEntity), keySelector.ReturnType);
+        return (IQueryable<TEntity>)method.Invoke(null, [query, keySelector])!;
+    }
+
+    /// <summary>The four two-argument <see cref="Queryable"/> ordering methods, resolved once.</summary>
+    private static readonly Dictionary<string, MethodInfo> OrderingMethods =
+        new[]
+        {
+            nameof(Queryable.OrderBy),
+            nameof(Queryable.OrderByDescending),
+            nameof(Queryable.ThenBy),
+            nameof(Queryable.ThenByDescending),
+        }.ToDictionary(
+            name => name,
+            name => typeof(Queryable)
+                .GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .Single(m => string.Equals(m.Name, name, StringComparison.Ordinal)
+                    && m.GetGenericArguments().Length == 2
+                    && m.GetParameters().Length == 2),
+            StringComparer.Ordinal);
+
+    /// <summary>
     /// Resolves a client-supplied sort column to the expression Dynamic LINQ will parse: the
     /// server-authored map entry when there is one, otherwise the name of a real public property of
     /// the entity, otherwise <see langword="null"/> (the caller falls back).

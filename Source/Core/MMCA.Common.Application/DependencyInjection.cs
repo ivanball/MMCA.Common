@@ -84,7 +84,7 @@ public static partial class DependencyInjection
         ///     -> FeatureGateCommandDecorator            &lt;- short-circuits if feature flag disabled
         ///       -> AuthorizationCommandDecorator        &lt;- short-circuits with Forbidden (if IRequiresPermission)
         ///         -> LoggingCommandDecorator            &lt;- logs start/end, captures the duration of everything inside it
-        ///           -> CachingCommandDecorator          &lt;- invalidates cache AFTER transaction commits
+        ///           -> CachingCommandDecorator          &lt;- invalidates cache AFTER transaction commits (only with AddQueryCaching)
         ///             -> ValidatingCommandDecorator     &lt;- short-circuits with Result.Failure on validation errors
         ///               -> TimeoutCommandDecorator      &lt;- applies the command's own budget (if IHasTimeout)
         ///                 -> TransactionalCommandDecorator &lt;- wraps handler in DB transaction (if ITransactional)
@@ -97,7 +97,7 @@ public static partial class DependencyInjection
         ///   FeatureGateQueryDecorator             ← outermost: short-circuits if feature flag disabled
         ///     → AuthorizationQueryDecorator        ← short-circuits with Forbidden (if IRequiresPermission)
         ///       → LoggingQueryDecorator            ← logs start/end, captures full pipeline duration
-        ///         → CachingQueryDecorator          ← caches results (if IQueryCacheable)
+        ///         → CachingQueryDecorator          ← caches results (if IQueryCacheable; only with AddQueryCaching)
         ///           → ValidatingQueryDecorator     ← short-circuits with Result.Failure on validation errors
         ///             → TimeoutQueryDecorator      ← innermost: applies the query's own budget (if IHasTimeout)
         ///               → ConcreteHandler          ← the actual query logic
@@ -150,6 +150,11 @@ public static partial class DependencyInjection
             // the very registry they built.
             services.TryAddSingleton<IPermissionCatalog, UnconfiguredPermissionRegistry>();
 
+            // The caching pair is a host opt-in (AddQueryCaching, ADR-026). Absent, it is left out of
+            // both lists and every other position is unchanged; present, it sits exactly where ADR-014
+            // puts it.
+            var caching = IsQueryCachingEnabled(services);
+
             // Command pipeline, outermost first.
             DecorateInExecutionOrder(services, typeof(ICommandHandler<,>),
             [
@@ -157,7 +162,7 @@ public static partial class DependencyInjection
                 typeof(FeatureGateCommandDecorator<,>),     // feature flag check
                 typeof(AuthorizationCommandDecorator<,>),   // permission check
                 typeof(LoggingCommandDecorator<,>),         // logging
-                typeof(CachingCommandDecorator<,>),         // cache invalidation
+                .. caching ? [typeof(CachingCommandDecorator<,>)] : Type.EmptyTypes, // cache invalidation (opt-in)
                 typeof(ValidatingCommandDecorator<,>),      // validates before the budget and transaction
                 typeof(TimeoutCommandDecorator<,>),         // per-command execution budget
                 typeof(TransactionalCommandDecorator<,>),   // innermost: wraps the concrete handler
@@ -169,12 +174,48 @@ public static partial class DependencyInjection
                 typeof(FeatureGateQueryDecorator<,>),       // feature flag check
                 typeof(AuthorizationQueryDecorator<,>),     // permission check
                 typeof(LoggingQueryDecorator<,>),           // logging
-                typeof(CachingQueryDecorator<,>),           // caching
+                .. caching ? [typeof(CachingQueryDecorator<,>)] : Type.EmptyTypes, // caching (opt-in)
                 typeof(ValidatingQueryDecorator<,>),        // validates after the cache lookup, before the budget
                 typeof(TimeoutQueryDecorator<,>),           // innermost: per-query execution budget
             ]);
 
             SealPipeline(services);
+
+            return services;
+        }
+
+        /// <summary>
+        /// Opts this host into the CQRS query cache (ADR-026): <c>AddApplicationDecorators()</c> then
+        /// adds the caching decorator pair at its ADR-014 position (<c>CachingCommandDecorator</c>
+        /// between Logging and Validating on commands, <c>CachingQueryDecorator</c> between Logging and
+        /// Validating on queries).
+        /// </summary>
+        /// <returns>The service collection for chaining.</returns>
+        /// <exception cref="InvalidOperationException">
+        /// The decorator pipeline on this collection is already closed, so the opt-in could no longer
+        /// take effect.
+        /// </exception>
+        /// <remarks>
+        /// <para>
+        /// Off by default. Without it <see cref="UseCases.Markers.IQueryCacheable"/> and
+        /// <see cref="UseCases.Markers.ICacheInvalidating"/> are inert markers: no query is served
+        /// from or written to the cache, and no command evicts a prefix, so a host that never caches
+        /// query results does not pay a prefix-generation bump and a delayed re-eviction on every
+        /// write against keys nothing populates.
+        /// </para>
+        /// <para>
+        /// It is a flag that <c>AddApplicationDecorators()</c> reads, so it must run before that call:
+        /// before <c>AddMmcaApplicationPipeline(...)</c>, or inside its configure callback
+        /// (<c>pipeline.Register(s =&gt; s.AddQueryCaching())</c>). The cache itself
+        /// (<see cref="Interfaces.ICacheService"/>) is registered separately, by Infrastructure's
+        /// <c>AddCaching</c>.
+        /// </para>
+        /// </remarks>
+        public IServiceCollection AddQueryCaching()
+        {
+            ThrowIfPipelineSealed(services, nameof(AddQueryCaching));
+
+            services.TryAddSingleton(new QueryCachingOptIn());
 
             return services;
         }
@@ -316,6 +357,23 @@ public static partial class DependencyInjection
     /// only job is to be present.
     /// </summary>
     private sealed class DecoratorPipelineSeal;
+
+    /// <summary>
+    /// Registered by <c>AddQueryCaching()</c> to record the host's opt-in to the caching decorator
+    /// pair; read by <c>AddApplicationDecorators()</c>. Private for the same reason as the seal.
+    /// </summary>
+    private sealed class QueryCachingOptIn;
+
+    private static bool IsQueryCachingEnabled(IServiceCollection services)
+    {
+        foreach (var descriptor in services)
+        {
+            if (descriptor.ServiceType == typeof(QueryCachingOptIn))
+                return true;
+        }
+
+        return false;
+    }
 
     private static bool IsPipelineSealed(IServiceCollection services)
     {

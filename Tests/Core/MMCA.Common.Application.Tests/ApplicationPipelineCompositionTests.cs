@@ -217,6 +217,7 @@ public sealed class ApplicationPipelineCompositionTests
         AddDecoratorDependencies(services);
         services.AddApplication();
         services.AddScoped<IQueryHandler<PipelinePingQuery, Result<string>>, PipelinePingQueryHandler>();
+        services.AddQueryCaching(); // the full ADR-014 nesting, caching pair included (opt-in, ADR-026)
         services.AddApplicationDecorators();
 
         using var provider = services.BuildServiceProvider();
@@ -241,6 +242,7 @@ public sealed class ApplicationPipelineCompositionTests
         AddDecoratorDependencies(services);
         services.AddApplication();
         services.AddScoped<ICommandHandler<PipelinePingCommand, Result>, PipelinePingCommandHandler>();
+        services.AddQueryCaching(); // the full ADR-014 nesting, caching pair included (opt-in, ADR-026)
         services.AddApplicationDecorators();
 
         using var provider = services.BuildServiceProvider();

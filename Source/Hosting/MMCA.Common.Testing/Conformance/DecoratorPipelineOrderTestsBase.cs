@@ -13,7 +13,8 @@ namespace MMCA.Common.Testing.Conformance;
 /// is exactly the documented pipeline —
 /// commands: ViewAs → FeatureGate → Authorization → Logging → Caching → Validating → Timeout → Transactional
 /// → Handler;
-/// queries: FeatureGate → Authorization → Logging → Caching → Validating → Timeout → Handler. Because each
+/// queries: FeatureGate → Authorization → Logging → Caching → Validating → Timeout → Handler, where the
+/// Caching pair is present only for a host that opts in (<see cref="UsesQueryCaching"/>). Because each
 /// decoration wraps the registration as it stands, an innocent-looking reorder of the
 /// <c>AddApplicationDecorators()</c> pipeline (or a module scan registered after it) silently
 /// changes runtime behavior; this base turns that into a test failure.
@@ -45,26 +46,41 @@ public abstract class DecoratorPipelineOrderTestsBase<TCommand, TCommandResult, 
     /// <param name="services">The service collection under construction.</param>
     protected abstract void ConfigureServices(IServiceCollection services);
 
-    /// <summary>The expected command decorator nesting, outermost first (ADR-014).</summary>
+    /// <summary>
+    /// Gets a value indicating whether the host's registration sequence opts into the query cache
+    /// (<c>AddQueryCaching()</c>, ADR-026). Defaults to <see langword="false"/>: without the opt-in
+    /// the caching decorator pair is not registered, so the default expected lists leave it out.
+    /// Override to <see langword="true"/> in a host that calls <c>AddQueryCaching()</c>, and the
+    /// pair is expected back at its ADR-014 position.
+    /// </summary>
+    protected virtual bool UsesQueryCaching => false;
+
+    /// <summary>
+    /// The expected command decorator nesting, outermost first (ADR-014). Includes
+    /// <c>CachingCommandDecorator</c> only when <see cref="UsesQueryCaching"/> is true.
+    /// </summary>
     protected virtual IReadOnlyList<string> ExpectedCommandDecorators =>
     [
         "ViewAsCommandDecorator",
         "FeatureGateCommandDecorator",
         "AuthorizationCommandDecorator",
         "LoggingCommandDecorator",
-        "CachingCommandDecorator",
+        .. UsesQueryCaching ? ["CachingCommandDecorator"] : Array.Empty<string>(),
         "ValidatingCommandDecorator",
         "TimeoutCommandDecorator",
         "TransactionalCommandDecorator",
     ];
 
-    /// <summary>The expected query decorator nesting, outermost first (ADR-014).</summary>
+    /// <summary>
+    /// The expected query decorator nesting, outermost first (ADR-014). Includes
+    /// <c>CachingQueryDecorator</c> only when <see cref="UsesQueryCaching"/> is true.
+    /// </summary>
     protected virtual IReadOnlyList<string> ExpectedQueryDecorators =>
     [
         "FeatureGateQueryDecorator",
         "AuthorizationQueryDecorator",
         "LoggingQueryDecorator",
-        "CachingQueryDecorator",
+        .. UsesQueryCaching ? ["CachingQueryDecorator"] : Array.Empty<string>(),
         "ValidatingQueryDecorator",
         "TimeoutQueryDecorator",
     ];

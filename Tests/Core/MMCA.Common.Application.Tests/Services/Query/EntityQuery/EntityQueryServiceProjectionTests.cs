@@ -86,6 +86,11 @@ public sealed class EntityQueryServiceProjectionTests
         repository.SetupGet(r => r.Table).Returns(Rows.AsQueryable());
         repository.SetupGet(r => r.TableNoTracking).Returns(Rows.AsQueryable());
 
+        // A list read with a specification starts from the repository's scoped view of it (G3-1).
+        repository
+            .Setup(r => r.QueryFor(It.IsAny<MMCA.Common.Domain.Interfaces.ISpecification<ProjectedEntity, int>>()))
+            .Returns((MMCA.Common.Domain.Interfaces.ISpecification<ProjectedEntity, int> specification) => Rows.AsQueryable().Where(specification.Criteria));
+
         var unitOfWork = new Mock<IUnitOfWork>();
         unitOfWork.Setup(u => u.GetReadRepository<ProjectedEntity, int>()).Returns(repository.Object);
 

@@ -80,13 +80,7 @@ public sealed class EntityQueryPipeline(IQueryableExecutor queryableExecutor) : 
 
         bool isPaginated = parameters.PageNumber.HasValue && parameters.PageSize.HasValue;
 
-        query = QueryFieldService.ApplySorting(
-            query,
-            parameters.SortColumn,
-            parameters.SortDirection,
-            parameters.DTOToEntityPropertyMap,
-            tieBreakProperty: isPaginated ? PaginationTieBreakProperty : null,
-            fieldContract: parameters.FieldContract);
+        query = ApplySorting(query, parameters, isPaginated);
 
         int totalCount = 0;
         var unpagedQuery = query;
@@ -171,13 +165,7 @@ public sealed class EntityQueryPipeline(IQueryableExecutor queryableExecutor) : 
 
         // Sort at the DB level before materialization. A paginated read also gets the key tie-break,
         // so Skip/Take runs over a total order (see PaginationTieBreakProperty).
-        query = QueryFieldService.ApplySorting(
-            query,
-            parameters.SortColumn,
-            parameters.SortDirection,
-            parameters.DTOToEntityPropertyMap,
-            tieBreakProperty: isPaginated ? PaginationTieBreakProperty : null,
-            fieldContract: parameters.FieldContract);
+        query = ApplySorting(query, parameters, isPaginated);
 
         var unpagedQuery = query;
 
@@ -224,13 +212,7 @@ public sealed class EntityQueryPipeline(IQueryableExecutor queryableExecutor) : 
 
         // A paginated read also gets the key tie-break, so Skip/Take runs over a total order
         // (see PaginationTieBreakProperty).
-        query = QueryFieldService.ApplySorting(
-            query,
-            parameters.SortColumn,
-            parameters.SortDirection,
-            parameters.DTOToEntityPropertyMap,
-            tieBreakProperty: isPaginated ? PaginationTieBreakProperty : null,
-            fieldContract: parameters.FieldContract);
+        query = ApplySorting(query, parameters, isPaginated);
 
         int totalCount = 0;
         var unpagedQuery = query;
@@ -259,6 +241,24 @@ public sealed class EntityQueryPipeline(IQueryableExecutor queryableExecutor) : 
 
         return (result, totalCount);
     }
+
+    /// <summary>
+    /// The one sort every path applies: the request's sort column, else the specification's
+    /// <see cref="EntityQueryParameters{TEntity}.DefaultOrdering"/>, and on a paginated read the key
+    /// tie-break, so Skip/Take runs over a total order (see <see cref="PaginationTieBreakProperty"/>).
+    /// </summary>
+    private static IQueryable<TEntity> ApplySorting<TEntity>(
+        IQueryable<TEntity> query,
+        EntityQueryParameters<TEntity> parameters,
+        bool isPaginated)
+        => QueryFieldService.ApplyListSorting(
+            query,
+            parameters.SortColumn,
+            parameters.SortDirection,
+            parameters.DTOToEntityPropertyMap,
+            parameters.FieldContract,
+            parameters.DefaultOrdering,
+            tieBreakProperty: isPaginated ? PaginationTieBreakProperty : null);
 
     /// <summary>
     /// Applies Skip/Take for a paginated request, clamping the page size to

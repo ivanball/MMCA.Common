@@ -18,12 +18,19 @@ namespace MMCA.Common.Testing.Tests.Conformance;
 /// Exercises <see cref="DecoratorPipelineOrderTestsBase{TCommand, TCommandResult, TQuery, TQueryResult}"/>
 /// against MMCA.Common's own registration sequence
 /// (<c>AddApplication → ScanModuleApplicationServices → AddApplicationDecorators</c>), proving the
-/// resolved pipelines nest in the ADR-014 order.
+/// resolved pipelines nest in the ADR-014 order. This host does not opt into the query cache, so the
+/// caching pair is expected absent; <see cref="DecoratorPipelineOrderWithQueryCachingTests"/> covers
+/// the opted-in order.
 /// </summary>
 public sealed class DecoratorPipelineOrderTests
     : DecoratorPipelineOrderTestsBase<DecoratorPipelineOrderTests.PingCommand, Result, DecoratorPipelineOrderTests.PingQuery, Result<string>>
 {
-    protected override void ConfigureServices(IServiceCollection services)
+    protected override void ConfigureServices(IServiceCollection services) => Configure(services, queryCaching: false);
+
+    /// <summary>The shared registration sequence, with or without the query-cache opt-in.</summary>
+    /// <param name="services">The service collection under construction.</param>
+    /// <param name="queryCaching">Whether to call <c>AddQueryCaching()</c> before the decorators.</param>
+    internal static void Configure(IServiceCollection services, bool queryCaching)
     {
         // Test doubles for the decorator constructor dependencies.
         services.AddSingleton(Mock.Of<IFeatureManager>());
@@ -37,6 +44,10 @@ public sealed class DecoratorPipelineOrderTests
         // The framework's real registration sequence: handler scans first, decorators last.
         services.AddApplication();
         services.ScanModuleApplicationServices<PingCommandHandler>();
+
+        if (queryCaching)
+            services.AddQueryCaching();
+
         services.AddApplicationDecorators();
     }
 
@@ -55,4 +66,17 @@ public sealed class DecoratorPipelineOrderTests
         public Task<Result<string>> HandleAsync(PingQuery query, CancellationToken cancellationToken = default) =>
             Task.FromResult(Result.Success("pong"));
     }
+}
+
+/// <summary>
+/// The same registration sequence opted into the query cache (<c>AddQueryCaching()</c>, ADR-026):
+/// the caching pair is back at its ADR-014 position and every other position is unchanged.
+/// </summary>
+public sealed class DecoratorPipelineOrderWithQueryCachingTests
+    : DecoratorPipelineOrderTestsBase<DecoratorPipelineOrderTests.PingCommand, Result, DecoratorPipelineOrderTests.PingQuery, Result<string>>
+{
+    protected override bool UsesQueryCaching => true;
+
+    protected override void ConfigureServices(IServiceCollection services) =>
+        DecoratorPipelineOrderTests.Configure(services, queryCaching: true);
 }

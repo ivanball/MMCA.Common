@@ -9,6 +9,7 @@ using MMCA.Common.Application.Services.Filtering;
 using MMCA.Common.Application.Services.Navigation;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Domain.Interfaces;
+using MMCA.Common.Domain.Specifications;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.DTOs;
 
@@ -295,7 +296,8 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
     {
         // Step 1: Validate all query parameters upfront before touching the database
         var navigationMetadata = NavigationMetadataProvider.BuildIncludes<TEntity>(includeFKs, includeChildren);
-        var project = CanProject(navigationMetadata, asTracking);
+        var shape = specification as QuerySpecification<TEntity, TIdentifierType>;
+        var project = CanProject(navigationMetadata, asTracking || shape?.AsTracking == true);
 
         var validateResult = Result.Combine(
             ValidateFields(fields, project),
@@ -316,10 +318,15 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
             return Result.Failure<PagedCollectionResult<object>>(errors);
         }
 
-        // Step 2: Execute the query pipeline (includes, criteria, filters, sort, pagination, field selection)
+        // Step 2: Execute the query pipeline (includes, filters, sort, pagination, field selection).
+        // A specification scopes the BASE query through the repository (QueryFor: criteria,
+        // soft-delete scope, includes, tracking), so none of its shape is lost on the way in. Its
+        // ordering is only the default for a request that names no sort, and its own Skip/Take is
+        // never applied here: the request pages a list read, and TotalCount counts the filtered set
+        // before that page is taken.
         var parameters = new EntityQueryParameters<TEntity>
         {
-            Criteria = specification?.Criteria,
+            DefaultOrdering = shape?.OrderBy,
             Filters = filters,
             SortColumn = sortColumn,
             SortDirection = sortDirection,
@@ -332,7 +339,7 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
             FieldContract = FieldContract
         };
 
-        var baseQuery = asTracking ? Repository.Table : Repository.TableNoTracking;
+        var baseQuery = ListBaseQuery(specification, asTracking);
 
         IReadOnlyCollection<TEntityDTO> pagedDTOs;
         int totalItemCount;
@@ -665,6 +672,49 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
         => DTOProjector is not null
             && !asTracking
             && navigationMetadata.UnsupportedIncludes.Count == 0;
+
+    /// <summary>
+    /// The base query of a list read: the plain table without a specification, otherwise the
+    /// repository's <see cref="IReadRepository{TEntity, TIdentifierType}.QueryFor"/> view of it.
+    /// </summary>
+    private IQueryable<TEntity> ListBaseQuery(ISpecification<TEntity, TIdentifierType>? specification, bool asTracking)
+    {
+        if (specification is null)
+            return asTracking ? Repository.Table : Repository.TableNoTracking;
+
+        // The caller asked for tracking and the specification did not: the request's choice wins,
+        // carried through a tracked view of the same scope.
+        return asTracking && specification is not QuerySpecification<TEntity, TIdentifierType> { AsTracking: true }
+            ? Repository.QueryFor(new TrackedView(specification))
+            : Repository.QueryFor(specification);
+    }
+
+    /// <summary>
+    /// A tracked copy of a specification's scope (criteria, includes, soft-delete scope), for a list
+    /// read whose caller asked for tracking when the specification itself did not. Ordering and
+    /// paging are not copied: <see cref="IReadRepository{TEntity, TIdentifierType}.QueryFor"/> applies
+    /// neither, and the default ordering is read from the original specification.
+    /// </summary>
+    private sealed class TrackedView : QuerySpecification<TEntity, TIdentifierType>
+    {
+        public TrackedView(ISpecification<TEntity, TIdentifierType> scope)
+        {
+            Criteria = scope.Criteria;
+
+            if (scope is QuerySpecification<TEntity, TIdentifierType> shaped)
+            {
+                foreach (var path in shaped.IncludePaths)
+                    AddInclude(path);
+
+                if (shaped.IgnoreQueryFilters)
+                    WithSoftDeleted();
+            }
+
+            WithTracking();
+        }
+
+        public override Expression<Func<TEntity, bool>> Criteria { get; }
+    }
 
     /// <summary>
     /// Assembles the query parameters and delegates execution to the <see cref="IEntityQueryPipeline"/>.

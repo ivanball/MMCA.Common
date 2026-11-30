@@ -32,6 +32,7 @@ public sealed class ApplicationPipelineDifferentialTests
         var product = new ServiceCollection();
         product.AddApplication();
         product.ScanModuleApplicationServices(ModuleAssembly);
+        product.AddQueryCaching(); // the replica predates the opt-in (G5-8), so it always decorated with the caching pair
         product.AddApplicationDecorators();
         product.AddApplicationProfiling();
 
@@ -45,10 +46,15 @@ public sealed class ApplicationPipelineDifferentialTests
             "replacing Scrutor must not change one registration, lifetime or decorator position");
     }
 
-    // The seal is a private marker type the replica cannot register; it is the only line that may
-    // differ, and VerifyDecoratorPipeline covers it separately.
+    // The seal and the query-caching opt-in are private marker types the replica cannot register;
+    // they are the only lines that may differ, and VerifyDecoratorPipeline and QueryCachingOptInTests
+    // cover them separately.
     private static List<string> Comparable(IServiceCollection services) =>
-        [.. RegistrationGraphSnapshot.Capture(services).Where(line => !line.Contains("DecoratorPipelineSeal", StringComparison.Ordinal))];
+        [.. RegistrationGraphSnapshot.Capture(services).Where(IsComparable)];
+
+    private static bool IsComparable(string line) =>
+        !line.Contains("DecoratorPipelineSeal", StringComparison.Ordinal)
+        && !line.Contains("QueryCachingOptIn", StringComparison.Ordinal);
 
     /// <summary>The pre-swap body of <c>ScanModuleApplicationServices</c>, verbatim.</summary>
     private static void ScrutorScanModule(IServiceCollection services, Assembly moduleAssembly)
