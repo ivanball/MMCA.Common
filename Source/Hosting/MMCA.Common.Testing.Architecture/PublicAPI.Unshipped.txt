@@ -1,7 +1,1 @@
 #nullable enable
-abstract MMCA.Common.Testing.Architecture.AuditedSecretConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
-MMCA.Common.Testing.Architecture.AuditedSecretConventionTestsBase
-MMCA.Common.Testing.Architecture.AuditedSecretConventionTestsBase.AuditedEntitySecrets_ShouldCarry_SensitiveOrPii() -> void
-MMCA.Common.Testing.Architecture.AuditedSecretConventionTestsBase.AuditedSecretConventionTestsBase() -> void
-static MMCA.Common.Testing.Architecture.ArchitectureRules.AuditedSecretsAreMarked(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
-static MMCA.Common.Testing.Architecture.ArchitectureRules.AuditedSecretsAreMarked(System.Collections.Generic.IEnumerable<System.Type!>! types) -> void

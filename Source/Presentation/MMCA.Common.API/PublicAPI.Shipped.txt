@@ -280,9 +280,6 @@ MMCA.Common.API.Middleware.CorrelationIdMiddleware.InvokeAsync(Microsoft.AspNetC
 MMCA.Common.API.Middleware.DbUpdateExceptionHandler
 MMCA.Common.API.Middleware.DbUpdateExceptionHandler.DbUpdateExceptionHandler(Microsoft.AspNetCore.Http.IProblemDetailsService! problemDetailsService, Microsoft.Extensions.Logging.ILogger<MMCA.Common.API.Middleware.DbUpdateExceptionHandler!>! logger) -> void
 MMCA.Common.API.Middleware.DbUpdateExceptionHandler.TryHandleAsync(Microsoft.AspNetCore.Http.HttpContext! httpContext, System.Exception! exception, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
-MMCA.Common.API.Middleware.DomainExceptionHandler
-MMCA.Common.API.Middleware.DomainExceptionHandler.DomainExceptionHandler(Microsoft.AspNetCore.Http.IProblemDetailsService! problemDetailsService, Microsoft.Extensions.Logging.ILogger<MMCA.Common.API.Middleware.DomainExceptionHandler!>! logger) -> void
-MMCA.Common.API.Middleware.DomainExceptionHandler.TryHandleAsync(Microsoft.AspNetCore.Http.HttpContext! httpContext, System.Exception! exception, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 MMCA.Common.API.Middleware.GlobalExceptionHandler
 MMCA.Common.API.Middleware.GlobalExceptionHandler.GlobalExceptionHandler(Microsoft.AspNetCore.Http.IProblemDetailsService! problemDetailsService, Microsoft.Extensions.Logging.ILogger<MMCA.Common.API.Middleware.GlobalExceptionHandler!>! logger) -> void
 MMCA.Common.API.Middleware.GlobalExceptionHandler.TryHandleAsync(Microsoft.AspNetCore.Http.HttpContext! httpContext, System.Exception! exception, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>

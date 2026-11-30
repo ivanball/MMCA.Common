@@ -50,6 +50,9 @@ MMCA.Common.Testing.Architecture.ArchitectureTypes.HaveNameEndingWith(string! su
 MMCA.Common.Testing.Architecture.ArchitectureTypes.Should() -> MMCA.Common.Testing.Architecture.ArchitectureTypeConditions!
 MMCA.Common.Testing.Architecture.ArchitectureTypes.ShouldNot() -> MMCA.Common.Testing.Architecture.ArchitectureTypeConditions!
 MMCA.Common.Testing.Architecture.ArchitectureTypes.That() -> MMCA.Common.Testing.Architecture.ArchitectureTypes!
+MMCA.Common.Testing.Architecture.AuditedSecretConventionTestsBase
+MMCA.Common.Testing.Architecture.AuditedSecretConventionTestsBase.AuditedEntitySecrets_ShouldCarry_SensitiveOrPii() -> void
+MMCA.Common.Testing.Architecture.AuditedSecretConventionTestsBase.AuditedSecretConventionTestsBase() -> void
 MMCA.Common.Testing.Architecture.BrandColorTokenTestsBase
 MMCA.Common.Testing.Architecture.BrandColorTokenTestsBase.BrandColorTokenTestsBase() -> void
 MMCA.Common.Testing.Architecture.BrandColorTokenTestsBase.LandingPageCss_SourcesBrandColorFromToken_NotHardcodedHex() -> void
@@ -410,6 +413,7 @@ abstract MMCA.Common.Testing.Architecture.AnonymousEndpointTestsBase.AllowedAnon
 abstract MMCA.Common.Testing.Architecture.AnonymousEndpointTestsBase.TargetAssemblies.get -> System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>!
 abstract MMCA.Common.Testing.Architecture.ArchitectureMapBase.DefineLayers() -> System.Collections.Generic.IEnumerable<MMCA.Common.Testing.Architecture.LayerRef!>!
 abstract MMCA.Common.Testing.Architecture.ArchitectureMapBase.RepoToken.get -> string!
+abstract MMCA.Common.Testing.Architecture.AuditedSecretConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.BrandColorTokenTestsBase.EmbeddedCssLogicalNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
 abstract MMCA.Common.Testing.Architecture.CacheInvalidationConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.CancellationTokenConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
@@ -529,6 +533,8 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.ApplicationServicesDoN
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ApplicationServicesRespectConstructorArity(MMCA.Common.Testing.Architecture.IArchitectureMap! map, int maxParameters = 8) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.AssertProtoContract(System.Collections.Generic.IEnumerable<string!>! absoluteProtoPaths, System.Collections.Generic.IReadOnlyCollection<string!>! frozenContracts) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.AsyncMethodsDeclareTrailingCancellationToken(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<string!>? exemptMethods = null) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.AuditedSecretsAreMarked(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.AuditedSecretsAreMarked(System.Collections.Generic.IEnumerable<System.Type!>! types) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.BuildIntegrationEventContract(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> System.Collections.Generic.List<string!>!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.BuildProtoContract(System.Collections.Generic.IEnumerable<string!>! absoluteProtoPaths) -> System.Collections.Generic.List<string!>!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.CacheInvalidatingCommandsUseEntityKeyedMarker(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<System.Type!>! allowedCustomPrefixTypes) -> void
