@@ -1,4 +1,3 @@
-using System.Globalization;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.UseCases.Markers;
 using MMCA.Common.Shared.Abstractions;
@@ -35,55 +34,7 @@ namespace MMCA.Common.Application.UseCases.Decorators;
 public sealed class TimeoutQueryDecorator<TQuery, TResult>(
     IQueryHandler<TQuery, TResult> inner) : IQueryHandler<TQuery, TResult>
 {
-    /// <summary>
-    /// Cached delegate that creates a <typeparamref name="TResult"/> failure from a collection of
-    /// <see cref="Error"/> instances. Built once per generic type instantiation via reflection
-    /// to avoid per-call reflection overhead.
-    /// </summary>
-    /// <remarks>
-    /// Built on the first short-circuit rather than in the static constructor, for the same reason
-    /// as <see cref="FeatureGateQueryDecorator{TQuery,TResult}"/>:
-    /// <see cref="ResultFailureFactory"/> supports only <see cref="Result"/> and
-    /// <see cref="Result{T}"/>, and an eager static initializer would turn an unsupported
-    /// <typeparamref name="TResult"/> into a <see cref="TypeInitializationException"/> at RESOLVE
-    /// time (the pipeline decorates unconditionally) for a handler that never times out. One
-    /// assignment per closed generic type; a benign duplicate build under a race produces an
-    /// equivalent delegate. The happy path never touches it.
-    /// </remarks>
-    private static Func<IEnumerable<Error>, TResult>? _createFailure;
-
-    /// <summary>
-    /// Returns the failure factory, building it on first use. Kept static so the lazy assignment is
-    /// never a write to a static field from an instance member.
-    /// </summary>
-    private static Func<IEnumerable<Error>, TResult> CreateFailure()
-        => _createFailure ??= ResultFailureFactory.Build<TResult>();
-
     /// <inheritdoc />
-    public async Task<TResult> HandleAsync(TQuery query, CancellationToken cancellationToken = default)
-    {
-        if (query is not IHasTimeout hasTimeout || hasTimeout.Timeout <= TimeSpan.Zero)
-            return await inner.HandleAsync(query, cancellationToken).ConfigureAwait(false);
-
-        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        budget.CancelAfter(hasTimeout.Timeout);
-
-        try
-        {
-            return await inner.HandleAsync(query, budget.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (budget.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
-        {
-            var queryName = typeof(TQuery).Name;
-            CqrsMetrics.RecordTimeout(queryName);
-
-            var createFailure = CreateFailure();
-            return createFailure([Error.Unavailable(
-                "Request.TimedOut",
-                string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"The query did not complete within its {hasTimeout.Timeout.TotalSeconds:0.###}s budget."),
-                source: queryName)]);
-        }
-    }
+    public Task<TResult> HandleAsync(TQuery query, CancellationToken cancellationToken = default) =>
+        TimeoutBudget.RunAsync(query, "query", inner.HandleAsync, cancellationToken);
 }

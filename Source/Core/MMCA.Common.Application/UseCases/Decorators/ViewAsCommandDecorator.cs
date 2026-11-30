@@ -22,24 +22,13 @@ public sealed class ViewAsCommandDecorator<TCommand, TResult>(
     ICommandHandler<TCommand, TResult> inner,
     ICurrentUserService currentUser) : ICommandHandler<TCommand, TResult>
 {
-    /// <summary>
-    /// Built on the first refusal rather than in a static initializer, for the reason
-    /// <see cref="FeatureGateCommandDecorator{TCommand, TResult}"/> documents: an eager build turns an
-    /// unsupported <typeparamref name="TResult"/> into a resolve-time failure for every handler.
-    /// </summary>
-    private static Func<IEnumerable<Error>, TResult>? _createFailure;
-
-    private static Func<IEnumerable<Error>, TResult> CreateFailure()
-        => _createFailure ??= ResultFailureFactory.Build<TResult>();
-
     /// <inheritdoc />
     public async Task<TResult> HandleAsync(TCommand command, CancellationToken cancellationToken = default)
     {
         if (!currentUser.User.IsViewAs())
             return await inner.HandleAsync(command, cancellationToken).ConfigureAwait(false);
 
-        var createFailure = CreateFailure();
-        return createFailure([Error.Forbidden(
+        return ResultFailure<TResult>.From([Error.Forbidden(
             "Auth.ViewAsReadOnly",
             "Viewing as another user is read-only.")]);
     }
