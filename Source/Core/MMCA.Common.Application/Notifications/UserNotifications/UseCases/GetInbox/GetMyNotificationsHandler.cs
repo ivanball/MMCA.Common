@@ -29,7 +29,7 @@ public sealed class GetMyNotificationsHandler(
         // (PageNumber - 1) * PageSize, which wraps negative near int.MaxValue and makes SQL Server
         // reject the negative OFFSET. It also floors the page size, which the [Range] attribute at
         // the API boundary enforces but a direct handler caller does not inherit.
-        var (skip, take) = PagingMath.Clamp(query.PageNumber, query.PageSize, MaxPageSize);
+        var window = PagingMath.Clamp(query.PageNumber, query.PageSize, MaxPageSize);
         var userNotificationRepo = unitOfWork.GetReadRepository<UserNotification, UserNotificationIdentifierType>();
         var pushNotificationRepo = unitOfWork.GetReadRepository<PushNotification, PushNotificationIdentifierType>();
 
@@ -63,14 +63,13 @@ public sealed class GetMyNotificationsHandler(
         int totalCount = await queryableExecutor.CountAsync(joined, cancellationToken).ConfigureAwait(false);
 
         IReadOnlyCollection<UserNotificationDTO> paged = await queryableExecutor.ToListAsync(
-            joined.Skip(skip).Take(take),
+            joined.Skip(window.Skip).Take(window.Take),
             cancellationToken).ConfigureAwait(false);
 
-        // The floor mirrors what PagingMath.Clamp already applied for the read, so the metadata
-        // reports the page actually served instead of throwing on a sub-1 page number. The page
-        // size is the clamped REQUEST, not take: a page past the 32-bit offset range reads nothing
-        // (take 0), and a zero size would report zero pages for a non-empty inbox.
-        var metadata = new PaginationMetadata(totalCount, Math.Clamp(query.PageSize, 1, MaxPageSize), Math.Max(query.PageNumber, 1));
+        // The metadata reports the window actually served, so a sub-1 page number cannot throw. Its
+        // page size is the clamped REQUEST, not Take: a page past the 32-bit offset range reads
+        // nothing (Take 0), and a zero size would report zero pages for a non-empty inbox.
+        var metadata = new PaginationMetadata(totalCount, window.PageSize, window.PageNumber);
         return Result.Success(new PagedCollectionResult<UserNotificationDTO>(paged, metadata));
     }
 }

@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Linq.Expressions;
+using MMCA.Common.Domain.Specifications;
 
 namespace MMCA.Common.Application.Services.Query;
 
@@ -15,6 +16,13 @@ public sealed record EntityQueryParameters<TEntity>
 
     /// <summary>Dynamic user-supplied filters as property name to (operator, value) pairs.</summary>
     public Dictionary<string, (string Operator, string Value)>? Filters { get; init; }
+
+    /// <summary>
+    /// Server-authored ordering applied only when <see cref="SortColumn"/> does not resolve to a
+    /// sort (a specification's <c>OrderBy</c> on the list read): the request's own sort always wins.
+    /// <see langword="null"/> or empty leaves the unsorted behaviour unchanged.
+    /// </summary>
+    public IReadOnlyList<OrderExpression>? DefaultOrdering { get; init; }
 
     /// <summary>The property name to sort by.</summary>
     public string? SortColumn { get; init; }

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
+using MMCA.Common.DependencyInjection;
 using MMCA.Common.Shared.Notifications;
 using MMCA.Common.Shared.Resilience;
 using MMCA.Common.UI.Authorization;
@@ -120,7 +121,7 @@ public static class DependencyInjection
             // culture is the pseudo locale. Registered unconditionally because it is inert under every
             // other culture; the pseudo locale is only ever activatable in Development (request
             // localization + the culture switcher add it there only).
-            services.Decorate<IStringLocalizerFactory, PseudoStringLocalizerFactory>();
+            services.DecorateWith<IStringLocalizerFactory, PseudoStringLocalizerFactory>();
 
             // MudBlazor built-in component text (pager, filter menus, pickers, close buttons) follows
             // the active culture via the MudTranslations resource pair (ADR-027). AddMudServices does
@@ -470,7 +471,7 @@ public static class DependencyInjection
         }
 
         /// <summary>
-        /// Registers one UI module: the Scrutor scan that picks up every
+        /// Registers one UI module: the assembly scan that picks up every
         /// <see cref="IEntityService{TEntityDTO, TIdentifierType}"/> implementation in
         /// <typeparamref name="TModule"/>'s assembly, plus the module descriptor itself (nav items,
         /// app-bar and layout components, and the assembly the router adds to
@@ -490,16 +491,16 @@ public static class DependencyInjection
         public IServiceCollection AddUIModule<TModule>()
             where TModule : class, IUIModule
         {
-            services.Scan(scan => scan
-                .FromAssemblyOf<TModule>()
-                .AddClasses(classes => classes.AssignableTo(typeof(IEntityService<,>)))
-                .AsImplementedInterfaces()
-                .WithScopedLifetime());
+            services.AddAssignableTypes(
+                typeof(TModule).Assembly,
+                typeof(IEntityService<,>),
+                ScanRegistration.ImplementedInterfaces,
+                ServiceLifetime.Scoped);
 
             return services.AddSingleton<IUIModule, TModule>();
         }
     }
 }
 
-/// <summary>Marker class used to reference the MMCA.Common.UI assembly (e.g., for Scrutor scanning).</summary>
+/// <summary>Marker class used to reference the MMCA.Common.UI assembly (e.g., for assembly scanning).</summary>
 public class UISharedAssemblyReference;

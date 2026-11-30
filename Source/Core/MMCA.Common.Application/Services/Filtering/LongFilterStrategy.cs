@@ -8,8 +8,8 @@ namespace MMCA.Common.Application.Services.Filtering;
 /// Filter strategy for <see cref="long"/> and <see cref="Nullable{Int64}"/> properties.
 /// Supports equality and numeric comparison operators, the comma-separated IN set, an inclusive
 /// BETWEEN range, and the IS EMPTY / IS NOT EMPTY null checks. Silently returns the unfiltered
-/// query if the value cannot be parsed as a 64-bit integer. Registered by default so long-keyed
-/// entities filter without a startup <see cref="QueryFilterService.RegisterStrategy"/> call.
+/// query if the value cannot be parsed as a 64-bit integer. Built in, so long-keyed entities filter
+/// with no extra setup.
 /// </summary>
 internal sealed class LongFilterStrategy : IFilterStrategy
 {

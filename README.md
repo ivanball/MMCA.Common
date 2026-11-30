@@ -15,7 +15,7 @@ Most teams face the same fork: start as a monolith and pay for it when you need 
 
 What comes in the box:
 
-- **DDD + CQRS** with rich aggregates, static factories returning `Result<T>`, and a Scrutor decorator pipeline (feature gate, logging, caching, validation, transactions) that wraps every handler without touching one.
+- **DDD + CQRS** with rich aggregates, static factories returning `Result<T>`, and a decorator pipeline (feature gate, logging, caching, validation, transactions) that wraps every handler without touching one.
 - **The Result railway** instead of exceptions for expected failures, mapped consistently to HTTP Problem Details (RFC 9457) and gRPC status.
 - **Transactional outbox** persisted atomically with your data, drained per data source, at-least-once, with OpenTelemetry metrics.
 - **Database-per-module** over one context class per engine, with cross-source relationships degrading automatically instead of breaking.

@@ -459,14 +459,19 @@ public sealed class BrokerReceivePipelineTests
         }
     }
 
+    /// <summary>
+    /// A message-level inbox (any record of a message skips every handler): these tests exercise the
+    /// receive pipeline's dispositions with one handler, not the per-handler key, which
+    /// <c>IntegrationEventConsumerInboxTests</c> covers against the real store.
+    /// </summary>
     private sealed class FakeInbox : IInboxStore
     {
         public ConcurrentDictionary<Guid, bool> Completed { get; } = new();
 
-        public Task<bool> AlreadyProcessedAsync(Guid messageId, CancellationToken cancellationToken) =>
+        public Task<bool> IsProcessedAsync(Guid messageId, string consumer, CancellationToken cancellationToken) =>
             Task.FromResult(Completed.ContainsKey(messageId));
 
-        public Task MarkProcessedAsync(Guid messageId, string eventType, CancellationToken cancellationToken)
+        public Task RecordAsync(Guid messageId, string eventType, string consumer, CancellationToken cancellationToken)
         {
             Completed[messageId] = true;
             return Task.CompletedTask;

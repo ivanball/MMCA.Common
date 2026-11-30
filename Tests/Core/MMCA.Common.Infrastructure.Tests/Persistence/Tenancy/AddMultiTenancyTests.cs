@@ -52,6 +52,7 @@ public sealed class AddMultiTenancyTests
             ["Tenancy:Enabled"] = "true",
             ["Tenancy:ResolutionOrder:0"] = "Claim",
             ["Tenancy:ResolutionOrder:1"] = "Header",
+            ["Tenancy:TrustTenantHeader"] = "true",
         }));
 
         using var provider = services.BuildServiceProvider();
@@ -84,6 +85,7 @@ public sealed class AddMultiTenancyTests
             ["Tenancy:ClaimType"] = "org",
             ["Tenancy:HeaderName"] = "X-Org",
             ["Tenancy:ResolutionOrder:0"] = "Header",
+            ["Tenancy:TrustTenantHeader"] = "true",
             ["Tenancy:ExcludedPathPrefixes:0"] = "/ping",
         }));
 
@@ -94,6 +96,7 @@ public sealed class AddMultiTenancyTests
         settings.RequireTenant.Should().BeFalse();
         settings.ClaimType.Should().Be("org");
         settings.HeaderName.Should().Be("X-Org");
+        settings.TrustTenantHeader.Should().BeTrue();
         settings.EffectiveResolutionOrder.Should().ContainSingle(
             "a configured order REPLACES the framework default rather than extending it")
             .Which.Should().Be(TenantResolutionStrategy.Header);
@@ -166,21 +169,55 @@ public sealed class AddMultiTenancyTests
     }
 
     [Fact]
-    public void Validate_RejectsTheHostStrategy()
+    public void Validate_RejectsAnUnknownStrategy_SuchAsTheRemovedHostValue()
     {
         var settings = new TenancySettings();
-        settings.ResolutionOrder.Add(TenantResolutionStrategy.Host);
+
+        // 2 was Host, the strategy that was defined but never implemented; a numeric config value
+        // still binds to it, so the validator must refuse it as unknown.
+        settings.ResolutionOrder.Add((TenantResolutionStrategy)Enum.ToObject(typeof(TenantResolutionStrategy), 2));
 
         var result = Validate(settings);
 
         result.Failed.Should().BeTrue();
-        result.FailureMessage.Should().Contain("not implemented");
+        result.FailureMessage.Should().Contain("unknown resolution strategy");
+    }
+
+    [Fact]
+    public void AddMultiTenancy_ConfiguredHostStrategy_FailsAsAnUnknownValue()
+    {
+        var services = new ServiceCollection();
+        services.AddMultiTenancy(Configuration(new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            ["Tenancy:Enabled"] = "true",
+            ["Tenancy:ResolutionOrder:0"] = "Host",
+        }));
+
+        using var provider = services.BuildServiceProvider();
+        var act = () => provider.GetRequiredService<IOptions<TenancySettings>>().Value;
+
+        act.Should().Throw<OptionsValidationException>(
+                "\"Host\" is no longer a TenantResolutionStrategy, and the binder would otherwise drop it silently")
+            .Which.Message.Should().Contain("unknown resolution strategy");
+    }
+
+    [Fact]
+    public void Validate_RejectsTheHeaderStrategy_WhenTheHeaderIsNotTrusted()
+    {
+        var settings = new TenancySettings();
+        settings.ResolutionOrder.Add(TenantResolutionStrategy.Claim);
+        settings.ResolutionOrder.Add(TenantResolutionStrategy.Header);
+
+        var result = Validate(settings);
+
+        result.Failed.Should().BeTrue("an untrusted header lets any caller name any tenant");
+        result.FailureMessage.Should().Contain("Tenancy:TrustTenantHeader");
     }
 
     [Fact]
     public void Validate_AcceptsClaimAndHeader()
     {
-        var settings = new TenancySettings();
+        var settings = new TenancySettings { TrustTenantHeader = true };
         settings.ResolutionOrder.Add(TenantResolutionStrategy.Header);
         settings.ResolutionOrder.Add(TenantResolutionStrategy.Claim);
 

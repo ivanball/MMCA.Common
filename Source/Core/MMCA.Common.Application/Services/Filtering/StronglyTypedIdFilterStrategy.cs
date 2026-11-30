@@ -64,8 +64,7 @@ internal sealed class StronglyTypedIdFilterStrategy<TSelf, TValue> : IFilterStra
 /// <summary>
 /// Builds the closed <see cref="StronglyTypedIdFilterStrategy{TSelf, TValue}"/> for a property type
 /// at runtime. <c>QueryFilterService</c> calls this on a filter key whose resolved type has no
-/// registered strategy, so a consumer that adopts wrappers never has to call
-/// <c>RegisterStrategy</c> once per identifier.
+/// built-in strategy, so a consumer that adopts wrappers needs no per-identifier registration.
 /// </summary>
 internal static class StronglyTypedIdFilterStrategy
 {

@@ -199,6 +199,9 @@
   <data name="FileStorage.UploadFailed" xml:space="preserve">
     <value>The file could not be stored.</value>
   </data>
+  <data name="Filter.TooMany" xml:space="preserve">
+    <value>A request may carry at most 50 filters.</value>
+  </data>
   <data name="InternalCommands.InvalidOlderThan" xml:space="preserve">
     <value>OlderThan must be zero or greater.</value>
   </data>

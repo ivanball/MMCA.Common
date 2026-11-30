@@ -6,7 +6,7 @@ namespace MMCA.Common.Application.Interfaces.Mapping;
 
 /// <summary>
 /// Maps domain entities to their corresponding DTOs. Implementations are auto-registered
-/// via Scrutor assembly scanning.
+/// via the module assembly scan.
 /// </summary>
 /// <typeparam name="TEntity">The domain entity type.</typeparam>
 /// <typeparam name="TEntityDTO">The DTO type.</typeparam>
@@ -56,7 +56,7 @@ public interface IEntityRequestMapper<TEntity, TCreateRequest, TIdentifierType>
 
 /// <summary>
 /// Applies an incoming update request to an already-loaded aggregate by calling that aggregate's own
-/// guarded mutation methods. Implementations are auto-registered via Scrutor assembly scanning,
+/// guarded mutation methods. Implementations are auto-registered via the module assembly scan,
 /// exactly like <see cref="IEntityRequestMapper{TEntity, TCreateRequest, TIdentifierType}"/>.
 /// </summary>
 /// <remarks>

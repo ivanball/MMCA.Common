@@ -27,5 +27,6 @@
     <!-- API, Aspire and Grpc arrive transitively through the package under test, as they do in a
          consuming service host. -->
     <ProjectReference Include="..\..\..\Source\Hosting\MMCA.Common.ServiceHost\MMCA.Common.ServiceHost.csproj" />
+    <ProjectReference Include="..\..\..\Source\Hosting\MMCA.Common.Testing\MMCA.Common.Testing.csproj" />
   </ItemGroup>
 </Project>

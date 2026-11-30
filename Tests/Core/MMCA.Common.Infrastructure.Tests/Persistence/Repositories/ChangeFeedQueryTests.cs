@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.Interfaces.Navigation;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Navigation;
 using MMCA.Common.Application.Services.Query;
 using MMCA.Common.Domain.Specifications;
 using MMCA.Common.Infrastructure.Persistence.Repositories;
@@ -110,7 +110,7 @@ public sealed class ChangeFeedQueryTests : IDisposable
         await SeedAsync();
 
         // Row 3 leaves the scope (every name but "moved") by an ordinary update, not a delete.
-        await using (var system = TenantTestContext.Create(_connection, tenantAccessor: null))
+        await using (var system = TenantTestContext.Create(_connection, tenantAccessor: null, allTenantsAccessor: () => true))
         {
             var moved = await system.Things.SingleAsync(t => t.Id == 3);
             moved.Name = "moved";
@@ -137,7 +137,7 @@ public sealed class ChangeFeedQueryTests : IDisposable
     /// </summary>
     private async Task SeedAsync()
     {
-        await using var system = TenantTestContext.Create(_connection, tenantAccessor: null);
+        await using var system = TenantTestContext.Create(_connection, tenantAccessor: null, allTenantsAccessor: () => true);
 
         system.Things.AddRange(
             new TenantThing { Id = 1, TenantId = Acme, Name = "keep-1" },

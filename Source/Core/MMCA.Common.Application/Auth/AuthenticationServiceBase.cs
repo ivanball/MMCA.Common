@@ -13,7 +13,7 @@ using MMCA.Common.Application.Auth.TwoFactor;
 using MMCA.Common.Application.Extensions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Resilience;
 using MMCA.Common.Domain.Auth;
 using MMCA.Common.Domain.Auth.Credentials;
 using MMCA.Common.Domain.Entities;
@@ -446,7 +446,7 @@ public abstract class AuthenticationServiceBase<TUser>(
         // the presented access token, whose SIGNATURE was validated above (only its lifetime was
         // skipped), so this is the framework's own assertion coming back rather than caller input.
         // Dropping it instead would quietly demote a signed-in session every fifteen minutes and make
-        // every IRequiresMfa use case unreachable without a fresh sign-in.
+        // every role that requires a second factor unreachable without a fresh sign-in.
         _multiFactorMethod = principal.FindMultiFactorMethod();
 
         // The sign-in instant rides the rotation the same way, and unchanged: a refresh is not a sign-in,

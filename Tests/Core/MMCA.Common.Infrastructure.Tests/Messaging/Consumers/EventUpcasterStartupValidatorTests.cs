@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using MMCA.Common.Application.Interfaces.Events;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Events;
 using MMCA.Common.Domain.DomainEvents;
 using MMCA.Common.Infrastructure.Messaging.Consumers;
 

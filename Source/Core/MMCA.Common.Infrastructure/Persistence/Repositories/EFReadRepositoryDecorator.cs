@@ -159,4 +159,7 @@ internal class EFReadRepositoryDecorator<TEntity, TIdentifierType>(IReadReposito
     public IQueryable<TEntity> TableNoTracking => _inner.TableNoTracking;
     public IQueryable<TEntity> TableNoTrackingSingleQuery => _inner.TableNoTrackingSingleQuery;
     public IQueryable<TEntity> TableNoTrackingSplitQuery => _inner.TableNoTrackingSplitQuery;
+
+    // Composes a query without executing one, so there is nothing to time here (like the Table members).
+    public IQueryable<TEntity> QueryFor(ISpecification<TEntity, TIdentifierType> specification) => _inner.QueryFor(specification);
 }

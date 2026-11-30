@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using MMCA.Common.Domain.Interfaces;
 using MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
 
@@ -14,10 +13,18 @@ namespace MMCA.Common.Infrastructure.Persistence.Outbox;
 /// </summary>
 public sealed class OutboxMessage
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        ReferenceHandler = ReferenceHandler.IgnoreCycles,
-    };
+    /// <summary>
+    /// The payload serializer options: the System.Text.Json defaults, deliberately. An event is a
+    /// contract another process deserializes by shape, so a reference cycle in it is a modelling
+    /// error (in practice an entity graph put on the wire), and the default reference handling
+    /// refuses it with a <see cref="JsonException"/> at write time, inside the save that raised the
+    /// event. Ignoring the cycle instead wrote the back-reference as <see langword="null"/>, so the
+    /// row looked healthy and the consumer silently received an event with data missing. The
+    /// architecture rule <c>IntegrationEventPayloadsHoldNoEntities</c> catches the usual cause at
+    /// build time. Rows written under the old cycle-ignoring options carry no reference metadata,
+    /// so they still read back with these.
+    /// </summary>
+    private static readonly JsonSerializerOptions SerializerOptions = new();
 
     /// <summary>
     /// Caches resolved event types per STORED name (an assembly-qualified name, or an
@@ -68,6 +75,29 @@ public sealed class OutboxMessage
 
     /// <summary>Gets or sets the last error message from a failed dispatch attempt.</summary>
     public string? LastError { get; set; }
+
+    /// <summary>
+    /// Gets or sets the UTC instant the processor abandoned this row, or <see langword="null"/> while
+    /// it is still pending (or once it is processed). A dead-lettered row is never claimed again
+    /// until an operator replays it through <c>IOutboxAdministration.ReplayDeadLettersAsync</c>,
+    /// which clears this column and <see cref="DeadLetterReason"/>.
+    /// <para>
+    /// An explicit state rather than a reading of <see cref="RetryCount"/> against
+    /// <c>Outbox:MaxRetries</c>: with the implicit rule, raising the setting silently replayed every
+    /// dead letter the old value had produced, and lowering it silently abandoned rows that were
+    /// still pending. Now the setting only decides WHEN a failing row is abandoned; whether a row IS
+    /// abandoned is recorded on the row. The dead-letter retention window runs from this stamp.
+    /// </para>
+    /// </summary>
+    public DateTime? DeadLetteredOn { get; set; }
+
+    /// <summary>
+    /// Gets or sets why the row was abandoned, the same value the <c>outbox.dead_letter.count</c>
+    /// metric is tagged with (<c>retries_exhausted</c> or <c>type_unresolvable</c>), or
+    /// <see langword="null"/> while the row is not dead-lettered. The failure itself stays in
+    /// <see cref="LastError"/>.
+    /// </summary>
+    public string? DeadLetterReason { get; set; }
 
     /// <summary>Gets the W3C trace ID captured when the domain event was raised, for distributed tracing correlation.</summary>
     public string? TraceId { get; init; }
@@ -189,8 +219,8 @@ public sealed class OutboxMessage
         if (type is null)
             return null;
 
-        // Deserialize with the same options used by FromDomainEvent so payloads written
-        // with cycle-ignoring semantics read back symmetrically.
+        // Deserialize with the same options used by FromDomainEvent, so the read and the write can
+        // never disagree about the payload's shape.
         return JsonSerializer.Deserialize(Payload, type, SerializerOptions) as IDomainEvent;
     }
 

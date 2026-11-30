@@ -1,4 +1,3 @@
-using System.Reflection;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -24,7 +23,9 @@ using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.DbContexts.Design;
 using MMCA.Common.Infrastructure.Persistence.FeatureFlags;
 using MMCA.Common.Infrastructure.Persistence.Interceptors;
+using MMCA.Common.Infrastructure.Persistence.MachineClients;
 using MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
+using MMCA.Common.Infrastructure.Persistence.Webhooks;
 using MMCA.Common.Infrastructure.Scheduling;
 using MMCA.Common.Infrastructure.Tests.Persistence.Conversions;
 using MMCA.Common.Shared.Identifiers;
@@ -34,10 +35,11 @@ namespace MMCA.Common.Infrastructure.Tests.Persistence.DataSources;
 
 /// <summary>
 /// EF caches one built model per <see cref="DataSourceModelCacheKeyFactory"/> key, process-wide. The
-/// gated tables make the model depend on more than (context type, source name): each of the nine
-/// <c>_*TableEnabled</c> gates <see cref="ApplicationDbContext"/> resolves in <c>OnConfiguring</c>,
-/// and the strongly typed identifier registry its conventions read. A key that leaves any of them out
-/// hands a second, differently gated context the first context's model.
+/// optional tables make the model depend on more than (context type, source name): each of the nine
+/// framework model contributors (ADR-148) <see cref="ApplicationDbContext"/> resolves in
+/// <c>OnConfiguring</c> either applies to the context's source or not, and the strongly typed identifier
+/// registry its conventions read changes the model too. A key that leaves any of them out hands a
+/// second, differently opted-in context the first context's model.
 /// <para>
 /// Unlike the per-gate tests, which give every case its own context type so the cache cannot couple
 /// them, these cases deliberately build TWO contexts of one type against one source name, with EF's
@@ -47,15 +49,29 @@ namespace MMCA.Common.Infrastructure.Tests.Persistence.DataSources;
 /// </summary>
 public sealed class ModelCacheKeyGateTests
 {
-    private const string Scheduler = "_schedulerTableEnabled";
-    private const string AuditTrail = "_auditTrailTableEnabled";
-    private const string RefreshSessions = "_refreshSessionTableEnabled";
-    private const string PermissionGrants = "_permissionGrantTableEnabled";
-    private const string ViewAsGrants = "_viewAsGrantTableEnabled";
-    private const string FeatureFlagOverrides = "_featureFlagOverrideTableEnabled";
-    private const string Passkeys = "_passkeyTableEnabled";
-    private const string MachineClients = "_machineClientTableEnabled";
-    private const string Webhooks = "_webhookSubscriptionTableEnabled";
+    private const string Scheduler = "Scheduler";
+    private const string AuditTrail = "AuditTrail";
+    private const string RefreshSessions = "RefreshSessions";
+    private const string PermissionGrants = "PermissionGrants";
+    private const string ViewAsGrants = "ViewAsGrants";
+    private const string FeatureFlagOverrides = "FeatureFlagOverrides";
+    private const string Passkeys = "Passkeys";
+    private const string MachineClients = "MachineClients";
+    private const string Webhooks = "Webhooks";
+
+    /// <summary>The framework contributor each gate name stands for.</summary>
+    private static readonly Dictionary<string, Type> ContributorOf = new(StringComparer.Ordinal)
+    {
+        [Scheduler] = typeof(ScheduledJobModelContributor),
+        [AuditTrail] = typeof(AuditTrailModelContributor),
+        [RefreshSessions] = typeof(RefreshSessionModelContributor),
+        [PermissionGrants] = typeof(PermissionGrantModelContributor),
+        [ViewAsGrants] = typeof(ViewAsGrantModelContributor),
+        [FeatureFlagOverrides] = typeof(FeatureFlagOverrideModelContributor),
+        [Passkeys] = typeof(PasskeyCredentialModelContributor),
+        [MachineClients] = typeof(MachineClientModelContributor),
+        [Webhooks] = typeof(WebhookSubscriptionModelContributor),
+    };
 
     private static readonly string[] AllGates =
     [
@@ -151,16 +167,14 @@ public sealed class ModelCacheKeyGateTests
     }
 
     [Fact]
-    public void EveryTableGateField_IsCoveredByTheKeyTheory()
+    public void EveryFrameworkContributor_IsCoveredByTheKeyTheory()
     {
-        // A tenth gate added to the context without a row here would escape the theory above, and with
-        // it the proof that the key reads it.
-        var fields = typeof(ApplicationDbContext)
-            .GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
-            .Where(f => f.FieldType == typeof(bool) && f.Name.EndsWith("TableEnabled", StringComparison.Ordinal))
-            .Select(f => f.Name);
+        // A tenth framework contributor without a row here would escape the theory above, and with it
+        // the proof that the key moves when it applies.
+        var contributors = typeof(ApplicationDbContext).Assembly.GetTypes()
+            .Where(t => typeof(IModelContributor).IsAssignableFrom(t) && t is { IsInterface: false, IsAbstract: false });
 
-        fields.Should().BeEquivalentTo(AllGates);
+        contributors.Should().BeEquivalentTo(AllGates.Select(gate => ContributorOf[gate]));
     }
 
     [Fact]
@@ -202,11 +216,12 @@ public sealed class ModelCacheKeyGateTests
 
     private static bool ReadGate(ApplicationDbContext context, string gate)
     {
-        // Resolving any context service runs OnConfiguring, which is where the gates are set.
+        // Resolving any context service runs OnConfiguring, which is where the contributors that apply
+        // are resolved; the key lists them by assembly-qualified type name.
         _ = context.GetService<IModelCacheKeyFactory>();
-        return (bool)typeof(ApplicationDbContext)
-            .GetField(gate, BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(context)!;
+        return context.ModelContributorKey
+            .Split('|')
+            .Contains(ContributorOf[gate].AssemblyQualifiedName, StringComparer.Ordinal);
     }
 
     private static void ConfigureDesignTime(DesignTimeDbContextOptions options)
@@ -255,9 +270,13 @@ public sealed class ModelCacheKeyGateTests
                 CosmosDatabaseName: string.Empty));
     }
 
-    /// <summary>The real opt-in for each gate, on the Default source every case uses.</summary>
+    /// <summary>
+    /// The real opt-in for each gate, on the Default source every case uses: the settings the feature's
+    /// <c>AddX</c> binds, plus the contributor it registers.
+    /// </summary>
     private static void OpenGate(ServiceCollection services, string gate)
     {
+        services.AddSingleton(typeof(IModelContributor), ContributorOf[gate]);
         switch (gate)
         {
             case Scheduler:
@@ -270,14 +289,12 @@ public sealed class ModelCacheKeyGateTests
                 services.AddSingleton<IOptions<RefreshSessionSettings>>(Options.Create(new RefreshSessionSettings { Enabled = true }));
                 break;
             case PermissionGrants:
-                services.AddSingleton<PermissionGrantModelGate>();
                 services.AddSingleton<IOptions<PermissionGrantSettings>>(Options.Create(new PermissionGrantSettings()));
                 break;
             case ViewAsGrants:
                 services.AddSingleton<IOptions<ViewAsSettings>>(Options.Create(new ViewAsSettings { Enabled = true }));
                 break;
             case FeatureFlagOverrides:
-                services.AddSingleton<FeatureFlagOverrideModelGate>();
                 services.AddSingleton<IOptions<FeatureFlagOverrideSettings>>(Options.Create(new FeatureFlagOverrideSettings()));
                 break;
             case Passkeys:

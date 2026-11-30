@@ -5,10 +5,11 @@ namespace MMCA.Common.Infrastructure.Context;
 
 /// <summary>
 /// Scoped service holding the tenant the current request runs as. Unresolved until
-/// <see cref="SetTenant"/> is called, which is the state every background service, seeder and
-/// design-time tool stays in. A scope created while a background hop (an outbox row, a broker
-/// message, an internal command) is being delivered starts with the tenant that hop restored, so a
-/// handler that opens its own scope runs under the original tenant.
+/// <see cref="SetTenant"/> is called; an unresolved scope reads no tenant-owned rows, and a system
+/// operation that must see every tenant declares so with <see cref="SetAllTenants"/>. A scope
+/// created while a background hop (an outbox row, a broker message, an internal command) is being
+/// delivered starts with the tenant that hop restored, so a handler that opens its own scope runs
+/// under the original tenant.
 /// </summary>
 public sealed class TenantContext : ITenantContext
 {
@@ -25,9 +26,36 @@ public sealed class TenantContext : ITenantContext
     public bool IsResolved => TenantId is not null;
 
     /// <inheritdoc />
+    public bool IsAllTenants { get; private set; }
+
+    /// <inheritdoc />
+    public void SetAllTenants()
+    {
+        if (TenantId is not null)
+        {
+            throw new InvalidOperationException(string.Format(
+                CultureInfo.InvariantCulture,
+                "The tenant for this scope is already \"{0}\" and cannot be widened to every tenant. "
+                + "Start a new scope for a system operation that must see every tenant.",
+                TenantId));
+        }
+
+        IsAllTenants = true;
+    }
+
+    /// <inheritdoc />
     public void SetTenant(string tenantId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tenantId);
+
+        if (IsAllTenants)
+        {
+            throw new InvalidOperationException(string.Format(
+                CultureInfo.InvariantCulture,
+                "This scope was declared an all-tenants scope and cannot be narrowed to \"{0}\". "
+                + "Anything already read in this scope saw every tenant; start a new scope for one tenant.",
+                tenantId));
+        }
 
         if (TenantId is null)
         {

@@ -15,6 +15,7 @@ using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Interfaces.Infrastructure.Storage;
 using MMCA.Common.Application.Messaging;
+using MMCA.Common.DependencyInjection;
 using MMCA.Common.Infrastructure.Auth;
 using MMCA.Common.Infrastructure.Context;
 using MMCA.Common.Infrastructure.Mail;
@@ -130,13 +131,13 @@ public static partial class DependencyInjection
             services.TryAddScoped<IRepositoryFactory, RepositoryFactory>();
             services.TryAddScoped<IUnitOfWork, UnitOfWork>();
 
-            // Scrutor assembly scan: discovers all EF entity configurations from this assembly
-            // and registers them as their implemented interfaces (scoped, matching DbContext lifetime).
-            services.Scan(scan => scan
-                .FromAssemblyOf<ClassReference>()
-                .AddClasses(classes => classes.AssignableTo(typeof(IEntityTypeConfigurationBase<,>)))
-                .AsImplementedInterfaces()
-                .WithScopedLifetime());
+            // Assembly scan: discovers all EF entity configurations from this assembly and registers
+            // them as their implemented interfaces (scoped, matching DbContext lifetime).
+            services.AddAssignableTypes(
+                typeof(ClassReference).Assembly,
+                typeof(IEntityTypeConfigurationBase<,>),
+                ScanRegistration.ImplementedInterfaces,
+                ServiceLifetime.Scoped);
 
             services.AddCaching(configuration);
 
@@ -172,6 +173,12 @@ public static partial class DependencyInjection
                 .ValidateOnStart();
             services.TryAddScoped<Application.Auth.IRefreshSessionStore, Persistence.Auth.EFRefreshSessionStore>();
 
+            // The table's model contributor (ADR-148), registered beside the settings it reads: inert
+            // until RefreshSessions:Enabled, and then only on the source RefreshSessions:DataSourceName
+            // names. The same holds for the view-as and passkey contributors below.
+            services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<Persistence.DbContexts.IModelContributor, Persistence.Auth.RefreshSessionModelContributor>());
+
             // The data-subject export's sign-in sessions section, over the same store, so every app
             // with an export handler includes the session metadata it holds with no app code. Inert on
             // a host with no export handler: nothing resolves the section there.
@@ -196,11 +203,19 @@ public static partial class DependencyInjection
                 .ValidateOnStart();
             services.TryAddScoped<Application.Auth.ViewAs.IViewAsGrantStore, Persistence.Auth.EFViewAsGrantStore>();
             services.TryAddScoped<Application.Auth.ViewAs.IViewAsService, Application.Auth.ViewAs.ViewAsService>();
+            services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<Persistence.DbContexts.IModelContributor, Persistence.Auth.ViewAsGrantModelContributor>());
 
             // Passkey rows (ADR-139), the view-as precedent: registered on every host and inert, because
             // only the opt-in MMCA.Common.Passkeys package's AddPasskeys registers the ceremony service that
             // reads them, and the table is mapped only while Passkeys:Enabled is true.
             services.TryAddScoped<Application.Auth.Passkeys.IPasskeyCredentialStore, Persistence.Auth.EFPasskeyCredentialStore>();
+
+            // The passkey table's contributor lives here rather than in AddPasskeys because the opt-in
+            // package references the application layer only; with no AddPasskeys call the settings read
+            // as their defaults (disabled), so no model changes.
+            services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<Persistence.DbContexts.IModelContributor, Persistence.Auth.PasskeyCredentialModelContributor>());
 
             // Retention sweep, gated on the same flag that maps the table. Registering it
             // unconditionally would start a periodic sweep (every CleanupIntervalHours, default 6) in
@@ -282,7 +297,7 @@ public static partial class DependencyInjection
             if (!services.Any(d => d.ServiceType == typeof(Context.ScopedUserOverride)))
             {
                 services.AddScoped<Context.ScopedUserOverride>();
-                services.TryDecorate<ICurrentUserService, Context.ImpersonatingCurrentUserService>();
+                services.TryDecorateWith<ICurrentUserService, Context.ImpersonatingCurrentUserService>();
             }
 
             return services;
@@ -305,7 +320,8 @@ public static partial class DependencyInjection
         /// <para>
         /// What this DOES switch on is resolution: with <c>Tenancy:Enabled</c> true,
         /// <c>TenantResolutionMiddleware</c> reads the tenant from the configured claim (and from
-        /// the header only when <c>Tenancy:ResolutionOrder</c> lists <c>Header</c> explicitly) and,
+        /// the header only when <c>Tenancy:ResolutionOrder</c> lists <c>Header</c> explicitly AND
+        /// <c>Tenancy:TrustTenantHeader</c> is true) and,
         /// by default (<c>Tenancy:RequireTenant</c>), rejects a request that carries none.
         /// </para>
         /// <para>
@@ -319,9 +335,17 @@ public static partial class DependencyInjection
         /// </remarks>
         public IServiceCollection AddMultiTenancy(IConfiguration configuration)
         {
+            var section = configuration.GetSection(TenancySettings.SectionName);
+
+            // The binder silently drops a list element it cannot convert, so a strategy name the
+            // enum does not define (the removed "Host", a typo) would otherwise vanish and leave the
+            // default order in force. The raw values are checked instead, failing the boot.
             services.AddOptions<TenancySettings>()
-                .Bind(configuration.GetSection(TenancySettings.SectionName))
+                .Bind(section)
                 .ValidateDataAnnotations()
+                .Validate(
+                    _ => !TenancySettingsValidator.HasUnknownConfiguredStrategy(section),
+                    "Tenancy:ResolutionOrder names an unknown resolution strategy. Use \"Claim\" and/or \"Header\".")
                 .ValidateOnStart();
 
             // TryAddEnumerable: two modules calling this must not run the same validation twice.

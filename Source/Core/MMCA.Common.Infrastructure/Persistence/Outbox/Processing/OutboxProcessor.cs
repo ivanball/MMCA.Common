@@ -93,6 +93,18 @@ public sealed partial class OutboxProcessor(
     private const int MaxIdsPerStatement = 500;
 
     /// <summary>
+    /// <see cref="OutboxMessage.DeadLetterReason"/> (and the dead-letter metric's <c>reason</c> tag)
+    /// for a row whose retry budget ran out.
+    /// </summary>
+    internal const string RetriesExhaustedReason = "retries_exhausted";
+
+    /// <summary>
+    /// <see cref="OutboxMessage.DeadLetterReason"/> (and the dead-letter metric's <c>reason</c> tag)
+    /// for a row whose stored event type resolved to nothing on its terminal attempt.
+    /// </summary>
+    internal const string TypeUnresolvableReason = "type_unresolvable";
+
+    /// <summary>
     /// Budget for the writes made on an early exit from a batch: the flush of the buffered delivered
     /// rows (<see cref="FlushDeliveredOnExitAsync"/>) and the retry state of a row that FAILED while the
     /// host was shutting down (<see cref="RecordFailureOnShutdownAsync"/>). Deliberately short: the work
@@ -287,7 +299,7 @@ public sealed partial class OutboxProcessor(
 
         return await context.Set<OutboxMessage>()
             .Where(m => m.ProcessedOn == null
-                && m.RetryCount < _settings.MaxRetries
+                && m.DeadLetteredOn == null
                 && (m.LockedUntil == null || m.LockedUntil < now))
             .LongCountAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -313,7 +325,7 @@ public sealed partial class OutboxProcessor(
 
         return await context.Set<OutboxMessage>()
             .Where(m => m.ProcessedOn == null
-                && m.RetryCount < _settings.MaxRetries
+                && m.DeadLetteredOn == null
                 && (m.LockedUntil == null || m.LockedUntil < now))
             .OrderBy(m => m.OccurredOn)
             .ThenBy(m => m.Id)
@@ -335,7 +347,7 @@ public sealed partial class OutboxProcessor(
     /// unprocessed, non-dead-lettered row shares that key (the <c>NOT EXISTS</c> below), and
     /// <see cref="SelectOrderedCandidates"/> keeps at most one row per key in this cycle's own
     /// candidate set. A predecessor still counts while it is retrying, which is the head-of-line
-    /// blocking documented on <see cref="IHasOrderingKey"/>; once it exhausts its retries it stops
+    /// blocking documented on <see cref="IHasOrderingKey"/>; once it is dead-lettered it stops
     /// blocking, so a poison event cannot freeze its key forever.
     /// </para>
     /// </summary>
@@ -345,7 +357,7 @@ public sealed partial class OutboxProcessor(
     /// blocks the other in SQL, because <see cref="Guid"/> has no order that both .NET and every
     /// provider agree on. A tie at tick resolution is not an ordering the outbox claims to observe.
     /// </remarks>
-    private async Task<(List<OutboxMessage> Claimed, bool DeferredKeyMates)> ClaimEligibleAsync(
+    private static async Task<(List<OutboxMessage> Claimed, bool DeferredKeyMates)> ClaimEligibleAsync(
         ApplicationDbContext context,
         List<OutboxMessage> messages,
         int eligibleCount,
@@ -369,7 +381,7 @@ public sealed partial class OutboxProcessor(
         // an ordering key pay nothing for the feature, not even a subquery the optimizer has to
         // prove away.
         var claim = candidates.Exists(m => m.OrderingKey is not null)
-            ? FilterUnblocked(outbox, eligibleIds, now, _settings.MaxRetries)
+            ? FilterUnblocked(outbox, eligibleIds, now)
             : FilterClaimable(outbox, eligibleIds, now);
 
         var claimedCount = await claim
@@ -421,8 +433,8 @@ public sealed partial class OutboxProcessor(
     }
 
     /// <summary>
-    /// The claim predicate every batch shares: these ids, still unprocessed, not under another
-    /// replica's unexpired lease.
+    /// The claim predicate every batch shares: these ids, still unprocessed, not dead-lettered, not
+    /// under another replica's unexpired lease.
     /// </summary>
     private static IQueryable<OutboxMessage> FilterClaimable(
         IQueryable<OutboxMessage> outbox,
@@ -430,6 +442,7 @@ public sealed partial class OutboxProcessor(
         DateTime now) =>
         outbox.Where(m => eligibleIds.Contains(m.Id)
             && m.ProcessedOn == null
+            && m.DeadLetteredOn == null
             && (m.LockedUntil == null || m.LockedUntil < now));
 
     /// <summary>
@@ -442,19 +455,18 @@ public sealed partial class OutboxProcessor(
     private static IQueryable<OutboxMessage> FilterUnblocked(
         IQueryable<OutboxMessage> outbox,
         Guid[] eligibleIds,
-        DateTime now,
-        int maxRetries) =>
+        DateTime now) =>
         FilterClaimable(outbox, eligibleIds, now)
             .Where(m => m.OrderingKey == null
                 || !outbox.Any(p => p.OrderingKey == m.OrderingKey
                     && p.ProcessedOn == null
-                    && p.RetryCount < maxRetries
+                    && p.DeadLetteredOn == null
                     && p.OccurredOn < m.OccurredOn));
 
     /// <summary>
     /// Dispatches each eligible message, marking successes as processed, dead-lettering terminal
-    /// failures (retry budget spent, <c>ProcessedOn</c> left null) and incrementing retry counts on
-    /// failure. Returns whether any message made progress
+    /// failures (retry budget spent: <c>ProcessedOn</c> left null, <c>DeadLetteredOn</c> stamped) and
+    /// incrementing retry counts on failure. Returns whether any message made progress
     /// (dispatched or dead-lettered) this cycle.
     /// </summary>
     /// <remarks>
@@ -680,13 +692,15 @@ public sealed partial class OutboxProcessor(
 
         if (message.RetryCount >= _settings.MaxRetries)
         {
-            // The moment of exhaustion is the operator's last loud signal: from here the row leaves
-            // the poll (RetryCount filter) and is eventually purged by OutboxCleanupService after the
-            // dead-letter retention window.
+            // The moment of exhaustion is the operator's last loud signal. The row is dead-lettered
+            // explicitly: from here it leaves the poll (DeadLetteredOn filter) whatever MaxRetries is
+            // later changed to, and is eventually purged by OutboxCleanupService once the dead-letter
+            // retention window has run from this stamp.
+            DeadLetter(message, RetriesExhaustedReason);
             OutboxMetrics.DeadLetterCounter.Add(
                 1,
                 new KeyValuePair<string, object?>("event_type", message.EventType),
-                new KeyValuePair<string, object?>("reason", "retries_exhausted"));
+                new KeyValuePair<string, object?>("reason", RetriesExhaustedReason));
             LogRetriesExhausted(logger, message.Id, message.EventType, message.RetryCount, ex);
         }
         else
@@ -995,8 +1009,9 @@ public sealed partial class OutboxProcessor(
     }
 
     /// <summary>
-    /// Persists a failed row's retry state (count, last error and the backoff or dead-letter lease
-    /// set in memory by the failure handling), guarded by the lock token.
+    /// Persists a failed row's retry state (count, last error, the backoff lease, and the dead-letter
+    /// stamp and reason when the failure was terminal, all set in memory by the failure handling),
+    /// guarded by the lock token.
     /// </summary>
     private Task RecordFailureAsync(
         ApplicationDbContext context,
@@ -1007,6 +1022,8 @@ public sealed partial class OutboxProcessor(
         var retryCount = message.RetryCount;
         var lastError = message.LastError;
         var lockedUntil = message.LockedUntil;
+        var deadLetteredOn = message.DeadLetteredOn;
+        var deadLetterReason = message.DeadLetterReason;
 
         return StampAsync(
             context,
@@ -1015,7 +1032,9 @@ public sealed partial class OutboxProcessor(
             guarded => guarded.ExecuteUpdateAsync(
                 s => s.SetProperty(m => m.RetryCount, retryCount)
                       .SetProperty(m => m.LastError, lastError)
-                      .SetProperty(m => m.LockedUntil, lockedUntil),
+                      .SetProperty(m => m.LockedUntil, lockedUntil)
+                      .SetProperty(m => m.DeadLetteredOn, deadLetteredOn)
+                      .SetProperty(m => m.DeadLetterReason, deadLetterReason),
                 cancellationToken));
     }
 
@@ -1062,7 +1081,8 @@ public sealed partial class OutboxProcessor(
     /// and a name that resolves one cycle later was never a dead letter. Only the second attempt is
     /// terminal, which is also the point at which an operator has had a Warning naming the row.
     /// The terminal attempt dead-letters the row the way exhausted retries do (<c>ProcessedOn</c>
-    /// stays null and <c>RetryCount</c> is set to <c>MaxRetries</c>), so it leaves the poll but is
+    /// stays null, <see cref="OutboxMessage.DeadLetteredOn"/> and
+    /// <see cref="OutboxMessage.DeadLetterReason"/> are stamped), so it leaves the poll but is
     /// listed and replayable by the outbox administration and kept for the dead-letter retention
     /// window, instead of being purged as delivered.
     /// </summary>
@@ -1075,8 +1095,8 @@ public sealed partial class OutboxProcessor(
     {
         message.LastError = $"Cannot resolve type: {message.EventType}";
 
-        // MaxRetries of 1 means the host asked for no retries at all; honor that rather than
-        // scheduling an attempt the poll's RetryCount filter would never pick up again.
+        // MaxRetries of 1 means the host asked for no retries at all, so the first attempt is
+        // already the terminal one.
         if (message.RetryCount == 0 && _settings.MaxRetries > 1)
         {
             message.RetryCount++;
@@ -1086,17 +1106,32 @@ public sealed partial class OutboxProcessor(
             return false;
         }
 
-        message.RetryCount = _settings.MaxRetries;
-
-        // Stamped, not cleared: the dead-letter retention window runs from LockedUntil (the last
-        // failed attempt), and the row already leaves the poll through the RetryCount filter.
-        message.LockedUntil = _timeProvider.GetUtcNow().UtcDateTime;
+        // The terminal attempt counts like any other, so RetryCount stays the number of attempts
+        // actually made; the dead-letter state is what takes the row out of the poll.
+        message.RetryCount++;
+        DeadLetter(message, TypeUnresolvableReason);
         OutboxMetrics.DeadLetterCounter.Add(
             1,
             new KeyValuePair<string, object?>("event_type", message.EventType),
-            new KeyValuePair<string, object?>("reason", "type_unresolvable"));
+            new KeyValuePair<string, object?>("reason", TypeUnresolvableReason));
         LogDeadLetter(logger, message.Id, message.EventType);
         return true;
+    }
+
+    /// <summary>
+    /// Dead-letters <paramref name="message"/> in memory (the caller persists it through
+    /// <see cref="RecordFailureAsync"/>): stamps <see cref="OutboxMessage.DeadLetteredOn"/> from
+    /// the processor's clock and records <paramref name="reason"/>. The lease is cleared, because a
+    /// dead letter is excluded from the poll by its own state and has nothing left to wait out; the
+    /// retention window runs from the dead-letter stamp.
+    /// </summary>
+    /// <param name="message">The row being abandoned.</param>
+    /// <param name="reason">The dead-letter reason (<see cref="RetriesExhaustedReason"/> or <see cref="TypeUnresolvableReason"/>).</param>
+    private void DeadLetter(OutboxMessage message, string reason)
+    {
+        message.DeadLetteredOn = _timeProvider.GetUtcNow().UtcDateTime;
+        message.DeadLetterReason = reason;
+        message.LockedUntil = null;
     }
 
     /// <summary>

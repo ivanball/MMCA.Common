@@ -2,7 +2,7 @@ namespace MMCA.Common.Application.UseCases.Contracts;
 
 /// <summary>
 /// Handles a command (mutation) and returns a result. Implementations are auto-registered
-/// via Scrutor and wrapped by decorators (transactional, caching, profiling).
+/// by the module assembly scan and wrapped by decorators (transactional, caching, profiling).
 /// </summary>
 /// <typeparam name="TCommand">The command type containing the mutation parameters.</typeparam>
 /// <typeparam name="TResult">The result type (typically <c>Result</c> or <c>Result&lt;T&gt;</c>).</typeparam>

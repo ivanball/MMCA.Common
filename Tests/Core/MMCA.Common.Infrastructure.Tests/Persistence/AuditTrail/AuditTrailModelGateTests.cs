@@ -87,6 +87,7 @@ public sealed class AuditTrailModelGateTests : ModelGateTestsBase
 
             if (registerSettings)
             {
+                services.AddSingleton<IModelContributor, AuditTrailModelContributor>();
                 services.AddSingleton<IOptions<AuditTrailSettings>>(
                     Options.Create(new AuditTrailSettings { Enabled = auditTrailEnabled }));
             }

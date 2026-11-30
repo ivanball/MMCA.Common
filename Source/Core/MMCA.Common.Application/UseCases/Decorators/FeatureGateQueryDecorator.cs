@@ -21,43 +21,12 @@ public sealed class FeatureGateQueryDecorator<TQuery, TResult>(
     IQueryHandler<TQuery, TResult> inner,
     IFeatureManager featureManager) : IQueryHandler<TQuery, TResult>
 {
-    /// <summary>
-    /// Cached delegate that creates a <typeparamref name="TResult"/> failure from a collection of
-    /// <see cref="Error"/> instances. Built once per generic type instantiation via reflection
-    /// to avoid per-call reflection overhead.
-    /// </summary>
-    /// <remarks>
-    /// Built on the first short-circuit rather than in the static constructor:
-    /// <see cref="ResultFailureFactory"/> supports only <see cref="Result"/> and
-    /// <see cref="Result{T}"/>, and an eager static initializer would turn an unsupported
-    /// <typeparamref name="TResult"/> into a <see cref="TypeInitializationException"/> at RESOLVE
-    /// time (Scrutor's TryDecorate is unconditional) for a handler that never short-circuits. One
-    /// assignment per closed generic type; a benign duplicate build under a race produces an
-    /// equivalent delegate. The happy path never touches it.
-    /// </remarks>
-    private static Func<IEnumerable<Error>, TResult>? _createFailure;
-
-    /// <summary>
-    /// Returns the failure factory, building it on first use. Kept static so the lazy assignment is
-    /// never a write to a static field from an instance member.
-    /// </summary>
-    private static Func<IEnumerable<Error>, TResult> CreateFailure()
-        => _createFailure ??= ResultFailureFactory.Build<TResult>();
-
     /// <inheritdoc />
     public async Task<TResult> HandleAsync(TQuery query, CancellationToken cancellationToken = default)
     {
-        if (query is not IFeatureGated featureGated)
-            return await inner.HandleAsync(query, cancellationToken).ConfigureAwait(false);
-
-        if (await featureManager.IsEnabledAsync(featureGated.FeatureName).ConfigureAwait(false))
-            return await inner.HandleAsync(query, cancellationToken).ConfigureAwait(false);
-
-        // Same contract as FeatureGateCommandDecorator: the generic user-facing wording, with the
-        // internal flag name kept out of the message.
-        var createFailure = CreateFailure();
-        return createFailure([Error.NotFoundError(
-            "Feature.Disabled",
-            "The requested feature is not currently available.")]);
+        var disabled = await FeatureFlagGate.EvaluateAsync(query, featureManager).ConfigureAwait(false);
+        return disabled is null
+            ? await inner.HandleAsync(query, cancellationToken).ConfigureAwait(false)
+            : ResultFailure<TResult>.From([disabled]);
     }
 }

@@ -150,17 +150,16 @@ public sealed class DbContextFactory(
             return;
 
         context.TenantIdAccessor = () => tenantContext.TenantId;
+        context.AllTenantsAccessor = () => tenantContext.IsAllTenants;
 
         // Invoked once per save that writes outbox rows, not once per row: the interceptor reads it
         // before its capture loop, so flattening the role claims costs one pass per save.
         context.OutboxOriginAccessor = () => new OutboxOrigin(
             _currentUserService.UserId,
             AmbientOrigin.FlattenRoles(_currentUserService.Roles),
+            AmbientOrigin.FlattenPermissions(_currentUserService.User),
             tenantContext.TenantId,
-            correlationContext?.CorrelationId)
-        {
-            UserPermissions = AmbientOrigin.FlattenPermissions(_currentUserService.User),
-        };
+            correlationContext?.CorrelationId);
     }
 
     /// <summary>

@@ -8,8 +8,7 @@ namespace MMCA.Common.Application.UseCases.Decorators;
 
 /// <summary>
 /// The authorization decision the command and query authorization decorators share: the
-/// <see cref="IRequiresPermission"/> capability check followed by the <see cref="IRequiresMfa"/>
-/// step-up check.
+/// <see cref="IRequiresPermission"/> capability check.
 /// </summary>
 /// <remarks>
 /// Factored out so the two decorators cannot drift: they differ only in which generic parameter names
@@ -19,7 +18,7 @@ namespace MMCA.Common.Application.UseCases.Decorators;
 internal static class AuthorizationGate
 {
     /// <summary>
-    /// Evaluates both gates against one request.
+    /// Evaluates the capability gate against one request.
     /// </summary>
     /// <param name="request">The command or query.</param>
     /// <param name="currentUser">The caller.</param>
@@ -52,18 +51,6 @@ internal static class AuthorizationGate
             return Error.Forbidden(
                 "Authorization.PermissionDenied",
                 $"The current user does not hold the '{requiresPermission.Permission}' permission.",
-                source: requestTypeName);
-        }
-
-        // Second, so a caller who does not hold the capability at all is answered by the capability
-        // gate and never learns which use cases additionally demand a step-up.
-        if (request is IRequiresMfa && !currentUser.User.HasMultiFactor())
-        {
-            CqrsMetrics.RecordAuthorizationDenied(requestTypeName);
-
-            return Error.Forbidden(
-                AuthErrorCodes.MultiFactorRequired,
-                "This operation requires a second authentication factor. Sign in again with your authenticator code.",
                 source: requestTypeName);
         }
 

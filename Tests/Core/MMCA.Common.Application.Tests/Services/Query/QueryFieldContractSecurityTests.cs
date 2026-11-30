@@ -1,5 +1,4 @@
 using AwesomeAssertions;
-using MMCA.Common.Application.Services;
 using MMCA.Common.Application.Services.Filtering;
 using MMCA.Common.Application.Services.Query;
 

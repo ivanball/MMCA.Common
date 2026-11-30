@@ -115,7 +115,11 @@ public class PublicEndpointOutputCachePolicyTests
 
         public bool IsResolved => tenantId is not null;
 
+        public bool IsAllTenants => false;
+
         public void SetTenant(string tenantId) => throw new NotSupportedException();
+
+        public void SetAllTenants() => throw new NotSupportedException();
     }
 
     // ── The point of the policy: Authorization does not bypass the cache ──

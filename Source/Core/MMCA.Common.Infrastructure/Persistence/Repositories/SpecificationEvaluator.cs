@@ -75,8 +75,10 @@ internal static class SpecificationEvaluator
     /// single-query JOIN strategy.
     /// </summary>
     /// <remarks>
-    /// This is the single home of that heuristic: <c>EFReadRepository.ApplyIncludes</c> delegates
-    /// here, so the string-include path and the specification path can never drift apart.
+    /// This is the single home of that heuristic: <c>EFReadRepository.ApplyIncludes</c> and
+    /// <c>EFQueryableExecutor.Include</c> (which <c>EntityQueryPipeline</c> calls per navigation)
+    /// delegate here, so the string-include, specification and query-pipeline paths can never drift
+    /// apart.
     /// </remarks>
     /// <typeparam name="TEntity">The entity type.</typeparam>
     /// <param name="query">The queryable to apply the includes to.</param>

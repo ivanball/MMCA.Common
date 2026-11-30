@@ -1,7 +1,7 @@
 namespace MMCA.Common.Application.Services.Query;
 
 /// <summary>
-/// The one place page number and page size are turned into a Skip/Take pair.
+/// The one place page number and page size are turned into a served page and its Skip/Take pair.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -20,16 +20,17 @@ namespace MMCA.Common.Application.Services.Query;
 public static class PagingMath
 {
     /// <summary>
-    /// Clamps a requested page into a safe <c>Skip</c>/<c>Take</c> pair.
+    /// Clamps a requested page into the page actually served and a safe <c>Skip</c>/<c>Take</c> pair.
     /// </summary>
     /// <param name="pageNumber">The one-based page number. Values below 1 are treated as page 1.</param>
     /// <param name="pageSize">The requested page size. Clamped into <c>[1, maxPageSize]</c>.</param>
     /// <param name="maxPageSize">The ceiling this caller enforces on page size.</param>
     /// <returns>
-    /// The number of rows to skip and to take. A page beyond the reachable offset range yields
-    /// <c>(0, 0)</c>, which materializes the empty page that page actually holds.
+    /// The served page number and page size with the rows to skip and to take. A page beyond the
+    /// reachable offset range yields <c>Skip = 0, Take = 0</c>, which materializes the empty page
+    /// that page actually holds, while the page number and size still describe the request.
     /// </returns>
-    public static (int Skip, int Take) Clamp(int pageNumber, int pageSize, int maxPageSize)
+    public static PageWindow Clamp(int pageNumber, int pageSize, int maxPageSize)
     {
         // A zero or negative page size would otherwise become Take(0) or a negative Take; a zero or
         // negative page number would become a negative Skip. Both arrive from callers outside the
@@ -39,6 +40,8 @@ public static class PagingMath
 
         long skip = (long)take * (page - 1);
 
-        return skip > int.MaxValue ? (0, 0) : ((int)skip, take);
+        return skip > int.MaxValue
+            ? new PageWindow(page, take, Skip: 0, Take: 0)
+            : new PageWindow(page, take, (int)skip, take);
     }
 }

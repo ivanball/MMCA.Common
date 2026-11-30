@@ -21,7 +21,8 @@ namespace MMCA.Common.Infrastructure.Messaging.Consumers;
 /// <para>
 /// Deduplication stays keyed on the ORIGINAL message id: the registry preserves the envelope across
 /// every upcast hop, so a redelivery of the same broker message is recognised whatever contract the
-/// handlers ultimately see. With no upcaster registered for <typeparamref name="TEvent"/> this
+/// handlers ultimately see. Like the plain consumer it is keyed per handler (ADR-021), through the
+/// same loop. With no upcaster registered for <typeparamref name="TEvent"/> this
 /// degrades to plain handler dispatch on the original type (ADR-090).
 /// </para>
 /// </summary>
@@ -67,17 +68,9 @@ public sealed partial class UpcastingIntegrationEventConsumer<TEvent>(
         // this is the same id a plain IntegrationEventConsumer<TEvent> would have recorded.
         var messageId = integrationEvent.MessageId;
 
-        // The inbox key is the retired contract's [EventName] identity when it declares one, and its
-        // short type name otherwise, which is what every row written so far holds.
+        // The event half of every row this consume writes: the retired contract's [EventName]
+        // identity when it declares one, and its short type name otherwise. Diagnostics only.
         var eventTypeName = EventNameResolver.GetInboxName(typeof(TEvent));
-
-        // TryBegin also stages the inbox row in the scope's unit of work; it is written by
-        // CompleteAsync once every handler has succeeded (see IntegrationEventConsumer).
-        if (!await inbox.TryBeginAsync(messageId, eventTypeName, cancellationToken).ConfigureAwait(false))
-        {
-            LogDuplicateSkipped(logger, eventTypeName, messageId);
-            return;
-        }
 
         if (!upcasters.HasUpcasterFor(typeof(TEvent)))
         {
@@ -96,33 +89,14 @@ public sealed partial class UpcastingIntegrationEventConsumer<TEvent>(
 
         var (closedHandlerType, invoker) = UpcastDispatch.For(terminalType);
 
-        var handlerCount = 0;
-
-        foreach (var handler in serviceProvider.GetServices(closedHandlerType))
-        {
-            if (handler is null)
-            {
-                continue;
-            }
-
-            handlerCount++;
-
-            try
-            {
-                await invoker(handler, terminalEvent, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // Discard the staged inbox row so the failed attempt leaves the scope's context
-                // clean and the redelivery is reprocessed rather than skipped as a duplicate.
-                inbox.Abandon(messageId);
-
-                // Rethrow so the receive pipeline retries in a fresh scope, then redelivers or
-                // dead-letters. Logging here gives operators visibility into which handler failed without losing the exception.
-                LogHandlerFailure(logger, ex, terminalType.Name, handler.GetType().FullName ?? "<unknown>");
-                throw;
-            }
-        }
+        var handlerCount = await InboxHandlerLoop.RunAsync(
+            inbox,
+            messageId,
+            eventTypeName,
+            serviceProvider.GetServices(closedHandlerType).OfType<object>(),
+            (handler, ct) => invoker(handler, terminalEvent, ct),
+            logger,
+            cancellationToken).ConfigureAwait(false);
 
         if (handlerCount == 0)
         {
@@ -130,10 +104,6 @@ public sealed partial class UpcastingIntegrationEventConsumer<TEvent>(
             // completes the message; the broker will not retry.
             LogNoHandlers(logger, terminalType.Name, eventTypeName);
         }
-
-        // Persist the staged row unless a handler's own save already committed it. Either way the
-        // message is recorded only on a successful consume: the failure path above rethrows.
-        await inbox.CompleteAsync(messageId, eventTypeName, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -142,9 +112,6 @@ public sealed partial class UpcastingIntegrationEventConsumer<TEvent>(
         IReadOnlyDictionary<string, string> headers,
         CancellationToken cancellationToken) =>
         ConsumeAsync((TEvent)integrationEvent, headers, cancellationToken);
-
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Integration event {EventType} (message {MessageId}) already processed, skipping (idempotent inbox)")]
-    private static partial void LogDuplicateSkipped(ILogger logger, string eventType, Guid messageId);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Upcasted broker message {MessageId} from retired contract {EventType} to {TerminalEventType}")]
     private static partial void LogUpcasted(ILogger logger, string eventType, string terminalEventType, Guid messageId);
@@ -155,6 +122,4 @@ public sealed partial class UpcastingIntegrationEventConsumer<TEvent>(
     [LoggerMessage(Level = LogLevel.Information, Message = "No IIntegrationEventHandler<{TerminalEventType}> registered in this process for upcasted {EventType}, broker message completed without action")]
     private static partial void LogNoHandlers(ILogger logger, string terminalEventType, string eventType);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Integration event handler {HandlerType} failed for {EventType}; the broker receive pipeline will retry and redeliver before dead-lettering")]
-    private static partial void LogHandlerFailure(ILogger logger, Exception ex, string eventType, string handlerType);
 }

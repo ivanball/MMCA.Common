@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.Application.Interfaces.Events;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Resilience;
 using MMCA.Common.Domain.IntegrationEvents;
 
 namespace MMCA.Common.API.Caching;

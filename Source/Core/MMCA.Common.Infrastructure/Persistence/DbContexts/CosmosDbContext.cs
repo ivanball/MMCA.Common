@@ -137,10 +137,11 @@ public sealed class CosmosDbContext(
         }
 
         // Does NOT call base.OnModelCreating because every table the base maps (outbox, inbox,
-        // internal commands, scheduler, audit trail, refresh sessions) is a relational-only
-        // construct the Cosmos provider cannot express. Soft-delete and tenant filters are applied
-        // independently via the extracted helper methods; the tenant helper skips its index for
-        // Cosmos, which indexes every property itself.
+        // internal commands, and every optional table a model contributor adds, ADR-148) is a
+        // relational-only construct the Cosmos provider cannot express, so no contributor runs here
+        // (the base resolves none for a non-relational engine). Soft-delete and tenant filters are
+        // applied independently via the extracted helper methods; the tenant helper skips its index
+        // for Cosmos, which indexes every property itself.
         ApplySoftDeleteFilters(modelBuilder);
         ApplyTenantFilters(modelBuilder);
     }

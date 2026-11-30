@@ -46,7 +46,7 @@ public sealed class TenantSaveChangesInterceptorTests : IDisposable
     [Fact]
     public async Task Added_WithNoResolvedTenantButAnExplicitTenant_IsWrittenAsIs()
     {
-        await using var system = TenantTestContext.Create(_connection, tenantAccessor: null);
+        await using var system = TenantTestContext.Create(_connection, tenantAccessor: null, allTenantsAccessor: () => true);
 
         system.Things.Add(new TenantThing { Id = 1, TenantId = Globex, Name = "seeded" });
         await system.SaveChangesAsync(null);
@@ -148,7 +148,7 @@ public sealed class TenantSaveChangesInterceptorTests : IDisposable
     [Fact]
     public async Task OwnedValues_AreNotStamped_AndDoNotBlockASystemInsert()
     {
-        await using var system = TenantTestContext.Create(_connection, tenantAccessor: null);
+        await using var system = TenantTestContext.Create(_connection, tenantAccessor: null, allTenantsAccessor: () => true);
 
         system.Things.Add(new TenantThing { Id = 1, TenantId = Acme, Name = "with-detail" });
 
@@ -164,7 +164,7 @@ public sealed class TenantSaveChangesInterceptorTests : IDisposable
     public async Task WithoutTheInterceptorRegistered_TheContextStillBuildsAndSaves()
     {
         await using var context = TenantTestContext.Create(
-            _connection, tenantAccessor: null, registerTenantInterceptor: false);
+            _connection, tenantAccessor: null, registerTenantInterceptor: false, allTenantsAccessor: () => true);
 
         context.Things.Add(new TenantThing { Id = 1, TenantId = Acme, Name = "unguarded" });
 

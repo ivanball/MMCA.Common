@@ -1,0 +1,244 @@
+== Model ==
+Model: 
+  EntityType: InboxMessage
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      Consumer (string) Required Index ValueGenerated.OnAdd MaxLength(256) ANSI
+        Annotations: 
+          MaxLength: 256
+          Relational:DefaultValue: 
+          Unicode: False
+      EventType (string) Required MaxLength(500) ANSI
+        Annotations: 
+          MaxLength: 500
+          Unicode: False
+      MessageId (Guid) Required Index
+      ProcessedOn (DateTime) Required Index
+    Keys: 
+      Id PK
+    Indexes: 
+      ProcessedOn
+        Annotations: 
+          Relational:Name: IX_InboxMessages_ProcessedOn
+      MessageId, Consumer Unique
+        Annotations: 
+          Relational:Name: IX_InboxMessages_MessageId_Consumer
+    Annotations: 
+      Relational:Schema: dbo
+      Relational:TableName: InboxMessages
+      RelationshipDiscoveryConvention:NavigationCandidates: Microsoft.EntityFrameworkCore.Utilities.OrderedDictionary`2[System.Reflection.PropertyInfo,System.ValueTuple`2[System.Type,System.Nullable`1[System.Boolean]]]
+  EntityType: InternalCommandMessage
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      Attempts (int) Required
+      ClaimedBy (Guid?)
+      ClaimedUntil (DateTime?)
+      CommandType (string) Required MaxLength(500) ANSI
+        Annotations: 
+          MaxLength: 500
+          Unicode: False
+      CorrelationId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      CreatedOn (DateTime) Required
+      DeadLetteredOn (DateTime?) Index
+      LastError (string) MaxLength(4000)
+        Annotations: 
+          MaxLength: 4000
+      Payload (string) Required
+      ProcessedOn (DateTime?) Index
+      ScheduledOn (DateTime) Required Index
+      SpanId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      TenantId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      TraceFlags (byte?)
+      TraceId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      UserId (int?)
+      UserPermissions (string)
+      UserRoles (string) MaxLength(512) ANSI
+        Annotations: 
+          MaxLength: 512
+          Unicode: False
+    Keys: 
+      Id PK
+    Indexes: 
+      DeadLetteredOn
+        Annotations: 
+          Relational:Filter: [DeadLetteredOn] IS NOT NULL
+          Relational:Name: IX_InternalCommands_DeadLettered
+      ProcessedOn
+        Annotations: 
+          Relational:Filter: [ProcessedOn] IS NOT NULL
+          Relational:Name: IX_InternalCommands_Processed
+      ScheduledOn
+        Annotations: 
+          Relational:Filter: [ProcessedOn] IS NULL AND [DeadLetteredOn] IS NULL
+          Relational:Name: IX_InternalCommands_Pending
+          SqlServer:Include: System.String[]
+    Annotations: 
+      Relational:Schema: dbo
+      Relational:TableName: InternalCommands
+      RelationshipDiscoveryConvention:NavigationCandidates: Microsoft.EntityFrameworkCore.Utilities.OrderedDictionary`2[System.Reflection.PropertyInfo,System.ValueTuple`2[System.Type,System.Nullable`1[System.Boolean]]]
+  EntityType: OutboxMessage
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      CorrelationId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      DeadLetterReason (string) MaxLength(256) ANSI
+        Annotations: 
+          MaxLength: 256
+          Unicode: False
+      DeadLetteredOn (DateTime?)
+      EventType (string) Required MaxLength(500) ANSI
+        Annotations: 
+          MaxLength: 500
+          Unicode: False
+      LastError (string) MaxLength(4000)
+        Annotations: 
+          MaxLength: 4000
+      LockToken (Guid?)
+      LockedUntil (DateTime?)
+      OccurredOn (DateTime) Required Index
+      OrderingKey (string) Index MaxLength(200) ANSI
+        Annotations: 
+          MaxLength: 200
+          Unicode: False
+      Payload (string) Required
+      ProcessedOn (DateTime?) Index
+      RetryCount (int) Required
+      SpanId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      TenantId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      TraceFlags (byte?)
+      TraceId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      UserId (int?)
+      UserPermissions (string)
+      UserRoles (string) MaxLength(512) ANSI
+        Annotations: 
+          MaxLength: 512
+          Unicode: False
+    Keys: 
+      Id PK
+    Indexes: 
+      ProcessedOn
+        Annotations: 
+          Relational:Filter: [ProcessedOn] IS NOT NULL
+          Relational:Name: IX_OutboxMessages_Processed
+      OrderingKey, OccurredOn
+        Annotations: 
+          Relational:Filter: [OrderingKey] IS NOT NULL AND [ProcessedOn] IS NULL
+          Relational:Name: IX_OutboxMessages_Ordering
+          SqlServer:Include: System.String[]
+      ProcessedOn, OccurredOn
+        Annotations: 
+          Relational:Filter: [ProcessedOn] IS NULL
+          Relational:Name: IX_OutboxMessages_Pending
+          SqlServer:Include: System.String[]
+    Annotations: 
+      Relational:Schema: dbo
+      Relational:TableName: OutboxMessages
+      RelationshipDiscoveryConvention:NavigationCandidates: Microsoft.EntityFrameworkCore.Utilities.OrderedDictionary`2[System.Reflection.PropertyInfo,System.ValueTuple`2[System.Type,System.Nullable`1[System.Boolean]]]
+Annotations: 
+  BaseTypeDiscoveryConvention:DerivedTypes: System.Collections.Generic.Dictionary`2[System.Type,System.Collections.Generic.List`1[Microsoft.EntityFrameworkCore.Metadata.IConventionEntityType]]
+  InversePropertyAttributeConvention:InverseNavigations: System.Collections.Generic.Dictionary`2[System.Type,System.Collections.Generic.SortedSet`1[System.Type]]
+  NonNullableConventionState: System.Reflection.NullabilityInfoContext
+  Relational:MaxIdentifierLength: 128
+  SqlServer:ValueGenerationStrategy: IdentityColumn
+== Relational model ==
+RelationalModel: 
+  Table: dbo.InboxMessages
+    PK_InboxMessages {'Id'} PrimaryKey
+    EntityTypeMappings: 
+      MMCA.Common.Infrastructure.Persistence.Inbox.InboxMessage - InboxMessages
+    Columns: 
+      Id (uniqueidentifier) NonNullable)
+      Consumer (varchar(256)) NonNullable)
+      EventType (varchar(500)) NonNullable)
+      MessageId (uniqueidentifier) NonNullable)
+      ProcessedOn (datetime2) NonNullable)
+    Indexes: 
+      IX_InboxMessages_MessageId_Consumer {'MessageId', 'Consumer'} Unique
+      IX_InboxMessages_ProcessedOn {'ProcessedOn'}
+  Table: dbo.InternalCommands
+    PK_InternalCommands {'Id'} PrimaryKey
+    EntityTypeMappings: 
+      MMCA.Common.Infrastructure.Persistence.InternalCommands.InternalCommandMessage - InternalCommands
+    Columns: 
+      Id (uniqueidentifier) NonNullable)
+      Attempts (int) NonNullable)
+      ClaimedBy (uniqueidentifier) Nullable)
+      ClaimedUntil (datetime2) Nullable)
+      CommandType (varchar(500)) NonNullable)
+      CorrelationId (varchar(64)) Nullable)
+      CreatedOn (datetime2) NonNullable)
+      DeadLetteredOn (datetime2) Nullable)
+      LastError (nvarchar(4000)) Nullable)
+      Payload (nvarchar(max)) NonNullable)
+      ProcessedOn (datetime2) Nullable)
+      ScheduledOn (datetime2) NonNullable)
+      SpanId (varchar(64)) Nullable)
+      TenantId (varchar(64)) Nullable)
+      TraceFlags (tinyint) Nullable)
+      TraceId (varchar(64)) Nullable)
+      UserId (int) Nullable)
+      UserPermissions (nvarchar(max)) Nullable)
+      UserRoles (varchar(512)) Nullable)
+    Indexes: 
+      IX_InternalCommands_DeadLettered {'DeadLetteredOn'} Filtered
+      IX_InternalCommands_Pending {'ScheduledOn'} Filtered
+        Annotations: 
+          SqlServer:Include: System.String[]
+      IX_InternalCommands_Processed {'ProcessedOn'} Filtered
+  Table: dbo.OutboxMessages
+    PK_OutboxMessages {'Id'} PrimaryKey
+    EntityTypeMappings: 
+      MMCA.Common.Infrastructure.Persistence.Outbox.OutboxMessage - OutboxMessages
+    Columns: 
+      Id (uniqueidentifier) NonNullable)
+      CorrelationId (varchar(64)) Nullable)
+      DeadLetterReason (varchar(256)) Nullable)
+      DeadLetteredOn (datetime2) Nullable)
+      EventType (varchar(500)) NonNullable)
+      LastError (nvarchar(4000)) Nullable)
+      LockToken (uniqueidentifier) Nullable)
+      LockedUntil (datetime2) Nullable)
+      OccurredOn (datetime2) NonNullable)
+      OrderingKey (varchar(200)) Nullable)
+      Payload (nvarchar(max)) NonNullable)
+      ProcessedOn (datetime2) Nullable)
+      RetryCount (int) NonNullable)
+      SpanId (varchar(64)) Nullable)
+      TenantId (varchar(64)) Nullable)
+      TraceFlags (tinyint) Nullable)
+      TraceId (varchar(64)) Nullable)
+      UserId (int) Nullable)
+      UserPermissions (nvarchar(max)) Nullable)
+      UserRoles (varchar(512)) Nullable)
+    Indexes: 
+      IX_OutboxMessages_Ordering {'OrderingKey', 'OccurredOn'} Filtered
+        Annotations: 
+          SqlServer:Include: System.String[]
+      IX_OutboxMessages_Pending {'ProcessedOn', 'OccurredOn'} Filtered
+        Annotations: 
+          SqlServer:Include: System.String[]
+      IX_OutboxMessages_Processed {'ProcessedOn'} Filtered
+== Query filters ==

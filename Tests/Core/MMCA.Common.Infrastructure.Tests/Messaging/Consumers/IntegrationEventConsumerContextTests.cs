@@ -60,8 +60,8 @@ public sealed class IntegrationEventConsumerContextTests
     private static Mock<IInboxStore> InboxFor(TestIntegrationEvent evt)
     {
         var inbox = new Mock<IInboxStore>();
-        inbox.Setup(x => x.TryBeginAsync(evt.MessageId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
+        inbox.Setup(x => x.IsProcessedAsync(evt.MessageId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
         return inbox;
     }
 
@@ -107,11 +107,12 @@ public sealed class IntegrationEventConsumerContextTests
 
         string? tenantAtInbox = null;
         var inbox = InboxFor(evt);
-        inbox.Setup(x => x.TryBeginAsync(evt.MessageId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        inbox.Setup(x => x.IsProcessedAsync(evt.MessageId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Callback(() => tenantAtInbox = scope.ServiceProvider.GetRequiredService<ITenantContext>().TenantId)
-            .ReturnsAsync(true);
+            .ReturnsAsync(false);
 
-        var sut = CreateSut(scope.ServiceProvider, inbox.Object);
+        // The inbox is consulted per handler, so one handler is what makes the consume touch it.
+        var sut = CreateSut(scope.ServiceProvider, inbox.Object, Mock.Of<IIntegrationEventHandler<TestIntegrationEvent>>());
 
         await sut.ConsumeAsync(evt, HeadersFor(tenantId: "tenant-b"), CancellationToken.None);
 
@@ -166,13 +167,13 @@ public sealed class IntegrationEventConsumerContextTests
         var evt = new TestIntegrationEvent();
         var inbox = InboxFor(evt);
 
-        var sut = CreateSut(scope.ServiceProvider, inbox.Object);
+        var sut = CreateSut(scope.ServiceProvider, inbox.Object, Mock.Of<IIntegrationEventHandler<TestIntegrationEvent>>());
 
         await sut.ConsumeAsync(evt, HeadersFor(userId: "not-a-number"), CancellationToken.None);
 
         scope.ServiceProvider.GetRequiredService<ScopedUserOverride>().Principal.Should().BeNull();
         inbox.Verify(
-            x => x.CompleteAsync(evt.MessageId, It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            x => x.RecordAsync(evt.MessageId, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 }

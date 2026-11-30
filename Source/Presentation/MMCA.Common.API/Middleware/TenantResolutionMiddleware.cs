@@ -75,8 +75,8 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
 
         if (!settings.RequireTenant)
         {
-            // Explicitly opted out of failing closed: the request runs as a system caller and sees
-            // every tenant's rows, which is only ever right behind an internal boundary.
+            // Explicitly opted out of rejecting: the request runs with no tenant, so it reaches
+            // endpoints over global data but reads no tenant-owned rows (the query filter fails closed).
             await next(context).ConfigureAwait(false);
             return;
         }
@@ -99,9 +99,8 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
     /// <see langword="null"/> when none yields one.
     /// </summary>
     /// <remarks>
-    /// <see cref="TenantResolutionStrategy.Host"/> is skipped rather than guessed at: it is defined
-    /// but not implemented, and options validation already refuses to start a host that selected it,
-    /// so reaching it here would mean validation was bypassed.
+    /// An undefined strategy value resolves nothing: options validation already refuses to start a
+    /// host that configured one, so reaching it here would mean validation was bypassed.
     /// </remarks>
     private static string? Resolve(HttpContext context, TenancySettings settings)
     {
@@ -110,8 +109,8 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
             var candidate = strategy switch
             {
                 TenantResolutionStrategy.Claim => context.User?.FindFirst(settings.ClaimType)?.Value,
-                TenantResolutionStrategy.Header => context.Request.Headers[settings.HeaderName].FirstOrDefault(),
-                TenantResolutionStrategy.Host => null,
+                TenantResolutionStrategy.Header when settings.TrustTenantHeader =>
+                    context.Request.Headers[settings.HeaderName].FirstOrDefault(),
                 _ => null,
             };
 

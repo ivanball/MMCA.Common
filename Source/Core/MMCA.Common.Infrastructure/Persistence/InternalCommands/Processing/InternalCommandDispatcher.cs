@@ -11,8 +11,8 @@ namespace MMCA.Common.Infrastructure.Persistence.InternalCommands.Processing;
 /// Runs one deserialized command through the ordinary CQRS pipeline by resolving
 /// <c>ICommandHandler&lt;TCommand, Result&gt;</c> from a scope.
 /// <para>
-/// Resolving the CLOSED handler interface is the whole point: Scrutor's decorators are registered
-/// against the open <c>ICommandHandler&lt;,&gt;</c>, so whatever comes back from the container is
+/// Resolving the CLOSED handler interface is the whole point: the pipeline decorators wrap every
+/// closed <c>ICommandHandler&lt;,&gt;</c> registration, so whatever comes back from the container is
 /// already wrapped in the feature gate, the authorization check, logging, cache invalidation,
 /// validation, the timeout budget and the transaction. A deferred execution is therefore the same
 /// execution a controller would have got, not a parallel path that has to re-implement any of it.

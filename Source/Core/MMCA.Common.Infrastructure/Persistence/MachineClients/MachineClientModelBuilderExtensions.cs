@@ -1,11 +1,16 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using MMCA.Common.Application.Auth.MachineClients;
+using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Domain.Auth.MachineClients;
+using MMCA.Common.Infrastructure.Persistence.DataSources;
+using MMCA.Common.Infrastructure.Persistence.DbContexts;
 
 namespace MMCA.Common.Infrastructure.Persistence.MachineClients;
 
 /// <summary>
 /// Maps the <see cref="MachineClient"/> table into a consumer's model (ADR-140). Applied by
-/// <c>ApplicationDbContext</c> to the one context whose source is named by
+/// <see cref="MachineClientModelContributor"/> to the one context whose source is named by
 /// <c>MachineClients:DataSourceName</c>, and only while <c>MachineClients:Enabled</c> is true, so a host
 /// that never opts in keeps a byte-identical model (the passkey precedent).
 /// </summary>
@@ -50,4 +55,30 @@ public static class MachineClientModelBuilderExtensions
 
         return modelBuilder;
     }
+}
+
+/// <summary>
+/// The model contributor <c>AddMachineClients</c> registers (ADR-148): the <c>MachineClients</c> table
+/// belongs in a model only while <c>MachineClients:Enabled</c> is true AND the context targets the
+/// source <c>MachineClients:DataSourceName</c> names, so a host that registers the feature without
+/// enabling it, or a database other than the owning one, sees no migration.
+/// <para>
+/// Before the entity passes: a client is an auditable entity, so the soft-delete filter and the
+/// concurrency token must see it.
+/// </para>
+/// </summary>
+/// <param name="settings">The bound <c>MachineClients</c> settings.</param>
+internal sealed class MachineClientModelContributor(IOptions<MachineClientSettings> settings) : IModelContributor
+{
+    /// <inheritdoc />
+    public ModelContributorPhase Phase => ModelContributorPhase.BeforeEntityPasses;
+
+    /// <inheritdoc />
+    public bool AppliesTo(PhysicalDataSource source) =>
+        settings.Value.Enabled
+        && string.Equals(source.Key.Name, settings.Value.DataSourceName, StringComparison.Ordinal);
+
+    /// <inheritdoc />
+    public void Configure(ModelBuilder modelBuilder, DataSource engine) =>
+        modelBuilder.ApplyMachineClientConfiguration();
 }

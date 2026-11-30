@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
@@ -48,19 +49,45 @@ internal sealed class TenancySettingsValidator(IDataSourceResolver? resolver = n
     }
 
     /// <summary>
-    /// Rejects a resolution order naming a strategy the framework does not implement. The enum
-    /// member exists so the configuration contract is stable, but selecting it must not read as
-    /// "resolve nothing".
+    /// Whether the raw <c>Tenancy:ResolutionOrder</c> configuration names a value that is not a
+    /// defined <see cref="TenantResolutionStrategy"/>. Checked on the raw values because the
+    /// configuration binder drops a list element it cannot convert instead of failing.
+    /// </summary>
+    /// <param name="tenancySection">The bound <c>Tenancy</c> section.</param>
+    /// <returns><see langword="true"/> when at least one configured value is unknown.</returns>
+    internal static bool HasUnknownConfiguredStrategy(IConfiguration tenancySection) =>
+        tenancySection.GetSection(nameof(TenancySettings.ResolutionOrder)).GetChildren()
+            .Select(child => child.Value)
+            .Any(value => value is not null
+                && !(Enum.TryParse<TenantResolutionStrategy>(value, ignoreCase: true, out var strategy)
+                    && Enum.IsDefined(strategy)));
+
+    /// <summary>
+    /// Rejects a resolution order naming a strategy the framework does not define (a numeric
+    /// configuration value binds to any integer, so it is checked here, where a name the binder
+    /// cannot convert already fails at bind time), and the header strategy without the trust opt-in.
+    /// Either would otherwise read as "resolve nothing" or "trust any caller".
     /// </summary>
     private static void ValidateResolutionOrder(TenancySettings options, List<string> failures)
     {
         foreach (var strategy in options.EffectiveResolutionOrder)
         {
-            if (strategy == TenantResolutionStrategy.Host)
+            if (strategy == TenantResolutionStrategy.Header && !options.TrustTenantHeader)
             {
                 failures.Add(
-                    "Tenancy:ResolutionOrder includes \"Host\", which is defined but not implemented. "
-                    + "Use \"Claim\" and/or \"Header\".");
+                    "Tenancy:ResolutionOrder includes \"Header\", but Tenancy:TrustTenantHeader is not true. "
+                    + "A request header is caller-supplied, so honouring it lets any caller name any tenant. "
+                    + "Set Tenancy:TrustTenantHeader to true only when every request reaches this host "
+                    + "through a gateway or server-side client that sets the header itself; otherwise "
+                    + "remove \"Header\" and resolve the tenant from a signed claim.");
+            }
+
+            if (!Enum.IsDefined(strategy))
+            {
+                failures.Add(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Tenancy:ResolutionOrder includes \"{0}\", an unknown resolution strategy. Use \"Claim\" and/or \"Header\".",
+                    strategy));
             }
         }
     }

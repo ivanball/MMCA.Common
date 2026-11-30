@@ -33,7 +33,9 @@ public sealed class InternalCommandsSettings
     /// <summary>
     /// Gets the number of attempts a command gets before it is dead-lettered. A handler returning
     /// <c>Result.Failure</c> counts as an attempt exactly like a thrown exception: both mean the work
-    /// did not happen.
+    /// did not happen. The setting decides only WHEN a failing row is abandoned: the abandonment is
+    /// recorded on the row (<c>DeadLetteredOn</c>), so lowering this value never strands a row that
+    /// is still pending, it only makes that row's next failure its last.
     /// </summary>
     [Range(1, 20)]
     public int MaxAttempts { get; init; } = 5;

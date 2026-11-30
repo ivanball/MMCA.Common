@@ -178,6 +178,21 @@ public sealed class DbContextFactoryTenantTests : IDisposable
     }
 
     [Fact]
+    public void CreatedContext_ReadsTheAllTenantsFlagLive()
+    {
+        var tenantContext = new MutableTenantContext(null);
+        var sut = CreateSut(PhysicalFactory(), tenantContext, tenancy: null);
+
+        var context = sut.GetDbContext(SqliteKey);
+        context.IsAllTenantsScope.Should().BeFalse("an unresolved scope is not an all-tenants scope");
+
+        tenantContext.SetAllTenants();
+
+        context.IsAllTenantsScope.Should().BeTrue(
+            "the flag is read through the live tenant context, exactly like the tenant id");
+    }
+
+    [Fact]
     public void ResolvesFromAContainerThatNeverConfiguresTenancy()
     {
         var services = new ServiceCollection();
@@ -267,7 +282,11 @@ public sealed class DbContextFactoryTenantTests : IDisposable
 
         public bool IsResolved => TenantId is not null;
 
+        public bool IsAllTenants { get; private set; }
+
         public void SetTenant(string tenantId) => TenantId = tenantId;
+
+        public void SetAllTenants() => IsAllTenants = true;
 
         public void Force(string? value) => TenantId = value;
     }

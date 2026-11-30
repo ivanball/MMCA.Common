@@ -19,7 +19,7 @@ namespace MMCA.Common.Application.UseCases.Crud;
 /// <see cref="ICommandHandler{TCommand, TResult}"/></b>, exactly like the shipped
 /// <c>ForgotPasswordHandlerBase</c>: the concrete app subclass stays the registered handler, so
 /// <c>ScanModuleApplicationServices</c> keeps discovering it and the decorator pipeline keeps
-/// wrapping it. Scrutor never registers the abstract base itself.
+/// wrapping it. The module scan never registers the abstract base itself.
 /// </para>
 /// <para>
 /// The repository is obtained from <see cref="IUnitOfWork"/> inside the workflow rather than

@@ -345,6 +345,22 @@ public interface IReadRepository<TEntity, TIdentifierType>
 
     /// <summary>No-tracking queryable configured for split query execution (avoids cartesian explosion).</summary>
     IQueryable<TEntity> TableNoTrackingSplitQuery { get; }
+
+    /// <summary>
+    /// Returns the base queryable a specification scopes, for a caller that composes its own ordering
+    /// and paging on top (the list read in <c>EntityQueryService.GetAllAsync</c>).
+    /// </summary>
+    /// <remarks>
+    /// Applies everything a specification says about WHICH rows and HOW they load: the criteria, the
+    /// soft-delete scope (<c>WithSoftDeleted</c> drops the named soft-delete filter only, so the
+    /// tenant filter stays in force), the includes, and tracking. It deliberately does NOT apply the
+    /// specification's ordering or its Skip/Take: the caller owns those, and paging inside the
+    /// returned query would make any count or page composed on top of it describe the wrong set.
+    /// <c>ListAsync(specification)</c> remains the call that applies the whole shape.
+    /// </remarks>
+    /// <param name="specification">The specification to apply.</param>
+    /// <returns>The scoped, unordered, unpaged queryable.</returns>
+    IQueryable<TEntity> QueryFor(ISpecification<TEntity, TIdentifierType> specification);
 }
 
 /// <summary>

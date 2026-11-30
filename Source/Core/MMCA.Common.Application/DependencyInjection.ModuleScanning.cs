@@ -7,6 +7,7 @@ using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.UseCases.Crud;
 using MMCA.Common.Application.Validation;
+using MMCA.Common.DependencyInjection;
 
 namespace MMCA.Common.Application;
 
@@ -49,70 +50,34 @@ public static partial class DependencyInjection
             ThrowIfPipelineSealed(services, nameof(ScanModuleApplicationServices));
 
             // Domain event handlers are singletons — they create their own DI scopes internally
-            services.Scan(scan => scan
-                .FromAssemblies(moduleAssembly)
-                .AddClasses(classes => classes.AssignableTo(typeof(IDomainEventHandler<>)))
-                .AsImplementedInterfaces()
-                .WithSingletonLifetime());
+            services.AddAssignableTypes(moduleAssembly, typeof(IDomainEventHandler<>), ScanRegistration.ImplementedInterfaces, ServiceLifetime.Singleton);
 
             // Integration event handlers (cross-module) follow the same lifetime strategy
-            services.Scan(scan => scan
-                .FromAssemblies(moduleAssembly)
-                .AddClasses(classes => classes.AssignableTo(typeof(IIntegrationEventHandler<>)))
-                .AsImplementedInterfaces()
-                .WithSingletonLifetime());
+            services.AddAssignableTypes(moduleAssembly, typeof(IIntegrationEventHandler<>), ScanRegistration.ImplementedInterfaces, ServiceLifetime.Singleton);
 
-            services.Scan(scan => scan
-                .FromAssemblies(moduleAssembly)
-                .AddClasses(classes => classes.AssignableTo(typeof(IEntityDTOMapper<,,>)))
-                .AsSelfWithInterfaces()
-                .WithScopedLifetime());
+            services.AddAssignableTypes(moduleAssembly, typeof(IEntityDTOMapper<,,>), ScanRegistration.SelfWithInterfaces, ServiceLifetime.Scoped);
 
             // DTO projectors are optional and opt-in: an entity that has one gets server-side
             // projection on its list reads, an entity that has none keeps materialize-then-map. They
             // are scanned beside the mappers so a module only has to write the projector class.
-            services.Scan(scan => scan
-                .FromAssemblies(moduleAssembly)
-                .AddClasses(classes => classes.AssignableTo(typeof(IEntityDTOProjector<,,>)))
-                .AsSelfWithInterfaces()
-                .WithScopedLifetime());
+            services.AddAssignableTypes(moduleAssembly, typeof(IEntityDTOProjector<,,>), ScanRegistration.SelfWithInterfaces, ServiceLifetime.Scoped);
 
-            services.Scan(scan => scan
-                .FromAssemblies(moduleAssembly)
-                .AddClasses(classes => classes.AssignableTo(typeof(IEntityRequestMapper<,,>)))
-                .AsSelfWithInterfaces()
-                .WithScopedLifetime());
+            services.AddAssignableTypes(moduleAssembly, typeof(IEntityRequestMapper<,,>), ScanRegistration.SelfWithInterfaces, ServiceLifetime.Scoped);
 
             // Update appliers are the write-side twin of the request mappers: one per aggregate,
             // wrapping that aggregate's guarded mutation methods so the generic UpdateEntityHandler
             // never has to know a field name. Scanned beside the mappers, so a module only writes
             // the applier class.
-            services.Scan(scan => scan
-                .FromAssemblies(moduleAssembly)
-                .AddClasses(classes => classes.AssignableTo(typeof(IEntityUpdateApplier<,,>)))
-                .AsSelfWithInterfaces()
-                .WithScopedLifetime());
+            services.AddAssignableTypes(moduleAssembly, typeof(IEntityUpdateApplier<,,>), ScanRegistration.SelfWithInterfaces, ServiceLifetime.Scoped);
 
             // Command-aware appliers are the same contract widened to the whole command, for an
             // update that also depends on state the request body does not carry. Scanned the same
             // way, so a module only writes the applier class.
-            services.Scan(scan => scan
-                .FromAssemblies(moduleAssembly)
-                .AddClasses(classes => classes.AssignableTo(typeof(IEntityUpdateCommandApplier<,,,>)))
-                .AsSelfWithInterfaces()
-                .WithScopedLifetime());
+            services.AddAssignableTypes(moduleAssembly, typeof(IEntityUpdateCommandApplier<,,,>), ScanRegistration.SelfWithInterfaces, ServiceLifetime.Scoped);
 
-            services.Scan(scan => scan
-                .FromAssemblies(moduleAssembly)
-                .AddClasses(classes => classes.AssignableTo(typeof(ICommandHandler<,>)))
-                .AsImplementedInterfaces()
-                .WithScopedLifetime());
+            services.AddAssignableTypes(moduleAssembly, typeof(ICommandHandler<,>), ScanRegistration.ImplementedInterfaces, ServiceLifetime.Scoped);
 
-            services.Scan(scan => scan
-                .FromAssemblies(moduleAssembly)
-                .AddClasses(classes => classes.AssignableTo(typeof(IQueryHandler<,>)))
-                .AsImplementedInterfaces()
-                .WithScopedLifetime());
+            services.AddAssignableTypes(moduleAssembly, typeof(IQueryHandler<,>), ScanRegistration.ImplementedInterfaces, ServiceLifetime.Scoped);
 
             services.AddValidatorsFromAssembly(moduleAssembly);
 

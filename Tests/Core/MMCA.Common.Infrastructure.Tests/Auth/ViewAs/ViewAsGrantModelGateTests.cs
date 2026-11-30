@@ -111,6 +111,7 @@ public sealed class ViewAsGrantModelGateTests
             NullLogger<DomainEventSaveChangesInterceptor>.Instance);
         services.AddSingleton<DomainEventSaveChangesInterceptor>();
         services.AddSingleton(Mock.Of<IEntityDataSourceRegistry>());
+        services.AddSingleton<IModelContributor, ViewAsGrantModelContributor>();
         services.AddSingleton<IOptions<ViewAsSettings>>(Options.Create(settings));
 
         var assemblyProvider = new Mock<IEntityConfigurationAssemblyProvider>();

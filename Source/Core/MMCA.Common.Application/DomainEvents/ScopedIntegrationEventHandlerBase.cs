@@ -29,8 +29,26 @@ namespace MMCA.Common.Application.DomainEvents;
 /// a log line to show for it. Letting the exception through hands the decision to the delivery
 /// mechanism, which is built for exactly this: on the outbox path the message keeps its retry
 /// count, backs off, and dead-letters after <c>Outbox:MaxRetries</c> attempts; on the broker path
-/// the inbox row stays unprocessed and the broker receive pipeline retries, redelivers and then moves the message to the
+/// this handler's inbox row is never recorded and the broker receive pipeline retries, redelivers and then moves the message to the
 /// dead-letter queue. Delivery is therefore at-least-once and subclasses must be idempotent.
+/// </para>
+/// <para>
+/// On the broker path the base also stages this handler's inbox row (ADR-021) in the scope it opens,
+/// through <see cref="IInboxRecorder"/>, BEFORE the subclass runs. A subclass that saves on that
+/// scope commits the row in the same transaction as its own writes, so a rollback discards both
+/// and a crash cannot separate them; the redelivery then skips this handler and runs only the
+/// handlers that have not succeeded yet. A subclass that never saves leaves the row unsaved and the
+/// broker consumer records it after this handler returns. With the inbox disabled, or outside a
+/// broker consume, nothing is staged.
+/// </para>
+/// <para>
+/// The row rides the scope's FIRST successful save, so a subclass that saves and THEN fails has
+/// committed it already. The base therefore revokes it whenever the subclass throws
+/// (<see cref="IInboxRecorder.RevokeAsync"/>, a set-based delete from a fresh scope), so the
+/// redelivery runs this handler again: a failed handler always runs again, and whatever its earlier
+/// save wrote is its own idempotency concern, exactly as it was before the inbox was per handler.
+/// A cancellation revokes too, because a shutdown can land after a save just as an exception can.
+/// A revoke that itself fails is logged at Error and the handler's ORIGINAL exception propagates.
 /// </para>
 /// </summary>
 /// <typeparam name="TIntegrationEvent">The integration event type this handler processes.</typeparam>
@@ -41,23 +59,46 @@ public abstract class ScopedIntegrationEventHandlerBase<TIntegrationEvent>(
     ILogger logger) : IIntegrationEventHandler<TIntegrationEvent>
     where TIntegrationEvent : IIntegrationEvent
 {
+    /// <summary>The longest a post-failure inbox revoke may take (see <see cref="RevokeInboxRowAsync"/>).</summary>
+    private const int RevokeBudgetSeconds = 5;
+
     /// <inheritdoc />
     public async Task HandleAsync(TIntegrationEvent integrationEvent, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(integrationEvent);
 
+        var consumer = InboxConsumer.NameOf(GetType());
+
         try
         {
-            AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
-            await using (scope.ConfigureAwait(false))
+            try
             {
-                await HandleScopedAsync(integrationEvent, scope.ServiceProvider, cancellationToken).ConfigureAwait(false);
+                AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
+                await using (scope.ConfigureAwait(false))
+                {
+                    // Optional: registered only when the inbox is enabled. Staged before the subclass
+                    // touches the scope, so the first save the subclass makes carries the row with it.
+                    scope.ServiceProvider.GetService<IInboxRecorder>()?.Stage(
+                        integrationEvent.MessageId,
+                        InboxConsumer.EventNameOf(typeof(TIntegrationEvent)),
+                        consumer);
+
+                    await HandleScopedAsync(integrationEvent, scope.ServiceProvider, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException && LogAndRethrow(ex, integrationEvent))
+            {
+                // Unreachable: the filter always returns false so the exception keeps propagating.
+                // Cancellation short-circuits the filter and propagates without an error log.
+                throw;
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException && LogAndRethrow(ex, integrationEvent))
+        catch (Exception)
         {
-            // Unreachable: the filter always returns false so the exception keeps propagating.
-            // Cancellation short-circuits the filter and propagates without an error log.
+            // Any failure, cancellation included: an earlier save may have committed this handler's
+            // inbox row, and a committed row would make the redelivery skip a handler that did not
+            // finish. The original exception is rethrown unchanged once the revoke has run.
+            await RevokeInboxRowAsync(integrationEvent.MessageId, consumer).ConfigureAwait(false);
             throw;
         }
     }
@@ -90,6 +131,51 @@ public abstract class ScopedIntegrationEventHandlerBase<TIntegrationEvent>(
             "Integration event handler {HandlerType} failed for event {EventType}. The delivery mechanism will redeliver the event.",
             GetType().Name,
             typeof(TIntegrationEvent).Name);
+
+    /// <summary>
+    /// Deletes this handler's inbox row for <paramref name="messageId"/> after a failed delivery.
+    /// <para>
+    /// The recorder is resolved from a FRESH scope, not the one the handler used: that scope is
+    /// already disposed by the time the failure arrives here, and its context is exactly the one a
+    /// failure can leave unusable (a rejected insert still tracked, an aborted transaction, a tracker
+    /// an execution-strategy retry cleared). A new scope resolves the inbox data source through the
+    /// same path staging did, under the same restored origin, so it targets the same database.
+    /// </para>
+    /// <para>
+    /// The delete runs under its own short budget rather than the delivery's token: on a shutdown
+    /// that token is already cancelled, and the row still has to go, but a dead connection must not
+    /// hold the shutdown open. A failing revoke is logged at Error, naming the message and the
+    /// consumer, and swallowed here so the caller rethrows the handler's ORIGINAL exception: the
+    /// redelivery then skips this handler, which the Error line is there to surface.
+    /// </para>
+    /// </summary>
+    private async Task RevokeInboxRowAsync(Guid messageId, string consumer)
+    {
+        try
+        {
+            AsyncServiceScope revokeScope = scopeFactory.CreateAsyncScope();
+            await using (revokeScope.ConfigureAwait(false))
+            {
+                if (revokeScope.ServiceProvider.GetService<IInboxRecorder>() is not { } recorder)
+                {
+                    return;
+                }
+
+                using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(RevokeBudgetSeconds));
+                await recorder.RevokeAsync(messageId, consumer, budget.Token).ConfigureAwait(false);
+            }
+        }
+#pragma warning disable CA1031 // A failed revoke must not replace the handler's original exception, which the caller rethrows
+        catch (Exception revokeFailure)
+#pragma warning restore CA1031
+        {
+            logger.LogError(
+                revokeFailure,
+                "Could not revoke the inbox row of consumer {Consumer} for message {MessageId} after the handler failed; the redelivery will skip this handler for this message",
+                consumer,
+                messageId);
+        }
+    }
 
     /// <summary>
     /// Logs the failure and always returns <see langword="false"/> so the exception propagates.

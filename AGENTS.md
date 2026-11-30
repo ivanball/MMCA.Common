@@ -91,11 +91,11 @@ A third, consumer-facing compile-time gate is `Source/Build/MMCA.Common.Shared.t
 
 ### DI Registration Sequence
 
-`AddApplicationDecorators()` runs **last**: Scrutor `TryDecorate` only wraps handlers already registered. That ordering is the only load-bearing part. Prefer `AddMmcaApplicationPipeline(pipeline => ...)`: it runs `AddApplication() -> the configure callback (module scans, `ModuleLoader.DiscoverAndRegister`, broker registration) -> AddApplicationDecorators()` in order and **seals** the pipeline (`AddInfrastructure`, `AddAPI` and other non-handler registrations stay outside the call, since their order relative to the decorators does not matter), so a later handler registration throws instead of silently going unwrapped. `VerifyDecoratorPipeline(IServiceCollection)` exposes the same check to fitness tests.
+`AddApplicationDecorators()` runs **last**: decoration only wraps handlers already registered. That ordering is the only load-bearing part. Prefer `AddMmcaApplicationPipeline(pipeline => ...)`: it runs `AddApplication() -> the configure callback (module scans, `ModuleLoader.DiscoverAndRegister`, broker registration) -> AddApplicationDecorators()` in order and **seals** the pipeline (`AddInfrastructure`, `AddAPI` and other non-handler registrations stay outside the call, since their order relative to the decorators does not matter), so a later handler registration throws instead of silently going unwrapped. `VerifyDecoratorPipeline(IServiceCollection)` exposes the same check to fitness tests. **`AddQueryCaching()` is a flag that `AddApplicationDecorators()` reads**, so it runs before `AddMmcaApplicationPipeline(...)` or inside its callback (`pipeline.Register(s => s.AddQueryCaching())`); after the seal it throws.
 
 ### CQRS Decorator Pipeline
 
-Decorators are applied by Scrutor in reverse registration order (last registered = outermost). Execution order (ADR-014):
+Decoration uses the framework's own helpers (`Source/Build/DependencyInjection/ServiceCollectionDecoration.cs`, a linked internal source; no third-party container extension). `AddApplicationDecorators()` lists each pipeline outermost first and applies it innermost first. Execution order (ADR-014):
 
 ```
 Commands: ViewAs -> FeatureGate -> Authorization -> Logging -> Caching -> Validating -> Timeout -> Transactional -> Handler
@@ -108,7 +108,7 @@ The positions are deliberate; keep them when adding or moving a decorator:
 - **FeatureGate**: every flag constant declares `[FeatureFlag(Permanent|Temporary, RemoveBy, Owner)]` on a static `*Features` class; `FeatureFlagLifecycleTestsBase` fails the build on an undeclared flag or a temporary one past `RemoveBy` (ADR-031).
 - **Authorization** sits outside Caching so a denied query never reads or populates the cache. Command and query checks share `AuthorizationGate` so they cannot drift (ADR-020).
 - **Logging** logs an exception as a Warning outcome line WITHOUT the exception object and rethrows; the handling boundary owns the single Error row with the stack.
-- **Caching** invalidates `ICacheInvalidating` commands on success, outside the transaction.
+- **Caching** is a host opt-in (`AddQueryCaching()`, ADR-026): without it the pair is not registered, every other position is unchanged, and `IQueryCacheable` / `ICacheInvalidating` are inert (no `ICacheService` call). Opted in, it invalidates `ICacheInvalidating` commands on success, outside the transaction. `DecoratorPipelineOrderTestsBase.UsesQueryCaching` (default false) must match the host.
 - **Validating** runs before the transaction opens; the query decorator sits inside Caching (a cached entry was validated when produced).
 - **Transactional** rolls back on an exception AND on `Result.Failure`, and defers in-process domain event dispatch until after commit. Queries have no Transactional decorator.
 

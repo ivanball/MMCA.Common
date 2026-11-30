@@ -20,6 +20,7 @@ using MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 using MMCA.Common.Infrastructure.Persistence.Interceptors;
 using MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
 using MMCA.Common.Infrastructure.Persistence.Tenancy;
+using MMCA.Common.Infrastructure.Persistence.Webhooks;
 using MMCA.Common.Infrastructure.Tests.TestDoubles;
 using MMCA.Common.Infrastructure.Webhooks;
 using Moq;
@@ -210,6 +211,7 @@ public sealed class EFWebhookSubscriptionStoreTests : IDisposable
         services.AddSingleton<IEntityDataSourceRegistry>(new EmptyEntityDataSourceRegistry());
 
         // The gate reads this: Enabled, and the context's source name (Default) is the configured one.
+        services.AddSingleton<IModelContributor, WebhookSubscriptionModelContributor>();
         services.AddSingleton<IOptions<WebhookSettings>>(Options.Create(new WebhookSettings { Enabled = true }));
         return services.BuildServiceProvider();
     }

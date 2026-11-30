@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Webhooks;
 using MMCA.Common.Application.Webhooks.Delivery;
 using MMCA.Common.Application.Webhooks.Subscriptions;
+using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.Webhooks;
 
 namespace MMCA.Common.Infrastructure.Webhooks;
@@ -72,6 +73,10 @@ public static class WebhookServiceCollectionExtensions
                 .Bind(configuration.GetSection(WebhookSettings.SectionName))
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
+
+            // The table's model contributor (ADR-148): inert until Webhooks:Enabled, and then only on the
+            // source Webhooks:DataSourceName names.
+            services.TryAddEnumerable(ServiceDescriptor.Singleton<IModelContributor, WebhookSubscriptionModelContributor>());
 
             services.TryAddScoped<IWebhookSubscriptionStore, EFWebhookSubscriptionStore>();
             services.TryAddScoped<IWebhookSubscriptionService, WebhookSubscriptionService>();

@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Linq.Expressions;
 using BenchmarkDotNet.Attributes;
-using MMCA.Common.Application.Services;
 using MMCA.Common.Application.Services.Filtering;
+using MMCA.Common.Application.Services.Query;
 
 namespace MMCA.Common.Benchmarks;
 

@@ -251,7 +251,6 @@ public sealed partial class InternalCommandProcessor(
         var pending = context.Set<InternalCommandMessage>().AsNoTracking()
             .Where(c => c.ProcessedOn == null
                 && c.DeadLetteredOn == null
-                && c.Attempts < Settings.MaxAttempts
                 && (c.ClaimedUntil == null || c.ClaimedUntil < now));
 
         if (excluded is not null)
@@ -293,7 +292,6 @@ public sealed partial class InternalCommandProcessor(
         var pending = context.Set<InternalCommandMessage>()
             .Where(c => c.ProcessedOn == null
                 && c.DeadLetteredOn == null
-                && c.Attempts < Settings.MaxAttempts
                 && (c.ClaimedUntil == null || c.ClaimedUntil < now));
 
         if (excluded is not null)

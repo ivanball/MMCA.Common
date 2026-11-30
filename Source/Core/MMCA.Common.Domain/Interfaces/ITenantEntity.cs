@@ -9,8 +9,9 @@ namespace MMCA.Common.Domain.Interfaces;
 /// <b>Reads.</b> A named <c>Tenant</c> global query filter is applied to every non-owned entity
 /// carrying this interface, alongside the existing <c>SoftDelete</c> filter; named filters compose
 /// with AND, so a tenant never sees another tenant's rows and never sees soft-deleted ones. When no
-/// tenant is resolved (a background service, a seeder, an admin flow) the filter is inert and the
-/// query sees every tenant's rows: the system context is deliberately unrestricted.
+/// tenant is resolved the filter fails closed and the query sees no tenant-owned rows; a system
+/// operation (a processor, a seeder, a retention sweep) that must see every tenant declares an
+/// all-tenants scope with <c>ITenantContext.SetAllTenants()</c>.
 /// </para>
 /// <para>
 /// <b>Writes.</b> <c>TenantSaveChangesInterceptor</c> stamps <see cref="TenantId"/> on insert and

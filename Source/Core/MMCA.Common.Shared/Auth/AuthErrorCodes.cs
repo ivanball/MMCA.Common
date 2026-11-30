@@ -27,8 +27,7 @@ public static class AuthErrorCodes
     /// <summary>
     /// The request was refused because the operation needs a session that signed in with a second
     /// factor and the caller's token carries none (no <see cref="AuthClaimTypes.MultiFactor"/> claim).
-    /// Returned by the CQRS gate for a use case that demands a step-up and by the HTTP permission
-    /// check for a role the host lists under <c>Authorization:MultiFactor:RequiredForRoles</c>. A
+    /// Returned by the HTTP permission check for a role the host lists under <c>Authorization:MultiFactor:RequiredForRoles</c>. A
     /// client reacts by sending the user to set up two-factor authentication or to sign in again with
     /// a code.
     /// </summary>

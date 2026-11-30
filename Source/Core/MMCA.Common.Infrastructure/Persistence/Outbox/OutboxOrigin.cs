@@ -25,18 +25,12 @@ namespace MMCA.Common.Infrastructure.Persistence.Outbox;
 /// </remarks>
 /// <param name="UserId">The raising user's id, or null for system-raised events.</param>
 /// <param name="UserRoles">The raising user's roles as a comma-separated list, or null.</param>
+/// <param name="UserPermissions">The raising user's permission claims as a JSON array of strings, or null when they hold none.</param>
 /// <param name="TenantId">The tenant the raising scope was resolved to, or null.</param>
 /// <param name="CorrelationId">The raising request's correlation id, or null.</param>
 public readonly record struct OutboxOrigin(
     UserIdentifierType? UserId,
     string? UserRoles,
+    string? UserPermissions,
     string? TenantId,
-    string? CorrelationId)
-{
-    /// <summary>
-    /// Gets the raising user's permission claims as a JSON array of strings, or null when they hold
-    /// none. An init property rather than a positional parameter so the shipped constructor is
-    /// unchanged.
-    /// </summary>
-    public string? UserPermissions { get; init; }
-}
+    string? CorrelationId);

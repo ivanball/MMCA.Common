@@ -271,6 +271,22 @@ public sealed class InternalCommandProcessorTests : IDisposable
         _log.Executions.Should().BeEmpty();
     }
 
+    // G4-3: the dead letter is the explicit DeadLetteredOn stamp, never a reading of Attempts
+    // against a setting, so lowering MaxAttempts does not strand a row that is still pending.
+    [Fact]
+    public async Task Cycle_LoweringMaxAttemptsBelowAPendingRowsAttempts_StillRunsTheRow()
+    {
+        // Two attempts spent under an old budget of five; the host now allows only one.
+        var row = Seed(new RecordingCommand("pending"), InternalCommandTestHarness.EpochUtc, attempts: 2);
+        var processor = CreateProcessor(maxAttempts: 1);
+
+        await processor.ProcessDueCommandsAsync(TestContext.Current.CancellationToken);
+
+        _log.Executions.Should().ContainSingle(
+            "a row nobody dead-lettered is pending, and a pending row is run whatever MaxAttempts says now");
+        (await ReloadAsync(row.Id)).ProcessedOn.Should().NotBeNull();
+    }
+
     // M114: a payload that no longer deserializes dead-letters its row and the rest of the batch runs.
     [Fact]
     public async Task Cycle_ARowWhosePayloadCannotBeDeserialized_IsDeadLetteredAndTheBatchContinues()

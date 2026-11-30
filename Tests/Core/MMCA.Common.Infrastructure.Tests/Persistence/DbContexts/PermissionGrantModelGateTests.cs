@@ -20,13 +20,13 @@ using Moq;
 namespace MMCA.Common.Infrastructure.Tests.Persistence.DbContexts;
 
 /// <summary>
-/// The <c>PermissionGrants</c> table is mapped by <see cref="ApplicationDbContext"/> itself, for the
-/// reason the refresh sessions are: a consumer running on the sealed engine contexts (ADR-006) has
-/// no context class to override, and the grant entity is not an <c>AuditableBaseEntity</c>, so the
-/// module entity-configuration mechanism never sees it. That makes the gate the whole contract, and
-/// it is asserted against a real built model. Unlike the sessions, the opt-in is the
-/// <c>AddStoredPermissionGrants</c> registration rather than a configuration flag, so the gate reads
-/// a marker: <see cref="PermissionGrantModelGate"/>.
+/// The <c>PermissionGrants</c> table is mapped through a model contributor (ADR-148), for the reason
+/// the refresh sessions are: a consumer running on the sealed engine contexts (ADR-006) has no context
+/// class to override, and the grant entity is not an <c>AuditableBaseEntity</c>, so the module
+/// entity-configuration mechanism never sees it. That makes the gate the whole contract, and it is
+/// asserted against a real built model. Unlike the sessions, the opt-in is the
+/// <c>AddStoredPermissionGrants</c> registration rather than a configuration flag, so the gate is the
+/// presence of <see cref="PermissionGrantModelContributor"/>.
 /// </summary>
 /// <remarks>
 /// Every case gets its OWN context type (the <c>Case*</c> markers). EF caches a built model per
@@ -109,7 +109,7 @@ public sealed class PermissionGrantModelGateTests : ModelGateTestsBase
 
         if (optedIn)
         {
-            services.AddSingleton<PermissionGrantModelGate>();
+            services.AddSingleton<IModelContributor, PermissionGrantModelContributor>();
         }
 
         if (settings is not null)

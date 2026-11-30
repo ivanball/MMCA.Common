@@ -2,8 +2,10 @@ namespace MMCA.Common.Application.Services.Filtering;
 
 /// <summary>
 /// Parses the comma-separated value list carried by the <c>IN</c> filter operator into a typed
-/// list. Values that fail to parse are skipped (consistent with the single-value strategies, which
-/// silently ignore an unparseable value), so a malformed entry never fails the whole request.
+/// list. Validation (<see cref="CanParse{T}(string, string, Func{string, T?})"/>) refuses a list
+/// with ANY unparseable item, exactly as it refuses a malformed <c>BETWEEN</c> range, so a validated
+/// list always parses whole. <see cref="ParseList{T}(string, Func{string, T?})"/> still skips an
+/// unparseable item for a caller that applies filters without validating them.
 /// </summary>
 internal static class FilterValueParser
 {
@@ -42,8 +44,8 @@ internal static class FilterValueParser
     /// <summary>
     /// Whether a value-type strategy can apply <paramref name="value"/> under <paramref name="op"/>,
     /// following the shape every built-in strategy shares: presence checks ignore the value, IN needs
-    /// at least one parseable item, BETWEEN needs exactly two segments that both parse, and every
-    /// other operator needs the single scalar to parse.
+    /// at least one item and every item to parse, BETWEEN needs exactly two segments that both parse,
+    /// and every other operator needs the single scalar to parse.
     /// </summary>
     /// <typeparam name="T">The value type each item parses to.</typeparam>
     /// <param name="op">The operator, already uppercased by the caller.</param>
@@ -58,10 +60,30 @@ internal static class FilterValueParser
         return op switch
         {
             "IS EMPTY" or "IS NOT EMPTY" => true,
-            "IN" => ParseList(value, parse).Count > 0,
+            "IN" => EveryItemParses(value, parse),
             "BETWEEN" => HasExactlyTwoBounds(value, parse),
             _ => parse(value) is not null,
         };
+    }
+
+    /// <summary>
+    /// Whether <paramref name="value"/> holds at least one item and every item parses.
+    /// </summary>
+    /// <remarks>
+    /// Does not go through <see cref="ParseList{T}(string, Func{string, T?})"/>: skipping the
+    /// unparseable items let <c>"1,abc"</c> validate, and the strategy then silently narrowed the
+    /// filter to the items that happened to parse, a set the caller never asked for. Empty entries
+    /// (<c>"1,,2"</c>) are separators, not items, and are ignored as before.
+    /// </remarks>
+    private static bool EveryItemParses<T>(string value, Func<string, T?> parse)
+        where T : struct
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+
+        var parts = value.Split(Separator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        return parts.Length > 0 && parts.All(part => parse(part) is not null);
     }
 
     /// <summary>

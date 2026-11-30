@@ -1,6 +1,5 @@
 using FluentValidation;
 using Microsoft.Extensions.Logging;
-using MMCA.Common.Application.Extensions;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Shared.Abstractions;
 
@@ -36,29 +35,6 @@ public sealed partial class ValidatingCommandDecorator<TCommand, TResult>(
 {
     private readonly IValidator<TCommand>[] _validators = [.. validators];
 
-    /// <summary>
-    /// Cached delegate that creates a <typeparamref name="TResult"/> failure from a collection of
-    /// <see cref="Error"/> instances. Built once per generic type instantiation via reflection
-    /// to avoid per-call reflection overhead.
-    /// </summary>
-    /// <remarks>
-    /// Built on the first short-circuit rather than in the static constructor:
-    /// <see cref="ResultFailureFactory"/> supports only <see cref="Result"/> and
-    /// <see cref="Result{T}"/>, and an eager static initializer would turn an unsupported
-    /// <typeparamref name="TResult"/> into a <see cref="TypeInitializationException"/> at RESOLVE
-    /// time (Scrutor's TryDecorate is unconditional) for a handler that never short-circuits. One
-    /// assignment per closed generic type; a benign duplicate build under a race produces an
-    /// equivalent delegate. The happy path never touches it.
-    /// </remarks>
-    private static Func<IEnumerable<Error>, TResult>? _createFailure;
-
-    /// <summary>
-    /// Returns the failure factory, building it on first use. Kept static so the lazy assignment is
-    /// never a write to a static field from an instance member.
-    /// </summary>
-    private static Func<IEnumerable<Error>, TResult> CreateFailure()
-        => _createFailure ??= ResultFailureFactory.Build<TResult>();
-
     /// <inheritdoc />
     public async Task<TResult> HandleAsync(TCommand command, CancellationToken cancellationToken = default)
     {
@@ -67,31 +43,14 @@ public sealed partial class ValidatingCommandDecorator<TCommand, TResult>(
             return await inner.HandleAsync(command, cancellationToken).ConfigureAwait(false);
         }
 
-        // Sequential on purpose: a validator is free to reach the database through a scoped
-        // repository, and a DbContext is not thread-safe, so running the set concurrently would
-        // trade a correctness guarantee for a saving measured in microseconds.
-        List<Error>? errors = null;
-        foreach (var validator in _validators)
-        {
-            var validationResult = await validator.ValidateAsync(command, cancellationToken).ConfigureAwait(false);
-            if (validationResult.IsValid)
-            {
-                continue;
-            }
-
-            errors ??= [];
-            errors.AddRange(validationResult.ToErrors(typeof(TCommand).Name));
-        }
-
+        var errors = await ValidationGate.ValidateAsync(command, _validators, cancellationToken).ConfigureAwait(false);
         if (errors is null)
         {
             return await inner.HandleAsync(command, cancellationToken).ConfigureAwait(false);
         }
 
         LogValidationFailure(errors);
-
-        var createFailure = CreateFailure();
-        return createFailure(errors);
+        return ResultFailure<TResult>.From(errors);
     }
 
     [LoggerMessage(

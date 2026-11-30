@@ -1,5 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using MMCA.Common.Application.Auth;
+using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Domain.Auth;
+using MMCA.Common.Infrastructure.Persistence.DataSources;
+using MMCA.Common.Infrastructure.Persistence.DbContexts;
 
 namespace MMCA.Common.Infrastructure.Persistence.Auth;
 
@@ -10,8 +15,8 @@ namespace MMCA.Common.Infrastructure.Persistence.Auth;
 /// <c>ApplicationDbContext</c> itself, so every relational source gets the table. Refresh sessions are
 /// Identity-module data: exactly one database owns them, and mapping them everywhere would put an
 /// empty <c>RefreshSessions</c> table in the migrations of every other module's database.
-/// <c>ApplicationDbContext</c> calls this only for the context whose source is named by
-/// <c>RefreshSessions:DataSourceName</c>, and only while <c>RefreshSessions:Enabled</c> is true; a
+/// <see cref="RefreshSessionModelContributor"/> calls this only for the context whose source is named
+/// by <c>RefreshSessions:DataSourceName</c>, and only while <c>RefreshSessions:Enabled</c> is true; a
 /// host with its own context class can call it from its own <c>OnModelCreating</c> instead.
 /// </para>
 /// </summary>
@@ -100,4 +105,30 @@ public static class RefreshSessionModelBuilderExtensions
 
         return modelBuilder;
     }
+}
+
+/// <summary>
+/// The model contributor <c>AddInfrastructure</c> registers beside the <c>RefreshSessions</c> settings
+/// and the session store (ADR-148). Two conditions: <c>RefreshSessions:Enabled</c> keeps the model of a
+/// host that never opted in byte-identical, so an existing consumer sees no migration until it asks for
+/// one, and the source condition keeps the table in exactly ONE database, the one
+/// <c>RefreshSessions:DataSourceName</c> names (default <c>Default</c>): sessions are Identity-module
+/// data, not per-source infrastructure like the outbox. The contributor is the consumer path because
+/// ADR-006 leaves consumers no context class to override, and the session entity is not an
+/// <c>AuditableBaseEntity</c>, so the module entity-configuration mechanism never reaches it.
+/// </summary>
+/// <param name="settings">The bound <c>RefreshSessions</c> settings.</param>
+internal sealed class RefreshSessionModelContributor(IOptions<RefreshSessionSettings> settings) : IModelContributor
+{
+    /// <inheritdoc />
+    public ModelContributorPhase Phase => ModelContributorPhase.AfterEntityPasses;
+
+    /// <inheritdoc />
+    public bool AppliesTo(PhysicalDataSource source) =>
+        settings.Value.Enabled
+        && string.Equals(source.Key.Name, settings.Value.DataSourceName, StringComparison.Ordinal);
+
+    /// <inheritdoc />
+    public void Configure(ModelBuilder modelBuilder, DataSource engine) =>
+        modelBuilder.ApplyRefreshSessionConfiguration();
 }

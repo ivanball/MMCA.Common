@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Domain.Auth;
@@ -7,6 +8,7 @@ using MMCA.Common.Domain.FeatureFlags;
 using MMCA.Common.Infrastructure.Persistence.Configuration.EntityTypeConfiguration;
 using MMCA.Common.Infrastructure.Persistence.Conversions;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
+using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.DbContexts.Design;
 using MMCA.Common.Shared.Identifiers;
 
@@ -363,6 +365,69 @@ public sealed class DesignTimeDbContextHelperTests
         using var context = DesignTimeDbContextHelper.CreatePostgreSQL([], ConfigurePostgreSQLOptions);
 
         context.DataSourceKey.Should().Be(DataSourceKey.Default(DataSource.PostgreSQL));
+    }
+
+    // == Host model contributors (ADR-148) ==
+    // A host that extends the model through its own contributor must be able to scaffold the same model
+    // with `dotnet ef`, or its migrations and its running model disagree.
+    [Fact]
+    public void AddModelContributor_TheContributorThatAppliesReachesTheModel()
+    {
+        using var context = DesignTimeDbContextHelper.CreateSqlServer(
+            ["--datasource", "DesignContributed"],
+            options =>
+            {
+                ConfigureContributedSource(options);
+                options.AddModelContributor(new ContributedRowContributor());
+            });
+
+        context.Model.FindEntityType(typeof(ContributedRow)).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void AddModelContributor_NotAdded_LeavesTheModelAsItWas()
+    {
+        using var context = DesignTimeDbContextHelper.CreateSqlServer(["--datasource", "DesignContributed"], ConfigureContributedSource);
+
+        context.Model.FindEntityType(typeof(ContributedRow)).Should().BeNull();
+    }
+
+    [Fact]
+    public void AddModelContributor_SameInstanceTwice_KeepsOneEntry()
+    {
+        var contributor = new ContributedRowContributor();
+        var options = new DesignTimeDbContextOptions();
+
+        options.AddModelContributor(contributor).AddModelContributor(contributor);
+
+        options.ModelContributors.Should().ContainSingle();
+    }
+
+    private static void ConfigureContributedSource(DesignTimeDbContextOptions options)
+    {
+        options.ConnectionStrings = new ConnectionStringSettings { SQLServerConnectionString = "Server=design;Database=Main;" };
+        options.DataSources["DesignContributed"] = new DataSourceEntrySettings
+        {
+            SQLServerConnectionString = "Server=design;Database=Contributed;",
+            SQLServerMigrationsAssembly = "Design.Contributed.Migrations",
+        };
+    }
+
+    /// <summary>A table only a host contributor maps.</summary>
+    public sealed class ContributedRow
+    {
+        public int Id { get; set; }
+    }
+
+    private sealed class ContributedRowContributor : IModelContributor
+    {
+        public ModelContributorPhase Phase => ModelContributorPhase.AfterEntityPasses;
+
+        public bool AppliesTo(PhysicalDataSource source) =>
+            string.Equals(source.Key.Name, "DesignContributed", StringComparison.Ordinal);
+
+        public void Configure(ModelBuilder modelBuilder, DataSource engine) =>
+            modelBuilder.Entity<ContributedRow>().ToTable("ContributedRows", "dbo");
     }
 
     private static void ConfigurePostgreSQLOptions(DesignTimeDbContextOptions options)

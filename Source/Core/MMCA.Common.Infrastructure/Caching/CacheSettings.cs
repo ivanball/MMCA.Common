@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using MMCA.Common.Application.Settings;
 
 namespace MMCA.Common.Infrastructure.Caching;
 
@@ -49,15 +50,16 @@ public sealed class CacheSettings
     /// <summary>
     /// Gets how long a request that missed the cache waits for the per-key populate lock before
     /// giving up and running the query uncached. Defaults to
-    /// <see cref="Timeout.InfiniteTimeSpan"/>: waiters block until the one request that took the
-    /// lock has populated the entry, which is the stampede protection this lock exists for.
+    /// <see cref="QueryCachePipelineSettings.DefaultPopulateLockTimeout"/> (five seconds): within it,
+    /// waiters block until the one request that took the lock has populated the entry, which is the
+    /// stampede protection this lock exists for.
     /// </summary>
     /// <remarks>
-    /// A finite value trades that protection for a latency bound: once it elapses, the waiter
-    /// proceeds UNCACHED and executes the inner handler itself, so a populate that is pathologically
-    /// slow (or a handler wedged under a shared stripe) cannot hold a queue of requests behind it.
-    /// The cost is that several requests can then run the same query at once. Zero or a negative
-    /// value means no bound, exactly like the default.
+    /// The bound trades that protection for latency: once it elapses, the waiter proceeds UNCACHED
+    /// and executes the inner handler itself, so a populate that is pathologically slow (or a
+    /// handler wedged under a shared stripe) cannot hold a queue of requests behind it. The cost is
+    /// that several requests can then run the same query at once. Zero or a negative value means no
+    /// bound: waiters block until the populate finishes.
     /// </remarks>
-    public TimeSpan PopulateLockTimeout { get; init; } = Timeout.InfiniteTimeSpan;
+    public TimeSpan PopulateLockTimeout { get; init; } = QueryCachePipelineSettings.DefaultPopulateLockTimeout;
 }

@@ -7,7 +7,7 @@ namespace MMCA.Common.Shared.ValueObjects.Contact;
 /// The United States postal regions by their USPS codes: the 50 states, the District of Columbia,
 /// the five inhabited territories (AS, GU, MP, PR, VI) and the three military (APO/FPO/DPO) regions
 /// (AA, AE, AP). Lives in Shared so a UI's state picker and the server's validation
-/// (<c>UsAddressValidator</c>) accept exactly the same codes.
+/// (<c>UsStateRules</c> and <c>UsZipCodeRules</c>) accept exactly the same codes.
 /// </summary>
 public static partial class UsPostalRegions
 {

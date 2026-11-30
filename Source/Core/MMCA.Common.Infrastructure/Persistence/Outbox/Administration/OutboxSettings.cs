@@ -16,7 +16,12 @@ public sealed class OutboxSettings
     [Range(1, 1000)]
     public int BatchSize { get; init; } = 50;
 
-    /// <summary>Gets the maximum number of retry attempts before a message is considered failed.</summary>
+    /// <summary>
+    /// Gets the maximum number of delivery attempts before a failing message is dead-lettered. The
+    /// setting decides only WHEN a failing row is abandoned: the abandonment itself is recorded on
+    /// the row (<c>OutboxMessage.DeadLetteredOn</c>), so changing this value neither replays existing
+    /// dead letters nor abandons rows that are still pending.
+    /// </summary>
     [Range(1, 20)]
     public int MaxRetries { get; init; } = 5;
 

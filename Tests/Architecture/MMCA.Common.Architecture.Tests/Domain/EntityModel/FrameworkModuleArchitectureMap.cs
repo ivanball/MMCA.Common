@@ -24,7 +24,7 @@ internal sealed class FrameworkModuleArchitectureMap : ArchitectureMapBase
     [
         Module(ModuleName, Layer.Shared, typeof(Common.Shared.Abstractions.Result).Assembly),
         Module(ModuleName, Layer.Domain, typeof(Common.Domain.Entities.BaseEntity<>).Assembly),
-        Module(ModuleName, Layer.Application, typeof(Common.Application.Services.DomainEventDispatcher).Assembly),
+        Module(ModuleName, Layer.Application, typeof(Common.Application.Services.Events.DomainEventDispatcher).Assembly),
         Framework(Layer.Infrastructure, typeof(Common.Infrastructure.Persistence.DbContexts.ApplicationDbContext).Assembly),
     ];
 }

@@ -72,6 +72,24 @@ public sealed class TenantResolutionMiddlewareTests
     }
 
     [Fact]
+    public async Task Header_IsIgnored_WhenListedButNotTrusted()
+    {
+        var settings = Enabled();
+        settings.ResolutionOrder.Add(TenantResolutionStrategy.Claim);
+        settings.ResolutionOrder.Add(TenantResolutionStrategy.Header);
+
+        var tenantContext = new Mock<ITenantContext>();
+        var context = HttpContextWith(header: Globex);
+
+        var nextCalled = await InvokeAsync(context, tenantContext, settings);
+
+        nextCalled.Should().BeFalse(
+            "a caller-supplied header names a tenant only when the host declared it trusted");
+        tenantContext.Verify(t => t.SetTenant(It.IsAny<string>()), Times.Never);
+        context.Response.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
+    }
+
+    [Fact]
     public async Task Claim_WinsOverHeader_WhenHeaderIsOptedIn()
     {
         var tenantContext = new Mock<ITenantContext>();
@@ -97,7 +115,7 @@ public sealed class TenantResolutionMiddlewareTests
     [Fact]
     public async Task ConfiguredOrder_IsHonored()
     {
-        var settings = Enabled();
+        var settings = new TenancySettings { Enabled = true, TrustTenantHeader = true };
         settings.ResolutionOrder.Add(TenantResolutionStrategy.Header);
         settings.ResolutionOrder.Add(TenantResolutionStrategy.Claim);
 
@@ -116,6 +134,7 @@ public sealed class TenantResolutionMiddlewareTests
         {
             Enabled = true,
             ClaimType = "org",
+            TrustTenantHeader = true,
             HeaderName = "X-Org",
             ResolutionOrder = { TenantResolutionStrategy.Claim, TenantResolutionStrategy.Header },
         };
@@ -234,10 +253,11 @@ public sealed class TenantResolutionMiddlewareTests
     // ── Scaffolding ──
     private static TenancySettings Enabled() => new() { Enabled = true };
 
-    // Header resolution is an explicit opt-in: the default order is claim only.
+    // Header resolution is an explicit opt-in: the default order is claim only, and the header is
+    // honoured only when the host also declares it trusted.
     private static TenancySettings ClaimThenHeader()
     {
-        var settings = Enabled();
+        var settings = new TenancySettings { Enabled = true, TrustTenantHeader = true };
         settings.ResolutionOrder.Add(TenantResolutionStrategy.Claim);
         settings.ResolutionOrder.Add(TenantResolutionStrategy.Header);
         return settings;

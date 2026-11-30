@@ -25,7 +25,7 @@ public enum DataSource
 /// <summary>
 /// Resolves which physical data source (<see cref="DataSourceKey"/>: engine + database) backs a
 /// given entity type and determines whether two entity types share a data source that supports
-/// EF Core <c>.Include()</c>. Used by <see cref="Services.Query.NavigationMetadataProvider"/> to
+/// EF Core <c>.Include()</c>. Used by <see cref="Services.Navigation.NavigationMetadataProvider"/> to
 /// classify navigation properties as supported or unsupported includes.
 /// </summary>
 public interface IDataSourceService

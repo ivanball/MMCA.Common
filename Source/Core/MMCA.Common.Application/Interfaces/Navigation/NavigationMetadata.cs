@@ -2,7 +2,7 @@ namespace MMCA.Common.Application.Interfaces.Navigation;
 
 /// <summary>
 /// Mutable builder for <see cref="INavigationMetadata"/>. Populated by
-/// <see cref="Services.Query.NavigationMetadataProvider"/> and consumed by
+/// <see cref="Services.Navigation.NavigationMetadataProvider"/> and consumed by
 /// <see cref="Services.Query.EntityQueryPipeline"/> to determine which navigations
 /// use EF Core includes vs manual batch loading.
 /// </summary>

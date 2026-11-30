@@ -79,7 +79,7 @@ public sealed class DesignTimeDbContextOptions
     /// <remarks>
     /// Set it in the migrations project of the database that <c>AddStoredPermissionGrants</c> targets
     /// (the Identity database, like <see cref="EnableRefreshSessions"/>). The helper registers the
-    /// framework's model gate and points <c>Authentication:PermissionGrants:DataSourceName</c> at the
+    /// framework's model contributor and points <c>Authentication:PermissionGrants:DataSourceName</c> at the
     /// source this context resolved to, so the flag opens the gate for exactly the context
     /// <c>--datasource</c> selected. The flag must match whether the host calls
     /// <c>AddStoredPermissionGrants</c>, or the scaffolded migrations and the running model disagree.
@@ -107,7 +107,7 @@ public sealed class DesignTimeDbContextOptions
     /// <remarks>
     /// Set it in the migrations project of each database whose service calls
     /// <c>AddReloadableFeatureFlags</c> (the owning service's own database). The helper registers the
-    /// framework's model gate and points <c>FeatureFlags:DataSourceName</c> at the source this context
+    /// framework's model contributor and points <c>FeatureFlags:DataSourceName</c> at the source this context
     /// resolved to, so the flag opens the gate for exactly the context <c>--datasource</c> selected.
     /// The flag must match whether the service calls <c>AddReloadableFeatureFlags</c>, or the scaffolded
     /// migrations and the running model disagree.
@@ -244,6 +244,34 @@ public sealed class DesignTimeDbContextOptions
         if (!StronglyTypedIdAssemblies.Contains(assembly))
         {
             StronglyTypedIdAssemblies.Add(assembly);
+        }
+
+        return this;
+    }
+
+    /// <summary>
+    /// Gets the host's own model contributors (ADR-148) the design-time model applies, after the
+    /// framework's (the <c>Enable*</c> flags above), mirroring the contributors the host registers at
+    /// runtime. Empty by default, which leaves the model exactly as before.
+    /// </summary>
+    /// <remarks>
+    /// Construct each over the same settings the runtime host binds, with the data source name it gates
+    /// on set to the source this migrations project scaffolds: each contributor still decides through
+    /// its own <see cref="IModelContributor.AppliesTo"/>, exactly as it does at runtime. A contributor
+    /// the host registers but this list omits makes the scaffolded migrations and the running model
+    /// disagree.
+    /// </remarks>
+    public IList<IModelContributor> ModelContributors { get; } = [];
+
+    /// <summary>Adds a host model contributor; adding the same instance twice keeps one entry.</summary>
+    /// <param name="contributor">The contributor the host also registers at runtime.</param>
+    /// <returns>These options, for chaining.</returns>
+    public DesignTimeDbContextOptions AddModelContributor(IModelContributor contributor)
+    {
+        ArgumentNullException.ThrowIfNull(contributor);
+        if (!ModelContributors.Contains(contributor))
+        {
+            ModelContributors.Add(contributor);
         }
 
         return this;

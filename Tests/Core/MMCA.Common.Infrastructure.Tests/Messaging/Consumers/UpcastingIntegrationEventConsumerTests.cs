@@ -2,7 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.Application.Interfaces.Events;
-using MMCA.Common.Application.Services;
+using MMCA.Common.Application.Services.Events;
 using MMCA.Common.Domain.DomainEvents;
 using MMCA.Common.Infrastructure.Messaging.Consumers;
 using MMCA.Common.Infrastructure.Persistence.Inbox;
@@ -14,7 +14,7 @@ namespace MMCA.Common.Infrastructure.Tests.Messaging.Consumers;
 /// Tests for <see cref="UpcastingIntegrationEventConsumer{TEvent}"/> (ADR-090): the draining consumer
 /// bound to a RETIRED contract. It dedups on the ORIGINAL message id, upcasts to the terminal
 /// contract, dispatches to the handlers registered for THAT contract, rethrows a handler failure so
-/// the receive pipeline can retry, and records the inbox row only after every handler succeeded.
+/// the receive pipeline can retry, and records each handler's inbox row only after that handler succeeded.
 /// <para>
 /// Harness mirrors <see cref="IntegrationEventConsumerTests"/>: plain headers,
 /// a mocked <see cref="IInboxStore"/>, and Moq handlers, plus a real
@@ -45,11 +45,10 @@ public sealed class UpcastingIntegrationEventConsumerTests
 
     private static Mock<IInboxStore> InboxFor(RetiredOrderPlaced evt, bool alreadyProcessed = false)
     {
-        // TryBegin opens the consume and also stages the inbox row in the handler's unit of work,
-        // and Complete closes it out. Both are keyed on the ORIGINAL message id, before any upcast.
+        // Checked and recorded per handler (ADR-021), always on the ORIGINAL message id, before any upcast.
         var inbox = new Mock<IInboxStore>();
-        inbox.Setup(x => x.TryBeginAsync(evt.MessageId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(!alreadyProcessed);
+        inbox.Setup(x => x.IsProcessedAsync(evt.MessageId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(alreadyProcessed);
         return inbox;
     }
 
@@ -108,7 +107,7 @@ public sealed class UpcastingIntegrationEventConsumerTests
             x => x.HandleAsync(It.IsAny<OrderPlacedV2>(), It.IsAny<CancellationToken>()),
             Times.Never);
         inbox.Verify(
-            x => x.CompleteAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            x => x.RecordAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -134,7 +133,7 @@ public sealed class UpcastingIntegrationEventConsumerTests
         var thrown = await act.Should().ThrowAsync<InvalidOperationException>();
         thrown.Which.Should().BeSameAs(failure);
         inbox.Verify(
-            x => x.CompleteAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            x => x.RecordAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -153,7 +152,7 @@ public sealed class UpcastingIntegrationEventConsumerTests
         await sut.ConsumeAsync(evt, NoHeaders, CancellationToken.None);
 
         inbox.Verify(
-            x => x.CompleteAsync(evt.MessageId, nameof(RetiredOrderPlaced), It.IsAny<CancellationToken>()),
+            x => x.RecordAsync(evt.MessageId, nameof(RetiredOrderPlaced), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -174,13 +173,13 @@ public sealed class UpcastingIntegrationEventConsumerTests
 
         retiredHandler.Verify(x => x.HandleAsync(evt, It.IsAny<CancellationToken>()), Times.Once);
         inbox.Verify(
-            x => x.CompleteAsync(evt.MessageId, nameof(RetiredOrderPlaced), It.IsAny<CancellationToken>()),
+            x => x.RecordAsync(evt.MessageId, nameof(RetiredOrderPlaced), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
     // ── Nobody handles the terminal contract in this process: ack the message, do not retry it ──
     [Fact]
-    public async Task Consume_WithNoHandlersForTheTerminalContract_CompletesAndMarksProcessed()
+    public async Task Consume_WithNoHandlersForTheTerminalContract_CompletesWithoutRecording()
     {
         var evt = new RetiredOrderPlaced("SKU-1");
         var services = new ServiceCollection();
@@ -192,9 +191,12 @@ public sealed class UpcastingIntegrationEventConsumerTests
         Func<Task> act = () => sut.ConsumeAsync(evt, NoHeaders, CancellationToken.None);
 
         await act.Should().NotThrowAsync();
+
+        // The inbox is keyed per handler, so with no handler there is nothing to record; a
+        // redelivery finds no handler either and completes the same way.
         inbox.Verify(
-            x => x.CompleteAsync(evt.MessageId, nameof(RetiredOrderPlaced), It.IsAny<CancellationToken>()),
-            Times.Once);
+            x => x.RecordAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     // ── Null guard ──

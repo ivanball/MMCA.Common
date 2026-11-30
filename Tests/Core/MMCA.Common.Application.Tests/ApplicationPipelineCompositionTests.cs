@@ -181,6 +181,22 @@ public sealed class ApplicationPipelineCompositionTests
     }
 
     [Fact]
+    public void VerifyDecoratorPipeline_WhenAnOpenGenericHandlerIsRegistered_Throws()
+    {
+        var services = new ServiceCollection();
+        services.AddApplication();
+        services.AddScoped<ICommandHandler<PipelinePingCommand, Result>, PipelinePingCommandHandler>();
+        services.AddScoped(typeof(ICommandHandler<,>), typeof(DependencyInjection.OpenDecorationHandler<,>));
+        services.AddApplicationDecorators();
+
+        Action act = () => services.VerifyDecoratorPipeline();
+
+        act.Should().Throw<InvalidOperationException>(
+                "an open generic registration can never be wrapped, so every command it serves would run undecorated")
+            .WithMessage("*OpenDecorationHandler*");
+    }
+
+    [Fact]
     public void VerifyDecoratorPipeline_WhenDecoratorsWereNeverAdded_Throws()
     {
         var services = new ServiceCollection();
@@ -201,6 +217,7 @@ public sealed class ApplicationPipelineCompositionTests
         AddDecoratorDependencies(services);
         services.AddApplication();
         services.AddScoped<IQueryHandler<PipelinePingQuery, Result<string>>, PipelinePingQueryHandler>();
+        services.AddQueryCaching(); // the full ADR-014 nesting, caching pair included (opt-in, ADR-026)
         services.AddApplicationDecorators();
 
         using var provider = services.BuildServiceProvider();
@@ -225,6 +242,7 @@ public sealed class ApplicationPipelineCompositionTests
         AddDecoratorDependencies(services);
         services.AddApplication();
         services.AddScoped<ICommandHandler<PipelinePingCommand, Result>, PipelinePingCommandHandler>();
+        services.AddQueryCaching(); // the full ADR-014 nesting, caching pair included (opt-in, ADR-026)
         services.AddApplicationDecorators();
 
         using var provider = services.BuildServiceProvider();

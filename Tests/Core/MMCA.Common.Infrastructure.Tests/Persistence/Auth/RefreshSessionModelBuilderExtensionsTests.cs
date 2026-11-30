@@ -121,7 +121,7 @@ public sealed class RefreshSessionModelBuilderExtensionsTests
 
     // T13 sign-in history: the nullable SignInId column and its (UserId, SignInId) index, asserted on
     // every relational engine the configuration serves. Cosmos DB never maps the table (its context
-    // overrides OnModelCreating, see ApplicationDbContext.ConfigureRefreshSessions).
+    // overrides OnModelCreating, so no model contributor runs there; see IModelContributor).
     [Fact]
     public void ApplyRefreshSessionConfiguration_MapsSignInIdAsANullableColumn_OnSqlServer() =>
         AssertSignInMapping(new RefreshSessionOnlyContext(), "uniqueidentifier");

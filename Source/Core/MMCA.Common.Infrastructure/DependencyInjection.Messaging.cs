@@ -133,6 +133,12 @@ public static partial class DependencyInjection
             {
                 services.TryAddScoped<Persistence.Inbox.IInboxStore, Persistence.Inbox.EfInboxStore>();
 
+                // The atomic half of the per-handler inbox (ADR-021): ScopedIntegrationEventHandlerBase
+                // resolves it from the scope it opens per delivery and stages the handler's row there,
+                // so the handler's own save commits it. Not registered when the inbox is off, which
+                // is how the base knows to stage nothing.
+                services.TryAddScoped<Application.Interfaces.Events.IInboxRecorder, Persistence.Inbox.EfInboxRecorder>();
+
                 // The store stamps ProcessedOn from the injected clock. AddServices registers it
                 // too; TryAdd keeps this call self-sufficient without displacing a host's own clock.
                 services.TryAddSingleton(TimeProvider.System);

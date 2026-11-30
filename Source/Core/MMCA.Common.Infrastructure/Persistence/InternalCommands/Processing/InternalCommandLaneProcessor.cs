@@ -610,7 +610,6 @@ internal sealed partial class InternalCommandLaneProcessor(
         return await context.Set<InternalCommandMessage>().AsNoTracking()
             .Where(c => c.ProcessedOn == null
                 && c.DeadLetteredOn == null
-                && c.Attempts < _settings.MaxAttempts
                 && (c.ClaimedUntil == null || c.ClaimedUntil < now))
             .Where(c => c.CommandType == commandType)
             .OrderBy(c => c.ScheduledOn)
@@ -642,7 +641,6 @@ internal sealed partial class InternalCommandLaneProcessor(
         return await context.Set<InternalCommandMessage>()
             .Where(c => c.ProcessedOn == null
                 && c.DeadLetteredOn == null
-                && c.Attempts < _settings.MaxAttempts
                 && (c.ClaimedUntil == null || c.ClaimedUntil < now))
             .Where(c => c.CommandType == commandType)
             .LongCountAsync(cancellationToken)

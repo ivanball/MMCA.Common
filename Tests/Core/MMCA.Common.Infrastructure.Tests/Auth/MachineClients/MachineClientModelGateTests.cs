@@ -119,6 +119,7 @@ public sealed class MachineClientModelGateTests : ModelGateTestsBase
         services.AddSingleton(Mock.Of<IEntityDataSourceRegistry>());
         if (settings is not null)
         {
+            services.AddSingleton<IModelContributor, MachineClientModelContributor>();
             services.AddSingleton<IOptions<MachineClientSettings>>(Options.Create(settings));
         }
 

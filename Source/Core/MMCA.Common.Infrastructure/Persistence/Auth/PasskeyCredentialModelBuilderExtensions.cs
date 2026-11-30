@@ -1,11 +1,16 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using MMCA.Common.Application.Auth.Passkeys;
+using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Domain.Auth;
+using MMCA.Common.Infrastructure.Persistence.DataSources;
+using MMCA.Common.Infrastructure.Persistence.DbContexts;
 
 namespace MMCA.Common.Infrastructure.Persistence.Auth;
 
 /// <summary>
 /// Maps the <see cref="PasskeyCredential"/> table into a consumer's model (ADR-139). Applied by
-/// <c>ApplicationDbContext</c> to the one context whose source is named by
+/// <see cref="PasskeyCredentialModelContributor"/> to the one context whose source is named by
 /// <c>Passkeys:DataSourceName</c>, and only while <c>Passkeys:Enabled</c> is true, so a host that never
 /// opts in keeps a byte-identical model (the view-as grants precedent).
 /// </summary>
@@ -53,4 +58,28 @@ public static class PasskeyCredentialModelBuilderExtensions
 
         return modelBuilder;
     }
+}
+
+/// <summary>
+/// The model contributor <c>AddInfrastructure</c> registers beside the passkey store (ADR-139,
+/// ADR-148): the <c>PasskeyCredentials</c> table belongs in a model only while <c>Passkeys:Enabled</c>
+/// is true AND the context targets the source <c>Passkeys:DataSourceName</c> names (the view-as grants
+/// shape). Registered by the infrastructure rather than by <c>AddPasskeys</c> because the opt-in
+/// <c>MMCA.Common.Passkeys</c> package references the application layer only; a host that never calls
+/// <c>AddPasskeys</c> binds no settings, reads the defaults (disabled), and keeps its model.
+/// </summary>
+/// <param name="settings">The <c>Passkeys</c> settings, bound by <c>AddPasskeys</c> when the host calls it.</param>
+internal sealed class PasskeyCredentialModelContributor(IOptions<PasskeySettings> settings) : IModelContributor
+{
+    /// <inheritdoc />
+    public ModelContributorPhase Phase => ModelContributorPhase.AfterEntityPasses;
+
+    /// <inheritdoc />
+    public bool AppliesTo(PhysicalDataSource source) =>
+        settings.Value.Enabled
+        && string.Equals(source.Key.Name, settings.Value.DataSourceName, StringComparison.Ordinal);
+
+    /// <inheritdoc />
+    public void Configure(ModelBuilder modelBuilder, DataSource engine) =>
+        modelBuilder.ApplyPasskeyCredentialConfiguration();
 }

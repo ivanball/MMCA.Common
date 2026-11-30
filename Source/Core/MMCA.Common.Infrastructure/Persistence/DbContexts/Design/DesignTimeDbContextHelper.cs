@@ -4,14 +4,25 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using MMCA.Common.Application.Auth;
+using MMCA.Common.Application.Auth.MachineClients;
+using MMCA.Common.Application.Auth.Passkeys;
+using MMCA.Common.Application.Auth.Permissions;
+using MMCA.Common.Application.Auth.ViewAs;
+using MMCA.Common.Application.FeatureFlags;
 using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.Webhooks;
 using MMCA.Common.Domain.Interfaces;
 using MMCA.Common.Infrastructure.Persistence.AuditTrail;
+using MMCA.Common.Infrastructure.Persistence.Auth;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
+using MMCA.Common.Infrastructure.Persistence.FeatureFlags;
 using MMCA.Common.Infrastructure.Persistence.Interceptors;
+using MMCA.Common.Infrastructure.Persistence.MachineClients;
 using MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
 using MMCA.Common.Infrastructure.Persistence.Tenancy;
+using MMCA.Common.Infrastructure.Persistence.Webhooks;
 using MMCA.Common.Infrastructure.Scheduling;
 using MMCA.Common.Shared.Identifiers;
 
@@ -114,7 +125,13 @@ public static class DesignTimeDbContextHelper
     /// <param name="args">The design-time arguments forwarded by <c>dotnet ef</c>.</param>
     /// <param name="configure">Callback configuring connection settings and configuration assemblies.</param>
     /// <returns>The populated service collection, the assembly provider, and the resolved source.</returns>
-    private static (ServiceCollection Services, ExplicitAssemblyProvider AssemblyProvider, PhysicalDataSource Physical)
+    /// <remarks>
+    /// Internal rather than private so the model snapshot tests can build each engine's context over
+    /// exactly this wiring with EF's service-provider caching off: the process-wide model cache does
+    /// not key on configuration assemblies, so a cached model from another test could otherwise stand
+    /// in for the one under test.
+    /// </remarks>
+    internal static (ServiceCollection Services, IEntityConfigurationAssemblyProvider AssemblyProvider, PhysicalDataSource Physical)
         BuildDesignTimeServices(DataSource engine, string[] args, Action<DesignTimeDbContextOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -134,7 +151,7 @@ public static class DesignTimeDbContextHelper
             NullLogger<DataSourceResolver>.Instance);
         var registry = new EntityDataSourceRegistry(assemblyProvider, resolver);
 
-        // Resolved before the registrations because the refresh-session gate below is keyed on the
+        // Resolved before the registrations because the model contributors below gate on the
         // PHYSICAL source name, which is not always the logical one asked for: a logical name whose
         // connection matches the top-level one collapses onto Default, and names sharing a
         // connection collapse onto the alphabetically-first of them.
@@ -155,85 +172,48 @@ public static class DesignTimeDbContextHelper
         // is identical either way, apart from the TenantId column and index the model declares.
         services.AddSingleton<TenantSaveChangesInterceptor>();
         services.AddSingleton<IOptions<TenancySettings>>(Options.Create(new TenancySettings()));
-        // The context reads Scheduler:Enabled from the root provider to decide whether the
-        // ScheduledJobs table is part of the model. Registered unconditionally (defaulting to
-        // disabled) so `dotnet ef` behaves identically for consumers with and without the flag.
-        services.AddSingleton<IOptions<SchedulerSettings>>(
-            Options.Create(new SchedulerSettings { Enabled = designOptions.EnableScheduler }));
-        // Same treatment for the change-history table, and the interceptor that writes to it: the
-        // context resolves the interceptor with GetService, so omitting it here would still work,
-        // but registering it keeps the design-time pipeline identical to the runtime one.
+        // The change-history interceptor and its settings, registered so the design-time save
+        // pipeline is identical to the runtime one: the context resolves the interceptor with
+        // GetService, so omitting it would still build, but the pipeline would differ by host.
         services.AddSingleton<IOptions<AuditTrailSettings>>(
             Options.Create(new AuditTrailSettings { Enabled = designOptions.EnableAuditTrail }));
         services.AddSingleton<AuditTrailSaveChangesInterceptor>();
-        // Same treatment again for the refresh-session table, with one twist: its runtime gate is
-        // two-part (enabled AND this context's source), so the registered source name is the one
-        // THIS context resolved to. Registering the logical name instead would silently miss on
-        // every collapse (a consumer whose Identity source shares the default connection resolves to
-        // "Default"), and the scaffold would keep omitting a table the runtime model has.
-        services.AddSingleton<IOptions<Application.Auth.RefreshSessionSettings>>(
-            Options.Create(new Application.Auth.RefreshSessionSettings
-            {
-                Enabled = designOptions.EnableRefreshSessions,
-                DataSourceName = physical.Key.Name,
-            }));
-        // Same two-part gate for the stored permission-grants table (ADR-116): the context maps it
-        // only when the framework's marker is registered AND this context's source is the one named
-        // by the settings, so the marker is registered behind the flag and the source name is the one
-        // THIS context resolved to, for the same collapse reason as the refresh-session block.
-        if (designOptions.EnableStoredPermissionGrants)
+
+        // The optional tables (ADR-148). Each Enable* flag adds the SAME contributor the feature's
+        // AddX call registers at runtime, over settings that say "on, here", and the contributor
+        // still decides through its own AppliesTo (so the job table still lands on Default only). A
+        // flag left off adds nothing, which is exactly a host that never opted in. The source name
+        // is the PHYSICAL one THIS context resolved to, never the logical one asked for: a consumer
+        // whose Identity source shares the default connection resolves to "Default", and settings
+        // naming the logical source would make the contributor decline, so the scaffold would keep
+        // omitting a table the runtime model has. Registered in one fixed order; the context runs
+        // them by phase, then in this order.
+        var source = physical.Key.Name;
+        AddContributorWhen(services, designOptions.EnableScheduler, () => new ScheduledJobModelContributor(
+            Options.Create(new SchedulerSettings { Enabled = true })));
+        AddContributorWhen(services, designOptions.EnableAuditTrail, () => new AuditTrailModelContributor(
+            Options.Create(new AuditTrailSettings { Enabled = true })));
+        AddContributorWhen(services, designOptions.EnableRefreshSessions, () => new RefreshSessionModelContributor(
+            Options.Create(new RefreshSessionSettings { Enabled = true, DataSourceName = source })));
+        AddContributorWhen(services, designOptions.EnableStoredPermissionGrants, () => new PermissionGrantModelContributor(
+            Options.Create(new PermissionGrantSettings { DataSourceName = source })));
+        AddContributorWhen(services, designOptions.EnableViewAsGrants, () => new ViewAsGrantModelContributor(
+            Options.Create(new ViewAsSettings { Enabled = true, DataSourceName = source })));
+        AddContributorWhen(services, designOptions.EnableFeatureFlagOverrides, () => new FeatureFlagOverrideModelContributor(
+            Options.Create(new FeatureFlagOverrideSettings { DataSourceName = source })));
+        AddContributorWhen(services, designOptions.EnablePasskeys, () => new PasskeyCredentialModelContributor(
+            Options.Create(new PasskeySettings { Enabled = true, DataSourceName = source })));
+        AddContributorWhen(services, designOptions.EnableMachineClients, () => new MachineClientModelContributor(
+            Options.Create(new MachineClientSettings { Enabled = true, DataSourceName = source })));
+        AddContributorWhen(services, designOptions.EnableWebhooks, () => new WebhookSubscriptionModelContributor(
+            Options.Create(new WebhookSettings { Enabled = true, DataSourceName = source })));
+
+        // The host's own contributors, after the framework's, as the host registers them at runtime.
+        foreach (var contributor in designOptions.ModelContributors)
         {
-            services.AddSingleton<Persistence.Auth.PermissionGrantModelGate>();
+            services.AddSingleton(contributor);
         }
 
-        services.AddSingleton<IOptions<Application.Auth.Permissions.PermissionGrantSettings>>(
-            Options.Create(new Application.Auth.Permissions.PermissionGrantSettings
-            {
-                DataSourceName = physical.Key.Name,
-            }));
-        // Same two-part gate for the view-as grant table (ADR-137), for the same collapse reason.
-        services.AddSingleton<IOptions<Application.Auth.ViewAs.ViewAsSettings>>(
-            Options.Create(new Application.Auth.ViewAs.ViewAsSettings
-            {
-                Enabled = designOptions.EnableViewAsGrants,
-                DataSourceName = physical.Key.Name,
-            }));
-        // Same two-part gate for the stored feature-flag overrides (ADR-031), for the same collapse
-        // reason: the marker behind the flag, the source name the one THIS context resolved to.
-        if (designOptions.EnableFeatureFlagOverrides)
-        {
-            services.AddSingleton<Persistence.FeatureFlags.FeatureFlagOverrideModelGate>();
-        }
-
-        services.AddSingleton<IOptions<Application.FeatureFlags.FeatureFlagOverrideSettings>>(
-            Options.Create(new Application.FeatureFlags.FeatureFlagOverrideSettings
-            {
-                DataSourceName = physical.Key.Name,
-            }));
-
-        // Same two-part gate for the passkey table (ADR-139), for the same collapse reason.
-        services.AddSingleton<IOptions<Application.Auth.Passkeys.PasskeySettings>>(
-            Options.Create(new Application.Auth.Passkeys.PasskeySettings
-            {
-                Enabled = designOptions.EnablePasskeys,
-                DataSourceName = physical.Key.Name,
-            }));
-
-        // Same two-part gate for the machine-client table (ADR-140), for the same collapse reason.
-        services.AddSingleton<IOptions<Application.Auth.MachineClients.MachineClientSettings>>(
-            Options.Create(new Application.Auth.MachineClients.MachineClientSettings
-            {
-                Enabled = designOptions.EnableMachineClients,
-                DataSourceName = physical.Key.Name,
-            }));
-
-        // Same two-part gate for the outbound webhook table, for the same collapse reason.
-        services.AddSingleton<IOptions<Application.Webhooks.WebhookSettings>>(
-            Options.Create(new Application.Webhooks.WebhookSettings
-            {
-                Enabled = designOptions.EnableWebhooks,
-                DataSourceName = physical.Key.Name,
-            }));
         services.AddSingleton<IEntityConfigurationAssemblyProvider>(assemblyProvider);
         services.AddSingleton<IDataSourceResolver>(resolver);
         services.AddSingleton<IEntityDataSourceRegistry>(registry);
@@ -248,6 +228,18 @@ public static class DesignTimeDbContextHelper
         }
 
         return (services, assemblyProvider, physical);
+    }
+
+    /// <summary>Registers a framework model contributor when its <c>Enable*</c> flag is on.</summary>
+    /// <param name="services">The design-time service collection.</param>
+    /// <param name="enabled">The flag the migrations project set.</param>
+    /// <param name="create">Builds the contributor over its "on, here" settings.</param>
+    private static void AddContributorWhen(ServiceCollection services, bool enabled, Func<IModelContributor> create)
+    {
+        if (enabled)
+        {
+            services.AddSingleton(create());
+        }
     }
 
     /// <summary>

@@ -27,7 +27,7 @@ namespace MMCA.Common.Infrastructure.Messaging.Consumers;
 /// </summary>
 /// <typeparam name="TEvent">The integration event type. Must implement <see cref="IIntegrationEvent"/>.</typeparam>
 /// <param name="handlers">The handlers registered for this event in this process.</param>
-/// <param name="inbox">Consumer-side idempotency store.</param>
+/// <param name="inbox">Consumer-side idempotency store, keyed per handler (ADR-021).</param>
 /// <param name="logger">Logger for consume diagnostics.</param>
 /// <param name="serviceProvider">
 /// The per-attempt scope, onto which the publisher's context is restored before anything reads it
@@ -52,7 +52,8 @@ public sealed partial class IntegrationEventConsumer<TEvent>(
 
     /// <summary>
     /// Consumes one delivered event: restores the publisher's origin from <paramref name="headers"/>,
-    /// skips a message the inbox already recorded, runs every handler, and records the message.
+    /// then, per handler, skips it when the inbox already records it for this message, otherwise runs
+    /// it and records it.
     /// </summary>
     /// <param name="integrationEvent">The deserialized event.</param>
     /// <param name="headers">The delivered message's headers (origin headers included).</param>
@@ -76,50 +77,19 @@ public sealed partial class IntegrationEventConsumer<TEvent>(
             ? ConsumerOriginRestore.Apply(headers, serviceProvider, PrincipalAuthenticationType)
             : null;
 
-        // The inbox key is the event's [EventName] identity when it declares one, and its short type
-        // name otherwise, which is what every row written so far holds. An unannotated event
-        // therefore keeps matching its existing rows exactly.
+        // The event half of every row this consume writes: the event's [EventName] identity when it
+        // declares one, and its short type name otherwise. Diagnostics only; the key is the pair
+        // (message id, consumer).
         var eventTypeName = EventNameResolver.GetInboxName(typeof(TEvent));
 
-        // Consumer-side idempotency: at-least-once broker delivery can redeliver the same message.
-        // If the inbox already recorded it, skip the handlers and complete. (Always true when the
-        // inbox is disabled, so the handlers run exactly as they did before the inbox existed.)
-        //
-        // TryBegin also STAGES the inbox row in this scope's unit of work, unsaved. The framework's
-        // handlers do not save on this scope: they are singletons that open their own scope per
-        // delivery (ScopedIntegrationEventHandlerBase), so the row is written by CompleteAsync below,
-        // once every handler has succeeded. A crash between a handler's commit and that write
-        // redelivers the event, which is why handlers must be idempotent.
-        if (!await inbox.TryBeginAsync(integrationEvent.MessageId, eventTypeName, cancellationToken).ConfigureAwait(false))
-        {
-            LogDuplicateSkipped(logger, eventTypeName, integrationEvent.MessageId);
-            return;
-        }
-
-        var handlerCount = 0;
-
-        foreach (var handler in handlers)
-        {
-            handlerCount++;
-            try
-            {
-                await handler.HandleAsync(integrationEvent, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // Discard the staged row first, so the failed attempt leaves neither a rejected
-                // insert on the scope's context nor an inbox row that would make the retry look like
-                // a duplicate.
-                inbox.Abandon(integrationEvent.MessageId);
-
-                // Rethrow so the receive pipeline retries in a fresh scope (exponential backoff,
-                // MessageBusSettings.RetryLimit retries), then redelivers or dead-letters. Logging
-                // here gives operators visibility into which handler failed without losing the
-                // exception.
-                LogHandlerFailure(logger, ex, eventTypeName, handler.GetType().FullName ?? "<unknown>");
-                throw;
-            }
-        }
+        var handlerCount = await InboxHandlerLoop.RunAsync(
+            inbox,
+            integrationEvent.MessageId,
+            eventTypeName,
+            handlers,
+            (handler, ct) => handler.HandleAsync(integrationEvent, ct),
+            logger,
+            cancellationToken).ConfigureAwait(false);
 
         if (handlerCount == 0)
         {
@@ -128,10 +98,6 @@ public sealed partial class IntegrationEventConsumer<TEvent>(
             // the broker won't retry.
             LogNoHandlers(logger, eventTypeName);
         }
-
-        // Persist the staged row unless a handler's own save already committed it. Either way the
-        // message is recorded only on a successful consume: the failure path above rethrows.
-        await inbox.CompleteAsync(integrationEvent.MessageId, eventTypeName, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -141,12 +107,7 @@ public sealed partial class IntegrationEventConsumer<TEvent>(
         CancellationToken cancellationToken) =>
         ConsumeAsync((TEvent)integrationEvent, headers, cancellationToken);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Integration event {EventType} (message {MessageId}) already processed, skipping (idempotent inbox)")]
-    private static partial void LogDuplicateSkipped(ILogger logger, string eventType, Guid messageId);
-
     [LoggerMessage(Level = LogLevel.Information, Message = "No IIntegrationEventHandler<{EventType}> registered in this process, broker message completed without action")]
     private static partial void LogNoHandlers(ILogger logger, string eventType);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Integration event handler {HandlerType} failed for {EventType}; the broker receive pipeline will retry and redeliver before dead-lettering")]
-    private static partial void LogHandlerFailure(ILogger logger, Exception ex, string eventType, string handlerType);
 }
