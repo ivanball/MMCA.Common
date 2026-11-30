@@ -352,6 +352,53 @@ public sealed class QueryFilterServiceValidateTests
         result.IsSuccess.Should().BeTrue();
     }
 
+    // ── More filters than the cap is a validation error, not a silent drop ──
+    [Fact]
+    public void ValidateFilters_FiftyOneFilters_ReturnsFilterTooMany()
+    {
+        var filters = Enumerable.Range(0, 51)
+            .ToDictionary(i => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Field{i}"), i => ("EQUALS", i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+
+        result.Errors.Should().ContainSingle().Which.Should().Match<MMCA.Common.Shared.Abstractions.Error>(e =>
+            e.Type == MMCA.Common.Shared.Abstractions.ErrorType.Validation && e.Code == "Filter.TooMany");
+    }
+
+    [Fact]
+    public void ValidateFilters_FiftyFilters_IsNotRefusedForCount()
+    {
+        var filters = Enumerable.Range(0, 50)
+            .ToDictionary(i => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Field{i}"), i => ("EQUALS", i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+
+        result.Errors.Should().NotContain(e => e.Code == "Filter.TooMany");
+    }
+
+    // ── IN refuses a list with any unparseable item, matching BETWEEN ──
+    // Skipping the bad item let "1,abc" validate and then silently narrow to the items that parsed,
+    // a filter the caller never asked for.
+    [Theory]
+    [InlineData("Price", "1,abc")]
+    [InlineData("Quantity", "1,abc")]
+    [InlineData("Amount", "1.5,abc")]
+    [InlineData("CreatedOn", "2026-01-01,not-a-date")]
+    [InlineData("Category.Id", "8f2b8c1e-7b3a-4f1e-9d2a-1c2b3d4e5f60,not-a-guid")]
+    public void ValidateFilters_In_WithAnUnparseableItem_ReturnsValidationError(string property, string value)
+    {
+        var filters = new Dictionary<string, (string, string)> { [property] = ("IN", value) };
+
+        var result = QueryFilterService.ValidateFilters<Product>(
+            filters,
+            new Dictionary<string, string> { ["Category.Id"] = "Category.Id" });
+
+        result.IsFailure.Should().BeTrue();
+        result.Errors.Should().ContainSingle(e =>
+            e.Type == MMCA.Common.Shared.Abstractions.ErrorType.Validation
+            && e.Code == "Filter.Value.Invalid");
+    }
+
     // ── BETWEEN needs exactly two segments that both parse ──
     // Dropping unparseable and empty segments let a three-segment value validate as a two-bound
     // range, and the strategy then applied bounds the caller never asked for.

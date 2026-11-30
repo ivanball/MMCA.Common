@@ -389,14 +389,15 @@ public sealed class EntityQueryPipelineTests
 
     // ── Split-query for collection includes (R24/§8) ──
     [Fact]
-    public async Task ExecuteAsync_WithChildCollectionInclude_CallsAsSplitQuery()
+    public async Task ExecuteAsync_WithChildCollectionInclude_LeavesTheSplitDecisionToInclude()
     {
         // A collection-Include must use split-query so Skip/Take pagination doesn't truncate child rows.
+        // The pipeline no longer decides that itself: the executor's Include applies the one shared
+        // heuristic (pinned against the real EF executor by SplitQueryHeuristicTests).
         var entities = new List<TestEntity> { new() { Id = 1, Name = "A" } };
         var query = entities.AsQueryable();
 
         _executorMock.Setup(e => e.Include(It.IsAny<IQueryable<TestEntity>>(), "Children")).Returns(query);
-        _executorMock.Setup(e => e.AsSplitQuery(It.IsAny<IQueryable<TestEntity>>())).Returns(query);
         _executorMock
             .Setup(e => e.ToListAsync(It.IsAny<IQueryable<TestEntity>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(entities);
@@ -407,7 +408,8 @@ public sealed class EntityQueryPipelineTests
         await _sut.ExecuteAsync<TestEntity, int>(
             query, navigation, DefaultParams(), (_, _, _, _, _) => Task.CompletedTask, CancellationToken.None);
 
-        _executorMock.Verify(e => e.AsSplitQuery(It.IsAny<IQueryable<TestEntity>>()), Times.Once);
+        _executorMock.Verify(e => e.Include(It.IsAny<IQueryable<TestEntity>>(), "Children"), Times.Once);
+        _executorMock.Verify(e => e.AsSplitQuery(It.IsAny<IQueryable<TestEntity>>()), Times.Never);
     }
 
     [Fact]

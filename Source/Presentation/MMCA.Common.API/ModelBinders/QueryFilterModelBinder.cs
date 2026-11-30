@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using MMCA.Common.Application.Services.Filtering;
 
 namespace MMCA.Common.API.ModelBinders;
 
@@ -24,14 +25,13 @@ namespace MMCA.Common.API.ModelBinders;
 public sealed class QueryFilterModelBinder : IModelBinder
 {
     /// <summary>
-    /// Maximum number of distinct filter properties honored on one request. Well past any real
-    /// grid (the widest DTO in either app is nowhere near this), and it bounds the per-request
-    /// reflection work a caller can demand from <c>QueryFilterService</c>, which resolves each
-    /// unknown name by reflection rather than memoizing misses. Surplus entries are dropped rather
-    /// than rejected: they were never valid filters to begin with, and a 400 here would be a
-    /// breaking change for any client that happens to send junk alongside real filters.
+    /// Maximum number of filters honored on one request, the same cap as
+    /// <see cref="QueryFilterService.MaxFilters"/>. The binder keeps every complete entry; a request
+    /// over the cap is refused by <c>QueryFilterService.ValidateFilters</c> with a 400
+    /// (<c>Filter.TooMany</c>) before any name is resolved. Dropping the surplus here instead would
+    /// silently widen the result set past what the caller asked for.
     /// </summary>
-    public const int MaxFilters = 50;
+    public const int MaxFilters = QueryFilterService.MaxFilters;
 
     /// <inheritdoc />
     public Task BindModelAsync(ModelBindingContext bindingContext)
@@ -57,12 +57,7 @@ public sealed class QueryFilterModelBinder : IModelBinder
                 continue;
 
             if (!filters.TryGetValue(property, out var tuple))
-            {
-                if (filters.Count >= MaxFilters)
-                    continue;
-
                 tuple = (string.Empty, string.Empty);
-            }
 
             var value = query[key].ToString();
             filters[property] = suffix == "operator"

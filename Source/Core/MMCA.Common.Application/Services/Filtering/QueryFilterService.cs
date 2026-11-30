@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Reflection;
 using MMCA.Common.Application.Services.Query;
 using MMCA.Common.Shared.Abstractions;
@@ -11,8 +12,8 @@ namespace MMCA.Common.Application.Services.Filtering;
 /// Applies dynamic query filters using a strategy-per-type pattern.
 /// Each .NET property type (string, int, DateTime, etc.) has a dedicated
 /// <see cref="IFilterStrategy"/> that knows how to build LINQ Dynamic expressions
-/// for its supported operators. Register additional strategies via
-/// <see cref="RegisterStrategy"/> at startup for custom types.
+/// for its supported operators. The built-in table is fixed; a strongly typed identifier column
+/// resolves its strategy on first use (ADR-115).
 /// <para>
 /// Supports DTO-to-entity property name mapping and nested property filtering
 /// (e.g. <c>"Category.Name"</c>). A nested path is walked segment by segment to its leaf, and the
@@ -31,7 +32,17 @@ public static class QueryFilterService
     /// </summary>
     private static readonly ConcurrentDictionary<(Type EntityType, string PropertyName), PropertyInfo> PropertyCache = new();
 
-    private static readonly ConcurrentDictionary<Type, IFilterStrategy> Strategies = new(
+    /// <summary>
+    /// The maximum number of filters one request may carry. Well past any real grid (the widest DTO
+    /// in either app is nowhere near this), and it bounds the per-request reflection work a caller
+    /// can demand, since an unknown name is resolved by reflection rather than memoized. A request
+    /// over the cap is refused (<c>Filter.TooMany</c>) before any filter is resolved: dropping the
+    /// surplus would silently widen the result set past what the caller asked for.
+    /// </summary>
+    public const int MaxFilters = 50;
+
+    /// <summary>The built-in strategy per filter value type. Fixed at type initialization.</summary>
+    private static readonly FrozenDictionary<Type, IFilterStrategy> BuiltInStrategies =
         new Dictionary<Type, IFilterStrategy>
         {
             [typeof(string)] = new StringFilterStrategy(),
@@ -48,27 +59,19 @@ public static class QueryFilterService
             [typeof(Guid)] = new GuidFilterStrategy(),
             [typeof(Guid?)] = new GuidFilterStrategy(),
             [typeof(Email)] = new ValueObjects.EmailFilterStrategy(),
-        });
+        }.ToFrozenDictionary();
+
+    /// <summary>
+    /// Strategies built on first use for strongly typed identifier columns (ADR-115). Keyed by the
+    /// model's CLR types, never by client input, so it is bounded by the model.
+    /// </summary>
+    private static readonly ConcurrentDictionary<Type, IFilterStrategy> IdentifierStrategies = new();
 
     /// <summary>
     /// Dedicated string strategy instance, used whenever the resolved value type is
     /// <see cref="string"/>: a flat string property, or a nested path whose leaf is one.
     /// </summary>
     private static readonly StringFilterStrategy StringStrategy = new();
-
-    /// <summary>
-    /// Registers a filter strategy for a property type, enabling extension without
-    /// modifying existing code (e.g. custom value objects; string, bool, int, long, DateTime, decimal,
-    /// Guid and <see cref="Email"/> are built in, and strongly typed identifiers are resolved automatically).
-    /// </summary>
-    /// <param name="propertyType">The CLR type this strategy handles.</param>
-    /// <param name="strategy">The filter strategy implementation.</param>
-    public static void RegisterStrategy(Type propertyType, IFilterStrategy strategy)
-    {
-        ArgumentNullException.ThrowIfNull(propertyType);
-        ArgumentNullException.ThrowIfNull(strategy);
-        Strategies[propertyType] = strategy;
-    }
 
     /// <summary>
     /// Applies all filters to the query by resolving the appropriate <see cref="IFilterStrategy"/>
@@ -189,6 +192,15 @@ public static class QueryFilterService
 
         if (filters is null || filters.Count == 0)
             return Result.Success();
+
+        // Refused as a whole, before any key is resolved: the cap is what bounds the reflection work.
+        if (filters.Count > MaxFilters)
+        {
+            return Result.Failure(Error.Validation(
+                "Filter.TooMany",
+                $"A request may carry at most {MaxFilters} filters.",
+                source: nameof(ValidateFilters)));
+        }
 
         List<Error> errors = [];
 
@@ -340,8 +352,8 @@ public static class QueryFilterService
     /// key arrives in the query string), so caching misses too would let any caller grow a
     /// process-lifetime static dictionary without bound simply by filtering on names that do not
     /// exist: the request gets a clean 400 back, which makes the growth invisible in error metrics. A
-    /// miss costs a reflection lookup instead, which the per-request filter cap in
-    /// <c>QueryFilterModelBinder</c> bounds.
+    /// miss costs a reflection lookup instead, which the per-request filter cap
+    /// (<see cref="MaxFilters"/>) bounds.
     /// </para>
     /// </summary>
     private static PropertyInfo? ResolvePropertyInfo<TEntity>(string property, string entityProperty)
@@ -404,22 +416,22 @@ public static class QueryFilterService
     }
 
     /// <summary>
-    /// Resolves the strategy for a filter value type: the dedicated string instance, an explicitly
-    /// registered strategy, or, for a strongly typed identifier column (ADR-115), a strategy built
-    /// on first use and memoized beside the built-ins. The identifier fallback is what lets a
-    /// consumer adopt a wrapper without calling <see cref="RegisterStrategy"/> once per identifier;
-    /// it is bounded by the number of CLR types the model declares, not by client input.
+    /// Resolves the strategy for a filter value type: the dedicated string instance, a built-in
+    /// strategy, or, for a strongly typed identifier column (ADR-115), a strategy built on first use
+    /// and memoized. The identifier fallback is what lets a consumer adopt a wrapper with no
+    /// per-identifier registration; it is bounded by the number of CLR types the model declares, not
+    /// by client input.
     /// </summary>
     private static IFilterStrategy? ResolveStrategy(Type propertyType)
     {
         if (propertyType == typeof(string))
             return StringStrategy;
 
-        if (Strategies.TryGetValue(propertyType, out var registered))
-            return registered;
+        if (BuiltInStrategies.TryGetValue(propertyType, out var builtIn))
+            return builtIn;
 
         return StronglyTypedIdFilterStrategy.TryCreate(propertyType, out var identifierStrategy)
-            ? Strategies.GetOrAdd(propertyType, identifierStrategy)
+            ? IdentifierStrategies.GetOrAdd(propertyType, identifierStrategy)
             : null;
     }
 

@@ -6,7 +6,11 @@ namespace MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 /// </summary>
 public interface IQueryableExecutor
 {
-    /// <summary>Eagerly loads a navigation property by its dot-separated path.</summary>
+    /// <summary>
+    /// Eagerly loads a navigation property by its dot-separated path. The EF implementation also
+    /// switches the query to split-query mode when the path reaches a collection, using the same
+    /// heuristic as specification includes.
+    /// </summary>
     /// <typeparam name="T">The entity type.</typeparam>
     /// <param name="query">The queryable to apply the include to.</param>
     /// <param name="navigationPropertyPath">The navigation property path (e.g. "Category" or "Order.OrderLines").</param>

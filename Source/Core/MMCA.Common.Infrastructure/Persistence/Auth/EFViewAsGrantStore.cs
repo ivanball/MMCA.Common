@@ -129,14 +129,14 @@ internal sealed class EFViewAsGrantStore(
         }
 
         var filtered = ViewAsGrantLogQuery.Filter(Grants.AsNoTracking(), request, now);
-        var (skip, take) = PagingMath.Clamp(request.PageNumber, request.PageSize, ViewAsGrantListRequest.MaxPageSize);
+        var window = PagingMath.Clamp(request.PageNumber, request.PageSize, ViewAsGrantListRequest.MaxPageSize);
 
         var total = await filtered.CountAsync(cancellationToken).ConfigureAwait(false);
         var items = await filtered
             .OrderByDescending(g => g.GrantedAt)
             .ThenByDescending(g => g.Id)
-            .Skip(skip)
-            .Take(take)
+            .Skip(window.Skip)
+            .Take(window.Take)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 

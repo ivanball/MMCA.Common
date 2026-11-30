@@ -230,17 +230,6 @@ public class QueryFilterServiceTests
         QueryFilterService.ApplyFilters(Products(), filters, map).Should().ContainSingle();
     }
 
-    // ── RegisterStrategy ──
-    [Fact]
-    public void RegisterStrategy_NullType_Throws() =>
-        FluentActions.Invoking(() => QueryFilterService.RegisterStrategy(null!, new TestStrategy()))
-            .Should().Throw<ArgumentNullException>();
-
-    [Fact]
-    public void RegisterStrategy_NullStrategy_Throws() =>
-        FluentActions.Invoking(() => QueryFilterService.RegisterStrategy(typeof(string), null!))
-            .Should().Throw<ArgumentNullException>();
-
     // ── A mapped property must actually be applied, not silently dropped ──
     // ApplyFilters fell back to the DTO name while ValidateFilters fell back to the mapped entity
     // name, so a plain rename entry validated and was then skipped: the caller got an unfiltered
@@ -281,10 +270,5 @@ public class QueryFilterServiceTests
 
         QueryFilterService.ValidateFilters<Product>(filters, map).IsSuccess.Should().BeTrue();
         QueryFilterService.ApplyFilters(Products(), filters, map).Should().ContainSingle();
-    }
-
-    private sealed class TestStrategy : IFilterStrategy
-    {
-        public IQueryable<T> Apply<T>(IQueryable<T> query, string property, string op, string value) => query;
     }
 }

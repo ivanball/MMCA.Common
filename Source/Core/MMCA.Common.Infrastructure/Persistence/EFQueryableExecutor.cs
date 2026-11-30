@@ -11,10 +11,15 @@ namespace MMCA.Common.Infrastructure.Persistence;
 internal sealed class EFQueryableExecutor : IQueryableExecutor
 {
     /// <inheritdoc />
+    /// <remarks>
+    /// Goes through <see cref="Repositories.SpecificationEvaluator.ApplyIncludes{TEntity}"/>, the single
+    /// home of the split-query heuristic, so a collection path switches the query to split mode here
+    /// exactly as it does on the specification and string-include paths.
+    /// </remarks>
     public IQueryable<T> Include<T>(IQueryable<T> query, string navigationPropertyPath)
         where T : class
         => IsEfQuery(query)
-            ? EntityFrameworkQueryableExtensions.Include(query, navigationPropertyPath)
+            ? Repositories.SpecificationEvaluator.ApplyIncludes(query, [navigationPropertyPath])
             : query;
 
     /// <inheritdoc />

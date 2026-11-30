@@ -131,18 +131,14 @@ public sealed class EntityQueryPipeline(IQueryableExecutor queryableExecutor) : 
         // PATH 1 - Supported includes: Use EF Core .Include() for navigations where the
         // data source supports JOINs (e.g. SQL Server, SQLite). These translate to SQL
         // and execute server-side.
-        if (navigationMetadata.SupportedIncludes.Count != 0)
-        {
-            foreach (var include in navigationMetadata.SupportedIncludes)
-                query = queryableExecutor.Include(query, include.PropertyName);
-
-            // R24/§8: paginating a single-query collection-Include truncates child rows — EF applies
-            // Skip/Take to the JOIN-expanded set, so list (GetAll) reads return empty collections while
-            // by-id reads (no Skip) work. Force split-query when a child collection is included so each
-            // collection loads in its own statement — the documented EF remedy for this shape.
-            if (navigationMetadata.SupportedIncludes.Any(nav => nav.Type == NavigationType.ChildCollection))
-                query = queryableExecutor.AsSplitQuery(query);
-        }
+        //
+        // R24/§8: paginating a single-query collection-Include truncates child rows (EF applies
+        // Skip/Take to the JOIN-expanded set), so a child collection must load in split-query mode.
+        // That decision is not made here: the executor's Include routes through the one split-query
+        // heuristic (SpecificationEvaluator.ApplyIncludes), so this path and the specification path
+        // cannot choose differently for the same include.
+        foreach (var include in navigationMetadata.SupportedIncludes)
+            query = queryableExecutor.Include(query, include.PropertyName);
 
         // Apply specification criteria and dynamic filters BEFORE materializing —
         // this ensures the data source handles as much filtering as possible server-side,
@@ -277,12 +273,12 @@ public sealed class EntityQueryPipeline(IQueryableExecutor queryableExecutor) : 
         IQueryable<TEntity> query,
         EntityQueryParameters<TEntity> parameters)
     {
-        var (skip, take) = PagingMath.Clamp(
+        var window = PagingMath.Clamp(
             parameters.PageNumber!.Value,
             parameters.PageSize!.Value,
             MaxUnboundedResultLimit);
 
-        return query.Skip(skip).Take(take);
+        return query.Skip(window.Skip).Take(window.Take);
     }
 
     /// <summary>

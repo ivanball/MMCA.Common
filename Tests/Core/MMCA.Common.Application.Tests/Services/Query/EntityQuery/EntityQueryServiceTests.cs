@@ -382,6 +382,38 @@ public sealed class EntityQueryServiceTests
         result.Value.PaginationMetadata.TotalItemCount.Should().Be(25);
     }
 
+    // ── Property: the reported page and the read page come from one clamp ──
+    // Every boundary class of page number and page size (negative, zero, small, at and past the
+    // ceiling, past the reachable offset) crossed with every other: the metadata must report the
+    // very PageWindow the pipeline paged with, and the rows must be that window's Skip/Take slice.
+    [Fact]
+    public async Task GetAllAsync_ForAnyPaging_MetadataAndRowsAgreeWithOnePageWindow()
+    {
+        int[] pageNumbers = [int.MinValue, -1, 0, 1, 2, 3, 4, 8, 38, 4_000_000, 4_294_968, int.MaxValue - 1, int.MaxValue];
+        int[] pageSizes = [int.MinValue, -1, 0, 1, 2, 5, 10, 37, 999, 1000, 1001, 5000, int.MaxValue];
+        var data = Rows(37);
+        var sut = CreateSutOver(data);
+
+        foreach (var pageNumber in pageNumbers)
+        {
+            foreach (var pageSize in pageSizes)
+            {
+                var window = PagingMath.Clamp(pageNumber, pageSize, EntityQueryPipeline.MaxUnboundedResultLimit);
+
+                var result = await sut.GetAllAsync(pageNumber: pageNumber, pageSize: pageSize);
+
+                var because = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"page {pageNumber}, size {pageSize}");
+                result.IsSuccess.Should().BeTrue(because);
+                result.Value!.PaginationMetadata.CurrentPage.Should().Be(window.PageNumber, because);
+                result.Value.PaginationMetadata.PageSize.Should().Be(window.PageSize, because);
+                result.Value.Items.Cast<FakeEntityDTO>().Select(d => d.Id).Should().Equal(
+                    data.Skip(window.Skip).Take(window.Take).Select(e => e.Id),
+                    because);
+                window.Take.Should().BeOneOf([window.PageSize, 0], because);
+            }
+        }
+    }
+
     [Fact]
     public async Task GetAllAsync_Unpaginated_ReportsTheMaterializedRowCountAsPageSize()
     {

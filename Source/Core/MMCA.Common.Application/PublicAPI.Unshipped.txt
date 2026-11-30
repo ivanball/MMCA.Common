@@ -1,3 +1,25 @@
 #nullable enable
 MMCA.Common.Application.Interfaces.ITenantContext.IsAllTenants.get -> bool
 MMCA.Common.Application.Interfaces.ITenantContext.SetAllTenants() -> void
+*REMOVED*static MMCA.Common.Application.Services.Filtering.QueryFilterService.RegisterStrategy(System.Type! propertyType, MMCA.Common.Application.Services.Filtering.IFilterStrategy! strategy) -> void
+*REMOVED*static MMCA.Common.Application.Services.Query.PagingMath.Clamp(int pageNumber, int pageSize, int maxPageSize) -> (int Skip, int Take)
+const MMCA.Common.Application.Services.Filtering.QueryFilterService.MaxFilters = 50 -> int
+MMCA.Common.Application.Services.Query.PageWindow
+MMCA.Common.Application.Services.Query.PageWindow.Deconstruct(out int PageNumber, out int PageSize, out int Skip, out int Take) -> void
+MMCA.Common.Application.Services.Query.PageWindow.Equals(MMCA.Common.Application.Services.Query.PageWindow other) -> bool
+MMCA.Common.Application.Services.Query.PageWindow.PageNumber.get -> int
+MMCA.Common.Application.Services.Query.PageWindow.PageNumber.init -> void
+MMCA.Common.Application.Services.Query.PageWindow.PageSize.get -> int
+MMCA.Common.Application.Services.Query.PageWindow.PageSize.init -> void
+MMCA.Common.Application.Services.Query.PageWindow.PageWindow() -> void
+MMCA.Common.Application.Services.Query.PageWindow.PageWindow(int PageNumber, int PageSize, int Skip, int Take) -> void
+MMCA.Common.Application.Services.Query.PageWindow.Skip.get -> int
+MMCA.Common.Application.Services.Query.PageWindow.Skip.init -> void
+MMCA.Common.Application.Services.Query.PageWindow.Take.get -> int
+MMCA.Common.Application.Services.Query.PageWindow.Take.init -> void
+override MMCA.Common.Application.Services.Query.PageWindow.GetHashCode() -> int
+static MMCA.Common.Application.Services.Query.PageWindow.operator !=(MMCA.Common.Application.Services.Query.PageWindow left, MMCA.Common.Application.Services.Query.PageWindow right) -> bool
+static MMCA.Common.Application.Services.Query.PageWindow.operator ==(MMCA.Common.Application.Services.Query.PageWindow left, MMCA.Common.Application.Services.Query.PageWindow right) -> bool
+static MMCA.Common.Application.Services.Query.PagingMath.Clamp(int pageNumber, int pageSize, int maxPageSize) -> MMCA.Common.Application.Services.Query.PageWindow
+~override MMCA.Common.Application.Services.Query.PageWindow.Equals(object obj) -> bool
+~override MMCA.Common.Application.Services.Query.PageWindow.ToString() -> string

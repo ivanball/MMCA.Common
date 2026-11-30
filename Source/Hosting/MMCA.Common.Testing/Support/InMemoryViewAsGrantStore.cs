@@ -71,14 +71,14 @@ public sealed class InMemoryViewAsGrantStore : IViewAsGrantStore
         ArgumentNullException.ThrowIfNull(request);
 
         var filtered = ViewAsGrantLogQuery.Filter(_grants.AsQueryable(), request, now).ToList();
-        var (skip, take) = PagingMath.Clamp(request.PageNumber, request.PageSize, ViewAsGrantListRequest.MaxPageSize);
+        var window = PagingMath.Clamp(request.PageNumber, request.PageSize, ViewAsGrantListRequest.MaxPageSize);
         IReadOnlyList<ViewAsGrant> page =
         [
             .. filtered
                 .OrderByDescending(g => g.GrantedAt)
                 .ThenByDescending(g => g.Id)
-                .Skip(skip)
-                .Take(take),
+                .Skip(window.Skip)
+                .Take(window.Take),
         ];
 
         return Task.FromResult((page, filtered.Count));

@@ -721,10 +721,11 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
     /// on a negative value, so every input is floored or clamped here before it is passed in.
     /// </para>
     /// <para>
-    /// The clamp is recomputed here instead of being read back from <see cref="Query.PagingMath"/>:
-    /// that helper returns a <c>(0, 0)</c> sentinel for a page whose offset is unreachable, and
-    /// reporting that take as the page size would advertise <c>PageSize = 0</c> for a request whose
-    /// page size was perfectly valid.
+    /// A paginated read takes its page number and page size from the same <see cref="PageWindow"/>
+    /// <see cref="Query.PagingMath"/> hands the pipeline, so the metadata cannot drift from the page
+    /// actually read. The window's page size stays the clamped request even when its <c>Take</c> is
+    /// the 0 sentinel for an unreachable offset, so the metadata never advertises <c>PageSize = 0</c>
+    /// for a request whose page size was perfectly valid.
     /// </para>
     /// </remarks>
     private static PaginationMetadata BuildPaginationMetadata(int totalItemCount, int? pageNumber, int? pageSize)
@@ -747,14 +748,15 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
                 currentPage: 1);
         }
 
-        // Floor and ceiling together mirror exactly what PagingMath applied for this request: it
-        // takes at least one row and at most the framework ceiling, and treats any page below 1 as
-        // page 1. Without the floor, pageSize = 0 would advertise PageSize = 0 and collapse every
-        // derived value to 0 while the pipeline had really fetched one row (and a negative value
-        // would make the constructor throw).
+        // The same window the pipeline paged with: at least one row, at most the framework ceiling,
+        // and any page below 1 served as page 1. Without that floor, pageSize = 0 would advertise
+        // PageSize = 0 and collapse every derived value to 0 while the pipeline had really fetched
+        // one row (and a negative value would make the constructor throw).
+        var window = PagingMath.Clamp(pageNumber.Value, pageSize.Value, Query.EntityQueryPipeline.MaxUnboundedResultLimit);
+
         return new PaginationMetadata(
             totalItemCount: safeTotalItemCount,
-            pageSize: Math.Clamp(pageSize.Value, 1, Query.EntityQueryPipeline.MaxUnboundedResultLimit),
-            currentPage: Math.Max(pageNumber.Value, 1));
+            pageSize: window.PageSize,
+            currentPage: window.PageNumber);
     }
 }
