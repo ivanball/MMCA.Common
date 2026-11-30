@@ -26,7 +26,7 @@ namespace MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration
 /// </summary>
 /// <param name="scopeFactory">Factory for creating a DI scope per visited target.</param>
 /// <param name="logger">Logger for requeue and purge diagnostics.</param>
-/// <param name="options">Queue settings supplying <c>MaxAttempts</c> and the scheduling target.</param>
+/// <param name="options">Queue settings supplying the scheduling target.</param>
 /// <param name="tableTargets">Decides which databases (and per-tenant copies) hold a queue table this host owns.</param>
 /// <param name="signal">Signal that wakes the processor as soon as a requeue lands.</param>
 /// <param name="timeProvider">Clock behind the purge threshold; injected so tests can drive it
@@ -61,7 +61,6 @@ public sealed partial class InternalCommandAdministration(
         if (targets.Count == 0)
             return Result.Failure<long>(UnknownSourceError(dataSource));
 
-        var maxAttempts = _settings.MaxAttempts;
         var pending = 0L;
 
         foreach (var target in targets)
@@ -69,7 +68,7 @@ public sealed partial class InternalCommandAdministration(
             pending += await VisitAsync(
                 target,
                 async context => await context.Set<InternalCommandMessage>()
-                    .Where(c => c.ProcessedOn == null && c.DeadLetteredOn == null && c.Attempts < maxAttempts)
+                    .Where(c => c.ProcessedOn == null && c.DeadLetteredOn == null)
                     .LongCountAsync(cancellationToken)
                     .ConfigureAwait(false),
                 cancellationToken).ConfigureAwait(false);

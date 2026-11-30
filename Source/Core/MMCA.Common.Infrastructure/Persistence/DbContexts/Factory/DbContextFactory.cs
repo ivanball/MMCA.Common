@@ -157,11 +157,9 @@ public sealed class DbContextFactory(
         context.OutboxOriginAccessor = () => new OutboxOrigin(
             _currentUserService.UserId,
             AmbientOrigin.FlattenRoles(_currentUserService.Roles),
+            AmbientOrigin.FlattenPermissions(_currentUserService.User),
             tenantContext.TenantId,
-            correlationContext?.CorrelationId)
-        {
-            UserPermissions = AmbientOrigin.FlattenPermissions(_currentUserService.User),
-        };
+            correlationContext?.CorrelationId);
     }
 
     /// <summary>

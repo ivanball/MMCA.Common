@@ -136,17 +136,17 @@ public sealed partial class OutboxCleanupService(
     }
 
     /// <summary>
-    /// Handles the dead-lettered rows (retries exhausted) of one source. They keep <c>ProcessedOn</c>
-    /// null forever, so the <see cref="OutboxProcessor"/>'s poll excludes them
-    /// (<c>RetryCount &lt; MaxRetries</c>) but the processed sweep never reaches them either: they
-    /// accumulate AND stay in the <c>ProcessedOn IS NULL</c> pending index that every poll re-scans.
+    /// Handles the dead-lettered rows of one source. They keep <c>ProcessedOn</c> null forever, so
+    /// the <see cref="OutboxProcessor"/>'s poll excludes them (<c>DeadLetteredOn IS NULL</c>) but the
+    /// processed sweep never reaches them either: they accumulate AND stay in the
+    /// <c>ProcessedOn IS NULL</c> pending index that every poll re-scans.
     /// <para>
     /// Their window is <c>Outbox:DeadLetterRetentionDays</c>, falling back to <c>RetentionDays</c>,
-    /// and it runs from the last failed attempt: the sweep keys on <c>LockedUntil</c>, which the
-    /// processor stamps on every failed attempt (the exhausting one included, and on the
-    /// unresolvable-type dead-letter path) and which a replay clears and the next failure re-stamps,
-    /// falling back to <c>OccurredOn</c> when it is null. A replayed or long-delayed row therefore
-    /// keeps its full window instead of being purged on the next sweep. Past it they are
+    /// and it runs from the moment the row was dead-lettered: the sweep keys on
+    /// <c>DeadLetteredOn</c>, which the processor stamps on both dead-letter paths (retries
+    /// exhausted, unresolvable type), a replay clears, and the next dead-lettering re-stamps. A
+    /// replayed row therefore gets a full window again instead of being purged on the next sweep,
+    /// and a row is never judged by a <c>MaxRetries</c> value that has since changed. Past it they are
     /// deleted, and the deletion is logged at Warning with its count, because it destroys the only
     /// record that the event was ever raised. Widen the window to keep them available for diagnosis
     /// and for replay through <c>IOutboxAdministration.ReplayDeadLettersAsync</c>.
@@ -163,14 +163,13 @@ public sealed partial class OutboxCleanupService(
         var deadLetterCutoff = _timeProvider.GetUtcNow().UtcDateTime
             .Subtract(TimeSpan.FromDays(deadLetterRetentionDays));
 
-        var maxRetries = _settings.MaxRetries;
         // Reported even when a later batch fails: this deletes the only record the event was raised.
-        return BatchedDelete.DeleteAsync<OutboxMessage, DateTime>(
+        return BatchedDelete.DeleteAsync<OutboxMessage, DateTime?>(
             context,
             m => m.ProcessedOn == null
-                && m.RetryCount >= maxRetries
-                && (m.LockedUntil ?? m.OccurredOn) < deadLetterCutoff,
-            m => m.LockedUntil ?? m.OccurredOn,
+                && m.DeadLetteredOn != null
+                && m.DeadLetteredOn < deadLetterCutoff,
+            m => m.DeadLetteredOn,
             deadLettered =>
             {
                 if (deadLettered > 0)

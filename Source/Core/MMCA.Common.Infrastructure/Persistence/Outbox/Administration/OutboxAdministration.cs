@@ -28,7 +28,7 @@ namespace MMCA.Common.Infrastructure.Persistence.Outbox.Administration;
 /// </summary>
 /// <param name="scopeFactory">Factory for creating a DI scope per visited target.</param>
 /// <param name="logger">Logger for replay diagnostics.</param>
-/// <param name="outboxOptions">Outbox settings supplying <c>MaxRetries</c> and the publish target.</param>
+/// <param name="outboxOptions">Outbox settings supplying the publish target.</param>
 /// <param name="tableTargets">Decides which databases (and per-tenant copies) hold an outbox table this host owns.</param>
 /// <param name="outboxSignal">Signal that wakes the processor as soon as a replay lands.</param>
 /// <param name="messageBusOptions">Message-bus settings; <see cref="RepublishProcessedAsync"/> refuses
@@ -92,7 +92,6 @@ public sealed partial class OutboxAdministration(
         // simply comes back empty.
         var perTarget = (int)Math.Min((long)skip + take, int.MaxValue);
 
-        var maxRetries = _settings.MaxRetries;
         List<OutboxDeadLetter> collected = [];
 
         foreach (var target in targets)
@@ -107,7 +106,7 @@ public sealed partial class OutboxAdministration(
             var page = await VisitAsync(
                 target,
                 async context => await context.Set<OutboxMessage>().AsNoTracking()
-                    .Where(m => m.ProcessedOn == null && m.RetryCount >= maxRetries)
+                    .Where(m => m.ProcessedOn == null && m.DeadLetteredOn != null)
                     .OrderBy(m => m.OccurredOn)
                     .ThenBy(m => m.Id)
                     .Take(perTarget)
@@ -118,7 +117,9 @@ public sealed partial class OutboxAdministration(
                         m.OccurredOn,
                         m.RetryCount,
                         m.LastError,
-                        m.OrderingKey))
+                        m.OrderingKey,
+                        m.DeadLetteredOn!.Value,
+                        m.DeadLetterReason))
                     .ToListAsync(cancellationToken)
                     .ConfigureAwait(false),
                 cancellationToken).ConfigureAwait(false);
@@ -144,7 +145,6 @@ public sealed partial class OutboxAdministration(
         if (targets.Count == 0)
             return Result.Failure<int>([UnknownSourceError(dataSource)]);
 
-        var maxRetries = _settings.MaxRetries;
         Guid[] idFilter = ids is { Count: > 0 } ? [.. ids] : [];
         var replayed = 0;
 
@@ -155,19 +155,22 @@ public sealed partial class OutboxAdministration(
                 async context =>
                 {
                     var query = context.Set<OutboxMessage>()
-                        .Where(m => m.ProcessedOn == null && m.RetryCount >= maxRetries);
+                        .Where(m => m.ProcessedOn == null && m.DeadLetteredOn != null);
 
                     if (idFilter.Length > 0)
                     {
                         query = query.Where(m => idFilter.Contains(m.Id));
                     }
 
-                    // RetryCount back to zero is what returns the row to the poll's predicate; the
+                    // Clearing the dead-letter stamp and reason is what returns the row to the poll's
+                    // predicate, and RetryCount back to zero gives it the full retry budget again; the
                     // lease is cleared so it is claimable on the very next cycle instead of after
                     // LeaseSeconds. LastError survives on purpose: it is the record of WHY this row
                     // needed replaying, and a replay that erased it would destroy the only evidence.
                     return await query.ExecuteUpdateAsync(
                         s => s
+                            .SetProperty(m => m.DeadLetteredOn, (DateTime?)null)
+                            .SetProperty(m => m.DeadLetterReason, (string?)null)
                             .SetProperty(m => m.RetryCount, 0)
                             .SetProperty(m => m.LockedUntil, (DateTime?)null)
                             .SetProperty(m => m.LockToken, (Guid?)null),
@@ -283,7 +286,6 @@ public sealed partial class OutboxAdministration(
         if (targets.Count == 0)
             return Result.Failure<long>([UnknownSourceError(dataSource)]);
 
-        var maxRetries = _settings.MaxRetries;
         var pending = 0L;
 
         foreach (var target in targets)
@@ -291,7 +293,7 @@ public sealed partial class OutboxAdministration(
             pending += await VisitAsync(
                 target,
                 async context => await context.Set<OutboxMessage>()
-                    .Where(m => m.ProcessedOn == null && m.RetryCount < maxRetries)
+                    .Where(m => m.ProcessedOn == null && m.DeadLetteredOn == null)
                     .LongCountAsync(cancellationToken)
                     .ConfigureAwait(false),
                 cancellationToken).ConfigureAwait(false);

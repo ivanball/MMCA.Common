@@ -59,6 +59,13 @@ public abstract class SoftDeleteEnforcementTestsBase
         // credential would have to be filtered out of the sign-in lookup forever, with a missed filter
         // failing OPEN on a key the user removed.
         "MMCA.Common.Infrastructure.Persistence.Auth.EFPasskeyCredentialStore",
+
+        // The inbox revoke (ADR-021). An inbox row is framework bookkeeping (no IsDeleted, no audit
+        // stamps) whose only meaning is "this handler finished this message". When the handler fails
+        // after a save already committed it, the row is false and must be gone, or the redelivery
+        // skips a handler that never finished; a soft-deleted row would have to be filtered out of
+        // every dedup check forever, with a missed filter silently dropping work.
+        "MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxRecorder",
     ];
 
     protected abstract IArchitectureMap Map { get; }

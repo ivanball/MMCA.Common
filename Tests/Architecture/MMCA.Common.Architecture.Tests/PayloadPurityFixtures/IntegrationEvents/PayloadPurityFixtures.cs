@@ -25,3 +25,14 @@ internal sealed record FixtureLeakedPayload(AuditableBaseEntity<int>? Entity);
 /// </summary>
 /// <param name="Sku">A primitive payload field.</param>
 internal sealed record FixtureCleanEvent(string Sku) : BaseIntegrationEvent;
+
+/// <summary>
+/// A deliberately BAD integration event that holds an entity DIRECTLY on its wire shape. Exists so
+/// the entity-payload rule (G4-5) can be proved to fire on the plainest form of the mistake: an
+/// entity graph on the wire is how an event contract acquires a reference cycle.
+/// </summary>
+internal sealed record FixtureEntityHoldingEvent : BaseIntegrationEvent
+{
+    /// <summary>The entity the event should have projected onto primitives.</summary>
+    public AuditableBaseEntity<int>? Order { get; init; }
+}

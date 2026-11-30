@@ -94,6 +94,26 @@ public sealed class DependencyInjectionBrokerMessagingTests
             .BeFalse("nothing is off, so there is nothing to warn about");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AddBrokerMessaging_RegistersTheInboxRecorder_OnlyWhenTheInboxIsEnabled(bool enableInbox)
+    {
+        // G4-1: ScopedIntegrationEventHandlerBase stages its row through the recorder when one is
+        // registered, so its absence is what keeps a disabled inbox from writing rows.
+        var services = WithTransport(out _);
+
+        services.AddBrokerMessaging(ConfigurationFor(enableInbox: enableInbox));
+
+        var recorder = services.SingleOrDefault(
+            d => d.ServiceType == typeof(MMCA.Common.Application.Interfaces.Events.IInboxRecorder));
+
+        if (enableInbox)
+            recorder!.ImplementationType.Should().Be<EfInboxRecorder>();
+        else
+            recorder.Should().BeNull();
+    }
+
     [Fact]
     public void AddBrokerMessaging_InboxSettingOmitted_DefaultsToTheEfStoreUnderABroker()
     {

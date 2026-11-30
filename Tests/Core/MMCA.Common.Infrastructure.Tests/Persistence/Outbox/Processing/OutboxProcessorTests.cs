@@ -275,10 +275,11 @@ public sealed class OutboxProcessorTests : IDisposable
         // Assert
         OutboxMessage deadLettered = await _dbContext.Set<OutboxMessage>().SingleAsync();
         deadLettered.ProcessedOn.Should().BeNull("a dead letter was never delivered");
-        deadLettered.RetryCount.Should().Be(new OutboxSettings().MaxRetries);
+        deadLettered.RetryCount.Should().Be(2, "G4-3: the count is the attempts actually made, not a forced MaxRetries");
         deadLettered.LastError.Should().Contain("Cannot resolve type");
-        deadLettered.LockedUntil.Should().NotBeNull(
+        deadLettered.DeadLetteredOn.Should().NotBeNull(
             "L234: the dead-letter retention window runs from this stamp, not from OccurredOn");
+        deadLettered.DeadLetterReason.Should().Be("type_unresolvable");
 
         // A later cycle must not pick the row up again, even once its type would resolve.
         await _dbContext.Set<OutboxMessage>()
@@ -486,9 +487,12 @@ public sealed class OutboxProcessorTests : IDisposable
     [Fact]
     public async Task SkipsMaxRetriedMessages_DoesNotPickUpExhaustedRetries()
     {
-        // Arrange: message has already exhausted all 5 retries
+        // Arrange: message has already exhausted all 5 retries and was dead-lettered for it (G4-3:
+        // the stamp, not the count, is what keeps it out of the poll).
         OutboxMessage message = CreateEligibleMessage();
         message.RetryCount = 5;
+        message.DeadLetteredOn = DateTime.UtcNow.AddMinutes(-1);
+        message.DeadLetterReason = "retries_exhausted";
         _dbContext.Set<OutboxMessage>().Add(message);
         await _dbContext.SaveChangesAsync();
 
@@ -924,6 +928,66 @@ public sealed class OutboxProcessorTests : IDisposable
         _dispatcherMock.Verify(
             d => d.DispatchAsync(It.IsAny<IEnumerable<IDomainEvent>>(), It.IsAny<CancellationToken>()),
             Times.Once);
+    }
+
+    // -- G4-3: the dead letter is an explicit state, not a reading of RetryCount against a setting --
+    [Fact]
+    public async Task RaisingMaxRetries_DoesNotResurrectADeadLetteredRow()
+    {
+        // Dead-letter the row under MaxRetries 1 (its first failure exhausts it).
+        _dispatcherMock
+            .Setup(d => d.DispatchAsync(It.IsAny<IEnumerable<IDomainEvent>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("permanently failing handler"));
+        _dbContext.Set<OutboxMessage>().Add(CreateEligibleMessage());
+        await _dbContext.SaveChangesAsync();
+
+        using (OutboxProcessor strict = CreateProcessor(new OutboxSettings { MaxRetries = 1 }))
+        {
+            await strict.ProcessPendingMessagesAsync(CancellationToken.None);
+        }
+
+        OutboxMessage deadLettered = await _dbContext.Set<OutboxMessage>().AsNoTracking().SingleAsync();
+        deadLettered.DeadLetteredOn.Should().NotBeNull("exhaustion is recorded on the row, not inferred from the count");
+        deadLettered.DeadLetterReason.Should().Be("retries_exhausted");
+
+        // Raise the budget and let the row's backoff lapse: an operator widening MaxRetries must
+        // not silently replay every dead letter the old setting produced. Replay is an explicit
+        // operator action (IOutboxAdministration.ReplayDeadLettersAsync).
+        await _dbContext.Set<OutboxMessage>()
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.LockedUntil, (DateTime?)null));
+        _dbContext.ChangeTracker.Clear();
+        _dispatcherMock.Invocations.Clear();
+
+        using (OutboxProcessor lenient = CreateProcessor(new OutboxSettings { MaxRetries = 5 }))
+        {
+            await lenient.ProcessPendingMessagesAsync(CancellationToken.None);
+        }
+
+        _dispatcherMock.Verify(
+            d => d.DispatchAsync(It.IsAny<IEnumerable<IDomainEvent>>(), It.IsAny<CancellationToken>()),
+            Times.Never,
+            "a dead-lettered row stays dead-lettered whatever MaxRetries says now");
+    }
+
+    [Fact]
+    public async Task LoweringMaxRetries_DoesNotKillAPendingRow()
+    {
+        // A pending row that has spent three attempts under the old budget of five.
+        OutboxMessage message = CreateEligibleMessage();
+        message.RetryCount = 3;
+        _dbContext.Set<OutboxMessage>().Add(message);
+        await _dbContext.SaveChangesAsync();
+        _dbContext.ChangeTracker.Clear();
+
+        // Lowering the budget below the row's count must not strand it outside the poll: it is
+        // still pending, so it is still attempted, and it succeeds.
+        using (OutboxProcessor stricter = CreateProcessor(new OutboxSettings { MaxRetries = 2 }))
+        {
+            await stricter.ProcessPendingMessagesAsync(CancellationToken.None);
+        }
+
+        OutboxMessage delivered = await _dbContext.Set<OutboxMessage>().AsNoTracking().SingleAsync();
+        delivered.ProcessedOn.Should().NotBeNull("a pending row is delivered, whatever MaxRetries says now");
     }
 
     // ── Retry exhaustion: Error log + dead-letter metric with reason=retries_exhausted ──

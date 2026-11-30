@@ -11,6 +11,7 @@ using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.Permissions;
 using MMCA.Common.Application.Auth.ViewAs;
+using MMCA.Common.Application.DomainEvents;
 using MMCA.Common.Application.FeatureFlags;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Domain.Entities;
@@ -842,6 +843,11 @@ public abstract class ApplicationDbContext(
             entity.Property(e => e.TraceId).HasMaxLength(64).IsUnicode(false);
             entity.Property(e => e.SpanId).HasMaxLength(64).IsUnicode(false);
 
+            // The explicit dead-letter state (G4-3). Both nullable, so adding them is expand-only
+            // (ADR-057); the reason is a short metric-style code, never free text.
+            entity.Property(e => e.DeadLetteredOn);
+            entity.Property(e => e.DeadLetterReason).HasMaxLength(256).IsUnicode(false);
+
             // The request's sampling decision (W3C trace flags), nullable so the column is
             // expand-only (ADR-057): a row written before it existed reads as not sampled. tinyint on
             // SQL Server, smallint on PostgreSQL, INTEGER on SQLite. Same on InternalCommands below.
@@ -863,12 +869,12 @@ public abstract class ApplicationDbContext(
             entity.Property(e => e.UserPermissions);
 
             // Poll path (OutboxProcessor): pending rows, oldest first. The processor also filters on
-            // RetryCount and LockedUntil, so both ride along as included columns; without them every
-            // candidate row the index returns costs a key lookup back into the table.
+            // DeadLetteredOn and LockedUntil, so both ride along as included columns; without them
+            // every candidate row the index returns costs a key lookup back into the table.
             IncludeColumns(
                     engine,
                     entity.HasIndex(e => new { e.ProcessedOn, e.OccurredOn }),
-                    nameof(OutboxMessage.RetryCount),
+                    nameof(OutboxMessage.DeadLetteredOn),
                     nameof(OutboxMessage.LockedUntil))
                   .HasFilter($"{processedOn} IS NULL")
                   .HasDatabaseName("IX_OutboxMessages_Pending");
@@ -888,7 +894,7 @@ public abstract class ApplicationDbContext(
             IncludeColumns(
                     engine,
                     entity.HasIndex(e => new { e.OrderingKey, e.OccurredOn }),
-                    nameof(OutboxMessage.RetryCount))
+                    nameof(OutboxMessage.DeadLetteredOn))
                   .HasFilter($"{orderingKey} IS NOT NULL AND {processedOn} IS NULL")
                   .HasDatabaseName("IX_OutboxMessages_Ordering");
         });
@@ -904,12 +910,25 @@ public abstract class ApplicationDbContext(
             entity.ToTable("InboxMessages", "dbo");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.EventType).IsRequired().HasMaxLength(500).IsUnicode(false);
-            entity.HasIndex(e => e.MessageId)
-                  .IsUnique()
-                  .HasDatabaseName("IX_InboxMessages_MessageId");
 
-            // Retention path (OutboxCleanupService.PurgeInbox): the unique index above is on MessageId,
-            // so the age-based purge had nothing to seek and scanned the table.
+            // The handler half of the key (ADR-021). Defaulted to '' in the database so the migration
+            // that adds it backfills every existing row with the legacy value, which reads as "every
+            // handler of this message already ran": exactly what a message-wide row meant.
+            entity.Property(e => e.Consumer)
+                  .IsRequired()
+                  .HasMaxLength(InboxConsumerNameAttribute.MaxLength)
+                  .IsUnicode(false)
+                  .HasDefaultValue(string.Empty);
+
+            // One row per (message, handler). This REPLACES the old unique index on MessageId alone,
+            // in the same migration: kept as an expand step it would reject the second handler's row.
+            // The leading MessageId column still serves the per-message lookups.
+            entity.HasIndex(e => new { e.MessageId, e.Consumer })
+                  .IsUnique()
+                  .HasDatabaseName("IX_InboxMessages_MessageId_Consumer");
+
+            // Retention path (OutboxCleanupService.PurgeInbox): the unique index above leads with
+            // MessageId, so the age-based purge had nothing to seek and scanned the table.
             entity.HasIndex(e => e.ProcessedOn)
                   .HasDatabaseName("IX_InboxMessages_ProcessedOn");
         });
@@ -949,7 +968,7 @@ public abstract class ApplicationDbContext(
             entity.Property(e => e.TenantId).HasMaxLength(TenantIdMaxLength).IsUnicode(false);
 
             // Claim path (InternalCommandProcessor): runnable rows, earliest scheduled first. The
-            // poll also filters on Attempts and ClaimedUntil, so both ride along as included columns;
+            // poll filters on ClaimedUntil and reads Attempts, so both ride along as included columns;
             // without them every candidate row the index returns costs a key lookup back into the
             // table. Filtered to rows that are neither completed nor abandoned, which is the only
             // partition the poll ever reads.

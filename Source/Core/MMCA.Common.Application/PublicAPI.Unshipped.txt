@@ -42,3 +42,20 @@ MMCA.Common.Application.Validation.UsCityRules<T>.UsCityRules(System.Linq.Expres
 MMCA.Common.Application.Validation.UsStateRules<T>.UsStateRules(System.Linq.Expressions.Expression<System.Func<T, string?>!>! selector, string? codePrefix = null) -> void
 MMCA.Common.Application.Validation.UsZipCodeRules<T>.UsZipCodeRules(System.Linq.Expressions.Expression<System.Func<T, string?>!>! selector, string? codePrefix = null) -> void
 *REMOVED*MMCA.Common.Application.UseCases.Markers.IRequiresMfa
+*REMOVED*MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.Deconstruct(out System.Guid Id, out string! DataSource, out string! EventType, out System.DateTime OccurredOn, out int RetryCount, out string? LastError, out string? OrderingKey) -> void
+*REMOVED*MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.OutboxDeadLetter(System.Guid Id, string! DataSource, string! EventType, System.DateTime OccurredOn, int RetryCount, string? LastError, string? OrderingKey) -> void
+MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.Deconstruct(out System.Guid Id, out string! DataSource, out string! EventType, out System.DateTime OccurredOn, out int RetryCount, out string? LastError, out string? OrderingKey, out System.DateTime DeadLetteredOn, out string? DeadLetterReason) -> void
+MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.OutboxDeadLetter(System.Guid Id, string! DataSource, string! EventType, System.DateTime OccurredOn, int RetryCount, string? LastError, string? OrderingKey, System.DateTime DeadLetteredOn, string? DeadLetterReason) -> void
+MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.DeadLetteredOn.get -> System.DateTime
+MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.DeadLetteredOn.init -> void
+MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.DeadLetterReason.get -> string?
+MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.DeadLetterReason.init -> void
+MMCA.Common.Application.DomainEvents.InboxConsumer
+static MMCA.Common.Application.DomainEvents.InboxConsumer.NameOf(System.Type! handlerType) -> string!
+MMCA.Common.Application.DomainEvents.InboxConsumerNameAttribute
+MMCA.Common.Application.DomainEvents.InboxConsumerNameAttribute.InboxConsumerNameAttribute(string! name) -> void
+const MMCA.Common.Application.DomainEvents.InboxConsumerNameAttribute.MaxLength = 256 -> int
+MMCA.Common.Application.DomainEvents.InboxConsumerNameAttribute.Name.get -> string!
+MMCA.Common.Application.Interfaces.Events.IInboxRecorder
+MMCA.Common.Application.Interfaces.Events.IInboxRecorder.Stage(System.Guid messageId, string! eventType, string! consumer) -> void
+MMCA.Common.Application.Interfaces.Events.IInboxRecorder.RevokeAsync(System.Guid messageId, string! consumer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!

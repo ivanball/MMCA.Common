@@ -9,3 +9,5 @@ MMCA.Common.Testing.Architecture.CqrsContractTestsBase.CqrsContracts_ShouldMatch
 MMCA.Common.Testing.Architecture.CqrsContractTestsBase.CqrsContractTestsBase() -> void
 abstract MMCA.Common.Testing.Architecture.CqrsContractTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.CqrsContractsMatchHandlers(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
+MMCA.Common.Testing.Architecture.EventConventionTestsBase.IntegrationEvents_ShouldNotHold_Entities() -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.IntegrationEventPayloadsHoldNoEntities(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void

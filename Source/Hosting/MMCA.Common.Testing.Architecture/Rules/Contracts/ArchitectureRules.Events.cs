@@ -40,6 +40,114 @@ public static partial class ArchitectureRules
             "integration events must carry [EventName] so persisted outbox and inbox rows survive a rename, namespace move or assembly move of the event type");
     }
 
+    /// <summary>
+    /// No integration event holds an entity on its wire shape, directly or through a nested payload
+    /// type, a collection or a nullable: an entity is any class implementing the framework's
+    /// <c>IBaseEntity&lt;TId&gt;</c>, wherever it is declared.
+    /// </summary>
+    /// <remarks>
+    /// The outbox serializer refuses a reference cycle with a <c>JsonException</c> rather than
+    /// silently writing the back-reference as null, and an entity graph (a child pointing at its
+    /// aggregate, an aggregate listing its children) is how an event contract acquires one. This
+    /// rule moves that failure from the first runtime save to the build. It overlaps
+    /// <see cref="IntegrationEventPayloadsAreDomainFree"/> on purpose: that rule judges by the
+    /// declaring ASSEMBLY's name and stops at framework types, this one judges by the TYPE and walks
+    /// every non-platform payload type, so an entity declared outside a <c>*.Domain</c> assembly, or
+    /// reached through a framework type, is still caught.
+    /// </remarks>
+    /// <param name="map">The repo's architecture map.</param>
+    public static void IntegrationEventPayloadsHoldNoEntities(IArchitectureMap map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+
+        var violations = new List<string>();
+
+        foreach (var eventType in IntegrationEvents(map))
+        {
+            foreach (var (path, entityType) in EntitiesReachableFrom(eventType, eventType.Name, []))
+            {
+                violations.Add($"  - {eventType.FullName}: {path} is typed {entityType.Name}, an entity");
+            }
+        }
+
+        ArchitectureAssert.NoViolations(violations,
+            "integration events must not carry entities: an entity graph puts reference cycles and the producer's "
+            + "internal model on the wire, and the outbox serializer refuses a cycle at write time. "
+            + "Project the values onto primitives or a contract record in Shared");
+    }
+
+    /// <summary>
+    /// Walks a type's public instance properties, reporting every reachable entity type. Recurses
+    /// into any payload type outside the platform (the BCL and Microsoft libraries are not walked),
+    /// bounded by <paramref name="visited"/> so a self-referencing payload terminates.
+    /// </summary>
+    /// <param name="type">The type whose properties to walk.</param>
+    /// <param name="path">The property path walked so far, used in the message.</param>
+    /// <param name="visited">The types already walked on this branch.</param>
+    /// <returns>One entry per reachable entity type, with the path that reaches it.</returns>
+    private static IEnumerable<(string Path, Type EntityType)> EntitiesReachableFrom(
+        Type type,
+        string path,
+        HashSet<Type> visited)
+    {
+        if (!visited.Add(type))
+        {
+            yield break;
+        }
+
+        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            var propertyPath = $"{path}.{property.Name}";
+
+            foreach (var candidate in UnwrapTypeArguments(property.PropertyType))
+            {
+                if (IsEntityType(candidate))
+                {
+                    yield return (propertyPath, candidate);
+                    continue;
+                }
+
+                if (!IsWalkablePayloadType(candidate))
+                {
+                    continue;
+                }
+
+                foreach (var nested in EntitiesReachableFrom(candidate, propertyPath, visited))
+                {
+                    yield return nested;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// True for a class implementing <c>MMCA.Common.Domain.Interfaces.IBaseEntity&lt;TId&gt;</c>,
+    /// matched by name because this package takes no reference on MMCA.Common.Domain.
+    /// </summary>
+    private static bool IsEntityType(Type type) =>
+        type.IsClass
+        && type.GetInterfaces().Any(i => string.Equals(i.Namespace, EntityInterfaceNamespace, StringComparison.Ordinal)
+            && string.Equals(i.Name, EntityInterfaceName, StringComparison.Ordinal));
+
+    /// <summary>
+    /// True for a payload type worth walking: not a primitive, enum or string, and not declared by
+    /// the platform (System or Microsoft assemblies), whose types hold no entities and would make the
+    /// walk recurse through the whole runtime.
+    /// </summary>
+    private static bool IsWalkablePayloadType(Type type)
+    {
+        if (type.IsPrimitive || type.IsEnum || type == typeof(string) || type.IsGenericParameter)
+        {
+            return false;
+        }
+
+        var assemblyName = type.Assembly.GetName().Name ?? string.Empty;
+        return !assemblyName.StartsWith("System", StringComparison.Ordinal)
+            && !assemblyName.StartsWith("Microsoft", StringComparison.Ordinal)
+            && !string.Equals(assemblyName, "mscorlib", StringComparison.Ordinal)
+            && !string.Equals(assemblyName, "netstandard", StringComparison.Ordinal);
+    }
+
     /// <summary>Integration events live in a <c>*.IntegrationEvents</c> namespace within the Shared layer.</summary>
     public static void IntegrationEventsResideInSharedIntegrationEventsNamespace(IArchitectureMap map)
     {
@@ -76,6 +184,12 @@ public static partial class ArchitectureRules
 
     /// <summary>Matched by name: this package takes no reference on MMCA.Common.Domain.</summary>
     private const string EventNameAttributeFullName = "MMCA.Common.Domain.Attributes.EventNameAttribute";
+
+    /// <summary>The namespace of the framework's entity contract, matched by name for the same reason.</summary>
+    private const string EntityInterfaceNamespace = "MMCA.Common.Domain.Interfaces";
+
+    /// <summary>The metadata name of <c>IBaseEntity&lt;TId&gt;</c>, the interface every entity implements.</summary>
+    private const string EntityInterfaceName = "IBaseEntity`1";
 
     private static string DescribeIntegrationEvent(Type eventType, NullabilityInfoContext nullability)
     {

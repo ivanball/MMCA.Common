@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace MMCA.Common.Infrastructure.Messaging;
 
@@ -26,13 +25,10 @@ internal static class BrokerWire
 
     /// <summary>
     /// The body serializer options. Identical to the options <c>OutboxMessage</c> serializes its
-    /// payload with (cycle-ignoring, otherwise the System.Text.Json defaults), so an event that
+    /// payload with (the System.Text.Json defaults, so a reference cycle throws), so an event that
     /// round-trips through the outbox round-trips through the broker in exactly the same shape. Kept
     /// as a copy rather than a shared reference because the outbox's instance is private to the
     /// persistence layer.
     /// </summary>
-    internal static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        ReferenceHandler = ReferenceHandler.IgnoreCycles,
-    };
+    internal static readonly JsonSerializerOptions JsonOptions = new();
 }

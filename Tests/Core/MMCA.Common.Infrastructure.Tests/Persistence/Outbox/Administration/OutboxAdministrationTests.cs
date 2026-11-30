@@ -98,6 +98,23 @@ public sealed class OutboxAdministrationTests : IDisposable
         oldest.LastError.Should().Be("boom", "the failure is the first thing an operator needs");
         oldest.OrderingKey.Should().Be("shipment-1");
         oldest.DataSource.Should().NotBeNullOrWhiteSpace();
+        oldest.DeadLetteredOn.Should().Be(older.DeadLetteredOn!.Value, "when it was abandoned is part of the operator view");
+        oldest.DeadLetterReason.Should().Be("retries_exhausted", "and why");
+    }
+
+    [Fact]
+    public async Task ListDeadLetters_IgnoresAnUnstampedRowWhateverItsRetryCount()
+    {
+        // G4-3: a row that ran out of retries under a since-raised MaxRetries, or that a migration
+        // left unstamped, is pending until the processor dead-letters it. Only the stamp counts.
+        OutboxMessage unstamped = Pending(Origin.AddHours(-1), retryCount: MaxRetries + 2);
+        await SeedAsync(unstamped);
+
+        var listed = await _sut.ListDeadLettersAsync(null, skip: 0, take: 50, CancellationToken.None);
+        var pending = await _sut.CountPendingAsync(null, CancellationToken.None);
+
+        listed.Value.Should().BeEmpty();
+        pending.Value.Should().Be(1);
     }
 
     [Fact]
@@ -151,7 +168,9 @@ public sealed class OutboxAdministrationTests : IDisposable
         replayed.Value.Should().Be(1);
 
         OutboxMessage row = await ReloadAsync(dead.Id);
-        row.RetryCount.Should().Be(0, "a zero retry count is what returns the row to the poll's predicate");
+        row.DeadLetteredOn.Should().BeNull("clearing the dead-letter stamp is what returns the row to the poll's predicate");
+        row.DeadLetterReason.Should().BeNull();
+        row.RetryCount.Should().Be(0, "a replayed row gets its full retry budget again");
         row.LockedUntil.Should().BeNull("the row must be claimable on the very next cycle, not after the lease");
         row.LockToken.Should().BeNull();
         row.ProcessedOn.Should().BeNull();
@@ -360,6 +379,10 @@ public sealed class OutboxAdministrationTests : IDisposable
         _signal.Object,
         Options.Create(messageBus));
 
+    /// <summary>
+    /// A dead letter as the processor leaves one: out of retries AND explicitly stamped (G4-3). The
+    /// stamp, not the retry count, is what makes it a dead letter.
+    /// </summary>
     private static OutboxMessage DeadLetter(DateTime occurredOn, string? orderingKey) => new()
     {
         Id = Guid.NewGuid(),
@@ -369,6 +392,8 @@ public sealed class OutboxAdministrationTests : IDisposable
         RetryCount = MaxRetries,
         LastError = "boom",
         OrderingKey = orderingKey,
+        DeadLetteredOn = occurredOn.AddMinutes(1),
+        DeadLetterReason = "retries_exhausted",
     };
 
     private static OutboxMessage Pending(DateTime occurredOn, int retryCount) => new()

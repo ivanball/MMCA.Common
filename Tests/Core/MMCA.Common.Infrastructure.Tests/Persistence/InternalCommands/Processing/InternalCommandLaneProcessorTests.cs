@@ -81,7 +81,9 @@ public sealed class InternalCommandLaneProcessorTests : IDisposable
 
     // L1.4, 1(f): the lane's copy of the pending predicate is pinned to the shared one. The truth table
     // below IS the shared predicate (InternalCommandProcessor.cs:240-243): not processed, not
-    // dead-lettered, attempts below MaxAttempts, lease null or expired. The shared loop's side of it is
+    // dead-lettered, lease null or expired. Attempts are not part of it (G4-3): a row nobody
+    // dead-lettered is pending whatever its attempt count, so "exhausted" (attempts at MaxAttempts,
+    // no stamp) is claimable. The shared loop's side of it is
     // pinned by the existing processor tests (Cycle_ARowUnderAnotherReplicasUnexpiredLease_IsNotRun,
     // Cycle_ARowWhoseLeaseHasExpired_IsReclaimedAndRun, Cycle_ADeadLetteredRow_IsNeverClaimedAgain). The
     // shared processor is deliberately not run here: its depth gauge is process-wide, and
@@ -94,7 +96,7 @@ public sealed class InternalCommandLaneProcessorTests : IDisposable
     [InlineData("leased", false)]
     [InlineData("processed", false)]
     [InlineData("dead_lettered", false)]
-    [InlineData("exhausted", false)]
+    [InlineData("exhausted", true)]
     public async Task Cycle_UsesTheSharedPendingPredicate(string state, bool claimable)
     {
         var lane = CreateLane();

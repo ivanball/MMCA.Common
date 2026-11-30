@@ -241,7 +241,7 @@ public sealed class PostgreSQLPersistenceTests : IAsyncLifetime
 
         await using var reader = CreateContext();
         var pending = await reader.Set<OutboxMessage>()
-            .Where(m => m.ProcessedOn == null && m.RetryCount < 5)
+            .Where(m => m.ProcessedOn == null && m.DeadLetteredOn == null)
             .OrderBy(m => m.OccurredOn)
             .ToListAsync(TestContext.Current.CancellationToken);
 

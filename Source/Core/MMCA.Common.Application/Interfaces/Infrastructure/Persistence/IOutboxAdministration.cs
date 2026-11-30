@@ -16,7 +16,7 @@ namespace MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 public interface IOutboxAdministration
 {
     /// <summary>
-    /// Lists dead-lettered rows (unprocessed, retries exhausted) oldest first, across every outbox
+    /// Lists dead-lettered rows (unprocessed, with a dead-letter stamp) oldest first, across every outbox
     /// source this host owns or just the one named.
     /// </summary>
     /// <param name="dataSource">
@@ -34,8 +34,8 @@ public interface IOutboxAdministration
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns dead-lettered rows to the pending pool: <c>RetryCount</c> back to zero and the claim
-    /// lease cleared, so the next poll cycle picks them up. <c>LastError</c> is deliberately KEPT,
+    /// Returns dead-lettered rows to the pending pool: the dead-letter stamp and reason cleared,
+    /// <c>RetryCount</c> back to zero and the claim lease cleared, so the next poll cycle picks them up. <c>LastError</c> is deliberately KEPT,
     /// because the reason a message failed is the first thing anyone asks after a replay, and
     /// <c>OccurredOn</c> is untouched, so a replayed row keeps its place in its ordering key.
     /// </summary>
@@ -104,6 +104,8 @@ public interface IOutboxAdministration
 /// <param name="RetryCount">Attempts made before the row was abandoned.</param>
 /// <param name="LastError">The failure recorded on the final attempt.</param>
 /// <param name="OrderingKey">The ordering key, when the event declared one.</param>
+/// <param name="DeadLetteredOn">When the processor abandoned the row (UTC).</param>
+/// <param name="DeadLetterReason">Why it was abandoned (<c>retries_exhausted</c> or <c>type_unresolvable</c>).</param>
 public sealed record OutboxDeadLetter(
     Guid Id,
     string DataSource,
@@ -111,4 +113,6 @@ public sealed record OutboxDeadLetter(
     DateTime OccurredOn,
     int RetryCount,
     string? LastError,
-    string? OrderingKey);
+    string? OrderingKey,
+    DateTime DeadLetteredOn,
+    string? DeadLetterReason);

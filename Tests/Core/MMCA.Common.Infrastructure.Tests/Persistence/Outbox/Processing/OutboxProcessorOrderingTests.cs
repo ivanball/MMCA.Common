@@ -165,6 +165,8 @@ public sealed class OutboxProcessorOrderingTests : IDisposable
         OutboxMessage exhausted = Row("shipment-3", minutesAgo: 30);
         exhausted.RetryCount = 3; // MaxRetries
         exhausted.LastError = "gave up";
+        exhausted.DeadLetteredOn = DateTime.UtcNow.AddMinutes(-25);
+        exhausted.DeadLetterReason = "retries_exhausted";
         OutboxMessage successor = Row("shipment-3", minutesAgo: 20);
         await SeedAsync(exhausted, successor);
 

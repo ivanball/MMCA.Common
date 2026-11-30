@@ -180,7 +180,7 @@ public sealed class OutboxProcessorContextRestoreTests : IDisposable
     [Fact]
     public async Task DispatchMessages_RestoresTheRowsCapturedContextBeforePublishing()
     {
-        Seed(Row(new OutboxOrigin(42, "Admin,Manager", "tenant-a", "correlation-1")));
+        Seed(Row(new OutboxOrigin(42, "Admin,Manager", null, "tenant-a", "correlation-1")));
 
         await _sut.ProcessPendingMessagesAsync(CancellationToken.None);
 
@@ -197,8 +197,8 @@ public sealed class OutboxProcessorContextRestoreTests : IDisposable
         // The scope is kept for the whole batch, so the principal has to be cleared and not merely
         // overwritten: without the clear, a system-raised row would inherit the previous user.
         Seed(
-            Row(new OutboxOrigin(42, "Admin", null, "correlation-1")),
-            Row(new OutboxOrigin(null, null, null, "correlation-2")));
+            Row(new OutboxOrigin(42, "Admin", null, null, "correlation-1")),
+            Row(new OutboxOrigin(null, null, null, null, "correlation-2")));
 
         await _sut.ProcessPendingMessagesAsync(CancellationToken.None);
 
@@ -214,8 +214,8 @@ public sealed class OutboxProcessorContextRestoreTests : IDisposable
     public async Task DispatchMessages_RunsEachRowUnderItsOwnTenant()
     {
         Seed(
-            Row(new OutboxOrigin(1, null, "tenant-a", "c-1")),
-            Row(new OutboxOrigin(2, null, "tenant-b", "c-2")));
+            Row(new OutboxOrigin(1, null, null, "tenant-a", "c-1")),
+            Row(new OutboxOrigin(2, null, null, "tenant-b", "c-2")));
 
         await _sut.ProcessPendingMessagesAsync(CancellationToken.None);
 
@@ -228,8 +228,8 @@ public sealed class OutboxProcessorContextRestoreTests : IDisposable
     public async Task DispatchMessages_DoesNotLeakATenantIntoATenantlessRow()
     {
         Seed(
-            Row(new OutboxOrigin(1, null, "tenant-a", "c-1")),
-            Row(new OutboxOrigin(2, null, null, "c-2")));
+            Row(new OutboxOrigin(1, null, null, "tenant-a", "c-1")),
+            Row(new OutboxOrigin(2, null, null, null, "c-2")));
 
         await _sut.ProcessPendingMessagesAsync(CancellationToken.None);
 
@@ -260,7 +260,7 @@ public sealed class OutboxProcessorContextRestoreTests : IDisposable
     {
         var handler = new RecordingScopedHandler(_rootProvider.GetRequiredService<IServiceScopeFactory>());
         _messageBus.Forward = handler;
-        Seed(Row(new OutboxOrigin(7, "Admin", "globex", "corr-1")));
+        Seed(Row(new OutboxOrigin(7, "Admin", null, "globex", "corr-1")));
 
         await _sut.ProcessPendingMessagesAsync(CancellationToken.None);
 

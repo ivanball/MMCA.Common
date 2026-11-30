@@ -275,7 +275,7 @@ public sealed class OutboxCleanupServiceTests
         await connection.OpenAsync(CancellationToken.None);
         await using var context = CleanupTestContext.Create(connection);
 
-        // MaxRetries 3: RetryCount >= 3 is dead-lettered; RetryCount 1 is still eligible to retry.
+        // Two stamped dead letters, one past the window; a row still retrying is never the sweep's.
         var oldDeadLettered = DeadLetteredOutboxMessage(SweepStart.UtcDateTime.AddDays(-8), retryCount: 3);
         var recentDeadLettered = DeadLetteredOutboxMessage(SweepStart.UtcDateTime.AddDays(-1), retryCount: 3);
         var oldStillRetrying = PendingWithRetries(SweepStart.UtcDateTime.AddDays(-30), retryCount: 1);
@@ -318,22 +318,23 @@ public sealed class OutboxCleanupServiceTests
             "deleting an undelivered event is the one cleanup action nothing can undo, so it is never silent");
     }
 
-    // -- L234: the dead-letter window runs from the last failed attempt (LockedUntil), falling back
-    // to OccurredOn, so a replayed or long-delayed row is not purged on the next sweep --
+    // -- L234, reworked for G4-3: the dead-letter window runs from the dead-letter stamp, so a row
+    // replayed and dead-lettered again, or a long-delayed one, is not purged on the next sweep; and a
+    // row with no stamp is not a dead letter at all, whatever its retry count --
     [Fact]
-    public async Task PurgeSweep_KeysTheDeadLetterWindowOnTheLastFailedAttempt_FallingBackToOccurredOn()
+    public async Task PurgeSweep_KeysTheDeadLetterWindowOnTheDeadLetterStamp()
     {
         var timeProvider = new FakeTimeProvider(SweepStart);
         await using var connection = new SqliteConnection("DataSource=:memory:");
         await connection.OpenAsync(CancellationToken.None);
         await using var context = CleanupTestContext.Create(connection);
 
-        var recentlyFailed = DeadLetteredOutboxMessage(
-            SweepStart.UtcDateTime.AddDays(-8), retryCount: 3, lockedUntil: SweepStart.UtcDateTime.AddHours(-1));
-        var longAgoFailed = DeadLetteredOutboxMessage(
-            SweepStart.UtcDateTime.AddDays(-8), retryCount: 3, lockedUntil: SweepStart.UtcDateTime.AddDays(-8));
-        var neverStamped = DeadLetteredOutboxMessage(SweepStart.UtcDateTime.AddDays(-8), retryCount: 3);
-        context.AddRange(recentlyFailed, longAgoFailed, neverStamped);
+        var recentlyDeadLettered = DeadLetteredOutboxMessage(
+            SweepStart.UtcDateTime.AddDays(-8), retryCount: 3, deadLetteredOn: SweepStart.UtcDateTime.AddHours(-1));
+        var longAgoDeadLettered = DeadLetteredOutboxMessage(
+            SweepStart.UtcDateTime.AddDays(-8), retryCount: 3, deadLetteredOn: SweepStart.UtcDateTime.AddDays(-8));
+        var unstamped = PendingWithRetries(SweepStart.UtcDateTime.AddDays(-8), retryCount: 3);
+        context.AddRange(recentlyDeadLettered, longAgoDeadLettered, unstamped);
         await context.SaveChangesAsync(CancellationToken.None);
 
         var (sut, sweepObserved, _, scopeServices) = CreateSweepSut(
@@ -359,8 +360,8 @@ public sealed class OutboxCleanupServiceTests
             .Select(m => m.Id)
             .ToListAsync(CancellationToken.None);
         remaining.Should().BeEquivalentTo(
-            [recentlyFailed.Id],
-            "a row that failed an hour ago keeps its window however old its OccurredOn; an old failure and an unstamped row are purged");
+            [recentlyDeadLettered.Id, unstamped.Id],
+            "a row dead-lettered an hour ago keeps its window however old its OccurredOn, an old dead letter is purged, and an unstamped row is still pending");
     }
 
     // ── Purge sweep: one unreachable source must not stop the others from being purged ──
@@ -570,14 +571,19 @@ public sealed class OutboxCleanupServiceTests
         OccurredOn = occurredOn,
     };
 
-    private static OutboxMessage DeadLetteredOutboxMessage(DateTime occurredOn, int retryCount, DateTime? lockedUntil = null) => new()
+    /// <summary>
+    /// A dead letter as the processor leaves one (G4-3): explicitly stamped, by default at the
+    /// instant the event occurred.
+    /// </summary>
+    private static OutboxMessage DeadLetteredOutboxMessage(DateTime occurredOn, int retryCount, DateTime? deadLetteredOn = null) => new()
     {
         EventType = "Test.Event",
         Payload = "{}",
         OccurredOn = occurredOn,
         RetryCount = retryCount,
         LastError = "boom",
-        LockedUntil = lockedUntil,
+        DeadLetteredOn = deadLetteredOn ?? occurredOn,
+        DeadLetterReason = "retries_exhausted",
     };
 
     private static OutboxMessage PendingWithRetries(DateTime occurredOn, int retryCount) => new()
@@ -592,6 +598,7 @@ public sealed class OutboxCleanupServiceTests
     {
         MessageId = Guid.NewGuid(),
         EventType = "Test.Event",
+        Consumer = "Tests.Handler",
         ProcessedOn = processedOn,
     };
 

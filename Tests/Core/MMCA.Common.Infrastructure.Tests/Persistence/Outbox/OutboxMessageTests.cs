@@ -25,6 +25,16 @@ public sealed class OutboxMessageTests
     [EventName(NamedEventIdentity)]
     private sealed record NamedDomainEvent(string Name) : BaseDomainEvent;
 
+    /// <summary>A payload node that can point back at itself, so an event can carry a cycle.</summary>
+    private sealed class CyclicNode
+    {
+        public string Name { get; set; } = string.Empty;
+
+        public CyclicNode? Next { get; set; }
+    }
+
+    private sealed record CyclicPayloadEvent(CyclicNode Node) : BaseDomainEvent;
+
     private const string NamedEventIdentity = "MMCA.Tests.NamedDomainEvent.v1";
 
     // ── [EventName]: a stable stored identity instead of the CLR name ──
@@ -216,6 +226,21 @@ public sealed class OutboxMessageTests
         message.RetryCount.Should().Be(0);
     }
 
+    // -- G4-5: a cyclic payload is a broken contract, refused at write time --
+    [Fact]
+    public void FromDomainEvent_CyclicPayload_ThrowsJsonException()
+    {
+        // Ignoring the cycle used to write the back-reference as null: the row looked fine and the
+        // consumer received an event with data silently missing. A cycle in an event contract is a
+        // modelling error (usually an entity graph on the wire), so the write must fail loudly.
+        var node = new CyclicNode { Name = "head" };
+        node.Next = node;
+
+        var act = () => OutboxMessage.FromDomainEvent(new CyclicPayloadEvent(node));
+
+        act.Should().Throw<System.Text.Json.JsonException>();
+    }
+
     [Fact]
     public void FromDomainEvent_NullArgument_Throws()
     {
@@ -314,7 +339,7 @@ public sealed class OutboxMessageTests
     [Fact]
     public void FromDomainEvent_StampsEveryValueOfTheSuppliedOrigin()
     {
-        var origin = new OutboxOrigin(42, "Admin,Manager", "tenant-a", "correlation-1");
+        var origin = new OutboxOrigin(42, "Admin,Manager", null, "tenant-a", "correlation-1");
 
         var message = OutboxMessage.FromDomainEvent(new TestDomainEvent(), origin);
 
@@ -328,7 +353,7 @@ public sealed class OutboxMessageTests
     [Fact]
     public void FromDomainEvent_WithAnOrigin_StillStoresTheEventIdentityAndPayload()
     {
-        var origin = new OutboxOrigin(7, null, null, "correlation-2");
+        var origin = new OutboxOrigin(7, null, null, null, "correlation-2");
 
         var message = OutboxMessage.FromDomainEvent(new NamedDomainEvent("Hello"), origin);
 
