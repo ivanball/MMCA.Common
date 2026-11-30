@@ -44,7 +44,7 @@ The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the
 
 **Breaking (MMCA.Common.Shared, MMCA.Common.Infrastructure, MMCA.Common.API, unused value objects):** `DateRange` and `DateTimeRange` (the whole `MMCA.Common.Shared.ValueObjects.Time` namespace), `PhoneNumber` and `PhoneNumberInvariants` (`MMCA.Common.Shared.ValueObjects.Contact`), `PhoneNumberValueConverter` and `NullablePhoneNumberValueConverter` (`MMCA.Common.Infrastructure.Persistence.Conversions`), and the error translations only they emitted (`PhoneNumber.Empty`, `PhoneNumber.InvalidLength`, `PhoneNumber.InvalidFormat`, `DateRange.Invalid`, `DateTimeRange.Invalid`, in `ErrorResources.resx` and `ErrorResources.es.resx`) are removed. A consumer that emits one of those codes itself supplies its own translation.
 
-**Breaking (MMCA.Common.Domain):** `IAggregateRoot.ClearDomainEvents()` and `AuditableAggregateRootEntity<TId>.ClearDomainEvents()` are removed; the persistence pipeline already removes exactly the events it captured (`RemoveDomainEvents`). `PiiRedactor.Redact` and `PiiRedactor.RedactToString` are removed (no caller); `PiiRedactor` keeps `HasPii(Type)` and `RedactedToken`, which the audit trail uses, and still records `RedactedToken` for `[Pii]` and `[Sensitive]` properties.
+**Breaking (MMCA.Common.Domain):** `PiiRedactor.Redact` and `PiiRedactor.RedactToString` are removed (no caller); `PiiRedactor` keeps `HasPii(Type)` and `RedactedToken`, which the audit trail uses, and still records `RedactedToken` for `[Pii]` and `[Sensitive]` properties.
 
 | Old | New |
 |---|---|
@@ -66,7 +66,6 @@ The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the
 | `DateRange`, `DateTimeRange` (`using MMCA.Common.Shared.ValueObjects.Time;`) | an app-owned value object, or two `DateOnly` / `DateTime` properties checked with `CommonInvariants.EnsureEndIsNotBeforeStart` |
 | `PhoneNumber`, `PhoneNumberInvariants`, `PhoneNumberValueConverter`, `NullablePhoneNumberValueConverter` | an app-owned value object and converter, or a `string` property |
 | a code `PhoneNumber.*`, `DateRange.Invalid` or `DateTimeRange.Invalid` emitted by app code | add the translation to the app's own error resources |
-| `aggregate.ClearDomainEvents()` | `aggregate.RemoveDomainEvents([.. aggregate.DomainEvents])` (the persistence pipeline removes what it captured itself) |
 | `PiiRedactor.Redact(value)`, `PiiRedactor.RedactToString(value)` | log scalar identifiers rather than whole entities; `PiiRedactor.HasPii(type)` still answers whether a type carries `[Pii]` |
 
 The mechanical fix: build the consumer; every `Error.Failure`, `ErrorType.Failure`, removed combinator and removed type is a compile error at its site. Pick each replacement from the table by what the error means, never by keeping the old 400. Then update the tests whose fixtures used `Error.Failure` (an arbitrary failure in a test becomes `Error.Validation`) and any test that asserted a 400 for a dependency outage (it now answers 503 or 500). Add an `AuditedSecretConventionTestsBase` subclass (MMCA.Common.Testing.Architecture) beside the other governance tests, and mark any audited secret it names with `[Sensitive]`.

@@ -28,7 +28,9 @@ public static partial class ArchitectureRules
     /// <c>IAuditedEntity</c>, a public instance property whose name ends in <c>Hash</c>, <c>Secret</c>,
     /// <c>Token</c>, <c>Salt</c> or <c>Password</c> carries <c>[Sensitive]</c> or <c>[Pii]</c>. Without
     /// a marker the audit trail writes the old and new values of the secret in readable form, a copy
-    /// of the credential that outlives every rotation. Types that are not audited are out of scope.
+    /// of the credential that outlives every rotation. Types that are not audited are out of scope,
+    /// and so are properties that cannot hold a secret value: only a <see cref="string"/> or a
+    /// <see cref="byte"/> array is checked, so a flag such as <c>bool HasLocalPassword</c> is not.
     /// </summary>
     /// <param name="types">The types to check.</param>
     public static void AuditedSecretsAreMarked(IEnumerable<Type> types)
@@ -40,6 +42,7 @@ public static partial class ArchitectureRules
                 && t.GetInterfaces().Any(static i => string.Equals(i.FullName, AuditedEntityFullName, StringComparison.Ordinal)))
             .SelectMany(static t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .Where(static p => p.GetIndexParameters().Length == 0
+                    && (p.PropertyType == typeof(string) || p.PropertyType == typeof(byte[]))
                     && SecretPropertySuffixes.Any(s => p.Name.EndsWith(s, StringComparison.Ordinal))
                     && !IsRedactedByTheAuditTrail(p))
                 .Select(p => $"  - {t.FullName}.{p.Name} is audited and named like a secret, but carries neither [Sensitive] nor [Pii]"))

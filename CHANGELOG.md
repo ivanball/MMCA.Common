@@ -16,7 +16,7 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 **Breaking (MMCA.Common.Shared, MMCA.Common.Infrastructure, MMCA.Common.API, unused value objects):** `DateRange` and `DateTimeRange` (the whole `MMCA.Common.Shared.ValueObjects.Time` namespace), `PhoneNumber` and `PhoneNumberInvariants` (`MMCA.Common.Shared.ValueObjects.Contact`), `PhoneNumberValueConverter` and `NullablePhoneNumberValueConverter` (`MMCA.Common.Infrastructure.Persistence.Conversions`), and the error translations only they emitted (`PhoneNumber.Empty`, `PhoneNumber.InvalidLength`, `PhoneNumber.InvalidFormat`, `DateRange.Invalid`, `DateTimeRange.Invalid`, in `ErrorResources.resx` and `ErrorResources.es.resx`) are removed. A consumer that emits one of those codes itself supplies its own translation.
 
-**Breaking (MMCA.Common.Domain):** `IAggregateRoot.ClearDomainEvents()` and `AuditableAggregateRootEntity<TId>.ClearDomainEvents()` are removed; the persistence pipeline already removes exactly the events it captured (`RemoveDomainEvents`). `PiiRedactor.Redact` and `PiiRedactor.RedactToString` are removed (no caller); `PiiRedactor` keeps `HasPii(Type)` and `RedactedToken`, which the audit trail uses, and still records `RedactedToken` for `[Pii]` and `[Sensitive]` properties.
+**Breaking (MMCA.Common.Domain):** `PiiRedactor.Redact` and `PiiRedactor.RedactToString` are removed (no caller); `PiiRedactor` keeps `HasPii(Type)` and `RedactedToken`, which the audit trail uses, and still records `RedactedToken` for `[Pii]` and `[Sensitive]` properties.
 
 Map and fix: UPGRADING.md, [Unreleased].
 

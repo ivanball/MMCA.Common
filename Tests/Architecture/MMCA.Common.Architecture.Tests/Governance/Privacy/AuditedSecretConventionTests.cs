@@ -23,10 +23,20 @@ public sealed class AuditedSecretConventionTests : AuditedSecretConventionTestsB
             .Which.Message.Should().Contain($"{nameof(AuditedWithUnmarkedSecret)}.{nameof(AuditedWithUnmarkedSecret.ApiTokenHash)}");
     }
 
+    [Fact]
+    public void UnmarkedBinarySecretOnAnAuditedEntity_Fails()
+    {
+        var act = () => ArchitectureRules.AuditedSecretsAreMarked([typeof(AuditedWithUnmarkedBinarySecret)]);
+
+        act.Should().Throw<XunitException>()
+            .Which.Message.Should().Contain($"{nameof(AuditedWithUnmarkedBinarySecret)}.{nameof(AuditedWithUnmarkedBinarySecret.PasswordSalt)}");
+    }
+
     [Theory]
     [InlineData(typeof(AuditedWithSensitiveSecret))]
     [InlineData(typeof(AuditedWithPiiSecret))]
     [InlineData(typeof(NotAuditedWithUnmarkedSecret))]
+    [InlineData(typeof(AuditedWithSecretNamedFlag))]
     public void MarkedSecretOrUnauditedType_Passes(Type type) =>
         FluentActions.Invoking(() => ArchitectureRules.AuditedSecretsAreMarked([type]))
             .Should().NotThrow();

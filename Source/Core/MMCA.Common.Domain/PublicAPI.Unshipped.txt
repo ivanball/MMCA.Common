@@ -1,5 +1,3 @@
 #nullable enable
-*REMOVED*MMCA.Common.Domain.Entities.AuditableAggregateRootEntity<TIdentifierType>.ClearDomainEvents() -> void
-*REMOVED*MMCA.Common.Domain.Interfaces.IAggregateRoot.ClearDomainEvents() -> void
 *REMOVED*static MMCA.Common.Domain.Privacy.PiiRedactor.Redact(object? value) -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
 *REMOVED*static MMCA.Common.Domain.Privacy.PiiRedactor.RedactToString(object? value) -> string!
