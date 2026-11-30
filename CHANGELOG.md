@@ -4,7 +4,7 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
-## [Unreleased]
+## [1.324.0] - 2026-11-30
 
 **Breaking (MMCA.Common.Application, namespace move):** nine public types under `Services/` move into concern folders, and their namespaces follow the folders. `EntityQueryService<TEntity, TEntityDTO, TIdentifierType>` and `QueryFieldService` move from `MMCA.Common.Application.Services` to `MMCA.Common.Application.Services.Query`; `DomainEventDispatcher` and `EventUpcasterRegistry` from `MMCA.Common.Application.Services` to `MMCA.Common.Application.Services.Events`; `BestEffort` (with its internal `BestEffortLog` and `BestEffortMetrics`) from `MMCA.Common.Application.Services` to `MMCA.Common.Application.Services.Resilience`; `NavigationLoader` and `NullNavigationPopulator<TEntity>` from `MMCA.Common.Application.Services` to `MMCA.Common.Application.Services.Navigation`; `INavigationMetadataProvider` and `NavigationMetadataProvider` from `MMCA.Common.Application.Services.Query` to `MMCA.Common.Application.Services.Navigation`. No type is left directly in `MMCA.Common.Application.Services`. Members, behavior and DI registrations are unchanged, and `PublicAPI.Shipped.txt` carries the new namespaces in place.
 

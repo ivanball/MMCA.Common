@@ -1,2 +1,1 @@
 #nullable enable
-static MMCA.Common.Aspire.Extensions.FrameworkMeterNames.get -> System.Collections.Generic.IReadOnlyList<string!>!

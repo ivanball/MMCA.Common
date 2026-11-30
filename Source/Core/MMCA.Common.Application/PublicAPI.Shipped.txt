@@ -524,11 +524,16 @@ MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.Depen
 MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddEventUpcaster<TSource, TTarget, TUpcaster>() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddMmcaApplicationPipeline(System.Action<MMCA.Common.Application.MmcaApplicationPipelineBuilder!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddProcessManagers() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddQueryCaching() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddUserDataExportSection<TSection>() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddWebhookEvent<TEvent>(string! eventType) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).ScanModuleApplicationServices(System.Reflection.Assembly! moduleAssembly) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).ScanModuleApplicationServices<TAssemblyMarker>() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).VerifyDecoratorPipeline() -> void
+MMCA.Common.Application.DomainEvents.InboxConsumer
+MMCA.Common.Application.DomainEvents.InboxConsumerNameAttribute
+MMCA.Common.Application.DomainEvents.InboxConsumerNameAttribute.InboxConsumerNameAttribute(string! name) -> void
+MMCA.Common.Application.DomainEvents.InboxConsumerNameAttribute.Name.get -> string!
 MMCA.Common.Application.DomainEvents.SafeDomainEventHandler<TDomainEvent>
 MMCA.Common.Application.DomainEvents.SafeDomainEventHandler<TDomainEvent>.HandleAsync(TDomainEvent! domainEvent, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Application.DomainEvents.SafeDomainEventHandler<TDomainEvent>.SafeDomainEventHandler(Microsoft.Extensions.Logging.ILogger! logger) -> void
@@ -579,6 +584,9 @@ MMCA.Common.Application.Interfaces.Events.IEventUpcasterRegistry
 MMCA.Common.Application.Interfaces.Events.IEventUpcasterRegistry.HasUpcasterFor(System.Type! eventType) -> bool
 MMCA.Common.Application.Interfaces.Events.IEventUpcasterRegistry.ResolveTerminalType(System.Type! eventType) -> System.Type!
 MMCA.Common.Application.Interfaces.Events.IEventUpcasterRegistry.UpcastToTerminal(MMCA.Common.Domain.Interfaces.IIntegrationEvent! integrationEvent) -> MMCA.Common.Domain.Interfaces.IIntegrationEvent!
+MMCA.Common.Application.Interfaces.Events.IInboxRecorder
+MMCA.Common.Application.Interfaces.Events.IInboxRecorder.RevokeAsync(System.Guid messageId, string! consumer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+MMCA.Common.Application.Interfaces.Events.IInboxRecorder.Stage(System.Guid messageId, string! eventType, string! consumer) -> void
 MMCA.Common.Application.Interfaces.Events.IIntegrationEventHandler<TIntegrationEvent>
 MMCA.Common.Application.Interfaces.Events.IIntegrationEventHandler<TIntegrationEvent>.HandleAsync(TIntegrationEvent integrationEvent, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Application.Interfaces.IAuditTrailReader
@@ -602,7 +610,9 @@ MMCA.Common.Application.Interfaces.IScheduledJob.CronExpression.get -> string!
 MMCA.Common.Application.Interfaces.IScheduledJob.ExecuteAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 MMCA.Common.Application.Interfaces.IScheduledJob.Name.get -> string!
 MMCA.Common.Application.Interfaces.ITenantContext
+MMCA.Common.Application.Interfaces.ITenantContext.IsAllTenants.get -> bool
 MMCA.Common.Application.Interfaces.ITenantContext.IsResolved.get -> bool
+MMCA.Common.Application.Interfaces.ITenantContext.SetAllTenants() -> void
 MMCA.Common.Application.Interfaces.ITenantContext.SetTenant(string! tenantId) -> void
 MMCA.Common.Application.Interfaces.ITenantContext.TenantId.get -> string?
 MMCA.Common.Application.Interfaces.Infrastructure.Auth.ICurrentUserService
@@ -737,6 +747,7 @@ MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IRawSqlQueryExecut
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IRawSqlQueryExecutor.QueryAsync<T>(System.FormattableString! sql, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<T>!>!
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IRawSqlQueryExecutor.QuerySingleOrDefaultAsync<T>(System.FormattableString! sql, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IReadRepository<TEntity, TIdentifierType>
+MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IReadRepository<TEntity, TIdentifierType>.QueryFor(MMCA.Common.Domain.Interfaces.ISpecification<TEntity!, TIdentifierType>! specification) -> System.Linq.IQueryable<TEntity!>!
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IReadRepository<TEntity, TIdentifierType>.Table.get -> System.Linq.IQueryable<TEntity!>!
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IReadRepository<TEntity, TIdentifierType>.TableNoTracking.get -> System.Linq.IQueryable<TEntity!>!
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IReadRepository<TEntity, TIdentifierType>.TableNoTrackingSingleQuery.get -> System.Linq.IQueryable<TEntity!>!
@@ -765,7 +776,11 @@ MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.<Clone>$() -> MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter!
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.DataSource.get -> string!
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.DataSource.init -> void
-MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.Deconstruct(out System.Guid Id, out string! DataSource, out string! EventType, out System.DateTime OccurredOn, out int RetryCount, out string? LastError, out string? OrderingKey) -> void
+MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.DeadLetterReason.get -> string?
+MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.DeadLetterReason.init -> void
+MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.DeadLetteredOn.get -> System.DateTime
+MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.DeadLetteredOn.init -> void
+MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.Deconstruct(out System.Guid Id, out string! DataSource, out string! EventType, out System.DateTime OccurredOn, out int RetryCount, out string? LastError, out string? OrderingKey, out System.DateTime DeadLetteredOn, out string? DeadLetterReason) -> void
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.Equals(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter? other) -> bool
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.EventType.get -> string!
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.EventType.init -> void
@@ -777,7 +792,7 @@ MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.O
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.OccurredOn.init -> void
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.OrderingKey.get -> string?
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.OrderingKey.init -> void
-MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.OutboxDeadLetter(System.Guid Id, string! DataSource, string! EventType, System.DateTime OccurredOn, int RetryCount, string? LastError, string? OrderingKey) -> void
+MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.OutboxDeadLetter(System.Guid Id, string! DataSource, string! EventType, System.DateTime OccurredOn, int RetryCount, string? LastError, string? OrderingKey, System.DateTime DeadLetteredOn, string? DeadLetterReason) -> void
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.RetryCount.get -> int
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.OutboxDeadLetter.RetryCount.init -> void
 MMCA.Common.Application.Interfaces.Infrastructure.Storage.BlobNames
@@ -1057,18 +1072,9 @@ MMCA.Common.Application.ProcessManagers.ProcessTimeoutReport<TProcessId>.Timeout
 MMCA.Common.Application.ProcessManagers.ProcessTimeoutScheduler
 MMCA.Common.Application.ProcessManagers.ProcessTimeoutScheduler.ArmAsync<TProcessId>(MMCA.Common.Application.ProcessManagers.IProcessTimeoutCommand<TProcessId>! timeout, System.TimeSpan after, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<System.Guid>!>!
 MMCA.Common.Application.ProcessManagers.ProcessTimeoutScheduler.ProcessTimeoutScheduler(MMCA.Common.Application.InternalCommands.IInternalCommandScheduler! internalCommandScheduler, System.TimeProvider! timeProvider) -> void
-MMCA.Common.Application.Services.Resilience.BestEffort
 MMCA.Common.Application.Services.Events.DomainEventDispatcher
 MMCA.Common.Application.Services.Events.DomainEventDispatcher.DispatchAsync(System.Collections.Generic.IEnumerable<MMCA.Common.Domain.Interfaces.IDomainEvent!>! domainEvents, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Application.Services.Events.DomainEventDispatcher.DomainEventDispatcher(System.IServiceProvider! serviceProvider, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Application.Services.Events.DomainEventDispatcher!>! logger) -> void
-MMCA.Common.Application.Services.Query.EntityQueryService<TEntity, TEntityDTO, TIdentifierType>
-MMCA.Common.Application.Services.Query.EntityQueryService<TEntity, TEntityDTO, TIdentifierType>.DTOMapper.get -> MMCA.Common.Application.Interfaces.Mapping.IEntityDTOMapper<TEntity!, TEntityDTO, TIdentifierType>!
-MMCA.Common.Application.Services.Query.EntityQueryService<TEntity, TEntityDTO, TIdentifierType>.DTOProjector.get -> MMCA.Common.Application.Interfaces.Mapping.IEntityDTOProjector<TEntity!, TEntityDTO, TIdentifierType>?
-MMCA.Common.Application.Services.Query.EntityQueryService<TEntity, TEntityDTO, TIdentifierType>.EntityQueryService(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, MMCA.Common.Application.Services.Navigation.INavigationMetadataProvider! navigationMetadataProvider, MMCA.Common.Application.Services.Query.IEntityQueryPipeline! queryPipeline, MMCA.Common.Application.Interfaces.Mapping.IEntityDTOMapper<TEntity!, TEntityDTO, TIdentifierType>! dtoMapper, MMCA.Common.Application.Interfaces.Navigation.INavigationPopulator<TEntity!>! navigationPopulator) -> void
-MMCA.Common.Application.Services.Query.EntityQueryService<TEntity, TEntityDTO, TIdentifierType>.EntityQueryService(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, MMCA.Common.Application.Services.Navigation.INavigationMetadataProvider! navigationMetadataProvider, MMCA.Common.Application.Services.Query.IEntityQueryPipeline! queryPipeline, MMCA.Common.Application.Interfaces.Mapping.IEntityDTOMapper<TEntity!, TEntityDTO, TIdentifierType>! dtoMapper, MMCA.Common.Application.Interfaces.Navigation.INavigationPopulator<TEntity!>! navigationPopulator, MMCA.Common.Application.Interfaces.Mapping.IEntityDTOProjector<TEntity!, TEntityDTO, TIdentifierType>! dtoProjector) -> void
-MMCA.Common.Application.Services.Query.EntityQueryService<TEntity, TEntityDTO, TIdentifierType>.ExistsAsync(System.Linq.Expressions.Expression<System.Func<TEntity!, bool>!>! where, bool ignoreQueryFilters = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
-MMCA.Common.Application.Services.Query.EntityQueryService<TEntity, TEntityDTO, TIdentifierType>.NavigationPopulator.get -> MMCA.Common.Application.Interfaces.Navigation.INavigationPopulator<TEntity!>!
-MMCA.Common.Application.Services.Query.EntityQueryService<TEntity, TEntityDTO, TIdentifierType>.UnitOfWork.get -> MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork!
 MMCA.Common.Application.Services.Events.EventUpcasterRegistry
 MMCA.Common.Application.Services.Events.EventUpcasterRegistry.EventUpcasterRegistry(System.Collections.Generic.IEnumerable<MMCA.Common.Application.Interfaces.Events.IEventUpcaster!>! upcasters) -> void
 MMCA.Common.Application.Services.Events.EventUpcasterRegistry.HasUpcasterFor(System.Type! eventType) -> bool
@@ -1110,7 +1116,12 @@ MMCA.Common.Application.Services.Navigation.INavigationDescriptor<TEntity>
 MMCA.Common.Application.Services.Navigation.INavigationDescriptor<TEntity>.LoadAsync(System.Collections.Generic.IReadOnlyCollection<TEntity>! entities, MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 MMCA.Common.Application.Services.Navigation.INavigationDescriptor<TEntity>.PropertyName.get -> string!
 MMCA.Common.Application.Services.Navigation.INavigationDescriptor<TEntity>.RequiresChildren.get -> bool
+MMCA.Common.Application.Services.Navigation.INavigationMetadataProvider
+MMCA.Common.Application.Services.Navigation.INavigationMetadataProvider.BuildIncludes<TEntity>(bool includeFKs, bool includeChildren) -> MMCA.Common.Application.Interfaces.Navigation.NavigationMetadata!
 MMCA.Common.Application.Services.Navigation.NavigationLoader
+MMCA.Common.Application.Services.Navigation.NavigationMetadataProvider
+MMCA.Common.Application.Services.Navigation.NavigationMetadataProvider.BuildIncludes<TEntity>(bool includeFKs, bool includeChildren) -> MMCA.Common.Application.Interfaces.Navigation.NavigationMetadata!
+MMCA.Common.Application.Services.Navigation.NavigationMetadataProvider.NavigationMetadataProvider(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IDataSourceService! dataSourceService) -> void
 MMCA.Common.Application.Services.Navigation.NullNavigationPopulator<TEntity>
 MMCA.Common.Application.Services.Navigation.NullNavigationPopulator<TEntity>.NullNavigationPopulator() -> void
 MMCA.Common.Application.Services.Navigation.NullNavigationPopulator<TEntity>.PopulateAsync(System.Collections.Generic.IReadOnlyCollection<TEntity>! entities, MMCA.Common.Application.Interfaces.Navigation.NavigationMetadata! navigationMetadata, bool includeFKs, bool includeChildren, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
@@ -1120,6 +1131,8 @@ MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>.Criteria.g
 MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>.Criteria.init -> void
 MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>.DTOToEntityPropertyMap.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>.DTOToEntityPropertyMap.init -> void
+MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>.DefaultOrdering.get -> System.Collections.Generic.IReadOnlyList<MMCA.Common.Domain.Specifications.OrderExpression!>?
+MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>.DefaultOrdering.init -> void
 MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>.EntityQueryParameters() -> void
 MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>.Equals(MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>? other) -> bool
 MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>.FieldContract.get -> MMCA.Common.Application.Services.Query.QueryFieldContract?
@@ -1144,22 +1157,39 @@ MMCA.Common.Application.Services.Query.EntityQueryPipeline
 MMCA.Common.Application.Services.Query.EntityQueryPipeline.EntityQueryPipeline(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IQueryableExecutor! queryableExecutor) -> void
 MMCA.Common.Application.Services.Query.EntityQueryPipeline.ExecuteAsync<TEntity, TIdentifierType>(System.Linq.IQueryable<TEntity!>! baseQuery, MMCA.Common.Application.Interfaces.Navigation.NavigationMetadata! navigationMetadata, MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity!>! parameters, System.Func<System.Collections.Generic.IReadOnlyCollection<TEntity!>!, MMCA.Common.Application.Interfaces.Navigation.NavigationMetadata!, bool, bool, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! navigationPopulator, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<(System.Collections.Generic.IReadOnlyCollection<TEntity!>! Items, int TotalCount)>!
 MMCA.Common.Application.Services.Query.EntityQueryPipeline.ExecuteProjectedAsync<TEntity, TResult, TIdentifierType>(System.Linq.IQueryable<TEntity!>! baseQuery, MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity!>! parameters, System.Func<System.Linq.IQueryable<TEntity!>!, System.Linq.IQueryable<TResult>!>! project, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<(System.Collections.Generic.IReadOnlyCollection<TResult>! Items, int TotalCount)>!
+MMCA.Common.Application.Services.Query.EntityQueryService<TEntity, TEntityDTO, TIdentifierType>
+MMCA.Common.Application.Services.Query.EntityQueryService<TEntity, TEntityDTO, TIdentifierType>.DTOMapper.get -> MMCA.Common.Application.Interfaces.Mapping.IEntityDTOMapper<TEntity!, TEntityDTO, TIdentifierType>!
+MMCA.Common.Application.Services.Query.EntityQueryService<TEntity, TEntityDTO, TIdentifierType>.DTOProjector.get -> MMCA.Common.Application.Interfaces.Mapping.IEntityDTOProjector<TEntity!, TEntityDTO, TIdentifierType>?
+MMCA.Common.Application.Services.Query.EntityQueryService<TEntity, TEntityDTO, TIdentifierType>.EntityQueryService(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, MMCA.Common.Application.Services.Navigation.INavigationMetadataProvider! navigationMetadataProvider, MMCA.Common.Application.Services.Query.IEntityQueryPipeline! queryPipeline, MMCA.Common.Application.Interfaces.Mapping.IEntityDTOMapper<TEntity!, TEntityDTO, TIdentifierType>! dtoMapper, MMCA.Common.Application.Interfaces.Navigation.INavigationPopulator<TEntity!>! navigationPopulator) -> void
+MMCA.Common.Application.Services.Query.EntityQueryService<TEntity, TEntityDTO, TIdentifierType>.EntityQueryService(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, MMCA.Common.Application.Services.Navigation.INavigationMetadataProvider! navigationMetadataProvider, MMCA.Common.Application.Services.Query.IEntityQueryPipeline! queryPipeline, MMCA.Common.Application.Interfaces.Mapping.IEntityDTOMapper<TEntity!, TEntityDTO, TIdentifierType>! dtoMapper, MMCA.Common.Application.Interfaces.Navigation.INavigationPopulator<TEntity!>! navigationPopulator, MMCA.Common.Application.Interfaces.Mapping.IEntityDTOProjector<TEntity!, TEntityDTO, TIdentifierType>! dtoProjector) -> void
+MMCA.Common.Application.Services.Query.EntityQueryService<TEntity, TEntityDTO, TIdentifierType>.ExistsAsync(System.Linq.Expressions.Expression<System.Func<TEntity!, bool>!>! where, bool ignoreQueryFilters = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.Application.Services.Query.EntityQueryService<TEntity, TEntityDTO, TIdentifierType>.NavigationPopulator.get -> MMCA.Common.Application.Interfaces.Navigation.INavigationPopulator<TEntity!>!
+MMCA.Common.Application.Services.Query.EntityQueryService<TEntity, TEntityDTO, TIdentifierType>.UnitOfWork.get -> MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork!
 MMCA.Common.Application.Services.Query.IEntityQueryPipeline
 MMCA.Common.Application.Services.Query.IEntityQueryPipeline.ExecuteAsync<TEntity, TIdentifierType>(System.Linq.IQueryable<TEntity!>! baseQuery, MMCA.Common.Application.Interfaces.Navigation.NavigationMetadata! navigationMetadata, MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity!>! parameters, System.Func<System.Collections.Generic.IReadOnlyCollection<TEntity!>!, MMCA.Common.Application.Interfaces.Navigation.NavigationMetadata!, bool, bool, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! navigationPopulator, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<(System.Collections.Generic.IReadOnlyCollection<TEntity!>! Items, int TotalCount)>!
 MMCA.Common.Application.Services.Query.IEntityQueryPipeline.ExecuteProjectedAsync<TEntity, TResult, TIdentifierType>(System.Linq.IQueryable<TEntity!>! baseQuery, MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity!>! parameters, System.Func<System.Linq.IQueryable<TEntity!>!, System.Linq.IQueryable<TResult>!>! project, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<(System.Collections.Generic.IReadOnlyCollection<TResult>! Items, int TotalCount)>!
-MMCA.Common.Application.Services.Navigation.INavigationMetadataProvider
-MMCA.Common.Application.Services.Navigation.INavigationMetadataProvider.BuildIncludes<TEntity>(bool includeFKs, bool includeChildren) -> MMCA.Common.Application.Interfaces.Navigation.NavigationMetadata!
-MMCA.Common.Application.Services.Navigation.NavigationMetadataProvider
-MMCA.Common.Application.Services.Navigation.NavigationMetadataProvider.BuildIncludes<TEntity>(bool includeFKs, bool includeChildren) -> MMCA.Common.Application.Interfaces.Navigation.NavigationMetadata!
-MMCA.Common.Application.Services.Navigation.NavigationMetadataProvider.NavigationMetadataProvider(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IDataSourceService! dataSourceService) -> void
+MMCA.Common.Application.Services.Query.PageWindow
+MMCA.Common.Application.Services.Query.PageWindow.Deconstruct(out int PageNumber, out int PageSize, out int Skip, out int Take) -> void
+MMCA.Common.Application.Services.Query.PageWindow.Equals(MMCA.Common.Application.Services.Query.PageWindow other) -> bool
+MMCA.Common.Application.Services.Query.PageWindow.PageNumber.get -> int
+MMCA.Common.Application.Services.Query.PageWindow.PageNumber.init -> void
+MMCA.Common.Application.Services.Query.PageWindow.PageSize.get -> int
+MMCA.Common.Application.Services.Query.PageWindow.PageSize.init -> void
+MMCA.Common.Application.Services.Query.PageWindow.PageWindow() -> void
+MMCA.Common.Application.Services.Query.PageWindow.PageWindow(int PageNumber, int PageSize, int Skip, int Take) -> void
+MMCA.Common.Application.Services.Query.PageWindow.Skip.get -> int
+MMCA.Common.Application.Services.Query.PageWindow.Skip.init -> void
+MMCA.Common.Application.Services.Query.PageWindow.Take.get -> int
+MMCA.Common.Application.Services.Query.PageWindow.Take.init -> void
 MMCA.Common.Application.Services.Query.PagingMath
 MMCA.Common.Application.Services.Query.QueryFieldContract
 MMCA.Common.Application.Services.Query.QueryFieldContract.AllowsClientKey(string? clientKey) -> bool
 MMCA.Common.Application.Services.Query.QueryFieldContract.Contains(string? name) -> bool
 MMCA.Common.Application.Services.Query.QueryFieldContract.Names.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
-MMCA.Common.Application.Services.Query.QueryTagScope
 MMCA.Common.Application.Services.Query.QueryFieldService
 MMCA.Common.Application.Services.Query.QueryFieldService.QueryFieldService() -> void
+MMCA.Common.Application.Services.Query.QueryTagScope
+MMCA.Common.Application.Services.Resilience.BestEffort
 MMCA.Common.Application.Settings.ApplicationSettings
 MMCA.Common.Application.Settings.ApplicationSettings.ApplicationSettings() -> void
 MMCA.Common.Application.Settings.ApplicationSettings.DatabaseInitStrategy.get -> string!
@@ -1340,7 +1370,6 @@ MMCA.Common.Application.UseCases.Markers.IHasTimeout.Timeout.get -> System.TimeS
 MMCA.Common.Application.UseCases.Markers.IQueryCacheable
 MMCA.Common.Application.UseCases.Markers.IQueryCacheable.CacheDuration.get -> System.TimeSpan
 MMCA.Common.Application.UseCases.Markers.IQueryCacheable.CacheKey.get -> string!
-MMCA.Common.Application.UseCases.Markers.IRequiresMfa
 MMCA.Common.Application.UseCases.Markers.IRequiresPermission
 MMCA.Common.Application.UseCases.Markers.IRequiresPermission.Permission.get -> string!
 MMCA.Common.Application.UseCases.Markers.ISharedQueryCache
@@ -1486,7 +1515,7 @@ MMCA.Common.Application.Users.UseCases.TwoFactor.RegenerateRecoveryCodesHandlerB
 MMCA.Common.Application.Users.UseCases.TwoFactor.RegenerateRecoveryCodesHandlerBase<TCommand>.RegenerateRecoveryCodesHandlerBase(MMCA.Common.Application.Auth.TwoFactor.ITwoFactorAuthenticator! authenticator, MMCA.Common.Application.Auth.TwoFactor.ITwoFactorService! twoFactorService, MMCA.Common.Application.Auth.TwoFactor.ITwoFactorStore! store, MMCA.Common.Application.Auth.ILoginProtectionService! loginProtection, Microsoft.Extensions.Logging.ILogger! logger) -> void
 MMCA.Common.Application.Users.UserOwnershipRule
 MMCA.Common.Application.Validation.AbsoluteUrlRules<T>
-MMCA.Common.Application.Validation.AbsoluteUrlRules<T>.AbsoluteUrlRules(System.Linq.Expressions.Expression<System.Func<T, string?>!>! selector, string! fieldName, int maxLength, string? errorCode = null) -> void
+MMCA.Common.Application.Validation.AbsoluteUrlRules<T>.AbsoluteUrlRules(System.Linq.Expressions.Expression<System.Func<T, string?>!>! selector, string! fieldName, int maxLength, string? errorCode = null, string? codePrefix = null) -> void
 MMCA.Common.Application.Validation.AddressLine1Rules<T>
 MMCA.Common.Application.Validation.AddressLine1Rules<T>.AddressLine1Rules(System.Linq.Expressions.Expression<System.Func<T, string!>!>! selector) -> void
 MMCA.Common.Application.Validation.AddressLine2Rules<T>
@@ -1500,15 +1529,13 @@ MMCA.Common.Application.Validation.CommandRequestValidator<TCommand, TRequest>.C
 MMCA.Common.Application.Validation.CountryRules<T>
 MMCA.Common.Application.Validation.CountryRules<T>.CountryRules(System.Linq.Expressions.Expression<System.Func<T, string?>!>! selector) -> void
 MMCA.Common.Application.Validation.EmailRules<T>
-MMCA.Common.Application.Validation.EmailRules<T>.EmailRules(System.Linq.Expressions.Expression<System.Func<T, string!>!>! selector, string! fieldName, int maxLength, string? errorCode = null) -> void
+MMCA.Common.Application.Validation.EmailRules<T>.EmailRules(System.Linq.Expressions.Expression<System.Func<T, string!>!>! selector, string! fieldName, int maxLength, string? errorCode = null, string? codePrefix = null) -> void
 MMCA.Common.Application.Validation.NonNegativeIntRules<T>
 MMCA.Common.Application.Validation.NonNegativeIntRules<T>.NonNegativeIntRules(System.Linq.Expressions.Expression<System.Func<T, int>!>! selector, string! fieldName, string? errorCode = null) -> void
 MMCA.Common.Application.Validation.OptionalPositiveIdRules<T, TId>
 MMCA.Common.Application.Validation.OptionalPositiveIdRules<T, TId>.OptionalPositiveIdRules(System.Linq.Expressions.Expression<System.Func<T, TId?>!>! selector, string! fieldName, string? errorCode = null) -> void
 MMCA.Common.Application.Validation.OptionalStringRules<T>
 MMCA.Common.Application.Validation.OptionalStringRules<T>.OptionalStringRules(System.Linq.Expressions.Expression<System.Func<T, string?>!>! selector, string! fieldName, int maxLength, string? errorCode = null) -> void
-MMCA.Common.Application.Validation.PasswordRules<T>
-MMCA.Common.Application.Validation.PasswordRules<T>.PasswordRules(System.Linq.Expressions.Expression<System.Func<T, string!>!>! selector, string? errorCode = null) -> void
 MMCA.Common.Application.Validation.PositiveDecimalRules<T>
 MMCA.Common.Application.Validation.PositiveDecimalRules<T>.PositiveDecimalRules(System.Linq.Expressions.Expression<System.Func<T, decimal>!>! selector, string! fieldName, string? errorCode = null) -> void
 MMCA.Common.Application.Validation.PositiveIntRules<T>
@@ -1516,19 +1543,17 @@ MMCA.Common.Application.Validation.PositiveIntRules<T>.PositiveIntRules(System.L
 MMCA.Common.Application.Validation.RequiredIdRules<T, TId>
 MMCA.Common.Application.Validation.RequiredIdRules<T, TId>.RequiredIdRules(System.Linq.Expressions.Expression<System.Func<T, TId>!>! selector, string! fieldName, string? errorCode = null) -> void
 MMCA.Common.Application.Validation.RequiredStringRules<T>
-MMCA.Common.Application.Validation.RequiredStringRules<T>.RequiredStringRules(System.Linq.Expressions.Expression<System.Func<T, string!>!>! selector, string! fieldName, int maxLength, string? errorCode = null) -> void
+MMCA.Common.Application.Validation.RequiredStringRules<T>.RequiredStringRules(System.Linq.Expressions.Expression<System.Func<T, string!>!>! selector, string! fieldName, int maxLength, string? errorCode = null, string? codePrefix = null) -> void
 MMCA.Common.Application.Validation.StateRules<T>
 MMCA.Common.Application.Validation.StateRules<T>.StateRules(System.Linq.Expressions.Expression<System.Func<T, string?>!>! selector) -> void
 MMCA.Common.Application.Validation.StrongPasswordRules<T>
-MMCA.Common.Application.Validation.StrongPasswordRules<T>.StrongPasswordRules(System.Linq.Expressions.Expression<System.Func<T, string!>!>! selector, string? errorCode = null) -> void
-MMCA.Common.Application.Validation.UsAddressValidator
-MMCA.Common.Application.Validation.UsAddressValidator.UsAddressValidator() -> void
+MMCA.Common.Application.Validation.StrongPasswordRules<T>.StrongPasswordRules(System.Linq.Expressions.Expression<System.Func<T, string!>!>! selector, string? errorCode = null, string? codePrefix = null) -> void
 MMCA.Common.Application.Validation.UsCityRules<T>
-MMCA.Common.Application.Validation.UsCityRules<T>.UsCityRules(System.Linq.Expressions.Expression<System.Func<T, string?>!>! selector) -> void
+MMCA.Common.Application.Validation.UsCityRules<T>.UsCityRules(System.Linq.Expressions.Expression<System.Func<T, string?>!>! selector, string? codePrefix = null) -> void
 MMCA.Common.Application.Validation.UsStateRules<T>
-MMCA.Common.Application.Validation.UsStateRules<T>.UsStateRules(System.Linq.Expressions.Expression<System.Func<T, string?>!>! selector) -> void
+MMCA.Common.Application.Validation.UsStateRules<T>.UsStateRules(System.Linq.Expressions.Expression<System.Func<T, string?>!>! selector, string? codePrefix = null) -> void
 MMCA.Common.Application.Validation.UsZipCodeRules<T>
-MMCA.Common.Application.Validation.UsZipCodeRules<T>.UsZipCodeRules(System.Linq.Expressions.Expression<System.Func<T, string?>!>! selector) -> void
+MMCA.Common.Application.Validation.UsZipCodeRules<T>.UsZipCodeRules(System.Linq.Expressions.Expression<System.Func<T, string?>!>! selector, string? codePrefix = null) -> void
 MMCA.Common.Application.Validation.ZipCodeRules<T>
 MMCA.Common.Application.Validation.ZipCodeRules<T>.ZipCodeRules(System.Linq.Expressions.Expression<System.Func<T, string?>!>! selector) -> void
 MMCA.Common.Application.Webhooks.Delivery.DeliverWebhookInternalCommand
@@ -1721,12 +1746,14 @@ const MMCA.Common.Application.Auth.TwoFactor.TwoFactorErrors.TwoFactorRequiredCo
 const MMCA.Common.Application.Auth.TwoFactor.TwoFactorSettings.SectionName = "Authentication:TwoFactor" -> string!
 const MMCA.Common.Application.Auth.Validation.TwoFactorCodeRequestValidator.MaxCodeLength = 64 -> int
 const MMCA.Common.Application.Auth.ViewAs.ViewAsSettings.SectionName = "ViewAs" -> string!
+const MMCA.Common.Application.DomainEvents.InboxConsumerNameAttribute.MaxLength = 256 -> int
 const MMCA.Common.Application.Extensions.CurrentUserServiceExtensions.AccessDeniedMessage = "Access denied." -> string!
 const MMCA.Common.Application.FeatureFlags.FeatureFlagOverrideSettings.SectionName = "FeatureFlags" -> string!
 const MMCA.Common.Application.Interfaces.CrossServiceCacheKeys.Prefix = "xsvc:" -> string!
 const MMCA.Common.Application.Interfaces.Infrastructure.Persistence.DataSourceKey.DefaultName = "Default" -> string!
 const MMCA.Common.Application.Interfaces.Mapping.IEntityQueryService<TEntity, TEntityDTO, TIdentifierType>.ChangeFeedNotSupportedErrorCode = "Query.ChangeFeedNotSupported" -> string!
 const MMCA.Common.Application.Interfaces.Mapping.IEntityQueryService<TEntity, TEntityDTO, TIdentifierType>.CursorPagingNotSupportedErrorCode = "Query.CursorPagingNotSupported" -> string!
+const MMCA.Common.Application.Services.Filtering.QueryFilterService.MaxFilters = 50 -> int
 const MMCA.Common.Application.Services.Query.EntityQueryPipeline.MaxUnboundedResultLimit = 1000 -> int
 const MMCA.Common.Application.Services.Query.QueryFieldContract.MaxNavigationDepth = 3 -> int
 const MMCA.Common.Application.Users.UseCases.ExportUserData.ExportUserDataHandlerBase<TUser, TQuery>.CurrentFormatVersion = "1.0" -> string!
@@ -1817,6 +1844,7 @@ override MMCA.Common.Application.ProcessManagers.ProcessTimeoutReport<TProcessId
 override MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>.Equals(object? obj) -> bool
 override MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>.GetHashCode() -> int
 override MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>.ToString() -> string!
+override MMCA.Common.Application.Services.Query.PageWindow.GetHashCode() -> int
 override MMCA.Common.Application.UseCases.CqrsContractMismatch.Equals(object? obj) -> bool
 override MMCA.Common.Application.UseCases.CqrsContractMismatch.GetHashCode() -> int
 override MMCA.Common.Application.UseCases.CqrsContractMismatch.ToString() -> string!
@@ -1935,12 +1963,14 @@ static MMCA.Common.Application.DependencyInjection.AddEntityUpdateVerb<TEntity, 
 static MMCA.Common.Application.DependencyInjection.AddEventUpcaster<TSource, TTarget, TUpcaster>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Application.DependencyInjection.AddMmcaApplicationPipeline(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<MMCA.Common.Application.MmcaApplicationPipelineBuilder!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Application.DependencyInjection.AddProcessManagers(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static MMCA.Common.Application.DependencyInjection.AddQueryCaching(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Application.DependencyInjection.AddUserDataExportSection<TSection>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Application.DependencyInjection.AddWebhookDelivery(this MMCA.Common.Application.MmcaApplicationPipelineBuilder! pipeline) -> MMCA.Common.Application.MmcaApplicationPipelineBuilder!
 static MMCA.Common.Application.DependencyInjection.AddWebhookEvent<TEvent>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! eventType) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Application.DependencyInjection.ScanModuleApplicationServices(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Reflection.Assembly! moduleAssembly) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Application.DependencyInjection.ScanModuleApplicationServices<TAssemblyMarker>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Application.DependencyInjection.VerifyDecoratorPipeline(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> void
+static MMCA.Common.Application.DomainEvents.InboxConsumer.NameOf(System.Type! handlerType) -> string!
 static MMCA.Common.Application.Extensions.CurrentUserServiceExtensions.RequireUserId(this MMCA.Common.Application.Interfaces.Infrastructure.Auth.ICurrentUserService! currentUserService, string! code, string! message = "Access denied.", MMCA.Common.Shared.Abstractions.ErrorType errorType = MMCA.Common.Shared.Abstractions.ErrorType.Forbidden, string? source = null) -> MMCA.Common.Shared.Abstractions.Result<int>!
 static MMCA.Common.Application.Extensions.ReadRepositoryExtensions.GetByIdOrFailAsync<TEntity, TIdentifierType>(this MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IReadRepository<TEntity!, TIdentifierType>! repository, TIdentifierType id, string! source, System.Collections.Generic.IEnumerable<string!>? includes = null, bool asTracking = true, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<TEntity!>!>!
 static MMCA.Common.Application.Extensions.ValidationFailureExtensions.ToErrors(this FluentValidation.Results.ValidationResult! result, string! source) -> System.Collections.Generic.IEnumerable<MMCA.Common.Shared.Abstractions.Error!>!
@@ -1993,23 +2023,21 @@ static MMCA.Common.Application.Notifications.UserNotifications.UseCases.MarkRead
 static MMCA.Common.Application.Notifications.UserNotifications.UseCases.MarkRead.MarkNotificationReadCommand.operator ==(MMCA.Common.Application.Notifications.UserNotifications.UseCases.MarkRead.MarkNotificationReadCommand? left, MMCA.Common.Application.Notifications.UserNotifications.UseCases.MarkRead.MarkNotificationReadCommand? right) -> bool
 static MMCA.Common.Application.ProcessManagers.ProcessTimeoutReport<TProcessId>.operator !=(MMCA.Common.Application.ProcessManagers.ProcessTimeoutReport<TProcessId>? left, MMCA.Common.Application.ProcessManagers.ProcessTimeoutReport<TProcessId>? right) -> bool
 static MMCA.Common.Application.ProcessManagers.ProcessTimeoutReport<TProcessId>.operator ==(MMCA.Common.Application.ProcessManagers.ProcessTimeoutReport<TProcessId>? left, MMCA.Common.Application.ProcessManagers.ProcessTimeoutReport<TProcessId>? right) -> bool
-static MMCA.Common.Application.Services.Resilience.BestEffort.ExecuteAsync(string! operation, Microsoft.Extensions.Logging.ILogger! logger, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! action, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 static MMCA.Common.Application.Services.Filtering.QueryFilterService.ApplyFilters<TEntity>(System.Linq.IQueryable<TEntity>! query, System.Collections.Generic.Dictionary<string!, (string! Operator, string! Value)>! filters, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! dtoToEntityPropertyMap) -> System.Linq.IQueryable<TEntity>!
 static MMCA.Common.Application.Services.Filtering.QueryFilterService.ApplyFilters<TEntity>(System.Linq.IQueryable<TEntity>! query, System.Collections.Generic.Dictionary<string!, (string! Operator, string! Value)>! filters, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! dtoToEntityPropertyMap, MMCA.Common.Application.Services.Query.QueryFieldContract? fieldContract) -> System.Linq.IQueryable<TEntity>!
-static MMCA.Common.Application.Services.Filtering.QueryFilterService.RegisterStrategy(System.Type! propertyType, MMCA.Common.Application.Services.Filtering.IFilterStrategy! strategy) -> void
 static MMCA.Common.Application.Services.Filtering.QueryFilterService.ValidateFilters<TEntity>(System.Collections.Generic.Dictionary<string!, (string! Operator, string! Value)>? filters, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! dtoToEntityPropertyMap) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Application.Services.Filtering.QueryFilterService.ValidateFilters<TEntity>(System.Collections.Generic.Dictionary<string!, (string! Operator, string! Value)>? filters, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! dtoToEntityPropertyMap, MMCA.Common.Application.Services.Query.QueryFieldContract? fieldContract) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Application.Services.Navigation.NavigationLoader.LoadChildrenPropertyAsync<TEntity, TParentIdentifierType, TChildEntity, TChildIdentifierType>(System.Collections.Generic.IReadOnlyCollection<TEntity>! parents, System.Func<TEntity, TParentIdentifierType>! parentKeySelector, System.Linq.Expressions.Expression<System.Func<TChildEntity!, TParentIdentifierType>!>! childForeignKeySelector, MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IReadRepository<TChildEntity!, TChildIdentifierType>! childRepository, System.Action<TEntity, System.Collections.Generic.List<TChildEntity!>!>! assignAction, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 static MMCA.Common.Application.Services.Navigation.NavigationLoader.LoadFKPropertyAsync<TEntity, TChildEntity, TChildIdentifierType>(System.Collections.Generic.IReadOnlyCollection<TEntity>! parents, System.Func<TEntity, TChildIdentifierType?>! parentKeySelector, System.Linq.Expressions.Expression<System.Func<TChildEntity!, TChildIdentifierType>!>! childForeignKeySelector, MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IReadRepository<TChildEntity!, TChildIdentifierType>! childRepository, System.Action<TEntity, System.Collections.Generic.List<TChildEntity!>!>! assignAction, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 static MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>.operator !=(MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>? left, MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>? right) -> bool
 static MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>.operator ==(MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>? left, MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>? right) -> bool
-static MMCA.Common.Application.Services.Query.PagingMath.Clamp(int pageNumber, int pageSize, int maxPageSize) -> (int Skip, int Take)
+static MMCA.Common.Application.Services.Query.PageWindow.operator !=(MMCA.Common.Application.Services.Query.PageWindow left, MMCA.Common.Application.Services.Query.PageWindow right) -> bool
+static MMCA.Common.Application.Services.Query.PageWindow.operator ==(MMCA.Common.Application.Services.Query.PageWindow left, MMCA.Common.Application.Services.Query.PageWindow right) -> bool
+static MMCA.Common.Application.Services.Query.PagingMath.Clamp(int pageNumber, int pageSize, int maxPageSize) -> MMCA.Common.Application.Services.Query.PageWindow
 static MMCA.Common.Application.Services.Query.QueryFieldContract.For(System.Type! contractType) -> MMCA.Common.Application.Services.Query.QueryFieldContract!
 static MMCA.Common.Application.Services.Query.QueryFieldContract.For<TContract>() -> MMCA.Common.Application.Services.Query.QueryFieldContract!
 static MMCA.Common.Application.Services.Query.QueryFieldContract.ForNames(System.Collections.Generic.IEnumerable<string!>! names) -> MMCA.Common.Application.Services.Query.QueryFieldContract!
 static MMCA.Common.Application.Services.Query.QueryFieldContract.IsWithinNavigationDepth(string? entityPath) -> bool
-static MMCA.Common.Application.Services.Query.QueryTagScope.Begin(string? handlerName) -> System.IDisposable!
-static MMCA.Common.Application.Services.Query.QueryTagScope.Current.get -> string?
 static MMCA.Common.Application.Services.Query.QueryFieldService.ApplyFieldSelection<TEntity>(System.Linq.IQueryable<TEntity>! query, string? fields) -> System.Linq.IQueryable<TEntity>!
 static MMCA.Common.Application.Services.Query.QueryFieldService.ApplySorting<TEntity>(System.Linq.IQueryable<TEntity>! query, string? sortColumn, string? sortDirection, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! dtoToEntityPropertyMap, MMCA.Common.Application.Services.Query.QueryFieldContract? fieldContract, System.Linq.Expressions.Expression<System.Func<TEntity, object!>!>? defaultSort = null, string? tieBreakProperty = null) -> System.Linq.IQueryable<TEntity>!
 static MMCA.Common.Application.Services.Query.QueryFieldService.ApplySorting<TEntity>(System.Linq.IQueryable<TEntity>! query, string? sortColumn, string? sortDirection, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! dtoToEntityPropertyMap, System.Linq.Expressions.Expression<System.Func<TEntity, object!>!>? defaultSort = null, string? tieBreakProperty = null) -> System.Linq.IQueryable<TEntity>!
@@ -2020,6 +2048,9 @@ static MMCA.Common.Application.Services.Query.QueryFieldService.Validate<TEntity
 static MMCA.Common.Application.Services.Query.QueryFieldService.Validate<TEntity>(string? fields, bool allowWriteableFields = false) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Application.Services.Query.QueryFieldService.ValidateSortColumn<TEntity>(string? sortColumn, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? dtoToEntityPropertyMap, MMCA.Common.Application.Services.Query.QueryFieldContract? fieldContract) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Application.Services.Query.QueryFieldService.ValidateSortDirection(string? sortDirection) -> MMCA.Common.Shared.Abstractions.Result!
+static MMCA.Common.Application.Services.Query.QueryTagScope.Begin(string? handlerName) -> System.IDisposable!
+static MMCA.Common.Application.Services.Query.QueryTagScope.Current.get -> string?
+static MMCA.Common.Application.Services.Resilience.BestEffort.ExecuteAsync(string! operation, Microsoft.Extensions.Logging.ILogger! logger, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! action, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 static MMCA.Common.Application.Specifications.CrossSourceSpecification.BuildAsync<TDependent, TDependentId, TPrincipal, TPrincipalId>(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, System.Linq.Expressions.Expression<System.Func<TPrincipal!, bool>!>! principalPredicate, System.Linq.Expressions.Expression<System.Func<TDependent, TPrincipalId>!>! dependentForeignKey, System.Linq.Expressions.Expression<System.Func<TDependent, bool>!>? localPredicate = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Domain.Specifications.Specification<TDependent, TDependentId>!>!
 static MMCA.Common.Application.UseCases.CqrsContractInspector.FindContractMismatches(params System.Collections.Generic.IEnumerable<System.Reflection.Assembly!>! assemblies) -> System.Collections.Generic.IReadOnlyList<MMCA.Common.Application.UseCases.CqrsContractMismatch!>!
 static MMCA.Common.Application.UseCases.CqrsContractMismatch.operator !=(MMCA.Common.Application.UseCases.CqrsContractMismatch? left, MMCA.Common.Application.UseCases.CqrsContractMismatch? right) -> bool
@@ -2162,6 +2193,8 @@ virtual MMCA.Common.Application.Users.UseCases.TwoFactor.RegenerateRecoveryCodes
 ~override MMCA.Common.Application.Interfaces.Infrastructure.Notifications.NativePushPlatformCounts.Equals(object obj) -> bool
 ~override MMCA.Common.Application.Interfaces.Infrastructure.Notifications.NativePushPlatformCounts.ToString() -> string
 ~override MMCA.Common.Application.Interfaces.Infrastructure.Persistence.DataSourceKey.Equals(object obj) -> bool
+~override MMCA.Common.Application.Services.Query.PageWindow.Equals(object obj) -> bool
+~override MMCA.Common.Application.Services.Query.PageWindow.ToString() -> string
 ~override MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>.<Clone>$() -> MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>!
 ~static MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>.operator !=(MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>? left, MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>? right) -> bool
 ~static MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>.operator ==(MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>? left, MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>? right) -> bool
