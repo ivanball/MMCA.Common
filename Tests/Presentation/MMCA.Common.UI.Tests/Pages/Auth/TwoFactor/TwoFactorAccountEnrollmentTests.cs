@@ -226,7 +226,7 @@ public sealed class TwoFactorAccountEnrollmentTests : TwoFactorAccountTestsBase
     {
         TwoFactor
             .SetupSequence(t => t.GetStatusAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<TwoFactorStatusResponse>(Error.Failure("TwoFactor.StatusUnavailable", "The status could not be read.")))
+            .ReturnsAsync(Result.Failure<TwoFactorStatusResponse>(Error.Validation("TwoFactor.StatusUnavailable", "The status could not be read.")))
             .ReturnsAsync(Result.Success(new TwoFactorStatusResponse(false, 0)));
         var cut = RenderPage();
 

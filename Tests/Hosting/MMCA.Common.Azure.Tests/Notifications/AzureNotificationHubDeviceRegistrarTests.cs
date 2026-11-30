@@ -93,7 +93,7 @@ public sealed class AzureNotificationHubDeviceRegistrarTests
         var result = await _sut.DeleteAsync(Owner, InstallationId, TestContext.Current.CancellationToken);
 
         result.IsFailure.Should().BeTrue();
-        result.Errors.Should().ContainSingle(e => e.Code == "PushDevice.DeleteFailed");
+        result.Errors.Should().ContainSingle(e => e.Code == "PushDevice.DeleteFailed" && e.Type == ErrorType.Unavailable);
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class AzureNotificationHubDeviceRegistrarTests
         var result = await _sut.DeleteAllForUserAsync(Owner, TestContext.Current.CancellationToken);
 
         result.IsFailure.Should().BeTrue("a failure is returned so the erasure's internal command retries");
-        result.Errors.Should().ContainSingle(e => e.Code == "PushDevice.DeleteFailed");
+        result.Errors.Should().ContainSingle(e => e.Code == "PushDevice.DeleteFailed" && e.Type == ErrorType.Unavailable);
     }
 
     [Fact]
@@ -207,7 +207,7 @@ public sealed class AzureNotificationHubDeviceRegistrarTests
             new() { InstallationId = InstallationId, Platform = "FCMV1", PushChannel = "channel" },
             TestContext.Current.CancellationToken);
 
-        result.Errors.Should().ContainSingle(e => e.Code == "PushDevice.UpsertFailed");
+        result.Errors.Should().ContainSingle(e => e.Code == "PushDevice.UpsertFailed" && e.Type == ErrorType.Unavailable);
     }
 
     // L176: the upsert is a full overwrite, so it must apply the same ownership check as the delete.

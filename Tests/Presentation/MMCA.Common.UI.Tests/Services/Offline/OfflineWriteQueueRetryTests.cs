@@ -41,7 +41,7 @@ public sealed class OfflineWriteQueueRetryTests : IDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static Result TransportFailure => Result.Failure(Error.Failure(HttpResultExecutor.TransportErrorCode, "No route."));
+    private static Result TransportFailure => Result.Failure(Error.Validation(HttpResultExecutor.TransportErrorCode, "No route."));
 
     public void Dispose()
     {

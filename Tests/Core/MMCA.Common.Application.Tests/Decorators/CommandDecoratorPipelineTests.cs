@@ -27,7 +27,7 @@ public sealed class CommandDecoratorPipelineTests
         var logger = new Mock<ILogger<LoggingCommandDecorator<PipelineTestCommand, Result>>>();
 
         inner.Setup(x => x.HandleAsync(It.IsAny<PipelineTestCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(Error.Failure("ERR001", "Something went wrong")));
+            .ReturnsAsync(Result.Failure(Error.Validation("ERR001", "Something went wrong")));
 
         var sut = new LoggingCommandDecorator<PipelineTestCommand, Result>(
             inner.Object, correlationCtx.Object, logger.Object);
@@ -91,7 +91,7 @@ public sealed class CommandDecoratorPipelineTests
         var unitOfWork = new Mock<IUnitOfWork>();
 
         inner.Setup(x => x.HandleAsync(It.IsAny<TransactionalPipelineTestCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(Error.Failure("BIZ001", "Invariant violated")));
+            .ReturnsAsync(Result.Failure(Error.Validation("BIZ001", "Invariant violated")));
         SetupExecuteInTransaction<Result>(unitOfWork);
 
         var sut = new TransactionalCommandDecorator<TransactionalPipelineTestCommand, Result>(
@@ -235,7 +235,7 @@ public sealed class CommandDecoratorPipelineTests
             {
                 callOrder.Add("Handler");
                 await Task.CompletedTask;
-                return Result.Failure(Error.Failure("BIZ", "business rule violated"));
+                return Result.Failure(Error.Validation("BIZ", "business rule violated"));
             });
 
         var unitOfWork = new Mock<IUnitOfWork>();

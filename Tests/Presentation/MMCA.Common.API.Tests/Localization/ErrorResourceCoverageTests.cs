@@ -20,7 +20,7 @@ namespace MMCA.Common.API.Tests.Localization;
 /// <list type="number">
 /// <item>the code argument (the first positional argument, or the one named <c>code</c>) of every
 /// <c>Error.Validation/Invariant/NotFoundError/Conflict/Unauthorized/Forbidden/UnprocessableEntity/
-/// TooManyRequests/Failure/Unexpected(...)</c> call and every <c>new Error(...)</c>, plus the
+/// TooManyRequests/Unavailable/Unexpected(...)</c> call and every <c>new Error(...)</c>, plus the
 /// unqualified factory calls that initialize the shared statics inside <c>Error.cs</c>;</item>
 /// <item>every code-shaped argument (<c>Area.Name</c>, dot-separated PascalCase) of a call to a
 /// pass-through helper that forwards its caller's code to a factory: <c>CommonInvariants.*</c>,
@@ -459,10 +459,10 @@ public sealed partial class ErrorResourceCoverageTests
             || relative.StartsWith("obj/", StringComparison.Ordinal);
     }
 
-    [GeneratedRegex(@"(?<![\w.])(?:Error\.(?:Validation|Invariant|NotFoundError|Conflict|Unauthorized|Forbidden|UnprocessableEntity|TooManyRequests|Failure|Unexpected)|new\s+Error)\s*\(", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"(?<![\w.])(?:Error\.(?:Validation|Invariant|NotFoundError|Conflict|Unauthorized|Forbidden|UnprocessableEntity|TooManyRequests|Unavailable|Unexpected)|new\s+Error)\s*\(", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex FactoryCall { get; }
 
-    [GeneratedRegex(@"(?<==\s*)(?:Validation|Invariant|NotFoundError|Conflict|Unauthorized|Forbidden|UnprocessableEntity|TooManyRequests|Failure|Unexpected)\s*\(", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"(?<==\s*)(?:Validation|Invariant|NotFoundError|Conflict|Unauthorized|Forbidden|UnprocessableEntity|TooManyRequests|Unavailable|Unexpected)\s*\(", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex StaticInitializerCall { get; }
 
     [GeneratedRegex(@"(?:(?<![\w.])CommonInvariants\.\w+|(?<![\w.])UserOwnershipRule\.CheckOwnership|\.RequireUserId)\s*\(", RegexOptions.None, matchTimeoutMilliseconds: 1000)]

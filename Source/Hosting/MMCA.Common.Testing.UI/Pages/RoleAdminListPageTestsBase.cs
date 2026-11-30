@@ -78,7 +78,7 @@ public abstract class RoleAdminListPageTestsBase<TPage> : BunitComponentTestBase
         Roles
             .Setup(x => x.GetAllAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<IReadOnlyList<RolePermissionsResponse>>(
-                Error.Failure("Roles.LoadFailed", "boom")));
+                Error.Unexpected("Roles.LoadFailed", "boom")));
         RenderMudProviders();
 
         var cut = RenderUnderTest<TPage>(_ => { });

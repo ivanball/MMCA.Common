@@ -10,7 +10,7 @@ public sealed class ProfilingQueryDecoratorTests : ProfilingDecoratorTestsBase<R
 {
     protected override Result<string> SuccessResult => Result.Success("data");
 
-    protected override Result<string> FailureResult => Result.Failure<string>(Error.Failure("test", "failed"));
+    protected override Result<string> FailureResult => Result.Failure<string>(Error.Validation("test", "failed"));
 
     protected override void AssertPassedThrough(Result<string> result)
     {

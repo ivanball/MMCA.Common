@@ -132,7 +132,7 @@ internal sealed partial class InternalCommandScheduler(
     }
 
     private static Error SerializationError(string commandType) =>
-        Error.Failure(
+        Error.Unexpected(
             "InternalCommands.NotSerializable",
             $"The command '{commandType}' could not be serialized to JSON and was not scheduled.");
 

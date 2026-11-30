@@ -1,1 +1,3 @@
 #nullable enable
+*REMOVED*static MMCA.Common.Domain.Privacy.PiiRedactor.Redact(object? value) -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
+*REMOVED*static MMCA.Common.Domain.Privacy.PiiRedactor.RedactToString(object? value) -> string!

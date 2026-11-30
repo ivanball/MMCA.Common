@@ -215,7 +215,7 @@ public sealed class ResultUiExtensionsTests
         var result = Failure(
             MakeError(ErrorType.Validation, "first", "A"),
             MakeError(ErrorType.Invariant, "second", "B"),
-            MakeError(ErrorType.Failure, "third", "C"));
+            MakeError(ErrorType.Validation, "third", "C"));
 
         result.LocalizedErrorMessages().Should().Equal("first", "second", "third");
     }
@@ -244,7 +244,7 @@ public sealed class ResultUiExtensionsTests
     [Fact]
     public void LocalizedErrorMessages_PassesAnUnknownKeyThroughVerbatim()
     {
-        var result = Result.Failure(MakeError(ErrorType.Failure, "Server already said this in Spanish"));
+        var result = Result.Failure(MakeError(ErrorType.Validation, "Server already said this in Spanish"));
 
         result.LocalizedErrorMessages(Localizer()).Should().Equal("Server already said this in Spanish");
     }
@@ -405,7 +405,7 @@ public sealed class ResultUiExtensionsTests
     [Fact]
     public void OnFailureSetError_Throws_ForANullSetter()
     {
-        var result = Result.Failure(MakeError(ErrorType.Failure, "boom"));
+        var result = Result.Failure(MakeError(ErrorType.Validation, "boom"));
 
         Func<Result> act = () => result.OnFailureSetError(null!);
 
@@ -446,7 +446,7 @@ public sealed class ResultUiExtensionsTests
     [InlineData(ToastSeverity.Error)]
     public void NotifyOnFailure_UsesTheRequestedSeverity(ToastSeverity severity)
     {
-        var result = Result.Failure(MakeError(ErrorType.Failure, "boom"));
+        var result = Result.Failure(MakeError(ErrorType.Validation, "boom"));
 
         result.NotifyOnFailure(_toast.Object, localizer: null, severity);
 
@@ -477,7 +477,7 @@ public sealed class ResultUiExtensionsTests
     [Fact]
     public void NotifyOnFailure_Throws_ForANullToastService()
     {
-        var result = Result.Failure(MakeError(ErrorType.Failure, "boom"));
+        var result = Result.Failure(MakeError(ErrorType.Validation, "boom"));
 
         Func<Result> act = () => result.NotifyOnFailure(null!);
 
@@ -493,8 +493,9 @@ public sealed class ResultUiExtensionsTests
     [InlineData(ErrorType.Unauthorized)]
     [InlineData(ErrorType.Forbidden)]
     [InlineData(ErrorType.UnprocessableEntity)]
-    [InlineData(ErrorType.Failure)]
     [InlineData(ErrorType.Unexpected)]
+    [InlineData(ErrorType.TooManyRequests)]
+    [InlineData(ErrorType.Unavailable)]
     public void HasErrorType_FindsTheCategoryAmongSeveralErrors(ErrorType errorType)
     {
         var result = Failure(

@@ -52,7 +52,7 @@ public sealed class NotificationListTests : BunitTestBase
     // toast text can be asserted exactly.
     private static Result<PagedCollectionResult<PushNotificationDTO>> HistoryFailure(string message)
         => Result.Failure<PagedCollectionResult<PushNotificationDTO>>(
-            Error.Failure("Notif.List.LoadFailed", message));
+            Error.Validation("Notif.List.LoadFailed", message));
 
     private static PushNotificationDTO Sent(int id, string title, string status = "Sent")
         => new()

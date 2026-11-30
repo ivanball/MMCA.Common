@@ -35,8 +35,21 @@ public class ErrorTests
         Error.TooManyRequests("code", "msg").Type.Should().Be(ErrorType.TooManyRequests);
 
     [Fact]
-    public void Failure_CreatesErrorWithFailureType() =>
-        Error.Failure("code", "msg").Type.Should().Be(ErrorType.Failure);
+    public void Unavailable_CreatesErrorWithUnavailableType() =>
+        Error.Unavailable("c", "m").Type.Should().Be(ErrorType.Unavailable);
+
+    [Fact]
+    public void ErrorType_HasNoFailureMember() =>
+        Enum.GetNames<ErrorType>().Should().NotContain("Failure");
+
+    // The wire forms are names, but in-process and persisted ints must not move.
+    [Fact]
+    public void ErrorType_PinsTheNumericValues()
+    {
+        ((int)ErrorType.Unexpected).Should().Be(8);
+        ((int)ErrorType.TooManyRequests).Should().Be(9);
+        ((int)ErrorType.Unavailable).Should().Be(10);
+    }
 
     [Fact]
     public void Unexpected_CreatesErrorWithUnexpectedType() =>

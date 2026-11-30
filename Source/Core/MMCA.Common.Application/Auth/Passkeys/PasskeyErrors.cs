@@ -34,7 +34,7 @@ public static class PasskeyErrors
     /// <param name="source">The member that refused.</param>
     /// <returns>The error.</returns>
     public static Error NotSupported(string? source = null) =>
-        Error.Failure(PasskeysNotSupportedCode, "Passkey sign-in is not supported.", source);
+        Error.Validation(PasskeysNotSupportedCode, "Passkey sign-in is not supported.", source);
 
     /// <summary>The flow is unknown, expired, already used, or belongs to another ceremony or account.</summary>
     /// <param name="source">The member that refused.</param>

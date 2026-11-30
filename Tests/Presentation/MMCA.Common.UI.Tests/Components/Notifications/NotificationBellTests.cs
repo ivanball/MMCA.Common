@@ -491,7 +491,7 @@ public sealed class NotificationBellTests : BunitTestBase
         // leave the badge un-refreshed until the next navigation.
         _inbox
             .SetupSequence(x => x.GetUnreadCountAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<int>(Error.Failure("Http.ServiceUnavailable", "Service unavailable.")))
+            .ReturnsAsync(Result.Failure<int>(Error.Validation("Http.ServiceUnavailable", "Service unavailable.")))
             .ReturnsAsync(Result.Success(4));
         BellOptions(navigationRefreshMaxAge: TimeSpan.FromHours(1), pollInterval: TimeSpan.FromSeconds(30));
 

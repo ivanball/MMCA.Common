@@ -41,8 +41,8 @@ public sealed class ErrorLocalizerTests
         IErrorLocalizer localizer = CreateLocalizer();
 
         WithCulture("es", () =>
-            localizer.Localize("PhoneNumber.Empty", "Phone number cannot be empty.")
-                .Should().Be("El número de teléfono no puede estar vacío."));
+            localizer.Localize("Email.Empty", "Email address cannot be empty.")
+                .Should().Be("El correo electrónico no puede estar vacío."));
     }
 
     [Fact]
@@ -51,8 +51,8 @@ public sealed class ErrorLocalizerTests
         IErrorLocalizer localizer = CreateLocalizer();
 
         WithCulture("en-US", () =>
-            localizer.Localize("PhoneNumber.Empty", "ignored fallback")
-                .Should().Be("Phone number cannot be empty."));
+            localizer.Localize("Email.Empty", "ignored fallback")
+                .Should().Be("Email address cannot be empty."));
     }
 
     [Fact]
@@ -98,8 +98,8 @@ public sealed class ErrorLocalizerTests
             new Dictionary<string, string>(StringComparer.Ordinal) { ["Module.Only"] = "Module text." });
 
         WithCulture("en-US", () =>
-            localizer.Localize("PhoneNumber.Empty", "ignored fallback")
-                .Should().Be("Phone number cannot be empty."));
+            localizer.Localize("Email.Empty", "ignored fallback")
+                .Should().Be("Email address cannot be empty."));
     }
 
     [Theory]

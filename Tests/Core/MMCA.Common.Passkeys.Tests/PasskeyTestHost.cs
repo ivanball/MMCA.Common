@@ -229,7 +229,7 @@ internal sealed class PasskeyTestAuthenticationService(PasskeyTestUsers users, I
         Task.FromResult(false);
 
     protected override Result<PasskeyTestUser> CreateUser(RegisterRequest request, byte[] passwordHash, byte[] passwordSalt) =>
-        Result.Failure<PasskeyTestUser>(Error.Failure("Test.NoRegistration", "Not used by these tests."));
+        Result.Failure<PasskeyTestUser>(Error.Validation("Test.NoRegistration", "Not used by these tests."));
 
     protected override string CreateAccessToken(PasskeyTestUser user) =>
         TokenService.GenerateAccessToken(user.Id, string.Create(CultureInfo.InvariantCulture, $"user{user.Id}@example.com"), "Member", "Test User");

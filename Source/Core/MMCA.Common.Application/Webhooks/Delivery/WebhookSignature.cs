@@ -124,7 +124,7 @@ public static class WebhookSignature
     }
 
     private static Result<byte[]> Unreadable() =>
-        Result.Failure<byte[]>(Error.Failure(
+        Result.Failure<byte[]>(Error.Unexpected(
             WebhookErrorCodes.SecretUnreadable,
             "A webhook signing secret is the prefix whsec_ followed by a Base64 key.",
             nameof(DecodeSecret)));

@@ -136,7 +136,7 @@ public sealed class CachingQueryDecoratorTests
         cacheService.Setup(x => x.GetAsync<Result<string>>("test-cache-key", It.IsAny<CancellationToken>()))
             .ReturnsAsync((Result<string>?)null);
         inner.Setup(x => x.HandleAsync(It.IsAny<CacheableTestQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<string>(Error.Failure("test", "failed")));
+            .ReturnsAsync(Result.Failure<string>(Error.Validation("test", "failed")));
 
         var sut = new CachingQueryDecorator<CacheableTestQuery, Result<string>>(
             inner.Object,

@@ -71,7 +71,7 @@ internal sealed class SnsPushDeviceRegistrar(
         catch (Exception ex) when (ex is AmazonServiceException || IsTransportFailure(ex, cancellationToken))
         {
             logger.LogError(ex, "Device installation upsert failed");
-            return Result.Failure(Error.Failure(
+            return Result.Failure(Error.Unavailable(
                 code: "PushDevice.UpsertFailed",
                 message: "The device could not be registered for push notifications.",
                 source: nameof(SnsPushDeviceRegistrar)));
@@ -111,7 +111,7 @@ internal sealed class SnsPushDeviceRegistrar(
         catch (Exception ex) when (ex is AmazonServiceException || IsTransportFailure(ex, cancellationToken))
         {
             logger.LogError(ex, "Device installation delete failed");
-            return Result.Failure(Error.Failure(
+            return Result.Failure(Error.Unavailable(
                 code: "PushDevice.DeleteFailed",
                 message: "The device could not be unregistered from push notifications.",
                 source: nameof(SnsPushDeviceRegistrar)));
@@ -146,7 +146,7 @@ internal sealed class SnsPushDeviceRegistrar(
         catch (Exception ex) when (ex is AmazonServiceException || IsTransportFailure(ex, cancellationToken))
         {
             logger.LogError(ex, "Deleting a user's device installations failed");
-            return Result.Failure(Error.Failure(
+            return Result.Failure(Error.Unavailable(
                 code: "PushDevice.DeleteFailed",
                 message: "The device could not be unregistered from push notifications.",
                 source: nameof(SnsPushDeviceRegistrar)));

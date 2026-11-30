@@ -24,7 +24,7 @@ public static partial class ArchitectureRules
         "Forbidden",
         "UnprocessableEntity",
         "TooManyRequests",
-        "Failure",
+        "Unavailable",
         "Unexpected",
         ".ctor",
     ];

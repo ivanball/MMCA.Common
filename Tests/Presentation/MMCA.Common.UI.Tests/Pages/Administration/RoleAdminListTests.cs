@@ -91,7 +91,7 @@ public sealed class RoleAdminListTests : BunitTestBase
     {
         _roles.Setup(x => x.GetAllAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<IReadOnlyList<RolePermissionsResponse>>(
-                Error.Failure("Admin.Roles.LoadFailed", "The roles could not be loaded.")));
+                Error.Validation("Admin.Roles.LoadFailed", "The roles could not be loaded.")));
 
         var cut = RenderList();
 
@@ -105,7 +105,7 @@ public sealed class RoleAdminListTests : BunitTestBase
     {
         _roles.Setup(x => x.GetAllAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<IReadOnlyList<RolePermissionsResponse>>(
-                Error.Failure("Admin.Roles.LoadFailed", "The roles could not be loaded.")));
+                Error.Validation("Admin.Roles.LoadFailed", "The roles could not be loaded.")));
         var cut = RenderList();
         await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("Try again"));
 

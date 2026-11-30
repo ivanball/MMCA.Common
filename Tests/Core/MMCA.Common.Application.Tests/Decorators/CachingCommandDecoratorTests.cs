@@ -42,7 +42,7 @@ public sealed class CachingCommandDecoratorTests
         var inner = new Mock<ICommandHandler<CacheInvalidatingTestCommand, Result>>();
         var cacheService = new Mock<ICacheService>();
         inner.Setup(x => x.HandleAsync(It.IsAny<CacheInvalidatingTestCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(Error.Failure("test", "failed")));
+            .ReturnsAsync(Result.Failure(Error.Validation("test", "failed")));
 
         var sut = new CachingCommandDecorator<CacheInvalidatingTestCommand, Result>(
             inner.Object,
@@ -178,7 +178,7 @@ public sealed class CachingCommandDecoratorTests
         var inner = new Mock<ICommandHandler<DeleteEntityCommand<CachingTestEntity, int>, Result>>();
         var cacheService = new Mock<ICacheService>();
         inner.Setup(x => x.HandleAsync(It.IsAny<DeleteEntityCommand<CachingTestEntity, int>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(Error.Failure("test", "missing")));
+            .ReturnsAsync(Result.Failure(Error.Validation("test", "missing")));
 
         var sut = new CachingCommandDecorator<DeleteEntityCommand<CachingTestEntity, int>, Result>(
             inner.Object,

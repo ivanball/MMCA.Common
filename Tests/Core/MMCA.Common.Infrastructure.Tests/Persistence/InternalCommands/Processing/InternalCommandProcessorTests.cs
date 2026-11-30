@@ -141,7 +141,7 @@ public sealed class InternalCommandProcessorTests : IDisposable
     [Fact]
     public async Task Cycle_AHandlerReturningFailureOnItsLastAttempt_DeadLettersTheRow()
     {
-        _log.Outcome = () => Result.Failure(Error.Failure("Test.Failed", "the work did not happen"));
+        _log.Outcome = () => Result.Failure(Error.Validation("Test.Failed", "the work did not happen"));
         var row = Seed(new RecordingCommand("doomed"), InternalCommandTestHarness.EpochUtc, attempts: 2);
         var processor = CreateProcessor(maxAttempts: 3);
 
@@ -242,7 +242,7 @@ public sealed class InternalCommandProcessorTests : IDisposable
     [Fact]
     public async Task Cycle_AResultFailure_LogsNoExceptionAtAll()
     {
-        _log.Outcome = () => Result.Failure(Error.Failure("Test.Failed", "the work did not happen"));
+        _log.Outcome = () => Result.Failure(Error.Validation("Test.Failed", "the work did not happen"));
         Seed(new RecordingCommand("doomed"), InternalCommandTestHarness.EpochUtc);
         var logger = new RecordingLogger<InternalCommandProcessor>();
         var processor = CreateProcessor(maxAttempts: 3, logger: logger);

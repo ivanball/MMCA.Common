@@ -29,9 +29,9 @@ internal static class ErrorHttpMapping
         [ErrorType.Unauthorized] = StatusCodes.Status401Unauthorized,
         [ErrorType.Forbidden] = StatusCodes.Status403Forbidden,
         [ErrorType.UnprocessableEntity] = StatusCodes.Status422UnprocessableEntity,
-        [ErrorType.Failure] = StatusCodes.Status400BadRequest,
         [ErrorType.Unexpected] = StatusCodes.Status500InternalServerError,
         [ErrorType.TooManyRequests] = StatusCodes.Status429TooManyRequests,
+        [ErrorType.Unavailable] = StatusCodes.Status503ServiceUnavailable,
     }.ToFrozenDictionary();
 
     /// <summary>

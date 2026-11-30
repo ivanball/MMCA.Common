@@ -6,7 +6,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using MMCA.Common.API.Middleware;
 using MMCA.Common.Infrastructure.Persistence.Interceptors;
-using MMCA.Common.Shared.Exceptions;
 using Moq;
 
 namespace MMCA.Common.API.Tests.Middleware;
@@ -151,42 +150,6 @@ public sealed class ExceptionHandlerTests
             "only the cross-tenant write is mapped; its base type is not");
     }
 
-    // ── DomainExceptionHandler ──
-    [Fact]
-    public async Task DomainExceptionHandler_WithDomainException_Returns400()
-    {
-        var problemDetailsService = new Mock<IProblemDetailsService>();
-        problemDetailsService.Setup(x => x.TryWriteAsync(It.IsAny<ProblemDetailsContext>()))
-            .ReturnsAsync(true);
-        var sut = new DomainExceptionHandler(
-            problemDetailsService.Object,
-            NullLogger<DomainExceptionHandler>.Instance);
-
-        var httpContext = new DefaultHttpContext();
-        var exception = new TestDomainException("Business rule violated");
-
-        bool handled = await sut.TryHandleAsync(httpContext, exception, CancellationToken.None);
-
-        handled.Should().BeTrue();
-        httpContext.Response.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
-    }
-
-    [Fact]
-    public async Task DomainExceptionHandler_WithNonDomainException_ReturnsFalse()
-    {
-        var problemDetailsService = new Mock<IProblemDetailsService>();
-        var sut = new DomainExceptionHandler(
-            problemDetailsService.Object,
-            NullLogger<DomainExceptionHandler>.Instance);
-
-        var httpContext = new DefaultHttpContext();
-        var exception = new InvalidOperationException("Not a domain exception");
-
-        bool handled = await sut.TryHandleAsync(httpContext, exception, CancellationToken.None);
-
-        handled.Should().BeFalse();
-    }
-
     // ── ValidationExceptionHandler ──
     [Fact]
     public async Task ValidationExceptionHandler_WithValidationException_Returns400()
@@ -309,28 +272,6 @@ public sealed class ExceptionHandlerTests
     }
 
     [Fact]
-    public async Task DomainExceptionHandler_SetsProblemDetailsTitleAndDetail()
-    {
-        ProblemDetailsContext? capturedContext = null;
-        var problemDetailsService = new Mock<IProblemDetailsService>();
-        problemDetailsService.Setup(x => x.TryWriteAsync(It.IsAny<ProblemDetailsContext>()))
-            .Callback<ProblemDetailsContext>(ctx => capturedContext = ctx)
-            .ReturnsAsync(true);
-        var sut = new DomainExceptionHandler(
-            problemDetailsService.Object,
-            NullLogger<DomainExceptionHandler>.Instance);
-
-        await sut.TryHandleAsync(
-            new DefaultHttpContext(),
-            new DomainInvariantViolationException("Business rule violated"),
-            CancellationToken.None);
-
-        capturedContext.Should().NotBeNull();
-        capturedContext!.ProblemDetails.Title.Should().Be("Domain Exception");
-        capturedContext.ProblemDetails.Detail.Should().Be("Business rule violated");
-    }
-
-    [Fact]
     public async Task DbUpdateExceptionHandler_SetsConflictDetail()
     {
         ProblemDetailsContext? capturedContext = null;
@@ -350,16 +291,4 @@ public sealed class ExceptionHandlerTests
         capturedContext.Should().NotBeNull();
         capturedContext!.ProblemDetails.Detail.Should().Be("A data conflict occurred. Please retry or contact support.");
     }
-}
-
-// ── Test helpers ──
-public sealed class TestDomainException : DomainException
-{
-    public TestDomainException() { }
-
-    public TestDomainException(string message)
-        : base(message) { }
-
-    public TestDomainException(string message, Exception innerException)
-        : base(message, innerException) { }
 }

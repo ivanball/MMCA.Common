@@ -25,7 +25,6 @@ public sealed class ProblemDetailsRoundTripTests
     {
         { ErrorType.Validation, StatusCodes.Status400BadRequest },
         { ErrorType.Invariant, StatusCodes.Status400BadRequest },
-        { ErrorType.Failure, StatusCodes.Status400BadRequest },
         { ErrorType.NotFound, StatusCodes.Status404NotFound },
         { ErrorType.Conflict, StatusCodes.Status409Conflict },
         { ErrorType.Unauthorized, StatusCodes.Status401Unauthorized },
@@ -33,6 +32,7 @@ public sealed class ProblemDetailsRoundTripTests
         { ErrorType.UnprocessableEntity, StatusCodes.Status422UnprocessableEntity },
         { ErrorType.Unexpected, StatusCodes.Status500InternalServerError },
         { ErrorType.TooManyRequests, StatusCodes.Status429TooManyRequests },
+        { ErrorType.Unavailable, StatusCodes.Status503ServiceUnavailable },
     };
 
     [Theory]

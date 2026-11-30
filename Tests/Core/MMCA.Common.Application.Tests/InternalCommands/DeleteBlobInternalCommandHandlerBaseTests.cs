@@ -43,7 +43,7 @@ public sealed class DeleteBlobInternalCommandHandlerBaseTests
     [Fact]
     public async Task HandleAsync_WhenStorageFailsOtherwise_ReturnsTheFailureUnchanged()
     {
-        var failure = Result.Failure(Error.Failure("Storage.Unavailable", "The store is down."));
+        var failure = Result.Failure(Error.Validation("Storage.Unavailable", "The store is down."));
         _storage.Setup(s => s.DeleteAsync(Blob, It.IsAny<CancellationToken>())).ReturnsAsync(failure);
 
         var result = await CreateHandler().HandleAsync(new TestDeleteBlobCommand(Blob), TestContext.Current.CancellationToken);

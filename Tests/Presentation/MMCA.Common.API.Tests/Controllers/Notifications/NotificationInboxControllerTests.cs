@@ -228,7 +228,7 @@ public sealed class NotificationInboxControllerTests
         _unreadCountHandlerMock
             .Setup(h => h.HandleAsync(It.IsAny<GetUnreadNotificationCountQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<int>(
-                Error.Failure("Notification.Error", "Something went wrong")));
+                Error.Validation("Notification.Error", "Something went wrong")));
         InboxController sut = CreateController();
 
         ActionResult<int> result = await sut.GetUnreadCountAsync();
@@ -361,7 +361,7 @@ public sealed class NotificationInboxControllerTests
         _markAllReadHandlerMock
             .Setup(h => h.HandleAsync(It.IsAny<MarkAllNotificationsReadCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure(
-                Error.Failure("Notification.Error", "Could not mark all as read")));
+                Error.Validation("Notification.Error", "Could not mark all as read")));
         InboxController sut = CreateController();
 
         IActionResult result = await sut.MarkAllReadAsync();

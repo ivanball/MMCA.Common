@@ -37,11 +37,12 @@ public abstract class ApiControllerBase : ControllerBase
     /// not the first error's, so an aggregate built by <see cref="Result.Combine"/> cannot be
     /// downgraded by error ordering: a 403 or 500 travelling alongside a validation error still
     /// answers 403 or 500. Ranking, most to least severe:
-    /// <see cref="ErrorType.Unexpected"/> (500) &gt; <see cref="ErrorType.Unauthorized"/> (401) &gt;
+    /// <see cref="ErrorType.Unexpected"/> (500) &gt; <see cref="ErrorType.Unavailable"/> (503) &gt;
+    /// <see cref="ErrorType.Unauthorized"/> (401) &gt;
     /// <see cref="ErrorType.Forbidden"/> (403) &gt; <see cref="ErrorType.TooManyRequests"/> (429) &gt;
     /// <see cref="ErrorType.Conflict"/> (409) &gt; <see cref="ErrorType.NotFound"/> (404) &gt; <see cref="ErrorType.UnprocessableEntity"/> (422) &gt;
-    /// <see cref="ErrorType.Invariant"/> / <see cref="ErrorType.Validation"/> /
-    /// <see cref="ErrorType.Failure"/> (400). Equal ranks keep the earliest error.
+    /// <see cref="ErrorType.Invariant"/> / <see cref="ErrorType.Validation"/> (400). Equal ranks keep
+    /// the earliest error.
     /// </para>
     /// </summary>
     /// <param name="errors">The domain errors to convert. If null or empty, returns a 500 response.</param>
@@ -77,22 +78,32 @@ public abstract class ApiControllerBase : ControllerBase
     }
 
     /// <summary>
-    /// A 429 whose <see cref="ErrorType.TooManyRequests"/> errors know how long the refusal lasts
+    /// A 429 whose <see cref="ErrorType.TooManyRequests"/> errors, or a 503 whose
+    /// <see cref="ErrorType.Unavailable"/> errors, know how long the refusal lasts
     /// (<see cref="Error.RetryAfter"/>) answers with a <c>Retry-After</c> header, in the same whole,
     /// rounded-up seconds the rate limiters send (<see cref="RetryAfterHeader.Format"/>), so a client
-    /// waits out a sign-in lockout instead of guessing. With several, the longest wins: retrying
-    /// before it would only be refused again. Any other status, or a 429 that carries no hint, sends
-    /// no header.
+    /// waits out a sign-in lockout or a dependency outage instead of guessing. With several, the
+    /// longest wins: retrying before it would only be refused again. Any other status, or a 429 or
+    /// 503 that carries no hint, sends no header.
     /// </summary>
     private void SetRetryAfter(int statusCode, List<Error> errors)
     {
-        if (statusCode != StatusCodes.Status429TooManyRequests)
+        ErrorType hintedType;
+        if (statusCode == StatusCodes.Status429TooManyRequests)
+        {
+            hintedType = ErrorType.TooManyRequests;
+        }
+        else if (statusCode == StatusCodes.Status503ServiceUnavailable)
+        {
+            hintedType = ErrorType.Unavailable;
+        }
+        else
         {
             return;
         }
 
         var retryAfter = errors
-            .Where(static e => e.Type == ErrorType.TooManyRequests && e.RetryAfter is not null)
+            .Where(e => e.Type == hintedType && e.RetryAfter is not null)
             .Max(static e => e.RetryAfter);
         if (retryAfter is { } delay && delay > TimeSpan.Zero)
         {

@@ -1,5 +1,4 @@
 using AwesomeAssertions;
-using MMCA.Common.Shared.Exceptions;
 using MMCA.Common.UI.Pages.Common;
 
 namespace MMCA.Common.UI.Tests.Pages.Common;
@@ -39,30 +38,30 @@ public class ErrorMessagesTests
         message.Should().NotContain("stack internals");
     }
 
-    // A domain exception raised inside the page gets the same treatment as any other: its text is a
+    // An exception carrying business wording gets the same treatment as any other: such text is a
     // server-side wording that only reaches the user through a Result, never through these helpers.
     [Fact]
-    public void LoadError_WithDomainInvariantViolation_ReturnsTemplateWithoutExceptionText()
+    public void LoadError_WithBusinessRuleWording_ReturnsTemplateWithoutExceptionText()
     {
-        var message = ErrorMessages.LoadError("event", new DomainInvariantViolationException(DomainMessage));
+        var message = ErrorMessages.LoadError("event", new InvalidOperationException(DomainMessage));
 
         message.Should().Be("Error loading event.");
         message.Should().NotContain(DomainMessage);
     }
 
     [Fact]
-    public void SaveError_WithDomainInvariantViolation_ReturnsTemplateWithoutExceptionText()
+    public void SaveError_WithBusinessRuleWording_ReturnsTemplateWithoutExceptionText()
     {
-        var message = ErrorMessages.SaveError("event", new DomainInvariantViolationException(DomainMessage));
+        var message = ErrorMessages.SaveError("event", new InvalidOperationException(DomainMessage));
 
         message.Should().Be("Error saving event.");
         message.Should().NotContain(DomainMessage);
     }
 
     [Fact]
-    public void DeleteError_WithDomainInvariantViolation_ReturnsTemplateWithoutExceptionText()
+    public void DeleteError_WithBusinessRuleWording_ReturnsTemplateWithoutExceptionText()
     {
-        var message = ErrorMessages.DeleteError("event", new DomainInvariantViolationException(DomainMessage));
+        var message = ErrorMessages.DeleteError("event", new InvalidOperationException(DomainMessage));
 
         message.Should().Be("Error deleting event.");
         message.Should().NotContain(DomainMessage);

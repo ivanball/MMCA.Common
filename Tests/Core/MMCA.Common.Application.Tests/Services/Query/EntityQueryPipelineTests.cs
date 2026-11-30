@@ -4,6 +4,7 @@ using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Interfaces.Navigation;
 using MMCA.Common.Application.Services.Query;
 using MMCA.Common.Domain.Entities;
+using MMCA.Common.Shared.Abstractions;
 using Moq;
 
 namespace MMCA.Common.Application.Tests.Services.Query;
@@ -35,6 +36,11 @@ public sealed class EntityQueryPipelineTests
         typeof(NavigationMetadata)
             .GetMethod("AddSupported", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
             .Invoke(navigation, [info]);
+
+    // ── One page cap: the pipeline ceiling is the keyset ceiling ──
+    [Fact]
+    public void MaxUnboundedResultLimit_IsTheKeysetPageCap() =>
+        EntityQueryPipeline.MaxUnboundedResultLimit.Should().Be(KeysetPageRequest.MaxPageSize);
 
     // ── Basic execution ──
     [Fact]

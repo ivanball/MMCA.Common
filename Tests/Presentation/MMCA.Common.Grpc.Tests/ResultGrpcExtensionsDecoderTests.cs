@@ -41,8 +41,9 @@ public sealed class ResultGrpcExtensionsDecoderTests
     [InlineData(ErrorType.Unauthorized)]
     [InlineData(ErrorType.Forbidden)]
     [InlineData(ErrorType.UnprocessableEntity)]
-    [InlineData(ErrorType.Failure)]
     [InlineData(ErrorType.Unexpected)]
+    [InlineData(ErrorType.TooManyRequests)]
+    [InlineData(ErrorType.Unavailable)]
     public void ToErrors_RoundTripsEveryErrorType(ErrorType errorType)
     {
         // Arrange
@@ -131,7 +132,7 @@ public sealed class ResultGrpcExtensionsDecoderTests
     [Theory]
     [InlineData("notAType")]
     [InlineData("validation")]
-    public void ToErrors_WithUnrecognizedType_FallsBackToFailure(string typeText)
+    public void ToErrors_WithUnrecognizedType_FallsBackToUnexpected(string typeText)
     {
         // Arrange: the wire form is the exact enum member name, matched case-sensitively
         var trailers = new Metadata
@@ -146,7 +147,7 @@ public sealed class ResultGrpcExtensionsDecoderTests
 
         // Assert
         decoded[0].Type.Should().Be(
-            ErrorType.Failure,
+            ErrorType.Unexpected,
             "a newer peer adding an error type must not break an older client");
     }
 

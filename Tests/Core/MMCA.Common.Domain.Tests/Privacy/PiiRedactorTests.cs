@@ -1,3 +1,4 @@
+using System.Reflection;
 using AwesomeAssertions;
 using MMCA.Common.Domain.Attributes;
 using MMCA.Common.Domain.Privacy;
@@ -5,9 +6,9 @@ using MMCA.Common.Domain.Privacy;
 namespace MMCA.Common.Domain.Tests.Privacy;
 
 /// <summary>
-/// Tests for <see cref="PiiRedactor"/> — the logging/telemetry redaction half of the
-/// <see cref="PiiAttribute"/> contract: <see cref="PiiAttribute"/>-marked members are masked while
-/// non-PII members pass through, and a data subject's personal values never appear in the output.
+/// Tests for <see cref="PiiRedactor"/>: <see cref="PiiRedactor.HasPii"/> recognizes a type that declares a
+/// <see cref="PiiAttribute"/> member (an override of one included) and nothing else, and the type exposes only
+/// that check and the <see cref="PiiRedactor.RedactedToken"/> placeholder the audit trail writes.
 /// </summary>
 public sealed class PiiRedactorTests
 {
@@ -47,48 +48,6 @@ public sealed class PiiRedactorTests
         PiiRedactor.HasPii(typeof(PiiOverride)).Should().BeTrue();
 
     [Fact]
-    public void RedactToString_MasksAnOverrideOfABasePiiProperty() =>
-        PiiRedactor.RedactToString(new PiiOverride()).Should().NotContain("derived@example.com");
-
-    [Fact]
-    public void Redact_MasksPiiProperties_AndPassesThroughNonPii()
-    {
-        var map = PiiRedactor.Redact(new Subject());
-
-        map["Id"].Should().Be(42);
-        map["City"].Should().Be("Atlanta");
-        map["Email"].Should().Be(PiiRedactor.RedactedToken);
-        map["FullName"].Should().Be(PiiRedactor.RedactedToken);
-    }
-
-    [Fact]
-    public void Redact_NeverEmitsTheClearTextPiiValues()
-    {
-        var map = PiiRedactor.Redact(new Subject());
-
-        map.Values.Should().NotContain("jane@example.com").And.NotContain("Jane Roe");
-    }
-
-    [Fact]
-    public void Redact_Null_ReturnsEmptyMap() =>
-        PiiRedactor.Redact(null).Should().BeEmpty();
-
-    [Fact]
-    public void RedactToString_MasksPii_AndKeepsTypeAndScalars()
-    {
-        var text = PiiRedactor.RedactToString(new Subject());
-
-        text.Should().StartWith("Subject {");
-        text.Should().Contain("Id = 42").And.Contain("City = Atlanta");
-        text.Should().Contain("Email = [REDACTED]").And.Contain("FullName = [REDACTED]");
-        text.Should().NotContain("jane@example.com").And.NotContain("Jane Roe");
-    }
-
-    [Fact]
-    public void RedactToString_Null_ReturnsNullLiteral() =>
-        PiiRedactor.RedactToString(null).Should().Be("null");
-
-    [Fact]
     public void HasPii_IsTrue_WhenTypeDeclaresPiiProperty() =>
         PiiRedactor.HasPii(typeof(Subject)).Should().BeTrue();
 
@@ -110,6 +69,8 @@ public sealed class PiiRedactorTests
         PiiRedactor.HasPii(typeof(OnlySensitive)).Should().BeFalse();
 
     [Fact]
-    public void Redact_DoesNotTreatASensitiveMemberAsPii() =>
-        PiiRedactor.Redact(new OnlySensitive())["ApiKey"].Should().NotBe(PiiRedactor.RedactedToken);
+    public void PiiRedactor_ExposesOnlyHasPiiAndTheRedactedToken() =>
+        typeof(PiiRedactor).GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Select(static m => m.Name)
+            .Should().BeEquivalentTo(nameof(PiiRedactor.HasPii), nameof(PiiRedactor.RedactedToken));
 }

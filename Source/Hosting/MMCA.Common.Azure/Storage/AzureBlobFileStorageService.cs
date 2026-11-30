@@ -56,7 +56,7 @@ public sealed class AzureBlobFileStorageService(
         catch (RequestFailedException ex)
         {
             logger.LogError(ex, "Blob upload failed");
-            return Result.Failure<Uri>(Error.Failure(
+            return Result.Failure<Uri>(Error.Unavailable(
                 code: "FileStorage.UploadFailed",
                 message: "The file could not be stored.",
                 source: nameof(AzureBlobFileStorageService)));
@@ -64,7 +64,7 @@ public sealed class AzureBlobFileStorageService(
         catch (Exception ex) when (IsTransportFailure(ex, cancellationToken))
         {
             logger.LogError(ex, "Blob upload failed");
-            return Result.Failure<Uri>(Error.Failure(
+            return Result.Failure<Uri>(Error.Unavailable(
                 code: "FileStorage.UploadFailed",
                 message: "The file could not be stored.",
                 source: nameof(AzureBlobFileStorageService)));
@@ -83,7 +83,7 @@ public sealed class AzureBlobFileStorageService(
         catch (RequestFailedException ex)
         {
             logger.LogError(ex, "Blob delete failed");
-            return Result.Failure(Error.Failure(
+            return Result.Failure(Error.Unavailable(
                 code: "FileStorage.DeleteFailed",
                 message: "The file could not be deleted.",
                 source: nameof(AzureBlobFileStorageService)));
@@ -91,7 +91,7 @@ public sealed class AzureBlobFileStorageService(
         catch (Exception ex) when (IsTransportFailure(ex, cancellationToken))
         {
             logger.LogError(ex, "Blob delete failed");
-            return Result.Failure(Error.Failure(
+            return Result.Failure(Error.Unavailable(
                 code: "FileStorage.DeleteFailed",
                 message: "The file could not be deleted.",
                 source: nameof(AzureBlobFileStorageService)));

@@ -29,7 +29,7 @@ public sealed class DeleteUserPushInstallationsInternalCommandHandlerTests
     [Fact]
     public async Task HandleAsync_WhenTheProviderFails_ReturnsTheFailureSoTheRowRetries()
     {
-        var failure = Result.Failure(Error.Failure("PushDevice.DeleteFailed", "down"));
+        var failure = Result.Failure(Error.Validation("PushDevice.DeleteFailed", "down"));
         _registrar.Setup(x => x.DeleteAllForUserAsync(42, It.IsAny<CancellationToken>())).ReturnsAsync(failure);
 
         var result = await CreateSut().HandleAsync(new DeleteUserPushInstallationsInternalCommand(42), TestContext.Current.CancellationToken);

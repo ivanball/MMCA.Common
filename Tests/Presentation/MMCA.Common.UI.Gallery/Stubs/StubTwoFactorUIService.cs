@@ -46,7 +46,7 @@ internal sealed class StubTwoFactorUIService(NavigationManager navigation) : ITw
         AuthErrorCodes.TwoFactorInvalid,
         "The two-factor code is invalid.");
 
-    private static readonly Error StatusUnavailable = Error.Failure(
+    private static readonly Error StatusUnavailable = Error.Unavailable(
         "Gallery.TwoFactorStatusUnavailable",
         "The two-factor status could not be read.");
 

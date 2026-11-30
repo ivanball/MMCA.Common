@@ -201,7 +201,7 @@ public sealed class NotificationsControllerTests
     [Fact]
     public async Task GetHistoryAsync_Failure_ReturnsHandleFailure()
     {
-        var error = Error.Failure("History.Failed", "Could not retrieve history");
+        var error = Error.Validation("History.Failed", "Could not retrieve history");
         _historyHandler
             .Setup(h => h.HandleAsync(It.IsAny<GetNotificationHistoryQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<PagedCollectionResult<PushNotificationDTO>>(error));

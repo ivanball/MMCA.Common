@@ -77,7 +77,7 @@ public sealed class NotificationSendTests : BunitTestBase
     // toast text and the inline summary can be asserted exactly.
     private static Result<PushNotificationDTO> SendFailure(params string[] messages)
         => Result.Failure<PushNotificationDTO>(
-            [.. messages.Select(message => Error.Failure("Notif.Send.Failed", message))]);
+            [.. messages.Select(message => Error.Validation("Notif.Send.Failed", message))]);
 
     [Fact]
     public void WhenTheAccountLacksTheManagePermission_RendersAccessDenied_InsteadOfTheComposeForm()

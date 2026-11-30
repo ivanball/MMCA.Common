@@ -98,7 +98,7 @@ public sealed class EntityControllerBaseTests
     [Fact]
     public async Task GetAllAsync_Failure_ReturnsHandleFailure()
     {
-        SetupGetAllPagedFailure(Error.Failure("Test.Failure", "Something went wrong"));
+        SetupGetAllPagedFailure(Error.Validation("Test.Failure", "Something went wrong"));
         TestEntityController sut = CreateController(maxPageSize: 500);
 
         ActionResult<CollectionResult<TestDTO>> result =
@@ -224,7 +224,7 @@ public sealed class EntityControllerBaseTests
                 false,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<IReadOnlyCollection<BaseLookup<int>>>(
-                Error.Failure("Test.Failure", "Lookup failed")));
+                Error.Validation("Test.Failure", "Lookup failed")));
         TestEntityController sut = CreateController(maxPageSize: 100);
 
         ActionResult<CollectionResult<BaseLookup<int>>> result =

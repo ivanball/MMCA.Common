@@ -111,7 +111,7 @@ public sealed class OfflineWriteQueueTests : IDisposable
         result.IsFailure.Should().BeTrue();
         var error = result.Errors.Should().ContainSingle().Subject;
         error.Code.Should().Be("OfflineWrites.Unavailable");
-        error.Type.Should().Be(ErrorType.Failure);
+        error.Type.Should().Be(ErrorType.Unexpected);
         _store.WriteCount.Should().Be(0);
     }
 
@@ -128,7 +128,7 @@ public sealed class OfflineWriteQueueTests : IDisposable
         result.IsFailure.Should().BeTrue();
         var error = result.Errors.Should().ContainSingle().Subject;
         error.Code.Should().Be("OfflineWrites.QueueFull");
-        error.Type.Should().Be(ErrorType.Failure);
+        error.Type.Should().Be(ErrorType.TooManyRequests);
         Stored().Should().HaveCount(2);
     }
 
@@ -225,7 +225,7 @@ public sealed class OfflineWriteQueueTests : IDisposable
     [Fact]
     public async Task PendingChanged_RaisedOnCancelAttemptAndSettle()
     {
-        var outcome = Result.Failure(Error.Failure(HttpResultExecutor.TransportErrorCode, "No route."));
+        var outcome = Result.Failure(Error.Validation(HttpResultExecutor.TransportErrorCode, "No route."));
         var handler = new ScriptedWriteHandler(WidgetKind, (_, _) => Task.FromResult(outcome));
         Seed(Write(OtherKind, "7", TimeSpan.FromMinutes(20), coalesceKey: "widget:7:9"), Write(WidgetKind, "7", TimeSpan.FromMinutes(10)));
         var queue = CreateQueue(handler);
@@ -561,7 +561,7 @@ public sealed class OfflineWriteQueueTests : IDisposable
         Seed(first, second);
         var handler = ScriptedWriteHandler.Returning(
             WidgetKind,
-            Result.Failure(Error.Failure(HttpResultExecutor.TransportErrorCode, "No route.")));
+            Result.Failure(Error.Validation(HttpResultExecutor.TransportErrorCode, "No route.")));
         var queue = CreateQueue(handler);
         var settled = new List<OfflineWriteSettledEventArgs>();
         queue.WriteSettled += (_, args) => settled.Add(args);
@@ -580,6 +580,7 @@ public sealed class OfflineWriteQueueTests : IDisposable
     [InlineData("unexpected")]
     [InlineData("too-many-requests")]
     [InlineData("unauthorized")]
+    [InlineData("unavailable")]
     public async Task Replay_OtherTransientErrors_KeepEntry_IncrementAttempts_StopPass(string errorKind)
     {
         var first = Write(WidgetKind, "7", TimeSpan.FromMinutes(10));
@@ -659,7 +660,6 @@ public sealed class OfflineWriteQueueTests : IDisposable
     [Theory]
     [InlineData("not-found")]
     [InlineData("forbidden")]
-    [InlineData("failure")]
     [InlineData("unprocessable")]
     [InlineData("invariant")]
     public async Task Replay_OtherPermanentFailures_AreRejected(string errorKind)
@@ -684,7 +684,7 @@ public sealed class OfflineWriteQueueTests : IDisposable
         var mixed = Result.Failure(
         [
             Error.Conflict("Concurrency.PreconditionFailed", "The item changed."),
-            Error.Failure(HttpResultExecutor.TimeoutErrorCode, "Timed out."),
+            Error.Validation(HttpResultExecutor.TimeoutErrorCode, "Timed out."),
         ]);
         var handler = ScriptedWriteHandler.Returning(WidgetKind, mixed);
         var queue = CreateQueue(handler);
@@ -895,10 +895,11 @@ public sealed class OfflineWriteQueueTests : IDisposable
 
     private static Error TransientError(string kind) => kind switch
     {
-        "timeout" => Error.Failure(HttpResultExecutor.TimeoutErrorCode, "Timed out."),
+        "timeout" => Error.Validation(HttpResultExecutor.TimeoutErrorCode, "Timed out."),
         "unexpected" => Error.Unexpected("Http.500", "Server error."),
         "too-many-requests" => Error.TooManyRequests("Http.429", "Slow down."),
         "unauthorized" => Error.Unauthorized("Http.401", "Sign in again."),
+        "unavailable" => Error.Unavailable("Http.503", "Try again later."),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
@@ -906,7 +907,6 @@ public sealed class OfflineWriteQueueTests : IDisposable
     {
         "not-found" => Error.NotFoundError("Widget.NotFound", "Gone."),
         "forbidden" => Error.Forbidden("Http.403", "Not yours."),
-        "failure" => Error.Failure("Widget.Broken", "Refused."),
         "unprocessable" => Error.UnprocessableEntity("Widget.Unprocessable", "Cannot process."),
         "invariant" => Error.Invariant("Widget.Invariant", "Rule broken."),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),

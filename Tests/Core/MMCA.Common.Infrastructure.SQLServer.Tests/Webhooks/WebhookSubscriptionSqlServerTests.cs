@@ -202,7 +202,7 @@ public sealed class WebhookSubscriptionSqlServerTests : IAsyncLifetime
 
         private Task<Result<Guid>> Next(Func<Task<Result<Guid>>> schedule) =>
             Interlocked.Increment(ref _calls) == 2
-                ? Task.FromResult(Result.Failure<Guid>(Error.Failure("Test.ScheduleFailed", "The second schedule fails.")))
+                ? Task.FromResult(Result.Failure<Guid>(Error.Validation("Test.ScheduleFailed", "The second schedule fails.")))
                 : schedule();
     }
 }

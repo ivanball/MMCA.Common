@@ -144,7 +144,7 @@ public sealed partial class DomainEventSaveChangesInterceptor(
             && StateTable.TryGetValue(context, out var state))
         {
             StateTable.Remove(context);
-            ClearDomainEvents(state);
+            RemoveCapturedEvents(state);
 
             if (state.LocalOutboxEntries.Count > 0 || state.HasIntegrationEvents)
                 outboxSignal.Signal();
@@ -355,7 +355,7 @@ public sealed partial class DomainEventSaveChangesInterceptor(
         {
             // Events are cleared NOW so a second save inside the same transaction cannot
             // re-capture them; the captured copies carry everything the flush needs.
-            ClearDomainEvents(state);
+            RemoveCapturedEvents(state);
             DeferredTable.GetOrCreateValue(context).Add(new DeferredDispatch(this, state));
             return Task.CompletedTask;
         }
@@ -379,7 +379,7 @@ public sealed partial class DomainEventSaveChangesInterceptor(
                     await domainEventDispatcher.DispatchAsync(state.LocalEvents, cancellationToken).ConfigureAwait(false);
             }
 
-            ClearDomainEvents(state);
+            RemoveCapturedEvents(state);
 
             await OutboxFinalizer.MarkProcessedAsync(context, state.LocalOutboxEntries, _timeProvider, cancellationToken).ConfigureAwait(false);
 
@@ -403,7 +403,7 @@ public sealed partial class DomainEventSaveChangesInterceptor(
         finally
         {
             // Idempotent — covers the dispatch-failure path.
-            ClearDomainEvents(state);
+            RemoveCapturedEvents(state);
         }
     }
 
@@ -463,7 +463,7 @@ public sealed partial class DomainEventSaveChangesInterceptor(
     /// events arrive after the capture and would be wiped before any later capture could see them,
     /// so they would never dispatch and never reach the outbox.
     /// </summary>
-    private static void ClearDomainEvents(CapturedState state)
+    private static void RemoveCapturedEvents(CapturedState state)
     {
         foreach (var capture in state.Captures)
             capture.Entry.Entity.RemoveDomainEvents(capture.Events);

@@ -89,7 +89,7 @@ public sealed class SessionsTests : BunitTestBase
     // be asserted exactly.
     private static Result<IReadOnlyList<RefreshSessionSummaryResponse>> LoadFailure() =>
         Result.Failure<IReadOnlyList<RefreshSessionSummaryResponse>>(
-            Error.Failure("Auth.Sessions.LoadFailed", "Your devices could not be loaded."));
+            Error.Validation("Auth.Sessions.LoadFailed", "Your devices could not be loaded."));
 
     private IRenderedComponent<Sessions> RenderSessions() =>
         RenderAs<Sessions>(TestPrincipal.AuthenticatedUser(), _ => { });
@@ -279,7 +279,7 @@ public sealed class SessionsTests : BunitTestBase
     {
         _auth.Setup(a => a.GetSignInsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<IReadOnlyList<SignInSummaryResponse>>(
-                Error.Failure("Auth.SignIns.LoadFailed", "Your sign-in history could not be loaded.")));
+                Error.Validation("Auth.SignIns.LoadFailed", "Your sign-in history could not be loaded.")));
 
         var cut = RenderSessions();
 
@@ -338,7 +338,7 @@ public sealed class SessionsTests : BunitTestBase
     public void WhenARevokeFailsForAnyOtherReason_ShowsTheErrorAndDoesNotReload()
     {
         _auth.Setup(a => a.RevokeSessionAsync(OtherSessionId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(Error.Failure("Auth.Session.RevokeFailed", "That device could not be signed out.")));
+            .ReturnsAsync(Result.Failure(Error.Validation("Auth.Session.RevokeFailed", "That device could not be signed out.")));
 
         var cut = RenderSessions();
         cut.WaitForAssertion(() => cut.FindAll("tbody tr").Should().HaveCount(2));
@@ -481,7 +481,7 @@ public sealed class SessionsTests : BunitTestBase
         // M131: the button promises every device is signed out, so a refused revoke must be said,
         // not papered over by the best-effort logout.
         _auth.Setup(a => a.RevokeAllSessionsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(Error.Failure("Auth.Sessions.RevokeAllFailed", "Your other devices could not be signed out.")));
+            .ReturnsAsync(Result.Failure(Error.Validation("Auth.Sessions.RevokeAllFailed", "Your other devices could not be signed out.")));
         var navigation = Services.GetRequiredService<NavigationManager>();
 
         var cut = RenderSessions();
@@ -525,7 +525,7 @@ public sealed class SessionsTests : BunitTestBase
     public async Task WhenSignOutEverywhereFails_ReleasesTheNavigationClaim_AndNavigatesNowhere()
     {
         _auth.Setup(a => a.RevokeAllSessionsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(Error.Failure("Auth.Sessions.RevokeAllFailed", "Your other devices could not be signed out.")));
+            .ReturnsAsync(Result.Failure(Error.Validation("Auth.Sessions.RevokeAllFailed", "Your other devices could not be signed out.")));
         var navigation = Services.GetRequiredService<BunitNavigationManager>();
         navigation.NavigateTo("/profile/sessions");
         var cut = RenderSessions();
@@ -592,7 +592,7 @@ public sealed class SessionsTests : BunitTestBase
             "A-35: every revoke button must be locked while the account-wide revoke is in flight");
 
         // A refused revoke keeps the user on the page, so the busy state must visibly clear.
-        revoke.SetResult(Result.Failure(Error.Failure("Auth.Sessions.RevokeAllFailed", "Your other devices could not be signed out.")));
+        revoke.SetResult(Result.Failure(Error.Validation("Auth.Sessions.RevokeAllFailed", "Your other devices could not be signed out.")));
 
         cut.WaitForAssertion(() =>
         {

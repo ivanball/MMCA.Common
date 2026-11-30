@@ -235,7 +235,7 @@ public sealed class UserAdminListTests : BunitTestBase
     public void WhenTheFetchFails_RendersTheInlineLoadFailureInsteadOfTheEmptyState()
     {
         _page = Result.Failure<(IReadOnlyList<TestUser> Items, int TotalItems)>(
-            Error.Failure("Users.LoadFailed", "boom"));
+            Error.Validation("Users.LoadFailed", "boom"));
         RenderMudProviders();
 
         var cut = RenderList();

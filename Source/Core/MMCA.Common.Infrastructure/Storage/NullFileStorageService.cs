@@ -30,7 +30,7 @@ public sealed class NullFileStorageService : IFileStorageService
         Task.FromResult(Result.Success());
 
     private static Result<Uri> NotConfigured() =>
-        Result.Failure<Uri>(Error.Failure(
+        Result.Failure<Uri>(Error.Unexpected(
             code: "FileStorage.NotConfigured",
             message: "No file storage is configured for this host.",
             source: nameof(NullFileStorageService)));

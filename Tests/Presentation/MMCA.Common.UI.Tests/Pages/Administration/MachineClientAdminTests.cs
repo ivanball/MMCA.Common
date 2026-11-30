@@ -104,7 +104,7 @@ public sealed class MachineClientAdminTests : BunitTestBase
         const string message = "Machine client probe failure.";
         _clients.Setup(x => x.GetAllAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<IReadOnlyList<MachineClientResponse>>(
-                Error.Failure("MachineClients.ProbeFailure", message)));
+                Error.Validation("MachineClients.ProbeFailure", message)));
         var cut = RenderUnderTest<MachineClientAdmin>(_ => { });
         var localizer = Services.GetRequiredService<IStringLocalizer<MachineClientAdminResources>>();
 

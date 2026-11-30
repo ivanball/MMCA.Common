@@ -129,7 +129,7 @@ public sealed partial class OfflineWriteQueue : IOfflineWriteQueue, IDisposable
 
         if (!IsAvailable)
         {
-            return Result.Failure<PendingWrite>(Error.Failure(
+            return Result.Failure<PendingWrite>(Error.Unexpected(
                 "OfflineWrites.Unavailable", "This device cannot keep writes for later."));
         }
 
@@ -172,7 +172,7 @@ public sealed partial class OfflineWriteQueue : IOfflineWriteQueue, IDisposable
 
         return added
             ? Result.Success(write)
-            : Result.Failure<PendingWrite>(Error.Failure(
+            : Result.Failure<PendingWrite>(Error.TooManyRequests(
                 "OfflineWrites.QueueFull", "Too many changes are waiting to be sent from this device."));
     }
 
@@ -280,7 +280,7 @@ public sealed partial class OfflineWriteQueue : IOfflineWriteQueue, IDisposable
     private static bool IsTransient(Error error) =>
         string.Equals(error.Code, HttpResultExecutor.TransportErrorCode, StringComparison.Ordinal)
         || string.Equals(error.Code, HttpResultExecutor.TimeoutErrorCode, StringComparison.Ordinal)
-        || error.Type is ErrorType.Unexpected or ErrorType.TooManyRequests or ErrorType.Unauthorized;
+        || error.Type is ErrorType.Unexpected or ErrorType.Unavailable or ErrorType.TooManyRequests or ErrorType.Unauthorized;
 
     private static TimeSpan NextDelay(TimeSpan delay) =>
         delay >= MaxRetryDelay / 2 ? MaxRetryDelay : delay * 2;

@@ -71,7 +71,7 @@ public sealed class ProcessTimeoutSchedulerTests
     [Fact]
     public async Task SchedulerFailure_IsReturned()
     {
-        var failure = Result.Failure<Guid>(Error.Failure("InternalCommands.Unavailable", "The queue is unavailable."));
+        var failure = Result.Failure<Guid>(Error.Validation("InternalCommands.Unavailable", "The queue is unavailable."));
         _internalCommandScheduler
             .Setup(s => s.ScheduleAsync(It.IsAny<IInternalCommand>(), It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(failure);

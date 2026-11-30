@@ -31,9 +31,9 @@ public sealed class ErrorHttpMappingTests
     [InlineData(ErrorType.Unauthorized, 401)]
     [InlineData(ErrorType.Forbidden, 403)]
     [InlineData(ErrorType.UnprocessableEntity, 422)]
-    [InlineData(ErrorType.Failure, 400)]
     [InlineData(ErrorType.Unexpected, 500)]
     [InlineData(ErrorType.TooManyRequests, 429)]
+    [InlineData(ErrorType.Unavailable, 503)]
     public void GetStatusCode_MapsEachErrorTypeToItsHttpStatus(ErrorType errorType, int expectedStatus) =>
         ErrorHttpMapping.GetStatusCode(errorType).Should().Be(expectedStatus);
 }

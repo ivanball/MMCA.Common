@@ -103,7 +103,7 @@ public sealed class DependencyInjectionTests
     }
 
     [Fact]
-    public void AddCommonExceptionHandlers_RegistersAllFiveHandlers()
+    public void AddCommonExceptionHandlers_RegistersAllFourHandlers()
     {
         var services = new ServiceCollection();
 
@@ -113,14 +113,13 @@ public sealed class DependencyInjectionTests
             .Where(s => s.ServiceType.Equals(typeof(IExceptionHandler)))
             .ToList();
 
-        handlerDescriptors.Should().HaveCount(5);
+        handlerDescriptors.Should().HaveCount(4);
 
         var implementationTypes = handlerDescriptors
             .Select(s => s.ImplementationType)
             .ToList();
 
         implementationTypes.Should().Contain(typeof(OperationCanceledExceptionHandler));
-        implementationTypes.Should().Contain(typeof(DomainExceptionHandler));
         implementationTypes.Should().Contain(typeof(DbUpdateExceptionHandler));
         implementationTypes.Should().Contain(typeof(ValidationExceptionHandler));
         implementationTypes.Should().Contain(typeof(GlobalExceptionHandler));

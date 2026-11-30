@@ -50,7 +50,7 @@ internal sealed class DataProtectionWebhookSecretProtector(IDataProtectionProvid
     }
 
     private static Result<string> Unreadable() =>
-        Result.Failure<string>(Error.Failure(
+        Result.Failure<string>(Error.Unexpected(
             WebhookErrorCodes.SecretUnreadable,
             "The webhook signing secret cannot be unprotected with this host's key ring.",
             nameof(Unprotect)));

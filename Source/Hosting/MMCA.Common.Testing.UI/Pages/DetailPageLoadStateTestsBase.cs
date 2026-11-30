@@ -122,7 +122,7 @@ public abstract class DetailPageLoadStateTestsBase<TPage, TId, TDto> : BunitComp
         {
             calls++;
             return Task.FromResult(calls == 1
-                ? Result.Failure<TDto>(Error.Failure("Http.Unavailable", "The service is unavailable."))
+                ? Result.Failure<TDto>(Error.Unexpected("Http.Unavailable", "The service is unavailable."))
                 : Result.Success(CreateRecord(LoadedId)));
         });
 

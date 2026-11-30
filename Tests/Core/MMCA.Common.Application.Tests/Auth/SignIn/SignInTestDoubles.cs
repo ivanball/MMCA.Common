@@ -76,7 +76,7 @@ public sealed class SignInAuthenticationService<TUser>(
         Task.FromResult(false);
 
     protected override Result<TUser> CreateUser(RegisterRequest request, byte[] passwordHash, byte[] passwordSalt) =>
-        Result.Failure<TUser>(Error.Failure("Test.NoRegistration", "Registration is not under test."));
+        Result.Failure<TUser>(Error.Validation("Test.NoRegistration", "Registration is not under test."));
 
     protected override string CreateAccessToken(TUser user) =>
         string.Create(CultureInfo.InvariantCulture, $"access-{user.Id}");

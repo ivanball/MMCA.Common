@@ -67,15 +67,6 @@
   <data name="Error.InvalidEntityField" xml:space="preserve">
     <value>El campo de entidad proporcionado no es válido.</value>
   </data>
-  <data name="PhoneNumber.Empty" xml:space="preserve">
-    <value>El número de teléfono no puede estar vacío.</value>
-  </data>
-  <data name="PhoneNumber.InvalidLength" xml:space="preserve">
-    <value>El número de teléfono debe tener entre 7 y 20 caracteres.</value>
-  </data>
-  <data name="PhoneNumber.InvalidFormat" xml:space="preserve">
-    <value>El número de teléfono contiene caracteres no válidos.</value>
-  </data>
   <data name="Email.Empty" xml:space="preserve">
     <value>El correo electrónico no puede estar vacío.</value>
   </data>
@@ -96,12 +87,6 @@
   </data>
   <data name="Money.CurrencyMismatch" xml:space="preserve">
     <value>Las monedas deben ser iguales.</value>
-  </data>
-  <data name="DateTimeRange.Invalid" xml:space="preserve">
-    <value>La fecha de fin debe ser mayor o igual que la fecha de inicio.</value>
-  </data>
-  <data name="DateRange.Invalid" xml:space="preserve">
-    <value>La fecha de fin debe ser mayor o igual que la fecha de inicio.</value>
   </data>
   <data name="Address.Line1.Empty" xml:space="preserve">
     <value>La línea 1 de la dirección no puede estar vacía.</value>

@@ -52,7 +52,7 @@ internal sealed class DataProtectionTwoFactorSecretProtector(IDataProtectionProv
     }
 
     private static Result<string> Unreadable() =>
-        Result.Failure<string>(Error.Failure(
+        Result.Failure<string>(Error.Unexpected(
             SecretUnreadableCode,
             "The two-factor secret cannot be unprotected with this host's key ring.",
             nameof(Unprotect)));

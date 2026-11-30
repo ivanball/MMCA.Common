@@ -69,7 +69,7 @@ public sealed class ErrorSummaryTests : BunitTestBase
     public void RendersPlainText_ForASingleMessage()
     {
         var cut = RenderUnderTest<ErrorSummary>(p => p
-            .Add(c => c.Result, Failure(MakeError(ErrorType.Failure, "The only problem"))));
+            .Add(c => c.Result, Failure(MakeError(ErrorType.Validation, "The only problem"))));
 
         cut.Markup.Should().Contain("The only problem");
         cut.FindAll("li").Should().BeEmpty("one message reads as a sentence, not as a list of one");
@@ -189,7 +189,7 @@ public sealed class ErrorSummaryTests : BunitTestBase
     public void RecomputesTheMessages_WhenParametersChange()
     {
         var cut = RenderUnderTest<ErrorSummary>(p => p
-            .Add(c => c.Result, Failure(MakeError(ErrorType.Failure, "First attempt failed"))));
+            .Add(c => c.Result, Failure(MakeError(ErrorType.Validation, "First attempt failed"))));
         cut.Markup.Should().Contain("First attempt failed");
 
         cut.Render(p => p.Add(c => c.Result, Result.Success()));

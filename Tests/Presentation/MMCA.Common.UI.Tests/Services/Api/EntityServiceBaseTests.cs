@@ -368,7 +368,7 @@ public sealed class EntityServiceBaseTests
 
     // == Failure mapping via ProblemDetailsResultReader ==
     [Fact]
-    public async Task SendRequest_WithDomainExceptionPayload_FailsWithTheDetailAsMessage()
+    public async Task SendRequest_WithPlainProblemDetailsPayload_FailsWithTheDetailAsMessage()
     {
         var (sut, _) = CreateSut(_ => StubHttpMessageHandler.CreateResponse(
             HttpStatusCode.BadRequest, DomainErrorJson));
@@ -376,8 +376,8 @@ public sealed class EntityServiceBaseTests
         var result = await sut.GetAllAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // A plain ProblemDetails states no code of its own, so the status supplies one. 400 is the
-        // lossy direction of the API's mapping (Validation, Invariant and Failure all reach the wire
-        // as 400), and the reader resolves it to Validation.
+        // lossy direction of the API's mapping (Validation and Invariant both reach the wire as 400),
+        // and the reader resolves it to Validation.
         result.IsFailure.Should().BeTrue();
         var error = result.Errors.Should().ContainSingle().Subject;
         error.Code.Should().Be("Http.400");

@@ -468,7 +468,7 @@ public sealed class AuthControllerBaseTests
         _currentUserServiceMock.Setup(x => x.UserId).Returns(userId);
         _authServiceMock
             .Setup(x => x.RevokeSessionByIdAsync(userId, sessionId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(Error.Failure("Auth.StoreUnavailable", "The session store is unavailable.")));
+            .ReturnsAsync(Result.Failure(Error.Validation("Auth.StoreUnavailable", "The session store is unavailable.")));
         TestAuthController sut = CreateController();
         sut.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim(AuthClaimTypes.SessionId, sessionId.ToString("D"))],

@@ -233,7 +233,7 @@ public sealed class OAuthControllerBaseTests
             .ReturnsAsync(Result.Failure<AuthenticationResponse>(
             [
                 Error.Conflict("Auth.AccountLocked", "Account is locked"),
-                Error.Failure("Auth.Secondary", "secondary error"),
+                Error.Validation("Auth.Secondary", "secondary error"),
             ]));
 
         var result = await sut.CompleteAsync();
@@ -372,7 +372,7 @@ public sealed class OAuthControllerBaseTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<AuthenticationResponse>(Error.Failure("Test.Stop", "stop here")));
+            .ReturnsAsync(Result.Failure<AuthenticationResponse>(Error.Validation("Test.Stop", "stop here")));
 
         await sut.CompleteAsync();
 
@@ -464,7 +464,7 @@ public sealed class OAuthControllerBaseTests
                 It.IsAny<CancellationToken>()))
             .Callback<string, string, string, string, string, CancellationToken>(
                 (_, _, _, firstName, lastName, _) => captured.Add((firstName, lastName)))
-            .ReturnsAsync(Result.Failure<AuthenticationResponse>(Error.Failure("Test.Stop", "stop here")));
+            .ReturnsAsync(Result.Failure<AuthenticationResponse>(Error.Validation("Test.Stop", "stop here")));
         return captured;
     }
 
@@ -482,7 +482,7 @@ public sealed class OAuthControllerBaseTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<AuthenticationResponse>(Error.Failure("Test.Stop", "stop here")));
+            .ReturnsAsync(Result.Failure<AuthenticationResponse>(Error.Validation("Test.Stop", "stop here")));
 
         await sut.CompleteAsync();
 
