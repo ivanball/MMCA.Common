@@ -1,14 +1,19 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using MMCA.Common.Application.FeatureFlags;
+using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Domain.FeatureFlags;
+using MMCA.Common.Infrastructure.Persistence.DataSources;
+using MMCA.Common.Infrastructure.Persistence.DbContexts;
 
 namespace MMCA.Common.Infrastructure.Persistence.FeatureFlags;
 
 /// <summary>
 /// Maps the <see cref="FeatureFlagOverride"/> table into a model (ADR-031).
 /// <para>
-/// <b>Opt-in, like the stored permission grants.</b> <c>AddReloadableFeatureFlags</c> registers the
-/// model gate <c>ApplicationDbContext</c> reads, and the context calls this for the one source named
-/// by <c>FeatureFlags:DataSourceName</c>, so no consumer calls it by hand and every other database's
+/// <b>Opt-in, like the stored permission grants.</b> <c>AddReloadableFeatureFlags</c> registers
+/// <see cref="FeatureFlagOverrideModelContributor"/>, which calls this for the one source named by
+/// <c>FeatureFlags:DataSourceName</c>, so no consumer calls it by hand and every other database's
 /// model stays byte-identical. A host with its own context class can still call it directly.
 /// </para>
 /// </summary>
@@ -64,4 +69,30 @@ public static class FeatureFlagOverrideModelBuilderExtensions
 
         return modelBuilder;
     }
+}
+
+/// <summary>
+/// The model contributor <c>AddReloadableFeatureFlags</c> registers (ADR-148). Its registration IS the
+/// opt-in (the stored permission grants' shape): a second configuration flag would be a second way to
+/// say the same thing, so a host that never makes the call keeps a byte-identical model and sees no
+/// migration. It maps the table into the one source <c>FeatureFlags:DataSourceName</c> names (the
+/// owning service's own database).
+/// <para>
+/// Before the entity passes, unlike most optional tables: an override is an auditable entity, so the
+/// soft-delete filter and the concurrency token must see it.
+/// </para>
+/// </summary>
+/// <param name="settings">The bound <c>FeatureFlags</c> settings, read for the owning source's name.</param>
+internal sealed class FeatureFlagOverrideModelContributor(IOptions<FeatureFlagOverrideSettings> settings) : IModelContributor
+{
+    /// <inheritdoc />
+    public ModelContributorPhase Phase => ModelContributorPhase.BeforeEntityPasses;
+
+    /// <inheritdoc />
+    public bool AppliesTo(PhysicalDataSource source) =>
+        string.Equals(source.Key.Name, settings.Value.DataSourceName, StringComparison.Ordinal);
+
+    /// <inheritdoc />
+    public void Configure(ModelBuilder modelBuilder, DataSource engine) =>
+        modelBuilder.ApplyFeatureFlagOverrideConfiguration();
 }

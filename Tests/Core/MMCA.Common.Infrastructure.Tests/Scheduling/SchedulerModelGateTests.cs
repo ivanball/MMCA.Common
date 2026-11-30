@@ -82,6 +82,7 @@ public sealed class SchedulerModelGateTests : ModelGateTestsBase
 
             if (registerSettings)
             {
+                services.AddSingleton<IModelContributor, ScheduledJobModelContributor>();
                 services.AddSingleton<IOptions<SchedulerSettings>>(
                     Options.Create(new SchedulerSettings { Enabled = schedulerEnabled }));
             }

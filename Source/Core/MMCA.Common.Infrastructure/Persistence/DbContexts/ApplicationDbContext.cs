@@ -8,27 +8,17 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using MMCA.Common.Application.Auth;
-using MMCA.Common.Application.Auth.Permissions;
-using MMCA.Common.Application.Auth.ViewAs;
 using MMCA.Common.Application.DomainEvents;
-using MMCA.Common.Application.FeatureFlags;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Domain.Interfaces;
-using MMCA.Common.Infrastructure.Persistence.AuditTrail;
-using MMCA.Common.Infrastructure.Persistence.Auth;
 using MMCA.Common.Infrastructure.Persistence.Conventions;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
 using MMCA.Common.Infrastructure.Persistence.DataSources.Engines;
-using MMCA.Common.Infrastructure.Persistence.FeatureFlags;
 using MMCA.Common.Infrastructure.Persistence.Inbox;
 using MMCA.Common.Infrastructure.Persistence.Interceptors;
 using MMCA.Common.Infrastructure.Persistence.InternalCommands;
-using MMCA.Common.Infrastructure.Persistence.MachineClients;
 using MMCA.Common.Infrastructure.Persistence.Outbox;
-using MMCA.Common.Infrastructure.Persistence.Webhooks;
-using MMCA.Common.Infrastructure.Scheduling;
 using MMCA.Common.Shared.Identifiers;
 using StackExchange.Profiling;
 
@@ -75,106 +65,22 @@ public abstract class ApplicationDbContext(
     internal const string EngineAnnotation = "MMCA:Engine";
 
     /// <summary>
-    /// Whether the <c>ScheduledJobs</c> table belongs in THIS context's model. Resolved once in
-    /// <see cref="OnConfiguring"/> from the root provider (the same place the interceptors are
-    /// resolved) and read by <see cref="ConfigureScheduler"/>, because <c>OnModelCreating</c> must
-    /// not depend on anything the model cache key does not cover.
+    /// The model contributors (ADR-148) that apply to THIS context's physical source, in the order
+    /// <see cref="OnModelCreating"/> runs them (by <see cref="IModelContributor.Phase"/>, then
+    /// registration order). Resolved once in <see cref="OnConfiguring"/> from the root provider (the
+    /// same place the interceptors are resolved) and read by <see cref="OnModelCreating"/>, because
+    /// <c>OnModelCreating</c> must not depend on anything the model cache key does not cover: the key
+    /// carries <see cref="ModelContributorKey"/>, the same list by type.
     /// <para>
-    /// Two conditions, both required. <c>Scheduler:Enabled</c> keeps the model of a host that never
-    /// opted in byte-identical to what it was before the scheduler shipped, so its migrations never
-    /// see the table. The <c>Default</c>-source condition keeps the table in exactly one database:
-    /// jobs are host-scoped, unlike the outbox, which exists once per physical source.
+    /// Every optional table the framework ships (stored permission grants, feature-flag overrides,
+    /// view-as grants, passkeys, machine clients, webhook subscriptions, the job store, the change
+    /// trail, refresh sessions) arrives this way, registered by its feature's own <c>AddX</c> call, with
+    /// its gate in the contributor's <see cref="IModelContributor.AppliesTo"/>. A host that registers
+    /// none, or whose contributors all decline this source, builds exactly the base model, so its
+    /// migrations never see a table it did not opt into.
     /// </para>
     /// </summary>
-    private bool _schedulerTableEnabled;
-
-    /// <summary>
-    /// Whether the <c>AuditTrailEntries</c> table belongs in THIS context's model. Resolved once in
-    /// <see cref="OnConfiguring"/> from the root provider and read by <see cref="ConfigureAuditTrail"/>,
-    /// for the same reason as <see cref="_schedulerTableEnabled"/>.
-    /// <para>
-    /// One condition only, unlike the scheduler: <c>AuditTrail:Enabled</c>. The trail table belongs
-    /// in EVERY relational source, because a trail row must commit in the same transaction as the
-    /// change it describes, and a transaction does not span databases (the outbox precedent, not the
-    /// host-scoped job table).
-    /// </para>
-    /// </summary>
-    private bool _auditTrailTableEnabled;
-
-    /// <summary>
-    /// Whether the <c>RefreshSessions</c> table belongs in THIS context's model. Resolved once in
-    /// <see cref="OnConfiguring"/> from the root provider and read by
-    /// <see cref="ConfigureRefreshSessions"/>, for the same reason as
-    /// <see cref="_schedulerTableEnabled"/>.
-    /// <para>
-    /// Two conditions, like the scheduler but with a configurable source rather than a fixed one.
-    /// <c>RefreshSessions:Enabled</c> keeps the model of a host that never opted in byte-identical,
-    /// so an existing consumer sees no migration until it asks for one. The source condition keeps
-    /// the table in exactly ONE database: sessions are Identity-module data, not per-source
-    /// infrastructure like the outbox, and <c>RefreshSessions:DataSourceName</c> (default
-    /// <c>Default</c>) names which database that is. The mapping lives here rather than in a
-    /// consumer's context class because ADR-006 leaves consumers with no context class of their own
-    /// to override.
-    /// </para>
-    /// </summary>
-    private bool _refreshSessionTableEnabled;
-
-    /// <summary>
-    /// Whether the <c>PermissionGrants</c> table belongs in THIS context's model. Resolved once in
-    /// <see cref="OnConfiguring"/> from the root provider and read by
-    /// <see cref="ConfigurePermissionGrants"/>, for the same reason as
-    /// <see cref="_schedulerTableEnabled"/>.
-    /// <para>
-    /// Two conditions, shaped like the refresh sessions but gated on a REGISTRATION rather than a
-    /// configuration flag: <c>AddStoredPermissionGrants(configuration)</c> registers
-    /// <see cref="Auth.PermissionGrantModelGate"/>, which is the whole opt-in, and
-    /// <c>Authentication:PermissionGrants:DataSourceName</c> (default <c>Default</c>) names the one
-    /// database that carries the rows. Grants are Identity-module data, not per-source
-    /// infrastructure like the outbox, so a host that splits its modules across databases gets the
-    /// table in exactly one of them and every other model stays byte-identical.
-    /// </para>
-    /// </summary>
-    private bool _permissionGrantTableEnabled;
-
-    /// <summary>
-    /// Whether the <c>ViewAsGrants</c> table belongs in THIS context's model (ADR-137):
-    /// <c>ViewAs:Enabled</c> AND <c>ViewAs:HostsGrantStore</c> AND this context targeting the source
-    /// named by <c>ViewAs:DataSourceName</c>, so a host that never opts in, and a service that does
-    /// not hold the grant store, sees no migration.
-    /// </summary>
-    private bool _viewAsGrantTableEnabled;
-
-    /// <summary>
-    /// Whether the <c>FeatureFlagOverrides</c> table belongs in THIS context's model (ADR-031): the
-    /// host called <c>AddReloadableFeatureFlags</c>, which registers
-    /// <see cref="FeatureFlags.FeatureFlagOverrideModelGate"/>, AND this context targets the source
-    /// <c>FeatureFlags:DataSourceName</c> names (the owning service's own database). The
-    /// <see cref="_permissionGrantTableEnabled"/> shape, so a host that never opts in sees no migration.
-    /// </summary>
-    private bool _featureFlagOverrideTableEnabled;
-
-    /// <summary>
-    /// Whether the <c>PasskeyCredentials</c> table belongs in THIS context's model (ADR-139):
-    /// <c>Passkeys:Enabled</c> AND this context targeting the source named by
-    /// <c>Passkeys:DataSourceName</c>, the view-as grants shape, so a host that never opts in sees no
-    /// migration.
-    /// </summary>
-    private bool _passkeyTableEnabled;
-
-    /// <summary>
-    /// Whether the <c>MachineClients</c> table belongs in THIS context's model (ADR-140):
-    /// <c>MachineClients:Enabled</c> AND this context targeting the source named by
-    /// <c>MachineClients:DataSourceName</c>, the passkey shape, so a host that never opts in sees no
-    /// migration.
-    /// </summary>
-    private bool _machineClientTableEnabled;
-
-    /// <summary>
-    /// Whether the <c>WebhookSubscriptions</c> table belongs in THIS context's model: <c>Webhooks:Enabled</c>
-    /// AND this context targeting the source named by <c>Webhooks:DataSourceName</c>, the machine-client
-    /// shape, so a host that never opts in sees no migration.
-    /// </summary>
-    private bool _webhookSubscriptionTableEnabled;
+    private IModelContributor[] _modelContributors = [];
 
     /// <summary>
     /// The model key of each registry instance, computed once: a context is created per scope, the
@@ -184,28 +90,22 @@ public abstract class ApplicationDbContext(
     private static readonly ConditionalWeakTable<StronglyTypedIdRegistry, string> StronglyTypedIdModelKeys = [];
 
     /// <summary>
-    /// Every model gate above as one bit mask, read by <see cref="DataSourceModelCacheKeyFactory"/> so
-    /// that two contexts of one type on one source but with different gates never share a cached model.
-    /// The bit order is fixed: 0 scheduler, 1 audit trail, 2 refresh sessions, 3 permission grants,
-    /// 4 view-as grants, 5 feature-flag overrides, 6 passkeys, 7 machine clients, 8 webhook
-    /// subscriptions. Meaningful once <see cref="OnConfiguring"/> has run, which EF guarantees before it
-    /// asks for the model.
+    /// Gets the applying model contributors (<see cref="_modelContributors"/>) as one string of
+    /// assembly-qualified type names in application order, or empty when none applies. Read by
+    /// <see cref="DataSourceModelCacheKeyFactory"/> so that two contexts of one type on one source but
+    /// with different contributor sets never share a cached model. Meaningful once
+    /// <see cref="OnConfiguring"/> has run, which EF guarantees before it asks for the model.
     /// <para>
-    /// A NEW GATED TABLE JOINS THIS MASK: give its field the next bit here. A gate missing from the mask
-    /// lets the first-built model decide for every later context that differs only in that gate
-    /// (<c>ModelCacheKeyGateTests</c> fails on a <c>_*TableEnabled</c> field its key theory does not cover).
+    /// The TYPES, never instance state, which is sound because <see cref="IModelContributor.Configure"/>
+    /// is required to depend only on its type and the engine (the interface's remarks): every model
+    /// difference a host's settings make is decided in <see cref="IModelContributor.AppliesTo"/>, and so
+    /// shows up here as a type joining or leaving the list. A new optional table needs nothing here,
+    /// which is the point of the extension point (<c>ModelCacheKeyGateTests</c> proves the key moves
+    /// with every framework contributor).
     /// </para>
     /// </summary>
-    internal int ModelGateMask =>
-        (_schedulerTableEnabled ? 1 << 0 : 0)
-        | (_auditTrailTableEnabled ? 1 << 1 : 0)
-        | (_refreshSessionTableEnabled ? 1 << 2 : 0)
-        | (_permissionGrantTableEnabled ? 1 << 3 : 0)
-        | (_viewAsGrantTableEnabled ? 1 << 4 : 0)
-        | (_featureFlagOverrideTableEnabled ? 1 << 5 : 0)
-        | (_passkeyTableEnabled ? 1 << 6 : 0)
-        | (_machineClientTableEnabled ? 1 << 7 : 0)
-        | (_webhookSubscriptionTableEnabled ? 1 << 8 : 0);
+    internal string ModelContributorKey =>
+        field ??= string.Join('|', _modelContributors.Select(contributor => contributor.GetType().AssemblyQualifiedName));
 
     /// <summary>
     /// Gets the identifier types of the host's <see cref="StronglyTypedIdRegistry"/> as one string of
@@ -426,36 +326,14 @@ public abstract class ApplicationDbContext(
             optionsBuilder.AddInterceptors(auditTrailInterceptor);
         }
 
-        // Settings-gated table (see the field's remarks). GetService, not GetRequiredService: a host
-        // that never calls AddScheduledJobs registers no SchedulerSettings, and that absence must
-        // read as "disabled" rather than fail every context construction in the application.
-        _schedulerTableEnabled =
-            serviceProvider.GetService<IOptions<SchedulerSettings>>()?.Value.Enabled == true
-            && string.Equals(physicalDataSource.Key.Name, DataSourceKey.DefaultName, StringComparison.Ordinal);
-
-        // Same gate treatment, no source condition: see the field's remarks.
-        _auditTrailTableEnabled = serviceProvider.GetService<IOptions<AuditTrailSettings>>()?.Value.Enabled == true;
-
-        // Same gate treatment as the scheduler, with the source named by configuration rather than
-        // fixed to Default: see the field's remarks.
-        var refreshSessionSettings = serviceProvider.GetService<IOptions<RefreshSessionSettings>>()?.Value;
-        _refreshSessionTableEnabled =
-            refreshSessionSettings?.Enabled == true
-            && string.Equals(physicalDataSource.Key.Name, refreshSessionSettings.DataSourceName, StringComparison.Ordinal);
-
-        // Same two-condition shape, with the opt-in being the AddStoredPermissionGrants registration
-        // rather than a configuration flag: see the field's remarks.
-        _permissionGrantTableEnabled = ResolvePermissionGrantGate();
-
-        // Same two-condition shape as the refresh sessions: see the field's remarks.
-        _viewAsGrantTableEnabled = ResolveViewAsGrantGate();
-
-        // Same registration-gated shape as the permission grants: see the field's remarks.
-        _featureFlagOverrideTableEnabled = ResolveFeatureFlagOverrideGate();
-        // Same two-condition shape again: see the field's remarks.
-        _passkeyTableEnabled = ResolvePasskeyGate();
-        _machineClientTableEnabled = ResolveMachineClientGate();
-        _webhookSubscriptionTableEnabled = ResolveWebhookSubscriptionGate();
+        // The optional tables (see the field's remarks). Relational engines only: Cosmos DB never runs
+        // the base OnModelCreating, so a contributor could not change its model and must not split its
+        // cache key either. OrderBy is stable, so contributors sharing a phase keep registration order.
+        _modelContributors = Engine.Capabilities.IsRelational
+            ? [.. serviceProvider.GetServices<IModelContributor>()
+                .Where(contributor => contributor.AppliesTo(physicalDataSource))
+                .OrderBy(contributor => contributor.Phase)]
+            : [];
 
         // The declared wrapper set changes the model too (ConfigureConventions), so it joins the key.
         StronglyTypedIdModelKey = serviceProvider.GetService<StronglyTypedIdRegistry>() is { } identifiers
@@ -473,10 +351,11 @@ public abstract class ApplicationDbContext(
         // migrations.
         optionsBuilder.ConfigureWarnings(w => w.Log(RelationalEventId.MigrationsNotFound));
 
-        // Key EF's model cache by (context type, physical source name, model gates, declared
-        // identifier wrappers): the same context class is instantiated once per database, each with a
-        // different model, and the gates and wrappers above change that model too. Without this, the
-        // first built model would silently be reused for every database and every gate combination.
+        // Key EF's model cache by (context type, physical source name, applying model contributors,
+        // declared identifier wrappers): the same context class is instantiated once per database, each
+        // with a different model, and the contributors and wrappers above change that model too.
+        // Without this, the first built model would silently be reused for every database and every
+        // contributor combination.
         optionsBuilder.ReplaceService<IModelCacheKeyFactory, DataSourceModelCacheKeyFactory>();
 
         base.OnConfiguring(optionsBuilder);
@@ -546,27 +425,10 @@ public abstract class ApplicationDbContext(
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // The stored feature-flag overrides (used when AddReloadableFeatureFlags was called, on that
-        // setting's data source only). Mapped FIRST, unlike the other gated tables: the override is
-        // an auditable entity, so the soft-delete filter and the concurrency token below must see it.
-        if (_featureFlagOverrideTableEnabled)
-        {
-            modelBuilder.ApplyFeatureFlagOverrideConfiguration();
-        }
-
-        // The machine clients (used when MachineClients:Enabled, on that setting's data source only).
-        // Mapped first for the same reason: a client is an auditable entity.
-        if (_machineClientTableEnabled)
-        {
-            modelBuilder.ApplyMachineClientConfiguration();
-        }
-
-        // The outbound webhook subscriptions (used when Webhooks:Enabled, on that setting's data source
-        // only). Mapped first for the same reason: a subscription is an auditable entity.
-        if (_webhookSubscriptionTableEnabled)
-        {
-            modelBuilder.ApplyWebhookSubscriptionConfiguration();
-        }
+        // Optional tables mapped BEFORE the entity passes (an auditable contributed entity, such as a
+        // stored feature-flag override, a machine client or a webhook subscription), so the
+        // soft-delete filter and the concurrency token below see them.
+        ApplyModelContributors(modelBuilder, ModelContributorPhase.BeforeEntityPasses);
 
         ApplySoftDeleteFilters(modelBuilder);
         ApplyTenantFilters(modelBuilder);
@@ -581,31 +443,23 @@ public abstract class ApplicationDbContext(
         // Configure the internal-command job queue (one table per relational source, like the outbox).
         ConfigureInternalCommands(modelBuilder, physicalDataSource.Key.Engine);
 
-        // Configure the recurring job table (used when Scheduler:Enabled, Default source only).
-        ConfigureScheduler(modelBuilder);
+        // Every other optional table (the job store, the change trail, refresh sessions, permission
+        // grants, view-as grants, passkeys), which no entity pass may touch.
+        ApplyModelContributors(modelBuilder, ModelContributorPhase.AfterEntityPasses);
+    }
 
-        // Configure the entity change-history table (used when AuditTrail:Enabled, every source).
-        ConfigureAuditTrail(modelBuilder);
-
-        // Configure the refresh-session table (used when RefreshSessions:Enabled, on that setting's
-        // data source only).
-        ConfigureRefreshSessions(modelBuilder);
-
-        // Configure the stored permission-grant table (used when AddStoredPermissionGrants was
-        // called, on that setting's data source only).
-        ConfigurePermissionGrants(modelBuilder);
-
-        // Configure the view-as grant table (used when ViewAs:Enabled and ViewAs:HostsGrantStore, on
-        // that setting's data source only).
-        if (_viewAsGrantTableEnabled)
+    /// <summary>
+    /// Runs the applying model contributors of one <paramref name="phase"/> against the model being
+    /// built, in the order <see cref="OnConfiguring"/> resolved them.
+    /// </summary>
+    /// <param name="modelBuilder">The model builder being configured.</param>
+    /// <param name="phase">The phase whose contributors run now.</param>
+    private void ApplyModelContributors(ModelBuilder modelBuilder, ModelContributorPhase phase)
+    {
+        foreach (var contributor in _modelContributors)
         {
-            modelBuilder.ApplyViewAsGrantConfiguration();
-        }
-
-        // Configure the passkey table (used when Passkeys:Enabled, on that setting's data source only).
-        if (_passkeyTableEnabled)
-        {
-            modelBuilder.ApplyPasskeyCredentialConfiguration();
+            if (contributor.Phase == phase)
+                contributor.Configure(modelBuilder, physicalDataSource.Key.Engine);
         }
     }
 
@@ -805,11 +659,9 @@ public abstract class ApplicationDbContext(
     /// SQLite included: the SQLite provider ignores it, so the model it produces is unchanged.
     /// </para>
     /// <para>
-    /// Deliberately the NON-generic overload, taking property names rather than a selector: the
-    /// generic one would put the caller's entity type in this method's instantiation, and for the
-    /// scheduler table that reflects as a <c>Persistence -&gt; Scheduling</c> type reference,
-    /// widening the accepted namespace cycle the architecture fitness test guards. The annotation
-    /// both overloads write is the same list of column names.
+    /// Deliberately the NON-generic overload, taking property names rather than a selector, so one
+    /// helper serves every entity type. The annotation both overloads write is the same list of
+    /// column names.
     /// </para>
     /// </remarks>
     private static IndexBuilder IncludeColumns(
@@ -992,230 +844,6 @@ public abstract class ApplicationDbContext(
                   .HasFilter($"{deadLetteredOn} IS NOT NULL")
                   .HasDatabaseName("IX_InternalCommands_DeadLettered");
         });
-
-    /// <summary>
-    /// Configures the <see cref="ScheduledJobEntry"/> entity (the recurring job store). Unlike the
-    /// outbox and inbox tables this one is <b>gated</b>: it is mapped only when the host opted in
-    /// via <c>Scheduler:Enabled</c> AND this context targets the <c>Default</c> data source. A host
-    /// that did not opt in gets exactly the model it had before the scheduler shipped, so the table
-    /// never appears in its migrations. Cosmos DB never reaches this method (it overrides
-    /// <see cref="OnModelCreating"/>).
-    /// </summary>
-    private void ConfigureScheduler(ModelBuilder modelBuilder)
-    {
-        if (!_schedulerTableEnabled)
-        {
-            return;
-        }
-
-        // Read into a local BEFORE the lambda rather than through this context inside it. A lambda
-        // that captures only `this` is emitted as a method ON this class, and that method's
-        // EntityTypeBuilder<ScheduledJobEntry> parameter reflects as a Persistence -> Scheduling type
-        // reference, widening the accepted namespace cycle the architecture fitness test guards. A
-        // captured local moves the lambda onto a compiler-generated closure instead, which the rule
-        // skips.
-        var engine = physicalDataSource.Key.Engine;
-
-        modelBuilder.Entity<ScheduledJobEntry>(entity =>
-        {
-            entity.ToTable("ScheduledJobs", "dbo");
-            entity.HasKey(e => e.JobName);
-            entity.Property(e => e.JobName).HasMaxLength(128).IsUnicode(false);
-            entity.Property(e => e.CronExpression).IsRequired().HasMaxLength(128).IsUnicode(false);
-            entity.Property(e => e.LastOutcome).HasMaxLength(32).IsUnicode(false);
-            entity.Property(e => e.LastError).HasMaxLength(2048);
-
-            // Claim path (ScheduledJobRunner): due rows, earliest first. Deliberately NOT filtered to
-            // unlocked rows: the poll must also find rows whose lease has EXPIRED (that is how a dead
-            // replica's work is reclaimed), and "LockedUntil IS NULL" would hide exactly those. The
-            // lease columns ride along as included columns instead, so the predicate is answered from
-            // the index without a key lookup per candidate row.
-            IncludeColumns(
-                    engine,
-                    entity.HasIndex(e => e.NextRunOn),
-                    nameof(ScheduledJobEntry.LockedUntil),
-                    nameof(ScheduledJobEntry.LockToken))
-                  .HasDatabaseName("IX_ScheduledJobs_NextRunOn");
-        });
-    }
-
-    /// <summary>
-    /// Configures the <see cref="AuditTrail.AuditTrailEntry"/> entity (the change-history table).
-    /// Gated on <c>AuditTrail:Enabled</c> like the scheduler table, but mapped into <b>every</b>
-    /// relational source rather than one: a trail row commits in the same transaction as the change
-    /// it describes, and a transaction does not span databases. Cosmos DB never reaches this method
-    /// (it overrides <see cref="OnModelCreating"/>).
-    /// </summary>
-    private void ConfigureAuditTrail(ModelBuilder modelBuilder)
-    {
-        if (!_auditTrailTableEnabled)
-        {
-            return;
-        }
-
-        modelBuilder.Entity<AuditTrail.AuditTrailEntry>(entity =>
-        {
-            entity.ToTable("AuditTrailEntries", "dbo");
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.EntityType).IsRequired().HasMaxLength(256).IsUnicode(false);
-            entity.Property(e => e.EntityKey).IsRequired().HasMaxLength(128);
-            entity.Property(e => e.PropertyName).HasMaxLength(128).IsUnicode(false);
-            entity.Property(e => e.Operation).IsRequired().HasMaxLength(16).IsUnicode(false);
-            entity.Property(e => e.CorrelationId).HasMaxLength(64).IsUnicode(false);
-            entity.Property(e => e.TenantId).HasMaxLength(64).IsUnicode(false);
-
-            // Read path: one entity's history, newest first. Every shipped query and every consumer
-            // screen asks the same question, so the index carries the whole predicate plus the sort.
-            entity.HasIndex(e => new { e.EntityType, e.EntityKey, e.ChangedOn })
-                  .HasDatabaseName("IX_AuditTrailEntries_Entity");
-
-            // Retention path (AuditTrailCleanupJob): rows older than the cutoff, across all types.
-            // The read index above leads with EntityType, so without this the nightly sweep scans
-            // the largest table the framework writes (the outbox precedent).
-            entity.HasIndex(e => e.ChangedOn)
-                  .HasDatabaseName("IX_AuditTrailEntries_ChangedOn");
-        });
-    }
-
-    /// <summary>
-    /// Configures the <see cref="Domain.Auth.RefreshSession"/> entity (multi-device refresh tokens,
-    /// BR-205/206). Gated like the scheduler table, on <c>RefreshSessions:Enabled</c> AND on this
-    /// context targeting the source named by <c>RefreshSessions:DataSourceName</c>. Cosmos DB never
-    /// reaches this method (it overrides <see cref="OnModelCreating"/>).
-    /// <para>
-    /// This is the consumer path. Downstream apps run on the sealed engine contexts and have no
-    /// context class to override (ADR-006), and the session entity is not an
-    /// <c>AuditableBaseEntity</c>, so the module entity-configuration mechanism does not reach it
-    /// either. A host with its own context class can still call
-    /// <see cref="Auth.RefreshSessionModelBuilderExtensions.ApplyRefreshSessionConfiguration"/>
-    /// directly, which is what this calls.
-    /// </para>
-    /// </summary>
-    private void ConfigureRefreshSessions(ModelBuilder modelBuilder)
-    {
-        if (!_refreshSessionTableEnabled)
-        {
-            return;
-        }
-
-        modelBuilder.ApplyRefreshSessionConfiguration();
-    }
-
-    /// <summary>
-    /// Whether this context instance carries the <c>PermissionGrants</c> table: the host opted in
-    /// with <c>AddStoredPermissionGrants</c>, AND this instance targets the source that setting
-    /// names.
-    /// </summary>
-    /// <remarks>
-    /// Both resolutions use <c>GetService</c>: a directly-constructed test or design-time context
-    /// registers neither, and both absences have to read as "the table is not here" rather than fail
-    /// every context construction in the application.
-    /// </remarks>
-    /// <returns>Whether the table belongs in this model.</returns>
-    private bool ResolvePermissionGrantGate() =>
-        serviceProvider.GetService<PermissionGrantModelGate>() is not null
-        && string.Equals(
-            physicalDataSource.Key.Name,
-            serviceProvider.GetService<IOptions<PermissionGrantSettings>>()?.Value.DataSourceName,
-            StringComparison.Ordinal);
-
-    /// <summary>
-    /// Whether this context instance carries the <c>FeatureFlagOverrides</c> table: the host opted in
-    /// with <c>AddReloadableFeatureFlags</c>, AND this instance targets the source
-    /// <c>FeatureFlags:DataSourceName</c> names. <c>GetService</c>, for the reason
-    /// <see cref="ResolvePermissionGrantGate"/> gives.
-    /// </summary>
-    /// <returns>Whether the table belongs in this model.</returns>
-    private bool ResolveFeatureFlagOverrideGate() =>
-        serviceProvider.GetService<FeatureFlagOverrideModelGate>() is not null
-        && string.Equals(
-            physicalDataSource.Key.Name,
-            serviceProvider.GetService<IOptions<FeatureFlagOverrideSettings>>()?.Value.DataSourceName,
-            StringComparison.Ordinal);
-
-    /// <summary>
-    /// Whether this context instance carries the <c>ViewAsGrants</c> table: <c>ViewAs:Enabled</c> AND
-    /// <c>ViewAs:HostsGrantStore</c> (a multi-service host's other services check a shared-cache marker
-    /// instead, so their models stay unchanged) AND this instance targets the source
-    /// <c>ViewAs:DataSourceName</c> names. <c>GetService</c>, for the reason
-    /// <see cref="ResolvePermissionGrantGate"/> gives.
-    /// </summary>
-    /// <returns>Whether the table belongs in this model.</returns>
-    private bool ResolveViewAsGrantGate()
-    {
-        var settings = serviceProvider.GetService<IOptions<ViewAsSettings>>()?.Value;
-        return settings?.Enabled == true
-            && settings.HostsGrantStore
-            && string.Equals(physicalDataSource.Key.Name, settings.DataSourceName, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// Whether this context instance carries the <c>PasskeyCredentials</c> table: <c>Passkeys:Enabled</c>
-    /// AND this instance targets the source <c>Passkeys:DataSourceName</c> names. <c>GetService</c>, for
-    /// the reason <see cref="ResolvePermissionGrantGate"/> gives: a host that never calls
-    /// <c>AddPasskeys</c> registers no settings, and that absence reads as disabled.
-    /// </summary>
-    /// <returns>Whether the table belongs in this model.</returns>
-    private bool ResolvePasskeyGate()
-    {
-        var settings = serviceProvider.GetService<IOptions<Application.Auth.Passkeys.PasskeySettings>>()?.Value;
-        return settings?.Enabled == true
-            && string.Equals(physicalDataSource.Key.Name, settings.DataSourceName, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// Whether this context instance carries the <c>MachineClients</c> table: <c>MachineClients:Enabled</c>
-    /// AND this instance targets the source <c>MachineClients:DataSourceName</c> names. <c>GetService</c>,
-    /// for the reason <see cref="ResolvePermissionGrantGate"/> gives: a host that never calls
-    /// <c>AddMachineClients</c> registers no settings, and that absence reads as disabled.
-    /// </summary>
-    /// <returns>Whether the table belongs in this model.</returns>
-    private bool ResolveMachineClientGate()
-    {
-        var settings = serviceProvider.GetService<IOptions<Application.Auth.MachineClients.MachineClientSettings>>()?.Value;
-        return settings?.Enabled == true
-            && string.Equals(physicalDataSource.Key.Name, settings.DataSourceName, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// Whether this context instance carries the <c>WebhookSubscriptions</c> table: <c>Webhooks:Enabled</c>
-    /// AND this instance targets the source <c>Webhooks:DataSourceName</c> names. <c>GetService</c>, for
-    /// the reason <see cref="ResolvePermissionGrantGate"/> gives: a host that never calls
-    /// <c>AddWebhooks</c> registers no settings, and that absence reads as disabled.
-    /// </summary>
-    /// <returns>Whether the table belongs in this model.</returns>
-    private bool ResolveWebhookSubscriptionGate()
-    {
-        var settings = serviceProvider.GetService<IOptions<Application.Webhooks.WebhookSettings>>()?.Value;
-        return settings?.Enabled == true
-            && string.Equals(physicalDataSource.Key.Name, settings.DataSourceName, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// Configures the <see cref="Domain.Auth.PermissionGrant"/> entity (the stored half of the
-    /// authorization model, ADR-116). Gated like the refresh sessions, on the
-    /// <c>AddStoredPermissionGrants</c> registration AND on this context targeting the source named
-    /// by <c>Authentication:PermissionGrants:DataSourceName</c>. Cosmos DB never reaches this method
-    /// (it overrides <see cref="OnModelCreating"/>).
-    /// <para>
-    /// This is the consumer path, for the reason the sessions have one: downstream apps run on the
-    /// sealed engine contexts and have no context class to override (ADR-006), and the grant entity
-    /// is not an <c>AuditableBaseEntity</c>, so the module entity-configuration mechanism never sees
-    /// it. A host with its own context class can still call
-    /// <see cref="Auth.PermissionGrantModelBuilderExtensions.ApplyPermissionGrantConfiguration"/>
-    /// directly, which is what this calls.
-    /// </para>
-    /// </summary>
-    /// <param name="modelBuilder">The model builder being configured.</param>
-    private void ConfigurePermissionGrants(ModelBuilder modelBuilder)
-    {
-        if (!_permissionGrantTableEnabled)
-        {
-            return;
-        }
-
-        modelBuilder.ApplyPermissionGrantConfiguration();
-    }
 
     /// <summary>
     /// Discovers and applies the EF entity configurations for the given engine from module

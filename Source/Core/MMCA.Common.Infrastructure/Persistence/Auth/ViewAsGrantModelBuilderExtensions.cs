@@ -1,11 +1,16 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using MMCA.Common.Application.Auth.ViewAs;
+using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Domain.Auth;
+using MMCA.Common.Infrastructure.Persistence.DataSources;
+using MMCA.Common.Infrastructure.Persistence.DbContexts;
 
 namespace MMCA.Common.Infrastructure.Persistence.Auth;
 
 /// <summary>
 /// Maps the <see cref="ViewAsGrant"/> table into a consumer's model (ADR-137). Applied by
-/// <c>ApplicationDbContext</c> to the one context whose source is named by
+/// <see cref="ViewAsGrantModelContributor"/> to the one context whose source is named by
 /// <c>ViewAs:DataSourceName</c>, and only while <c>ViewAs:Enabled</c> is true, so a host that never
 /// opts in keeps a byte-identical model (the refresh-session precedent).
 /// </summary>
@@ -55,4 +60,28 @@ public static class ViewAsGrantModelBuilderExtensions
 
         return modelBuilder;
     }
+}
+
+/// <summary>
+/// The model contributor <c>AddInfrastructure</c> registers beside the <c>ViewAs</c> settings and the
+/// grant store (ADR-137, ADR-148): the <c>ViewAsGrants</c> table belongs in a model only while
+/// <c>ViewAs:Enabled</c> AND <c>ViewAs:HostsGrantStore</c> are true (a multi-service host's other
+/// services check a shared-cache marker instead, so their models stay unchanged) AND the context
+/// targets the source <c>ViewAs:DataSourceName</c> names.
+/// </summary>
+/// <param name="settings">The bound <c>ViewAs</c> settings.</param>
+internal sealed class ViewAsGrantModelContributor(IOptions<ViewAsSettings> settings) : IModelContributor
+{
+    /// <inheritdoc />
+    public ModelContributorPhase Phase => ModelContributorPhase.AfterEntityPasses;
+
+    /// <inheritdoc />
+    public bool AppliesTo(PhysicalDataSource source) =>
+        settings.Value.Enabled
+        && settings.Value.HostsGrantStore
+        && string.Equals(source.Key.Name, settings.Value.DataSourceName, StringComparison.Ordinal);
+
+    /// <inheritdoc />
+    public void Configure(ModelBuilder modelBuilder, DataSource engine) =>
+        modelBuilder.ApplyViewAsGrantConfiguration();
 }

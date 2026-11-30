@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth.MachineClients;
 using MMCA.Common.Infrastructure.Auth.MachineClients;
+using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.MachineClients;
 
 namespace MMCA.Common.Infrastructure;
@@ -43,6 +44,10 @@ public static partial class DependencyInjection
                 .ValidateOnStart();
             services.TryAddEnumerable(
                 ServiceDescriptor.Singleton<IValidateOptions<MachineClientSettings>, MachineClientSettingsValidator>());
+
+            // The table's model contributor (ADR-148): inert until MachineClients:Enabled, and then only
+            // on the source MachineClients:DataSourceName names.
+            services.TryAddEnumerable(ServiceDescriptor.Singleton<IModelContributor, MachineClientModelContributor>());
 
             // Scoped, sharing the request's Identity context with the provisioner the app registers.
             services.TryAddScoped<IMachineClientStore, EFMachineClientStore>();

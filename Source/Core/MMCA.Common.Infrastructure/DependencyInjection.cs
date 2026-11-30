@@ -173,6 +173,12 @@ public static partial class DependencyInjection
                 .ValidateOnStart();
             services.TryAddScoped<Application.Auth.IRefreshSessionStore, Persistence.Auth.EFRefreshSessionStore>();
 
+            // The table's model contributor (ADR-148), registered beside the settings it reads: inert
+            // until RefreshSessions:Enabled, and then only on the source RefreshSessions:DataSourceName
+            // names. The same holds for the view-as and passkey contributors below.
+            services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<Persistence.DbContexts.IModelContributor, Persistence.Auth.RefreshSessionModelContributor>());
+
             // The data-subject export's sign-in sessions section, over the same store, so every app
             // with an export handler includes the session metadata it holds with no app code. Inert on
             // a host with no export handler: nothing resolves the section there.
@@ -197,11 +203,19 @@ public static partial class DependencyInjection
                 .ValidateOnStart();
             services.TryAddScoped<Application.Auth.ViewAs.IViewAsGrantStore, Persistence.Auth.EFViewAsGrantStore>();
             services.TryAddScoped<Application.Auth.ViewAs.IViewAsService, Application.Auth.ViewAs.ViewAsService>();
+            services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<Persistence.DbContexts.IModelContributor, Persistence.Auth.ViewAsGrantModelContributor>());
 
             // Passkey rows (ADR-139), the view-as precedent: registered on every host and inert, because
             // only the opt-in MMCA.Common.Passkeys package's AddPasskeys registers the ceremony service that
             // reads them, and the table is mapped only while Passkeys:Enabled is true.
             services.TryAddScoped<Application.Auth.Passkeys.IPasskeyCredentialStore, Persistence.Auth.EFPasskeyCredentialStore>();
+
+            // The passkey table's contributor lives here rather than in AddPasskeys because the opt-in
+            // package references the application layer only; with no AddPasskeys call the settings read
+            // as their defaults (disabled), so no model changes.
+            services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<Persistence.DbContexts.IModelContributor, Persistence.Auth.PasskeyCredentialModelContributor>());
 
             // Retention sweep, gated on the same flag that maps the table. Registering it
             // unconditionally would start a periodic sweep (every CleanupIntervalHours, default 6) in

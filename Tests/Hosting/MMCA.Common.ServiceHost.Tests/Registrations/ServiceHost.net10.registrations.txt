@@ -500,6 +500,7 @@ Microsoft.Extensions.Options.IConfigureOptions<MMCA.Common.Application.Auth.Refr
 Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.Application.Auth.RefreshSessionSettings> [Singleton] instance Microsoft.Extensions.Options.DataAnnotationValidateOptions<MMCA.Common.Application.Auth.RefreshSessionSettings>
 Microsoft.Extensions.Options.IConfigureOptions<Microsoft.Extensions.Options.StartupValidatorOptions> [Transient] factory
 MMCA.Common.Application.Auth.IRefreshSessionStore [Scoped] type MMCA.Common.Infrastructure.Persistence.Auth.EFRefreshSessionStore
+MMCA.Common.Infrastructure.Persistence.DbContexts.IModelContributor [Singleton] type MMCA.Common.Infrastructure.Persistence.Auth.RefreshSessionModelContributor
 MMCA.Common.Application.Users.UseCases.ExportUserData.RefreshSessionUserDataExportSection [Scoped] type MMCA.Common.Application.Users.UseCases.ExportUserData.RefreshSessionUserDataExportSection
 MMCA.Common.Application.Users.UseCases.ExportUserData.IUserDataExportSection [Scoped] type MMCA.Common.Application.Users.UseCases.ExportUserData.RefreshSessionUserDataExportSection
 MMCA.Common.Application.Auth.Sessions.IAuthSessionIssuer [Scoped] type MMCA.Common.Application.Auth.Sessions.AuthSessionIssuer
@@ -510,7 +511,9 @@ Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.Application.Auth.ViewA
 Microsoft.Extensions.Options.IConfigureOptions<Microsoft.Extensions.Options.StartupValidatorOptions> [Transient] factory
 MMCA.Common.Application.Auth.ViewAs.IViewAsGrantStore [Scoped] type MMCA.Common.Infrastructure.Persistence.Auth.EFViewAsGrantStore
 MMCA.Common.Application.Auth.ViewAs.IViewAsService [Scoped] type MMCA.Common.Application.Auth.ViewAs.ViewAsService
+MMCA.Common.Infrastructure.Persistence.DbContexts.IModelContributor [Singleton] type MMCA.Common.Infrastructure.Persistence.Auth.ViewAsGrantModelContributor
 MMCA.Common.Application.Auth.Passkeys.IPasskeyCredentialStore [Scoped] type MMCA.Common.Infrastructure.Persistence.Auth.EFPasskeyCredentialStore
+MMCA.Common.Infrastructure.Persistence.DbContexts.IModelContributor [Singleton] type MMCA.Common.Infrastructure.Persistence.Auth.PasskeyCredentialModelContributor
 Microsoft.Extensions.Options.IOptionsChangeTokenSource<MMCA.Common.Infrastructure.Messaging.MessageBusSettings> [Singleton] instance Microsoft.Extensions.Options.ConfigurationChangeTokenSource<MMCA.Common.Infrastructure.Messaging.MessageBusSettings>
 Microsoft.Extensions.Options.IConfigureOptions<MMCA.Common.Infrastructure.Messaging.MessageBusSettings> [Singleton] instance Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<MMCA.Common.Infrastructure.Messaging.MessageBusSettings>
 Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.Infrastructure.Messaging.MessageBusSettings> [Singleton] instance Microsoft.Extensions.Options.DataAnnotationValidateOptions<MMCA.Common.Infrastructure.Messaging.MessageBusSettings>

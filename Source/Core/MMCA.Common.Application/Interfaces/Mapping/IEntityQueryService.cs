@@ -108,7 +108,7 @@ public interface IEntityQueryService<TEntity, TEntityDTO, TIdentifierType>
     /// <param name="idField">The property name to filter by (defaults to "Id").</param>
     /// <param name="includeFKs">Whether to include FK reference navigations.</param>
     /// <param name="includeChildren">Whether to include child collection navigations.</param>
-    /// <param name="specification">Optional specification for authorization filtering.</param>
+    /// <param name="specification">Optional specification scoping the read: its criteria, soft-delete scope, includes and tracking apply exactly as on the list read; its ordering and paging do not.</param>
     /// <param name="fields">Comma-separated list of fields to include.</param>
     /// <param name="asTracking">Whether to track the entity in the EF change tracker.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -130,7 +130,7 @@ public interface IEntityQueryService<TEntity, TEntityDTO, TIdentifierType>
     /// <param name="id">The typed identifier value.</param>
     /// <param name="includeFKs">Whether to include FK reference navigations.</param>
     /// <param name="includeChildren">Whether to include child collection navigations.</param>
-    /// <param name="specification">Optional specification for authorization filtering.</param>
+    /// <param name="specification">Optional specification scoping the read: its criteria, soft-delete scope, includes and tracking apply exactly as on the list read; its ordering and paging do not.</param>
     /// <param name="fields">Comma-separated list of fields to include in the response.</param>
     /// <param name="asTracking">Whether to track the entity in the EF change tracker.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

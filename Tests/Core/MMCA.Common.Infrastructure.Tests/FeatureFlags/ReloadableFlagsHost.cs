@@ -196,7 +196,7 @@ internal sealed class ReloadableFlagsHost : IAsyncDisposable
                 Mock.Of<IOutboxSignal>(),
                 timeProvider: TimeProvider.System));
             services.AddSingleton<IEntityDataSourceRegistry>(new EmptyEntityDataSourceRegistry());
-            services.AddSingleton<FeatureFlagOverrideModelGate>();
+            services.AddSingleton<IModelContributor, FeatureFlagOverrideModelContributor>();
             services.AddSingleton<IOptions<FeatureFlagOverrideSettings>>(Options.Create(new FeatureFlagOverrideSettings()));
             return services.BuildServiceProvider();
         }

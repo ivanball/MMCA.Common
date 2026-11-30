@@ -7,6 +7,7 @@ using MMCA.Common.Application.Auth.Administration;
 using MMCA.Common.Application.Auth.Permissions;
 using MMCA.Common.Infrastructure.Auth.Administration;
 using MMCA.Common.Infrastructure.Persistence.Auth;
+using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Shared.Auth.Permissions;
 
 namespace MMCA.Common.Infrastructure.Tests;
@@ -82,7 +83,8 @@ public sealed class DependencyInjectionStoredPermissionGrantsTests
 
         services.AddStoredPermissionGrants(Configuration());
 
-        services.Should().Contain(d => d.ServiceType == typeof(PermissionGrantModelGate) && d.Lifetime == ServiceLifetime.Singleton);
+        services.Should().Contain(d => d.ServiceType == typeof(IModelContributor)
+            && d.ImplementationType == typeof(PermissionGrantModelContributor) && d.Lifetime == ServiceLifetime.Singleton);
         services.Should().Contain(d => d.ServiceType == typeof(IPermissionGrantStore)
             && d.ImplementationType == typeof(EFPermissionGrantStore) && d.Lifetime == ServiceLifetime.Scoped);
         services.Should().Contain(d => d.ServiceType == typeof(IRoleAdministrationService)

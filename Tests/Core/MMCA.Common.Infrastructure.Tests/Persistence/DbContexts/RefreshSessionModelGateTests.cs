@@ -103,6 +103,7 @@ public sealed class RefreshSessionModelGateTests : ModelGateTestsBase
 
         if (settings is not null)
         {
+            services.AddSingleton<IModelContributor, RefreshSessionModelContributor>();
             services.AddSingleton<IOptions<RefreshSessionSettings>>(Options.Create(settings));
         }
 

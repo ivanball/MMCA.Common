@@ -115,6 +115,7 @@ public sealed class PasskeyModelGateTests : ModelGateTestsBase
         services.AddSingleton(Mock.Of<IEntityDataSourceRegistry>());
         if (settings is not null)
         {
+            services.AddSingleton<IModelContributor, PasskeyCredentialModelContributor>();
             services.AddSingleton<IOptions<PasskeySettings>>(Options.Create(settings));
         }
 

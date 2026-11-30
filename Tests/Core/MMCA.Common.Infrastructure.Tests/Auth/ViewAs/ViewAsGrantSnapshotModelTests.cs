@@ -8,6 +8,7 @@ using MMCA.Common.Application.Auth.ViewAs;
 using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Domain.Auth;
+using MMCA.Common.Infrastructure.Persistence.Auth;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.Interceptors;
@@ -71,6 +72,7 @@ public sealed class ViewAsGrantSnapshotModelTests
                 Mock.Of<IOutboxSignal>(),
                 timeProvider: TimeProvider.System));
             services.AddSingleton<IEntityDataSourceRegistry>(new EmptyEntityDataSourceRegistry());
+            services.AddSingleton<IModelContributor, ViewAsGrantModelContributor>();
             services.AddSingleton<IOptions<ViewAsSettings>>(Options.Create(new ViewAsSettings
             {
                 Enabled = true,

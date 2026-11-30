@@ -20,7 +20,7 @@ namespace MMCA.Common.Infrastructure.Tests.FeatureFlags;
 
 /// <summary>
 /// The <c>FeatureFlagOverrides</c> table is mapped only when the host opted in, and only in the owning
-/// service's own database (the <c>PermissionGrantModelGate</c> precedent): a host that never calls
+/// service's own database (the stored permission grants' precedent): a host that never calls
 /// <c>AddReloadableFeatureFlags</c> builds the model it had before, and a multi-database host gets the
 /// table in exactly the source <c>FeatureFlags:DataSourceName</c> names.
 /// </summary>
@@ -99,7 +99,7 @@ public sealed class FeatureFlagOverrideModelGateTests
 
         if (optedIn)
         {
-            services.AddSingleton<FeatureFlagOverrideModelGate>();
+            services.AddSingleton<IModelContributor, FeatureFlagOverrideModelContributor>();
         }
 
         if (settings is not null)

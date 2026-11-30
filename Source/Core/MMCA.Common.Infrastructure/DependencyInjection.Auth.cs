@@ -165,10 +165,10 @@ public static partial class DependencyInjection
         /// on its own rather than failing at resolve time.
         /// </para>
         /// <para>
-        /// This call is also what maps the table. Registering
-        /// <c>PermissionGrantModelGate</c> tells <c>ApplicationDbContext</c> to apply
-        /// <c>ApplyPermissionGrantConfiguration</c> to the model of the one context whose physical
-        /// source is named by <c>Authentication:PermissionGrants:DataSourceName</c>, so no consumer
+        /// This call is also what maps the table. It registers the permission-grant model contributor
+        /// (ADR-148), which applies <c>ApplyPermissionGrantConfiguration</c> to the model of the one
+        /// context whose physical source is named by
+        /// <c>Authentication:PermissionGrants:DataSourceName</c>, so no consumer
         /// calls that extension by hand and a host that never opts in keeps a byte-identical model
         /// (the refresh-session precedent; one database owns the rows).
         /// </para>
@@ -180,8 +180,9 @@ public static partial class DependencyInjection
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
-            // The model gate: its presence IS the opt-in the context reads (see the type's remarks).
-            services.TryAddSingleton<Persistence.Auth.PermissionGrantModelGate>();
+            // The model contributor: its registration IS the opt-in (see the type's remarks).
+            services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<Persistence.DbContexts.IModelContributor, Persistence.Auth.PermissionGrantModelContributor>());
 
             services.TryAddScoped<IPermissionGrantStore, Persistence.Auth.EFPermissionGrantStore>();
 

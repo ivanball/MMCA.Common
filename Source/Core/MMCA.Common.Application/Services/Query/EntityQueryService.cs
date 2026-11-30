@@ -674,8 +674,9 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
             && navigationMetadata.UnsupportedIncludes.Count == 0;
 
     /// <summary>
-    /// The base query of a list read: the plain table without a specification, otherwise the
-    /// repository's <see cref="IReadRepository{TEntity, TIdentifierType}.QueryFor"/> view of it.
+    /// The base query of a list read and of a by-id read that carries a specification: the plain
+    /// table without a specification, otherwise the repository's
+    /// <see cref="IReadRepository{TEntity, TIdentifierType}.QueryFor"/> view of it.
     /// </summary>
     private IQueryable<TEntity> ListBaseQuery(ISpecification<TEntity, TIdentifierType>? specification, bool asTracking)
     {
@@ -690,8 +691,8 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
     }
 
     /// <summary>
-    /// A tracked copy of a specification's scope (criteria, includes, soft-delete scope), for a list
-    /// read whose caller asked for tracking when the specification itself did not. Ordering and
+    /// A tracked copy of a specification's scope (criteria, includes, soft-delete scope), for a list or
+    /// by-id read whose caller asked for tracking when the specification itself did not. Ordering and
     /// paging are not copied: <see cref="IReadRepository{TEntity, TIdentifierType}.QueryFor"/> applies
     /// neither, and the default ordering is read from the original specification.
     /// </summary>
@@ -717,7 +718,11 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
     }
 
     /// <summary>
-    /// Assembles the query parameters and delegates execution to the <see cref="IEntityQueryPipeline"/>.
+    /// Assembles the query parameters and delegates execution to the <see cref="IEntityQueryPipeline"/>
+    /// for the by-id read. The base query is <see cref="ListBaseQuery"/>, the same one the list read
+    /// starts from, so a specification scopes both reads alike (criteria, soft-delete scope, includes,
+    /// tracking) and neither can drop part of it: handing the pipeline only the criteria would
+    /// silently lose a <c>WithSoftDeleted()</c> scope on the by-id read alone.
     /// </summary>
     private Task<(IReadOnlyCollection<TEntity> Items, int TotalCount)> BuildQueryAsync(
         bool includeFKs,
@@ -732,15 +737,12 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
         bool asTracking = false,
         CancellationToken cancellationToken = default)
     {
-        var baseQuery = asTracking
-            ? Repository.Table
-            : Repository.TableNoTracking;
+        var baseQuery = ListBaseQuery(specification, asTracking);
 
         var navigationMetadata = NavigationMetadataProvider.BuildIncludes<TEntity>(includeFKs, includeChildren);
 
         var parameters = new EntityQueryParameters<TEntity>
         {
-            Criteria = specification?.Criteria,
             Filters = filters,
             SortColumn = sortColumn,
             SortDirection = sortDirection,

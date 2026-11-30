@@ -182,6 +182,7 @@ public sealed class WebhookSubscriptionModelGateTests
         services.AddSingleton(Mock.Of<IEntityDataSourceRegistry>());
         if (settings is not null)
         {
+            services.AddSingleton<IModelContributor, WebhookSubscriptionModelContributor>();
             services.AddSingleton<IOptions<WebhookSettings>>(Options.Create(settings));
         }
 

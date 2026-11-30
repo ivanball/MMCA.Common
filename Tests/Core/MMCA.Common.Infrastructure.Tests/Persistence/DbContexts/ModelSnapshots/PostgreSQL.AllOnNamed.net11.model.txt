@@ -1,0 +1,875 @@
+== Model ==
+Model: 
+  EntityType: MachineClient
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw
+      CreatedBy (int) Required
+      CreatedOn (DateTime) Required
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      DeletedBy (int?)
+      DeletedOn (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      IsDeleted (bool) Required
+      LastModifiedBy (int?)
+      LastModifiedOn (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      LastUsedOn (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      Name (string) Required MaxLength(100)
+        Annotations: 
+          MaxLength: 100
+      PrimarySecretHash (byte[]) Required MaxLength(32)
+        Annotations: 
+          MaxLength: 32
+      RevokedOn (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      RowVersion (byte[]) Required Concurrency
+      SecondarySecretHash (byte[]) MaxLength(32)
+        Annotations: 
+          MaxLength: 32
+      SecretExpiresOn (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      ServiceAccountUserId (int) Required Index
+    Keys: 
+      Id PK
+    Indexes: 
+      ServiceAccountUserId Unique
+        Annotations: 
+          Relational:Filter: "IsDeleted" = false
+          Relational:Name: IX_MachineClients_ServiceAccountUserId
+    Annotations: 
+      QueryFilter: Microsoft.EntityFrameworkCore.Metadata.Internal.QueryFilterCollection
+      Relational:Schema: dbo
+      Relational:TableName: MachineClients
+      RelationshipDiscoveryConvention:NavigationCandidates: Microsoft.EntityFrameworkCore.Utilities.OrderedDictionary`2[System.Reflection.PropertyInfo,System.ValueTuple`2[System.Type,System.Nullable`1[System.Boolean]]]
+  EntityType: PasskeyCredential
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw
+      CreatedOn (DateTime) Required
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      CredentialId (byte[]) Required Index MaxLength(1023)
+        Annotations: 
+          MaxLength: 1023
+      LastUsedOn (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      Name (string) Required MaxLength(100)
+        Annotations: 
+          MaxLength: 100
+      PublicKey (byte[]) Required MaxLength(2048)
+        Annotations: 
+          MaxLength: 2048
+      SignCount (long) Required
+      Transports (string) MaxLength(100)
+        Annotations: 
+          MaxLength: 100
+      UserId (int) Required Index
+    Keys: 
+      Id PK
+    Indexes: 
+      CredentialId Unique
+        Annotations: 
+          Relational:Name: IX_PasskeyCredentials_CredentialId
+      UserId
+        Annotations: 
+          Relational:Name: IX_PasskeyCredentials_UserId
+    Annotations: 
+      Relational:Schema: dbo
+      Relational:TableName: PasskeyCredentials
+      RelationshipDiscoveryConvention:NavigationCandidates: Microsoft.EntityFrameworkCore.Utilities.OrderedDictionary`2[System.Reflection.PropertyInfo,System.ValueTuple`2[System.Type,System.Nullable`1[System.Boolean]]]
+  EntityType: PermissionGrant
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      GrantedAt (DateTime) Required
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      GrantedBy (string) MaxLength(256)
+        Annotations: 
+          MaxLength: 256
+      Permission (string) Required Index MaxLength(128) ANSI
+        Annotations: 
+          MaxLength: 128
+          Unicode: False
+      Role (string) Required Index MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+    Keys: 
+      Id PK
+    Indexes: 
+      Role, Permission Unique
+        Annotations: 
+          Relational:Name: IX_PermissionGrants_Role_Permission
+    Annotations: 
+      Relational:Schema: dbo
+      Relational:TableName: PermissionGrants
+      RelationshipDiscoveryConvention:NavigationCandidates: Microsoft.EntityFrameworkCore.Utilities.OrderedDictionary`2[System.Reflection.PropertyInfo,System.ValueTuple`2[System.Type,System.Nullable`1[System.Boolean]]]
+  EntityType: RefreshSession
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      CreatedAt (DateTime) Required Index
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      DeviceFormFactor (string) MaxLength(256) ANSI
+        Annotations: 
+          MaxLength: 256
+          Unicode: False
+      DeviceId (string) MaxLength(256) ANSI
+        Annotations: 
+          MaxLength: 256
+          Unicode: False
+      DeviceManufacturer (string) MaxLength(256)
+        Annotations: 
+          MaxLength: 256
+      DeviceModel (string) MaxLength(256)
+        Annotations: 
+          MaxLength: 256
+      DeviceName (string) MaxLength(256)
+        Annotations: 
+          MaxLength: 256
+      DevicePlatform (string) MaxLength(256) ANSI
+        Annotations: 
+          MaxLength: 256
+          Unicode: False
+      DeviceType (string) MaxLength(256) ANSI
+        Annotations: 
+          MaxLength: 256
+          Unicode: False
+      ExpiresAt (DateTime) Required
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      IpAddress (string) MaxLength(45) ANSI
+        Annotations: 
+          MaxLength: 45
+          Unicode: False
+      ReasonRevoked (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      ReplacedByTokenHash (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Relational:IsFixedLength: True
+          Unicode: False
+      RevokedAt (DateTime?) Index
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      SignInId (Guid?) Index
+      TokenHash (string) Required Index MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Relational:IsFixedLength: True
+          Unicode: False
+      UserAgent (string) MaxLength(512)
+        Annotations: 
+          MaxLength: 512
+      UserId (int) Required Index
+    Keys: 
+      Id PK
+    Indexes: 
+      TokenHash Unique
+        Annotations: 
+          Relational:Name: IX_RefreshSessions_TokenHash
+      UserId, RevokedAt
+        Annotations: 
+          Relational:Name: IX_RefreshSessions_UserId
+      UserId, SignInId, CreatedAt
+        Annotations: 
+          Relational:Name: IX_RefreshSessions_UserId_SignInId
+    Annotations: 
+      Relational:Schema: dbo
+      Relational:TableName: RefreshSessions
+      RelationshipDiscoveryConvention:NavigationCandidates: Microsoft.EntityFrameworkCore.Utilities.OrderedDictionary`2[System.Reflection.PropertyInfo,System.ValueTuple`2[System.Type,System.Nullable`1[System.Boolean]]]
+  EntityType: ViewAsGrant
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw
+      EndedAt (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      ExpiresAt (DateTime) Required
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      GrantedAt (DateTime) Required Index
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      Reason (string) Required MaxLength(500)
+        Annotations: 
+          MaxLength: 500
+      StaffDisplay (string) MaxLength(256)
+        Annotations: 
+          MaxLength: 256
+      StaffUserId (int) Required
+      TargetDisplay (string) MaxLength(256)
+        Annotations: 
+          MaxLength: 256
+      TargetUserId (int) Required Index
+    Keys: 
+      Id PK
+    Indexes: 
+      GrantedAt
+        Annotations: 
+          Relational:Name: IX_ViewAsGrants_GrantedAt
+      TargetUserId, GrantedAt
+        Annotations: 
+          Relational:Name: IX_ViewAsGrants_TargetUserId_GrantedAt
+    Annotations: 
+      Relational:Schema: dbo
+      Relational:TableName: ViewAsGrants
+      RelationshipDiscoveryConvention:NavigationCandidates: Microsoft.EntityFrameworkCore.Utilities.OrderedDictionary`2[System.Reflection.PropertyInfo,System.ValueTuple`2[System.Type,System.Nullable`1[System.Boolean]]]
+  EntityType: FeatureFlagOverride
+    Properties: 
+      Id (string) Required PK AfterSave:Throw MaxLength(128) ANSI
+        Annotations: 
+          MaxLength: 128
+          Relational:ColumnName: Name
+          Unicode: False
+      CreatedBy (int) Required
+      CreatedOn (DateTime) Required
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      DeletedBy (int?)
+      DeletedOn (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      IsDeleted (bool) Required
+      LastModifiedBy (int?)
+      LastModifiedOn (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      Mode (FeatureFlagOverrideMode) Required MaxLength(16) ANSI
+        Annotations: 
+          MaxLength: 16
+          ProviderClrType: System.String
+          Unicode: False
+          ValueConverter: 
+      Percentage (int?)
+      Reason (string) Required MaxLength(500)
+        Annotations: 
+          MaxLength: 500
+      RowVersion (byte[]) Required Concurrency
+      TargetGroups (string) MaxLength(4000)
+        Annotations: 
+          MaxLength: 4000
+      TargetUsers (string) MaxLength(4000)
+        Annotations: 
+          MaxLength: 4000
+    Keys: 
+      Id PK
+    Annotations: 
+      QueryFilter: Microsoft.EntityFrameworkCore.Metadata.Internal.QueryFilterCollection
+      Relational:Schema: dbo
+      Relational:TableName: FeatureFlagOverrides
+      RelationshipDiscoveryConvention:NavigationCandidates: Microsoft.EntityFrameworkCore.Utilities.OrderedDictionary`2[System.Reflection.PropertyInfo,System.ValueTuple`2[System.Type,System.Nullable`1[System.Boolean]]]
+  EntityType: WebhookSubscription
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw
+      CreatedBy (int) Required
+      CreatedOn (DateTime) Required
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      DeletedBy (int?)
+      DeletedOn (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      Description (string) MaxLength(200)
+        Annotations: 
+          MaxLength: 200
+      DisabledOn (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      EventTypes (string) Required MaxLength(2048) ANSI
+        Annotations: 
+          MaxLength: 2048
+          Unicode: False
+      IsDeleted (bool) Required Index
+      LastDeliveredOn (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      LastFailedOn (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      LastFailure (string) MaxLength(500)
+        Annotations: 
+          MaxLength: 500
+      LastModifiedBy (int?)
+      LastModifiedOn (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      PreviousProtectedSecret (string) MaxLength(1024)
+        Annotations: 
+          MaxLength: 1024
+      PreviousSecretExpiresOn (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      ProtectedSecret (string) Required MaxLength(1024)
+        Annotations: 
+          MaxLength: 1024
+      RowVersion (byte[]) Required Concurrency
+      TenantId (string) Index MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      Url (string) Required MaxLength(2048)
+        Annotations: 
+          MaxLength: 2048
+    Keys: 
+      Id PK
+    Indexes: 
+      TenantId, IsDeleted
+        Annotations: 
+          Relational:Name: IX_WebhookSubscriptions_TenantId_IsDeleted
+    Annotations: 
+      QueryFilter: Microsoft.EntityFrameworkCore.Metadata.Internal.QueryFilterCollection
+      Relational:Schema: dbo
+      Relational:TableName: WebhookSubscriptions
+      RelationshipDiscoveryConvention:NavigationCandidates: Microsoft.EntityFrameworkCore.Utilities.OrderedDictionary`2[System.Reflection.PropertyInfo,System.ValueTuple`2[System.Type,System.Nullable`1[System.Boolean]]]
+  EntityType: AuditTrailEntry
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      ChangedBy (int?)
+      ChangedOn (DateTime) Required Index
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      CorrelationId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      EntityKey (string) Required Index MaxLength(128)
+        Annotations: 
+          MaxLength: 128
+      EntityType (string) Required Index MaxLength(256) ANSI
+        Annotations: 
+          MaxLength: 256
+          Unicode: False
+      NewValue (string)
+      OldValue (string)
+      Operation (string) Required MaxLength(16) ANSI
+        Annotations: 
+          MaxLength: 16
+          Unicode: False
+      PropertyName (string) MaxLength(128) ANSI
+        Annotations: 
+          MaxLength: 128
+          Unicode: False
+      TenantId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+    Keys: 
+      Id PK
+    Indexes: 
+      ChangedOn
+        Annotations: 
+          Relational:Name: IX_AuditTrailEntries_ChangedOn
+      EntityType, EntityKey, ChangedOn
+        Annotations: 
+          Relational:Name: IX_AuditTrailEntries_Entity
+    Annotations: 
+      Relational:Schema: dbo
+      Relational:TableName: AuditTrailEntries
+      RelationshipDiscoveryConvention:NavigationCandidates: Microsoft.EntityFrameworkCore.Utilities.OrderedDictionary`2[System.Reflection.PropertyInfo,System.ValueTuple`2[System.Type,System.Nullable`1[System.Boolean]]]
+  EntityType: InboxMessage
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      Consumer (string) Required Index ValueGenerated.OnAdd MaxLength(256) ANSI
+        Annotations: 
+          MaxLength: 256
+          Relational:DefaultValue: 
+          Unicode: False
+      EventType (string) Required MaxLength(500) ANSI
+        Annotations: 
+          MaxLength: 500
+          Unicode: False
+      MessageId (Guid) Required Index
+      ProcessedOn (DateTime) Required Index
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+    Keys: 
+      Id PK
+    Indexes: 
+      ProcessedOn
+        Annotations: 
+          Relational:Name: IX_InboxMessages_ProcessedOn
+      MessageId, Consumer Unique
+        Annotations: 
+          Relational:Name: IX_InboxMessages_MessageId_Consumer
+    Annotations: 
+      Relational:Schema: dbo
+      Relational:TableName: InboxMessages
+      RelationshipDiscoveryConvention:NavigationCandidates: Microsoft.EntityFrameworkCore.Utilities.OrderedDictionary`2[System.Reflection.PropertyInfo,System.ValueTuple`2[System.Type,System.Nullable`1[System.Boolean]]]
+  EntityType: InternalCommandMessage
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      Attempts (int) Required
+      ClaimedBy (Guid?)
+      ClaimedUntil (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      CommandType (string) Required MaxLength(500) ANSI
+        Annotations: 
+          MaxLength: 500
+          Unicode: False
+      CorrelationId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      CreatedOn (DateTime) Required
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      DeadLetteredOn (DateTime?) Index
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      LastError (string) MaxLength(4000)
+        Annotations: 
+          MaxLength: 4000
+      Payload (string) Required
+      ProcessedOn (DateTime?) Index
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      ScheduledOn (DateTime) Required Index
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      SpanId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      TenantId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      TraceFlags (byte?)
+      TraceId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      UserId (int?)
+      UserPermissions (string)
+      UserRoles (string) MaxLength(512) ANSI
+        Annotations: 
+          MaxLength: 512
+          Unicode: False
+    Keys: 
+      Id PK
+    Indexes: 
+      DeadLetteredOn
+        Annotations: 
+          Relational:Filter: "DeadLetteredOn" IS NOT NULL
+          Relational:Name: IX_InternalCommands_DeadLettered
+      ProcessedOn
+        Annotations: 
+          Relational:Filter: "ProcessedOn" IS NOT NULL
+          Relational:Name: IX_InternalCommands_Processed
+      ScheduledOn
+        Annotations: 
+          Npgsql:IndexInclude: System.String[]
+          Relational:Filter: "ProcessedOn" IS NULL AND "DeadLetteredOn" IS NULL
+          Relational:Name: IX_InternalCommands_Pending
+    Annotations: 
+      Relational:Schema: dbo
+      Relational:TableName: InternalCommands
+      RelationshipDiscoveryConvention:NavigationCandidates: Microsoft.EntityFrameworkCore.Utilities.OrderedDictionary`2[System.Reflection.PropertyInfo,System.ValueTuple`2[System.Type,System.Nullable`1[System.Boolean]]]
+  EntityType: OutboxMessage
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      CorrelationId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      DeadLetterReason (string) MaxLength(256) ANSI
+        Annotations: 
+          MaxLength: 256
+          Unicode: False
+      DeadLetteredOn (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      EventType (string) Required MaxLength(500) ANSI
+        Annotations: 
+          MaxLength: 500
+          Unicode: False
+      LastError (string) MaxLength(4000)
+        Annotations: 
+          MaxLength: 4000
+      LockToken (Guid?)
+      LockedUntil (DateTime?)
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      OccurredOn (DateTime) Required Index
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      OrderingKey (string) Index MaxLength(200) ANSI
+        Annotations: 
+          MaxLength: 200
+          Unicode: False
+      Payload (string) Required
+      ProcessedOn (DateTime?) Index
+        Annotations: 
+          Relational:ColumnType: timestamp with time zone
+          ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+          ValueConverterType: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
+      RetryCount (int) Required
+      SpanId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      TenantId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      TraceFlags (byte?)
+      TraceId (string) MaxLength(64) ANSI
+        Annotations: 
+          MaxLength: 64
+          Unicode: False
+      UserId (int?)
+      UserPermissions (string)
+      UserRoles (string) MaxLength(512) ANSI
+        Annotations: 
+          MaxLength: 512
+          Unicode: False
+    Keys: 
+      Id PK
+    Indexes: 
+      ProcessedOn
+        Annotations: 
+          Relational:Filter: "ProcessedOn" IS NOT NULL
+          Relational:Name: IX_OutboxMessages_Processed
+      OrderingKey, OccurredOn
+        Annotations: 
+          Npgsql:IndexInclude: System.String[]
+          Relational:Filter: "OrderingKey" IS NOT NULL AND "ProcessedOn" IS NULL
+          Relational:Name: IX_OutboxMessages_Ordering
+      ProcessedOn, OccurredOn
+        Annotations: 
+          Npgsql:IndexInclude: System.String[]
+          Relational:Filter: "ProcessedOn" IS NULL
+          Relational:Name: IX_OutboxMessages_Pending
+    Annotations: 
+      Relational:Schema: dbo
+      Relational:TableName: OutboxMessages
+      RelationshipDiscoveryConvention:NavigationCandidates: Microsoft.EntityFrameworkCore.Utilities.OrderedDictionary`2[System.Reflection.PropertyInfo,System.ValueTuple`2[System.Type,System.Nullable`1[System.Boolean]]]
+Annotations: 
+  BaseTypeDiscoveryConvention:DerivedTypes: System.Collections.Generic.Dictionary`2[System.Type,System.Collections.Generic.List`1[Microsoft.EntityFrameworkCore.Metadata.IConventionEntityType]]
+  InversePropertyAttributeConvention:InverseNavigations: System.Collections.Generic.Dictionary`2[System.Type,System.Collections.Generic.SortedSet`1[System.Type]]
+  NonNullableConventionState: System.Reflection.NullabilityInfoContext
+  Npgsql:ValueGenerationStrategy: IdentityByDefaultColumn
+  Relational:MaxIdentifierLength: 63
+== Relational model ==
+RelationalModel: 
+  Table: dbo.AuditTrailEntries
+    PK_AuditTrailEntries {'Id'} PrimaryKey
+    EntityTypeMappings: 
+      MMCA.Common.Infrastructure.Persistence.AuditTrail.AuditTrailEntry - AuditTrailEntries
+    Columns: 
+      Id (uuid) NonNullable)
+      ChangedBy (integer) Nullable)
+      ChangedOn (timestamp with time zone) NonNullable)
+      CorrelationId (character varying(64)) Nullable)
+      EntityKey (character varying(128)) NonNullable)
+      EntityType (character varying(256)) NonNullable)
+      NewValue (text) Nullable)
+      OldValue (text) Nullable)
+      Operation (character varying(16)) NonNullable)
+      PropertyName (character varying(128)) Nullable)
+      TenantId (character varying(64)) Nullable)
+    Indexes: 
+      IX_AuditTrailEntries_ChangedOn {'ChangedOn'}
+      IX_AuditTrailEntries_Entity {'EntityType', 'EntityKey', 'ChangedOn'}
+  Table: dbo.FeatureFlagOverrides
+    PK_FeatureFlagOverrides {'Name'} PrimaryKey
+    EntityTypeMappings: 
+      MMCA.Common.Domain.FeatureFlags.FeatureFlagOverride - FeatureFlagOverrides
+    Columns: 
+      Name (character varying(128)) NonNullable)
+      CreatedBy (integer) NonNullable)
+      CreatedOn (timestamp with time zone) NonNullable)
+      DeletedBy (integer) Nullable)
+      DeletedOn (timestamp with time zone) Nullable)
+      IsDeleted (boolean) NonNullable)
+      LastModifiedBy (integer) Nullable)
+      LastModifiedOn (timestamp with time zone) Nullable)
+      Mode (character varying(16)) NonNullable)
+      Percentage (integer) Nullable)
+      Reason (character varying(500)) NonNullable)
+      RowVersion (bytea) NonNullable)
+      TargetGroups (character varying(4000)) Nullable)
+      TargetUsers (character varying(4000)) Nullable)
+  Table: dbo.InboxMessages
+    PK_InboxMessages {'Id'} PrimaryKey
+    EntityTypeMappings: 
+      MMCA.Common.Infrastructure.Persistence.Inbox.InboxMessage - InboxMessages
+    Columns: 
+      Id (uuid) NonNullable)
+      Consumer (character varying(256)) NonNullable)
+      EventType (character varying(500)) NonNullable)
+      MessageId (uuid) NonNullable)
+      ProcessedOn (timestamp with time zone) NonNullable)
+    Indexes: 
+      IX_InboxMessages_MessageId_Consumer {'MessageId', 'Consumer'} Unique
+      IX_InboxMessages_ProcessedOn {'ProcessedOn'}
+  Table: dbo.InternalCommands
+    PK_InternalCommands {'Id'} PrimaryKey
+    EntityTypeMappings: 
+      MMCA.Common.Infrastructure.Persistence.InternalCommands.InternalCommandMessage - InternalCommands
+    Columns: 
+      Id (uuid) NonNullable)
+      Attempts (integer) NonNullable)
+      ClaimedBy (uuid) Nullable)
+      ClaimedUntil (timestamp with time zone) Nullable)
+      CommandType (character varying(500)) NonNullable)
+      CorrelationId (character varying(64)) Nullable)
+      CreatedOn (timestamp with time zone) NonNullable)
+      DeadLetteredOn (timestamp with time zone) Nullable)
+      LastError (character varying(4000)) Nullable)
+      Payload (text) NonNullable)
+      ProcessedOn (timestamp with time zone) Nullable)
+      ScheduledOn (timestamp with time zone) NonNullable)
+      SpanId (character varying(64)) Nullable)
+      TenantId (character varying(64)) Nullable)
+      TraceFlags (smallint) Nullable)
+      TraceId (character varying(64)) Nullable)
+      UserId (integer) Nullable)
+      UserPermissions (text) Nullable)
+      UserRoles (character varying(512)) Nullable)
+    Indexes: 
+      IX_InternalCommands_DeadLettered {'DeadLetteredOn'} Filtered
+      IX_InternalCommands_Pending {'ScheduledOn'} Filtered
+        Annotations: 
+          Npgsql:IndexInclude: System.String[]
+      IX_InternalCommands_Processed {'ProcessedOn'} Filtered
+  Table: dbo.MachineClients
+    PK_MachineClients {'Id'} PrimaryKey
+    EntityTypeMappings: 
+      MMCA.Common.Domain.Auth.MachineClients.MachineClient - MachineClients
+    Columns: 
+      Id (uuid) NonNullable)
+      CreatedBy (integer) NonNullable)
+      CreatedOn (timestamp with time zone) NonNullable)
+      DeletedBy (integer) Nullable)
+      DeletedOn (timestamp with time zone) Nullable)
+      IsDeleted (boolean) NonNullable)
+      LastModifiedBy (integer) Nullable)
+      LastModifiedOn (timestamp with time zone) Nullable)
+      LastUsedOn (timestamp with time zone) Nullable)
+      Name (character varying(100)) NonNullable)
+      PrimarySecretHash (bytea) NonNullable)
+      RevokedOn (timestamp with time zone) Nullable)
+      RowVersion (bytea) NonNullable)
+      SecondarySecretHash (bytea) Nullable)
+      SecretExpiresOn (timestamp with time zone) Nullable)
+      ServiceAccountUserId (integer) NonNullable)
+    Indexes: 
+      IX_MachineClients_ServiceAccountUserId {'ServiceAccountUserId'} Unique Filtered
+  Table: dbo.OutboxMessages
+    PK_OutboxMessages {'Id'} PrimaryKey
+    EntityTypeMappings: 
+      MMCA.Common.Infrastructure.Persistence.Outbox.OutboxMessage - OutboxMessages
+    Columns: 
+      Id (uuid) NonNullable)
+      CorrelationId (character varying(64)) Nullable)
+      DeadLetterReason (character varying(256)) Nullable)
+      DeadLetteredOn (timestamp with time zone) Nullable)
+      EventType (character varying(500)) NonNullable)
+      LastError (character varying(4000)) Nullable)
+      LockToken (uuid) Nullable)
+      LockedUntil (timestamp with time zone) Nullable)
+      OccurredOn (timestamp with time zone) NonNullable)
+      OrderingKey (character varying(200)) Nullable)
+      Payload (text) NonNullable)
+      ProcessedOn (timestamp with time zone) Nullable)
+      RetryCount (integer) NonNullable)
+      SpanId (character varying(64)) Nullable)
+      TenantId (character varying(64)) Nullable)
+      TraceFlags (smallint) Nullable)
+      TraceId (character varying(64)) Nullable)
+      UserId (integer) Nullable)
+      UserPermissions (text) Nullable)
+      UserRoles (character varying(512)) Nullable)
+    Indexes: 
+      IX_OutboxMessages_Ordering {'OrderingKey', 'OccurredOn'} Filtered
+        Annotations: 
+          Npgsql:IndexInclude: System.String[]
+      IX_OutboxMessages_Pending {'ProcessedOn', 'OccurredOn'} Filtered
+        Annotations: 
+          Npgsql:IndexInclude: System.String[]
+      IX_OutboxMessages_Processed {'ProcessedOn'} Filtered
+  Table: dbo.PasskeyCredentials
+    PK_PasskeyCredentials {'Id'} PrimaryKey
+    EntityTypeMappings: 
+      MMCA.Common.Domain.Auth.PasskeyCredential - PasskeyCredentials
+    Columns: 
+      Id (uuid) NonNullable)
+      CreatedOn (timestamp with time zone) NonNullable)
+      CredentialId (bytea) NonNullable)
+      LastUsedOn (timestamp with time zone) Nullable)
+      Name (character varying(100)) NonNullable)
+      PublicKey (bytea) NonNullable)
+      SignCount (bigint) NonNullable)
+      Transports (character varying(100)) Nullable)
+      UserId (integer) NonNullable)
+    Indexes: 
+      IX_PasskeyCredentials_CredentialId {'CredentialId'} Unique
+      IX_PasskeyCredentials_UserId {'UserId'}
+  Table: dbo.PermissionGrants
+    PK_PermissionGrants {'Id'} PrimaryKey
+    EntityTypeMappings: 
+      MMCA.Common.Domain.Auth.PermissionGrant - PermissionGrants
+    Columns: 
+      Id (uuid) NonNullable)
+      GrantedAt (timestamp with time zone) NonNullable)
+      GrantedBy (character varying(256)) Nullable)
+      Permission (character varying(128)) NonNullable)
+      Role (character varying(64)) NonNullable)
+    Indexes: 
+      IX_PermissionGrants_Role_Permission {'Role', 'Permission'} Unique
+  Table: dbo.RefreshSessions
+    PK_RefreshSessions {'Id'} PrimaryKey
+    EntityTypeMappings: 
+      MMCA.Common.Domain.Auth.RefreshSession - RefreshSessions
+    Columns: 
+      Id (uuid) NonNullable)
+      CreatedAt (timestamp with time zone) NonNullable)
+      DeviceFormFactor (character varying(256)) Nullable)
+      DeviceId (character varying(256)) Nullable)
+      DeviceManufacturer (character varying(256)) Nullable)
+      DeviceModel (character varying(256)) Nullable)
+      DeviceName (character varying(256)) Nullable)
+      DevicePlatform (character varying(256)) Nullable)
+      DeviceType (character varying(256)) Nullable)
+      ExpiresAt (timestamp with time zone) NonNullable)
+      IpAddress (character varying(45)) Nullable)
+      ReasonRevoked (character varying(64)) Nullable)
+      ReplacedByTokenHash (character(64)) Nullable)
+      RevokedAt (timestamp with time zone) Nullable)
+      SignInId (uuid) Nullable)
+      TokenHash (character(64)) NonNullable)
+      UserAgent (character varying(512)) Nullable)
+      UserId (integer) NonNullable)
+    Indexes: 
+      IX_RefreshSessions_TokenHash {'TokenHash'} Unique
+      IX_RefreshSessions_UserId {'UserId', 'RevokedAt'}
+      IX_RefreshSessions_UserId_SignInId {'UserId', 'SignInId', 'CreatedAt'}
+  Table: dbo.ViewAsGrants
+    PK_ViewAsGrants {'Id'} PrimaryKey
+    EntityTypeMappings: 
+      MMCA.Common.Domain.Auth.ViewAsGrant - ViewAsGrants
+    Columns: 
+      Id (uuid) NonNullable)
+      EndedAt (timestamp with time zone) Nullable)
+      ExpiresAt (timestamp with time zone) NonNullable)
+      GrantedAt (timestamp with time zone) NonNullable)
+      Reason (character varying(500)) NonNullable)
+      StaffDisplay (character varying(256)) Nullable)
+      StaffUserId (integer) NonNullable)
+      TargetDisplay (character varying(256)) Nullable)
+      TargetUserId (integer) NonNullable)
+    Indexes: 
+      IX_ViewAsGrants_GrantedAt {'GrantedAt'}
+      IX_ViewAsGrants_TargetUserId_GrantedAt {'TargetUserId', 'GrantedAt'}
+  Table: dbo.WebhookSubscriptions
+    PK_WebhookSubscriptions {'Id'} PrimaryKey
+    EntityTypeMappings: 
+      MMCA.Common.Domain.Webhooks.WebhookSubscription - WebhookSubscriptions
+    Columns: 
+      Id (uuid) NonNullable)
+      CreatedBy (integer) NonNullable)
+      CreatedOn (timestamp with time zone) NonNullable)
+      DeletedBy (integer) Nullable)
+      DeletedOn (timestamp with time zone) Nullable)
+      Description (character varying(200)) Nullable)
+      DisabledOn (timestamp with time zone) Nullable)
+      EventTypes (character varying(2048)) NonNullable)
+      IsDeleted (boolean) NonNullable)
+      LastDeliveredOn (timestamp with time zone) Nullable)
+      LastFailedOn (timestamp with time zone) Nullable)
+      LastFailure (character varying(500)) Nullable)
+      LastModifiedBy (integer) Nullable)
+      LastModifiedOn (timestamp with time zone) Nullable)
+      PreviousProtectedSecret (character varying(1024)) Nullable)
+      PreviousSecretExpiresOn (timestamp with time zone) Nullable)
+      ProtectedSecret (character varying(1024)) NonNullable)
+      RowVersion (bytea) NonNullable)
+      TenantId (character varying(64)) Nullable)
+      Url (character varying(2048)) NonNullable)
+    Indexes: 
+      IX_WebhookSubscriptions_TenantId_IsDeleted {'TenantId', 'IsDeleted'}
+== Query filters ==
+MachineClient [SoftDelete]: e => (e.IsDeleted == False)
+FeatureFlagOverride [SoftDelete]: e => (e.IsDeleted == False)
+WebhookSubscription [SoftDelete]: e => (e.IsDeleted == False)

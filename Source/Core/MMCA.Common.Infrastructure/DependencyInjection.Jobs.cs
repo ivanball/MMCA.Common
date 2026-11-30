@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Persistence.AuditTrail;
+using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Scheduling;
 
 namespace MMCA.Common.Infrastructure;
@@ -45,6 +46,10 @@ public static partial class DependencyInjection
             // would race for the same job rows.
             services.TryAddEnumerable(
                 ServiceDescriptor.Singleton<IHostedService, Scheduling.ScheduledJobRunner>());
+
+            // The job table's model contributor (ADR-148): inert until Scheduler:Enabled, and then only
+            // on the Default source (jobs are host-scoped).
+            services.TryAddEnumerable(ServiceDescriptor.Singleton<IModelContributor, ScheduledJobModelContributor>());
 
             return services;
         }
@@ -114,6 +119,10 @@ public static partial class DependencyInjection
             // Singleton for the same reason as the other save interceptors: stateless, with any
             // per-save state held in a ConditionalWeakTable keyed by context.
             services.TryAddSingleton<Persistence.AuditTrail.AuditTrailSaveChangesInterceptor>();
+
+            // The trail table's model contributor (ADR-148): inert until AuditTrail:Enabled, and then
+            // on every relational source, beside the rows it records.
+            services.TryAddEnumerable(ServiceDescriptor.Singleton<IModelContributor, AuditTrailModelContributor>());
 
             services.TryAddScoped<IAuditTrailReader, Persistence.AuditTrail.AuditTrailReader>();
 
