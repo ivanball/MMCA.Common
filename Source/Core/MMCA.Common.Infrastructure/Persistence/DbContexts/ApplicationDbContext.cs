@@ -236,10 +236,26 @@ public abstract class ApplicationDbContext(
 
     /// <summary>
     /// Gets the tenant this context is currently scoped to, or <see langword="null"/> when no
-    /// tenant is resolved (background services, seeders, admin flows), in which case the
-    /// <c>Tenant</c> query filter is inert and every tenant's rows are visible.
+    /// tenant is resolved, in which case the <c>Tenant</c> query filter hides every tenant-owned
+    /// row unless the scope is an all-tenants scope (<see cref="IsAllTenantsScope"/>).
     /// </summary>
     public string? CurrentTenantId => TenantIdAccessor?.Invoke();
+
+    /// <summary>
+    /// Live accessor for whether the owning scope was declared an all-tenants system scope
+    /// (<see cref="Application.Interfaces.ITenantContext.SetAllTenants"/>), wired by the context
+    /// factory beside <see cref="TenantIdAccessor"/> and read the same way, at query time.
+    /// <see langword="null"/> for a context created outside a scope, which is never an
+    /// all-tenants scope.
+    /// </summary>
+    internal Func<bool>? AllTenantsAccessor { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether this context reads every tenant's rows because its scope
+    /// was declared an all-tenants system scope. When <see langword="false"/> and no tenant is
+    /// resolved, the <c>Tenant</c> query filter hides every tenant-owned row.
+    /// </summary>
+    public bool IsAllTenantsScope => AllTenantsAccessor?.Invoke() ?? false;
 
     /// <summary>
     /// Live accessor for the ambient context the owning scope runs as (user, roles, tenant,
@@ -649,14 +665,19 @@ public abstract class ApplicationDbContext(
     /// <para>
     /// <b>One model serves every tenant.</b> The filter body embeds this context instance as a
     /// constant typed as the context; EF rewrites context-typed constants to the executing context
-    /// at query compile time and lifts <see cref="CurrentTenantId"/> into a SQL parameter. The model
-    /// cache is keyed by (context type, physical source), so two scopes on two tenants share one
-    /// compiled model and still read disjoint rows.
+    /// at query compile time and lifts <see cref="CurrentTenantId"/> and <see cref="IsAllTenantsScope"/>
+    /// into SQL parameters. The model cache is keyed by (context type, physical source), so two
+    /// scopes on two tenants, and a system scope beside them, share one compiled model and still
+    /// read the rows each is entitled to.
     /// </para>
     /// <para>
-    /// <b>A null tenant sees everything.</b> The <c>CurrentTenantId == null</c> disjunct is what
-    /// keeps the outbox processor, the seeders and the retention jobs working: they run with no
-    /// tenant and must see every tenant's rows.
+    /// <b>A null tenant sees nothing.</b> The filter is
+    /// <c>IsAllTenantsScope || TenantId == CurrentTenantId</c>, and a required <c>TenantId</c>
+    /// never equals null, so a scope that resolved no tenant reads no tenant-owned rows. Seeing
+    /// every tenant takes an explicit
+    /// <see cref="Application.Interfaces.ITenantContext.SetAllTenants"/> on the scope: an
+    /// unauthenticated request that simply carried no tenant can never widen itself to every
+    /// tenant's data.
     /// </para>
     /// </remarks>
     /// <param name="modelBuilder">The model builder to apply the filter to.</param>
@@ -669,7 +690,7 @@ public abstract class ApplicationDbContext(
         // runtime type, which is always a subclass of this one).
         var contextConstant = Expression.Constant(this, typeof(ApplicationDbContext));
         var currentTenant = Expression.Property(contextConstant, nameof(CurrentTenantId));
-        var nullTenant = Expression.Constant(null, typeof(string));
+        var allTenants = Expression.Property(contextConstant, nameof(IsAllTenantsScope));
 
         foreach (var clrType in modelBuilder.Model.GetEntityTypes()
             .Where(et => typeof(ITenantEntity).IsAssignableFrom(et.ClrType) && !et.IsOwned())
@@ -714,7 +735,7 @@ public abstract class ApplicationDbContext(
 
             var filter = Expression.Lambda(
                 Expression.OrElse(
-                    Expression.Equal(currentTenant, nullTenant),
+                    allTenants,
                     Expression.Equal(tenantOfEntity, currentTenant)),
                 parameter);
 

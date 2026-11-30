@@ -74,7 +74,8 @@ public sealed class TenancySettings
     /// <summary>
     /// Gets the strategies tried, in order, until one yields a tenant. Empty means
     /// <see cref="EffectiveResolutionOrder"/> (the claim only). A host that also accepts the
-    /// header sets <c>Claim</c> then <c>Header</c> here explicitly.
+    /// header sets <c>Claim</c> then <c>Header</c> here explicitly and sets
+    /// <see cref="TrustTenantHeader"/>.
     /// </summary>
     public List<TenantResolutionStrategy> ResolutionOrder { get; } = [];
 
@@ -90,16 +91,27 @@ public sealed class TenancySettings
 
     /// <summary>
     /// Gets the request header carrying the tenant. Defaults to <c>X-Tenant-Id</c>. Only honored
-    /// when <see cref="TenantResolutionStrategy.Header"/> is in the resolution order.
+    /// when <see cref="TenantResolutionStrategy.Header"/> is in the resolution order and
+    /// <see cref="TrustTenantHeader"/> is set.
     /// </summary>
     public string HeaderName { get; init; } = "X-Tenant-Id";
 
     /// <summary>
     /// Gets a value indicating whether a request that resolves no tenant is rejected with
-    /// <c>400 Bad Request</c>. Defaults to <see langword="true"/>: with tenancy switched on, an
-    /// unscoped request would read across every tenant, so the safe answer is to fail closed.
+    /// <c>400 Bad Request</c>. Defaults to <see langword="true"/>. When <see langword="false"/>, an
+    /// unscoped request still runs, but it reads no tenant-owned rows (the query filter fails
+    /// closed), so it reaches only endpoints over global data.
     /// </summary>
     public bool RequireTenant { get; init; } = true;
+
+    /// <summary>
+    /// Gets a value indicating whether the <see cref="TenantResolutionStrategy.Header"/> strategy
+    /// may name the tenant. Off by default: a header is caller-supplied, so honouring it on a
+    /// public edge lets any caller pick any tenant. Set it only where every request reaching the
+    /// host has passed a gateway or a server-side client that sets the header itself. Listing
+    /// <c>Header</c> in <see cref="ResolutionOrder"/> without this set fails startup validation.
+    /// </summary>
+    public bool TrustTenantHeader { get; init; }
 
     /// <summary>
     /// Gets the request path prefixes that bypass resolution entirely (probes and discovery

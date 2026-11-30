@@ -316,7 +316,11 @@ public sealed class SQLServerPersistenceTests : IAsyncLifetime
 
         public bool IsResolved => false;
 
+        public bool IsAllTenants => false;
+
         public void SetTenant(string tenantId) => throw new NotSupportedException("This tier runs without tenancy.");
+
+        public void SetAllTenants() => throw new NotSupportedException("This tier runs without tenancy.");
     }
 
     [IdValueGenerated]

@@ -1,1 +1,3 @@
 #nullable enable
+MMCA.Common.Application.Interfaces.ITenantContext.IsAllTenants.get -> bool
+MMCA.Common.Application.Interfaces.ITenantContext.SetAllTenants() -> void

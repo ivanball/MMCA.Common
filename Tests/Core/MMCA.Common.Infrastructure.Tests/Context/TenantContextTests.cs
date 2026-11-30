@@ -78,4 +78,61 @@ public sealed class TenantContextTests
         act.Should().Throw<InvalidOperationException>(
             "tenant identifiers are compared ordinally everywhere in the framework, so two casings are two tenants");
     }
+
+    [Fact]
+    public void NewContext_IsNotAnAllTenantsScope()
+    {
+        var sut = new TenantContext();
+
+        sut.IsAllTenants.Should().BeFalse(
+            "seeing every tenant is an explicit system decision, never the default of an unresolved scope");
+    }
+
+    [Fact]
+    public void SetAllTenants_MarksTheScope_WithoutResolvingATenant()
+    {
+        var sut = new TenantContext();
+
+        sut.SetAllTenants();
+
+        sut.IsAllTenants.Should().BeTrue();
+        sut.TenantId.Should().BeNull();
+        sut.IsResolved.Should().BeFalse("an all-tenants scope names no single tenant");
+    }
+
+    [Fact]
+    public void SetAllTenants_IsIdempotent()
+    {
+        var sut = new TenantContext();
+        sut.SetAllTenants();
+
+        var act = sut.SetAllTenants;
+
+        act.Should().NotThrow();
+        sut.IsAllTenants.Should().BeTrue();
+    }
+
+    [Fact]
+    public void SetAllTenants_AfterSetTenant_Throws()
+    {
+        var sut = new TenantContext();
+        sut.SetTenant("acme");
+
+        var act = sut.SetAllTenants;
+
+        act.Should().Throw<InvalidOperationException>()
+            .WithMessage("*acme*", "anything already read in this scope was scoped to one tenant");
+    }
+
+    [Fact]
+    public void SetTenant_AfterSetAllTenants_Throws()
+    {
+        var sut = new TenantContext();
+        sut.SetAllTenants();
+
+        var act = () => sut.SetTenant("acme");
+
+        act.Should().Throw<InvalidOperationException>()
+            .WithMessage("*acme*", "anything already read in this scope saw every tenant");
+    }
 }

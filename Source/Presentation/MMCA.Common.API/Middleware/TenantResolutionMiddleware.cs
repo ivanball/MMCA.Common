@@ -75,8 +75,8 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
 
         if (!settings.RequireTenant)
         {
-            // Explicitly opted out of failing closed: the request runs as a system caller and sees
-            // every tenant's rows, which is only ever right behind an internal boundary.
+            // Explicitly opted out of rejecting: the request runs with no tenant, so it reaches
+            // endpoints over global data but reads no tenant-owned rows (the query filter fails closed).
             await next(context).ConfigureAwait(false);
             return;
         }
@@ -110,7 +110,8 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
             var candidate = strategy switch
             {
                 TenantResolutionStrategy.Claim => context.User?.FindFirst(settings.ClaimType)?.Value,
-                TenantResolutionStrategy.Header => context.Request.Headers[settings.HeaderName].FirstOrDefault(),
+                TenantResolutionStrategy.Header when settings.TrustTenantHeader =>
+                    context.Request.Headers[settings.HeaderName].FirstOrDefault(),
                 TenantResolutionStrategy.Host => null,
                 _ => null,
             };

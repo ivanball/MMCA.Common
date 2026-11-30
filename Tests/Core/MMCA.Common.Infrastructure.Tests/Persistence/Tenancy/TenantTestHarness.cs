@@ -95,12 +95,17 @@ public sealed class TenantTestContext : ApplicationDbContext
     /// build a context (design time, a directly-constructed test double).
     /// </param>
     /// <param name="registerTrailInterceptor">Whether the change trail records this context's saves.</param>
+    /// <param name="allTenantsAccessor">
+    /// Live "this scope sees every tenant" flag, or <see langword="null"/> for a context that is
+    /// never an all-tenants scope.
+    /// </param>
     /// <returns>The context; the caller owns disposal.</returns>
     public static TenantTestContext Create(
         SqliteConnection connection,
         Func<string?>? tenantAccessor = null,
         bool registerTenantInterceptor = true,
-        bool registerTrailInterceptor = false)
+        bool registerTrailInterceptor = false,
+        Func<bool>? allTenantsAccessor = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton(new AuditSaveChangesInterceptor(TimeProvider.System));
@@ -127,6 +132,7 @@ public sealed class TenantTestContext : ApplicationDbContext
         var context = new TenantTestContext(options, services.BuildServiceProvider())
         {
             TenantIdAccessor = tenantAccessor,
+            AllTenantsAccessor = allTenantsAccessor,
         };
 
         return context;

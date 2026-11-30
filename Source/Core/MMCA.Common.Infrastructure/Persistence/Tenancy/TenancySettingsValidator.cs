@@ -56,6 +56,16 @@ internal sealed class TenancySettingsValidator(IDataSourceResolver? resolver = n
     {
         foreach (var strategy in options.EffectiveResolutionOrder)
         {
+            if (strategy == TenantResolutionStrategy.Header && !options.TrustTenantHeader)
+            {
+                failures.Add(
+                    "Tenancy:ResolutionOrder includes \"Header\", but Tenancy:TrustTenantHeader is not true. "
+                    + "A request header is caller-supplied, so honouring it lets any caller name any tenant. "
+                    + "Set Tenancy:TrustTenantHeader to true only when every request reaches this host "
+                    + "through a gateway or server-side client that sets the header itself; otherwise "
+                    + "remove \"Header\" and resolve the tenant from a signed claim.");
+            }
+
             if (strategy == TenantResolutionStrategy.Host)
             {
                 failures.Add(

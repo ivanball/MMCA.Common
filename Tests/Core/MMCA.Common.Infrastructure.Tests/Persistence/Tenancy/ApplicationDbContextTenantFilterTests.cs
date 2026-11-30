@@ -9,8 +9,8 @@ namespace MMCA.Common.Infrastructure.Tests.Persistence.Tenancy;
 
 /// <summary>
 /// End-to-end coverage for the named <c>Tenant</c> global query filter over SQLite: it composes with
-/// <c>SoftDelete</c>, it is inert for a system context, and one cached model serves two tenants at
-/// once with disjoint results.
+/// <c>SoftDelete</c>, it fails closed for an unresolved scope and opens only for a declared
+/// all-tenants scope, and one cached model serves two tenants at once with disjoint results.
 /// </summary>
 public sealed class ApplicationDbContextTenantFilterTests : IDisposable
 {
@@ -56,17 +56,42 @@ public sealed class ApplicationDbContextTenantFilterTests : IDisposable
     }
 
     [Fact]
-    public async Task NullTenant_SeesEveryTenantsRows()
+    public async Task NullTenant_SeesNoTenantsRows()
     {
         await SeedAsync();
 
-        await using var system = TenantTestContext.Create(_connection, tenantAccessor: null);
+        await using var unresolved = TenantTestContext.Create(_connection, tenantAccessor: null);
+
+        var visible = await unresolved.Things.AsNoTracking().Select(t => t.Name).ToListAsync();
+
+        visible.Should().BeEmpty(
+            "an unresolved tenant fails closed: seeing every tenant is an explicit all-tenants scope");
+    }
+
+    [Fact]
+    public async Task AllTenantsScope_SeesEveryTenantsRows()
+    {
+        await SeedAsync();
+
+        await using var system = TenantTestContext.Create(
+            _connection, tenantAccessor: null, allTenantsAccessor: () => true);
 
         var visible = await system.Things.AsNoTracking().Select(t => t.Name).ToListAsync();
 
         string[] expected = ["acme-live", "globex-live"];
         visible.Should().BeEquivalentTo(expected,
-            "a background service resolves no tenant and must see every tenant's rows");
+            "a processor, seeder or sweep that declared an all-tenants scope sees every tenant's rows");
+    }
+
+    [Fact]
+    public async Task AllTenantsScope_SharesTheTenantModel()
+    {
+        await using var system = TenantTestContext.Create(
+            _connection, tenantAccessor: null, allTenantsAccessor: () => true);
+        await using var acme = TenantTestContext.Create(_connection, () => Acme);
+
+        system.Model.Should().BeSameAs(acme.Model,
+            "the all-tenants flag rides in as a query parameter, like the tenant, not as a model per scope");
     }
 
     // -- The load-bearing one: two tenants, two contexts, ONE compiled model --
@@ -102,7 +127,7 @@ public sealed class ApplicationDbContextTenantFilterTests : IDisposable
 
         // Created with no tenant, exactly as it would be when the context is materialized before the
         // resolving middleware has run.
-        (await context.Things.AsNoTracking().CountAsync()).Should().Be(2);
+        (await context.Things.AsNoTracking().CountAsync()).Should().Be(0);
 
         tenant = Globex;
 

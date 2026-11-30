@@ -150,6 +150,7 @@ public sealed class DbContextFactory(
             return;
 
         context.TenantIdAccessor = () => tenantContext.TenantId;
+        context.AllTenantsAccessor = () => tenantContext.IsAllTenants;
 
         // Invoked once per save that writes outbox rows, not once per row: the interceptor reads it
         // before its capture loop, so flattening the role claims costs one pass per save.

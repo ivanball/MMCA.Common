@@ -305,7 +305,8 @@ public static partial class DependencyInjection
         /// <para>
         /// What this DOES switch on is resolution: with <c>Tenancy:Enabled</c> true,
         /// <c>TenantResolutionMiddleware</c> reads the tenant from the configured claim (and from
-        /// the header only when <c>Tenancy:ResolutionOrder</c> lists <c>Header</c> explicitly) and,
+        /// the header only when <c>Tenancy:ResolutionOrder</c> lists <c>Header</c> explicitly AND
+        /// <c>Tenancy:TrustTenantHeader</c> is true) and,
         /// by default (<c>Tenancy:RequireTenant</c>), rejects a request that carries none.
         /// </para>
         /// <para>

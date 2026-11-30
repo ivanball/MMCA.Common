@@ -52,6 +52,7 @@ public sealed class AddMultiTenancyTests
             ["Tenancy:Enabled"] = "true",
             ["Tenancy:ResolutionOrder:0"] = "Claim",
             ["Tenancy:ResolutionOrder:1"] = "Header",
+            ["Tenancy:TrustTenantHeader"] = "true",
         }));
 
         using var provider = services.BuildServiceProvider();
@@ -84,6 +85,7 @@ public sealed class AddMultiTenancyTests
             ["Tenancy:ClaimType"] = "org",
             ["Tenancy:HeaderName"] = "X-Org",
             ["Tenancy:ResolutionOrder:0"] = "Header",
+            ["Tenancy:TrustTenantHeader"] = "true",
             ["Tenancy:ExcludedPathPrefixes:0"] = "/ping",
         }));
 
@@ -94,6 +96,7 @@ public sealed class AddMultiTenancyTests
         settings.RequireTenant.Should().BeFalse();
         settings.ClaimType.Should().Be("org");
         settings.HeaderName.Should().Be("X-Org");
+        settings.TrustTenantHeader.Should().BeTrue();
         settings.EffectiveResolutionOrder.Should().ContainSingle(
             "a configured order REPLACES the framework default rather than extending it")
             .Which.Should().Be(TenantResolutionStrategy.Header);
@@ -178,9 +181,22 @@ public sealed class AddMultiTenancyTests
     }
 
     [Fact]
-    public void Validate_AcceptsClaimAndHeader()
+    public void Validate_RejectsTheHeaderStrategy_WhenTheHeaderIsNotTrusted()
     {
         var settings = new TenancySettings();
+        settings.ResolutionOrder.Add(TenantResolutionStrategy.Claim);
+        settings.ResolutionOrder.Add(TenantResolutionStrategy.Header);
+
+        var result = Validate(settings);
+
+        result.Failed.Should().BeTrue("an untrusted header lets any caller name any tenant");
+        result.FailureMessage.Should().Contain("Tenancy:TrustTenantHeader");
+    }
+
+    [Fact]
+    public void Validate_AcceptsClaimAndHeader()
+    {
+        var settings = new TenancySettings { TrustTenantHeader = true };
         settings.ResolutionOrder.Add(TenantResolutionStrategy.Header);
         settings.ResolutionOrder.Add(TenantResolutionStrategy.Claim);
 

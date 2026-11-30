@@ -1,1 +1,6 @@
 #nullable enable
+MMCA.Common.Infrastructure.Context.TenantContext.IsAllTenants.get -> bool
+MMCA.Common.Infrastructure.Context.TenantContext.SetAllTenants() -> void
+MMCA.Common.Infrastructure.Persistence.DbContexts.ApplicationDbContext.IsAllTenantsScope.get -> bool
+MMCA.Common.Infrastructure.Persistence.Tenancy.TenancySettings.TrustTenantHeader.get -> bool
+MMCA.Common.Infrastructure.Persistence.Tenancy.TenancySettings.TrustTenantHeader.init -> void

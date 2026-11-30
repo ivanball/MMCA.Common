@@ -57,7 +57,8 @@ public abstract class TenantResolutionTestsBase
             because: "header resolution lets any caller name any tenant through the \"" + settings.HeaderName
                 + "\" header, so it must be an explicit opt-in. Remove Header from Tenancy:ResolutionOrder, or, for a host "
                 + "behind a trusted gateway that sets the header itself, set Tenancy:ResolutionOrder explicitly "
-                + "(Claim, then Header) and override AllowsHeaderResolution to return true");
+                + "(Claim, then Header), set Tenancy:TrustTenantHeader to true, and override "
+                + "AllowsHeaderResolution to return true");
     }
 
     /// <summary>
