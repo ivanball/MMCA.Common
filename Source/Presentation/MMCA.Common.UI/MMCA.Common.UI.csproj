@@ -26,6 +26,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The framework's own scan and decorate helpers, shared as one internal source file with
+         MMCA.Common.Application (see the type's remarks). -->
+    <Compile Include="..\..\Build\DependencyInjection\ServiceCollectionDecoration.cs" Link="DependencyInjection\ServiceCollectionDecoration.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
@@ -41,7 +47,6 @@
     <!-- QrCodeImage encodes locally; managed-only, so it stays WebAssembly-safe. -->
     <PackageReference Include="QRCoder" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" />
-    <PackageReference Include="Scrutor" />
   </ItemGroup>
 
 

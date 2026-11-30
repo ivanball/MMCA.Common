@@ -3,7 +3,7 @@ using System.Reflection;
 namespace MMCA.Common.API;
 
 /// <summary>
-/// Provides a stable reference to this assembly for use in assembly scanning (e.g., Scrutor registration).
+/// Provides a stable reference to this assembly for use in assembly scanning (e.g., an assembly-scan registration).
 /// </summary>
 public static class AssemblyReference
 {

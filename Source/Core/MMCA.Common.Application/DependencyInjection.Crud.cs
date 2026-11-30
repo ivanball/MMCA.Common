@@ -43,7 +43,7 @@ public static partial class DependencyInjection
         /// </para>
         /// <para>
         /// <b>Registrations are closed, not open-generic</b>, and use <c>TryAdd</c>. Closed, because
-        /// Scrutor's <c>TryDecorate</c> wraps concrete service types: an open
+        /// decoration wraps closed service types: an open
         /// <c>ICommandHandler&lt;,&gt;</c> registration would resolve completely undecorated and
         /// <c>VerifyDecoratorPipeline()</c> could not see it. <c>TryAdd</c>, so an aggregate that
         /// outgrows one of the three (a create that needs a retry loop, a delete that has to load its

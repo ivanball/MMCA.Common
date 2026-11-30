@@ -978,7 +978,6 @@
           "Microsoft.Extensions.Configuration.Json": "[10.0.15, )",
           "Microsoft.FeatureManagement": "[4.8.0, )",
           "MiniProfiler.Shared": "[4.5.4, )",
-          "Scrutor": "[7.0.0, )",
           "System.Linq.Dynamic.Core": "[1.7.4, )"
         }
       },
@@ -2325,7 +2324,6 @@
           "Microsoft.Extensions.Configuration.Json": "[11.0.0, )",
           "Microsoft.FeatureManagement": "[4.8.0, )",
           "MiniProfiler.Shared": "[4.5.4, )",
-          "Scrutor": "[7.0.0, )",
           "System.Linq.Dynamic.Core": "[1.7.4, )"
         }
       },

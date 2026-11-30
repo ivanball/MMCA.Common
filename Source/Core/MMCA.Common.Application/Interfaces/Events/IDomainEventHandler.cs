@@ -4,7 +4,7 @@ namespace MMCA.Common.Application.Interfaces.Events;
 
 /// <summary>
 /// Handles a specific type of domain event. Implementations are auto-discovered
-/// by Scrutor assembly scanning and resolved from DI during dispatch.
+/// by the module assembly scan and resolved from DI during dispatch.
 /// </summary>
 /// <typeparam name="TDomainEvent">The domain event type this handler processes.</typeparam>
 public interface IDomainEventHandler<in TDomainEvent>

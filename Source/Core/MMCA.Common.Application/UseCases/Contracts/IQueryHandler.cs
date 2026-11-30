@@ -2,7 +2,7 @@ namespace MMCA.Common.Application.UseCases.Contracts;
 
 /// <summary>
 /// Handles a query (read operation) and returns a result. Implementations are auto-registered
-/// via Scrutor and wrapped by decorators (feature gate, authorization, logging, caching, validation,
+/// by the module assembly scan and wrapped by decorators (feature gate, authorization, logging, caching, validation,
 /// timeout), plus profiling when the host opts in.
 /// </summary>
 /// <typeparam name="TQuery">The query type containing the read parameters.</typeparam>

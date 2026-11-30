@@ -8,6 +8,7 @@ using MMCA.Common.Application.Auth.Legal;
 using MMCA.Common.Application.Auth.Permissions;
 using MMCA.Common.Application.Auth.SignInLinks;
 using MMCA.Common.Application.Auth.TwoFactor;
+using MMCA.Common.DependencyInjection;
 using MMCA.Common.Infrastructure.Auth;
 using MMCA.Common.Infrastructure.Auth.Administration;
 using MMCA.Common.Infrastructure.Auth.SignInLinks;
@@ -202,7 +203,7 @@ public static partial class DependencyInjection
             // TryDecorate returns false when nothing registered IPermissionRegistry yet. Registering an
             // empty compiled layer and decorating that keeps the call order-tolerant: the host's own
             // registry, added later with TryAdd, would simply lose to this one.
-            if (!services.TryDecorate<IPermissionRegistry, LayeredPermissionRegistry>())
+            if (!services.TryDecorateWith<IPermissionRegistry, LayeredPermissionRegistry>())
             {
                 var compiled = new PermissionRegistry(
                     new Dictionary<string, IReadOnlySet<string>>(StringComparer.OrdinalIgnoreCase));

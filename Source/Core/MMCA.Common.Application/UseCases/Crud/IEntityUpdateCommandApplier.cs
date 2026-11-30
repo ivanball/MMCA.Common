@@ -7,7 +7,7 @@ namespace MMCA.Common.Application.UseCases.Crud;
 /// Applies an incoming update <b>command</b> to an already-loaded aggregate. The command-aware twin
 /// of <c>IEntityUpdateApplier</c>: it receives the whole command rather than only its request, so an
 /// update that also depends on state the request does not carry can still run on the generic path.
-/// Implementations are auto-registered via Scrutor assembly scanning, exactly like the request-only
+/// Implementations are auto-registered via the module assembly scan, exactly like the request-only
 /// applier.
 /// </summary>
 /// <remarks>

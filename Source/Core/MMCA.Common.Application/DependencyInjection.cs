@@ -13,6 +13,7 @@ using MMCA.Common.Application.Services.Query;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.UseCases.Decorators;
 using MMCA.Common.Application.Users.UseCases.DeleteUser;
+using MMCA.Common.DependencyInjection;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Permissions;
 
@@ -69,10 +70,12 @@ public static partial class DependencyInjection
 
         /// <summary>
         /// Registers command and query handler decorators. Must be called AFTER all modules have
-        /// registered their concrete handlers so that Scrutor's TryDecorate can find them.
+        /// registered their concrete handlers, because decoration wraps the registrations that exist
+        /// when it runs.
         /// <para>
-        /// <b>Registration vs Execution Order:</b> Scrutor's <c>TryDecorate</c> applies decorators
-        /// in reverse registration order — the last registered decorator becomes the outermost wrapper.
+        /// <b>Listed in execution order.</b> Each pipeline below is written outermost first, exactly
+        /// as a request travels through it; the decorations are applied innermost first internally,
+        /// because each one wraps the previous.
         /// </para>
         /// <para>
         /// <b>Command pipeline (nesting from outermost to innermost):</b>
@@ -147,25 +150,29 @@ public static partial class DependencyInjection
             // the very registry they built.
             services.TryAddSingleton<IPermissionCatalog, UnconfiguredPermissionRegistry>();
 
-            // ── Command decorators ──────────────────────────────────────
-            // Registered first = innermost (wraps the concrete handler directly).
-            // Registered last  = outermost (wraps all other decorators).
-            services.TryDecorate(typeof(ICommandHandler<,>), typeof(TransactionalCommandDecorator<,>));   // innermost
-            services.TryDecorate(typeof(ICommandHandler<,>), typeof(TimeoutCommandDecorator<,>));         // per-command execution budget
-            services.TryDecorate(typeof(ICommandHandler<,>), typeof(ValidatingCommandDecorator<,>));      // validates before the budget and transaction
-            services.TryDecorate(typeof(ICommandHandler<,>), typeof(CachingCommandDecorator<,>));         // cache invalidation
-            services.TryDecorate(typeof(ICommandHandler<,>), typeof(LoggingCommandDecorator<,>));         // logging
-            services.TryDecorate(typeof(ICommandHandler<,>), typeof(AuthorizationCommandDecorator<,>));   // permission check
-            services.TryDecorate(typeof(ICommandHandler<,>), typeof(FeatureGateCommandDecorator<,>));     // feature flag check
-            services.TryDecorate(typeof(ICommandHandler<,>), typeof(ViewAsCommandDecorator<,>));          // outermost: a view-as caller is read-only (ADR-137)
+            // Command pipeline, outermost first.
+            DecorateInExecutionOrder(services, typeof(ICommandHandler<,>),
+            [
+                typeof(ViewAsCommandDecorator<,>),          // a view-as caller is read-only (ADR-137)
+                typeof(FeatureGateCommandDecorator<,>),     // feature flag check
+                typeof(AuthorizationCommandDecorator<,>),   // permission check
+                typeof(LoggingCommandDecorator<,>),         // logging
+                typeof(CachingCommandDecorator<,>),         // cache invalidation
+                typeof(ValidatingCommandDecorator<,>),      // validates before the budget and transaction
+                typeof(TimeoutCommandDecorator<,>),         // per-command execution budget
+                typeof(TransactionalCommandDecorator<,>),   // innermost: wraps the concrete handler
+            ]);
 
-            // ── Query decorators ────────────────────────────────────────
-            services.TryDecorate(typeof(IQueryHandler<,>), typeof(TimeoutQueryDecorator<,>));             // innermost: per-query execution budget
-            services.TryDecorate(typeof(IQueryHandler<,>), typeof(ValidatingQueryDecorator<,>));          // validates after the cache lookup, before the budget
-            services.TryDecorate(typeof(IQueryHandler<,>), typeof(CachingQueryDecorator<,>));             // caching
-            services.TryDecorate(typeof(IQueryHandler<,>), typeof(LoggingQueryDecorator<,>));             // logging
-            services.TryDecorate(typeof(IQueryHandler<,>), typeof(AuthorizationQueryDecorator<,>));       // permission check
-            services.TryDecorate(typeof(IQueryHandler<,>), typeof(FeatureGateQueryDecorator<,>));         // outermost — feature flag check
+            // Query pipeline, outermost first.
+            DecorateInExecutionOrder(services, typeof(IQueryHandler<,>),
+            [
+                typeof(FeatureGateQueryDecorator<,>),       // feature flag check
+                typeof(AuthorizationQueryDecorator<,>),     // permission check
+                typeof(LoggingQueryDecorator<,>),           // logging
+                typeof(CachingQueryDecorator<,>),           // caching
+                typeof(ValidatingQueryDecorator<,>),        // validates after the cache lookup, before the budget
+                typeof(TimeoutQueryDecorator<,>),           // innermost: per-query execution budget
+            ]);
 
             SealPipeline(services);
 
@@ -179,8 +186,8 @@ public static partial class DependencyInjection
         /// <returns>The service collection for chaining.</returns>
         public IServiceCollection AddApplicationProfiling()
         {
-            services.TryDecorate(typeof(ICommandHandler<,>), typeof(ProfilingCommandDecorator<,>));
-            services.TryDecorate(typeof(IQueryHandler<,>), typeof(ProfilingQueryDecorator<,>));
+            services.TryDecorateWith(typeof(ICommandHandler<,>), typeof(ProfilingCommandDecorator<,>));
+            services.TryDecorateWith(typeof(IQueryHandler<,>), typeof(ProfilingQueryDecorator<,>));
 
             return services;
         }
@@ -206,8 +213,8 @@ public static partial class DependencyInjection
         /// <para>
         /// Equivalent to writing, by hand and in this exact order:
         /// <c>AddApplication()</c>, then every module scan, then <c>AddApplicationDecorators()</c>.
-        /// That last-ness is the load-bearing part: Scrutor's <c>TryDecorate</c> can only wrap
-        /// registrations that already exist, so a handler registered after the decorators runs
+        /// That last-ness is the load-bearing part: decoration can only wrap registrations that
+        /// already exist, so a handler registered after the decorators runs
         /// completely unwrapped (no feature gate, no authorization, no validation, no transaction)
         /// and nothing fails at startup to say so.
         /// </para>
@@ -253,12 +260,12 @@ public static partial class DependencyInjection
         /// </para>
         /// <para>
         /// <b>What "wrapped" means concretely.</b> A module scan registers a handler by implementation
-        /// type (<c>AsImplementedInterfaces</c>). Scrutor's <c>TryDecorate</c> then rewrites that entry
-        /// into a factory over its own keyed copy of the original, so the surviving non-keyed
-        /// descriptor for a decorated handler has no implementation type at all. An implementation
-        /// type (or instance) still sitting on the effective registration is therefore proof that
-        /// nothing ever wrapped it. Reading the outermost decorator's type back off the descriptor is
-        /// not possible: after decoration it exists only inside a closure.
+        /// type. Decoration then rewrites that entry into a factory over a private keyed copy of the
+        /// original, so the surviving non-keyed descriptor for a decorated handler has no
+        /// implementation type at all. An implementation type (or instance) still sitting on the
+        /// effective registration is therefore proof that nothing ever wrapped it. An OPEN generic
+        /// handler registration (<c>AddScoped(typeof(ICommandHandler&lt;,&gt;), ...)</c>) can never be
+        /// wrapped, because the container has no open generic factories, so it is reported too.
         /// </para>
         /// </remarks>
         public void VerifyDecoratorPipeline()
@@ -277,9 +284,6 @@ public static partial class DependencyInjection
             foreach (var descriptor in services)
             {
                 if (descriptor.IsKeyedService || !descriptor.ServiceType.IsGenericType)
-                    continue;
-
-                if (descriptor.ServiceType.ContainsGenericParameters)
                     continue;
 
                 var definition = descriptor.ServiceType.GetGenericTypeDefinition();
@@ -324,6 +328,19 @@ public static partial class DependencyInjection
         return false;
     }
 
+    /// <summary>
+    /// Applies a decorator pipeline written outermost first: the innermost decorator is applied
+    /// first, because each decoration wraps the registration as it stands, so the last one applied
+    /// is the outermost at runtime.
+    /// </summary>
+    private static void DecorateInExecutionOrder(IServiceCollection services, Type handlerType, Type[] outermostFirst)
+    {
+        for (var index = outermostFirst.Length - 1; index >= 0; index--)
+        {
+            services.TryDecorateWith(handlerType, outermostFirst[index]);
+        }
+    }
+
     private static void SealPipeline(IServiceCollection services) =>
         services.TryAddSingleton(new DecoratorPipelineSeal());
 
@@ -333,7 +350,7 @@ public static partial class DependencyInjection
         {
             throw new InvalidOperationException(
                 $"'{callerName}' was called after AddApplicationDecorators() already closed the decorator pipeline on this "
-                + "service collection. Scrutor's TryDecorate only wraps registrations that already exist, so anything "
+                + "service collection. Decoration only wraps registrations that already exist, so anything "
                 + "registered now would run completely undecorated. Move this call before AddApplicationDecorators(), or "
                 + "compose the whole sequence with AddMmcaApplicationPipeline(...).");
         }

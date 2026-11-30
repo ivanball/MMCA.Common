@@ -50,7 +50,7 @@ public sealed partial class ValidatingQueryDecorator<TQuery, TResult>(
     /// <see cref="ResultFailureFactory"/> supports only <see cref="Result"/> and
     /// <see cref="Result{T}"/>, and an eager static initializer would turn an unsupported
     /// <typeparamref name="TResult"/> into a <see cref="TypeInitializationException"/> at RESOLVE
-    /// time (Scrutor's TryDecorate is unconditional) for a query that never fails validation. One
+    /// time (the pipeline decorates unconditionally) for a query that never fails validation. One
     /// assignment per closed generic type; a benign duplicate build under a race produces an
     /// equivalent delegate. The happy path never touches it.
     /// </remarks>

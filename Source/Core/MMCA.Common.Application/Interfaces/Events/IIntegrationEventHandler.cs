@@ -7,7 +7,7 @@ namespace MMCA.Common.Application.Interfaces.Events;
 /// (which handles intra-module domain events), integration event handlers react to cross-module
 /// notifications — e.g., a Sales module handling <c>UserRegistered</c> from the Identity module.
 /// <para>
-/// Implementations are auto-discovered by Scrutor assembly scanning (singleton lifetime,
+/// Implementations are auto-discovered by the module assembly scan (singleton lifetime,
 /// handlers create their own DI scopes internally) and dispatched in-process by
 /// <see cref="IDomainEventDispatcher"/>, or by the broker consumers (<c>IntegrationEventConsumer</c>)
 /// when a broker transport is configured.

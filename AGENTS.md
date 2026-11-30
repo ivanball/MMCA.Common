@@ -91,11 +91,11 @@ A third, consumer-facing compile-time gate is `Source/Build/MMCA.Common.Shared.t
 
 ### DI Registration Sequence
 
-`AddApplicationDecorators()` runs **last**: Scrutor `TryDecorate` only wraps handlers already registered. That ordering is the only load-bearing part. Prefer `AddMmcaApplicationPipeline(pipeline => ...)`: it runs `AddApplication() -> the configure callback (module scans, `ModuleLoader.DiscoverAndRegister`, broker registration) -> AddApplicationDecorators()` in order and **seals** the pipeline (`AddInfrastructure`, `AddAPI` and other non-handler registrations stay outside the call, since their order relative to the decorators does not matter), so a later handler registration throws instead of silently going unwrapped. `VerifyDecoratorPipeline(IServiceCollection)` exposes the same check to fitness tests.
+`AddApplicationDecorators()` runs **last**: decoration only wraps handlers already registered. That ordering is the only load-bearing part. Prefer `AddMmcaApplicationPipeline(pipeline => ...)`: it runs `AddApplication() -> the configure callback (module scans, `ModuleLoader.DiscoverAndRegister`, broker registration) -> AddApplicationDecorators()` in order and **seals** the pipeline (`AddInfrastructure`, `AddAPI` and other non-handler registrations stay outside the call, since their order relative to the decorators does not matter), so a later handler registration throws instead of silently going unwrapped. `VerifyDecoratorPipeline(IServiceCollection)` exposes the same check to fitness tests.
 
 ### CQRS Decorator Pipeline
 
-Decorators are applied by Scrutor in reverse registration order (last registered = outermost). Execution order (ADR-014):
+Decoration uses the framework's own helpers (`Source/Build/DependencyInjection/ServiceCollectionDecoration.cs`, a linked internal source; no third-party container extension). `AddApplicationDecorators()` lists each pipeline outermost first and applies it innermost first. Execution order (ADR-014):
 
 ```
 Commands: ViewAs -> FeatureGate -> Authorization -> Logging -> Caching -> Validating -> Timeout -> Transactional -> Handler

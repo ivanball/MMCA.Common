@@ -15,6 +15,7 @@ using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Interfaces.Infrastructure.Storage;
 using MMCA.Common.Application.Messaging;
+using MMCA.Common.DependencyInjection;
 using MMCA.Common.Infrastructure.Auth;
 using MMCA.Common.Infrastructure.Context;
 using MMCA.Common.Infrastructure.Mail;
@@ -130,13 +131,13 @@ public static partial class DependencyInjection
             services.TryAddScoped<IRepositoryFactory, RepositoryFactory>();
             services.TryAddScoped<IUnitOfWork, UnitOfWork>();
 
-            // Scrutor assembly scan: discovers all EF entity configurations from this assembly
-            // and registers them as their implemented interfaces (scoped, matching DbContext lifetime).
-            services.Scan(scan => scan
-                .FromAssemblyOf<ClassReference>()
-                .AddClasses(classes => classes.AssignableTo(typeof(IEntityTypeConfigurationBase<,>)))
-                .AsImplementedInterfaces()
-                .WithScopedLifetime());
+            // Assembly scan: discovers all EF entity configurations from this assembly and registers
+            // them as their implemented interfaces (scoped, matching DbContext lifetime).
+            services.AddAssignableTypes(
+                typeof(ClassReference).Assembly,
+                typeof(IEntityTypeConfigurationBase<,>),
+                ScanRegistration.ImplementedInterfaces,
+                ServiceLifetime.Scoped);
 
             services.AddCaching(configuration);
 
@@ -282,7 +283,7 @@ public static partial class DependencyInjection
             if (!services.Any(d => d.ServiceType == typeof(Context.ScopedUserOverride)))
             {
                 services.AddScoped<Context.ScopedUserOverride>();
-                services.TryDecorate<ICurrentUserService, Context.ImpersonatingCurrentUserService>();
+                services.TryDecorateWith<ICurrentUserService, Context.ImpersonatingCurrentUserService>();
             }
 
             return services;

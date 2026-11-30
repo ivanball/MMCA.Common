@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.FeatureManagement;
 using MMCA.Common.Application.FeatureFlags;
+using MMCA.Common.DependencyInjection;
 using MMCA.Common.Infrastructure.FeatureFlags;
 using MMCA.Common.Infrastructure.Persistence.FeatureFlags;
 
@@ -74,7 +75,7 @@ public static partial class DependencyInjection
             services.TryAddSingleton<IFeatureFlagOverrideSnapshot, FeatureFlagOverrideSnapshot>();
             services.TryAddScoped<IFeatureFlagAdministrationService, FeatureFlagAdministrationService>();
 
-            if (!services.TryDecorate<IFeatureDefinitionProvider>((configured, provider) =>
+            if (!services.TryDecorateWith<IFeatureDefinitionProvider>((configured, provider) =>
                     new StoredOverrideFeatureDefinitionProvider(
                         configured,
                         provider.GetRequiredService<IFeatureFlagOverrideSnapshot>(),

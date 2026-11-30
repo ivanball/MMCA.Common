@@ -7,6 +7,7 @@ using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.UseCases.Decorators;
 using MMCA.Common.Application.UseCases.Markers;
+using MMCA.Common.DependencyInjection;
 using MMCA.Common.Shared.Abstractions;
 using Moq;
 
@@ -28,7 +29,7 @@ public sealed class CachingDecoratorConstructorSelectionTests
         services.AddLogging();
         services.AddSingleton(new Mock<ICacheService>().Object);
         services.AddScoped<ICommandHandler<CtorProbeCommand, Result>, CtorProbeCommandHandler>();
-        services.TryDecorate(typeof(ICommandHandler<,>), typeof(CachingCommandDecorator<,>));
+        services.TryDecorateWith(typeof(ICommandHandler<,>), typeof(CachingCommandDecorator<,>));
 
         using var provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();
@@ -45,7 +46,7 @@ public sealed class CachingDecoratorConstructorSelectionTests
         services.AddLogging();
         services.AddSingleton(new Mock<ICacheService>().Object);
         services.AddScoped<IQueryHandler<CtorProbeQuery, Result<string>>, CtorProbeQueryHandler>();
-        services.TryDecorate(typeof(IQueryHandler<,>), typeof(CachingQueryDecorator<,>));
+        services.TryDecorateWith(typeof(IQueryHandler<,>), typeof(CachingQueryDecorator<,>));
 
         using var provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();

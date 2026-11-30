@@ -6,6 +6,11 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The framework's own scan and decorate helpers, shared as one internal source file with
+         MMCA.Common.Application (see the type's remarks). -->
+    <Compile Include="..\..\Build\DependencyInjection\ServiceCollectionDecoration.cs" Link="DependencyInjection\ServiceCollectionDecoration.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="MMCA.Common.Infrastructure.Tests" />
     <!-- Docker-gated Redis tier (outside the .slnx): asserts the storage format against a real
          server, which the mocked-IDistributedCache unit tier cannot see. -->

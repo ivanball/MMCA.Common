@@ -13,9 +13,9 @@ namespace MMCA.Common.Testing.Conformance;
 /// is exactly the documented pipeline —
 /// commands: ViewAs → FeatureGate → Authorization → Logging → Caching → Validating → Timeout → Transactional
 /// → Handler;
-/// queries: FeatureGate → Authorization → Logging → Caching → Validating → Timeout → Handler. Because Scrutor's
-/// <c>TryDecorate</c> applies decorators in reverse registration order, an innocent-looking reorder
-/// of the <c>AddApplicationDecorators()</c> lines (or a module scan registered after it) silently
+/// queries: FeatureGate → Authorization → Logging → Caching → Validating → Timeout → Handler. Because each
+/// decoration wraps the registration as it stands, an innocent-looking reorder of the
+/// <c>AddApplicationDecorators()</c> pipeline (or a module scan registered after it) silently
 /// changes runtime behavior; this base turns that into a test failure.
 /// <para>
 /// Subclass with one representative command/query pair and implement
