@@ -21,6 +21,7 @@
     <ProjectReference Include="..\..\..\Source\Presentation\MMCA.Common.UI\MMCA.Common.UI.csproj" />
     <!-- Reference the shared bUnit harness as source (parallels how the UI.E2E tests reference Source). -->
     <ProjectReference Include="..\..\..\Source\Hosting\MMCA.Common.Testing.UI\MMCA.Common.Testing.UI.csproj" />
+    <ProjectReference Include="..\..\..\Source\Hosting\MMCA.Common.Testing\MMCA.Common.Testing.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- MMCA.Common.UI.Maui targets MAUI TFMs only, so no plain net10.0/net11.0 project can reference it. This one

@@ -10,6 +10,8 @@
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="AwesomeAssertions" />
     <PackageReference Include="Moq" />
+    <!-- Test-only oracle for the framework's own scan and decorate helpers (G5-1 differential). -->
+    <PackageReference Include="Scrutor" />
     <!-- FakeTimeProvider pins the generated-on stamp in the data-subject export tests. -->
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <!-- Source generator only (PrivateAssets), for the test mapper that proves a strongly typed

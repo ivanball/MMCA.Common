@@ -1,1 +1,5 @@
 #nullable enable
+MMCA.Common.Testing.Registrations.RegistrationGraphSnapshot
+static MMCA.Common.Testing.Registrations.RegistrationGraphSnapshot.Capture(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> System.Collections.Generic.IReadOnlyList<string!>!
+static MMCA.Common.Testing.Registrations.RegistrationGraphSnapshot.CaptureText(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> string!
+static MMCA.Common.Testing.Registrations.RegistrationGraphSnapshot.TypeName(System.Type! type) -> string!

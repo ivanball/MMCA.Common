@@ -9,6 +9,11 @@
     <InternalsVisibleTo Include="MMCA.Common.Application.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The framework's own scan and decorate helpers, shared as one internal source file with
+         MMCA.Common.Infrastructure and MMCA.Common.UI (see the type's remarks). -->
+    <Compile Include="..\..\Build\DependencyInjection\ServiceCollectionDecoration.cs" Link="DependencyInjection\ServiceCollectionDecoration.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
     <!-- ModuleLoader loads each module's modules.{name}.json via AddJsonFile. Referenced directly,
          so this host-agnostic feature never depends on a web package's graph to supply it. -->
