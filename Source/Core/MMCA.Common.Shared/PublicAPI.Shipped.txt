@@ -38,12 +38,12 @@ MMCA.Common.Shared.Abstractions.Error.WithSource(string! source) -> MMCA.Common.
 MMCA.Common.Shared.Abstractions.Error.WithTarget(string! target) -> MMCA.Common.Shared.Abstractions.Error!
 MMCA.Common.Shared.Abstractions.ErrorType
 MMCA.Common.Shared.Abstractions.ErrorType.Conflict = 3 -> MMCA.Common.Shared.Abstractions.ErrorType
-MMCA.Common.Shared.Abstractions.ErrorType.Failure = 7 -> MMCA.Common.Shared.Abstractions.ErrorType
 MMCA.Common.Shared.Abstractions.ErrorType.Forbidden = 5 -> MMCA.Common.Shared.Abstractions.ErrorType
 MMCA.Common.Shared.Abstractions.ErrorType.Invariant = 1 -> MMCA.Common.Shared.Abstractions.ErrorType
 MMCA.Common.Shared.Abstractions.ErrorType.NotFound = 2 -> MMCA.Common.Shared.Abstractions.ErrorType
 MMCA.Common.Shared.Abstractions.ErrorType.TooManyRequests = 9 -> MMCA.Common.Shared.Abstractions.ErrorType
 MMCA.Common.Shared.Abstractions.ErrorType.Unauthorized = 4 -> MMCA.Common.Shared.Abstractions.ErrorType
+MMCA.Common.Shared.Abstractions.ErrorType.Unavailable = 10 -> MMCA.Common.Shared.Abstractions.ErrorType
 MMCA.Common.Shared.Abstractions.ErrorType.Unexpected = 8 -> MMCA.Common.Shared.Abstractions.ErrorType
 MMCA.Common.Shared.Abstractions.ErrorType.UnprocessableEntity = 6 -> MMCA.Common.Shared.Abstractions.ErrorType
 MMCA.Common.Shared.Abstractions.ErrorType.Validation = 0 -> MMCA.Common.Shared.Abstractions.ErrorType
@@ -89,25 +89,18 @@ MMCA.Common.Shared.Abstractions.PaginationMetadata.TotalItemCount.get -> int
 MMCA.Common.Shared.Abstractions.PaginationMetadata.TotalItemCount.init -> void
 MMCA.Common.Shared.Abstractions.PaginationMetadata.TotalPageCount.get -> int
 MMCA.Common.Shared.Abstractions.Result
-MMCA.Common.Shared.Abstractions.Result.AddErrors(System.Collections.Generic.IEnumerable<MMCA.Common.Shared.Abstractions.Error!>! errors) -> void
 MMCA.Common.Shared.Abstractions.Result.Bind(System.Func<MMCA.Common.Shared.Abstractions.Result!>! binder) -> MMCA.Common.Shared.Abstractions.Result!
 MMCA.Common.Shared.Abstractions.Result.Errors.get -> System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Abstractions.Error!>!
 MMCA.Common.Shared.Abstractions.Result.IsFailure.get -> bool
 MMCA.Common.Shared.Abstractions.Result.IsSuccess.get -> bool
 MMCA.Common.Shared.Abstractions.Result.Match<TResult>(System.Func<TResult>! onSuccess, System.Func<System.Collections.Generic.IEnumerable<MMCA.Common.Shared.Abstractions.Error!>!, TResult>! onFailure) -> TResult
-MMCA.Common.Shared.Abstractions.Result.OnFailure(System.Action<System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Abstractions.Error!>!>! action) -> MMCA.Common.Shared.Abstractions.Result!
-MMCA.Common.Shared.Abstractions.Result.Result() -> void
 MMCA.Common.Shared.Abstractions.Result<T>
 MMCA.Common.Shared.Abstractions.Result<T>.Bind<TOut>(System.Func<T, MMCA.Common.Shared.Abstractions.Result<TOut>!>! binder) -> MMCA.Common.Shared.Abstractions.Result<TOut>!
 MMCA.Common.Shared.Abstractions.Result<T>.BindAsync<TOut>(System.Func<T, System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<TOut>!>!>! binder) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<TOut>!>!
-MMCA.Common.Shared.Abstractions.Result<T>.Ensure(System.Func<T, bool>! predicate, MMCA.Common.Shared.Abstractions.Error! error) -> MMCA.Common.Shared.Abstractions.Result<T>!
 MMCA.Common.Shared.Abstractions.Result<T>.Map<TOut>(System.Func<T, TOut>! mapper) -> MMCA.Common.Shared.Abstractions.Result<TOut>!
 MMCA.Common.Shared.Abstractions.Result<T>.Match<TResult>(System.Func<T, TResult>! onSuccess, System.Func<System.Collections.Generic.IEnumerable<MMCA.Common.Shared.Abstractions.Error!>!, TResult>! onFailure) -> TResult
-MMCA.Common.Shared.Abstractions.Result<T>.MatchAsync<TResult>(System.Func<T, System.Threading.Tasks.Task<TResult>!>! onSuccess, System.Func<System.Collections.Generic.IEnumerable<MMCA.Common.Shared.Abstractions.Error!>!, System.Threading.Tasks.Task<TResult>!>! onFailure) -> System.Threading.Tasks.Task<TResult>!
-MMCA.Common.Shared.Abstractions.Result<T>.Tap(System.Action<T>! action) -> MMCA.Common.Shared.Abstractions.Result<T>!
 MMCA.Common.Shared.Abstractions.Result<T>.TryGetValue(out T value) -> bool
 MMCA.Common.Shared.Abstractions.Result<T>.Value.get -> T?
-MMCA.Common.Shared.Abstractions.ResultExtensions
 MMCA.Common.Shared.Abstractions.ServiceContractAttribute
 MMCA.Common.Shared.Abstractions.ServiceContractAttribute.ServiceContractAttribute() -> void
 MMCA.Common.Shared.Abstractions.ServiceContractAttribute.ServiceContractAttribute(string! version) -> void
@@ -664,14 +657,6 @@ MMCA.Common.Shared.DTOs.IBaseDTO<TIdentifierType>.Id.init -> void
 MMCA.Common.Shared.DTOs.IConcurrencyAware
 MMCA.Common.Shared.DTOs.IConcurrencyAware.RowVersion.get -> byte[]!
 MMCA.Common.Shared.DTOs.IConcurrencyAware.RowVersion.init -> void
-MMCA.Common.Shared.Exceptions.DomainException
-MMCA.Common.Shared.Exceptions.DomainException.DomainException() -> void
-MMCA.Common.Shared.Exceptions.DomainException.DomainException(string! message) -> void
-MMCA.Common.Shared.Exceptions.DomainException.DomainException(string! message, System.Exception! innerException) -> void
-MMCA.Common.Shared.Exceptions.DomainInvariantViolationException
-MMCA.Common.Shared.Exceptions.DomainInvariantViolationException.DomainInvariantViolationException() -> void
-MMCA.Common.Shared.Exceptions.DomainInvariantViolationException.DomainInvariantViolationException(string! message) -> void
-MMCA.Common.Shared.Exceptions.DomainInvariantViolationException.DomainInvariantViolationException(string! message, System.Exception! innerException) -> void
 MMCA.Common.Shared.Extensions.DomainHelper
 MMCA.Common.Shared.Extensions.DomainHelper.extension(string?)
 MMCA.Common.Shared.Extensions.DomainHelper.extension(string?).Parse<TIdentifier>() -> TIdentifier
@@ -969,10 +954,6 @@ MMCA.Common.Shared.ValueObjects.Contact.Email
 MMCA.Common.Shared.ValueObjects.Contact.Email.Equals(MMCA.Common.Shared.ValueObjects.Contact.Email? other) -> bool
 MMCA.Common.Shared.ValueObjects.Contact.Email.Value.get -> string!
 MMCA.Common.Shared.ValueObjects.Contact.EmailInvariants
-MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber
-MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber.Equals(MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber? other) -> bool
-MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber.Value.get -> string!
-MMCA.Common.Shared.ValueObjects.Contact.PhoneNumberInvariants
 MMCA.Common.Shared.ValueObjects.Contact.UsPostalRegion
 MMCA.Common.Shared.ValueObjects.Contact.UsPostalRegion.<Clone>$() -> MMCA.Common.Shared.ValueObjects.Contact.UsPostalRegion!
 MMCA.Common.Shared.ValueObjects.Contact.UsPostalRegion.Code.get -> string!
@@ -1003,22 +984,6 @@ MMCA.Common.Shared.ValueObjects.Financial.Money.Currency.init -> void
 MMCA.Common.Shared.ValueObjects.Financial.Money.Equals(MMCA.Common.Shared.ValueObjects.Financial.Money? other) -> bool
 MMCA.Common.Shared.ValueObjects.Financial.Money.IsNegative.get -> bool
 MMCA.Common.Shared.ValueObjects.Financial.Money.IsZero() -> bool
-MMCA.Common.Shared.ValueObjects.Time.DateRange
-MMCA.Common.Shared.ValueObjects.Time.DateRange.Contains(System.DateOnly instant) -> bool
-MMCA.Common.Shared.ValueObjects.Time.DateRange.Deconstruct(out System.DateOnly start, out System.DateOnly end) -> void
-MMCA.Common.Shared.ValueObjects.Time.DateRange.End.get -> System.DateOnly
-MMCA.Common.Shared.ValueObjects.Time.DateRange.Equals(MMCA.Common.Shared.ValueObjects.Time.DateRange? other) -> bool
-MMCA.Common.Shared.ValueObjects.Time.DateRange.LengthInDays.get -> int
-MMCA.Common.Shared.ValueObjects.Time.DateRange.Overlaps(MMCA.Common.Shared.ValueObjects.Time.DateRange! other) -> bool
-MMCA.Common.Shared.ValueObjects.Time.DateRange.Start.get -> System.DateOnly
-MMCA.Common.Shared.ValueObjects.Time.DateTimeRange
-MMCA.Common.Shared.ValueObjects.Time.DateTimeRange.Contains(System.DateTime instant) -> bool
-MMCA.Common.Shared.ValueObjects.Time.DateTimeRange.Deconstruct(out System.DateTime start, out System.DateTime end) -> void
-MMCA.Common.Shared.ValueObjects.Time.DateTimeRange.Duration.get -> System.TimeSpan
-MMCA.Common.Shared.ValueObjects.Time.DateTimeRange.End.get -> System.DateTime
-MMCA.Common.Shared.ValueObjects.Time.DateTimeRange.Equals(MMCA.Common.Shared.ValueObjects.Time.DateTimeRange? other) -> bool
-MMCA.Common.Shared.ValueObjects.Time.DateTimeRange.Overlaps(MMCA.Common.Shared.ValueObjects.Time.DateTimeRange! other) -> bool
-MMCA.Common.Shared.ValueObjects.Time.DateTimeRange.Start.get -> System.DateTime
 MMCA.Common.Shared.ValueObjects.ValueObject
 MMCA.Common.Shared.ValueObjects.ValueObject.ValueObject() -> void
 MMCA.Common.Shared.ValueObjects.ValueObject.ValueObject(MMCA.Common.Shared.ValueObjects.ValueObject! original) -> void
@@ -1341,10 +1306,6 @@ override MMCA.Common.Shared.ValueObjects.Contact.Email.<Clone>$() -> MMCA.Common
 override MMCA.Common.Shared.ValueObjects.Contact.Email.Equals(object? obj) -> bool
 override MMCA.Common.Shared.ValueObjects.Contact.Email.GetHashCode() -> int
 override MMCA.Common.Shared.ValueObjects.Contact.Email.ToString() -> string!
-override MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber.<Clone>$() -> MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber!
-override MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber.Equals(object? obj) -> bool
-override MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber.GetHashCode() -> int
-override MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber.ToString() -> string!
 override MMCA.Common.Shared.ValueObjects.Contact.UsPostalRegion.Equals(object? obj) -> bool
 override MMCA.Common.Shared.ValueObjects.Contact.UsPostalRegion.GetHashCode() -> int
 override MMCA.Common.Shared.ValueObjects.Contact.UsPostalRegion.ToString() -> string!
@@ -1363,14 +1324,6 @@ override MMCA.Common.Shared.ValueObjects.Financial.Money.<Clone>$() -> MMCA.Comm
 override MMCA.Common.Shared.ValueObjects.Financial.Money.Equals(object? obj) -> bool
 override MMCA.Common.Shared.ValueObjects.Financial.Money.GetHashCode() -> int
 override MMCA.Common.Shared.ValueObjects.Financial.Money.ToString() -> string!
-override MMCA.Common.Shared.ValueObjects.Time.DateRange.<Clone>$() -> MMCA.Common.Shared.ValueObjects.Time.DateRange!
-override MMCA.Common.Shared.ValueObjects.Time.DateRange.Equals(object? obj) -> bool
-override MMCA.Common.Shared.ValueObjects.Time.DateRange.GetHashCode() -> int
-override MMCA.Common.Shared.ValueObjects.Time.DateRange.ToString() -> string!
-override MMCA.Common.Shared.ValueObjects.Time.DateTimeRange.<Clone>$() -> MMCA.Common.Shared.ValueObjects.Time.DateTimeRange!
-override MMCA.Common.Shared.ValueObjects.Time.DateTimeRange.Equals(object? obj) -> bool
-override MMCA.Common.Shared.ValueObjects.Time.DateTimeRange.GetHashCode() -> int
-override MMCA.Common.Shared.ValueObjects.Time.DateTimeRange.ToString() -> string!
 override MMCA.Common.Shared.ValueObjects.ValueObject.Equals(object? obj) -> bool
 override MMCA.Common.Shared.ValueObjects.ValueObject.GetHashCode() -> int
 override MMCA.Common.Shared.ValueObjects.ValueObject.ToString() -> string!
@@ -1390,22 +1343,19 @@ override sealed MMCA.Common.Shared.Abstractions.KeysetCollectionResult<T>.Equals
 override sealed MMCA.Common.Shared.Abstractions.PagedCollectionResult<T>.Equals(MMCA.Common.Shared.Abstractions.CollectionResult<T>? other) -> bool
 override sealed MMCA.Common.Shared.ValueObjects.Contact.Address.Equals(MMCA.Common.Shared.ValueObjects.ValueObject? other) -> bool
 override sealed MMCA.Common.Shared.ValueObjects.Contact.Email.Equals(MMCA.Common.Shared.ValueObjects.ValueObject? other) -> bool
-override sealed MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber.Equals(MMCA.Common.Shared.ValueObjects.ValueObject? other) -> bool
 override sealed MMCA.Common.Shared.ValueObjects.Financial.Currency.Equals(MMCA.Common.Shared.ValueObjects.ValueObject? other) -> bool
 override sealed MMCA.Common.Shared.ValueObjects.Financial.Money.Equals(MMCA.Common.Shared.ValueObjects.ValueObject? other) -> bool
-override sealed MMCA.Common.Shared.ValueObjects.Time.DateRange.Equals(MMCA.Common.Shared.ValueObjects.ValueObject? other) -> bool
-override sealed MMCA.Common.Shared.ValueObjects.Time.DateTimeRange.Equals(MMCA.Common.Shared.ValueObjects.ValueObject? other) -> bool
 static MMCA.Common.Shared.Abstractions.CollectionResult<T>.operator !=(MMCA.Common.Shared.Abstractions.CollectionResult<T>? left, MMCA.Common.Shared.Abstractions.CollectionResult<T>? right) -> bool
 static MMCA.Common.Shared.Abstractions.CollectionResult<T>.operator ==(MMCA.Common.Shared.Abstractions.CollectionResult<T>? left, MMCA.Common.Shared.Abstractions.CollectionResult<T>? right) -> bool
 static MMCA.Common.Shared.Abstractions.EntityChange<TEntityDTO, TIdentifierType>.operator !=(MMCA.Common.Shared.Abstractions.EntityChange<TEntityDTO, TIdentifierType>? left, MMCA.Common.Shared.Abstractions.EntityChange<TEntityDTO, TIdentifierType>? right) -> bool
 static MMCA.Common.Shared.Abstractions.EntityChange<TEntityDTO, TIdentifierType>.operator ==(MMCA.Common.Shared.Abstractions.EntityChange<TEntityDTO, TIdentifierType>? left, MMCA.Common.Shared.Abstractions.EntityChange<TEntityDTO, TIdentifierType>? right) -> bool
 static MMCA.Common.Shared.Abstractions.Error.Conflict(string! code, string! message, string? source = null, string? target = null) -> MMCA.Common.Shared.Abstractions.Error!
-static MMCA.Common.Shared.Abstractions.Error.Failure(string! code, string! message, string? source = null, string? target = null) -> MMCA.Common.Shared.Abstractions.Error!
 static MMCA.Common.Shared.Abstractions.Error.Forbidden(string! code, string! message, string? source = null, string? target = null) -> MMCA.Common.Shared.Abstractions.Error!
 static MMCA.Common.Shared.Abstractions.Error.Invariant(string! code, string! message, string? source = null, string? target = null) -> MMCA.Common.Shared.Abstractions.Error!
 static MMCA.Common.Shared.Abstractions.Error.NotFoundError(string! code, string! message, string? source = null, string? target = null) -> MMCA.Common.Shared.Abstractions.Error!
 static MMCA.Common.Shared.Abstractions.Error.TooManyRequests(string! code, string! message, string? source = null, string? target = null) -> MMCA.Common.Shared.Abstractions.Error!
 static MMCA.Common.Shared.Abstractions.Error.Unauthorized(string! code, string! message, string? source = null, string? target = null) -> MMCA.Common.Shared.Abstractions.Error!
+static MMCA.Common.Shared.Abstractions.Error.Unavailable(string! code, string! message, string? source = null, string? target = null) -> MMCA.Common.Shared.Abstractions.Error!
 static MMCA.Common.Shared.Abstractions.Error.Unexpected(string! code, string! message, string? source = null, string? target = null) -> MMCA.Common.Shared.Abstractions.Error!
 static MMCA.Common.Shared.Abstractions.Error.UnprocessableEntity(string! code, string! message, string? source = null, string? target = null) -> MMCA.Common.Shared.Abstractions.Error!
 static MMCA.Common.Shared.Abstractions.Error.Validation(string! code, string! message, string? source = null, string? target = null) -> MMCA.Common.Shared.Abstractions.Error!
@@ -1434,11 +1384,6 @@ static MMCA.Common.Shared.Abstractions.Result.Success<T>(T value) -> MMCA.Common
 static MMCA.Common.Shared.Abstractions.Result.implicit operator MMCA.Common.Shared.Abstractions.Result!(MMCA.Common.Shared.Abstractions.Error! error) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Shared.Abstractions.Result<T>.implicit operator MMCA.Common.Shared.Abstractions.Result<T>!(MMCA.Common.Shared.Abstractions.Error! error) -> MMCA.Common.Shared.Abstractions.Result<T>!
 static MMCA.Common.Shared.Abstractions.Result<T>.implicit operator MMCA.Common.Shared.Abstractions.Result<T>!(T value) -> MMCA.Common.Shared.Abstractions.Result<T>!
-static MMCA.Common.Shared.Abstractions.ResultExtensions.BindAsync<T, TOut>(this System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<T>!>! resultTask, System.Func<T, MMCA.Common.Shared.Abstractions.Result<TOut>!>! binder) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<TOut>!>!
-static MMCA.Common.Shared.Abstractions.ResultExtensions.BindAsync<T, TOut>(this System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<T>!>! resultTask, System.Func<T, System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<TOut>!>!>! binder) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<TOut>!>!
-static MMCA.Common.Shared.Abstractions.ResultExtensions.MapAsync<T, TOut>(this System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<T>!>! resultTask, System.Func<T, TOut>! mapper) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<TOut>!>!
-static MMCA.Common.Shared.Abstractions.ResultExtensions.MatchAsync<T, TResult>(this System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<T>!>! resultTask, System.Func<T, TResult>! onSuccess, System.Func<System.Collections.Generic.IEnumerable<MMCA.Common.Shared.Abstractions.Error!>!, TResult>! onFailure) -> System.Threading.Tasks.Task<TResult>!
-static MMCA.Common.Shared.Abstractions.ResultExtensions.TapAsync<T>(this System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<T>!>! resultTask, System.Func<T, System.Threading.Tasks.Task!>! action) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<T>!>!
 static MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO.operator !=(MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO? left, MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO? right) -> bool
 static MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO.operator ==(MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO? left, MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO? right) -> bool
 static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.FindAuthTime(this System.Security.Claims.ClaimsPrincipal? principal) -> System.DateTimeOffset?
@@ -1650,10 +1595,6 @@ static MMCA.Common.Shared.ValueObjects.Contact.Email.Create(string! value) -> MM
 static MMCA.Common.Shared.ValueObjects.Contact.Email.operator !=(MMCA.Common.Shared.ValueObjects.Contact.Email? left, MMCA.Common.Shared.ValueObjects.Contact.Email? right) -> bool
 static MMCA.Common.Shared.ValueObjects.Contact.Email.operator ==(MMCA.Common.Shared.ValueObjects.Contact.Email? left, MMCA.Common.Shared.ValueObjects.Contact.Email? right) -> bool
 static MMCA.Common.Shared.ValueObjects.Contact.EmailInvariants.EnsureEmailIsValid(string! email, string! source) -> MMCA.Common.Shared.Abstractions.Result!
-static MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber.Create(string! value) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber!>!
-static MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber.operator !=(MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber? left, MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber? right) -> bool
-static MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber.operator ==(MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber? left, MMCA.Common.Shared.ValueObjects.Contact.PhoneNumber? right) -> bool
-static MMCA.Common.Shared.ValueObjects.Contact.PhoneNumberInvariants.EnsurePhoneNumberIsValid(string! phoneNumber, string! source) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Shared.ValueObjects.Contact.UsPostalRegion.operator !=(MMCA.Common.Shared.ValueObjects.Contact.UsPostalRegion? left, MMCA.Common.Shared.ValueObjects.Contact.UsPostalRegion? right) -> bool
 static MMCA.Common.Shared.ValueObjects.Contact.UsPostalRegion.operator ==(MMCA.Common.Shared.ValueObjects.Contact.UsPostalRegion? left, MMCA.Common.Shared.ValueObjects.Contact.UsPostalRegion? right) -> bool
 static MMCA.Common.Shared.ValueObjects.Contact.UsPostalRegions.All.get -> System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.ValueObjects.Contact.UsPostalRegion!>!
@@ -1675,12 +1616,6 @@ static MMCA.Common.Shared.ValueObjects.Financial.Money.operator !=(MMCA.Common.S
 static MMCA.Common.Shared.ValueObjects.Financial.Money.operator *(MMCA.Common.Shared.ValueObjects.Financial.Money! first, int quantity) -> MMCA.Common.Shared.ValueObjects.Financial.Money!
 static MMCA.Common.Shared.ValueObjects.Financial.Money.operator +(MMCA.Common.Shared.ValueObjects.Financial.Money! first, MMCA.Common.Shared.ValueObjects.Financial.Money! second) -> MMCA.Common.Shared.ValueObjects.Financial.Money!
 static MMCA.Common.Shared.ValueObjects.Financial.Money.operator ==(MMCA.Common.Shared.ValueObjects.Financial.Money? left, MMCA.Common.Shared.ValueObjects.Financial.Money? right) -> bool
-static MMCA.Common.Shared.ValueObjects.Time.DateRange.Create(System.DateOnly start, System.DateOnly end) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.ValueObjects.Time.DateRange!>!
-static MMCA.Common.Shared.ValueObjects.Time.DateRange.operator !=(MMCA.Common.Shared.ValueObjects.Time.DateRange? left, MMCA.Common.Shared.ValueObjects.Time.DateRange? right) -> bool
-static MMCA.Common.Shared.ValueObjects.Time.DateRange.operator ==(MMCA.Common.Shared.ValueObjects.Time.DateRange? left, MMCA.Common.Shared.ValueObjects.Time.DateRange? right) -> bool
-static MMCA.Common.Shared.ValueObjects.Time.DateTimeRange.Create(System.DateTime start, System.DateTime end) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.ValueObjects.Time.DateTimeRange!>!
-static MMCA.Common.Shared.ValueObjects.Time.DateTimeRange.operator !=(MMCA.Common.Shared.ValueObjects.Time.DateTimeRange? left, MMCA.Common.Shared.ValueObjects.Time.DateTimeRange? right) -> bool
-static MMCA.Common.Shared.ValueObjects.Time.DateTimeRange.operator ==(MMCA.Common.Shared.ValueObjects.Time.DateTimeRange? left, MMCA.Common.Shared.ValueObjects.Time.DateTimeRange? right) -> bool
 static MMCA.Common.Shared.ValueObjects.ValueObject.operator !=(MMCA.Common.Shared.ValueObjects.ValueObject? left, MMCA.Common.Shared.ValueObjects.ValueObject? right) -> bool
 static MMCA.Common.Shared.ValueObjects.ValueObject.operator ==(MMCA.Common.Shared.ValueObjects.ValueObject? left, MMCA.Common.Shared.ValueObjects.ValueObject? right) -> bool
 static MMCA.Common.Shared.Webhooks.CreateWebhookSubscriptionRequest.operator !=(MMCA.Common.Shared.Webhooks.CreateWebhookSubscriptionRequest? left, MMCA.Common.Shared.Webhooks.CreateWebhookSubscriptionRequest? right) -> bool
@@ -1701,8 +1636,6 @@ static readonly MMCA.Common.Shared.ValueObjects.Contact.AddressInvariants.Countr
 static readonly MMCA.Common.Shared.ValueObjects.Contact.AddressInvariants.StateMaxLength -> int
 static readonly MMCA.Common.Shared.ValueObjects.Contact.AddressInvariants.ZipCodeMaxLength -> int
 static readonly MMCA.Common.Shared.ValueObjects.Contact.EmailInvariants.MaxLength -> int
-static readonly MMCA.Common.Shared.ValueObjects.Contact.PhoneNumberInvariants.MaxLength -> int
-static readonly MMCA.Common.Shared.ValueObjects.Contact.PhoneNumberInvariants.MinLength -> int
 static readonly MMCA.Common.Shared.ValueObjects.Financial.Currency.All -> System.Collections.Generic.IReadOnlyCollection<MMCA.Common.Shared.ValueObjects.Financial.Currency!>!
 static readonly MMCA.Common.Shared.ValueObjects.Financial.Currency.EmptyCurrency -> MMCA.Common.Shared.Abstractions.Error!
 static readonly MMCA.Common.Shared.ValueObjects.Financial.Currency.Eur -> MMCA.Common.Shared.ValueObjects.Financial.Currency!

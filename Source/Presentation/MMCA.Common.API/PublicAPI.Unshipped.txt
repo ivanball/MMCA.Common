@@ -1,4 +1,1 @@
 ﻿#nullable enable
-*REMOVED*MMCA.Common.API.Middleware.DomainExceptionHandler
-*REMOVED*MMCA.Common.API.Middleware.DomainExceptionHandler.DomainExceptionHandler(Microsoft.AspNetCore.Http.IProblemDetailsService! problemDetailsService, Microsoft.Extensions.Logging.ILogger<MMCA.Common.API.Middleware.DomainExceptionHandler!>! logger) -> void
-*REMOVED*MMCA.Common.API.Middleware.DomainExceptionHandler.TryHandleAsync(Microsoft.AspNetCore.Http.HttpContext! httpContext, System.Exception! exception, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
