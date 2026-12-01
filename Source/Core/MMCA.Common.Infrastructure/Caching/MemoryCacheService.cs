@@ -1,5 +1,5 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Shared.Concurrency;
@@ -7,159 +7,159 @@ using MMCA.Common.Shared.Concurrency;
 namespace MMCA.Common.Infrastructure.Caching;
 
 /// <summary>
-/// In-process cache backed by <see cref="IMemoryCache"/>. Tracks all active cache keys
-/// in a <see cref="ConcurrentDictionary{TKey,TValue}"/> to support
-/// <see cref="RemoveByPrefixAsync"/>, a capability <see cref="IMemoryCache"/> lacks natively.
-/// <para>
-/// The cache and the tracking table are two structures that have to agree, so every mutation of a
-/// key takes that key's stripe from <see cref="KeyedSemaphoreStripe"/> and touches the cache before
-/// the table. See the invariant note on <see cref="SetAsync{T}"/>.
-/// </para>
+/// In-process cache backed by <see cref="IMemoryCache"/>, the cache of a host with no distributed L2.
 /// </summary>
-internal sealed class MemoryCacheService(IMemoryCache cache, IOptions<CacheSettings>? settings = null) : ICacheService
+/// <remarks>
+/// <para>
+/// <b>Prefix invalidation uses generation tokens</b>, the model <see cref="HybridCacheService"/> uses
+/// (<see cref="CachePrefixGenerations"/>, here with no Redis, so the tokens live in this process).
+/// Each stored key folds in the tokens of the key's <c>:</c> boundaries, and
+/// <see cref="RemoveByPrefixAsync"/> replaces one token, so every entry under the prefix stops being
+/// addressed at once and expires on its own TTL. <see cref="IMemoryCache"/> cannot enumerate its keys,
+/// and a generation token needs no key index to stay in agreement with the cache.
+/// </para>
+/// <para>
+/// The cost is memory, not correctness: an invalidated entry stays in the cache, unreachable, until
+/// its TTL (<see cref="CacheSettings.DefaultDuration"/> when written without one) or until capacity
+/// pressure evicts it.
+/// </para>
+/// </remarks>
+internal sealed class MemoryCacheService : ICacheService
 {
+    private readonly IMemoryCache _cache;
+
     /// <summary>
     /// Bound <c>Cache</c> section, or the framework defaults when a host builds this service without
     /// one. Supplies the expiration of an entry written without one, as every other store does.
     /// </summary>
-    private readonly CacheSettings _settings = settings?.Value ?? new CacheSettings();
+    private readonly CacheSettings _settings;
+
+    /// <summary>The process-local generation tokens folded into every stored key.</summary>
+    private readonly CachePrefixGenerations _generations;
 
     /// <summary>
-    /// Tracks active cache keys. <see cref="IMemoryCache"/> has no key enumeration API,
-    /// so this dictionary enables prefix-based bulk removal. Keys are removed here again by the
-    /// post-eviction callback when entries expire or are evicted.
-    /// <para>
-    /// The value is the tracking token of the cache entry the record belongs to: a plain object
-    /// compared by reference. It exists so a post-eviction callback, which runs asynchronously and
-    /// therefore after its entry may already have been superseded, can remove only its OWN record
-    /// and never the record of a newer live entry.
-    /// </para>
+    /// Per-key stripes for <see cref="GetOrCreateAsync{T}"/>'s stampede protection. Per instance: the
+    /// service is a singleton, and two instances share no entries to protect.
     /// </summary>
-    private readonly ConcurrentDictionary<string, object> _keys = new(StringComparer.Ordinal);
+    private readonly KeyedSemaphoreStripe _createLocks = new();
 
-    /// <summary>
-    /// Serializes the paired mutation of the cache and <c>_keys</c> for one key. Per instance rather
-    /// than static: the tracking table belongs to this service instance, so two instances have
-    /// nothing to serialize against each other.
-    /// </summary>
-    private readonly KeyedSemaphoreStripe _keyLocks = new();
-
-    /// <inheritdoc />
-    public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default)
+    /// <summary>Initializes a new instance of the <see cref="MemoryCacheService"/> class.</summary>
+    /// <param name="cache">The in-process cache.</param>
+    /// <param name="settings">The bound <c>Cache</c> section.</param>
+    public MemoryCacheService(IMemoryCache cache, IOptions<CacheSettings>? settings = null)
     {
-        // Guard the cast: the generic TryGetValue<T> overload performs an unchecked (T)stored cast and
-        // throws InvalidCastException when a key is reused under a different T. Match on the stored object
-        // instead so a type mismatch (or a stored null) surfaces as a clean miss.
-        if (cache.TryGetValue(key, out var stored) && stored is T typed)
-        {
-            return Task.FromResult<T?>(typed);
-        }
+        ArgumentNullException.ThrowIfNull(cache);
 
-        return Task.FromResult<T?>(default);
+        _cache = cache;
+        _settings = settings?.Value ?? new CacheSettings();
+
+        // No Redis: the tokens are authoritative in this process. The logger only ever receives the
+        // "invalidation is process-local" warning, which states this store's design rather than a
+        // misconfiguration, so it is discarded.
+        _generations = new CachePrefixGenerations(
+            redis: null,
+            CacheKeyNamespace.None,
+            _settings.LocalCacheDuration ?? HybridCacheService.LocalCacheDefault,
+            NullLogger.Instance);
     }
 
     /// <inheritdoc />
-    public Task<(bool Found, T? Value)> TryGetAsync<T>(string key, CancellationToken cancellationToken = default) =>
-        Task.FromResult<(bool Found, T? Value)>(
-            cache.TryGetValue(key, out var stored) && stored is T typed ? (true, typed) : (false, default));
+    public async Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default)
+    {
+        var (found, value) = await TryGetAsync<T>(key, cancellationToken).ConfigureAwait(false);
+        return found ? value : default;
+    }
 
     /// <inheritdoc />
     /// <remarks>
-    /// Establishes the invariant the whole class rests on: the cache entry and its tracking record
-    /// are written under the key's stripe, cache first and <c>_keys</c> second, and every other
-    /// mutating member uses that same lock and that same order. Ordering alone cannot fix this.
-    /// Track-then-write lets a concurrent removal drop the tracking record between the two steps and
-    /// leave a live entry nothing can find; write-then-track lets a removal run entirely between
-    /// them and leave the same orphan. Only mutual exclusion removes the window, after which no
-    /// observer can see a cached entry that <c>_keys</c> does not track.
+    /// Matches on the stored object rather than using the generic <c>TryGetValue&lt;T&gt;</c>, which
+    /// performs an unchecked cast and throws when a key is reused under a different
+    /// <typeparamref name="T"/>; a type mismatch (or a stored null) is a clean miss.
     /// </remarks>
+    public async Task<(bool Found, T? Value)> TryGetAsync<T>(string key, CancellationToken cancellationToken = default)
+    {
+        var storedKey = await StoredKeyAsync(key, cancellationToken).ConfigureAwait(false);
+        return _cache.TryGetValue(storedKey, out var stored) && stored is T typed ? (true, typed) : (false, default);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>This store has no tier other than the process, so it is the shared store.</remarks>
+    public Task<T?> GetFromSharedStoreAsync<T>(string key, CancellationToken cancellationToken = default) =>
+        GetAsync<T>(key, cancellationToken);
+
+    /// <inheritdoc />
     public async Task SetAsync<T>(
         string key,
         T value,
         TimeSpan? expiration = null,
         CancellationToken cancellationToken = default)
     {
-        MemoryCacheEntryOptions options = new()
+        var storedKey = await StoredKeyAsync(key, cancellationToken).ConfigureAwait(false);
+        _cache.Set(storedKey, value, new MemoryCacheEntryOptions
         {
             AbsoluteExpirationRelativeToNow = expiration ?? _settings.DefaultDuration,
-        };
-
-        // Identity of THIS entry's tracking record, handed to the callback as its state.
-        var token = new object();
-
-        // Keep _keys in sync: remove the key when evicted (expiration, capacity pressure, or manual
-        // removal). This callback stays deliberately LOCK-FREE. IMemoryCache queues it to the thread
-        // pool, and waiting on a stripe from a pool thread would stall the pool behind whichever
-        // caller holds it.
-        //
-        // It therefore runs after the fact, when the key may already carry a NEWER live entry, so it
-        // removes the record only while the record is still its own (token compared by reference).
-        // Untracking a live entry is the state that must never happen: the entry stays in the cache
-        // but is invisible to RemoveByPrefixAsync, a stale value only its TTL could clear.
-        //
-        // Replacement keeps its own exclusion in front of that check. Overwriting a live key fires
-        // the OLD entry's callback, and the token for the replacement is published a moment later,
-        // so the cheap reason test settles the common case without depending on the ordering at all.
-        options.RegisterPostEvictionCallback(
-            (evictedKey, _, reason, state) =>
-            {
-                if (reason != EvictionReason.Replaced)
-                    _keys.TryRemove(new KeyValuePair<string, object>(evictedKey.ToString()!, state!));
-            },
-            token);
-
-        using (await _keyLocks.AcquireAsync(key, cancellationToken).ConfigureAwait(false))
-        {
-            cache.Set(key, value, options);
-            _keys[key] = token;
-        }
+        });
     }
 
     /// <inheritdoc />
-    /// <remarks>Same stripe and same order as <see cref="SetAsync{T}"/>: cache, then <c>_keys</c>.</remarks>
     public async Task RemoveAsync(string key, CancellationToken cancellationToken = default)
     {
-        using (await _keyLocks.AcquireAsync(key, cancellationToken).ConfigureAwait(false))
-        {
-            cache.Remove(key);
-            _keys.TryRemove(key, out _);
-        }
+        var storedKey = await StoredKeyAsync(key, cancellationToken).ConfigureAwait(false);
+        _cache.Remove(storedKey);
     }
 
     /// <inheritdoc />
     /// <remarks>
-    /// The candidate list is a snapshot (<see cref="ConcurrentDictionary{TKey,TValue}.Keys"/> already
-    /// copies), so it is enumerated outside every lock. Each key is then removed under its own stripe,
-    /// one at a time, and the stripe is released before the next one is taken. Handles are never
-    /// accumulated across the loop: distinct keys can map to the same stripe and to different stripes
-    /// in a different relative order, so holding several at once would let two prefix removals block
-    /// on each other's stripes and deadlock.
-    /// <para>
-    /// The prefix is checked against the same boundary contract <see cref="HybridCacheService"/>
-    /// enforces (empty, or ending in <c>:</c>), so a prefix that only this store could honor fails
-    /// here too rather than first in production on the two-level cache.
-    /// </para>
+    /// Replaces the prefix's generation token, so every entry under it is a miss from now on. The
+    /// prefix is checked against the same boundary contract <see cref="HybridCacheService"/>
+    /// enforces (empty, or ending in <c>:</c>).
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="prefix"/> is non-empty and does not end with <c>:</c>.</exception>
     public Task RemoveByPrefixAsync(string prefix, CancellationToken cancellationToken = default)
     {
         CachePrefixContract.EnsureBoundary(prefix);
-        return RemoveMatchingAsync(prefix, cancellationToken);
+        return _generations.InvalidateAsync(prefix, cancellationToken);
     }
 
-    /// <summary>Removes every tracked key that starts with <paramref name="prefix"/>, one stripe at a time.</summary>
-    /// <param name="prefix">The validated prefix.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    private async Task RemoveMatchingAsync(string prefix, CancellationToken cancellationToken)
+    /// <inheritdoc />
+    /// <remarks>
+    /// Get, then the key's stripe, then a double-check, then factory and set. Presence comes from
+    /// <see cref="TryGetAsync{T}"/>, so a cached <c>default(T)</c> of a value type counts as a hit.
+    /// </remarks>
+    public async Task<T> GetOrCreateAsync<T>(
+        string key,
+        Func<CancellationToken, Task<T>> factory,
+        TimeSpan? expiration = null,
+        CancellationToken cancellationToken = default)
     {
-        foreach (var key in _keys.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)))
+        ArgumentNullException.ThrowIfNull(factory);
+
+        // Fast path: no lock on a hit.
+        var (found, cached) = await TryGetAsync<T>(key, cancellationToken).ConfigureAwait(false);
+        if (found)
+            return cached!;
+
+        using (await _createLocks.AcquireAsync(key, cancellationToken).ConfigureAwait(false))
         {
-            using (await _keyLocks.AcquireAsync(key, cancellationToken).ConfigureAwait(false))
-            {
-                cache.Remove(key);
-                _keys.TryRemove(key, out _);
-            }
+            // Double-check: the caller that held the stripe has populated the key by now, so the
+            // waiters read the fresh entry instead of re-running the factory.
+            (found, cached) = await TryGetAsync<T>(key, cancellationToken).ConfigureAwait(false);
+            if (found)
+                return cached!;
+
+            var created = await factory(cancellationToken).ConfigureAwait(false);
+            await SetAsync(key, created, expiration, cancellationToken).ConfigureAwait(false);
+            return created;
         }
+    }
+
+    /// <summary>The key an entry is stored under: the caller's key plus its generation suffix.</summary>
+    /// <param name="key">The caller-supplied key.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The stored key.</returns>
+    private async ValueTask<string> StoredKeyAsync(string key, CancellationToken cancellationToken)
+    {
+        var suffix = await _generations.SuffixAsync(key, cancellationToken).ConfigureAwait(false);
+        return string.Concat(key, suffix);
     }
 }

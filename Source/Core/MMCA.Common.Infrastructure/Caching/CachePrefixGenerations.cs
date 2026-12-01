@@ -6,7 +6,7 @@ using StackExchange.Redis;
 namespace MMCA.Common.Infrastructure.Caching;
 
 /// <summary>
-/// Prefix invalidation for <see cref="HybridCacheService"/> without walking the keyspace: every
+/// Prefix invalidation for <see cref="HybridCacheService"/> and <see cref="MemoryCacheService"/> without walking the keyspace: every
 /// invalidation boundary of a key (the empty root, then each prefix ending at a <c>:</c>) carries a
 /// generation token, and the tokens in force are folded into the key the entry is stored under.
 /// Invalidating a prefix replaces its token, so every entry written under the old token simply
@@ -46,16 +46,17 @@ namespace MMCA.Common.Infrastructure.Caching;
 /// </para>
 /// <para>
 /// <b>Without a multiplexer</b> the tokens live in this process only, which is exact for a
-/// single-process host and makes an invalidation reach no other replica; that is warned once.
+/// single-process host and makes an invalidation reach no other replica; that is warned once
+/// (<see cref="MemoryCacheService"/>, process-local by design, discards the warning).
 /// </para>
 /// <para>
 /// <b>Redis outage.</b> A failed token read never fails the cache call. It answers with the last
 /// token this process knew for the boundary, or, for a boundary it never saw, the empty baseline.
-/// The baseline is deliberate: the single-use records, counters and flags the authentication
-/// services keep in this cache (the login lockout flag and failure counters, registration
-/// throttles, idempotency records) sit under boundaries nobody invalidates, so the baseline keeps
-/// them in the keyspace every replica shares, and lockout and rate limits keep working on a cold or
-/// newly scaled-out replica. A random fallback would move them to a private keyspace and fail open
+/// The baseline is deliberate: the single-use records and flags the authentication services keep
+/// in this cache (the login lockout flag, idempotency records) sit under boundaries nobody
+/// invalidates, so the baseline keeps them in the keyspace every replica shares, and the lockout
+/// keeps working on a cold or newly scaled-out replica (the counters live in the counter store,
+/// outside this keyspace). A random fallback would move them to a private keyspace and fail open
 /// for the outage's length. The cost, stated plainly: during a partial outage (L2 reads succeed
 /// while generation reads fail) a cold replica can address the pre-invalidation entries of a prefix
 /// that WAS invalidated, until their TTL. Either answer is remembered for one local duration, so an

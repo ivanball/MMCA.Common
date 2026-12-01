@@ -70,15 +70,53 @@ public sealed class RateLimitAlgorithmSelectionTests
         limiter.Should().BeOfType<RemainingWindowFixedWindowRateLimiter>();
     }
 
-    // The login throttle stays per-instance even with the distributed flag on: per-account lockout
-    // already backs it, and a login throttle that fails open on a Redis outage is a worse trade
-    // than one that stays local.
+    // H5: the login throttle shares one allowance per IP across instances when the distributed flag
+    // is on, so its allowance does not grow with the replica count. Unlike the other partitions it counts
+    // locally on a Redis fault instead of failing open: a login throttle switched off for an outage's
+    // length is a worse trade than one that stays local.
     [Fact]
-    public void AuthIpPartition_WhenDistributed_StaysInMemory()
+    public void AuthIpPartition_WhenDistributedAndRedisIsPresent_BuildsTheSharedCounterLimiterThatCountsLocallyOnAFault()
     {
         var partition = WebApplicationBuilderExtensions.AuthIpRateLimitPartition(
             AuthenticatedContext(withRedis: true),
             new RateLimitingSettings { Distributed = true });
+
+        using var limiter = ResolveLimiter(partition);
+
+        limiter.Should().BeOfType<RedisFixedWindowRateLimiter>();
+        CountsLocallyOnFault(limiter).Should().BeTrue();
+    }
+
+    [Fact]
+    public void GlobalPartition_WhenDistributed_FailsOpenOnAFault()
+    {
+        var partition = WebApplicationBuilderExtensions.GlobalRateLimitPartition(
+            AuthenticatedContext(withRedis: true),
+            new RateLimitingSettings { Distributed = true });
+
+        using var limiter = ResolveLimiter(partition);
+
+        CountsLocallyOnFault(limiter).Should().BeFalse("capacity protection must never reject a healthy request over a Redis outage");
+    }
+
+    [Fact]
+    public void AuthIpPartition_WhenDistributedButRedisIsAbsent_FallsBackToTheInMemoryLimiter()
+    {
+        var partition = WebApplicationBuilderExtensions.AuthIpRateLimitPartition(
+            AuthenticatedContext(),
+            new RateLimitingSettings { Distributed = true });
+
+        using var limiter = ResolveLimiter(partition);
+
+        limiter.Should().BeOfType<RemainingWindowFixedWindowRateLimiter>();
+    }
+
+    [Fact]
+    public void AuthIpPartition_WhenNotDistributed_StaysInMemoryEvenWithRedis()
+    {
+        var partition = WebApplicationBuilderExtensions.AuthIpRateLimitPartition(
+            AuthenticatedContext(withRedis: true),
+            new RateLimitingSettings());
 
         using var limiter = ResolveLimiter(partition);
 
@@ -96,6 +134,12 @@ public sealed class RateLimitAlgorithmSelectionTests
 
         limiter.Should().BeOfType<SlidingWindowRateLimiter>();
     }
+
+    /// <summary>Reads the fault mode a Redis limiter was built with.</summary>
+    private static bool CountsLocallyOnFault(RateLimiter limiter) =>
+        (bool)typeof(RedisFixedWindowRateLimiter)
+            .GetField("_countLocallyOnFault", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(limiter)!;
 
     /// <summary>
     /// Invokes the partition's limiter factory. <c>RateLimitPartition&lt;TKey&gt;.Factory</c> is

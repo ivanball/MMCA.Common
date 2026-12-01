@@ -1,1 +1,6 @@
 #nullable enable
+MMCA.Common.Application.Interfaces.ICounterStore
+MMCA.Common.Application.Interfaces.ICounterStore.GetAsync(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!
+MMCA.Common.Application.Interfaces.ICounterStore.IncrementAsync(string! key, System.TimeSpan window, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!
+MMCA.Common.Application.Interfaces.ICounterStore.ResetAsync(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+*REMOVED*MMCA.Common.Application.Interfaces.ICacheService.IncrementAsync(string! key, System.TimeSpan expiration, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!

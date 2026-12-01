@@ -183,23 +183,7 @@ public sealed class HybridCacheServiceRedisTests : IAsyncLifetime
         (await sut.GetAsync<string>($"{prefix}a", TestContext.Current.CancellationToken)).Should().BeNull();
     }
 
-    // ── Counters across replicas ──
-    [Fact]
-    public async Task IncrementAsync_AcrossTwoInstancesSharingOneRedis_StaysMonotonic()
-    {
-        // Two services with independent in-process caches over one server: the shape of two replicas
-        // behind a load balancer. A counter served from either L1 would repeat a value here.
-        var replicaA = CreateSut();
-        var replicaB = CreateSut();
-        var key = $"login:attempts:{Guid.NewGuid():N}";
-        var ttl = TimeSpan.FromMinutes(5);
-
-        (await replicaA.IncrementAsync(key, ttl, TestContext.Current.CancellationToken)).Should().Be(1);
-        (await replicaB.IncrementAsync(key, ttl, TestContext.Current.CancellationToken)).Should().Be(2);
-        (await replicaA.IncrementAsync(key, ttl, TestContext.Current.CancellationToken)).Should().Be(3);
-        (await replicaB.IncrementAsync(key, ttl, TestContext.Current.CancellationToken)).Should().Be(4);
-    }
-
+    // -- Single-use records across replicas --
     [Fact]
     public async Task GetFromSharedStoreAsync_AfterAnotherInstanceRemovedTheKey_IsAMissDespiteTheLocalCopy()
     {
@@ -216,19 +200,6 @@ public sealed class HybridCacheServiceRedisTests : IAsyncLifetime
 
         var read = await ((ICacheService)replicaB).GetFromSharedStoreAsync<string>(key, TestContext.Current.CancellationToken);
         read.Should().BeNull("the record was consumed on another replica; only B's local copy still holds it");
-    }
-
-    [Fact]
-    public async Task IncrementAsync_AppliesATtlSoCountersDoNotLeak()
-    {
-        var sut = CreateSut();
-        var key = $"login:attempts:{Guid.NewGuid():N}";
-
-        await sut.IncrementAsync(key, TimeSpan.FromMinutes(5), TestContext.Current.CancellationToken);
-
-        var ttl = await _multiplexer.GetDatabase().KeyTimeToLiveAsync($"hc:{key}");
-        ttl.Should().NotBeNull("a rate-limit counter without a TTL never resets and locks the subject out forever");
-        ttl!.Value.Should().BeGreaterThan(TimeSpan.Zero).And.BeLessThanOrEqualTo(TimeSpan.FromMinutes(5));
     }
 
     // ── GetOrCreateAsync over a real server ──

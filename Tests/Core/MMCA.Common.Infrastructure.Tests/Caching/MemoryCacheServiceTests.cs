@@ -1,11 +1,8 @@
-using System.Collections;
 using System.Globalization;
-using System.Reflection;
 using AwesomeAssertions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Caching;
-using MMCA.Common.Shared.Concurrency;
 
 namespace MMCA.Common.Infrastructure.Tests.Caching;
 
@@ -221,83 +218,95 @@ public sealed class MemoryCacheServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task RemoveByPrefixAsync_AfterExpiry_DoesNotResurrectTracking()
+    public async Task RemoveByPrefixAsync_AfterExpiry_StillAcceptsNewEntries()
     {
-        // The callback must still clean up on a genuine eviction; only Replaced is exempt.
         await _sut.SetAsync("product:1", "value", TimeSpan.FromMilliseconds(1));
         _cache.AdvanceClock(TimeSpan.FromSeconds(1));
-
-        // Touch the cache so MemoryCache processes the expiry, then wait for its callback to run.
         (await _sut.GetAsync<string>("product:1")).Should().BeNull();
-        await _cache.WaitForEvictionCallbacksAsync(1);
 
-        TrackedKeysOf(_sut).Should().NotContain("product:1", "a genuine expiry removes its own tracking record");
         await FluentActions.Invoking(() => _sut.RemoveByPrefixAsync("product:"))
             .Should().NotThrowAsync();
+
+        await _sut.SetAsync("product:1", "fresh");
+        (await _sut.GetAsync<string>("product:1")).Should().Be("fresh");
     }
 
-    // ── The cache and the key table must move as one ──
-    // Both SetAsync and RemoveByPrefixAsync mutate two structures: the IMemoryCache entry and the
-    // tracking table that makes prefix eviction possible at all. Without mutual exclusion a Set can
-    // land between a removal's two steps (or the removal between the Set's), leaving a LIVE cache
-    // entry the table no longer tracks: invisible to every later prefix invalidation and clearable
-    // only by its TTL. The post-eviction callback cannot repair that, so the stripe has to prevent it.
+    // -- Generation tokens (the same model the two-level cache uses) --
+    // RemoveByPrefixAsync replaces the prefix's token instead of walking a key index, so the
+    // observable contract is: every key under the prefix misses at once, a key outside it does not,
+    // and a write after the invalidation is served normally.
     [Fact]
-    public async Task RemoveByPrefixAsync_InterleavedWithSetAsync_CannotLeaveALiveUntrackedEntry()
+    public async Task RemoveByPrefixAsync_ThenSetAsync_ServesTheNewEntry()
+    {
+        await _sut.SetAsync("product:1", "old");
+
+        await _sut.RemoveByPrefixAsync("product:");
+        await _sut.SetAsync("product:1", "new");
+
+        (await _sut.GetAsync<string>("product:1")).Should().Be("new");
+    }
+
+    [Fact]
+    public async Task RemoveByPrefixAsync_ReachesNestedKeysButNotSiblings()
+    {
+        await _sut.SetAsync("product:1:detail", "A");
+        await _sut.SetAsync("product:2:detail", "B");
+        await _sut.SetAsync("products:1", "C");
+
+        await _sut.RemoveByPrefixAsync("product:1:");
+
+        (await _sut.GetAsync<string>("product:1:detail")).Should().BeNull();
+        (await _sut.GetAsync<string>("product:2:detail")).Should().Be("B");
+
+        await _sut.RemoveByPrefixAsync("product:");
+
+        (await _sut.GetAsync<string>("product:2:detail")).Should().BeNull();
+        (await _sut.GetAsync<string>("products:1")).Should().Be("C", "a prefix ends at its colon, so 'products:' is outside 'product:'");
+    }
+
+    [Fact]
+    public async Task RemoveByPrefixAsync_IsSeenByTryGetAndGetFromSharedStore()
+    {
+        await _sut.SetAsync("product:1", 0);
+
+        await _sut.RemoveByPrefixAsync("product:");
+
+        (await _sut.TryGetAsync<int>("product:1")).Found.Should().BeFalse();
+        (await _sut.GetFromSharedStoreAsync<int?>("product:1")).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task RemoveAsync_AfterAPrefixInvalidation_RemovesTheCurrentEntry()
+    {
+        await _sut.RemoveByPrefixAsync("product:");
+        await _sut.SetAsync("product:1", "current");
+
+        await _sut.RemoveAsync("product:1");
+
+        (await _sut.GetAsync<string>("product:1")).Should().BeNull();
+    }
+
+    // A write racing an invalidation lands either before it (and is invalidated) or after it (and is
+    // served); the value written before both can never come back.
+    [Fact]
+    public async Task RemoveByPrefixAsync_RacingSetAsync_NeverServesTheValueFromBeforeTheInvalidation()
     {
         const string cacheKey = "product:1";
-        await _sut.SetAsync(cacheKey, "first");
 
-        // Force the interleaving rather than racing for it: the test takes the key's own stripe, so
-        // both operations park at exactly the point where the unsynchronized version could interleave.
-        var gate = await KeyLocksOf(_sut).AcquireAsync(cacheKey);
-
-        var set = Task.Run(() => _sut.SetAsync(cacheKey, "second"));
-        var removeByPrefix = Task.Run(() => _sut.RemoveByPrefixAsync("product:"));
-
-        await Task.Delay(100);
-
-        set.IsCompleted.Should().BeFalse("SetAsync must wait for the key's stripe");
-        removeByPrefix.IsCompleted.Should().BeFalse("RemoveByPrefixAsync must wait for the key's stripe");
-        (await _sut.GetAsync<string>(cacheKey)).Should().Be("first", "no half of either mutation may be visible");
-        TrackedKeysOf(_sut).Should().Contain(cacheKey, "no half of either mutation may be visible");
-
-        gate.Dispose();
-        await Task.WhenAll(set, removeByPrefix);
-
-        // Whichever order the stripe hands out, the two structures still agree afterwards: the entry
-        // is either gone, or present AND tracked. Present-but-untracked is the defect.
-        var live = await _sut.GetAsync<string>(cacheKey);
-        if (live is not null)
+        for (var round = 0; round < 50; round++)
         {
-            TrackedKeysOf(_sut).Should().Contain(
-                cacheKey, "a live entry the table does not track survives every future prefix invalidation");
+            await _sut.SetAsync(cacheKey, "first");
+
+            var set = Task.Run(() => _sut.SetAsync(cacheKey, "second"));
+            var removeByPrefix = Task.Run(() => _sut.RemoveByPrefixAsync("product:"));
+            await Task.WhenAll(set, removeByPrefix);
+
+            (await _sut.GetAsync<string>(cacheKey)).Should().NotBe("first");
         }
     }
 
     [Fact]
-    public async Task RemoveAsync_TakesTheSameStripeAsSetAsync()
-    {
-        const string cacheKey = "product:1";
-        await _sut.SetAsync(cacheKey, "first");
-
-        var gate = await KeyLocksOf(_sut).AcquireAsync(cacheKey);
-        var remove = Task.Run(() => _sut.RemoveAsync(cacheKey));
-
-        await Task.Delay(100);
-
-        remove.IsCompleted.Should().BeFalse("RemoveAsync must wait for the key's stripe");
-        (await _sut.GetAsync<string>(cacheKey)).Should().Be("first");
-
-        gate.Dispose();
-        await remove;
-
-        (await _sut.GetAsync<string>(cacheKey)).Should().BeNull();
-        TrackedKeysOf(_sut).Should().NotContain(cacheKey);
-    }
-
-    [Fact]
-    public async Task RemoveByPrefixAsync_AfterSet_EvictsTheEntryAndItsTrackingRecord()
+    public async Task RemoveByPrefixAsync_AfterSet_EvictsTheEntry()
     {
         await _sut.SetAsync("product:1", "A");
         await _sut.SetAsync("category:1", "C");
@@ -306,23 +315,5 @@ public sealed class MemoryCacheServiceTests : IDisposable
 
         (await _sut.GetAsync<string>("product:1")).Should().BeNull();
         (await _sut.GetAsync<string>("category:1")).Should().Be("C");
-        TrackedKeysOf(_sut).Should().NotContain("product:1");
-        TrackedKeysOf(_sut).Should().Contain("category:1");
     }
-
-    /// <summary>Reads the per-instance stripe set so a test can force a specific interleaving.</summary>
-    private static KeyedSemaphoreStripe KeyLocksOf(MemoryCacheService service) =>
-        (KeyedSemaphoreStripe)FieldOf(service, "_keyLocks");
-
-    /// <summary>
-    /// Snapshots the tracking table's keys. Read through the non-generic dictionary interface so the
-    /// test does not pin the value type the implementation happens to track records with.
-    /// </summary>
-    private static IReadOnlyList<string> TrackedKeysOf(MemoryCacheService service) =>
-        [.. ((IDictionary)FieldOf(service, "_keys")).Keys.Cast<string>()];
-
-    private static object FieldOf(MemoryCacheService service, string name) =>
-        typeof(MemoryCacheService)
-            .GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetValue(service)!;
 }
