@@ -406,7 +406,7 @@
          here, and MMCA.Common.Azure references it so every Azure host that connects with
          Authentication=Active Directory Managed Identity keeps working (the 2026-09-16 ADC startup
          failure). Bump the two together. -->
-    <PackageVersion Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="7.1.2" />
+    <PackageVersion Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="8.0.0" />
     <PackageVersion Include="Respawn" Version="7.0.0" />
     <!-- Health Checks. AspNetCore.HealthChecks.Redis is deliberately absent: its check issues
          CLUSTER INFO against any server StackExchange.Redis 3.x reports as clustered, which Azure
