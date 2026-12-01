@@ -1,4 +1,5 @@
 using Microsoft.JSInterop;
+using MMCA.Common.UI.Common;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.Tokens;
 
@@ -33,7 +34,7 @@ internal sealed class HandoffTokenRefresher(IJSRuntime jsRuntime, SessionHandoff
                 ? TokenAcquisition.Acquired(accessToken)
                 : TokenAcquisition.Unavailable;
         }
-        catch (Exception ex) when (ex is InvalidOperationException or JSDisconnectedException or JSException or OperationCanceledException)
+        catch (Exception ex) when (JsInteropFailure.IsUnavailable(ex))
         {
             // JS interop unavailable (SSR prerender / disconnected circuit), a cancelled call, or the
             // endpoint failing transiently: the server-side cookie path handles the interop-less phases.
@@ -57,7 +58,7 @@ internal sealed class HandoffSessionCookieSync(IJSRuntime jsRuntime, SessionHand
         {
             return await jsRuntime.InvokeAsync<bool>("mmcaAuthHandoff.setCookie", protector.ProtectTokenPair(accessToken, refreshToken));
         }
-        catch (Exception ex) when (IsInteropUnavailable(ex))
+        catch (Exception ex) when (JsInteropFailure.IsUnavailable(ex))
         {
             return false;
         }
@@ -69,12 +70,9 @@ internal sealed class HandoffSessionCookieSync(IJSRuntime jsRuntime, SessionHand
         {
             return await jsRuntime.InvokeAsync<bool>("mmcaAuthCookie.clear");
         }
-        catch (Exception ex) when (IsInteropUnavailable(ex))
+        catch (Exception ex) when (JsInteropFailure.IsUnavailable(ex))
         {
             return false;
         }
     }
-
-    private static bool IsInteropUnavailable(Exception ex) =>
-        ex is InvalidOperationException or JSDisconnectedException or JSException or OperationCanceledException;
 }
