@@ -45,15 +45,6 @@ public sealed class AzureServiceBusReceiverTests
     }
 
     [Fact]
-    public void ProcessorOptions_NonPositiveBackpressure_FallsBackToTheDefaults()
-    {
-        var options = AzureServiceBusReceiver.BuildProcessorOptions(new MessageBusSettings { PrefetchCount = 0, ConcurrentMessageLimit = -1 });
-
-        options.MaxConcurrentCalls.Should().Be(AzureServiceBusReceiver.DefaultMaxConcurrentCalls);
-        options.PrefetchCount.Should().Be(AzureServiceBusReceiver.DefaultPrefetchCount);
-    }
-
-    [Fact]
     public void ProcessorOptions_RenewTheLockFarBeyondTheRetryBudget() =>
         AzureServiceBusReceiver.BuildProcessorOptions(new MessageBusSettings())
             .MaxAutoLockRenewalDuration.Should().BeGreaterThanOrEqualTo(TimeSpan.FromMinutes(10));

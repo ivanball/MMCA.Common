@@ -98,21 +98,4 @@ public sealed class BrokerTransportPoliciesTests
 
         act.Should().Throw<ArgumentNullException>();
     }
-
-    [Theory]
-    [InlineData(null, null)]
-    [InlineData(0, null)]
-    [InlineData(-1, null)]
-    [InlineData(16, 16)]
-    public void ResolvePrefetchCount_KeepsOnlyAPositiveValue(int? configured, int? expected) =>
-        BrokerTransportPolicies.ResolvePrefetchCount(new MessageBusSettings { PrefetchCount = configured })
-            .Should().Be(expected);
-
-    [Theory]
-    [InlineData(null, null)]
-    [InlineData(0, null)]
-    [InlineData(8, 8)]
-    public void ResolveConcurrentMessageLimit_KeepsOnlyAPositiveValue(int? configured, int? expected) =>
-        BrokerTransportPolicies.ResolveConcurrentMessageLimit(new MessageBusSettings { ConcurrentMessageLimit = configured })
-            .Should().Be(expected);
 }

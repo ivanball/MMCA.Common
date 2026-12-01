@@ -35,8 +35,11 @@ public sealed class ApplicationSettings
     /// <summary>
     /// Controls the database initialization strategy on startup.
     /// <list type="bullet">
-    ///   <item><c>"Migrate"</c> applies pending EF Core migrations (development/testing).</item>
-    ///   <item><c>"None"</c> skips initialization and throws if pending migrations exist (production).</item>
+    ///   <item><c>"Migrate"</c> (the default) applies pending EF Core migrations at startup in every
+    ///   environment, production included. It is multi-replica safe: replicas serialize on EF's
+    ///   migrations lock under a raised command timeout.</item>
+    ///   <item><c>"None"</c> skips initialization and throws if pending migrations exist: the posture
+    ///   for a deployment that applies migrations out of band.</item>
     /// </list>
     /// Any other value fails startup.
     /// </summary>

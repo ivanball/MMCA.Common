@@ -1001,7 +1001,6 @@
         "dependencies": {
           "FluentValidation.DependencyInjectionExtensions": "[12.2.0, )",
           "MMCA.Common.Domain": "[0.0.0-dev, )",
-          "Microsoft.Extensions.Configuration.Json": "[10.0.15, )",
           "Microsoft.FeatureManagement": "[4.8.0, )",
           "MiniProfiler.Shared": "[4.5.4, )",
           "System.Linq.Dynamic.Core": "[1.7.4, )"
@@ -2383,7 +2382,6 @@
         "dependencies": {
           "FluentValidation.DependencyInjectionExtensions": "[12.2.0, )",
           "MMCA.Common.Domain": "[0.0.0-dev, )",
-          "Microsoft.Extensions.Configuration.Json": "[11.0.0, )",
           "Microsoft.FeatureManagement": "[4.8.0, )",
           "MiniProfiler.Shared": "[4.5.4, )",
           "System.Linq.Dynamic.Core": "[1.7.4, )"

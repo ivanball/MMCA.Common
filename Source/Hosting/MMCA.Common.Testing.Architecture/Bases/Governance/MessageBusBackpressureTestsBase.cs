@@ -5,8 +5,8 @@ namespace MMCA.Common.Testing.Architecture;
 
 /// <summary>
 /// Broker backpressure gate (rubric section 12). <c>MMCA.Common.Infrastructure.Messaging.MessageBusSettings</c>
-/// leaves <c>PrefetchCount</c> and <c>ConcurrentMessageLimit</c> null by default and ignores values of
-/// zero or less, so a service whose <c>MessageBus</c> section omits them silently runs on the
+/// leaves <c>PrefetchCount</c> and <c>ConcurrentMessageLimit</c> null by default (a value below 1 fails
+/// the host at start), so a service whose <c>MessageBus</c> section omits them silently runs on the
 /// transport's own defaults. For every service in <see cref="Services"/>, both knobs must be set and
 /// positive in its <c>appsettings.json</c>, and the prefetch window must be at least the concurrency
 /// it feeds.
@@ -79,7 +79,7 @@ public abstract class MessageBusBackpressureTestsBase
         }
 
         violations.Should().BeEmpty(
-            because: "a service whose MessageBus section omits PrefetchCount or ConcurrentMessageLimit (or sets one to zero or less) silently runs on the transport defaults, and a prefetch window below the concurrency starves its consumers (rubric section 12): "
+            because: "a service whose MessageBus section omits PrefetchCount or ConcurrentMessageLimit silently runs on the transport defaults, one that sets either below 1 fails at start, and a prefetch window below the concurrency starves its consumers (rubric section 12): "
                 + string.Join("; ", violations));
     }
 

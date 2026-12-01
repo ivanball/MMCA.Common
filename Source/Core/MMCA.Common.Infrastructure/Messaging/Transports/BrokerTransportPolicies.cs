@@ -3,8 +3,10 @@ namespace MMCA.Common.Infrastructure.Messaging.Transports;
 /// <summary>
 /// The receive-side policies every broker transport shares, as pure functions of
 /// <see cref="MessageBusSettings"/>, so the receive pipeline and every transport read one definition:
-/// the exponential in-process retry delay, the second-level redelivery intervals (clamped to the
-/// transport's delay cap), and the two backpressure knobs.
+/// the exponential in-process retry delay and the second-level redelivery intervals (clamped to the
+/// transport's delay cap). The two backpressure knobs need no policy here: each transport reads
+/// <see cref="MessageBusSettings.PrefetchCount"/> and <see cref="MessageBusSettings.ConcurrentMessageLimit"/>
+/// directly, and a value below 1 has already failed the host at start.
 /// </summary>
 /// <remarks>
 /// In-process retry absorbs a blip measured in seconds; second-level redelivery re-enqueues the
@@ -72,33 +74,5 @@ public static class BrokerTransportPolicies
             .Where(seconds => seconds > 0)
             .Select(seconds => TimeSpan.FromSeconds(seconds))
             .Select(interval => interval > cap ? cap : interval)];
-    }
-
-    /// <summary>
-    /// The prefetch window a transport applies, or <see langword="null"/> to keep its own default.
-    /// Range-guarded HERE rather than with a <c>[Range]</c> attribute: <c>AddBrokerMessaging</c> binds
-    /// the section with <c>Get&lt;MessageBusSettings&gt;()</c>, which never runs DataAnnotations, so a
-    /// value of zero or less is left unapplied instead of stalling the receiver.
-    /// </summary>
-    /// <param name="settings">The bound message-bus settings.</param>
-    /// <returns>The positive prefetch count, or <see langword="null"/>.</returns>
-    public static int? ResolvePrefetchCount(MessageBusSettings settings)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-
-        return settings.PrefetchCount is > 0 ? settings.PrefetchCount : null;
-    }
-
-    /// <summary>
-    /// The concurrency cap a transport's receiver applies, or <see langword="null"/> to keep its own
-    /// default. Guarded the same way as <see cref="ResolvePrefetchCount"/>.
-    /// </summary>
-    /// <param name="settings">The bound message-bus settings.</param>
-    /// <returns>The positive concurrent message limit, or <see langword="null"/>.</returns>
-    public static int? ResolveConcurrentMessageLimit(MessageBusSettings settings)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-
-        return settings.ConcurrentMessageLimit is > 0 ? settings.ConcurrentMessageLimit : null;
     }
 }
