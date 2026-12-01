@@ -35,14 +35,22 @@ namespace MMCA.Common.Application.Auth.Administration;
 /// workflow serves an aggregate that stores exactly one, so a request carrying zero or two is a
 /// validation failure (<see cref="CreateExactlyOneRoleError"/>) rather than something to silently
 /// truncate. Assigning the role the account already holds is a no-op success: nothing is saved and
-/// nothing is revoked, so re-submitting the same value does not sign the account out. A real change
-/// revokes the live refresh sessions, because the role travels in the access token.
+/// nothing is revoked, so re-submitting the same value does not sign the account out.
+/// </para>
+/// <para>
+/// <b>A role change does not sign the account out.</b> A real change is saved and nothing else: the
+/// live refresh sessions stay, because the refresh path re-reads the account and mints the successor
+/// access token from the role stored NOW, so the next refresh already carries the new role. Revoking
+/// them would not shorten the old role's life either, since an access token already issued keeps its
+/// role claim until it expires (one access-token lifetime, the window ADR-020 accepts), and it would
+/// force every promoted or demoted user to sign in again. A change that must take effect at once is a
+/// lock, which writes the marker that refuses the issued access tokens.
 /// </para>
 /// </remarks>
 /// <typeparam name="TUser">The app's <c>User</c> aggregate.</typeparam>
 /// <typeparam name="TUserDto">The app's administration-facing user DTO.</typeparam>
 /// <param name="unitOfWork">Repository access to the user aggregate.</param>
-/// <param name="refreshSessions">The account's refresh sessions, revoked on lock and on a role change.</param>
+/// <param name="refreshSessions">The account's refresh sessions, revoked on lock.</param>
 /// <param name="timeProvider">Clock for the lock instant and the revocation instant.</param>
 /// <param name="markerWriter">
 /// Writes and clears the soft-deleted user marker that blocks the account's issued access tokens.
@@ -142,7 +150,7 @@ public abstract partial class UserAdministrationServiceBase<TUser, TUserDto>(
     /// requested role (<see cref="ValidateRequestedRole"/>) before the account is loaded, loads the
     /// account (not found otherwise), applies the role (<see cref="ApplyRole"/>), and returns success
     /// with nothing saved when the stored role (<see cref="GetRole"/>) did not change. A change is
-    /// saved and the live refresh sessions are revoked.
+    /// saved; the live refresh sessions are left alone, since the next refresh mints from the new role.
     /// </remarks>
     public async Task<Result> SetRolesAsync(
         UserIdentifierType userId,
@@ -180,17 +188,13 @@ public abstract partial class UserAdministrationServiceBase<TUser, TUserDto>(
         var newRole = GetRole(user);
         if (string.Equals(previousRole, newRole, StringComparison.Ordinal))
         {
-            // Already holds it: nothing to write, and nothing to revoke. Re-submitting the same
-            // value must not sign the account out.
+            // Already holds it: nothing to write.
             return Result.Success();
         }
 
+        // Saved only: the sessions stay live. The refresh path re-reads the account and mints from the
+        // stored role, so the next refresh carries the new one without a fresh sign-in.
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-
-        // The role travels in the access token, so a change that left the live sessions alone would
-        // keep the old capability set working until every issued token expired.
-        await RefreshSessionRevocation.RevokeAllAsync(refreshSessions, timeProvider, userId, cancellationToken)
-            .ConfigureAwait(false);
 
         LogRoleChanged(logger, userId, previousRole, newRole);
         return Result.Success();
