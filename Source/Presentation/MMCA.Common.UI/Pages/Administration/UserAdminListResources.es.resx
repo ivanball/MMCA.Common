@@ -85,7 +85,7 @@
     <value>Cambiar rol</value>
   </data>
   <data name="Confirm.Role.Message" xml:space="preserve">
-    <value>¿Cambiar el rol de {0} a {1}? Se cerrará su sesión y volverá a entrar con los nuevos permisos.</value>
+    <value>¿Cambiar el rol de {0} a {1}? Los nuevos permisos se aplican cuando su sesión se renueve, en unos minutos; no se cierra su sesión.</value>
   </data>
   <data name="Confirm.Role.Confirm" xml:space="preserve">
     <value>Cambiar rol</value>

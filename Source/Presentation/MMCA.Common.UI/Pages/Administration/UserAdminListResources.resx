@@ -85,7 +85,7 @@
     <value>Change role</value>
   </data>
   <data name="Confirm.Role.Message" xml:space="preserve">
-    <value>Change the role of {0} to {1}? They will be signed out and will sign back in with the new permissions.</value>
+    <value>Change the role of {0} to {1}? The new permissions apply when their session next refreshes, within a few minutes; they stay signed in.</value>
   </data>
   <data name="Confirm.Role.Confirm" xml:space="preserve">
     <value>Change role</value>
