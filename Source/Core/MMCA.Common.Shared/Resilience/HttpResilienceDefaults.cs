@@ -62,7 +62,10 @@ public static class HttpResilienceDefaults
     // breaker shape is stated explicitly rather than left at the library defaults: an east-west call
     // addresses a peer directly and bypasses the Gateway's active health checks, so the breaker is the
     // only thing that notices a peer going bad. A consumer whose edge is legitimately slower overrides
-    // these per client through AddTypedGrpcClient's configureResilience callback.
+    // these per client through AddTypedGrpcClient's configureResilience callback. A unary call whose
+    // caller sets no deadline gets GrpcCallDeadline, which sits below the attempt timeout, so a hung peer
+    // ends the call as DeadlineExceeded; the breaker counts that expiry, and a failing grpc-status, as a
+    // peer failure.
 
     /// <summary>
     /// Per-attempt timeout for a single gRPC call attempt: about ten times the slowest measured
@@ -70,6 +73,14 @@ public static class HttpResilienceDefaults
     /// this value, which the resilience library validates.
     /// </summary>
     public static TimeSpan GrpcAttemptTimeout => TimeSpan.FromSeconds(8);
+
+    /// <summary>
+    /// The deadline a typed gRPC client puts on a unary call whose caller set none: five seconds, about
+    /// six times the slowest measured east-west gRPC p99 (784ms) and below <see cref="GrpcAttemptTimeout"/>,
+    /// so the call's own deadline, which the peer also receives, ends a hung call first. A deadline the
+    /// caller sets always wins.
+    /// </summary>
+    public static TimeSpan GrpcCallDeadline => TimeSpan.FromSeconds(5);
 
     /// <summary>Total gRPC call timeout including all retries: two attempts plus the retry backoff.</summary>
     public static TimeSpan GrpcTotalRequestTimeout => TimeSpan.FromSeconds(20);

@@ -24,6 +24,8 @@ namespace MMCA.Common.Grpc;
 ///   <item><see cref="ErrorType.TooManyRequests"/> → <see cref="StatusCode.ResourceExhausted"/></item>
 ///   <item><see cref="ErrorType.Unavailable"/> -&gt; <see cref="StatusCode.Unavailable"/></item>
 /// </list>
+/// Decoding reverses the table through the structured trailers; a transport fault that carries none
+/// (any status) decodes as <see cref="ErrorType.Unavailable"/>.
 /// </summary>
 [SuppressMessage(
     "Naming",
@@ -77,25 +79,6 @@ public static class ResultGrpcExtensions
             {
                 throw new ResultFailureException(result.Errors);
             }
-        }
-    }
-
-    extension<T>(Result<T> result)
-    {
-        /// <summary>
-        /// Returns the success value or throws <see cref="ResultFailureException"/> on failure.
-        /// </summary>
-        /// <returns>The success value carried by the result.</returns>
-        /// <exception cref="ResultFailureException">Thrown when the result is a failure.</exception>
-        public T UnwrapOrThrow()
-        {
-            ArgumentNullException.ThrowIfNull(result);
-            if (!result.TryGetValue(out var value))
-            {
-                throw new ResultFailureException(result.Errors);
-            }
-
-            return value;
         }
     }
 
@@ -208,50 +191,63 @@ public static class ResultGrpcExtensions
         /// Converts a caught <see cref="RpcException"/> back into a failed <see cref="Result"/>,
         /// closing the round trip opened by <see cref="ToRpcException"/>. The structured
         /// <c>error-{i}-*</c> trailers win when present; a transport-level fault that carries none
-        /// degrades to a single <see cref="ErrorType.Unexpected"/> error (a retryable server fault,
-        /// HTTP 500 at the edge) coded
-        /// <c>Grpc.{StatusCode}</c> carrying the RPC detail.
+        /// degrades to a single <see cref="ErrorType.Unavailable"/> error (the peer failed or did not
+        /// answer in time, HTTP 503 at the edge) coded <c>Grpc.{StatusCode}</c> carrying the RPC detail.
+        /// The caller's own cancellation is not a failure: a <see cref="StatusCode.Cancelled"/> call
+        /// whose <paramref name="cancellationToken"/> is cancelled rethrows as an
+        /// <see cref="OperationCanceledException"/>.
         /// </summary>
+        /// <param name="cancellationToken">The token the failed call was made with.</param>
         /// <param name="source">
         /// Origin context stamped on the synthesized transport error. Defaults to the calling
         /// member's name.
         /// </param>
         /// <returns>A failed <see cref="Result"/>; never a success.</returns>
-        public Result ToResult([CallerMemberName] string source = "")
+        /// <exception cref="OperationCanceledException">The call was cancelled by <paramref name="cancellationToken"/>.</exception>
+        public Result ToResult(CancellationToken cancellationToken, [CallerMemberName] string source = "")
         {
             ArgumentNullException.ThrowIfNull(exception);
-
-            var errors = exception.Trailers.ToErrors();
-
-            return errors.Count > 0
-                ? Result.Failure(errors)
-                : Result.Failure(TransportError(exception, source));
+            return Result.Failure(DecodeFailure(exception, source, cancellationToken));
         }
 
         /// <summary>
         /// Converts a caught <see cref="RpcException"/> back into a failed <see cref="Result{T}"/>,
         /// closing the round trip opened by <see cref="ToRpcException"/>. The structured
         /// <c>error-{i}-*</c> trailers win when present; a transport-level fault that carries none
-        /// degrades to a single <see cref="ErrorType.Unexpected"/> error (a retryable server fault,
-        /// HTTP 500 at the edge) coded
-        /// <c>Grpc.{StatusCode}</c> carrying the RPC detail.
+        /// degrades to a single <see cref="ErrorType.Unavailable"/> error (the peer failed or did not
+        /// answer in time, HTTP 503 at the edge) coded <c>Grpc.{StatusCode}</c> carrying the RPC detail.
+        /// The caller's own cancellation is not a failure: a <see cref="StatusCode.Cancelled"/> call
+        /// whose <paramref name="cancellationToken"/> is cancelled rethrows as an
+        /// <see cref="OperationCanceledException"/>.
         /// </summary>
         /// <typeparam name="T">The value type the failed result stands in for.</typeparam>
+        /// <param name="cancellationToken">The token the failed call was made with.</param>
         /// <param name="source">
         /// Origin context stamped on the synthesized transport error. Defaults to the calling
         /// member's name.
         /// </param>
         /// <returns>A failed <see cref="Result{T}"/>; never a success.</returns>
-        public Result<T> ToResult<T>([CallerMemberName] string source = "")
+        /// <exception cref="OperationCanceledException">The call was cancelled by <paramref name="cancellationToken"/>.</exception>
+        public Result<T> ToResult<T>(CancellationToken cancellationToken, [CallerMemberName] string source = "")
         {
             ArgumentNullException.ThrowIfNull(exception);
-
-            var errors = exception.Trailers.ToErrors();
-
-            return errors.Count > 0
-                ? Result.Failure<T>(errors)
-                : Result.Failure<T>(TransportError(exception, source));
+            return Result.Failure<T>(DecodeFailure(exception, source, cancellationToken));
         }
+    }
+
+    /// <summary>
+    /// The shared body of both <c>ToResult</c> overloads: rethrows the caller's own cancellation, then
+    /// returns the structured trailer errors, or the synthesized transport error when there are none.
+    /// </summary>
+    private static IReadOnlyList<Error> DecodeFailure(RpcException exception, string source, CancellationToken cancellationToken)
+    {
+        if (exception.StatusCode == StatusCode.Cancelled && cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(exception.Status.Detail, exception, cancellationToken);
+        }
+
+        var errors = exception.Trailers.ToErrors();
+        return errors.Count > 0 ? errors : [TransportError(exception, source)];
     }
 
     /// <summary>
@@ -333,13 +329,17 @@ public static class ResultGrpcExtensions
     /// </summary>
     /// <remarks>
     /// A fault with no trailers never came from the peer's own <see cref="Result"/> (the peer would
-    /// have sent them), so it says nothing about the request: the peer was down, slow or unreachable.
-    /// It is therefore <see cref="ErrorType.Unexpected"/> (HTTP 500 at the edge, the top rank in
-    /// <see cref="ErrorTypeSeverity"/>), which callers treat as retryable, and never a 400-family
-    /// type, which reaches clients as a definitive "fix your request".
+    /// have sent them), so it says nothing about the request: the peer was down, slow, unreachable or
+    /// broken, or the client gave up on it (an expired deadline, an open circuit breaker, which the
+    /// client reports as <see cref="StatusCode.Internal"/>). To this service that is a dependency that
+    /// failed or did not answer in time, so it is <see cref="ErrorType.Unavailable"/> (HTTP 503 at the
+    /// edge, where retrying later can succeed), never <see cref="ErrorType.Unexpected"/>, which reports
+    /// a fault in this service itself, and never a 400-family type, which reaches clients as a
+    /// definitive "fix your request". Every status maps the same way, so the classification does not
+    /// depend on which status the client library happened to pick for a local failure.
     /// </remarks>
     private static Error TransportError(RpcException exception, string source) =>
-        Error.Unexpected(
+        Error.Unavailable(
             code: $"Grpc.{exception.StatusCode}",
             message: exception.Status.Detail,
             source: source);

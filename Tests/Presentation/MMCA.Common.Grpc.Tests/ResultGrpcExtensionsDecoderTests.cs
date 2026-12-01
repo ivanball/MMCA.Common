@@ -160,7 +160,7 @@ public sealed class ResultGrpcExtensionsDecoderTests
         var exception = original.ToRpcException();
 
         // Act
-        var result = exception.ToResult();
+        var result = exception.ToResult(CancellationToken.None);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -175,7 +175,7 @@ public sealed class ResultGrpcExtensionsDecoderTests
         var exception = original.ToRpcException();
 
         // Act
-        var result = exception.ToResult<int>();
+        var result = exception.ToResult<int>(CancellationToken.None);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -190,7 +190,7 @@ public sealed class ResultGrpcExtensionsDecoderTests
         var exception = new RpcException(new Status(StatusCode.Unavailable, "Connection reset"));
 
         // Act
-        var result = exception.ToResult("GetEventLiveInfoAsync");
+        var result = exception.ToResult(CancellationToken.None, "GetEventLiveInfoAsync");
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -198,27 +198,75 @@ public sealed class ResultGrpcExtensionsDecoderTests
         result.Errors[0].Code.Should().Be("Grpc.Unavailable");
         result.Errors[0].Message.Should().Be("Connection reset");
         result.Errors[0].Source.Should().Be("GetEventLiveInfoAsync");
-        result.Errors[0].Type.Should().Be(ErrorType.Unexpected);
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
     }
 
     // Run 18 D8: a peer outage reached clients as a definitive 400 (Failure), so a booth scan showed
-    // "not available" instead of the retry state. A transport fault is a retryable server fault.
+    // "not available" instead of the retry state. G13-2: a transport fault is a dependency that failed
+    // or did not answer in time, so it is Unavailable (HTTP 503), not an Unexpected fault in this service
+    // (HTTP 500). Internal is in the list because the client itself reports an open circuit breaker as
+    // Internal; Cancelled is a cancellation the caller did not ask for.
     [Theory]
     [InlineData(StatusCode.Unavailable)]
     [InlineData(StatusCode.DeadlineExceeded)]
     [InlineData(StatusCode.Internal)]
     [InlineData(StatusCode.Unknown)]
-    public void ToResult_TransportFaultWithoutTrailers_IsAnUnexpectedServerFault(StatusCode statusCode)
+    [InlineData(StatusCode.ResourceExhausted)]
+    [InlineData(StatusCode.Unimplemented)]
+    [InlineData(StatusCode.Cancelled)]
+    public void ToResult_TransportFaultWithoutTrailers_IsAnUnavailableDependency(StatusCode statusCode)
     {
         var exception = new RpcException(new Status(statusCode, "transport"));
 
-        var result = exception.ToResult("Validate");
-        var typed = exception.ToResult<int>("Validate");
+        var result = exception.ToResult(CancellationToken.None, "Validate");
+        var typed = exception.ToResult<int>(CancellationToken.None, "Validate");
 
-        result.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.Unexpected);
-        typed.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.Unexpected);
+        result.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.Unavailable);
+        typed.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.Unavailable);
         result.Errors[0].Code.Should().Be($"Grpc.{statusCode}");
         typed.Errors[0].Source.Should().Be("Validate");
+    }
+
+    // ── G13-3: the caller's own cancellation propagates instead of becoming a failure ──
+    [Fact]
+    public void ToResult_WhenTheCallersTokenCancelledTheCall_RethrowsOperationCanceled()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var exception = new RpcException(new Status(StatusCode.Cancelled, "Call canceled by the client."));
+
+        FluentActions.Invoking(() => exception.ToResult(cts.Token, "Validate"))
+            .Should().Throw<OperationCanceledException>()
+            .Which.Should().Match<OperationCanceledException>(e => e.CancellationToken == cts.Token && e.InnerException == exception);
+        FluentActions.Invoking(() => exception.ToResult<int>(cts.Token, "Validate"))
+            .Should().Throw<OperationCanceledException>()
+            .Which.CancellationToken.Should().Be(cts.Token);
+    }
+
+    [Fact]
+    public void ToResult_CancelledStatusWithAnUncancelledToken_IsAFailure()
+    {
+        using var cts = new CancellationTokenSource();
+        var exception = new RpcException(new Status(StatusCode.Cancelled, "Cancelled by the peer."));
+
+        var result = exception.ToResult<int>(cts.Token, "Validate");
+
+        result.Errors.Should().ContainSingle().Which.Type.Should().Be(
+            ErrorType.Unavailable,
+            "a cancellation this caller did not ask for is the peer or the transport giving up");
+    }
+
+    [Fact]
+    public void ToResult_AnotherStatusAfterTheTokenWasCancelled_IsStillDecoded()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        IReadOnlyList<Error> original = [Error.NotFoundError("Session.NotFound", "Session not found")];
+        var exception = original.ToRpcException();
+
+        var result = exception.ToResult(cts.Token, "Validate");
+
+        result.Errors.Should().BeEquivalentTo(original, "only a Cancelled status is the caller's own cancellation");
     }
 
     [Fact]
@@ -228,7 +276,7 @@ public sealed class ResultGrpcExtensionsDecoderTests
         var exception = new RpcException(new Status(StatusCode.DeadlineExceeded, "Deadline Exceeded"));
 
         // Act
-        var result = exception.ToResult<string>("GetSessionIdsByEventAsync");
+        var result = exception.ToResult<string>(CancellationToken.None, "GetSessionIdsByEventAsync");
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -243,7 +291,7 @@ public sealed class ResultGrpcExtensionsDecoderTests
         var exception = new RpcException(new Status(StatusCode.Internal, "Boom"));
 
         // Act
-        var result = exception.ToResult();
+        var result = exception.ToResult(CancellationToken.None);
 
         // Assert
         result.Errors[0].Source.Should().Be(
@@ -258,7 +306,7 @@ public sealed class ResultGrpcExtensionsDecoderTests
         RpcException exception = null!;
 
         // Act + Assert
-        FluentActions.Invoking(() => exception.ToResult("Any"))
+        FluentActions.Invoking(() => exception.ToResult(CancellationToken.None, "Any"))
             .Should().Throw<ArgumentNullException>();
     }
 }
