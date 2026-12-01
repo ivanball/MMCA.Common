@@ -17,24 +17,29 @@ namespace MMCA.Common.Application.Users.UseCases.EmailConfirmation;
 
 /// <summary>
 /// The shared send-a-confirmation-link workflow: resolve the account behind the address, mint a
-/// single-use token, and email it. Every outcome of an inline dispatch returns <see cref="Result.Success()"/>.
+/// single-use token, and email it. An inline dispatch only schedules the command as an internal
+/// command (ADR-114) and answers <see cref="Result.Success()"/>; the scheduled execution does the work,
+/// whether the inline dispatch or the app's registration flow scheduled it.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>Anti-enumeration is the whole point of the success-always rule</b>, exactly as in
-/// <c>ForgotPasswordHandlerBase</c>: a malformed address, an address with no account, an address that
-/// is already confirmed, a throttled request and a failed send all log and report success, so the
-/// response carries no signal about which addresses hold accounts. Only the request validator can
-/// produce a 400, and it only inspects the shape of the address.
+/// <c>ForgotPasswordHandlerBase</c>: the inline dispatch never looks the address up. It writes one
+/// queue row and answers success, so neither the response nor its timing depends on whether the
+/// address holds an account. Only the request validator can produce a 400, and it only inspects the
+/// shape of the address; a failure to write the queue row does not depend on the address and is
+/// returned.
 /// </para>
 /// <para>
-/// <b>The durable path is the one exception.</b> When the command runs as a scheduled internal
-/// command (ADR-114; <see cref="InternalCommandExecution.IsActive"/>), there is no anonymous caller to
-/// leak to, and acknowledging a transient fault would lose the mail the queue exists to guarantee. On
-/// that path a failed send propagates, and a throttle refusal returns its failure, so the row is
-/// retried with backoff (and dead-lettered, visibly, if it never clears) instead of being acked. The
-/// permanent outcomes (malformed address, no account, already confirmed) still succeed, which keeps the
-/// at-least-once execution idempotent. A retry issues a fresh token, replacing the undelivered one.
+/// <b>The scheduled execution</b> (<see cref="InternalCommandExecution.IsActive"/>) has no anonymous
+/// caller to leak to, and acknowledging a transient fault would lose the mail the queue exists to
+/// guarantee. A failed send propagates, and a throttle refusal returns its failure, so the row is
+/// retried with backoff (and dead-lettered, visibly, if it never clears) instead of being acked:
+/// earlier attempts that failed to send count against the per-address window, which is why a
+/// registration's row must not drop the mail on a refusal. The permanent outcomes (malformed address,
+/// no account, already confirmed) succeed, which keeps the at-least-once execution idempotent. A retry
+/// issues a fresh token, replacing the undelivered one; the token is never issued inline, so a queue
+/// row never carries the raw credential.
 /// </para>
 /// <para>
 /// The email sender is the framework's existing <see cref="IEmailSender"/>; no new abstraction ships
@@ -42,20 +47,25 @@ namespace MMCA.Common.Application.Users.UseCases.EmailConfirmation;
 /// </para>
 /// </remarks>
 /// <typeparam name="TUser">The app's <c>User</c> aggregate.</typeparam>
-/// <typeparam name="TCommand">The app's send-confirmation command record.</typeparam>
+/// <typeparam name="TCommand">
+/// The app's send-confirmation command record. It is also an <see cref="IInternalCommand"/>, because
+/// the inline dispatch schedules it; give it an <see cref="InternalCommandNameAttribute"/>.
+/// </typeparam>
 /// <param name="unitOfWork">The unit of work the lookup override reaches a read repository through.</param>
 /// <param name="tokenService">Issues the single-use confirmation token.</param>
 /// <param name="emailSender">Sends the confirmation email.</param>
+/// <param name="scheduler">Schedules the command from the inline dispatch.</param>
 /// <param name="settings">The bound email-confirmation settings.</param>
 /// <param name="logger">Logger for the confirmation audit lines.</param>
 public abstract partial class SendEmailConfirmationHandlerBase<TUser, TCommand>(
     IUnitOfWork unitOfWork,
     IEmailConfirmationTokenService tokenService,
     IEmailSender emailSender,
+    IInternalCommandScheduler scheduler,
     IOptions<EmailConfirmationSettings> settings,
     ILogger logger) : ICommandHandler<TCommand, Result>
     where TUser : AuditableAggregateRootEntity<UserIdentifierType>
-    where TCommand : ICommandWithRequest<SendEmailConfirmationRequest>
+    where TCommand : ICommandWithRequest<SendEmailConfirmationRequest>, IInternalCommand
 {
     /// <summary>The unit of work (exposed so the lookup override can reach a read repository).</summary>
     protected IUnitOfWork UnitOfWork => unitOfWork;
@@ -68,6 +78,27 @@ public abstract partial class SendEmailConfirmationHandlerBase<TUser, TCommand>(
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        return InternalCommandExecution.IsActive
+            ? await SendAsync(command, cancellationToken).ConfigureAwait(false)
+            : await ScheduleAsync(command, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The inline dispatch: one queue row, the same answer for every address.</summary>
+    private async Task<Result> ScheduleAsync(TCommand command, CancellationToken cancellationToken)
+    {
+        var scheduled = await scheduler.ScheduleAsync(command, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (scheduled.IsFailure)
+        {
+            EmailConfirmationScheduleFailed(logger);
+            return Result.Failure(scheduled.Errors);
+        }
+
+        return Result.Success();
+    }
+
+    /// <summary>The scheduled execution: resolve, issue and send (see the class remarks).</summary>
+    private async Task<Result> SendAsync(TCommand command, CancellationToken cancellationToken)
+    {
         var emailResult = Email.Create(command.Request.Email);
         if (!emailResult.TryGetValue(out var email))
         {
@@ -93,34 +124,19 @@ public abstract partial class SendEmailConfirmationHandlerBase<TUser, TCommand>(
         var tokenResult = await tokenService.IssueAsync(email.Value, user.Id, cancellationToken).ConfigureAwait(false);
         if (!tokenResult.TryGetValue(out var token))
         {
-            // On the durable path a throttle refusal is not an answer to a caller but a send that has
-            // not happened yet: earlier attempts that failed to send still count against the
-            // per-address window, so acking here would drop the mail. Fail, and let the backoff wait.
-            if (InternalCommandExecution.IsActive)
-            {
-                EmailConfirmationDeferred(logger, user.Id);
-                return Result.Failure(tokenResult.Errors);
-            }
-
-            EmailConfirmationRejected(logger, "request throttled");
-            return Result.Success();
+            // A throttle refusal is not an answer to a caller but a send that has not happened yet:
+            // earlier attempts that failed to send still count against the per-address window, so
+            // acking here would drop the mail. Fail, and let the backoff wait.
+            EmailConfirmationDeferred(logger, user.Id);
+            return Result.Failure(tokenResult.Errors);
         }
 
-        try
-        {
-            var (subject, body) = UserEmailResources.InRecipientCulture(
-                user,
-                () => (ComposeSubject(), ComposeBody(ComposeConfirmationLink(email.Value, token), token)));
-            await emailSender.SendAsync(email.Value, subject, body, isHtml: true, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException && !InternalCommandExecution.IsActive)
-        {
-            // The token is already issued and still valid, so the user can retry. Reporting the send
-            // failure to the caller would be an oracle. On the durable path the filter lets the
-            // exception through, so the processor records it and retries the row.
-            EmailConfirmationEmailFailed(logger, ex, user.Id);
-            return Result.Success();
-        }
+        // A send failure propagates: there is no caller to leak it to on this path, and the processor
+        // logs it with the stack and retries the row.
+        var (subject, body) = UserEmailResources.InRecipientCulture(
+            user,
+            () => (ComposeSubject(), ComposeBody(ComposeConfirmationLink(email.Value, token), token)));
+        await emailSender.SendAsync(email.Value, subject, body, isHtml: true, cancellationToken).ConfigureAwait(false);
 
         EmailConfirmationRequested(logger, user.Id);
         return Result.Success();
@@ -196,8 +212,8 @@ public abstract partial class SendEmailConfirmationHandlerBase<TUser, TCommand>(
     [LoggerMessage(Level = LogLevel.Information, Message = "Email confirmation requested for user {UserId}; confirmation email sent")]
     private static partial void EmailConfirmationRequested(ILogger logger, UserIdentifierType userId);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Email confirmation could not be sent for user {UserId}; the issued token stays valid")]
-    private static partial void EmailConfirmationEmailFailed(ILogger logger, Exception exception, UserIdentifierType userId);
+    [LoggerMessage(Level = LogLevel.Error, Message = "An email confirmation request could not be scheduled; no confirmation email will be sent for it")]
+    private static partial void EmailConfirmationScheduleFailed(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Scheduled email confirmation for user {UserId} was throttled; the internal command will retry")]
     private static partial void EmailConfirmationDeferred(ILogger logger, UserIdentifierType userId);

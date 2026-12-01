@@ -170,24 +170,34 @@ public sealed class PushNotification : AuditableAggregateRootEntity<PushNotifica
     public void MarkAsFailed() => Status = PushNotificationStatus.Failed;
 
     /// <summary>
-    /// Records the native (OS-level) push outcome per platform (ADR-044). A null pair means that
-    /// platform was not attempted. The overall <see cref="Status"/> is the SignalR leg's and is left
-    /// as it is.
+    /// Adds one delivery page's native (OS-level) push outcome per platform to the counts already
+    /// recorded (ADR-044). A null pair means that platform was not attempted on this page and leaves
+    /// its counts as they are; a non-null count is added to the stored one (null reading as zero), so
+    /// the first page of a send records exactly what it reports. The overall <see cref="Status"/> is
+    /// the SignalR leg's and is left as it is.
     /// </summary>
     /// <param name="deliveryUnit">
     /// The unit the counts are in (the provider's delivery unit name, at most
-    /// <see cref="NativeDeliveryUnitMaxLength"/> characters), or null when nothing was recorded.
+    /// <see cref="NativeDeliveryUnitMaxLength"/> characters), or null to keep the unit already
+    /// recorded.
     /// </param>
     /// <param name="androidSent">Android sends accepted, or null when Android was not attempted.</param>
     /// <param name="androidFailed">Android sends failed, or null when Android was not attempted.</param>
     /// <param name="appleSent">Apple sends accepted, or null when Apple was not attempted.</param>
     /// <param name="appleFailed">Apple sends failed, or null when Apple was not attempted.</param>
-    public void RecordNativePushOutcome(string? deliveryUnit, int? androidSent, int? androidFailed, int? appleSent, int? appleFailed)
+    public void AddNativePushOutcome(string? deliveryUnit, int? androidSent, int? androidFailed, int? appleSent, int? appleFailed)
     {
-        NativeDeliveryUnit = string.IsNullOrWhiteSpace(deliveryUnit) ? null : deliveryUnit;
-        AndroidSent = androidSent;
-        AndroidFailed = androidFailed;
-        AppleSent = appleSent;
-        AppleFailed = appleFailed;
+        if (!string.IsNullOrWhiteSpace(deliveryUnit))
+        {
+            NativeDeliveryUnit = deliveryUnit;
+        }
+
+        AndroidSent = Accumulate(AndroidSent, androidSent);
+        AndroidFailed = Accumulate(AndroidFailed, androidFailed);
+        AppleSent = Accumulate(AppleSent, appleSent);
+        AppleFailed = Accumulate(AppleFailed, appleFailed);
     }
+
+    private static int? Accumulate(int? recorded, int? page) =>
+        page is null ? recorded : (recorded ?? 0) + page.Value;
 }

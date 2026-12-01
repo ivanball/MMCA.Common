@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
 using MMCA.Common.Application.Interfaces.Navigation;
 using MMCA.Common.Application.Notifications;
@@ -50,17 +51,66 @@ public sealed class NotificationDependencyInjectionTests
         descriptor.Should().NotBeNull();
     }
 
+    // N6: no Null default that fails every send; the host must register its own provider.
     [Fact]
-    public void AddNotificationApplicationServices_RegistersDefaultRecipientProvider()
+    public void AddNotificationApplicationServices_RegistersNoDefaultRecipientProvider()
     {
         var services = new ServiceCollection();
         services.AddNotificationApplicationServices();
 
-        ServiceDescriptor? descriptor = services.FirstOrDefault(
-            d => d.ServiceType == typeof(INotificationRecipientProvider));
+        services.Should().NotContain(d => d.ServiceType == typeof(INotificationRecipientProvider));
+    }
 
-        descriptor.Should().NotBeNull();
-        descriptor!.ImplementationType.Should().Be<NullNotificationRecipientProvider>();
+    [Fact]
+    public void Startup_WithoutARecipientProvider_FailsNamingTheRegistration()
+    {
+        var services = new ServiceCollection();
+        services.AddNotificationApplicationServices();
+        using var provider = services.BuildServiceProvider();
+
+        Action act = () => _ = provider.GetRequiredService<IOptions<NotificationSettings>>().Value;
+
+        act.Should().Throw<OptionsValidationException>()
+            .WithMessage("*AddNotificationApplicationServices()*INotificationRecipientProvider*");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Startup_WithARecipientProvider_RegisteredBeforeOrAfter_Validates(bool registerFirst)
+    {
+        var services = new ServiceCollection();
+        if (registerFirst)
+        {
+            services.AddScoped<INotificationRecipientProvider, StubRecipientProvider>();
+        }
+
+        services.AddNotificationApplicationServices();
+        if (!registerFirst)
+        {
+            services.AddScoped<INotificationRecipientProvider, StubRecipientProvider>();
+        }
+
+        using var provider = services.BuildServiceProvider();
+
+        provider.GetRequiredService<IOptions<NotificationSettings>>().Value.DeliveryPageSize.Should().Be(500);
+    }
+
+    [Fact]
+    public void AddNotificationApplicationServices_RegistersThePagedDeliveryHandler()
+    {
+        var services = new ServiceCollection();
+        services.AddNotificationApplicationServices();
+
+        services.Should().Contain(d =>
+            d.ServiceType == typeof(ICommandHandler<DeliverPushNotificationPageInternalCommand, Result>)
+            && d.ImplementationType == typeof(DeliverPushNotificationPageInternalCommandHandler));
+    }
+
+    private sealed class StubRecipientProvider : INotificationRecipientProvider
+    {
+        public Task<IReadOnlyList<UserIdentifierType>> GetRecipientUserIdsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<UserIdentifierType>>([1]);
     }
 
     [Fact]
