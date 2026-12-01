@@ -1,1 +1,11 @@
 ﻿#nullable enable
+MMCA.Common.UI.Services.Capabilities.Files.BrowserSensitiveFileSaver
+MMCA.Common.UI.Services.Capabilities.Files.BrowserSensitiveFileSaver.BrowserSensitiveFileSaver(Microsoft.JSInterop.IJSRuntime! js) -> void
+MMCA.Common.UI.Services.Capabilities.Files.BrowserSensitiveFileSaver.SaveAsync(string! fileName, string! contentType, byte[]! content, string! shareTitle, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.UI.Services.Capabilities.Files.ISensitiveFileSaver
+MMCA.Common.UI.Services.Capabilities.Files.ISensitiveFileSaver.SaveAsync(string! fileName, string! contentType, byte[]! content, string! shareTitle, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.UI.Services.Capabilities.Files.NullSensitiveFileSaver
+MMCA.Common.UI.Services.Capabilities.Files.NullSensitiveFileSaver.NullSensitiveFileSaver() -> void
+MMCA.Common.UI.Services.Capabilities.Files.NullSensitiveFileSaver.SaveAsync(string! fileName, string! contentType, byte[]! content, string! shareTitle, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.UI.Services.Capabilities.Files.SafeFileName
+static MMCA.Common.UI.Services.Capabilities.Files.SafeFileName.Reduce(string? fileName) -> string?

@@ -126,6 +126,7 @@ MMCA.Common.UI.Services.Capabilities.Notifications.IPushDeviceTokenProvider [Sin
 MMCA.Common.UI.Services.Auth.Devices.IDeviceMetadataReporter [Singleton] type MMCA.Common.UI.Services.Auth.Devices.NullDeviceMetadataReporter
 MMCA.Common.UI.Services.Capabilities.Media.IMediaPickerService [Singleton] type MMCA.Common.UI.Services.Capabilities.Media.NullMediaPickerService
 MMCA.Common.UI.Services.Capabilities.Media.IBarcodeScannerService [Singleton] type MMCA.Common.UI.Services.Capabilities.Media.NullBarcodeScannerService
+MMCA.Common.UI.Services.Capabilities.Files.ISensitiveFileSaver [Singleton] type MMCA.Common.UI.Services.Capabilities.Files.NullSensitiveFileSaver
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.IDevicePreferences [Scoped] type MMCA.Common.UI.Services.Capabilities.DeviceStorage.InMemoryDevicePreferences
 MMCA.Common.UI.Services.Capabilities.Navigation.IDeepLinkDispatcher [Singleton] type MMCA.Common.UI.Services.Capabilities.Navigation.DeepLinkDispatcher
 MMCA.Common.UI.Services.Capabilities.DeviceStatus.IAppLifecycleNotifier [Singleton] type MMCA.Common.UI.Services.Capabilities.DeviceStatus.AppLifecycleNotifier

@@ -3,6 +3,7 @@ using MMCA.Common.UI.Maui.Capabilities.Accessibility;
 using MMCA.Common.UI.Maui.Capabilities.Auth;
 using MMCA.Common.UI.Maui.Capabilities.DeviceStatus;
 using MMCA.Common.UI.Maui.Capabilities.DeviceStorage;
+using MMCA.Common.UI.Maui.Capabilities.Files;
 using MMCA.Common.UI.Maui.Capabilities.Geo;
 using MMCA.Common.UI.Maui.Capabilities.Interop;
 using MMCA.Common.UI.Maui.Capabilities.Media;
@@ -16,6 +17,7 @@ using MMCA.Common.UI.Services.Capabilities.Accessibility;
 using MMCA.Common.UI.Services.Capabilities.Auth;
 using MMCA.Common.UI.Services.Capabilities.DeviceStatus;
 using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
+using MMCA.Common.UI.Services.Capabilities.Files;
 using MMCA.Common.UI.Services.Capabilities.Geo;
 using MMCA.Common.UI.Services.Capabilities.Interop;
 using MMCA.Common.UI.Services.Capabilities.Media;
@@ -42,8 +44,21 @@ public static class DependencyInjection
         /// broker (the broker stays inert until the head configures
         /// OAuth:MobileRedirectScheme; see the registration below).
         /// </summary>
-        public IServiceCollection AddMauiDeviceCapabilities()
+        /// <param name="sensitiveFileStagingFolderName">
+        /// The head's own temp sub-folder for sensitive files handed to the share sheet (the
+        /// personal-data export; <see cref="SensitiveFileStagingFolder"/>), a bare folder name such
+        /// as <c>mmca-exports</c>. Required, so no head is left on the browser-only default; keep a
+        /// name the head already staged under so its files still purge.
+        /// </param>
+        public IServiceCollection AddMauiDeviceCapabilities(string sensitiveFileStagingFolderName)
         {
+            // Sensitive file hand-off (the personal-data export): staged in the head's dedicated
+            // folder, emptied before each write and purged at app start, then shared. The folder is
+            // validated here, at composition, rather than on the first export.
+            services.AddSingleton(new SensitiveFileStagingFolder(sensitiveFileStagingFolderName));
+            services.AddSingleton<ISensitiveFileSaver, MauiSensitiveFileSaver>();
+            services.AddSingleton<IMauiInitializeService, SensitiveFileStagingPurgeInitializer>();
+
             // Singletons throughout: a MAUI head is single-user, and the stateful services
             // (connectivity, battery) wrap app-global platform events.
             services.AddSingleton<IConnectivityStatusService, MauiConnectivityStatusService>();
