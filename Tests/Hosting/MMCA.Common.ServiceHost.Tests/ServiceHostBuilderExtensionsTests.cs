@@ -419,6 +419,29 @@ public sealed class ServiceHostBuilderExtensionsTests
         openTelemetry.Should().BeGreaterThan(serilog, "AddCommonSerilog runs before AddServiceDefaults");
     }
 
+    // G16-3: the composed host ends with exactly the default providers minus the default Console one
+    // (Serilog's console sink is the only stdout writer, so no line is shipped twice), plus Serilog and
+    // the OpenTelemetry provider. Never ClearProviders: the OpenTelemetry provider and the remaining
+    // defaults must survive. The test builder clears its providers, so the defaults
+    // WebApplication.CreateBuilder registers on every platform are put back first. Matched by name,
+    // as above.
+    [Fact]
+    public async Task LoggingProviders_AreTheDefaultsWithoutTheConsoleProvider_PlusSerilogAndOpenTelemetry()
+    {
+        var builder = ServiceHostTestHost.CreateBuilder();
+        builder.Logging.AddConsole().AddDebug().AddEventSourceLogger();
+
+        builder.AddMmcaServiceHost(ServiceHostTestHost.Options());
+        await using var provider = builder.Services.BuildServiceProvider();
+        var actual = provider.GetServices<ILoggerProvider>().Select(p => p.GetType().Name).ToList();
+
+        actual.Should().BeEquivalentTo(
+            "DebugLoggerProvider",
+            "EventSourceLoggerProvider",
+            "SerilogLoggerProvider",
+            "OpenTelemetryLoggerProvider");
+    }
+
     // Rule 19.7: Redis caching and the two-level cache are both owned by the call.
     [Fact]
     public void RedisConnection_RegistersTheRedisClientAndTheHybridTier()
