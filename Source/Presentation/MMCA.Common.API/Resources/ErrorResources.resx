@@ -187,6 +187,9 @@
   <data name="Error.InvalidCursor" xml:space="preserve">
     <value>The supplied pagination cursor isn't valid.</value>
   </data>
+  <data name="Export.NotPermitted" xml:space="preserve">
+    <value>You are not permitted to export this data.</value>
+  </data>
   <data name="Feature.Disabled" xml:space="preserve">
     <value>The requested feature is not currently available.</value>
   </data>
