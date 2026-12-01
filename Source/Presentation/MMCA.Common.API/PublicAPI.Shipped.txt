@@ -126,6 +126,7 @@ MMCA.Common.API.Controllers.EmailConfirmationControllerBase<TSendCommand, TConfi
 MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>
 MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.EntityControllerBase(MMCA.Common.Application.Interfaces.Mapping.IEntityQueryService<TEntity!, TEntityDTO, TIdentifierType>! queryService, Microsoft.Extensions.Logging.ILogger<MMCA.Common.API.Controllers.EntityControllerBase<TEntity!, TEntityDTO, TIdentifierType>!>! logger) -> void
 MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.EntityName.get -> string!
+MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.ExportNotPermitted() -> MMCA.Common.Shared.Abstractions.Error!
 MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.Logger.get -> Microsoft.Extensions.Logging.ILogger!
 MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.MaxExportRows.get -> int
 MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.MaxPageSize.get -> int
@@ -540,6 +541,7 @@ const MMCA.Common.API.Controllers.Administration.AuditHistoryControllerBase.KeyR
 const MMCA.Common.API.Controllers.Administration.AuditHistoryControllerBase.UnknownEntityErrorCode = "AuditHistory.UnknownEntity" -> string!
 const MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.CsvContentType = "text/csv; charset=utf-8" -> string!
 const MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.DefaultMaxExportRows = 100000 -> int
+const MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.ExportNotPermittedErrorCode = "Export.NotPermitted" -> string!
 const MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.ExportRowLimitHeaderName = "X-Export-Row-Limit" -> string!
 const MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.ExportRowScopeRequiredErrorCode = "Export.RowScopeRequired" -> string!
 const MMCA.Common.API.Controllers.OAuthControllerBase.UIBaseUrlConfigKey = "OAuth:UIBaseUrl" -> string!
@@ -736,6 +738,7 @@ virtual MMCA.Common.API.Controllers.CrudEntityControllerBase<TEntity, TEntityDTO
 virtual MMCA.Common.API.Controllers.EmailConfirmationControllerBase<TSendCommand, TConfirmCommand>.ConfirmEmailAsync(MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult!>!
 virtual MMCA.Common.API.Controllers.EmailConfirmationControllerBase<TSendCommand, TConfirmCommand>.SendEmailConfirmationAsync(MMCA.Common.Shared.Auth.Requests.SendEmailConfirmationRequest request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult!>!
 virtual MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.AllowUnscopedExport.get -> bool
+virtual MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.AuthorizeExport() -> MMCA.Common.Shared.Abstractions.Result!
 virtual MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.BuildExportFileName(System.DateTimeOffset timestamp) -> string!
 virtual MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.ExportAsync(bool includeFKs = false, string? sortColumn = null, string? sortDirection = null, string? fields = null, System.Collections.Generic.Dictionary<string!, (string! Operator, string! Value)>? filters = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.IActionResult!>!
 virtual MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.ExportFileNamePrefix.get -> string!

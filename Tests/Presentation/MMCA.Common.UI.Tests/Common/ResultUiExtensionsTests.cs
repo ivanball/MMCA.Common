@@ -484,6 +484,106 @@ public sealed class ResultUiExtensionsTests
         act.Should().Throw<ArgumentNullException>();
     }
 
+    // == ActionErrorMessage and the fallback NotifyOnFailure ==
+    [Fact]
+    public void ActionErrorMessage_ReturnsTheFallback_ForAnUnexpectedFailure()
+    {
+        var result = Failure(
+            MakeError(ErrorType.Validation, "Order.NotFound", "A"),
+            MakeError(ErrorType.Unexpected, "NullReferenceException at line 42", "B"));
+
+        result.ActionErrorMessage(Localizer(), "Could not save.")
+            .Should().Be("Could not save.", "an unexpected fault never shows its diagnostic text");
+    }
+
+    [Theory]
+    [InlineData(ErrorType.Validation)]
+    [InlineData(ErrorType.Conflict)]
+    [InlineData(ErrorType.NotFound)]
+    [InlineData(ErrorType.Forbidden)]
+    public void ActionErrorMessage_ReturnsTheLocalizedRefusal_ForAStatedFailure(ErrorType errorType)
+    {
+        var result = Result.Failure(MakeError(errorType, "Order.NotFound"));
+
+        result.ActionErrorMessage(Localizer(), "Could not save.").Should().Be("That order no longer exists.");
+    }
+
+    [Fact]
+    public void ActionErrorMessage_ReturnsTheFallback_WhenTheRefusalComposesToNothing()
+    {
+        var result = Result.Failure(MakeError(ErrorType.Validation, "   "));
+
+        result.ActionErrorMessage(Localizer(), "Could not save.").Should().Be("Could not save.");
+    }
+
+    [Fact]
+    public void ActionErrorMessage_ReturnsNull_OnSuccess() =>
+        Result.Success().ActionErrorMessage(Localizer(), "Could not save.").Should().BeNull();
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void ActionErrorMessage_Throws_ForABlankFallback(string fallback)
+    {
+        var result = Result.Failure(MakeError(ErrorType.Unexpected, "boom"));
+
+        Func<string?> act = () => result.ActionErrorMessage(Localizer(), fallback);
+
+        act.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void NotifyOnFailureWithFallback_RaisesTheFallback_ForAnUnexpectedFailure()
+    {
+        var result = Result.Failure(MakeError(ErrorType.Unexpected, "System.TimeoutException: boom"));
+
+        var returned = result.NotifyOnFailure(_toast.Object, Localizer(), fallback: "Could not save.");
+
+        _toast.Verify(t => t.Show("Could not save.", ToastSeverity.Error), Times.Once);
+        VerifyAnyToast(Times.Once());
+        returned.Should().BeSameAs(result);
+    }
+
+    [Fact]
+    public void NotifyOnFailureWithFallback_RaisesTheLocalizedRefusal_ForAStatedFailure()
+    {
+        var result = Result.Failure(MakeError(ErrorType.Conflict, "Order.NotFound"));
+
+        result.NotifyOnFailure(_toast.Object, Localizer(), fallback: "Could not save.");
+
+        _toast.Verify(t => t.Show("That order no longer exists.", ToastSeverity.Error), Times.Once);
+        VerifyAnyToast(Times.Once());
+    }
+
+    [Fact]
+    public void NotifyOnFailureWithFallback_StaysQuiet_OnSuccess()
+    {
+        Result.Success().NotifyOnFailure(_toast.Object, Localizer(), fallback: "Could not save.");
+
+        VerifyAnyToast(Times.Never());
+    }
+
+    [Fact]
+    public void NotifyOnFailureWithFallback_Generic_ReturnsTheSameTypedInstance()
+    {
+        var result = Result.Failure<int>(MakeError(ErrorType.Unexpected, "boom"));
+
+        var returned = result.NotifyOnFailure(_toast.Object, localizer: null, fallback: "Could not save.");
+
+        returned.Should().BeSameAs(result);
+        _toast.Verify(t => t.Show("Could not save.", ToastSeverity.Error), Times.Once);
+    }
+
+    [Fact]
+    public void NotifyOnFailureWithFallback_Throws_ForANullToastService()
+    {
+        var result = Result.Failure(MakeError(ErrorType.Unexpected, "boom"));
+
+        Func<Result> act = () => result.NotifyOnFailure(null!, Localizer(), fallback: "Could not save.");
+
+        act.Should().Throw<ArgumentNullException>();
+    }
+
     // == HasErrorType, IsNotFound, IsUnauthorized ==
     [Theory]
     [InlineData(ErrorType.Validation)]

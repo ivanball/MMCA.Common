@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Http;
 using MMCA.Common.Shared.Resilience;
 using MMCA.Common.UI.Services.Auth.Tokens;
@@ -11,8 +12,11 @@ namespace MMCA.Common.UI.Services.Api;
 /// <summary>
 /// Shared base class for HTTP services that need authenticated API calls.
 /// Provides a Polly retry policy (exponential backoff with jitter, 3 retries on transient
-/// failures) and a helper to create an <see cref="HttpClient"/> with the JWT Bearer token from
-/// the circuit-scoped <see cref="ITokenStorageService"/>.
+/// failures), a helper to create an <see cref="HttpClient"/> with the JWT Bearer token from
+/// the circuit-scoped <see cref="ITokenStorageService"/>, and the central dispatch
+/// (<see cref="SendRequestAsync{T}"/> and its body-less overload) that runs a call through that
+/// policy with an optional <c>Idempotency-Key</c> and <c>If-Match</c> held across every attempt and
+/// returns the outcome as a <see cref="Result"/>, so a non-CRUD service needs no copy of it.
 /// </summary>
 public abstract class AuthenticatedServiceBase(
     IHttpClientFactory httpClientFactory,
@@ -99,7 +103,7 @@ public abstract class AuthenticatedServiceBase(
     /// 401 earns, on that storage, before the 401 reaches the caller; a caller replaying the request reads
     /// the renewed token (<see cref="ReadRenewedAccessTokenAsync"/>) instead of refreshing a second time.
     /// </summary>
-    private protected bool StorageRenewsRejectedTokens => _tokenStorageService is ISessionAwareTokenStorage;
+    protected bool StorageRenewsRejectedTokens => _tokenStorageService is ISessionAwareTokenStorage;
 
     /// <summary>
     /// Reads the token the storage holds after the API refused <paramref name="rejectedToken"/> and the
@@ -110,7 +114,7 @@ public abstract class AuthenticatedServiceBase(
     /// The renewed token, or <see langword="null"/> when there is nothing to replay with: no bearer was
     /// sent, the refused renewal ended the session, or the storage still holds the refused token.
     /// </returns>
-    private protected async Task<string?> ReadRenewedAccessTokenAsync(string? rejectedToken)
+    protected async Task<string?> ReadRenewedAccessTokenAsync(string? rejectedToken)
     {
         if (rejectedToken is null)
         {
@@ -137,6 +141,118 @@ public abstract class AuthenticatedServiceBase(
 
         var httpClient = _httpClientFactory.CreateClient(ApiClientName);
         httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return httpClient;
+    }
+
+    /// <summary>
+    /// Central HTTP dispatch for a call that returns a body: executes the action through the Polly
+    /// retry pipeline, then reads the response back into a <see cref="Result{T}"/> through
+    /// <see cref="ProblemDetailsResultReader"/>.
+    /// </summary>
+    /// <typeparam name="T">The type to deserialize the response body into.</typeparam>
+    /// <param name="httpAction">Lambda that performs the actual HTTP call.</param>
+    /// <param name="cancellationToken">Cancellation token; caller cancellation still propagates as an exception.</param>
+    /// <param name="idempotencyKey">
+    /// Optional idempotency key sent as the <c>Idempotency-Key</c> header (see
+    /// <see cref="AuthenticatedServiceBase.NewIdempotencyKey"/>). Supply one for non-idempotent
+    /// writes (creates, and updates so a replayed attempt is answered from the stored outcome); leave
+    /// <see langword="null"/> for reads and naturally idempotent writes.
+    /// </param>
+    /// <param name="ifMatch">
+    /// Optional entity tag sent as the <c>If-Match</c> header, stating the version the write is
+    /// conditional on (see <see cref="ConcurrencyETag"/>). Required by every endpoint the framework
+    /// guards with <c>[SupportsIfMatch]</c>.
+    /// </param>
+    /// <returns>
+    /// The deserialized value, or a failure. A 2xx with no body fails with
+    /// <see cref="ProblemDetailsResultReader.EmptyResponseCode"/>: use the non-generic overload for
+    /// endpoints that legitimately answer without one.
+    /// </returns>
+    protected Task<Result<T>> SendRequestAsync<T>(
+        Func<HttpClient, Task<HttpResponseMessage>> httpAction,
+        CancellationToken cancellationToken,
+        string? idempotencyKey = null,
+        string? ifMatch = null)
+    {
+        ArgumentNullException.ThrowIfNull(httpAction);
+
+        return HttpResultExecutor.ExecuteAsync(
+            async () =>
+            {
+                // The client stays alive across the read: HttpClient buffers the body before the send
+                // task completes, but keeping it in scope means that is a property, not a dependency.
+                using var httpClient = await CreateRequestClientAsync(idempotencyKey, ifMatch);
+                using var response = await RetryPolicy.ExecuteAsync(_ => httpAction(httpClient), cancellationToken);
+                return await ProblemDetailsResultReader.ReadAsync<T>(response, cancellationToken: cancellationToken);
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Central HTTP dispatch for a call with no response body (a PUT or DELETE answering 204):
+    /// executes the action through the Polly retry pipeline, then classifies the response through
+    /// <see cref="ProblemDetailsResultReader"/>.
+    /// </summary>
+    /// <param name="httpAction">Lambda that performs the actual HTTP call.</param>
+    /// <param name="cancellationToken">Cancellation token; caller cancellation still propagates as an exception.</param>
+    /// <param name="idempotencyKey">Optional <c>Idempotency-Key</c> header value.</param>
+    /// <param name="ifMatch">Optional <c>If-Match</c> entity tag stating the version the write is conditional on.</param>
+    /// <returns>Success for any 2xx, otherwise the errors the response described.</returns>
+    protected Task<Result> SendRequestAsync(
+        Func<HttpClient, Task<HttpResponseMessage>> httpAction,
+        CancellationToken cancellationToken,
+        string? idempotencyKey = null,
+        string? ifMatch = null)
+    {
+        ArgumentNullException.ThrowIfNull(httpAction);
+
+        return HttpResultExecutor.ExecuteAsync(
+            async () =>
+            {
+                using var httpClient = await CreateRequestClientAsync(idempotencyKey, ifMatch);
+                using var response = await RetryPolicy.ExecuteAsync(_ => httpAction(httpClient), cancellationToken);
+                return await ProblemDetailsResultReader.ReadAsync(response, cancellationToken);
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Builds the authenticated client for one logical operation, carrying the idempotency key and
+    /// the conditional-write precondition when the operation needs them. Create it once per logical
+    /// operation and send every retry attempt through it, so each attempt carries the same headers;
+    /// <see cref="SendRequestAsync{T}"/> does exactly that, so call this directly only for a dispatch
+    /// it cannot express (a streamed or multipart body read by hand, say).
+    /// </summary>
+    /// <param name="idempotencyKey">
+    /// Optional <c>Idempotency-Key</c> header value (see <see cref="NewIdempotencyKey"/>), minted once
+    /// per logical operation.
+    /// </param>
+    /// <param name="ifMatch">Optional <c>If-Match</c> entity tag stating the version the write is conditional on.</param>
+    /// <returns>The authenticated client; the caller disposes it.</returns>
+    protected async Task<HttpClient> CreateRequestClientAsync(string? idempotencyKey = null, string? ifMatch = null)
+    {
+        var httpClient = await CreateAuthenticatedClientAsync();
+
+        if (!string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            // This client is created once per logical operation and then serves EVERY retry attempt
+            // made by the policy, so a default header set here rides along on each attempt with the
+            // same value. That is exactly the property the server needs: the same key across
+            // attempts means duplicate arrivals dedup instead of creating extra records.
+            httpClient.DefaultRequestHeaders.Add(IdempotencyHeaders.IdempotencyKey, idempotencyKey);
+        }
+
+        if (!string.IsNullOrWhiteSpace(ifMatch))
+        {
+            // Same reasoning as the idempotency key: every retry states the same precondition, so a
+            // write that lost the race fails the precondition on each attempt instead of succeeding
+            // on a later one against a version the caller never saw. When the first attempt landed
+            // and only its response was lost, the idempotency key UpdateAsync sends beside this header
+            // lets the server replay the stored outcome instead of re-checking the precondition
+            // against the version that attempt just wrote.
+            httpClient.DefaultRequestHeaders.Add(ConcurrencyETag.IfMatchHeaderName, ifMatch);
+        }
+
         return httpClient;
     }
 

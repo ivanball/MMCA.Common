@@ -30,6 +30,9 @@
     <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\Notifications\MauiPushRegistrationService.cs" Link="Linked\MauiPushRegistrationService.cs" />
     <!-- Same reason: the MAUI head's CapabilitiesJsModule registration (MauiCapabilitiesJsModuleRegistrationTests). -->
     <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\Interop\MauiCapabilitiesJsModuleRegistration.cs" Link="Linked\MauiCapabilitiesJsModuleRegistration.cs" />
+    <!-- Same reason: the native sensitive file hand-off and its staging folder (MauiSensitiveFileSaverTests). -->
+    <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\Files\SensitiveFileStagingFolder.cs" Link="Linked\SensitiveFileStagingFolder.cs" />
+    <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\Files\MauiSensitiveFileSaver.cs" Link="Linked\MauiSensitiveFileSaver.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Embed the shipped CSS tokens so BrandColorTokenTests can assert app.css mirrors BrandColors.cs. -->

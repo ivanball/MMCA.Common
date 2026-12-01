@@ -11,7 +11,9 @@ namespace MMCA.Common.UI.Services.Api;
 /// <see cref="AuthenticatedServiceBase.CreateAuthenticatedClientAsync"/> (join endpoints sit behind
 /// <c>[Authorize]</c> like their parent CRUD endpoints) and returns every outcome as a
 /// <see cref="Result"/>, with the API's own <see cref="ErrorType"/> preserved by
-/// <see cref="ProblemDetailsResultReader"/>. Module-specific services derive from this, supply their
+/// <see cref="ProblemDetailsResultReader"/>. A join POST carries an <c>Idempotency-Key</c> held across
+/// every retry attempt, as <see cref="EntityServiceBase{TEntityDTO, TId}.AddAsync"/> does, because the
+/// join creates are <c>[Idempotent]</c> endpoints. Module-specific services derive from this, supply their
 /// relative endpoint, and add typed <c>AddAsync</c>/<c>DeleteAsync</c> wrappers over
 /// <see cref="PostAsync{TResponse}"/> / <see cref="DeleteByIdAsync"/>.
 /// </summary>
@@ -32,15 +34,18 @@ public abstract class ChildEntityServiceBase(
     /// </param>
     /// <param name="cancellationToken">Cancellation token; caller cancellation still propagates as an exception.</param>
     /// <returns>The created DTO, or the errors the API described.</returns>
+    /// <remarks>
+    /// The POST carries an <c>Idempotency-Key</c> minted once per call and runs through
+    /// <see cref="AuthenticatedServiceBase.RetryPolicy"/>, which resends a POST only when it carries
+    /// one: every automatic retry holds the same key, so an attempt that landed and lost its response
+    /// is replayed by the endpoint's <c>[Idempotent]</c> filter instead of being refused as a
+    /// duplicate join row. A manual retry by the user is a new call with a new key.
+    /// </remarks>
     protected Task<Result<TResponse>> PostAsync<TResponse>(object request, CancellationToken cancellationToken) =>
-        HttpResultExecutor.ExecuteAsync(
-            async () =>
-            {
-                using var httpClient = await CreateAuthenticatedClientAsync();
-                using var response = await httpClient.PostAsJsonAsync(new Uri(endpoint, UriKind.Relative), request, cancellationToken);
-                return await ProblemDetailsResultReader.ReadAsync<TResponse>(response, cancellationToken: cancellationToken);
-            },
-            cancellationToken);
+        SendRequestAsync<TResponse>(
+            httpClient => httpClient.PostAsJsonAsync(new Uri(endpoint, UriKind.Relative), request, cancellationToken),
+            cancellationToken,
+            idempotencyKey: NewIdempotencyKey());
 
     /// <summary>
     /// POSTs the join-entity payload without reading a body back, for an endpoint that answers 204.
@@ -48,15 +53,15 @@ public abstract class ChildEntityServiceBase(
     /// <param name="request">The payload to post, typically an anonymous object.</param>
     /// <param name="cancellationToken">Cancellation token; caller cancellation still propagates as an exception.</param>
     /// <returns>Success for any 2xx, otherwise the errors the API described.</returns>
+    /// <remarks>
+    /// Carries an <c>Idempotency-Key</c> held across every automatic retry, as
+    /// <see cref="PostAsync{TResponse}"/> does.
+    /// </remarks>
     protected Task<Result> PostAsync(object request, CancellationToken cancellationToken) =>
-        HttpResultExecutor.ExecuteAsync(
-            async () =>
-            {
-                using var httpClient = await CreateAuthenticatedClientAsync();
-                using var response = await httpClient.PostAsJsonAsync(new Uri(endpoint, UriKind.Relative), request, cancellationToken);
-                return await ProblemDetailsResultReader.ReadAsync(response, cancellationToken);
-            },
-            cancellationToken);
+        SendRequestAsync(
+            httpClient => httpClient.PostAsJsonAsync(new Uri(endpoint, UriKind.Relative), request, cancellationToken),
+            cancellationToken,
+            idempotencyKey: NewIdempotencyKey());
 
     /// <summary>
     /// DELETEs the join entity by id. A join row that is not there answers 404, which arrives as an

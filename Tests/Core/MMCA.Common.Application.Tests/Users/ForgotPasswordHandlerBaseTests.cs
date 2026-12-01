@@ -6,11 +6,11 @@ using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Mail;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.InternalCommands;
+using MMCA.Common.Application.Tests.Users.Lookup;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.Users.UseCases.ForgotPassword;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Requests;
-using MMCA.Common.Shared.ValueObjects.Contact;
 using Moq;
 
 namespace MMCA.Common.Application.Tests.Users;
@@ -338,16 +338,15 @@ public sealed class TestForgotPasswordHandler(
     }
 
     /// <summary>The account the lookup hook resolves, or <see langword="null"/> for an unknown address.</summary>
-    public TestIdentityUser? Found { get; set; }
+    public TestIdentityUser? Found
+    {
+        get => Lookup.Found;
+        set => Lookup.Found = value;
+    }
 
     /// <summary>How many times the app lookup hook ran.</summary>
-    public int LookupCount { get; private set; }
+    public int LookupCount => Lookup.LookupCount;
 
-    protected override Task<TestIdentityUser?> FindUntrackedByEmailAsync(
-        Email email,
-        CancellationToken cancellationToken)
-    {
-        LookupCount++;
-        return Task.FromResult(Found);
-    }
+    /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
+    public UserLookupStub<TestIdentityUser> Lookup { get; } = UserLookupStub.Wire<TestIdentityUser>(unitOfWork);
 }

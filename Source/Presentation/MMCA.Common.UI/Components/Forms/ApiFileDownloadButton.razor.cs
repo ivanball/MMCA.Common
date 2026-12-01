@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.Tokens;
+using MMCA.Common.UI.Services.Capabilities.Files;
 using MudBlazor;
 
 namespace MMCA.Common.UI.Components.Forms;
@@ -236,9 +237,9 @@ public partial class ApiFileDownloadButton
     /// </summary>
     private bool TryResolveTarget([NotNullWhen(true)] out string? safeName, out string? safeFolder)
     {
-        safeName = ResolveStagedFileName(FileName);
+        safeName = SafeFileName.Reduce(FileName);
         var stagesInFolder = ExternalLink.InterceptsLinks && StagingFolderName is not null;
-        safeFolder = stagesInFolder ? ResolveStagedFileName(StagingFolderName) : null;
+        safeFolder = stagesInFolder ? SafeFileName.Reduce(StagingFolderName) : null;
 
         return safeName is not null && (!stagesInFolder || safeFolder is not null);
     }
@@ -271,28 +272,6 @@ public partial class ApiFileDownloadButton
         {
             // Circuit gone: there is no browser left to save into or to show the failure toast in.
         }
-    }
-
-    /// <summary>
-    /// Reduces <paramref name="fileName"/> to a bare file name, or returns null when nothing usable
-    /// is left.
-    /// </summary>
-    /// <remarks>
-    /// <see cref="Path.Combine(string, string)"/> discards the temp root outright when its second
-    /// argument is rooted, and <c>..</c> segments walk out of it, so a name built from entity data
-    /// would otherwise decide where the staging delete and write land on the native head's
-    /// filesystem. <see cref="Path.GetFileName(string)"/> strips separators and directory segments;
-    /// the two relative-directory names it leaves intact are rejected here.
-    /// </remarks>
-    private static string? ResolveStagedFileName(string? fileName)
-    {
-        var safeName = Path.GetFileName(fileName?.Trim() ?? string.Empty);
-
-        return string.IsNullOrEmpty(safeName)
-            || string.Equals(safeName, ".", StringComparison.Ordinal)
-            || string.Equals(safeName, "..", StringComparison.Ordinal)
-                ? null
-                : safeName;
     }
 
     /// <summary>

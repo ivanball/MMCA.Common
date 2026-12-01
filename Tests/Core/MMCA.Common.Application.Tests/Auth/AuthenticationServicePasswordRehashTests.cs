@@ -8,7 +8,9 @@ using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.Sessions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.Tests.Users.Lookup;
 using MMCA.Common.Domain.Auth;
+using MMCA.Common.Domain.Auth.Credentials;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Requests;
@@ -169,7 +171,7 @@ public sealed class AuthenticationServicePasswordRehashTests
     }
 
     private sealed class Harness<TUser>
-        where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser
+        where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailIdentifiedUser
     {
         public Harness(TUser user)
         {
@@ -244,8 +246,11 @@ public sealed class AuthenticationServicePasswordRehashTests
 }
 
 /// <summary>A user aggregate that opts in to the sign-in rehash. Public because Moq proxies <c>IRepository</c> over it.</summary>
-public sealed class RehashableAuthUser : AuditableAggregateRootEntity<UserIdentifierType>, IPasswordRehashableUser
+public sealed class RehashableAuthUser : AuditableAggregateRootEntity<UserIdentifierType>, IPasswordRehashableUser, IEmailIdentifiedUser
 {
+    /// <summary>The address the account signs in with.</summary>
+    public Email Email { get; set; } = Email.Create("user@example.com").Value!;
+
     public byte[] PasswordHash { get; set; } = [];
 
     public byte[] PasswordSalt { get; set; } = [];
@@ -283,14 +288,18 @@ public sealed class RehashTestAuthenticationService<TUser>(
         loginProtection,
         validators,
         sessionIssuer)
-    where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser
+    where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailIdentifiedUser
 {
-    public TUser? UntrackedUser { get; set; }
+    public TUser? UntrackedUser
+    {
+        get => Lookup.Found;
+        set => Lookup.Found = value;
+    }
 
     protected override ILogger Logger => logger;
 
-    protected override Task<TUser?> FindUntrackedByEmailAsync(Email? email, CancellationToken cancellationToken) =>
-        Task.FromResult(UntrackedUser);
+    /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
+    public UserLookupStub<TUser> Lookup { get; } = UserLookupStub.Wire<TUser>(unitOfWork);
 
     protected override Task<bool> EmailExistsAsync(Email? email, CancellationToken cancellationToken) =>
         Task.FromResult(false);

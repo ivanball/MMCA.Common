@@ -14,6 +14,7 @@ using MMCA.Common.Application.Extensions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Services.Resilience;
+using MMCA.Common.Application.Users;
 using MMCA.Common.Domain.Auth;
 using MMCA.Common.Domain.Auth.Credentials;
 using MMCA.Common.Domain.Entities;
@@ -32,9 +33,9 @@ namespace MMCA.Common.Application.Auth;
 /// and the hand-off of every session decision to <see cref="IAuthSessionIssuer"/>) lives once here;
 /// everything genuinely app-specific stays in the sealed subclass via hooks:
 /// <list type="bullet">
-///   <item><see cref="FindUntrackedByEmailAsync"/> / <see cref="EmailExistsAsync"/> — the EF-translated
-///     predicates are deliberately written against the app's concrete <c>User</c> (never an interface
-///     member), so EF translates them against the app's own mapped columns.</item>
+///   <item><see cref="EmailExistsAsync"/>: the app decides whether a soft-deleted account still holds
+///     its address. The sign-in lookup itself is the framework's (<see cref="UserEmailLookup"/>, over
+///     the app's <see cref="IEmailIdentifiedUser.Email"/>).</item>
 ///   <item><see cref="CreateUser"/> — the app's factory, default role and profile fields.</item>
 ///   <item><see cref="CreateAccessToken"/> — the app's claim set (e.g. <c>speaker_id</c> vs
 ///     <c>customer_id</c>) and display-name choice.</item>
@@ -53,7 +54,10 @@ namespace MMCA.Common.Application.Auth;
 /// on the minted access token are the issuer's job, so this workflow never touches a session row.
 /// </para>
 /// </summary>
-/// <typeparam name="TUser">The app's <c>User</c> aggregate.</typeparam>
+/// <typeparam name="TUser">
+/// The app's <c>User</c> aggregate; sign-in finds it by address through
+/// <see cref="IEmailIdentifiedUser.Email"/> (<see cref="UserEmailLookup"/>).
+/// </typeparam>
 /// <param name="unitOfWork">The unit of work the user aggregate is loaded and saved through.</param>
 /// <param name="passwordHasher">Verifies and derives credential material.</param>
 /// <param name="loginProtection">The ADR-029 lockout and registration rate limiter.</param>
@@ -79,7 +83,7 @@ public abstract class AuthenticationServiceBase<TUser>(
     IAuthSessionIssuer sessionIssuer,
     ITwoFactorAuthenticator? twoFactor = null,
     IOptions<EmailConfirmationSettings>? emailConfirmationSettings = null) : IAuthenticationService
-    where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser
+    where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailIdentifiedUser
 {
     /// <summary>The best-effort operation name (and metric tag) for the sign-in rehash.</summary>
     private const string PasswordRehashOperation = "password-rehash";
@@ -192,7 +196,10 @@ public abstract class AuthenticationServiceBase<TUser>(
 
         // Step 1: Untracked fetch — validate credentials without change-tracker overhead.
         // Soft-deleted accounts are excluded by EF query filters, returning the generic 401.
-        var untracked = await FindUntrackedByEmailAsync(loginEmail, cancellationToken).ConfigureAwait(false);
+        var untracked = await unitOfWork
+            .GetReadRepository<TUser, UserIdentifierType>()
+            .FindUntrackedByEmailAsync(loginEmail, cancellationToken)
+            .ConfigureAwait(false);
 
         // SECURITY: an account with no stored credential material (the shape an external-OAuth
         // account carries, ADR-036) can never be reached by password login, and neither can a machine
@@ -744,13 +751,6 @@ public abstract class AuthenticationServiceBase<TUser>(
             userAgent,
             cancellationToken);
     }
-
-    /// <summary>
-    /// Fetches the user with the given email as a NO-TRACKING query, or null. Implement with a
-    /// predicate on the app's concrete <c>User</c> (e.g. <c>u =&gt; u.Email == email</c>) so EF
-    /// translates it against the app's own mapped columns.
-    /// </summary>
-    protected abstract Task<TUser?> FindUntrackedByEmailAsync(Email? email, CancellationToken cancellationToken);
 
     /// <summary>
     /// Whether an account with this email already exists. The app decides whether soft-deleted

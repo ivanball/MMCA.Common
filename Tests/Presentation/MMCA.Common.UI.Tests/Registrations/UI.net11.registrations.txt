@@ -101,7 +101,7 @@ MMCA.Common.UI.Services.Culture.ViewerTimeZone [Scoped] type MMCA.Common.UI.Serv
 MMCA.Common.UI.Services.Navigation.IPublicLinkBuilder [Scoped] type MMCA.Common.UI.Services.Navigation.NavigationPublicLinkBuilder
 MMCA.Common.UI.Services.Preferences.IUserPreferenceWriter [Scoped] type MMCA.Common.UI.Services.Preferences.ApiUserPreferenceWriter
 MMCA.Common.UI.Services.Preferences.IUserPreferenceReader [Scoped] type MMCA.Common.UI.Services.Preferences.ApiUserPreferenceReader
-MMCA.Common.UI.Services.Auth.OAuth.IOAuthUISettings [Singleton] type MMCA.Common.UI.Services.Auth.OAuth.DefaultOAuthUISettings
+MMCA.Common.UI.Services.Auth.OAuth.IOAuthUISettings [Singleton] factory
 MMCA.Common.UI.Services.Navigation.IForbiddenReExecutionDetector [Singleton] type MMCA.Common.UI.Services.Navigation.NoForbiddenReExecutionDetector
 MMCA.Common.UI.Services.Capabilities.DeviceStatus.IConnectivityStatusService [Singleton] type MMCA.Common.UI.Services.Capabilities.DeviceStatus.AlwaysOnlineConnectivityStatusService
 MMCA.Common.UI.Services.Capabilities.Interop.IShareService [Singleton] type MMCA.Common.UI.Services.Capabilities.Interop.NullShareService
@@ -126,6 +126,7 @@ MMCA.Common.UI.Services.Capabilities.Notifications.IPushDeviceTokenProvider [Sin
 MMCA.Common.UI.Services.Auth.Devices.IDeviceMetadataReporter [Singleton] type MMCA.Common.UI.Services.Auth.Devices.NullDeviceMetadataReporter
 MMCA.Common.UI.Services.Capabilities.Media.IMediaPickerService [Singleton] type MMCA.Common.UI.Services.Capabilities.Media.NullMediaPickerService
 MMCA.Common.UI.Services.Capabilities.Media.IBarcodeScannerService [Singleton] type MMCA.Common.UI.Services.Capabilities.Media.NullBarcodeScannerService
+MMCA.Common.UI.Services.Capabilities.Files.ISensitiveFileSaver [Singleton] type MMCA.Common.UI.Services.Capabilities.Files.NullSensitiveFileSaver
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.IDevicePreferences [Scoped] type MMCA.Common.UI.Services.Capabilities.DeviceStorage.InMemoryDevicePreferences
 MMCA.Common.UI.Services.Capabilities.Navigation.IDeepLinkDispatcher [Singleton] type MMCA.Common.UI.Services.Capabilities.Navigation.DeepLinkDispatcher
 MMCA.Common.UI.Services.Capabilities.DeviceStatus.IAppLifecycleNotifier [Singleton] type MMCA.Common.UI.Services.Capabilities.DeviceStatus.AppLifecycleNotifier

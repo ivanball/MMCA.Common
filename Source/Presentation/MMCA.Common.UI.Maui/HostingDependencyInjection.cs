@@ -26,11 +26,21 @@ public static class HostingDependencyInjection
         /// MCT001 analyzer requires the call to appear in the app's builder chain, so this
         /// wrapper cannot make it for you.
         /// </para>
+        /// <para>
+        /// Also registers the sensitive file hand-off (<c>ISensitiveFileSaver</c>, used by the
+        /// personal-data download) over the head's own staging folder, and the app-start purge of
+        /// that folder (<see cref="SensitiveFileStagingPurgeInitializer"/>).
+        /// </para>
         /// </summary>
-        public MauiAppBuilder UseMauiDeviceCapabilities()
+        /// <param name="sensitiveFileStagingFolderName">
+        /// The head's temp sub-folder for sensitive files handed to the share sheet, a bare folder
+        /// name such as <c>mmca-exports</c>. Keep a name the head already staged under, so files a
+        /// previous version staged there still purge.
+        /// </param>
+        public MauiAppBuilder UseMauiDeviceCapabilities(string sensitiveFileStagingFolderName)
         {
             builder.UseLocalNotification();
-            builder.Services.AddMauiDeviceCapabilities();
+            builder.Services.AddMauiDeviceCapabilities(sensitiveFileStagingFolderName);
             builder.Services.AddSingleton<IMauiInitializeService, DeviceCapabilitiesInitializer>();
 
             // Folded in deliberately, despite belonging to ADR-027 rather than ADR-042: a hybrid head

@@ -937,6 +937,7 @@ MMCA.Common.Shared.Serialization.CsvTable.FindColumn(params string![]! names) ->
 MMCA.Common.Shared.Serialization.CsvTable.FindColumnStartingWith(string! prefix) -> int?
 MMCA.Common.Shared.Serialization.CsvTable.Headers.get -> System.Collections.Generic.IReadOnlyList<string!>!
 MMCA.Common.Shared.Serialization.CsvTable.Rows.get -> System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Serialization.CsvRow!>!
+MMCA.Common.Shared.Serialization.CsvWriter
 MMCA.Common.Shared.Serialization.ResultJsonConverterFactory
 MMCA.Common.Shared.Serialization.ResultJsonConverterFactory.ResultJsonConverterFactory() -> void
 MMCA.Common.Shared.ValueObjects.Contact.Address
@@ -1119,6 +1120,7 @@ const MMCA.Common.Shared.Notifications.PushNotifications.SendPushNotificationReq
 const MMCA.Common.Shared.Privacy.PrivacyFeatures.DataExport = "Privacy.DataExport" -> string!
 const MMCA.Common.Shared.Serialization.CsvReader.EmptyCode = "Csv.Empty" -> string!
 const MMCA.Common.Shared.Serialization.CsvReader.MalformedCode = "Csv.Malformed" -> string!
+const MMCA.Common.Shared.Serialization.CsvWriter.LineEnding = "\r\n" -> string!
 override MMCA.Common.Shared.Abstractions.CollectionResult<T>.Equals(object? obj) -> bool
 override MMCA.Common.Shared.Abstractions.CollectionResult<T>.GetHashCode() -> int
 override MMCA.Common.Shared.Abstractions.CollectionResult<T>.ToString() -> string!
@@ -1586,6 +1588,12 @@ static MMCA.Common.Shared.Resilience.RetryAfterHeader.TryGetDelay(System.Net.Htt
 static MMCA.Common.Shared.Serialization.CsvReader.ReadRecords(string! text) -> MMCA.Common.Shared.Abstractions.Result<System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Serialization.CsvRow!>!>!
 static MMCA.Common.Shared.Serialization.CsvReader.ReadTable(string! text) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Serialization.CsvTable!>!
 static MMCA.Common.Shared.Serialization.CsvReader.ReadTableAsync(System.IO.Stream! stream, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Serialization.CsvTable!>!>!
+static MMCA.Common.Shared.Serialization.CsvWriter.FormatCell(object? value) -> string!
+static MMCA.Common.Shared.Serialization.CsvWriter.Utf8ByteOrderMark.get -> string!
+static MMCA.Common.Shared.Serialization.CsvWriter.Utf8NoPreamble.get -> System.Text.Encoding!
+static MMCA.Common.Shared.Serialization.CsvWriter.WriteByteOrderMark(System.IO.TextWriter! writer) -> void
+static MMCA.Common.Shared.Serialization.CsvWriter.WriteHeader(System.Collections.Generic.IReadOnlyList<string!>! columns, System.IO.TextWriter! writer) -> void
+static MMCA.Common.Shared.Serialization.CsvWriter.WriteRow(System.Collections.Generic.IReadOnlyList<object?>! cells, System.IO.TextWriter! writer) -> void
 static MMCA.Common.Shared.ValueObjects.Contact.Address.Create(string! addressLine1, string? addressLine2, string? city, string? state, string? zipCode, string? country) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.ValueObjects.Contact.Address!>!
 static MMCA.Common.Shared.ValueObjects.Contact.Address.operator !=(MMCA.Common.Shared.ValueObjects.Contact.Address? left, MMCA.Common.Shared.ValueObjects.Contact.Address? right) -> bool
 static MMCA.Common.Shared.ValueObjects.Contact.Address.operator ==(MMCA.Common.Shared.ValueObjects.Contact.Address? left, MMCA.Common.Shared.ValueObjects.Contact.Address? right) -> bool

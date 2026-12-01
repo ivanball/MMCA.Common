@@ -8,7 +8,9 @@ using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.Sessions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.Tests.Users.Lookup;
 using MMCA.Common.Domain.Auth;
+using MMCA.Common.Domain.Auth.Credentials;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth;
@@ -334,8 +336,11 @@ public sealed class AuthenticationServiceBaseTests
 
         await sut.LoginAsync(new LoginRequest("Mixed.Case@Example.COM", "pw"));
 
-        sut.CapturedLoginEmail.Should().NotBeNull();
-        sut.CapturedLoginEmail!.Value.Should().Be("mixed.case@example.com");
+        sut.Lookup.LookupCount.Should().Be(1);
+        sut.Lookup.LastPredicateMatches(new TestAuthUser { Id = 1, Email = Email.Create("mixed.case@example.com").Value! })
+            .Should().BeTrue("the lookup compares the normalized value object");
+        sut.Lookup.LastPredicateMatches(new TestAuthUser { Id = 2, Email = Email.Create("other@example.com").Value! })
+            .Should().BeFalse();
         mocks.LoginProtection.Verify(
             x => x.IncrementFailedAttemptsAsync("Mixed.Case@Example.COM", It.IsAny<CancellationToken>()),
             Times.Once,
@@ -1127,8 +1132,10 @@ public sealed class AuthenticationServiceBaseTests
 /// Minimal <c>User</c> aggregate standing in for an app's Identity user. Public (not nested)
 /// because Moq must proxy <c>IRepository</c> closed over this type.
 /// </summary>
-public sealed class TestAuthUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IUserPreferences
+public sealed class TestAuthUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IUserPreferences, IEmailIdentifiedUser
 {
+    public Email Email { get; set; } = Email.Create("user@example.com").Value!;
+
     public byte[] PasswordHash { get; set; } = [1, 2, 3];
 
     public byte[] PasswordSalt { get; set; } = [4, 5, 6];
@@ -1173,7 +1180,15 @@ public sealed class TestAuthenticationService(
         validators,
         new AuthSessionIssuer(tokenService, refreshSessions, refreshSessionSettings, timeProvider))
 {
-    public TestAuthUser? UntrackedUser { get; set; }
+    /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
+    public UserLookupStub<TestAuthUser> Lookup { get; } = UserLookupStub.Wire<TestAuthUser>(unitOfWork);
+
+    /// <summary>The account the framework's by-address read answers.</summary>
+    public TestAuthUser? UntrackedUser
+    {
+        get => Lookup.Found;
+        set => Lookup.Found = value;
+    }
 
     public bool EmailExists { get; set; }
 
@@ -1185,14 +1200,6 @@ public sealed class TestAuthenticationService(
     public Result LoginCandidateResult { get; set; } = Result.Success();
 
     public Result RefreshCandidateResult { get; set; } = Result.Success();
-
-    public Email? CapturedLoginEmail { get; private set; }
-
-    protected override Task<TestAuthUser?> FindUntrackedByEmailAsync(Email? email, CancellationToken cancellationToken)
-    {
-        CapturedLoginEmail = email;
-        return Task.FromResult(UntrackedUser);
-    }
 
     protected override Task<bool> EmailExistsAsync(Email? email, CancellationToken cancellationToken)
     {

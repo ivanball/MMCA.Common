@@ -18,7 +18,8 @@ namespace MMCA.Common.Application.Tests.Auth.Administration;
 /// against its contract: a lock is saved, marks the account in the soft-deleted user cache and revokes its
 /// live refresh sessions; an unlock lifts the marker only when it lifted a lock (the same marker carries a
 /// revoked machine client's block on its service account); the marker write and clear are best effort; a
-/// role change takes exactly one role, validates before loading, and is a no-op when the role is unchanged.
+/// role change takes exactly one role, validates before loading, is a no-op when the role is unchanged, and
+/// leaves the live refresh sessions alone when it does change (the refresh path mints from the stored role).
 /// </summary>
 public sealed class UserAdministrationServiceBaseTests
 {
@@ -332,11 +333,11 @@ public sealed class UserAdministrationServiceBaseTests
         result.IsSuccess.Should().BeTrue();
         user.Role.Should().Be("Manager");
         _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
-        _userSession.IsRevoked.Should().BeTrue();
+        _userSession.IsRevoked.Should().BeFalse("a role change does not sign the account out");
     }
 
     [Fact]
-    public async Task SetRolesAsync_ChangedRole_SavesOnceAndRevokesTheUsersLiveSessions()
+    public async Task SetRolesAsync_ChangedRole_SavesOnceAndLeavesTheUsersLiveSessions()
     {
         var user = ArrangeUser(role: "Member");
 
@@ -345,7 +346,8 @@ public sealed class UserAdministrationServiceBaseTests
         result.IsSuccess.Should().BeTrue();
         user.Role.Should().Be("Manager");
         _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
-        _userSession.IsRevoked.Should().BeTrue("the role travels in the access token");
+        _userSession.IsRevoked.Should().BeFalse("the next refresh re-reads the account and mints from the new role");
+        VerifyNoMarkerWritten();
         _otherUserSession.IsRevoked.Should().BeFalse();
     }
 

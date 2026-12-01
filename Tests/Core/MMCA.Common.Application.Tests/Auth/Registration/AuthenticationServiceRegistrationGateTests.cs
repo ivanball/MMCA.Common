@@ -8,7 +8,9 @@ using MMCA.Common.Application.Auth.EmailConfirmation;
 using MMCA.Common.Application.Auth.Sessions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.Tests.Users.Lookup;
 using MMCA.Common.Domain.Auth;
+using MMCA.Common.Domain.Auth.Credentials;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth;
@@ -168,7 +170,7 @@ public sealed class AuthenticationServiceRegistrationGateTests
     }
 
     private sealed class Harness<TUser>
-        where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser
+        where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailIdentifiedUser
     {
         public Harness(bool? requireConfirmedEmail, Func<TUser> createUser, bool registerValid = true)
         {
@@ -236,8 +238,11 @@ public sealed class AuthenticationServiceRegistrationGateTests
 }
 
 /// <summary>An account type that carries the address-confirmation contract; unconfirmed by default.</summary>
-public sealed class UnconfirmedRegistrant : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailConfirmableUser
+public sealed class UnconfirmedRegistrant : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailConfirmableUser, IEmailIdentifiedUser
 {
+    /// <summary>The address the account signs in with.</summary>
+    public Email Email { get; set; } = Email.Create("user@example.com").Value!;
+
     public byte[] PasswordHash { get; set; } = [1];
 
     public byte[] PasswordSalt { get; set; } = [2];
@@ -254,8 +259,11 @@ public sealed class UnconfirmedRegistrant : AuditableAggregateRootEntity<UserIde
 }
 
 /// <summary>An account type with no address confirmation at all.</summary>
-public sealed class PlainRegistrant : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser
+public sealed class PlainRegistrant : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailIdentifiedUser
 {
+    /// <summary>The address the account signs in with.</summary>
+    public Email Email { get; set; } = Email.Create("user@example.com").Value!;
+
     public byte[] PasswordHash { get; set; } = [1];
 
     public byte[] PasswordSalt { get; set; } = [2];
@@ -275,7 +283,7 @@ public sealed class RegistrationGateService<TUser>(
     IOptions<EmailConfirmationSettings>? emailConfirmationSettings,
     Func<TUser> createUser)
     : AuthenticationServiceBase<TUser>(unitOfWork, passwordHasher, loginProtection, validators, sessionIssuer, twoFactor: null, emailConfirmationSettings)
-    where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser
+    where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailIdentifiedUser
 {
     public bool EmailExists { get; set; }
 
@@ -287,8 +295,8 @@ public sealed class RegistrationGateService<TUser>(
 
     public int RegisteredHookCalls { get; private set; }
 
-    protected override Task<TUser?> FindUntrackedByEmailAsync(Email? email, CancellationToken cancellationToken) =>
-        Task.FromResult<TUser?>(null);
+    /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
+    public UserLookupStub<TUser> Lookup { get; } = UserLookupStub.Wire<TUser>(unitOfWork);
 
     protected override Task<bool> EmailExistsAsync(Email? email, CancellationToken cancellationToken) =>
         Task.FromResult(EmailExists);

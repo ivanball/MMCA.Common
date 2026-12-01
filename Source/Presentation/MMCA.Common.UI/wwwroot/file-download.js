@@ -1,5 +1,5 @@
-// Saves a file the caller already fetched (ApiFileDownloadButton with RequiresAuthentication) on a
-// browser head. An authenticated endpoint needs the caller's bearer token, so a plain download link
+// Saves a file the caller already fetched (ApiFileDownloadButton with RequiresAuthentication, and
+// BrowserSensitiveFileSaver for a sensitive file such as the personal-data export) on a browser head. An authenticated endpoint needs the caller's bearer token, so a plain download link
 // cannot reach it; the component fetches the bytes through its authenticated API client and hands
 // them here as a stream, and this module turns them into a temporary object URL the browser saves
 // under the given name. Native heads never call it: they stage the file and open the share sheet.

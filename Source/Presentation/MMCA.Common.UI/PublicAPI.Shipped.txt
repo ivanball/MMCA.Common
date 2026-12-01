@@ -1063,6 +1063,11 @@ MMCA.Common.UI.Services.Api.AuthenticatedServiceBase
 MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.AuthenticatedServiceBase(System.Net.Http.IHttpClientFactory! httpClientFactory, MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService! tokenStorageService) -> void
 MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.CreateAuthenticatedClientAsync() -> System.Threading.Tasks.Task<System.Net.Http.HttpClient!>!
 MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.CreateClientWithToken(string! accessToken) -> System.Net.Http.HttpClient!
+MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.CreateRequestClientAsync(string? idempotencyKey = null, string? ifMatch = null) -> System.Threading.Tasks.Task<System.Net.Http.HttpClient!>!
+MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.ReadRenewedAccessTokenAsync(string? rejectedToken) -> System.Threading.Tasks.Task<string?>!
+MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.SendRequestAsync(System.Func<System.Net.Http.HttpClient!, System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage!>!>! httpAction, System.Threading.CancellationToken cancellationToken, string? idempotencyKey = null, string? ifMatch = null) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
+MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.SendRequestAsync<T>(System.Func<System.Net.Http.HttpClient!, System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage!>!>! httpAction, System.Threading.CancellationToken cancellationToken, string? idempotencyKey = null, string? ifMatch = null) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<T>!>!
+MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.StorageRenewsRejectedTokens.get -> bool
 MMCA.Common.UI.Services.Api.ChildEntityServiceBase
 MMCA.Common.UI.Services.Api.ChildEntityServiceBase.ChildEntityServiceBase(System.Net.Http.IHttpClientFactory! httpClientFactory, MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService! tokenStorageService, string! endpoint) -> void
 MMCA.Common.UI.Services.Api.ChildEntityServiceBase.DeleteByIdAsync(string! id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
@@ -1072,11 +1077,13 @@ MMCA.Common.UI.Services.Api.EntityServiceBase<TEntityDTO, TIdentifierType>
 MMCA.Common.UI.Services.Api.EntityServiceBase<TEntityDTO, TIdentifierType>.Endpoint.get -> string!
 MMCA.Common.UI.Services.Api.EntityServiceBase<TEntityDTO, TIdentifierType>.EntityServiceBase(string! endpoint, System.Net.Http.IHttpClientFactory! httpClientFactory, MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService! tokenStorageService) -> void
 MMCA.Common.UI.Services.Api.EntityServiceBase<TEntityDTO, TIdentifierType>.SendGetAsync<T>(string! url, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<T>!>!
-MMCA.Common.UI.Services.Api.EntityServiceBase<TEntityDTO, TIdentifierType>.SendRequestAsync(System.Func<System.Net.Http.HttpClient!, System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage!>!>! httpAction, System.Threading.CancellationToken cancellationToken, string? idempotencyKey = null, string? ifMatch = null) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
-MMCA.Common.UI.Services.Api.EntityServiceBase<TEntityDTO, TIdentifierType>.SendRequestAsync<T>(System.Func<System.Net.Http.HttpClient!, System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage!>!>! httpAction, System.Threading.CancellationToken cancellationToken, string? idempotencyKey = null, string? ifMatch = null) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<T>!>!
 MMCA.Common.UI.Services.Api.HttpResultExecutor
 MMCA.Common.UI.Services.Api.IdempotentReadRetry
 MMCA.Common.UI.Services.Api.PagedReadAll
+MMCA.Common.UI.Services.Api.ScopedMemo<T>
+MMCA.Common.UI.Services.Api.ScopedMemo<T>.GetAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<T>!>!
+MMCA.Common.UI.Services.Api.ScopedMemo<T>.Invalidate() -> void
+MMCA.Common.UI.Services.Api.ScopedMemo<T>.ScopedMemo(System.Func<System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<T>!>!>! fetch, System.TimeSpan timeToLive, System.TimeProvider! timeProvider) -> void
 MMCA.Common.UI.Services.Auditing.AuditHistoryService
 MMCA.Common.UI.Services.Auditing.AuditHistoryService.AuditHistoryService(System.Net.Http.IHttpClientFactory! httpClientFactory, MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService! tokenStorageService) -> void
 MMCA.Common.UI.Services.Auditing.AuditHistoryService.GetPageAsync(string! routePrefix, string! entityAlias, string! entityKey, int page, int pageSize, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO!>!>!>!
@@ -1386,6 +1393,15 @@ MMCA.Common.UI.Services.Capabilities.DeviceStorage.NullLocalCacheStore.IsAvailab
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.NullLocalCacheStore.NullLocalCacheStore() -> void
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.NullLocalCacheStore.RemoveAsync(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.NullLocalCacheStore.SetAsync<T>(string! key, T value, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MMCA.Common.UI.Services.Capabilities.Files.BrowserSensitiveFileSaver
+MMCA.Common.UI.Services.Capabilities.Files.BrowserSensitiveFileSaver.BrowserSensitiveFileSaver(Microsoft.JSInterop.IJSRuntime! js) -> void
+MMCA.Common.UI.Services.Capabilities.Files.BrowserSensitiveFileSaver.SaveAsync(string! fileName, string! contentType, byte[]! content, string! shareTitle, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.UI.Services.Capabilities.Files.ISensitiveFileSaver
+MMCA.Common.UI.Services.Capabilities.Files.ISensitiveFileSaver.SaveAsync(string! fileName, string! contentType, byte[]! content, string! shareTitle, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.UI.Services.Capabilities.Files.NullSensitiveFileSaver
+MMCA.Common.UI.Services.Capabilities.Files.NullSensitiveFileSaver.NullSensitiveFileSaver() -> void
+MMCA.Common.UI.Services.Capabilities.Files.NullSensitiveFileSaver.SaveAsync(string! fileName, string! contentType, byte[]! content, string! shareTitle, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.UI.Services.Capabilities.Files.SafeFileName
 MMCA.Common.UI.Services.Capabilities.Geo.BrowserMapNavigationService
 MMCA.Common.UI.Services.Capabilities.Geo.BrowserMapNavigationService.BrowserMapNavigationService(MMCA.Common.UI.Services.Capabilities.Interop.IExternalLinkService! externalLinkService) -> void
 MMCA.Common.UI.Services.Capabilities.Geo.BrowserMapNavigationService.OpenAddressAsync(string! address, string? label, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
@@ -2067,14 +2083,15 @@ static MMCA.Common.UI.Common.NavItem.operator !=(MMCA.Common.UI.Common.NavItem? 
 static MMCA.Common.UI.Common.NavItem.operator ==(MMCA.Common.UI.Common.NavItem? left, MMCA.Common.UI.Common.NavItem? right) -> bool
 static MMCA.Common.UI.Common.NotificationRoutePaths.NotificationInboxItem(int id) -> string!
 static MMCA.Common.UI.Common.PrerenderStateBudget.TryPersistAsJsonWithinBudget<TValue>(this Microsoft.AspNetCore.Components.PersistentComponentState! state, string! key, TValue instance, int maxJsonBytes = 14336) -> bool
+static MMCA.Common.UI.Common.ResultUiExtensions.ActionErrorMessage(this MMCA.Common.Shared.Abstractions.Result! result, Microsoft.Extensions.Localization.IStringLocalizer? localizer, string! fallback) -> string?
 static MMCA.Common.UI.Common.ResultUiExtensions.HasErrorType(this MMCA.Common.Shared.Abstractions.Result! result, MMCA.Common.Shared.Abstractions.ErrorType errorType) -> bool
 static MMCA.Common.UI.Common.ResultUiExtensions.IsNotFound(this MMCA.Common.Shared.Abstractions.Result! result) -> bool
 static MMCA.Common.UI.Common.ResultUiExtensions.IsUnauthorized(this MMCA.Common.Shared.Abstractions.Result! result) -> bool
 static MMCA.Common.UI.Common.ResultUiExtensions.LocalizeDistinct(System.Collections.Generic.IEnumerable<string!>? messages, Microsoft.Extensions.Localization.IStringLocalizer? localizer = null) -> System.Collections.Generic.IReadOnlyList<string!>!
 static MMCA.Common.UI.Common.ResultUiExtensions.LocalizedErrorMessage(this MMCA.Common.Shared.Abstractions.Result! result, Microsoft.Extensions.Localization.IStringLocalizer? localizer = null) -> string?
 static MMCA.Common.UI.Common.ResultUiExtensions.LocalizedErrorMessages(this MMCA.Common.Shared.Abstractions.Result! result, Microsoft.Extensions.Localization.IStringLocalizer? localizer = null) -> System.Collections.Generic.IReadOnlyList<string!>!
-static MMCA.Common.UI.Common.ResultUiExtensions.NotifyOnFailure(this MMCA.Common.Shared.Abstractions.Result! result, MMCA.Common.UI.Common.Interfaces.IToastService! toast, Microsoft.Extensions.Localization.IStringLocalizer? localizer = null, MMCA.Common.UI.Common.Interfaces.ToastSeverity severity = MMCA.Common.UI.Common.Interfaces.ToastSeverity.Error) -> MMCA.Common.Shared.Abstractions.Result!
-static MMCA.Common.UI.Common.ResultUiExtensions.NotifyOnFailure<T>(this MMCA.Common.Shared.Abstractions.Result<T>! result, MMCA.Common.UI.Common.Interfaces.IToastService! toast, Microsoft.Extensions.Localization.IStringLocalizer? localizer = null, MMCA.Common.UI.Common.Interfaces.ToastSeverity severity = MMCA.Common.UI.Common.Interfaces.ToastSeverity.Error) -> MMCA.Common.Shared.Abstractions.Result<T>!
+static MMCA.Common.UI.Common.ResultUiExtensions.NotifyOnFailure(this MMCA.Common.Shared.Abstractions.Result! result, MMCA.Common.UI.Common.Interfaces.IToastService! toast, Microsoft.Extensions.Localization.IStringLocalizer? localizer = null, MMCA.Common.UI.Common.Interfaces.ToastSeverity severity = MMCA.Common.UI.Common.Interfaces.ToastSeverity.Error, string? fallback = null) -> MMCA.Common.Shared.Abstractions.Result!
+static MMCA.Common.UI.Common.ResultUiExtensions.NotifyOnFailure<T>(this MMCA.Common.Shared.Abstractions.Result<T>! result, MMCA.Common.UI.Common.Interfaces.IToastService! toast, Microsoft.Extensions.Localization.IStringLocalizer? localizer = null, MMCA.Common.UI.Common.Interfaces.ToastSeverity severity = MMCA.Common.UI.Common.Interfaces.ToastSeverity.Error, string? fallback = null) -> MMCA.Common.Shared.Abstractions.Result<T>!
 static MMCA.Common.UI.Common.ResultUiExtensions.OnFailureSetError(this MMCA.Common.Shared.Abstractions.Result! result, System.Action<string?>! setError, Microsoft.Extensions.Localization.IStringLocalizer? localizer = null) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.UI.Common.ResultUiExtensions.OnFailureSetError<T>(this MMCA.Common.Shared.Abstractions.Result<T>! result, System.Action<string?>! setError, Microsoft.Extensions.Localization.IStringLocalizer? localizer = null) -> MMCA.Common.Shared.Abstractions.Result<T>!
 static MMCA.Common.UI.Common.ResultUiExtensions.TryGetValue<T>(this MMCA.Common.Shared.Abstractions.Result<T>! result, out T? value, out System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Abstractions.Error!>! errors) -> bool
@@ -2131,6 +2148,7 @@ static MMCA.Common.UI.Services.Capabilities.Auth.ExternalSignInResult.Failed(str
 static MMCA.Common.UI.Services.Capabilities.Auth.ExternalSignInResult.Success.get -> MMCA.Common.UI.Services.Capabilities.Auth.ExternalSignInResult!
 static MMCA.Common.UI.Services.Capabilities.DependencyInjection.AddBrowserDeviceCapabilities(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.UI.Services.Capabilities.DependencyInjection.AddDeviceCapabilityDefaults(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static MMCA.Common.UI.Services.Capabilities.Files.SafeFileName.Reduce(string? fileName) -> string?
 static MMCA.Common.UI.Services.Capabilities.Geo.GeoPoint.operator !=(MMCA.Common.UI.Services.Capabilities.Geo.GeoPoint? left, MMCA.Common.UI.Services.Capabilities.Geo.GeoPoint? right) -> bool
 static MMCA.Common.UI.Services.Capabilities.Geo.GeoPoint.operator ==(MMCA.Common.UI.Services.Capabilities.Geo.GeoPoint? left, MMCA.Common.UI.Services.Capabilities.Geo.GeoPoint? right) -> bool
 static MMCA.Common.UI.Services.Capabilities.Navigation.DeepLinkDispatcher.IsAppRelativeRoute(string? route) -> bool

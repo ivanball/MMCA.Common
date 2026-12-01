@@ -248,9 +248,13 @@ public static class DependencyInjection
             services.TryAddScoped<IUserPreferenceWriter, ApiUserPreferenceWriter>();
             services.TryAddScoped<IUserPreferenceReader, ApiUserPreferenceReader>();
 
-            // Default no-op OAuth settings — downstream apps override with TryAdd before this runs,
-            // or replace after by calling AddSingleton<IOAuthUISettings, ConcreteSettings>()
-            services.TryAddSingleton<IOAuthUISettings, DefaultOAuthUISettings>();
+            // OAuth provider availability read from the OAuth section of the configuration handed to
+            // this call (ConfigurationOAuthUISettings). With no OAuth keys it offers no provider, so a
+            // head that configures none needs no registration of its own. A head with its own rule
+            // registers it with TryAdd before this runs, or with AddSingleton after (last one wins).
+            // The factory reads the configuration when first resolved, not here, so a configuration
+            // source the head adds after this call still counts.
+            services.TryAddSingleton<IOAuthUISettings>(_ => new ConfigurationOAuthUISettings(configuration));
 
             // The not-found page's "is this a 403 re-execution" question. No request to read on a
             // WebAssembly or MAUI head, so the default always answers false; the Blazor Web host

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.Application.Interfaces.Events;
+using MMCA.Common.Application.Services.Events;
 using MMCA.Common.Domain.Interfaces;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.Outbox;
@@ -20,7 +21,9 @@ namespace MMCA.Common.Infrastructure.Persistence.Interceptors;
 ///   their rows are inserted already leased (<c>Outbox:LeaseSeconds</c>), so no replica's poller
 ///   delivers an event a second time while this process is still handling it; a failed dispatch
 ///   releases the lease so the processor retries promptly, and a crash leaves the rows to be
-///   retried once the lease expires.</item>
+///   retried once the lease expires. A local event with no handler registered in this host for its
+///   exact type (<see cref="DomainEventDispatcher.HasDomainEventHandlers"/>) gets neither a row nor a
+///   dispatch, since delivering it would reach nothing.</item>
 ///   <item><b>Integration events</b> (<see cref="IIntegrationEvent"/>) are NOT dispatched
 ///   in-process: their outbox rows stay unprocessed and the <see cref="OutboxProcessor"/>
 ///   publishes them via <c>IMessageBus</c>, so the registered transport (in-process for the
@@ -227,7 +230,7 @@ public sealed partial class DomainEventSaveChangesInterceptor(
     /// process dispatches the event in-process, so no poller delivers it a second time meanwhile.
     /// Integration-event rows are never leased: nothing in-process delivers them.
     /// </param>
-    private static void CaptureEventsAndPersistToOutbox(ApplicationDbContext context, bool outboxEnabled, LocalLease? localLease)
+    private void CaptureEventsAndPersistToOutbox(ApplicationDbContext context, bool outboxEnabled, LocalLease? localLease)
     {
         // A previous SavingChanges that never reached SavedChanges (a failed save, then an
         // execution-strategy retry of the same operation) left its outbox rows tracked as Added
@@ -269,7 +272,8 @@ public sealed partial class DomainEventSaveChangesInterceptor(
             // one scope's work).
             var origin = context.CurrentOutboxOrigin;
             var locals = new List<IDomainEvent>(domainEvents.Length);
-            foreach (var domainEvent in domainEvents)
+            // A local event nothing in this host handles gets no row and no dispatch (see NeedsOutboxRow).
+            foreach (var domainEvent in domainEvents.Where(NeedsOutboxRow))
             {
                 var entry = OutboxMessage.FromDomainEvent(domainEvent, origin);
 
@@ -301,6 +305,19 @@ public sealed partial class DomainEventSaveChangesInterceptor(
         var state = new CapturedState(captures, localEvents, localOutboxEntries, hasIntegrationEvents, localLease?.Token);
         StateTable.AddOrUpdate(context, state);
     }
+
+    /// <summary>
+    /// Whether a captured event is written to the outbox. Integration events always are: their
+    /// handlers live wherever the transport delivers them. A local event is written only when this
+    /// host has a handler for it, asked of <see cref="DomainEventDispatcher"/>, which owns the
+    /// exact-type dispatch rule and caches the answer per type; without one its row would only be
+    /// inserted, dispatched to nothing and marked processed. Any other
+    /// <see cref="IDomainEventDispatcher"/> may route by its own rule, so every local event keeps its row.
+    /// </summary>
+    private bool NeedsOutboxRow(IDomainEvent domainEvent) =>
+        domainEvent is IIntegrationEvent
+        || domainEventDispatcher is not DomainEventDispatcher dispatcher
+        || dispatcher.HasDomainEventHandlers(domainEvent.GetType());
 
     /// <summary>Leases a fresh local row; a null <paramref name="localLease"/> leaves it unleased.</summary>
     private static void ApplyLocalLease(OutboxMessage entry, LocalLease? localLease)

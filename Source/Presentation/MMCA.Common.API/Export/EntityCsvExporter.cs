@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text.Json;
 using MMCA.Common.Application.Services.Query;
 using MMCA.Common.Shared.Abstractions;
+using MMCA.Common.Shared.Serialization;
 
 namespace MMCA.Common.API.Export;
 

@@ -7,7 +7,9 @@ using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.Sessions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.Tests.Users.Lookup;
 using MMCA.Common.Domain.Auth;
+using MMCA.Common.Domain.Auth.Credentials;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Requests;
@@ -141,8 +143,11 @@ public sealed class AuthenticationServiceServiceAccountTests
 }
 
 /// <summary>An app user that may be a service account, and that (wrongly) carries a password either way.</summary>
-public sealed class ServiceAccountCapableUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser
+public sealed class ServiceAccountCapableUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailIdentifiedUser
 {
+    /// <summary>The address the account signs in with.</summary>
+    public Email Email { get; set; } = Email.Create("user@example.com").Value!;
+
     public byte[] PasswordHash { get; set; } = [1, 2, 3];
 
     public byte[] PasswordSalt { get; set; } = [4, 5, 6];
@@ -166,8 +171,8 @@ public sealed class ServiceAccountAuthenticationService(
     public Task<Result<AuthenticationResponse>> ExternalLoginLikeAsync(ServiceAccountCapableUser account) =>
         IssueTokensAsync(account);
 
-    protected override Task<ServiceAccountCapableUser?> FindUntrackedByEmailAsync(Email? email, CancellationToken cancellationToken) =>
-        Task.FromResult<ServiceAccountCapableUser?>(user);
+    /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
+    public UserLookupStub<ServiceAccountCapableUser> Lookup { get; } = UserLookupStub.Wire<ServiceAccountCapableUser>(unitOfWork, user);
 
     protected override Task<bool> EmailExistsAsync(Email? email, CancellationToken cancellationToken) =>
         Task.FromResult(true);

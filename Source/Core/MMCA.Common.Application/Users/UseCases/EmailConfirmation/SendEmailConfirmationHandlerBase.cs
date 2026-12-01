@@ -8,6 +8,7 @@ using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.InternalCommands;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.Users.Emails;
+using MMCA.Common.Domain.Auth.Credentials;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Requests;
@@ -46,12 +47,15 @@ namespace MMCA.Common.Application.Users.UseCases.EmailConfirmation;
 /// with this workflow.
 /// </para>
 /// </remarks>
-/// <typeparam name="TUser">The app's <c>User</c> aggregate.</typeparam>
+/// <typeparam name="TUser">
+/// The app's <c>User</c> aggregate; the workflow finds it by address through
+/// <see cref="IEmailIdentifiedUser.Email"/> (<see cref="UserEmailLookup"/>).
+/// </typeparam>
 /// <typeparam name="TCommand">
 /// The app's send-confirmation command record. It is also an <see cref="IInternalCommand"/>, because
 /// the inline dispatch schedules it; give it an <see cref="InternalCommandNameAttribute"/>.
 /// </typeparam>
-/// <param name="unitOfWork">The unit of work the lookup override reaches a read repository through.</param>
+/// <param name="unitOfWork">The unit of work the account is read through.</param>
 /// <param name="tokenService">Issues the single-use confirmation token.</param>
 /// <param name="emailSender">Sends the confirmation email.</param>
 /// <param name="scheduler">Schedules the command from the inline dispatch.</param>
@@ -64,10 +68,10 @@ public abstract partial class SendEmailConfirmationHandlerBase<TUser, TCommand>(
     IInternalCommandScheduler scheduler,
     IOptions<EmailConfirmationSettings> settings,
     ILogger logger) : ICommandHandler<TCommand, Result>
-    where TUser : AuditableAggregateRootEntity<UserIdentifierType>
+    where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IEmailIdentifiedUser
     where TCommand : ICommandWithRequest<SendEmailConfirmationRequest>, IInternalCommand
 {
-    /// <summary>The unit of work (exposed so the lookup override can reach a read repository).</summary>
+    /// <summary>The unit of work (exposed for app-level extensions).</summary>
     protected IUnitOfWork UnitOfWork => unitOfWork;
 
     /// <summary>The bound email-confirmation settings.</summary>
@@ -106,7 +110,10 @@ public abstract partial class SendEmailConfirmationHandlerBase<TUser, TCommand>(
             return Result.Success();
         }
 
-        var user = await FindUntrackedByEmailAsync(email, cancellationToken).ConfigureAwait(false);
+        var user = await unitOfWork
+            .GetReadRepository<TUser, UserIdentifierType>()
+            .FindUntrackedByEmailAsync(email, cancellationToken)
+            .ConfigureAwait(false);
         if (user is null)
         {
             EmailConfirmationRejected(logger, "no account for the address");
@@ -141,15 +148,6 @@ public abstract partial class SendEmailConfirmationHandlerBase<TUser, TCommand>(
         EmailConfirmationRequested(logger, user.Id);
         return Result.Success();
     }
-
-    /// <summary>
-    /// Resolves the account behind <paramref name="email"/> without tracking it. Implement with the
-    /// app's own no-tracking lookup; return <see langword="null"/> when no account matches.
-    /// </summary>
-    /// <param name="email">The normalized address from the request.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The matching account, or <see langword="null"/>.</returns>
-    protected abstract Task<TUser?> FindUntrackedByEmailAsync(Email email, CancellationToken cancellationToken);
 
     /// <summary>
     /// Whether the account's address is already confirmed. The default reads
