@@ -245,6 +245,13 @@ public static partial class DependencyInjection
             services.TryAddEnumerable(
                 ServiceDescriptor.Singleton<IHostedService, EventUpcasterStartupValidator>());
 
+            // Fails the host at start on a navigation the data source cannot include (cross-database,
+            // non-relational, or an unmapped target) that no INavigationPopulator loads, instead of
+            // every read with includes returning it empty. A host whose navigations all share one
+            // relational database resolves nothing. TryAddEnumerable for the same reason as above.
+            services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<IHostedService, Persistence.Navigation.NavigationPopulatorStartupValidator>());
+
             // One Information line per host start naming the resolved posture (version, engines, bus,
             // cache, tenancy), plus the RabbitMQ delayed-redelivery-off Warning. Every service host
             // passes through here; TryAddEnumerable keeps it to one line when several modules call

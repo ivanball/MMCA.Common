@@ -1,9 +1,12 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using MMCA.Common.Application.Auth.Validation;
 using MMCA.Common.Application.Interfaces.Events;
+using MMCA.Common.Application.Interfaces.Navigation;
 using MMCA.Common.Application.Services.Events;
 using MMCA.Common.Application.Services.Navigation;
 using MMCA.Common.Application.Services.Query;
+using MMCA.Common.Shared.Auth.Requests;
 
 namespace MMCA.Common.Application.Tests;
 
@@ -97,5 +100,60 @@ public sealed class DependencyInjectionTests
             && d.ServiceType.GetGenericTypeDefinition() == typeof(FluentValidation.IValidator<>));
 
         hasValidators.Should().BeTrue("AddApplication should register validators from the Common.Application assembly");
+    }
+
+    [Theory]
+    [InlineData(typeof(FluentValidation.IValidator<RegisterRequest>), typeof(RegisterRequestValidator))]
+    [InlineData(typeof(FluentValidation.IValidator<ChangePasswordRequest>), typeof(ChangePasswordRequestValidator))]
+    public void AddApplication_RegistersTheIdentityRequestValidators(Type serviceType, Type expectedImplementation)
+    {
+        ServiceCollection services = CreateServiceCollection();
+
+        services.Should().Contain(
+            d => d.ServiceType == serviceType && d.ImplementationType == expectedImplementation,
+            "the framework ships the registration and change-password rules so no host re-authors them");
+    }
+
+    // ── AddApplication: the open-generic default navigation populator ──
+    [Fact]
+    public void AddApplication_ResolvesTheNullPopulator_ForAnEntityWithNoRegistrationOfItsOwn()
+    {
+        using var provider = CreateServiceCollection().BuildServiceProvider();
+        using var scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<INavigationPopulator<DefaultPopulatorEntity>>()
+            .Should().BeOfType<NullNavigationPopulator<DefaultPopulatorEntity>>();
+    }
+
+    [Fact]
+    public void AddApplication_LetsAClosedPopulatorRegistrationWin_WhicheverIsAddedFirst()
+    {
+        var services = new ServiceCollection();
+        services.AddScoped<INavigationPopulator<DefaultPopulatorEntity>, ClosedPopulator>();
+        services.AddApplication();
+
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<INavigationPopulator<DefaultPopulatorEntity>>()
+            .Should().BeOfType<ClosedPopulator>();
+    }
+
+    [Fact]
+    public void AddApplication_CalledTwice_RegistersTheOpenGenericPopulatorOnce() =>
+        new ServiceCollection().AddApplication().AddApplication()
+            .Count(d => d.ServiceType == typeof(INavigationPopulator<>))
+            .Should().Be(1);
+
+    public sealed class DefaultPopulatorEntity;
+
+    private sealed class ClosedPopulator : INavigationPopulator<DefaultPopulatorEntity>
+    {
+        public Task PopulateAsync(
+            IReadOnlyCollection<DefaultPopulatorEntity> entities,
+            NavigationMetadata navigationMetadata,
+            bool includeFKs,
+            bool includeChildren,
+            CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }

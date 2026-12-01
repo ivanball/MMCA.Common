@@ -38,4 +38,12 @@ public sealed class NullNavigationPopulatorTests
     [Fact]
     public void PopulateAsync_ImplementsINavigationPopulator() =>
         new NullNavigationPopulator<StubEntity>().Should().BeAssignableTo<INavigationPopulator<StubEntity>>();
+
+    [Theory]
+    [InlineData(NavigationType.ForeignKey)]
+    [InlineData(NavigationType.ChildCollection)]
+    public void Handles_IsFalse_ForEveryNavigation(NavigationType type) =>
+        new NullNavigationPopulator<StubEntity>()
+            .Handles(new NavigationPropertyInfo("Nav", type, typeof(StubEntity), typeof(StubEntity)))
+            .Should().BeFalse("the default loads nothing, so the host-start check must treat a cross-source navigation left on it as uncovered");
 }

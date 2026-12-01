@@ -117,21 +117,8 @@ public sealed class EntityDataSourceRegistry(
         var assemblies = assemblyProvider.GetConfigurationAssemblies().Distinct().ToList();
         var entities = new Dictionary<string, (DataSourceKey Key, Type ConfigurationType)>(StringComparer.Ordinal);
 
-        foreach (var configurationType in assemblies.SelectMany(GetLoadableTypes))
+        foreach (var (configurationType, entityType) in EnumerateEntityConfigurations(assemblies))
         {
-            if (configurationType.IsAbstract || configurationType.IsGenericTypeDefinition)
-            {
-                continue;
-            }
-
-            var baseInterface = configurationType.GetInterfaces().FirstOrDefault(i =>
-                i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEntityTypeConfigurationBase<,>));
-            if (baseInterface is null)
-            {
-                continue;
-            }
-
-            var entityType = baseInterface.GenericTypeArguments[0];
             var key = DeriveDataSourceKey(configurationType, entityType);
             if (key is null)
             {
@@ -182,6 +169,32 @@ public sealed class EntityDataSourceRegistry(
             ?? DataSourceKey.DefaultName;
 
         return resolver.ResolveLogical(engine.Value, logicalName);
+    }
+
+    /// <summary>
+    /// Every concrete entity type configuration in <paramref name="assemblies"/>, paired with the entity
+    /// it configures. The one scan both this registry and the navigation populator start-up check run,
+    /// so the two cannot disagree about which entities a host maps.
+    /// </summary>
+    /// <param name="assemblies">The configuration assemblies.</param>
+    /// <returns>Each configuration type with its entity type.</returns>
+    internal static IEnumerable<(Type ConfigurationType, Type EntityType)> EnumerateEntityConfigurations(
+        IEnumerable<Assembly> assemblies)
+    {
+        foreach (var configurationType in assemblies.SelectMany(GetLoadableTypes))
+        {
+            if (configurationType.IsAbstract || configurationType.IsGenericTypeDefinition)
+            {
+                continue;
+            }
+
+            var baseInterface = configurationType.GetInterfaces().FirstOrDefault(i =>
+                i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEntityTypeConfigurationBase<,>));
+            if (baseInterface is not null)
+            {
+                yield return (configurationType, baseInterface.GenericTypeArguments[0]);
+            }
+        }
     }
 
     /// <summary>
