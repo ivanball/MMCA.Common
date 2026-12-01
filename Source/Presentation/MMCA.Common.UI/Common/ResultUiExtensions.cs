@@ -16,7 +16,7 @@ namespace MMCA.Common.UI.Common;
 /// <list type="bullet">
 ///   <item><see cref="Result{T}.TryGetValue(out T)"/> (on the result itself): unwrap the value, or fall through to the error branch.</item>
 ///   <item><see cref="OnFailureSetError{T}(Result{T}, Action{string}, IStringLocalizer)"/>: push the message into a page field rendered by an inline alert.</item>
-///   <item><see cref="NotifyOnFailure{T}(Result{T}, IToastService, IStringLocalizer, ToastSeverity)"/>: raise the message as a toast.</item>
+///   <item><see cref="NotifyOnFailure{T}(Result{T}, IToastService, IStringLocalizer, ToastSeverity, string)"/>: raise the message as a toast (with a fallback that hides an unexpected fault's diagnostic text).</item>
 ///   <item><see cref="HasErrorType"/> and friends: branch on WHY it failed (a 401 redirect, a 404 empty state).</item>
 /// </list>
 /// <para>
@@ -237,6 +237,13 @@ public static class ResultUiExtensions
     /// <param name="toast">The toast service (see <see cref="IToastService"/>).</param>
     /// <param name="localizer">Resolves each message as a resource key, passing unknown keys through.</param>
     /// <param name="severity">Toast severity; defaults to <see cref="ToastSeverity.Error"/>.</param>
+    /// <param name="fallback">
+    /// The page's own localized wording for the failed action. When supplied, an
+    /// <see cref="ErrorType.Unexpected"/> failure shows it instead of its diagnostic text, while a
+    /// refusal the API stated still shows the API's own localized message
+    /// (<see cref="ActionErrorMessage"/>). <see langword="null"/> (the default) always shows the
+    /// composed message.
+    /// </param>
     /// <returns>The same <paramref name="result"/> instance.</returns>
     /// <example>
     /// Before:
@@ -250,18 +257,25 @@ public static class ResultUiExtensions
     /// <code>
     /// (await Service.AddAsync(dto, _cts.LifetimeToken())).NotifyOnFailure(Toast, L);
     /// </code>
+    /// A user action whose unexpected fault keeps the page's own wording:
+    /// <code>
+    /// (await Service.UpdateAsync(dto, LifetimeToken)).NotifyOnFailure(Toast, L, fallback: L["Snackbar.ItemSaveFailed"].Value);
+    /// </code>
     /// </example>
     [SuppressMessage("ApiDesign", "RS0026:Do not add multiple public overloads with optional parameters", Justification = "Grandfathered public overload released after the v1.152 baseline while RS0026/RS0027 were off; changing its signature is a breaking change (RS0026/RS0027 baseline)")]
     public static Result NotifyOnFailure(
         this Result result,
         IToastService toast,
         IStringLocalizer? localizer = null,
-        ToastSeverity severity = ToastSeverity.Error)
+        ToastSeverity severity = ToastSeverity.Error,
+        string? fallback = null)
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(toast);
 
-        var message = result.LocalizedErrorMessage(localizer);
+        var message = fallback is null
+            ? result.LocalizedErrorMessage(localizer)
+            : result.ActionErrorMessage(localizer, fallback);
         if (message is not null)
         {
             toast.Show(message, severity);
@@ -270,17 +284,48 @@ public static class ResultUiExtensions
         return result;
     }
 
-    /// <inheritdoc cref="NotifyOnFailure(Result, IToastService, IStringLocalizer, ToastSeverity)"/>
+    /// <inheritdoc cref="NotifyOnFailure(Result, IToastService, IStringLocalizer, ToastSeverity, string)"/>
     /// <typeparam name="T">The success value type.</typeparam>
     [SuppressMessage("ApiDesign", "RS0026:Do not add multiple public overloads with optional parameters", Justification = "Grandfathered public overload released after the v1.152 baseline while RS0026/RS0027 were off; changing its signature is a breaking change (RS0026/RS0027 baseline)")]
     public static Result<T> NotifyOnFailure<T>(
         this Result<T> result,
         IToastService toast,
         IStringLocalizer? localizer = null,
-        ToastSeverity severity = ToastSeverity.Error)
+        ToastSeverity severity = ToastSeverity.Error,
+        string? fallback = null)
     {
-        NotifyOnFailure((Result)result, toast, localizer, severity);
+        NotifyOnFailure((Result)result, toast, localizer, severity, fallback);
         return result;
+    }
+
+    /// <summary>
+    /// The message a failed user action shows: <paramref name="fallback"/> when the failure carries
+    /// an <see cref="ErrorType.Unexpected"/> error (a 500, a transport failure, a timeout), whose own
+    /// text is diagnostic rather than something to show a user, otherwise the API's stated refusal as
+    /// <see cref="LocalizedErrorMessage"/> composes it, and <paramref name="fallback"/> again when that
+    /// composes to nothing. <see langword="null"/> for a success.
+    /// </summary>
+    /// <param name="result">The result to read.</param>
+    /// <param name="localizer">Resolves each message as a resource key, passing unknown keys through.</param>
+    /// <param name="fallback">The page's own localized wording for the failed action.</param>
+    /// <returns>The message to show, or <see langword="null"/> when the result succeeded.</returns>
+    /// <example>
+    /// Replaces the hand-rolled
+    /// <c>result.HasErrorType(ErrorType.Unexpected) ? fallback : result.LocalizedErrorMessage(L) ?? fallback</c>.
+    /// </example>
+    public static string? ActionErrorMessage(this Result result, IStringLocalizer? localizer, string fallback)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentException.ThrowIfNullOrWhiteSpace(fallback);
+
+        if (result.IsSuccess)
+        {
+            return null;
+        }
+
+        return result.HasErrorType(ErrorType.Unexpected)
+            ? fallback
+            : result.LocalizedErrorMessage(localizer) ?? fallback;
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 using System.Net;
 using AwesomeAssertions;
 using MMCA.Common.Shared.Abstractions;
+using MMCA.Common.Shared.Http;
 using MMCA.Common.UI.Services.Api;
 using MMCA.Common.UI.Services.Auth.Tokens;
 using MMCA.Common.UI.Tests.Infrastructure;
@@ -11,7 +12,8 @@ namespace MMCA.Common.UI.Tests.Services.Api;
 /// <summary>
 /// Pins the join-entity contract of <see cref="ChildEntityServiceBase"/> through a minimal concrete
 /// subclass: POST of the join payload to the configured endpoint (both the overload that reads the
-/// created DTO back and the one for a 204 endpoint), DELETE by id under it (404 arrives as a
+/// created DTO back and the one for a 204 endpoint), each POST carrying an <c>Idempotency-Key</c>
+/// held across every retry attempt, DELETE by id under it (404 arrives as a
 /// <see cref="ErrorType.NotFound"/> failure rather than <see langword="false"/>), the named
 /// APIClient, the Bearer-token plumbing via <see cref="AuthenticatedServiceBase"/>, and domain-error
 /// extraction via <see cref="MMCA.Common.Shared.Http.ProblemDetailsResultReader"/>.
@@ -59,6 +61,11 @@ public sealed class ChildEntityServiceBaseTests
         return (new MembershipService(factory, tokenStorage.Object), new Mocks(handler, factory));
     }
 
+    private static string? IdempotencyKeyOf(HttpRequestMessage request) =>
+        request.Headers.TryGetValues(IdempotencyHeaders.IdempotencyKey, out var values)
+            ? string.Join(",", values)
+            : null;
+
     private static HttpResponseMessage CreatedMembership() =>
         new(HttpStatusCode.Created)
         {
@@ -95,6 +102,78 @@ public sealed class ChildEntityServiceBaseTests
         result.IsSuccess.Should().BeTrue();
         result.Errors.Should().BeEmpty();
         mocks.Handler.LastRequest.Uri!.PathAndQuery.Should().Be("/teams/5/members");
+    }
+
+    // == Idempotency-Key on the join POSTs (G21-5) ==
+    [Fact]
+    public async Task PostAsync_BothOverloads_SendAFreshIdempotencyKeyPerCall()
+    {
+        var keys = new List<string?>();
+        var (sut, _) = CreateSut(request =>
+        {
+            keys.Add(IdempotencyKeyOf(request));
+            return CreatedMembership();
+        });
+
+        await sut.AddAsync(new { MemberId = 42 }, TestContext.Current.CancellationToken);
+        await sut.AddWithoutResponseAsync(new { MemberId = 43 }, TestContext.Current.CancellationToken);
+
+        keys.Should().HaveCount(2);
+        keys.Should().AllSatisfy(key => key.Should().MatchRegex("^[0-9a-f]{32}$", "the key is a compact-form GUID"));
+        keys[0].Should().NotBe(keys[1], "each logical join create is its own operation");
+    }
+
+    [Fact]
+    public async Task PostAsync_WhenAnAttemptFails_RetriesWithTheSameKey()
+    {
+        var keys = new List<string?>();
+        var (sut, _) = CreateSut(request =>
+        {
+            keys.Add(IdempotencyKeyOf(request));
+            return keys.Count == 1 ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) : CreatedMembership();
+        });
+
+        var result = await sut.AddAsync(new { MemberId = 42 }, TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeTrue("the shared retry policy resends a keyed POST after a 503");
+        result.Value!.Id.Should().Be(9);
+        keys.Should().HaveCount(2);
+        keys[0].Should().MatchRegex("^[0-9a-f]{32}$");
+        keys[1].Should().Be(
+            keys[0],
+            "a fresh key per attempt would let a retried join create meet a duplicate-row refusal instead of a replay");
+    }
+
+    [Fact]
+    public async Task PostAsyncWithoutResponse_WhenAnAttemptFails_RetriesWithTheSameKey()
+    {
+        var keys = new List<string?>();
+        var (sut, _) = CreateSut(request =>
+        {
+            keys.Add(IdempotencyKeyOf(request));
+            return new HttpResponseMessage(keys.Count == 1 ? HttpStatusCode.BadGateway : HttpStatusCode.NoContent);
+        });
+
+        var result = await sut.AddWithoutResponseAsync(new { MemberId = 42 }, TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeTrue();
+        keys.Should().HaveCount(2);
+        keys[1].Should().Be(keys[0]);
+    }
+
+    [Fact]
+    public async Task DeleteByIdAsync_SendsNoIdempotencyKey()
+    {
+        string? key = "unset";
+        var (sut, _) = CreateSut(request =>
+        {
+            key = IdempotencyKeyOf(request);
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+
+        await sut.RemoveAsync("42", TestContext.Current.CancellationToken);
+
+        key.Should().BeNull("a DELETE is naturally idempotent");
     }
 
     // == Bearer-token plumbing ==
