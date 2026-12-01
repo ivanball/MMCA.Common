@@ -6,10 +6,10 @@ namespace MMCA.Common.Aspire.Caching;
 
 /// <summary>
 /// Builds the StackExchange.Redis <see cref="ConfigurationOptions"/> for a framework Redis connection
-/// this package opens outside Aspire's Redis client (the output-cache store and the PING health
-/// check's own connection), running the same post-configure steps Aspire's client options go through.
+/// this package opens outside Aspire's Redis client (the PING health check's own connection, when no
+/// client is registered), running the same post-configure steps Aspire's client options go through.
 /// <para>
-/// This is how those connections reach a Redis configurator (MMCA.Common.Infrastructure's
+/// This is how that connection reaches a Redis configurator (MMCA.Common.Infrastructure's
 /// <c>IRedisConfigurationOptionsConfigurator</c>, for example the Entra token configurator of
 /// MMCA.Common.Azure) without this package referencing Infrastructure: the configurator registration
 /// adds an <see cref="IPostConfigureOptions{TOptions}"/> of <see cref="ConfigurationOptions"/>, and
