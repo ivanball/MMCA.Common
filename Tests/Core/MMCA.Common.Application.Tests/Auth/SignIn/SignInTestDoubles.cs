@@ -9,7 +9,9 @@ using MMCA.Common.Application.Auth.Sessions;
 using MMCA.Common.Application.Auth.TwoFactor;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.Tests.Users.Lookup;
 using MMCA.Common.Domain.Auth;
+using MMCA.Common.Domain.Auth.Credentials;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Requests;
@@ -24,8 +26,11 @@ namespace MMCA.Common.Application.Tests.Auth.SignIn;
 /// A <c>User</c> aggregate with password material and an address-confirmation flag. Public (not nested)
 /// because Moq must proxy <c>IRepository</c> closed over it.
 /// </summary>
-public class SignInTestUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailConfirmableUser
+public class SignInTestUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailConfirmableUser, IEmailIdentifiedUser
 {
+    /// <summary>The address the account signs in with.</summary>
+    public Email Email { get; set; } = Email.Create("user@example.com").Value!;
+
     public byte[] PasswordHash { get; set; } = [1, 2, 3];
 
     public byte[] PasswordSalt { get; set; } = [4, 5, 6];
@@ -58,9 +63,13 @@ public sealed class SignInAuthenticationService<TUser>(
     IOptions<EmailConfirmationSettings>? emailConfirmationSettings,
     ILogger logger)
     : AuthenticationServiceBase<TUser>(unitOfWork, passwordHasher, loginProtection, validators, sessionIssuer, twoFactor, emailConfirmationSettings)
-    where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser
+    where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailIdentifiedUser
 {
-    public TUser? UntrackedUser { get; set; }
+    public TUser? UntrackedUser
+    {
+        get => Lookup.Found;
+        set => Lookup.Found = value;
+    }
 
     public Result LoginCandidateResult { get; set; } = Result.Success();
 
@@ -69,8 +78,8 @@ public sealed class SignInAuthenticationService<TUser>(
     public Task<Result<AuthenticationResponse>> SignInExternallyAsync(TUser user) =>
         IssueTokensAsync(user, "10.0.0.9", "external-agent");
 
-    protected override Task<TUser?> FindUntrackedByEmailAsync(Email? email, CancellationToken cancellationToken) =>
-        Task.FromResult(UntrackedUser);
+    /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
+    public UserLookupStub<TUser> Lookup { get; } = UserLookupStub.Wire<TUser>(unitOfWork);
 
     protected override Task<bool> EmailExistsAsync(Email? email, CancellationToken cancellationToken) =>
         Task.FromResult(false);
@@ -91,7 +100,7 @@ public sealed class SignInAuthenticationService<TUser>(
 /// </summary>
 /// <typeparam name="TUser">The aggregate.</typeparam>
 public sealed class SignInHarness<TUser>
-    where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser
+    where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailIdentifiedUser
 {
     private int _issued;
 

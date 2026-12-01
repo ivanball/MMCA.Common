@@ -6,9 +6,11 @@ using MMCA.Common.Application.Auth.EmailConfirmation;
 using MMCA.Common.Application.Interfaces.Infrastructure.Mail;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.InternalCommands;
+using MMCA.Common.Application.Tests.Users.Lookup;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.Users.UseCases.EmailConfirmation;
 using MMCA.Common.Domain.Auth;
+using MMCA.Common.Domain.Auth.Credentials;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Requests;
@@ -442,8 +444,11 @@ public sealed record TestConfirmEmailCommand(ConfirmEmailRequest Request)
     : ICommandWithRequest<ConfirmEmailRequest>;
 
 /// <summary>Minimal user aggregate carrying the email-confirmation and preference contracts.</summary>
-public sealed class ConfirmableUser : AuditableAggregateRootEntity<UserIdentifierType>, IEmailConfirmableUser, IUserPreferences
+public sealed class ConfirmableUser : AuditableAggregateRootEntity<UserIdentifierType>, IEmailConfirmableUser, IUserPreferences, IEmailIdentifiedUser
 {
+    /// <summary>The address the account signs in with.</summary>
+    public Email Email { get; set; } = Email.Create("user@example.com").Value!;
+
     /// <inheritdoc />
     public string? PreferredCulture { get; set; }
 
@@ -500,16 +505,17 @@ public sealed class TestSendConfirmationHandler(
     }
 
     /// <summary>The account the lookup hook resolves, or <see langword="null"/> for an unknown address.</summary>
-    public ConfirmableUser? Found { get; set; }
+    public ConfirmableUser? Found
+    {
+        get => Lookup.Found;
+        set => Lookup.Found = value;
+    }
 
     /// <summary>How many times the app lookup hook ran.</summary>
-    public int LookupCount { get; private set; }
+    public int LookupCount => Lookup.LookupCount;
 
-    protected override Task<ConfirmableUser?> FindUntrackedByEmailAsync(Email email, CancellationToken cancellationToken)
-    {
-        LookupCount++;
-        return Task.FromResult(Found);
-    }
+    /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
+    public UserLookupStub<ConfirmableUser> Lookup { get; } = UserLookupStub.Wire<ConfirmableUser>(unitOfWork);
 }
 
 /// <summary>Concrete subclass standing in for an app's <c>ConfirmEmailHandler</c>.</summary>

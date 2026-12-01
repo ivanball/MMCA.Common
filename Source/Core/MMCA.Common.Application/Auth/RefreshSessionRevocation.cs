@@ -15,7 +15,8 @@ namespace MMCA.Common.Application.Auth;
 /// </para>
 /// <para>
 /// <see cref="RevokeAllAsync"/> is public so an app-side <c>IUserAdministrationService</c> can run the
-/// same step after locking an account or changing its role, instead of re-implementing it.
+/// same step after locking an account, instead of re-implementing it. A role change does not need it:
+/// the refresh path re-reads the account and mints from the stored role.
 /// </para>
 /// </summary>
 public static class RefreshSessionRevocation

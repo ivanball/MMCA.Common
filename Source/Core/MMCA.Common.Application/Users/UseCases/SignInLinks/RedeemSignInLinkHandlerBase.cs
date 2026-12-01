@@ -48,7 +48,10 @@ namespace MMCA.Common.Application.Users.UseCases.SignInLinks;
 /// is saved. A confirmed account, and an account with no password, are unaffected.
 /// </para>
 /// </remarks>
-/// <typeparam name="TUser">The app's <c>User</c> aggregate.</typeparam>
+/// <typeparam name="TUser">
+/// The app's <c>User</c> aggregate; the workflow finds it by address through
+/// <see cref="IEmailIdentifiedUser.Email"/> (<see cref="UserEmailLookup"/>).
+/// </typeparam>
 /// <typeparam name="TCommand">The app's redeem-sign-in-link command record.</typeparam>
 /// <param name="unitOfWork">The unit of work the user aggregate is loaded and saved through.</param>
 /// <param name="tokenService">Redeems the single-use sign-in token.</param>
@@ -61,7 +64,7 @@ public abstract partial class RedeemSignInLinkHandlerBase<TUser, TCommand>(
     IAuthenticationService authenticationService,
     IOptions<SignInLinkSettings> settings,
     ILogger logger) : ICommandHandler<TCommand, Result<AuthenticationResponse>>
-    where TUser : AuditableAggregateRootEntity<UserIdentifierType>
+    where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IEmailIdentifiedUser
     where TCommand : IRedeemSignInLinkCommand
 {
     /// <summary>The unit of work (exposed for app-level extensions).</summary>
@@ -102,12 +105,14 @@ public abstract partial class RedeemSignInLinkHandlerBase<TUser, TCommand>(
         }
 
         var resolved = await ResolveAccountAsync(email, grant, request, cancellationToken).ConfigureAwait(false);
-        if (!resolved.TryGetValue(out var user))
+        if (!resolved.TryGetValue(out var account))
         {
             return Result.Failure<AuthenticationResponse>(resolved.Errors);
         }
 
-        await OnEmailOwnershipProvedAsync(user, grant, cancellationToken).ConfigureAwait(false);
+        var user = account.User;
+        await OnEmailOwnershipProvedAsync(user, grant, account.ConfirmedByThisRedemption, cancellationToken)
+            .ConfigureAwait(false);
 
         var session = await authenticationService
             .SignInVerifiedEmailOwnerAsync(user.Id, command.IpAddress, command.UserAgent, cancellationToken)
@@ -120,15 +125,6 @@ public abstract partial class RedeemSignInLinkHandlerBase<TUser, TCommand>(
 
         return session;
     }
-
-    /// <summary>
-    /// Resolves the account behind <paramref name="email"/> without tracking it. Implement with the
-    /// app's own no-tracking lookup; return <see langword="null"/> when no account matches.
-    /// </summary>
-    /// <param name="email">The normalized address from the request.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The matching account, or <see langword="null"/>.</returns>
-    protected abstract Task<TUser?> FindUntrackedByEmailAsync(Email email, CancellationToken cancellationToken);
 
     /// <summary>
     /// Creates the account for an invited address that has none yet. The default refuses, so an app
@@ -164,65 +160,98 @@ public abstract partial class RedeemSignInLinkHandlerBase<TUser, TCommand>(
     /// </summary>
     /// <param name="user">The resolved account.</param>
     /// <param name="grant">What the redeemed link granted.</param>
+    /// <param name="confirmedByThisRedemption">
+    /// <see langword="true"/> when this redemption moved an <see cref="IEmailConfirmableUser"/> from
+    /// unconfirmed to confirmed, so the aggregate's own <c>ConfirmEmail</c> transition already ran (and
+    /// raised whatever it raises); <see langword="false"/> when the address was already confirmed, or
+    /// the account type does not track confirmation. Lets an app announce the proof exactly once.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task that completes when the side effect has run.</returns>
-    protected virtual Task OnEmailOwnershipProvedAsync(TUser user, SignInLinkGrant grant, CancellationToken cancellationToken) =>
+    protected virtual Task OnEmailOwnershipProvedAsync(
+        TUser user,
+        SignInLinkGrant grant,
+        bool confirmedByThisRedemption,
+        CancellationToken cancellationToken) =>
         Task.CompletedTask;
 
-    private async Task<Result<TUser>> ResolveAccountAsync(
+    private async Task<Result<ResolvedAccount>> ResolveAccountAsync(
         Email email,
         SignInLinkGrant grant,
         RedeemSignInLinkRequest request,
         CancellationToken cancellationToken)
     {
         var repository = unitOfWork.GetRepository<TUser, UserIdentifierType>();
-        var untracked = await FindUntrackedByEmailAsync(email, cancellationToken).ConfigureAwait(false);
+        var untracked = await unitOfWork
+            .GetReadRepository<TUser, UserIdentifierType>()
+            .FindUntrackedByEmailAsync(email, cancellationToken)
+            .ConfigureAwait(false);
 
         if (untracked is null)
         {
-            if (grant.Profile is null)
-            {
-                SignInLinkRejected(logger, "no account for the address");
-                return Result.Failure<TUser>(SignInLinkErrors.InvalidLink(HandlerName));
-            }
-
-            var provisioned = ProvisionUser(email, grant.Profile, request);
-            if (!provisioned.TryGetValue(out var created))
-            {
-                return provisioned;
-            }
-
-            var confirmed = ConfirmIfNeeded(created);
-            if (confirmed.IsFailure)
-            {
-                return Result.Failure<TUser>(confirmed.Errors);
-            }
-
-            await repository.AddAsync(created, cancellationToken).ConfigureAwait(false);
-            await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await OnUserProvisionedAsync(created, cancellationToken).ConfigureAwait(false);
-
-            AccountProvisioned(logger, created.Id);
-            return Result.Success(created);
+            return await ProvisionAccountAsync(email, grant, request, repository, cancellationToken).ConfigureAwait(false);
         }
 
         var user = await repository.GetByIdAsync(untracked.Id, cancellationToken).ConfigureAwait(false);
         if (user is null)
         {
             SignInLinkRejected(logger, "account no longer resolvable");
-            return Result.Failure<TUser>(SignInLinkErrors.InvalidLink(HandlerName));
+            return Result.Failure<ResolvedAccount>(SignInLinkErrors.InvalidLink(HandlerName));
         }
 
-        if (user is IEmailConfirmableUser { IsEmailConfirmed: false })
+        if (!IsUnconfirmed(user))
         {
-            var confirmed = await ConfirmExistingAccountAsync(user, cancellationToken).ConfigureAwait(false);
-            if (confirmed.IsFailure)
-            {
-                return Result.Failure<TUser>(confirmed.Errors);
-            }
+            return Result.Success(new ResolvedAccount(user, ConfirmedByThisRedemption: false));
         }
 
-        return Result.Success(user);
+        var confirmed = await ConfirmExistingAccountAsync(user, cancellationToken).ConfigureAwait(false);
+        return confirmed.IsFailure
+            ? Result.Failure<ResolvedAccount>(confirmed.Errors)
+            : Result.Success(new ResolvedAccount(user, ConfirmedByThisRedemption: true));
+    }
+
+    /// <summary>
+    /// Creates the account for an address with none, when the link was an invitation and the app's
+    /// <see cref="ProvisionUser"/> allows it; refuses with the generic invalid-link answer otherwise.
+    /// </summary>
+    /// <param name="email">The invited address.</param>
+    /// <param name="grant">What the redeemed link granted.</param>
+    /// <param name="request">The redeem request.</param>
+    /// <param name="repository">The tracked user repository the new account is added to.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The saved account, or the refusal.</returns>
+    private async Task<Result<ResolvedAccount>> ProvisionAccountAsync(
+        Email email,
+        SignInLinkGrant grant,
+        RedeemSignInLinkRequest request,
+        IRepository<TUser, UserIdentifierType> repository,
+        CancellationToken cancellationToken)
+    {
+        if (grant.Profile is null)
+        {
+            SignInLinkRejected(logger, "no account for the address");
+            return Result.Failure<ResolvedAccount>(SignInLinkErrors.InvalidLink(HandlerName));
+        }
+
+        var provisioned = ProvisionUser(email, grant.Profile, request);
+        if (!provisioned.TryGetValue(out var created))
+        {
+            return Result.Failure<ResolvedAccount>(provisioned.Errors);
+        }
+
+        var wasUnconfirmed = IsUnconfirmed(created);
+        var confirmed = ConfirmIfNeeded(created);
+        if (confirmed.IsFailure)
+        {
+            return Result.Failure<ResolvedAccount>(confirmed.Errors);
+        }
+
+        await repository.AddAsync(created, cancellationToken).ConfigureAwait(false);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await OnUserProvisionedAsync(created, cancellationToken).ConfigureAwait(false);
+
+        AccountProvisioned(logger, created.Id);
+        return Result.Success(new ResolvedAccount(created, wasUnconfirmed));
     }
 
     /// <summary>
@@ -288,6 +317,8 @@ public abstract partial class RedeemSignInLinkHandlerBase<TUser, TCommand>(
         return Result.Success();
     }
 
+    private static bool IsUnconfirmed(TUser user) => user is IEmailConfirmableUser { IsEmailConfirmed: false };
+
     private static Result ConfirmIfNeeded(TUser user) =>
         user is IEmailConfirmableUser { IsEmailConfirmed: false } confirmable
             ? confirmable.ConfirmEmail()
@@ -315,4 +346,9 @@ public abstract partial class RedeemSignInLinkHandlerBase<TUser, TCommand>(
     // No address and no account id: the endpoint answers identically whether or not the address exists.
     [LoggerMessage(Level = LogLevel.Information, Message = "Sign-in link redemption not actioned ({Reason})")]
     private static partial void SignInLinkRejected(ILogger logger, string reason);
+
+    /// <summary>The account a redemption resolved, and whether this redemption confirmed its address.</summary>
+    /// <param name="User">The tracked (or just saved) account.</param>
+    /// <param name="ConfirmedByThisRedemption">Whether the aggregate's confirm transition ran in this redemption.</param>
+    private readonly record struct ResolvedAccount(TUser User, bool ConfirmedByThisRedemption);
 }

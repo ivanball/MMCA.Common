@@ -25,6 +25,7 @@ using MMCA.Common.Application.Auth.Sessions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Domain.Auth;
+using MMCA.Common.Domain.Auth.Credentials;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Infrastructure;
 using MMCA.Common.Shared.Abstractions;
@@ -202,8 +203,11 @@ internal sealed class PasskeyTestUsers
 }
 
 /// <summary>An account aggregate with the framework's credential contract.</summary>
-public sealed class PasskeyTestUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser
+public sealed class PasskeyTestUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailIdentifiedUser
 {
+    /// <summary>The address the account signs in with.</summary>
+    public Email Email { get; set; } = Email.Create("user@example.com").Value!;
+
     public byte[] PasswordHash { get; set; } = [];
 
     public byte[] PasswordSalt { get; set; } = [];
@@ -222,9 +226,6 @@ internal sealed class PasskeyTestAuthenticationService(PasskeyTestUsers users, I
         new AuthenticationValidators(Valid<LoginRequest>(), Valid<RegisterRequest>(), Valid<RefreshTokenRequest>()),
         new AuthSessionIssuer(UnsignedJwtTokenService(), sessions, Options.Create(new RefreshSessionSettings()), timeProvider))
 {
-    protected override Task<PasskeyTestUser?> FindUntrackedByEmailAsync(Email? email, CancellationToken cancellationToken) =>
-        Task.FromResult<PasskeyTestUser?>(null);
-
     protected override Task<bool> EmailExistsAsync(Email? email, CancellationToken cancellationToken) =>
         Task.FromResult(false);
 

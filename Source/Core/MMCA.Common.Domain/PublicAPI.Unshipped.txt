@@ -1,1 +1,3 @@
 #nullable enable
+MMCA.Common.Domain.Auth.Credentials.IEmailIdentifiedUser
+MMCA.Common.Domain.Auth.Credentials.IEmailIdentifiedUser.Email.get -> MMCA.Common.Shared.ValueObjects.Contact.Email!

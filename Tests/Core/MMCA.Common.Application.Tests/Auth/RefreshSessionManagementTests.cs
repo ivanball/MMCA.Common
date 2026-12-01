@@ -8,6 +8,7 @@ using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.Sessions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.Tests.Users.Lookup;
 using MMCA.Common.Domain.Auth;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth;
@@ -452,14 +453,17 @@ public sealed class SessionAwareAuthenticationService(
         new AuthSessionIssuer(tokenService, refreshSessions, refreshSessionSettings, timeProvider))
 {
     /// <summary>The user the login lookup returns.</summary>
-    public TestAuthUser? UntrackedUser { get; set; }
+    public TestAuthUser? UntrackedUser
+    {
+        get => Lookup.Found;
+        set => Lookup.Found = value;
+    }
 
     /// <summary>App-specific claims the token hook passes through, standing in for e.g. speaker_id.</summary>
     public IReadOnlyList<Claim>? AdditionalClaims { get; set; }
 
-    /// <inheritdoc />
-    protected override Task<TestAuthUser?> FindUntrackedByEmailAsync(Email? email, CancellationToken cancellationToken) =>
-        Task.FromResult(UntrackedUser);
+    /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
+    public UserLookupStub<TestAuthUser> Lookup { get; } = UserLookupStub.Wire<TestAuthUser>(unitOfWork);
 
     /// <inheritdoc />
     protected override Task<bool> EmailExistsAsync(Email? email, CancellationToken cancellationToken) =>
