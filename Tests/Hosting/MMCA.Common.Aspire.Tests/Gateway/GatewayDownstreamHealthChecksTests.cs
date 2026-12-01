@@ -35,25 +35,26 @@ public sealed class GatewayDownstreamHealthChecksTests
             .Should().BeEquivalentTo("downstream-catalog", "downstream-sales");
     }
 
-    // The tag choice is the whole readiness contract: /health/ready includes every check NOT tagged
-    // live or optional, and /alive includes only the live-tagged ones. A downstream outage must pull
-    // the gateway out of the load balancer WITHOUT restarting its container, because restarting the
-    // gateway fixes nothing about a service that is down.
+    // The tag choice is the whole contract: /health/ready includes every check NOT tagged live or
+    // optional, and /alive includes only the live-tagged ones. A downstream outage must show on
+    // /health but gate neither probe: a single gateway made unready by one failed service takes the
+    // healthy routes down with it, and restarting the gateway fixes nothing about a service that is
+    // down.
     [Fact]
-    public void DownstreamChecks_AreTaggedReady_SoTheyGateReadinessButNotLiveness()
+    public void DownstreamChecks_AreTaggedOptional_SoTheyReportButGateNeitherReadinessNorLiveness()
     {
         var services = new ServiceCollection();
         services.AddGatewayDownstreamHealthChecks("catalog");
 
         var registration = Registrations(services).Single();
 
-        registration.Tags.Should().Contain(HealthCheckTags.Ready);
+        registration.Tags.Should().Contain(HealthCheckTags.Optional);
         registration.Tags.Should().NotContain(HealthCheckTags.Live);
-        registration.Tags.Should().NotContain(HealthCheckTags.Optional);
+        registration.Tags.Should().NotContain(HealthCheckTags.Ready);
     }
 
-    // Unhealthy, not Degraded: /health/ready treats Degraded as passing, so a Degraded downstream
-    // check would report a problem while the gateway kept taking traffic it cannot serve.
+    // Unhealthy, not Degraded: /health answers 503 only for Unhealthy, so an availability test polling
+    // the gateway's /health still alerts on a downstream outage.
     [Fact]
     public void DownstreamChecks_FailAsUnhealthy() =>
         RegistrationFor("catalog").FailureStatus.Should().Be(HealthStatus.Unhealthy);

@@ -16,7 +16,7 @@ namespace MMCA.Common.Testing.Conformance;
 /// Gateway edge-hardening fitness tests, authored once here and re-run as a thin sealed subclass per
 /// gateway host (ADR-015). Covers what a host adopts from the shared gateway kit: the per-client-IP
 /// rate limiter and its bypass list, an optional tighter named policy on the credential route, the
-/// correlation ID stamped and echoed on every response, the per-downstream readiness checks, and the
+/// correlation ID stamped and echoed on every response, the per-downstream health checks, and the
 /// active destination health probe on every cluster. The subclass supplies its own route table facts
 /// (the limited path, the permit limits, the bypassed paths, the downstream service names); the
 /// assertions and the test-server mechanics live here.
@@ -71,7 +71,7 @@ public abstract class MmcaGatewayHardeningTestsBase<TEntryPoint>
     protected abstract string LimitedPath { get; }
 
     /// <summary>
-    /// The downstream services the gateway fronts, one readiness check each. The check name is
+    /// The downstream services the gateway fronts, one health check each. The check name is
     /// <see cref="DownstreamCheckPrefix"/> plus the service name.
     /// </summary>
     protected abstract IReadOnlyList<string> DownstreamServices { get; }
@@ -126,7 +126,7 @@ public abstract class MmcaGatewayHardeningTestsBase<TEntryPoint>
     /// <summary>The header the gateway correlation middleware stamps and echoes.</summary>
     protected virtual string CorrelationHeader => "X-Correlation-ID";
 
-    /// <summary>The name prefix the per-downstream readiness checks are registered under.</summary>
+    /// <summary>The name prefix the per-downstream health checks are registered under.</summary>
     protected virtual string DownstreamCheckPrefix => "downstream-";
 
     /// <summary>The forwarded-client-IP header the edge honors ahead of the limiter.</summary>
@@ -253,7 +253,7 @@ public abstract class MmcaGatewayHardeningTestsBase<TEntryPoint>
     }
 
     [Fact]
-    public void Readiness_IncludesADownstreamCheckPerService()
+    public void Health_ReportsADownstreamCheckPerService_OutsideReadiness()
     {
         DownstreamServices.Should().NotBeEmpty(
             "a gateway fronts at least one service, and each must report on reaching it");
@@ -268,15 +268,16 @@ public abstract class MmcaGatewayHardeningTestsBase<TEntryPoint>
             var registration = registrations.SingleOrDefault(r =>
                 string.Equals(r.Name, DownstreamCheckPrefix + serviceName, StringComparison.Ordinal));
 
-            // Assert: registered, and on the readiness endpoint only. A gateway that cannot reach its
-            // services must be pulled out of the load balancer, but restarting the gateway process
-            // fixes nothing about a downstream outage, so the check must never fail liveness.
+            // Assert: registered, reported on /health, and kept off both probes. A single gateway made
+            // unready by one downstream outage stops serving the healthy routes too, and restarting
+            // the gateway process fixes nothing about a downstream outage, so the check is tagged
+            // optional and never live.
             registration.Should().NotBeNull($"the gateway fronts {serviceName} and must report on reaching it");
-            registration!.Tags.Should().Contain("ready");
+            registration!.Tags.Should().Contain("optional", "one failed downstream must not take the whole edge out of readiness");
             registration.Tags.Should().NotContain("live");
             registration.FailureStatus.Should().Be(
                 HealthStatus.Unhealthy,
-                "readiness is a binary routing decision and /health/ready treats Degraded as passing");
+                "/health answers 503 only for Unhealthy, so an availability test on the gateway still alerts");
         }
     }
 

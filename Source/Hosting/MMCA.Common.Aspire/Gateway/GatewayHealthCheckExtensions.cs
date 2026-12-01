@@ -61,8 +61,9 @@ public sealed class GatewayDownstreamHealthCheckOptions
 }
 
 /// <summary>
-/// Registers one health check per downstream service a gateway fronts, so an edge that cannot reach
-/// the services behind it stops advertising itself as ready.
+/// Registers one health check per downstream service a gateway fronts, so <c>/health</c> on the edge
+/// names each service behind the edge that it cannot reach, without ever taking the edge itself out
+/// of readiness.
 /// </summary>
 [SuppressMessage(
     "Naming",
@@ -77,8 +78,8 @@ public static class GatewayHealthCheckExtensions
     internal const string ClientNamePrefix = "gateway-downstream-";
 
     /// <summary>
-    /// Probe budget. Short on purpose: this runs on every <c>/health/ready</c> poll, once per
-    /// downstream service, and a probe that takes longer than the poll interval turns readiness
+    /// Probe budget. Short on purpose: this runs on every <c>/health</c> round, once per
+    /// downstream service, and a probe that takes longer than the poll interval turns the report
     /// into a queue. A service that cannot answer a liveness ping in two seconds is not one the
     /// gateway should be routing to anyway.
     /// </summary>
@@ -113,19 +114,22 @@ public static class GatewayHealthCheckExtensions
         /// <returns>The same service collection for chaining.</returns>
         /// <remarks>
         /// <para>
-        /// The checks are tagged <see cref="HealthCheckTags.Ready"/>, which puts them on
-        /// <c>/health</c> and <c>/health/ready</c> but keeps them OFF <c>/alive</c>. That split is
-        /// the point: a gateway that cannot reach its services should be pulled out of the load
-        /// balancer, but restarting the gateway process fixes nothing about a downstream outage, so
-        /// it must never fail liveness.
+        /// The checks are tagged <see cref="HealthCheckTags.Optional"/>, which puts them on
+        /// <c>/health</c> but keeps them OFF both <c>/health/ready</c> and <c>/alive</c>. A
+        /// deployment usually runs a single gateway in front of every route, so a gateway made
+        /// unready by one downstream outage stops serving the healthy routes too: one failed
+        /// service becomes a whole-site outage, and a downstream that scales to zero or rolls a
+        /// deployment looks like one. Deployed consumers hit exactly that and had to point the
+        /// gateway's readiness probe at <c>/alive</c> to get away from it. Restarting the gateway
+        /// fixes nothing about a downstream outage either, so the checks gate neither probe: the
+        /// gateway's readiness is its own warm-up, and a request to a service that is down fails on
+        /// that service's routes alone.
         /// </para>
         /// <para>
-        /// Failure status is <see cref="HealthStatus.Unhealthy"/>, not Degraded. Readiness is a
-        /// binary routing decision and <c>/health/ready</c> treats Degraded as passing, so a
-        /// Degraded downstream check would report a problem while still taking traffic the gateway
-        /// cannot serve. A downstream the gateway genuinely can live without belongs behind
-        /// <see cref="HealthCheckTags.Optional"/> instead, which excludes it from readiness
-        /// altogether.
+        /// Failure status is <see cref="HealthStatus.Unhealthy"/>, not Degraded, because
+        /// <c>/health</c> answers <c>503</c> only for Unhealthy: an availability test or dashboard
+        /// polling <c>/health</c> on the gateway still alerts on a downstream outage, and the report
+        /// names the service that failed.
         /// </para>
         /// </remarks>
         public IServiceCollection AddGatewayDownstreamHealthChecks(params string[] serviceNames) =>
@@ -238,7 +242,7 @@ public static class GatewayHealthCheckExtensions
                 checkName,
                 sp => sp.GetRequiredKeyedService<DownstreamServiceHealthCheck>(checkName),
                 failureStatus: HealthStatus.Unhealthy,
-                tags: [HealthCheckTags.Ready],
+                tags: [HealthCheckTags.Optional],
                 timeout: ProbeTimeout));
         }
 
