@@ -32,7 +32,7 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
-## [Unreleased]
+## [1.325.0] - 2026-11-30
 
 **Breaking (MMCA.Common.API, MMCA.Common.UI.Web, session cookies):** every host is claims-only toward the browser and the server is the only writer of the auth cookies. `SessionCookieSettings.ClaimsOnlyBrowserTokens`, `SessionCookieEndpoints.SessionCookieRequest`, the `POST /auth/session-cookie` route and the `mmcaAuthCookie.set` script function are removed; `DELETE /auth/session-cookie` answers 403 to a `Sec-Fetch-Site: cross-site` request. The access-token cookie is protected with ASP.NET Core DataProtection (purpose `SessionCookieEndpoints.AccessTokenCookieProtectionPurpose`); a value that does not unprotect reads as no access cookie, so a raw cookie already in a browser is re-issued through the refresh cookie rather than signing the user out. `CookieTokenReader(IHttpContextAccessor)` becomes `CookieTokenReader(IHttpContextAccessor, IDataProtectionProvider)`. A multi-replica UI host needs a shared key ring (`AddAzureDataProtection()` or the AWS/GCP equivalent). Fix: a test that writes `mmca_auth_access` must protect the value with the host's `IDataProtectionProvider` and that purpose.
 

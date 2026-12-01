@@ -1,2 +1,1 @@
 #nullable enable
-static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.IsRoleClaim(this System.Security.Claims.Claim? claim, bool includeIdentityRoleClaimType = false) -> bool

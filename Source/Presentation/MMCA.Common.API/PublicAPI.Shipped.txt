@@ -167,8 +167,7 @@ MMCA.Common.API.Controllers.OAuthControllerBase.DiscoverOidcProvider(string? ema
 MMCA.Common.API.Controllers.OAuthControllerBase.ExchangeAsync(MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.IActionResult!>!
 MMCA.Common.API.Controllers.OAuthControllerBase.GitHubLogin(System.Uri? returnUrl = null, string? state = null) -> Microsoft.AspNetCore.Mvc.ChallengeResult!
 MMCA.Common.API.Controllers.OAuthControllerBase.GoogleLogin(System.Uri? returnUrl = null, string? state = null) -> Microsoft.AspNetCore.Mvc.ChallengeResult!
-MMCA.Common.API.Controllers.OAuthControllerBase.OAuthControllerBase(MMCA.Common.Application.Auth.IAuthenticationService! authenticationService, MMCA.Common.Application.Interfaces.ICacheService! cacheService, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> void
-MMCA.Common.API.Controllers.OAuthControllerBase.OAuthControllerBase(MMCA.Common.Application.Auth.IAuthenticationService! authenticationService, MMCA.Common.Application.Interfaces.ICacheService! cacheService, Microsoft.Extensions.Configuration.IConfiguration! configuration, MMCA.Common.Application.Interfaces.IDistributedLock? distributedLock) -> void
+MMCA.Common.API.Controllers.OAuthControllerBase.OAuthControllerBase(MMCA.Common.Application.Auth.IAuthenticationService! authenticationService, MMCA.Common.Application.Interfaces.ICacheService! cacheService, Microsoft.Extensions.Configuration.IConfiguration! configuration, MMCA.Common.Application.Interfaces.IDistributedLock! distributedLock) -> void
 MMCA.Common.API.Controllers.OAuthControllerBase.OidcLogin(string! provider, System.Uri? returnUrl = null, string? state = null) -> Microsoft.AspNetCore.Mvc.IActionResult!
 MMCA.Common.API.Controllers.Passkeys.PasskeysControllerBase
 MMCA.Common.API.Controllers.Passkeys.PasskeysControllerBase.ClientIpAddress.get -> string?
@@ -357,7 +356,7 @@ MMCA.Common.API.SessionCookies.CookieSessionRefreshMiddlewareExtensions
 MMCA.Common.API.SessionCookies.CookieSessionRefreshMiddlewareExtensions.extension(Microsoft.AspNetCore.Builder.IApplicationBuilder!)
 MMCA.Common.API.SessionCookies.CookieSessionRefreshMiddlewareExtensions.extension(Microsoft.AspNetCore.Builder.IApplicationBuilder!).UseCookieSessionRefresh() -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 MMCA.Common.API.SessionCookies.CookieTokenReader
-MMCA.Common.API.SessionCookies.CookieTokenReader.CookieTokenReader(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor) -> void
+MMCA.Common.API.SessionCookies.CookieTokenReader.CookieTokenReader(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider! dataProtectionProvider) -> void
 MMCA.Common.API.SessionCookies.CookieTokenReader.ReadAccessToken() -> string?
 MMCA.Common.API.SessionCookies.CookieTokenReader.ReadRefreshToken() -> string?
 MMCA.Common.API.SessionCookies.ICookieSessionRefresher
@@ -374,20 +373,9 @@ MMCA.Common.API.SessionCookies.SessionCookieAuthenticationExtensions.extension(M
 MMCA.Common.API.SessionCookies.SessionCookieAuthenticationHandler
 MMCA.Common.API.SessionCookies.SessionCookieAuthenticationHandler.SessionCookieAuthenticationHandler(Microsoft.Extensions.Options.IOptionsMonitor<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions!>! options, Microsoft.Extensions.Logging.ILoggerFactory! logger, System.Text.Encodings.Web.UrlEncoder! encoder, MMCA.Common.API.SessionCookies.CookieTokenReader! cookieTokenReader) -> void
 MMCA.Common.API.SessionCookies.SessionCookieEndpoints
-MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest
-MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest.<Clone>$() -> MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest!
-MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest.AccessToken.get -> string!
-MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest.AccessToken.init -> void
-MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest.Deconstruct(out string! AccessToken, out string! RefreshToken) -> void
-MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest.Equals(MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest? other) -> bool
-MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest.RefreshToken.get -> string!
-MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest.RefreshToken.init -> void
-MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest.SessionCookieRequest(string! AccessToken, string! RefreshToken) -> void
 MMCA.Common.API.SessionCookies.SessionCookieEndpoints.extension(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!)
 MMCA.Common.API.SessionCookies.SessionCookieEndpoints.extension(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!).MapSessionCookieEndpoints() -> Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!
 MMCA.Common.API.SessionCookies.SessionCookieSettings
-MMCA.Common.API.SessionCookies.SessionCookieSettings.ClaimsOnlyBrowserTokens.get -> bool
-MMCA.Common.API.SessionCookies.SessionCookieSettings.ClaimsOnlyBrowserTokens.set -> void
 MMCA.Common.API.SessionCookies.SessionCookieSettings.Lifetime.get -> System.TimeSpan?
 MMCA.Common.API.SessionCookies.SessionCookieSettings.Lifetime.set -> void
 MMCA.Common.API.SessionCookies.SessionCookieSettings.SameSite.get -> Microsoft.AspNetCore.Http.SameSiteMode
@@ -562,6 +550,7 @@ const MMCA.Common.API.ModelBinders.QueryFilterModelBinder.MaxFilters = 50 -> int
 const MMCA.Common.API.Pagination.PaginationHeaderExtensions.HeaderName = "X-Pagination" -> string!
 const MMCA.Common.API.SessionCookies.SessionCookieAuthenticationHandler.SchemeName = "SessionCookie" -> string!
 const MMCA.Common.API.SessionCookies.SessionCookieEndpoints.AccessTokenCookieName = "mmca_auth_access" -> string!
+const MMCA.Common.API.SessionCookies.SessionCookieEndpoints.AccessTokenCookieProtectionPurpose = "MMCA.Common.API.SessionCookies.AccessTokenCookie" -> string!
 const MMCA.Common.API.SessionCookies.SessionCookieEndpoints.RefreshTokenCookieName = "mmca_auth_refresh" -> string!
 const MMCA.Common.API.SessionCookies.ViewAsOverlayCookie.Name = "mmca_view_as" -> string!
 const MMCA.Common.API.Startup.Auth.JwtAudience.ConfigKey = "Jwt:Audience" -> string!
@@ -606,9 +595,6 @@ override MMCA.Common.API.Idempotency.IdempotencyRecord.GetHashCode() -> int
 override MMCA.Common.API.Idempotency.IdempotencyRecord.ToString() -> string!
 override MMCA.Common.API.RateLimiting.RedisFixedWindowRateLimiter.GetStatistics() -> System.Threading.RateLimiting.RateLimiterStatistics?
 override MMCA.Common.API.RateLimiting.RedisFixedWindowRateLimiter.IdleDuration.get -> System.TimeSpan?
-override MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest.Equals(object? obj) -> bool
-override MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest.GetHashCode() -> int
-override MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest.ToString() -> string!
 override MMCA.Common.API.SessionCookies.SessionTokenResponse.Equals(object? obj) -> bool
 override MMCA.Common.API.SessionCookies.SessionTokenResponse.GetHashCode() -> int
 override MMCA.Common.API.SessionCookies.SessionTokenResponse.ToString() -> string!
@@ -660,8 +646,6 @@ static MMCA.Common.API.SessionCookies.CookieSessionRefreshMiddlewareExtensions.U
 static MMCA.Common.API.SessionCookies.SessionClaimsToken.Create(string? accessToken) -> string?
 static MMCA.Common.API.SessionCookies.SessionCookieAuthenticationExtensions.AddSessionCookieAuthentication(this Microsoft.AspNetCore.Authentication.AuthenticationBuilder! builder) -> Microsoft.AspNetCore.Authentication.AuthenticationBuilder!
 static MMCA.Common.API.SessionCookies.SessionCookieEndpoints.MapSessionCookieEndpoints(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!
-static MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest.operator !=(MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest? left, MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest? right) -> bool
-static MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest.operator ==(MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest? left, MMCA.Common.API.SessionCookies.SessionCookieEndpoints.SessionCookieRequest? right) -> bool
 static MMCA.Common.API.SessionCookies.SessionRefreshOutcome.Refreshed(MMCA.Common.API.SessionCookies.SessionTokenResult session) -> MMCA.Common.API.SessionCookies.SessionRefreshOutcome!
 static MMCA.Common.API.SessionCookies.SessionRefreshOutcome.Rejected() -> MMCA.Common.API.SessionCookies.SessionRefreshOutcome!
 static MMCA.Common.API.SessionCookies.SessionRefreshOutcome.Unavailable(System.TimeSpan? retryAfter = null) -> MMCA.Common.API.SessionCookies.SessionRefreshOutcome!

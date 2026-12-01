@@ -4,7 +4,7 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
-## [Unreleased]
+## [1.325.0] - 2026-11-30
 
 **Breaking (MMCA.Common.API, MMCA.Common.UI.Web, session cookies):** every host is claims-only toward the browser and the server is the only writer of the auth cookies. `SessionCookieSettings.ClaimsOnlyBrowserTokens`, `SessionCookieEndpoints.SessionCookieRequest`, the `POST /auth/session-cookie` route and the `mmcaAuthCookie.set` script function are removed; `DELETE /auth/session-cookie` answers 403 to a `Sec-Fetch-Site: cross-site` request. The access-token cookie is protected with ASP.NET Core DataProtection (purpose `SessionCookieEndpoints.AccessTokenCookieProtectionPurpose`); a value that does not unprotect reads as no access cookie, so a raw cookie already in a browser is re-issued through the refresh cookie rather than signing the user out. `CookieTokenReader(IHttpContextAccessor)` becomes `CookieTokenReader(IHttpContextAccessor, IDataProtectionProvider)`. A multi-replica UI host needs a shared key ring (`AddAzureDataProtection()` or the AWS/GCP equivalent). Fix: a test that writes `mmca_auth_access` must protect the value with the host's `IDataProtectionProvider` and that purpose.
 
@@ -24,7 +24,7 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 **Breaking (behavior, MMCA.Common.Infrastructure, MMCA.Common.Testing.Architecture, internal commands):** `InternalCommandMessage` no longer serializes with `ReferenceHandler.IgnoreCycles`, so a command whose payload holds a reference cycle (typically an entity graph) makes `IInternalCommandScheduler.ScheduleAsync` throw `JsonException` inside the caller's transaction instead of queueing a command with the back-reference written as null. `EventConventionTestsBase.InternalCommands_ShouldNotHold_Entities` (rule `ArchitectureRules.InternalCommandPayloadsHoldNoEntities`) reports the usual cause. Fix: carry identifiers and reload in the handler. Existing rows still deserialize.
 
-Map and fix: UPGRADING.md, [Unreleased].
+Map and fix: UPGRADING.md, [1.325.0].
 
 ### Added
 

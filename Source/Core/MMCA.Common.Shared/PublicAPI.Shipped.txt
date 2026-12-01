@@ -1397,6 +1397,7 @@ static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.HasMultiFactor(this Sys
 static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.HasMultiFactorWithheldRole(this System.Security.Claims.ClaimsPrincipal? principal) -> bool
 static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.HasPermissionClaim(this System.Security.Claims.ClaimsPrincipal? principal, string! permission) -> bool
 static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.HasRole(this System.Security.Claims.ClaimsPrincipal? principal, string! role) -> bool
+static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.IsRoleClaim(this System.Security.Claims.Claim? claim, bool includeIdentityRoleClaimType = false) -> bool
 static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.IsViewAs(this System.Security.Claims.ClaimsPrincipal? principal) -> bool
 static MMCA.Common.Shared.Auth.DeviceMetadata.operator !=(MMCA.Common.Shared.Auth.DeviceMetadata? left, MMCA.Common.Shared.Auth.DeviceMetadata? right) -> bool
 static MMCA.Common.Shared.Auth.DeviceMetadata.operator ==(MMCA.Common.Shared.Auth.DeviceMetadata? left, MMCA.Common.Shared.Auth.DeviceMetadata? right) -> bool
