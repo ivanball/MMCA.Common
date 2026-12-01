@@ -5,6 +5,7 @@ using MMCA.Common.UI.Services.Capabilities.Accessibility;
 using MMCA.Common.UI.Services.Capabilities.Auth;
 using MMCA.Common.UI.Services.Capabilities.DeviceStatus;
 using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
+using MMCA.Common.UI.Services.Capabilities.Files;
 using MMCA.Common.UI.Services.Capabilities.Geo;
 using MMCA.Common.UI.Services.Capabilities.Interop;
 using MMCA.Common.UI.Services.Capabilities.Media;
@@ -78,6 +79,11 @@ public static class DependencyInjection
             // even a MAUI head keeps this default until it asks for the camera.
             services.TryAddSingleton<IBarcodeScannerService, NullBarcodeScannerService>();
 
+            // Sensitive file hand-off (the personal-data export): browser heads save through
+            // file-download.js, MAUI heads stage in their own purged folder and share; this default
+            // presents nothing.
+            services.TryAddSingleton<ISensitiveFileSaver, NullSensitiveFileSaver>();
+
             // Scoped so the Blazor Server fallback holds per-circuit (per-user) state,
             // never cross-user state.
             services.TryAddScoped<IDevicePreferences, InMemoryDevicePreferences>();
@@ -114,6 +120,7 @@ public static class DependencyInjection
             services.AddScoped<IDevicePreferences, BrowserDevicePreferences>();
             services.AddScoped<ILocalCacheStore, BrowserLocalCacheStore>();
             services.AddScoped<IMapNavigationService, BrowserMapNavigationService>();
+            services.AddScoped<ISensitiveFileSaver, BrowserSensitiveFileSaver>();
 
             // WebAuthn through passkeys.js; scoped because it holds the circuit's autofill callback.
             services.AddScoped<IPasskeyCapability, BrowserPasskeyCapability>();

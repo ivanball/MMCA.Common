@@ -1,10 +1,15 @@
 using System.Globalization;
 using System.Text;
 using AwesomeAssertions;
-using MMCA.Common.API.Export;
+using MMCA.Common.Shared.Serialization;
 
-namespace MMCA.Common.API.Tests.Export;
+namespace MMCA.Common.Shared.Tests.Serialization;
 
+/// <summary>
+/// RFC 4180 writing (ADR-078): quoting only when required, doubled quotes, CRLF records, one
+/// explicit byte order mark, invariant cell formatting, and the deliberate absence of a
+/// formula-injection prefix.
+/// </summary>
 public sealed class CsvWriterTests
 {
     private static string Write(Action<StringWriter> write)
@@ -165,6 +170,17 @@ public sealed class CsvWriterTests
     public void WriteRow_MixedCells_FormatsEachByType() =>
         Write(w => CsvWriter.WriteRow([1, null, true, "x,y"], w))
             .Should().Be("1,,true,\"x,y\"\r\n");
+
+    // ADR-078: CSV is data-faithful, so a value a spreadsheet would read as a formula is written as
+    // given (a prefix would corrupt legitimate negative numbers); hosts import untrusted files as text.
+    [Theory]
+    [InlineData("=SUM(A1:A2)")]
+    [InlineData("+1")]
+    [InlineData("-42")]
+    [InlineData("@cmd")]
+    public void WriteRow_FormulaLikeValue_IsWrittenVerbatim(string value) =>
+        Write(w => CsvWriter.WriteRow([value], w))
+            .Should().Be(value + "\r\n");
 
     // ── Guard clauses ──
     [Fact]

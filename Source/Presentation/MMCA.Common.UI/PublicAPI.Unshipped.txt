@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 *REMOVED*static MMCA.Common.UI.Common.ResultUiExtensions.NotifyOnFailure(this MMCA.Common.Shared.Abstractions.Result! result, MMCA.Common.UI.Common.Interfaces.IToastService! toast, Microsoft.Extensions.Localization.IStringLocalizer? localizer = null, MMCA.Common.UI.Common.Interfaces.ToastSeverity severity = MMCA.Common.UI.Common.Interfaces.ToastSeverity.Error) -> MMCA.Common.Shared.Abstractions.Result!
 *REMOVED*static MMCA.Common.UI.Common.ResultUiExtensions.NotifyOnFailure<T>(this MMCA.Common.Shared.Abstractions.Result<T>! result, MMCA.Common.UI.Common.Interfaces.IToastService! toast, Microsoft.Extensions.Localization.IStringLocalizer? localizer = null, MMCA.Common.UI.Common.Interfaces.ToastSeverity severity = MMCA.Common.UI.Common.Interfaces.ToastSeverity.Error) -> MMCA.Common.Shared.Abstractions.Result<T>!
 static MMCA.Common.UI.Common.ResultUiExtensions.ActionErrorMessage(this MMCA.Common.Shared.Abstractions.Result! result, Microsoft.Extensions.Localization.IStringLocalizer? localizer, string! fallback) -> string?
@@ -13,3 +13,13 @@ MMCA.Common.UI.Services.Api.ScopedMemo<T>.ScopedMemo(System.Func<System.Threadin
 MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.CreateRequestClientAsync(string? idempotencyKey = null, string? ifMatch = null) -> System.Threading.Tasks.Task<System.Net.Http.HttpClient!>!
 MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.SendRequestAsync(System.Func<System.Net.Http.HttpClient!, System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage!>!>! httpAction, System.Threading.CancellationToken cancellationToken, string? idempotencyKey = null, string? ifMatch = null) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
 MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.SendRequestAsync<T>(System.Func<System.Net.Http.HttpClient!, System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage!>!>! httpAction, System.Threading.CancellationToken cancellationToken, string? idempotencyKey = null, string? ifMatch = null) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<T>!>!
+MMCA.Common.UI.Services.Capabilities.Files.BrowserSensitiveFileSaver
+MMCA.Common.UI.Services.Capabilities.Files.BrowserSensitiveFileSaver.BrowserSensitiveFileSaver(Microsoft.JSInterop.IJSRuntime! js) -> void
+MMCA.Common.UI.Services.Capabilities.Files.BrowserSensitiveFileSaver.SaveAsync(string! fileName, string! contentType, byte[]! content, string! shareTitle, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.UI.Services.Capabilities.Files.ISensitiveFileSaver
+MMCA.Common.UI.Services.Capabilities.Files.ISensitiveFileSaver.SaveAsync(string! fileName, string! contentType, byte[]! content, string! shareTitle, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.UI.Services.Capabilities.Files.NullSensitiveFileSaver
+MMCA.Common.UI.Services.Capabilities.Files.NullSensitiveFileSaver.NullSensitiveFileSaver() -> void
+MMCA.Common.UI.Services.Capabilities.Files.NullSensitiveFileSaver.SaveAsync(string! fileName, string! contentType, byte[]! content, string! shareTitle, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.UI.Services.Capabilities.Files.SafeFileName
+static MMCA.Common.UI.Services.Capabilities.Files.SafeFileName.Reduce(string? fileName) -> string?
