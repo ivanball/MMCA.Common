@@ -101,7 +101,7 @@ MMCA.Common.UI.Services.Culture.ViewerTimeZone [Scoped] type MMCA.Common.UI.Serv
 MMCA.Common.UI.Services.Navigation.IPublicLinkBuilder [Scoped] type MMCA.Common.UI.Services.Navigation.NavigationPublicLinkBuilder
 MMCA.Common.UI.Services.Preferences.IUserPreferenceWriter [Scoped] type MMCA.Common.UI.Services.Preferences.ApiUserPreferenceWriter
 MMCA.Common.UI.Services.Preferences.IUserPreferenceReader [Scoped] type MMCA.Common.UI.Services.Preferences.ApiUserPreferenceReader
-MMCA.Common.UI.Services.Auth.OAuth.IOAuthUISettings [Singleton] type MMCA.Common.UI.Services.Auth.OAuth.DefaultOAuthUISettings
+MMCA.Common.UI.Services.Auth.OAuth.IOAuthUISettings [Singleton] factory
 MMCA.Common.UI.Services.Navigation.IForbiddenReExecutionDetector [Singleton] type MMCA.Common.UI.Services.Navigation.NoForbiddenReExecutionDetector
 MMCA.Common.UI.Services.Capabilities.DeviceStatus.IConnectivityStatusService [Singleton] type MMCA.Common.UI.Services.Capabilities.DeviceStatus.AlwaysOnlineConnectivityStatusService
 MMCA.Common.UI.Services.Capabilities.Interop.IShareService [Singleton] type MMCA.Common.UI.Services.Capabilities.Interop.NullShareService

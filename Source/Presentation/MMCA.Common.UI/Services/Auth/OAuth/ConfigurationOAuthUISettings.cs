@@ -4,8 +4,8 @@ namespace MMCA.Common.UI.Services.Auth.OAuth;
 
 /// <summary>
 /// <see cref="IOAuthUISettings"/> implementation that reads provider availability from the
-/// <c>OAuth</c> configuration section. Register as a singleton to replace the default no-op
-/// implementation. Covers both host shapes with one class: a server host exposes a provider when its
+/// <c>OAuth</c> configuration section; the default <c>AddUIShared</c> registration, so a head
+/// registers nothing to get it. Covers both host shapes with one class: a server host exposes a provider when its
 /// <c>OAuth:{Provider}:ClientId</c> is configured; a WASM client receives pre-computed
 /// <c>OAuth:{Provider}Enabled</c> flags via its runtime configuration (<c>/client-config</c>), which
 /// never carries the client id itself.
