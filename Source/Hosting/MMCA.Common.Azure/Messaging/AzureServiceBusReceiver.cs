@@ -3,7 +3,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.Infrastructure.Messaging;
 using MMCA.Common.Infrastructure.Messaging.Broker;
-using MMCA.Common.Infrastructure.Messaging.Transports;
 
 namespace MMCA.Common.Azure.Messaging;
 
@@ -85,8 +84,8 @@ internal sealed partial class AzureServiceBusReceiver : BackgroundService
         {
             ReceiveMode = ServiceBusReceiveMode.PeekLock,
             AutoCompleteMessages = false,
-            PrefetchCount = BrokerTransportPolicies.ResolvePrefetchCount(settings) ?? DefaultPrefetchCount,
-            MaxConcurrentCalls = BrokerTransportPolicies.ResolveConcurrentMessageLimit(settings) ?? DefaultMaxConcurrentCalls,
+            PrefetchCount = settings.PrefetchCount ?? DefaultPrefetchCount,
+            MaxConcurrentCalls = settings.ConcurrentMessageLimit ?? DefaultMaxConcurrentCalls,
             MaxAutoLockRenewalDuration = MaxAutoLockRenewalDuration,
         };
     }

@@ -38,8 +38,8 @@ internal sealed record PostgreSqlReceiverOptions(
     {
         ArgumentNullException.ThrowIfNull(settings);
 
-        var concurrency = Math.Max(1, BrokerTransportPolicies.ResolveConcurrentMessageLimit(settings) ?? Environment.ProcessorCount);
-        var batch = Math.Clamp(BrokerTransportPolicies.ResolvePrefetchCount(settings) ?? concurrency, 1, concurrency);
+        var concurrency = Math.Max(1, settings.ConcurrentMessageLimit ?? Environment.ProcessorCount);
+        var batch = Math.Clamp(settings.PrefetchCount ?? concurrency, 1, concurrency);
 
         return new PostgreSqlReceiverOptions(
             concurrency,

@@ -216,18 +216,19 @@ public sealed class MessageBusSettings
     /// Gets the number of messages the transport may hold locally ahead of the consumer, or
     /// <see langword="null"/> (the default) to leave the transport's own default in place. A prefetch
     /// window larger than the work a consumer can finish inside the lock or lease is what turns a slow
-    /// consumer into redeliveries; a window of one serializes the queue. Values of zero or less are
-    /// ignored rather than pushed to the transport, because the binder never validates this section
-    /// (see <c>AddBrokerMessaging</c>), so the guard has to live in code.
+    /// consumer into redeliveries; a window of one serializes the queue. A value below <c>1</c> fails
+    /// the host at start: <c>AddInfrastructure</c> validates this section on start.
     /// </summary>
+    [Range(1, int.MaxValue)]
     public int? PrefetchCount { get; init; }
 
     /// <summary>
     /// Gets the maximum number of messages consumed concurrently from the host's queue, or
     /// <see langword="null"/> (the default) to leave the transport's own default in place. This is the
     /// backpressure knob: it caps how much work the service takes on at once, and therefore how many
-    /// database connections and downstream calls one burst of events can open. Values of zero or less
-    /// are ignored, same as <see cref="PrefetchCount"/>.
+    /// database connections and downstream calls one burst of events can open. A value below <c>1</c>
+    /// fails the host at start, same as <see cref="PrefetchCount"/>.
     /// </summary>
+    [Range(1, int.MaxValue)]
     public int? ConcurrentMessageLimit { get; init; }
 }

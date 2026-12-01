@@ -86,7 +86,7 @@ public sealed class AmazonSqsTopologyTests
 
     [Theory]
     [InlineData(null, 10)]
-    [InlineData(0, 10)]
+    [InlineData(1, 1)]
     [InlineData(4, 4)]
     [InlineData(50, 10)]
     public void BatchSize_IsThePrefetchCount_AtMostTen(int? prefetch, int expected) =>
@@ -94,7 +94,7 @@ public sealed class AmazonSqsTopologyTests
 
     [Theory]
     [InlineData(null, 16)]
-    [InlineData(0, 16)]
+    [InlineData(1, 1)]
     [InlineData(3, 3)]
     public void Concurrency_IsTheConcurrentMessageLimit_Else16(int? limit, int expected) =>
         AmazonSqsReceiver.ResolveConcurrency(new MessageBusSettings { ConcurrentMessageLimit = limit }).Should().Be(expected);

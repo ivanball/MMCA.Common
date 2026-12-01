@@ -4,7 +4,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.Infrastructure.Messaging;
 using MMCA.Common.Infrastructure.Messaging.Broker;
-using MMCA.Common.Infrastructure.Messaging.Transports;
 
 namespace MMCA.Common.Aws.Messaging;
 
@@ -72,13 +71,13 @@ internal sealed partial class AmazonSqsReceiver : BackgroundService
     /// <param name="settings">The bound <c>MessageBus</c> section.</param>
     /// <returns>The concurrency limit.</returns>
     internal static int ResolveConcurrency(MessageBusSettings settings) =>
-        BrokerTransportPolicies.ResolveConcurrentMessageLimit(settings) ?? DefaultConcurrentMessageLimit;
+        settings.ConcurrentMessageLimit ?? DefaultConcurrentMessageLimit;
 
     /// <summary>The most messages one receive asks for: <c>MessageBus:PrefetchCount</c>, else 10, never above 10.</summary>
     /// <param name="settings">The bound <c>MessageBus</c> section.</param>
     /// <returns>The batch size, 1 to 10.</returns>
     internal static int ResolveBatchSize(MessageBusSettings settings) =>
-        Math.Clamp(BrokerTransportPolicies.ResolvePrefetchCount(settings) ?? MaxMessagesPerReceive, 1, MaxMessagesPerReceive);
+        Math.Clamp(settings.PrefetchCount ?? MaxMessagesPerReceive, 1, MaxMessagesPerReceive);
 
     /// <summary>The long-poll receive request for up to <paramref name="maxMessages"/> messages with every attribute.</summary>
     /// <param name="queueUrl">The host's queue.</param>
