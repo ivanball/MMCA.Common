@@ -8,6 +8,7 @@ MMCA.Common.UI.Common.ComponentLifetimeExtensions
 MMCA.Common.UI.Common.Interfaces.IAppDialogService
 MMCA.Common.UI.Common.Interfaces.IAppDialogService.ConfirmAsync(string! title, string! message, string! confirmText, string! cancelText) -> System.Threading.Tasks.Task<bool>!
 MMCA.Common.UI.Common.Interfaces.IAppDialogService.ConfirmAsync(string! title, string! message, string! confirmText, string! cancelText, bool destructive) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.UI.Common.Interfaces.IAppDialogService.ConfirmAsync(string! title, string! message, string! confirmText, string! cancelText, bool destructive, string! confirmTestId) -> System.Threading.Tasks.Task<bool>!
 MMCA.Common.UI.Common.Interfaces.IEntityService<TEntityDTO, TIdentifierType>
 MMCA.Common.UI.Common.Interfaces.IEntityService<TEntityDTO, TIdentifierType>.AddAsync(TEntityDTO entity, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<TEntityDTO>!>!
 MMCA.Common.UI.Common.Interfaces.IEntityService<TEntityDTO, TIdentifierType>.DeleteAsync(TIdentifierType id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
@@ -304,7 +305,7 @@ MMCA.Common.UI.Components.Forms.DeleteConfirmation
 MMCA.Common.UI.Components.Forms.DeleteConfirmation.DeleteConfirmation() -> void
 MMCA.Common.UI.Components.Forms.DeleteConfirmation.EntityType.get -> string?
 MMCA.Common.UI.Components.Forms.DeleteConfirmation.EntityType.set -> void
-MMCA.Common.UI.Components.Forms.DeleteConfirmation.ShowAsync(string? entityName) -> System.Threading.Tasks.Task<bool?>!
+MMCA.Common.UI.Components.Forms.DeleteConfirmation.ShowAsync(string? entityName) -> System.Threading.Tasks.Task<bool>!
 MMCA.Common.UI.Components.Forms.ErrorSummary
 MMCA.Common.UI.Components.Forms.ErrorSummary.Class.get -> string!
 MMCA.Common.UI.Components.Forms.ErrorSummary.Class.set -> void
@@ -1230,7 +1231,6 @@ MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.GetRefreshTokenAsync
 MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.RenewRejectedAccessTokenAsync(string! rejectedAccessToken) -> System.Threading.Tasks.Task<string?>!
 MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.SessionEnded -> System.EventHandler?
 MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.SetTokensAsync(string! accessToken, string! refreshToken) -> System.Threading.Tasks.Task!
-MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.WasmTokenStorageService(MMCA.Common.UI.Services.Auth.ISessionCookieSync! sessionCookieSync, MMCA.Common.UI.Services.Auth.Tokens.ITokenRefresher! tokenRefresher) -> void
 MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.WasmTokenStorageService(MMCA.Common.UI.Services.Auth.ISessionCookieSync! sessionCookieSync, MMCA.Common.UI.Services.Auth.Tokens.ITokenRefresher! tokenRefresher, System.TimeProvider? timeProvider) -> void
 MMCA.Common.UI.Services.Auth.TwoFactor.ITwoFactorUIService
 MMCA.Common.UI.Services.Auth.TwoFactor.ITwoFactorUIService.BeginEnrollmentAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Auth.Responses.TwoFactorSetupResponse>!>!
@@ -1681,11 +1681,6 @@ MMCA.Common.UI.Services.Navigation.IForbiddenReExecutionDetector.IsForbiddenReEx
 MMCA.Common.UI.Services.Navigation.IPublicLinkBuilder
 MMCA.Common.UI.Services.Navigation.IPublicLinkBuilder.BuildAbsolute(string! relativePath) -> System.Uri!
 MMCA.Common.UI.Services.Navigation.MauiBackNavigationBridge
-MMCA.Common.UI.Services.Navigation.NavigationHistoryService
-MMCA.Common.UI.Services.Navigation.NavigationHistoryService.CanGoBackAsync() -> System.Threading.Tasks.ValueTask<bool>
-MMCA.Common.UI.Services.Navigation.NavigationHistoryService.DisposeAsync() -> System.Threading.Tasks.ValueTask
-MMCA.Common.UI.Services.Navigation.NavigationHistoryService.GoBackAsync(string! fallback = "/") -> System.Threading.Tasks.ValueTask
-MMCA.Common.UI.Services.Navigation.NavigationHistoryService.NavigationHistoryService(Microsoft.AspNetCore.Components.NavigationManager! navigation, Microsoft.JSInterop.IJSRuntime! js) -> void
 MMCA.Common.UI.Services.Navigation.NavigationPublicLinkBuilder
 MMCA.Common.UI.Services.Navigation.NavigationPublicLinkBuilder.BuildAbsolute(string! relativePath) -> System.Uri!
 MMCA.Common.UI.Services.Navigation.NavigationPublicLinkBuilder.NavigationPublicLinkBuilder(Microsoft.AspNetCore.Components.NavigationManager! navigationManager) -> void
@@ -1900,6 +1895,7 @@ const MMCA.Common.UI.Globalization.StringLocalizerPluralExtensions.OtherSuffix =
 const MMCA.Common.UI.Services.Api.HttpResultExecutor.TimeoutErrorCode = "Http.Timeout" -> string!
 const MMCA.Common.UI.Services.Api.HttpResultExecutor.TransportErrorCode = "Http.TransportFailure" -> string!
 const MMCA.Common.UI.Services.Api.PagedReadAll.PageSize = 500 -> int
+const MMCA.Common.UI.Services.Api.PagedReadAll.TruncatedCode = "PagedReadAll.Truncated" -> string!
 const MMCA.Common.UI.Services.Auth.AuthUIService.MissingAccessTokenCode = "Auth.MissingAccessToken" -> string!
 const MMCA.Common.UI.Services.Auth.AuthUIService.TokenStorageUnavailableCode = "Auth.TokenStorageUnavailable" -> string!
 const MMCA.Common.UI.Services.Auth.Devices.AppUserAgent.Marker = "MmcaApp" -> string!

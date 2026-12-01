@@ -103,8 +103,6 @@ MMCA.Common.Shared.Abstractions.Result<T>.TryGetValue(out T value) -> bool
 MMCA.Common.Shared.Abstractions.Result<T>.Value.get -> T?
 MMCA.Common.Shared.Abstractions.ServiceContractAttribute
 MMCA.Common.Shared.Abstractions.ServiceContractAttribute.ServiceContractAttribute() -> void
-MMCA.Common.Shared.Abstractions.ServiceContractAttribute.ServiceContractAttribute(string! version) -> void
-MMCA.Common.Shared.Abstractions.ServiceContractAttribute.Version.get -> string!
 MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO
 MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO.<Clone>$() -> MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO!
 MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO.AuditHistoryEntryDTO() -> void
@@ -1570,6 +1568,7 @@ static MMCA.Common.Shared.Resilience.BrokerResilienceDefaults.SamplingDuration.g
 static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.AttemptTimeout.get -> System.TimeSpan
 static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.CircuitBreakerSamplingDuration.get -> System.TimeSpan
 static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcAttemptTimeout.get -> System.TimeSpan
+static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcCallDeadline.get -> System.TimeSpan
 static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcCircuitBreakerBreakDuration.get -> System.TimeSpan
 static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcCircuitBreakerFailureRatio.get -> double
 static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcCircuitBreakerMinimumThroughput.get -> int

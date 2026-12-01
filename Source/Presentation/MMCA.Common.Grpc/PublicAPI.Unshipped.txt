@@ -1,12 +1,1 @@
 #nullable enable
-*REMOVED*MMCA.Common.Grpc.ResultGrpcExtensions.extension(Grpc.Core.RpcException!).ToResult(string! source = "") -> MMCA.Common.Shared.Abstractions.Result!
-*REMOVED*MMCA.Common.Grpc.ResultGrpcExtensions.extension(Grpc.Core.RpcException!).ToResult<T>(string! source = "") -> MMCA.Common.Shared.Abstractions.Result<T>!
-*REMOVED*MMCA.Common.Grpc.ResultGrpcExtensions.extension<T>(MMCA.Common.Shared.Abstractions.Result<T>!)
-*REMOVED*MMCA.Common.Grpc.ResultGrpcExtensions.extension<T>(MMCA.Common.Shared.Abstractions.Result<T>!).UnwrapOrThrow() -> T
-*REMOVED*static MMCA.Common.Grpc.ResultGrpcExtensions.ToResult(this Grpc.Core.RpcException! exception, string! source = "") -> MMCA.Common.Shared.Abstractions.Result!
-*REMOVED*static MMCA.Common.Grpc.ResultGrpcExtensions.ToResult<T>(this Grpc.Core.RpcException! exception, string! source = "") -> MMCA.Common.Shared.Abstractions.Result<T>!
-*REMOVED*static MMCA.Common.Grpc.ResultGrpcExtensions.UnwrapOrThrow<T>(this MMCA.Common.Shared.Abstractions.Result<T>! result) -> T
-MMCA.Common.Grpc.ResultGrpcExtensions.extension(Grpc.Core.RpcException!).ToResult(System.Threading.CancellationToken cancellationToken, string! source = "") -> MMCA.Common.Shared.Abstractions.Result!
-MMCA.Common.Grpc.ResultGrpcExtensions.extension(Grpc.Core.RpcException!).ToResult<T>(System.Threading.CancellationToken cancellationToken, string! source = "") -> MMCA.Common.Shared.Abstractions.Result<T>!
-static MMCA.Common.Grpc.ResultGrpcExtensions.ToResult(this Grpc.Core.RpcException! exception, System.Threading.CancellationToken cancellationToken, string! source = "") -> MMCA.Common.Shared.Abstractions.Result!
-static MMCA.Common.Grpc.ResultGrpcExtensions.ToResult<T>(this Grpc.Core.RpcException! exception, System.Threading.CancellationToken cancellationToken, string! source = "") -> MMCA.Common.Shared.Abstractions.Result<T>!

@@ -49,16 +49,14 @@ MMCA.Common.Grpc.ResultGrpcExtensions
 MMCA.Common.Grpc.ResultGrpcExtensions.extension(Grpc.Core.Metadata?)
 MMCA.Common.Grpc.ResultGrpcExtensions.extension(Grpc.Core.Metadata?).ToErrors() -> System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Abstractions.Error!>!
 MMCA.Common.Grpc.ResultGrpcExtensions.extension(Grpc.Core.RpcException!)
-MMCA.Common.Grpc.ResultGrpcExtensions.extension(Grpc.Core.RpcException!).ToResult(string! source = "") -> MMCA.Common.Shared.Abstractions.Result!
-MMCA.Common.Grpc.ResultGrpcExtensions.extension(Grpc.Core.RpcException!).ToResult<T>(string! source = "") -> MMCA.Common.Shared.Abstractions.Result<T>!
+MMCA.Common.Grpc.ResultGrpcExtensions.extension(Grpc.Core.RpcException!).ToResult(System.Threading.CancellationToken cancellationToken, string! source = "") -> MMCA.Common.Shared.Abstractions.Result!
+MMCA.Common.Grpc.ResultGrpcExtensions.extension(Grpc.Core.RpcException!).ToResult<T>(System.Threading.CancellationToken cancellationToken, string! source = "") -> MMCA.Common.Shared.Abstractions.Result<T>!
 MMCA.Common.Grpc.ResultGrpcExtensions.extension(MMCA.Common.Shared.Abstractions.ErrorType)
 MMCA.Common.Grpc.ResultGrpcExtensions.extension(MMCA.Common.Shared.Abstractions.ErrorType).ToGrpcStatusCode() -> Grpc.Core.StatusCode
 MMCA.Common.Grpc.ResultGrpcExtensions.extension(MMCA.Common.Shared.Abstractions.Result!)
 MMCA.Common.Grpc.ResultGrpcExtensions.extension(MMCA.Common.Shared.Abstractions.Result!).ThrowIfFailure() -> void
 MMCA.Common.Grpc.ResultGrpcExtensions.extension(System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Abstractions.Error!>!)
 MMCA.Common.Grpc.ResultGrpcExtensions.extension(System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Abstractions.Error!>!).ToRpcException() -> Grpc.Core.RpcException!
-MMCA.Common.Grpc.ResultGrpcExtensions.extension<T>(MMCA.Common.Shared.Abstractions.Result<T>!)
-MMCA.Common.Grpc.ResultGrpcExtensions.extension<T>(MMCA.Common.Shared.Abstractions.Result<T>!).UnwrapOrThrow() -> T
 const MMCA.Common.Grpc.Authentication.ServiceTokenDefaults.AuthenticationScheme = "ServiceToken" -> string!
 const MMCA.Common.Grpc.Authentication.ServiceTokenDefaults.InternalCallerPolicy = "InternalCaller" -> string!
 const MMCA.Common.Grpc.Authentication.ServiceTokenDefaults.ServiceCallerPolicy = "ServiceCaller" -> string!
@@ -94,7 +92,6 @@ static MMCA.Common.Grpc.GrpcWireFormat.TryParseDecimal(string? value, out decima
 static MMCA.Common.Grpc.ResultGrpcExtensions.ThrowIfFailure(this MMCA.Common.Shared.Abstractions.Result! result) -> void
 static MMCA.Common.Grpc.ResultGrpcExtensions.ToErrors(this Grpc.Core.Metadata? trailers) -> System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Abstractions.Error!>!
 static MMCA.Common.Grpc.ResultGrpcExtensions.ToGrpcStatusCode(this MMCA.Common.Shared.Abstractions.ErrorType errorType) -> Grpc.Core.StatusCode
-static MMCA.Common.Grpc.ResultGrpcExtensions.ToResult(this Grpc.Core.RpcException! exception, string! source = "") -> MMCA.Common.Shared.Abstractions.Result!
-static MMCA.Common.Grpc.ResultGrpcExtensions.ToResult<T>(this Grpc.Core.RpcException! exception, string! source = "") -> MMCA.Common.Shared.Abstractions.Result<T>!
+static MMCA.Common.Grpc.ResultGrpcExtensions.ToResult(this Grpc.Core.RpcException! exception, System.Threading.CancellationToken cancellationToken, string! source = "") -> MMCA.Common.Shared.Abstractions.Result!
+static MMCA.Common.Grpc.ResultGrpcExtensions.ToResult<T>(this Grpc.Core.RpcException! exception, System.Threading.CancellationToken cancellationToken, string! source = "") -> MMCA.Common.Shared.Abstractions.Result<T>!
 static MMCA.Common.Grpc.ResultGrpcExtensions.ToRpcException(this System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Abstractions.Error!>! errors) -> Grpc.Core.RpcException!
-static MMCA.Common.Grpc.ResultGrpcExtensions.UnwrapOrThrow<T>(this MMCA.Common.Shared.Abstractions.Result<T>! result) -> T

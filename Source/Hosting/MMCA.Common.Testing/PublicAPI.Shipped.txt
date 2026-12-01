@@ -23,10 +23,10 @@ MMCA.Common.Testing.Conformance.MiddlewarePipelineOrderTestsBase.MiddlewarePipel
 MMCA.Common.Testing.Conformance.MmcaGatewayHardeningTestsBase<TEntryPoint>
 MMCA.Common.Testing.Conformance.MmcaGatewayHardeningTestsBase<TEntryPoint>.BypassedPaths_AreNotThrottledEvenAfterTheWindowIsExhausted() -> System.Threading.Tasks.Task!
 MMCA.Common.Testing.Conformance.MmcaGatewayHardeningTestsBase<TEntryPoint>.EveryCluster_CarriesAnActiveHealthCheckProbingAlive() -> System.Threading.Tasks.Task!
+MMCA.Common.Testing.Conformance.MmcaGatewayHardeningTestsBase<TEntryPoint>.Health_ReportsADownstreamCheckPerService_OutsideReadiness() -> void
 MMCA.Common.Testing.Conformance.MmcaGatewayHardeningTestsBase<TEntryPoint>.MmcaGatewayHardeningTestsBase() -> void
 MMCA.Common.Testing.Conformance.MmcaGatewayHardeningTestsBase<TEntryPoint>.NamedPolicyRoute_IsThrottledAtItsOwnTighterAllowance() -> System.Threading.Tasks.Task!
 MMCA.Common.Testing.Conformance.MmcaGatewayHardeningTestsBase<TEntryPoint>.RateLimiter_PartitionsByForwardedClientIp_NotByProxyIp() -> System.Threading.Tasks.Task!
-MMCA.Common.Testing.Conformance.MmcaGatewayHardeningTestsBase<TEntryPoint>.Readiness_IncludesADownstreamCheckPerService() -> void
 MMCA.Common.Testing.Conformance.MmcaGatewayHardeningTestsBase<TEntryPoint>.Response_CarriesAGeneratedCorrelationId_WhenTheCallerSuppliesNone() -> System.Threading.Tasks.Task!
 MMCA.Common.Testing.Conformance.MmcaGatewayHardeningTestsBase<TEntryPoint>.Response_EchoesTheCallerSuppliedCorrelationId() -> System.Threading.Tasks.Task!
 MMCA.Common.Testing.Conformance.MmcaGatewayHardeningTestsBase<TEntryPoint>.Route_IsThrottledOnceTheClientExhaustsItsWindow() -> System.Threading.Tasks.Task!
