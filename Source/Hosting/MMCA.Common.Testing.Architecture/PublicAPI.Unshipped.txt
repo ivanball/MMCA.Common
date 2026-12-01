@@ -1,1 +1,11 @@
 #nullable enable
+MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase
+MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.PublicCachedReadControllers() -> System.Collections.Generic.IEnumerable<System.Type!>!
+MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.PublicCachedReadControllers_DoNotScopeReadsPerCaller() -> void
+MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.PublicCachedReadScopeTestsBase() -> void
+MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.ReadScopeOverrides() -> System.Collections.Generic.IEnumerable<string!>!
+MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.ReviewedReadScopeOverrides_HaveNoStaleEntries() -> void
+MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.ScannedPublicCachedReadControllers_MeetTheFloor() -> void
+abstract MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.TargetAssemblies.get -> System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>!
+virtual MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.MinimumScannedControllers.get -> int
+virtual MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.ReviewedReadScopeOverrides.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
