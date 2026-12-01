@@ -352,15 +352,28 @@ public static class ResultGrpcExtensions
     ///   succeed).</item>
     /// </list>
     /// Neither is ever a 400-family type, which reaches clients as a definitive "fix your request".
+    /// <para>
+    /// The message is fixed text, never <see cref="Status.Detail"/>: the edge writes an error's
+    /// message into the Problem Details a browser receives, and a transport detail is diagnostic text
+    /// (an exception chain naming internal hosts and ports), while a page shows the message of any
+    /// non-<see cref="ErrorType.Unexpected"/> error to the user. The status stays in the code
+    /// (<c>Grpc.{StatusCode}</c>) and the detail stays on the client call's trace span.
+    /// </para>
     /// </remarks>
     private static Error TransportError(RpcException exception, string source) =>
         exception.StatusCode is StatusCode.Unauthenticated or StatusCode.PermissionDenied or StatusCode.Unimplemented
             ? Error.Unexpected(
                 code: $"Grpc.{exception.StatusCode}",
-                message: exception.Status.Detail,
+                message: TransportRejectedMessage,
                 source: source)
             : Error.Unavailable(
                 code: $"Grpc.{exception.StatusCode}",
-                message: exception.Status.Detail,
+                message: TransportUnavailableMessage,
                 source: source);
+
+    /// <summary>The message of a no-trailers fault classified <see cref="ErrorType.Unavailable"/>.</summary>
+    internal const string TransportUnavailableMessage = "A service this request depends on is temporarily unavailable. Try again shortly.";
+
+    /// <summary>The message of a no-trailers fault classified <see cref="ErrorType.Unexpected"/>.</summary>
+    internal const string TransportRejectedMessage = "A service this request depends on rejected the call.";
 }
