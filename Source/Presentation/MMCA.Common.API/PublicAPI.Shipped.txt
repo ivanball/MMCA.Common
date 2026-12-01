@@ -553,6 +553,7 @@ const MMCA.Common.API.SessionCookies.SessionCookieEndpoints.AccessTokenCookieNam
 const MMCA.Common.API.SessionCookies.SessionCookieEndpoints.AccessTokenCookieProtectionPurpose = "MMCA.Common.API.SessionCookies.AccessTokenCookie" -> string!
 const MMCA.Common.API.SessionCookies.SessionCookieEndpoints.RefreshTokenCookieName = "mmca_auth_refresh" -> string!
 const MMCA.Common.API.SessionCookies.ViewAsOverlayCookie.Name = "mmca_view_as" -> string!
+const MMCA.Common.API.SessionCookies.ViewAsOverlayCookie.ProtectionPurpose = "MMCA.Common.API.SessionCookies.ViewAsOverlayCookie" -> string!
 const MMCA.Common.API.Startup.Auth.JwtAudience.ConfigKey = "Jwt:Audience" -> string!
 const MMCA.Common.API.Startup.Auth.JwtAuthorityExtensions.JwtAuthorityConfigKey = "Authentication:JwtBearer:Authority" -> string!
 const MMCA.Common.API.Startup.Endpoints.AppAssociationEndpointExtensions.AppleAppSiteAssociationPath = "/.well-known/apple-app-site-association" -> string!
@@ -655,8 +656,8 @@ static MMCA.Common.API.SessionCookies.SessionTokenResult.operator !=(MMCA.Common
 static MMCA.Common.API.SessionCookies.SessionTokenResult.operator ==(MMCA.Common.API.SessionCookies.SessionTokenResult left, MMCA.Common.API.SessionCookies.SessionTokenResult right) -> bool
 static MMCA.Common.API.SessionCookies.ViewAsOverlayCookie.Delete(Microsoft.AspNetCore.Http.HttpContext! context, Microsoft.AspNetCore.Http.SameSiteMode sameSite) -> void
 static MMCA.Common.API.SessionCookies.ViewAsOverlayCookie.IsPresent(Microsoft.AspNetCore.Http.HttpRequest! request) -> bool
-static MMCA.Common.API.SessionCookies.ViewAsOverlayCookie.TryRead(Microsoft.AspNetCore.Http.HttpRequest! request, System.DateTimeOffset now, out string? token, out System.DateTime expiresAt) -> bool
-static MMCA.Common.API.SessionCookies.ViewAsOverlayCookie.Write(Microsoft.AspNetCore.Http.HttpContext! context, string! token, System.DateTime expiresAt, Microsoft.AspNetCore.Http.SameSiteMode sameSite) -> void
+static MMCA.Common.API.SessionCookies.ViewAsOverlayCookie.TryRead(Microsoft.AspNetCore.Http.HttpRequest! request, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider! dataProtectionProvider, System.DateTimeOffset now, out string? token, out System.DateTime expiresAt) -> bool
+static MMCA.Common.API.SessionCookies.ViewAsOverlayCookie.Write(Microsoft.AspNetCore.Http.HttpContext! context, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider! dataProtectionProvider, string! token, System.DateTime expiresAt, Microsoft.AspNetCore.Http.SameSiteMode sameSite) -> void
 static MMCA.Common.API.Startup.Auth.JwtAudience.RequireConfigured(string? configuredValue) -> string!
 static MMCA.Common.API.Startup.Auth.JwtAuthorityExtensions.GetRequiredJwtAuthority(this Microsoft.Extensions.Configuration.IConfiguration! configuration) -> string!
 static MMCA.Common.API.Startup.CommonForwardedHeaders.Create(Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders? headers = null) -> Microsoft.AspNetCore.Builder.ForwardedHeadersOptions!

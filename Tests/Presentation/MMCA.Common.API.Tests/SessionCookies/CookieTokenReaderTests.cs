@@ -112,6 +112,66 @@ public sealed class CookieTokenReaderTests
         sut.ReadAccessToken().Should().Be("cookie-token");
     }
 
+    // -- View-as overlay (ADR-137) --
+    [Fact]
+    public void ReadAccessToken_WhenAProtectedOverlayIsLive_PrefersItOverTheSession()
+    {
+        var viewAs = TestCookieProtection.Jwt("viewed-user", DateTime.UtcNow.AddMinutes(10));
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Cookie =
+            $"{SessionCookieEndpoints.AccessTokenCookieName}={TestCookieProtection.Protect("session-token")}; {ViewAsOverlayCookie.Name}={TestCookieProtection.ProtectViewAs(viewAs)}";
+        var sut = CreateSut(context);
+
+        sut.ReadAccessToken().Should().Be(viewAs);
+    }
+
+    [Fact]
+    public void ReadAccessToken_WhenTheOverlayIsAForgedRawJwt_IgnoresItAndReadsTheSession()
+    {
+        // A browser-planted raw JWT: SSR must not render as whoever it names.
+        var forged = TestCookieProtection.Jwt("forged-user", DateTime.UtcNow.AddMinutes(10));
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Cookie =
+            $"{SessionCookieEndpoints.AccessTokenCookieName}={TestCookieProtection.Protect("session-token")}; {ViewAsOverlayCookie.Name}={forged}";
+        var sut = CreateSut(context);
+
+        sut.ReadAccessToken().Should().Be("session-token");
+    }
+
+    [Fact]
+    public void ReadAccessToken_WhenTheOverlayWasProtectedUnderTheAccessCookiePurpose_IgnoresIt()
+    {
+        var other = TestCookieProtection.Jwt("other-user", DateTime.UtcNow.AddMinutes(10));
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Cookie =
+            $"{SessionCookieEndpoints.AccessTokenCookieName}={TestCookieProtection.Protect("session-token")}; {ViewAsOverlayCookie.Name}={TestCookieProtection.Protect(other)}";
+        var sut = CreateSut(context);
+
+        sut.ReadAccessToken().Should().Be("session-token");
+    }
+
+    [Fact]
+    public void ReadAccessToken_WhenTheAccessCookieWasProtectedUnderTheOverlayPurpose_ReturnsNull()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Cookie = $"{SessionCookieEndpoints.AccessTokenCookieName}={TestCookieProtection.ProtectViewAs("the-access-token")}";
+        var sut = CreateSut(context);
+
+        sut.ReadAccessToken().Should().BeNull("an overlay value copied into the access cookie must not unprotect as one");
+    }
+
+    [Fact]
+    public void ReadAccessToken_WhenAProtectedOverlayHasExpired_FallsBackToTheSession()
+    {
+        var expired = TestCookieProtection.Jwt("viewed-user", DateTime.UtcNow.AddMinutes(-1));
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Cookie =
+            $"{SessionCookieEndpoints.AccessTokenCookieName}={TestCookieProtection.Protect("session-token")}; {ViewAsOverlayCookie.Name}={TestCookieProtection.ProtectViewAs(expired)}";
+        var sut = CreateSut(context);
+
+        sut.ReadAccessToken().Should().Be("session-token");
+    }
+
     // ── Refresh token ──
     [Fact]
     public void ReadRefreshToken_WhenNoHttpContext_ReturnsNull()

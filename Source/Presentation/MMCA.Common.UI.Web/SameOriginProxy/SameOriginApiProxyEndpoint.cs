@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -31,6 +32,7 @@ internal sealed partial class SameOriginApiProxyEndpoint(
     SameOriginProxyInvoker invoker,
     ICookieSessionRefresher refresher,
     ISessionCookieStore cookieStore,
+    IDataProtectionProvider dataProtectionProvider,
     IOptions<SameOriginApiProxySettings> settings,
     ILogger<SameOriginApiProxyEndpoint> logger)
 {
@@ -398,7 +400,8 @@ internal sealed partial class SameOriginApiProxyEndpoint(
     /// What this request does with the view-as overlay cookie (ADR-137). A live overlay's token
     /// replaces the session bearer for everything except a sign-in (anonymous) and a sign-out (which
     /// signs the staff user's own session out); it is never refreshed and never replayed. An expired
-    /// overlay is deleted and the session takes over.
+    /// overlay, or one whose value does not unprotect (planted by the browser), is deleted and the
+    /// session takes over.
     /// </summary>
     /// <param name="request">The browser's request.</param>
     /// <param name="mode">The request's response treatment.</param>
@@ -407,7 +410,7 @@ internal sealed partial class SameOriginApiProxyEndpoint(
     private ViewAsOverlayTreatment ResolveOverlay(HttpRequest request, ProxyResponseMode mode, out string? overlayBearer)
     {
         var present = ViewAsOverlayCookie.IsPresent(request);
-        var live = present && ViewAsOverlayCookie.TryRead(request, TimeProvider.System.GetUtcNow(), out var token, out _) ? token : null;
+        var live = present && ViewAsOverlayCookie.TryRead(request, dataProtectionProvider, TimeProvider.System.GetUtcNow(), out var token, out _) ? token : null;
         var forwards = live is not null && mode is not (ProxyResponseMode.TokenIssuing or ProxyResponseMode.Revoke);
 
         overlayBearer = forwards ? live : null;
@@ -419,7 +422,7 @@ internal sealed partial class SameOriginApiProxyEndpoint(
     }
 
     private SameOriginProxyTransformer CreateTransformer(string? bearer, ProxyResponseMode mode, bool captureUnauthorized, ViewAsOverlayTreatment overlay = default) =>
-        new(_settings.PathPrefix, bearer, mode, captureUnauthorized, cookieStore, overlay);
+        new(_settings.PathPrefix, bearer, mode, captureUnauthorized, cookieStore, dataProtectionProvider, overlay);
 
     private async Task ForwardAsync(HttpContext context, SameOriginProxyTransformer transformer)
     {
@@ -443,7 +446,7 @@ internal sealed partial class SameOriginApiProxyEndpoint(
         // Under a live view-as overlay the browser is viewing as someone else: answer with the
         // overlay's claims and expiry, rotating nothing. The overlay itself is never renewed; once it
         // expires this falls through to the staff user's own session.
-        if (ViewAsOverlayCookie.TryRead(context.Request, TimeProvider.System.GetUtcNow(), out var viewAsToken, out var viewAsExpiry))
+        if (ViewAsOverlayCookie.TryRead(context.Request, dataProtectionProvider, TimeProvider.System.GetUtcNow(), out var viewAsToken, out var viewAsExpiry))
         {
             context.Response.Headers.CacheControl = "no-store";
             await context.Response.WriteAsJsonAsync(

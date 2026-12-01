@@ -10,8 +10,8 @@ namespace MMCA.Common.API.SessionCookies;
 /// </summary>
 /// <param name="httpContextAccessor">Supplies the current request.</param>
 /// <param name="dataProtectionProvider">
-/// Unprotects the access-token cookie, which the server writes protected with ASP.NET Core
-/// DataProtection; a value that does not unprotect reads as no access cookie.
+/// Unprotects the access-token cookie and the view-as overlay cookie, which the server writes
+/// protected with ASP.NET Core DataProtection; a value that does not unprotect reads as no cookie.
 /// </param>
 public sealed class CookieTokenReader(IHttpContextAccessor httpContextAccessor, IDataProtectionProvider dataProtectionProvider)
 {
@@ -22,6 +22,7 @@ public sealed class CookieTokenReader(IHttpContextAccessor httpContextAccessor, 
     /// </summary>
     internal const string FreshAccessTokenItemKey = "mmca.fresh-access-token";
 
+    private readonly IDataProtectionProvider _dataProtectionProvider = dataProtectionProvider;
     private readonly IDataProtector _accessTokenProtector = SessionCookieJar.CreateAccessTokenProtector(dataProtectionProvider);
 
     /// <summary>
@@ -38,7 +39,7 @@ public sealed class CookieTokenReader(IHttpContextAccessor httpContextAccessor, 
             return null;
         }
 
-        if (ViewAsOverlayCookie.TryRead(context.Request, TimeProvider.System.GetUtcNow(), out var viewAsToken, out _))
+        if (ViewAsOverlayCookie.TryRead(context.Request, _dataProtectionProvider, TimeProvider.System.GetUtcNow(), out var viewAsToken, out _))
         {
             return viewAsToken;
         }

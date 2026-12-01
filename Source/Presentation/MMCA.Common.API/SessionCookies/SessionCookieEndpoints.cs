@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -58,7 +59,7 @@ public static class SessionCookieEndpoints
             // antiforgery disabled (no token cookie), CSRF-guarded by POST + the cookies' configured SameSite
             // (SessionCookieSettings.SameSite: Lax by default, Strict on the same-origin API proxy) + Sec-Fetch-Site.
             endpoints.MapPost("/auth/session/token", async (
-                HttpContext httpContext, ICookieSessionRefresher refresher, CancellationToken cancellationToken) =>
+                HttpContext httpContext, ICookieSessionRefresher refresher, IDataProtectionProvider dataProtectionProvider, CancellationToken cancellationToken) =>
             {
                 if (IsCrossSite(httpContext.Request))
                 {
@@ -67,8 +68,8 @@ public static class SessionCookieEndpoints
 
                 // A live view-as overlay (ADR-137, written only on a proxy host) is what the browser is
                 // viewing as. It is answered without touching the staff user's session, and never
-                // refreshed: an expired one falls through to the session below.
-                if (ViewAsOverlayCookie.TryRead(httpContext.Request, TimeProvider.System.GetUtcNow(), out var viewAsToken, out var viewAsExpiry))
+                // refreshed: an expired one, or one that does not unprotect, falls through to the session below.
+                if (ViewAsOverlayCookie.TryRead(httpContext.Request, dataProtectionProvider, TimeProvider.System.GetUtcNow(), out var viewAsToken, out var viewAsExpiry))
                 {
                     return Results.Json(new SessionTokenResponse(SessionClaimsToken.Create(viewAsToken) ?? string.Empty, viewAsExpiry));
                 }
