@@ -187,6 +187,9 @@
   <data name="Error.InvalidCursor" xml:space="preserve">
     <value>El cursor de paginación proporcionado no es válido.</value>
   </data>
+  <data name="Entity.Id.Required" xml:space="preserve">
+    <value>Se requiere un identificador para este registro.</value>
+  </data>
   <data name="Export.NotPermitted" xml:space="preserve">
     <value>No tiene permiso para exportar estos datos.</value>
   </data>

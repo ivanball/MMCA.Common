@@ -64,7 +64,7 @@ public sealed class EntityTypeIdResolutionTests
         resolved.Should().Be(0);
         error.Should().NotBeNull();
         error!.Type.Should().Be(ErrorType.Invariant);
-        error.Code.Should().Be("AssignedIntEntity.Id.Required");
+        error.Code.Should().Be("Entity.Id.Required");
         error.Target.Should().Be("Id");
     }
 
@@ -84,7 +84,7 @@ public sealed class EntityTypeIdResolutionTests
         typeof(AssignedGuidEntity).TryResolveId((Guid?)null, out var resolved, out var error).Should().BeFalse();
 
         resolved.Should().Be(Guid.Empty);
-        error!.Code.Should().Be("AssignedGuidEntity.Id.Required");
+        error!.Code.Should().Be("Entity.Id.Required");
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class EntityTypeIdResolutionTests
     {
         typeof(AssignedStringEntity).TryResolveId(null, out _, out var error).Should().BeFalse();
 
-        error!.Code.Should().Be("AssignedStringEntity.Id.Required");
+        error!.Code.Should().Be("Entity.Id.Required");
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public sealed class EntityTypeIdResolutionTests
         typeof(AssignedIntEntity).TryResolveImportedId((int?)null, out _, out var error).Should().BeFalse();
 
         error!.Type.Should().Be(ErrorType.Invariant);
-        error.Code.Should().Be("AssignedIntEntity.Id.Required");
+        error.Code.Should().Be("Entity.Id.Required");
     }
 
     [Fact]
