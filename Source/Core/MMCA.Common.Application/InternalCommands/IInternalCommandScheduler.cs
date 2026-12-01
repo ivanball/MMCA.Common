@@ -19,7 +19,11 @@ public interface IInternalCommandScheduler
     /// Schedules <paramref name="command"/> to run at <paramref name="runAt"/>, or as soon as the
     /// processor next polls when that is <see langword="null"/> or already in the past.
     /// </summary>
-    /// <param name="command">The command to run later. Its payload must round-trip through JSON.</param>
+    /// <param name="command">
+    /// The command to run later. Its payload must round-trip through JSON and hold no reference cycle:
+    /// a cycle (in practice an entity graph on the payload) throws a <c>JsonException</c> rather than
+    /// returning a failure, because it is a modelling error, not a runtime condition. Carry identifiers.
+    /// </param>
     /// <param name="runAt">
     /// The earliest instant the command may run, converted to UTC. <see langword="null"/> means
     /// "as soon as possible". The processor never runs a row before this instant, and makes no
@@ -51,7 +55,11 @@ public interface IInternalCommandScheduler
     /// Schedules <paramref name="command"/> to run after <paramref name="delay"/> has elapsed.
     /// A delay of zero or less means "as soon as possible".
     /// </summary>
-    /// <param name="command">The command to run later. Its payload must round-trip through JSON.</param>
+    /// <param name="command">
+    /// The command to run later. Its payload must round-trip through JSON and hold no reference cycle:
+    /// a cycle (in practice an entity graph on the payload) throws a <c>JsonException</c> rather than
+    /// returning a failure, because it is a modelling error, not a runtime condition. Carry identifiers.
+    /// </param>
     /// <param name="delay">How long from now the command becomes eligible to run.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The id of the scheduled row on success; a failure when the row cannot be written.</returns>

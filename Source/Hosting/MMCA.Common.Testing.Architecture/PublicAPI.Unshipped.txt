@@ -1,1 +1,3 @@
 #nullable enable
+MMCA.Common.Testing.Architecture.EventConventionTestsBase.InternalCommands_ShouldNotHold_Entities() -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.InternalCommandPayloadsHoldNoEntities(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
