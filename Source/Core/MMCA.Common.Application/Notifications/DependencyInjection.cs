@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
 using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.Interfaces.Navigation;
@@ -30,9 +31,15 @@ public static class DependencyInjection
     extension(IServiceCollection services)
     {
         /// <summary>
-        /// Registers all notification application services: command/query handlers,
-        /// DTO mapper, validator, entity query service, and default recipient provider.
+        /// Registers all notification application services: command/query handlers (the paged
+        /// delivery internal command included), DTO mapper, validator and entity query service.
         /// </summary>
+        /// <remarks>
+        /// The host must register its own <see cref="INotificationRecipientProvider"/> (for example
+        /// <c>services.AddScoped&lt;INotificationRecipientProvider, MyRecipientProvider&gt;()</c>), before
+        /// or after this call. There is no default: a host that registers none fails at startup with a
+        /// message naming the registration, instead of failing every send.
+        /// </remarks>
         /// <returns>The <see cref="IServiceCollection"/> for chaining.</returns>
         public IServiceCollection AddNotificationApplicationServices()
         {
@@ -72,8 +79,15 @@ public static class DependencyInjection
             // Validator
             services.AddValidatorsFromAssemblyContaining<SendPushNotificationRequestValidator>(includeInternalTypes: true);
 
-            // Default no-op recipient provider — consuming apps register their own before this
-            services.TryAddScoped<INotificationRecipientProvider, NullNotificationRecipientProvider>();
+            // The paged delivery behind every send (ADR-114): registered here, with the other handlers,
+            // so the decorators wrap it and the internal-command processor finds it.
+            services.TryAddScoped<ICommandHandler<DeliverPushNotificationPageInternalCommand, Result>,
+                DeliverPushNotificationPageInternalCommandHandler>();
+
+            // No default recipient provider: the host registers its own (before or after this call),
+            // and startup fails, naming the registration, when none is registered.
+            services.AddOptions<NotificationSettings>().ValidateOnStart();
+            services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<NotificationSettings>, NotificationRecipientProviderValidator>());
 
             return services;
         }

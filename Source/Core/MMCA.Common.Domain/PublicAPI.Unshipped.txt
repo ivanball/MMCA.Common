@@ -1,1 +1,3 @@
 #nullable enable
+*REMOVED*MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.RecordNativePushOutcome(string? deliveryUnit, int? androidSent, int? androidFailed, int? appleSent, int? appleFailed) -> void
+MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.AddNativePushOutcome(string? deliveryUnit, int? androidSent, int? androidFailed, int? appleSent, int? appleFailed) -> void

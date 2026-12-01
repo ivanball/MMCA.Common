@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
+using MMCA.Common.Application.Notifications;
 using MMCA.Common.Infrastructure.Caching;
 using MMCA.Common.Infrastructure.Configuration;
 using MMCA.Common.Infrastructure.Context;
@@ -19,13 +20,33 @@ public static partial class DependencyInjection
     {
         /// <summary>
         /// Registers the Notification module's EF Core entity configurations (PushNotification, UserNotification)
-        /// so they are discovered during model creation.
+        /// so they are discovered during model creation, binds <see cref="NotificationSettings"/> from the
+        /// <c>Notifications</c> section, and registers the retention sweep unless
+        /// <c>Notifications:RetentionEnabled</c> is false.
         /// </summary>
+        /// <param name="configuration">Application configuration the notification settings are bound from.</param>
         /// <returns>The service collection for chaining.</returns>
-        public IServiceCollection AddNotificationInfrastructure()
+        public IServiceCollection AddNotificationInfrastructure(IConfiguration configuration)
         {
+            ArgumentNullException.ThrowIfNull(configuration);
+
             services.AddEntityConfigurationAssembly(
                 typeof(Persistence.Configuration.EntityTypeConfiguration.Notifications.PushNotificationConfiguration).Assembly);
+
+            var section = configuration.GetSection(NotificationSettings.SectionName);
+            services.AddOptions<NotificationSettings>()
+                .Bind(section)
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
+            // Gated on the switch read at registration, as the refresh-session sweep is; the service
+            // checks it again when it starts. AddHostedService is a TryAddEnumerable, so a second call
+            // adds no second sweep.
+            if ((section.Get<NotificationSettings>() ?? new NotificationSettings()).RetentionEnabled)
+            {
+                services.AddHostedService<Notifications.NotificationCleanupService>();
+            }
+
             return services;
         }
 

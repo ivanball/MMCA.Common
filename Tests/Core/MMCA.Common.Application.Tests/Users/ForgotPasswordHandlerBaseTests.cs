@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Mail;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.InternalCommands;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.Users.UseCases.ForgotPassword;
 using MMCA.Common.Shared.Abstractions;
@@ -15,9 +16,10 @@ using Moq;
 namespace MMCA.Common.Application.Tests.Users;
 
 /// <summary>
-/// Exercises the anti-enumeration contract of the shared forgot-password workflow: a malformed
-/// address, an unknown address, a throttled request and a failed send are all indistinguishable
-/// successes, and the email that IS sent carries both the prefilled link and the raw token.
+/// Exercises the shared forgot-password workflow: the inline dispatch only queues the command (the
+/// same answer for every address); on the durable path a malformed address, an unknown address and a
+/// throttled request complete without an email, a failed send propagates, and the email that IS sent
+/// carries both the prefilled link and the raw token.
 /// </summary>
 public sealed class ForgotPasswordHandlerBaseTests
 {
@@ -30,7 +32,7 @@ public sealed class ForgotPasswordHandlerBaseTests
     {
         var (sut, mocks) = CreateSut();
 
-        Result result = await sut.HandleAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest("not-an-email")));
+        Result result = await sut.HandleDurablyAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest("not-an-email")));
 
         result.IsSuccess.Should().BeTrue("a malformed address must not be distinguishable from a known one");
         sut.LookupCount.Should().Be(0);
@@ -45,7 +47,7 @@ public sealed class ForgotPasswordHandlerBaseTests
     {
         var (sut, mocks) = CreateSut();
 
-        Result result = await sut.HandleAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest(KnownEmail)));
+        Result result = await sut.HandleDurablyAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest(KnownEmail)));
 
         result.IsSuccess.Should().BeTrue();
         sut.LookupCount.Should().Be(1);
@@ -61,7 +63,7 @@ public sealed class ForgotPasswordHandlerBaseTests
         var (sut, mocks) = CreateSut();
         sut.Found = new TestIdentityUser { Id = 7 };
 
-        Result result = await sut.HandleAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest("User@Example.com")));
+        Result result = await sut.HandleDurablyAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest("User@Example.com")));
 
         result.IsSuccess.Should().BeTrue();
         mocks.TokenService.Verify(
@@ -83,7 +85,7 @@ public sealed class ForgotPasswordHandlerBaseTests
         var (sut, mocks) = CreateSut();
         sut.Found = new TestIdentityUser { Id = 7 };
 
-        await sut.HandleAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest("User@Example.com")));
+        await sut.HandleDurablyAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest("User@Example.com")));
 
         mocks.SentBody.Should().Contain(
             $"{ResetUrl}#email=user%40example.com&amp;token={IssuedToken}",
@@ -100,7 +102,7 @@ public sealed class ForgotPasswordHandlerBaseTests
         var (sut, mocks) = CreateSut(resetUrl: string.Empty);
         sut.Found = new TestIdentityUser { Id = 7 };
 
-        Result result = await sut.HandleAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest(KnownEmail)));
+        Result result = await sut.HandleDurablyAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest(KnownEmail)));
 
         result.IsSuccess.Should().BeTrue();
         mocks.SentBody.Should().Contain(IssuedToken);
@@ -117,15 +119,17 @@ public sealed class ForgotPasswordHandlerBaseTests
             .ReturnsAsync(Result.Failure<string>(
                 Error.Unauthorized("Auth.ResetThrottled", "Too many password reset requests.")));
 
-        Result result = await sut.HandleAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest(KnownEmail)));
+        Result result = await sut.HandleDurablyAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest(KnownEmail)));
 
         result.IsSuccess.Should().BeTrue("a throttled request must look exactly like an accepted one");
         VerifyNoEmail(mocks);
     }
 
     [Fact]
-    public async Task HandleAsync_WhenSendThrows_StillReturnsSuccess()
+    public async Task HandleAsync_OnTheDurablePath_WhenSendThrows_PropagatesSoTheRowRetries()
     {
+        // N3: the send runs as a scheduled internal command, where there is no caller to leak to and
+        // acking an SMTP fault would lose the mail.
         var (sut, mocks) = CreateSut();
         sut.Found = new TestIdentityUser { Id = 7 };
         mocks.EmailSender
@@ -137,9 +141,46 @@ public sealed class ForgotPasswordHandlerBaseTests
                 It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("smtp down"));
 
+        Func<Task> act = () => sut.HandleDurablyAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest(KnownEmail)));
+
+        await act.Should().ThrowAsync<InvalidOperationException>("the processor records the exception and retries the row");
+    }
+
+    // N3: the inline dispatch (the anonymous endpoint) only queues the command. It never looks the
+    // address up, so its answer and its work are the same for a known and an unknown address.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task HandleAsync_Inline_SchedulesTheCommand_WithoutLookupIssueOrEmail(bool accountExists)
+    {
+        var (sut, mocks) = CreateSut();
+        sut.Found = accountExists ? new TestIdentityUser { Id = 7 } : null;
+        var command = new TestForgotPasswordCommand(new ForgotPasswordRequest(KnownEmail));
+
+        Result result = await sut.HandleAsync(command);
+
+        result.IsSuccess.Should().BeTrue();
+        mocks.Scheduled.Should().ContainSingle().Which.Should().BeSameAs(command);
+        sut.LookupCount.Should().Be(0);
+        mocks.TokenService.Verify(
+            x => x.IssueAsync(It.IsAny<string>(), It.IsAny<UserIdentifierType>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        VerifyNoEmail(mocks);
+    }
+
+    [Fact]
+    public async Task HandleAsync_Inline_WhenTheCommandCannotBeScheduled_ReturnsTheFailure()
+    {
+        // A queue write failure does not depend on the address, so returning it is no oracle.
+        var (sut, mocks) = CreateSut();
+        mocks.Scheduler
+            .Setup(x => x.ScheduleAsync(It.IsAny<IInternalCommand>(), It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<Guid>(Error.Unexpected("InternalCommand.Write", "row could not be written")));
+
         Result result = await sut.HandleAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest(KnownEmail)));
 
-        result.IsSuccess.Should().BeTrue("a delivery failure must not become an existence oracle");
+        result.IsFailure.Should().BeTrue();
+        result.Errors.Should().ContainSingle(e => e.Code == "InternalCommand.Write");
     }
 
     [Theory]
@@ -158,7 +199,7 @@ public sealed class ForgotPasswordHandlerBaseTests
         sut.Found = user;
 
         await UnderUiCulture(requestCulture, () =>
-            sut.HandleAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest(KnownEmail))));
+            sut.HandleDurablyAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest(KnownEmail))));
 
         mocks.SentSubject.Should().Be(expectedSubject, "the recipient's stored culture wins over the request's");
         mocks.SentBody.Should().Contain(expectedIntro).And.Contain(expectedExpiry);
@@ -172,7 +213,7 @@ public sealed class ForgotPasswordHandlerBaseTests
         sut.Found = new TestIdentityUser { Id = 7 };
 
         await UnderUiCulture("es", () =>
-            sut.HandleAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest(KnownEmail))));
+            sut.HandleDurablyAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest(KnownEmail))));
 
         mocks.SentSubject.Should().Be("Restablezca su contraseña");
         mocks.SentBody.Should().Contain("Restablecer su contraseña", "the link text is localized too");
@@ -212,11 +253,21 @@ public sealed class ForgotPasswordHandlerBaseTests
 
     private sealed class HandlerMocks
     {
+        public HandlerMocks() =>
+            Scheduler
+                .Setup(x => x.ScheduleAsync(It.IsAny<IInternalCommand>(), It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>()))
+                .Callback<IInternalCommand, DateTimeOffset?, CancellationToken>((command, _, _) => Scheduled.Add(command))
+                .ReturnsAsync(Result.Success(Guid.NewGuid()));
+
         public Mock<IUnitOfWork> UnitOfWork { get; } = new();
 
         public Mock<IPasswordResetTokenService> TokenService { get; } = new();
 
         public Mock<IEmailSender> EmailSender { get; } = new();
+
+        public Mock<IInternalCommandScheduler> Scheduler { get; } = new();
+
+        public List<IInternalCommand> Scheduled { get; } = [];
 
         public string? SentTo { get; set; }
 
@@ -256,6 +307,7 @@ public sealed class ForgotPasswordHandlerBaseTests
             mocks.UnitOfWork.Object,
             mocks.TokenService.Object,
             mocks.EmailSender.Object,
+            mocks.Scheduler.Object,
             settings);
 
         return (sut, mocks);
@@ -264,17 +316,27 @@ public sealed class ForgotPasswordHandlerBaseTests
 
 /// <summary>App-side forgot-password command shape (the shared request payload only).</summary>
 public sealed record TestForgotPasswordCommand(ForgotPasswordRequest Request)
-    : ICommandWithRequest<ForgotPasswordRequest>;
+    : ICommandWithRequest<ForgotPasswordRequest>, IInternalCommand;
 
 /// <summary>Concrete subclass standing in for an app's <c>ForgotPasswordHandler</c>.</summary>
 public sealed class TestForgotPasswordHandler(
     IUnitOfWork unitOfWork,
     IPasswordResetTokenService tokenService,
     IEmailSender emailSender,
+    IInternalCommandScheduler scheduler,
     IOptions<PasswordResetSettings> settings)
     : ForgotPasswordHandlerBase<TestIdentityUser, TestForgotPasswordCommand>(
-        unitOfWork, tokenService, emailSender, settings, NullLogger.Instance)
+        unitOfWork, tokenService, emailSender, scheduler, settings, NullLogger.Instance)
 {
+    /// <summary>Runs the command as the internal-command processor does (the durable path).</summary>
+    public async Task<Result> HandleDurablyAsync(TestForgotPasswordCommand command)
+    {
+        using (InternalCommandExecution.Begin())
+        {
+            return await HandleAsync(command);
+        }
+    }
+
     /// <summary>The account the lookup hook resolves, or <see langword="null"/> for an unknown address.</summary>
     public TestIdentityUser? Found { get; set; }
 

@@ -133,7 +133,7 @@ public sealed class DependencyInjectionInfrastructureTests
     {
         var services = new ServiceCollection();
 
-        IServiceCollection result = services.AddNotificationInfrastructure();
+        IServiceCollection result = services.AddNotificationInfrastructure(new ConfigurationBuilder().Build());
 
         result.Should().BeSameAs(services);
     }
@@ -200,7 +200,7 @@ public sealed class DependencyInjectionInfrastructureTests
     {
         var services = new ServiceCollection();
 
-        services.AddNotificationInfrastructure();
+        services.AddNotificationInfrastructure(new ConfigurationBuilder().Build());
 
         using ServiceProvider provider = services.BuildServiceProvider();
         EntityConfigurationOptions options = provider.GetRequiredService<IOptions<EntityConfigurationOptions>>().Value;

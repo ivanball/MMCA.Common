@@ -11,11 +11,12 @@ namespace MMCA.Common.Application.InternalCommands;
 /// inherits the marker, which is correct: its failure fails the row that is running.
 /// </para>
 /// <para>
-/// The case it exists for: an anonymous HTTP endpoint must answer success whatever happens
+/// The case it exists for: an anonymous HTTP endpoint must answer the same whatever the address
 /// (anti-enumeration), while the same command scheduled as an internal command must report a
 /// transient failure so the row is retried instead of acknowledged.
-/// <c>SendEmailConfirmationHandlerBase</c> reads it to propagate an SMTP failure only on the durable
-/// path.
+/// <c>ForgotPasswordHandlerBase</c>, <c>SendEmailConfirmationHandlerBase</c> and
+/// <c>SendSignInLinkHandlerBase</c> read it to schedule their own command on the inline path and to
+/// do the work (propagating an SMTP failure) only on the durable path.
 /// </para>
 /// </summary>
 public static class InternalCommandExecution
