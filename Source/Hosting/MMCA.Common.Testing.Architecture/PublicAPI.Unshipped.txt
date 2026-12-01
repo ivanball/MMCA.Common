@@ -9,3 +9,5 @@ MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.ScannedPublicCac
 abstract MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.TargetAssemblies.get -> System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>!
 virtual MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.MinimumScannedControllers.get -> int
 virtual MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.ReviewedReadScopeOverrides.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+MMCA.Common.Testing.Architecture.EventConventionTestsBase.InternalCommands_ShouldNotHold_Entities() -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.InternalCommandPayloadsHoldNoEntities(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
