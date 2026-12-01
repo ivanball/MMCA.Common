@@ -243,10 +243,13 @@ public sealed class PasswordHasherSecurityTests
     [Fact]
     public void BurnVerificationCost_CostsAsMuchAsVerifyingALegacyRecord()
     {
-        // Timed against the real derivations, interleaved and taken as medians so machine load hits both
-        // sides alike. The legacy verification runs 600,000 iterations and a current-format hash
-        // 210,000, so a burn at the current factor lands near 0.35 of the legacy cost and fails the
-        // 0.7 floor, while a burn at the legacy factor lands near 1.0.
+        // Timed against the real derivations. The legacy verification runs 600,000 iterations and a
+        // current-format hash 210,000, so a burn at the current factor lands near 0.35 of the legacy
+        // cost and fails the 0.7 floor, while a burn at the legacy factor lands near 1.0.
+        // Machine load only ever adds time, so each side is taken as its fastest round, the closest
+        // reading of its uncontended cost. The order alternates per round so neither side always runs
+        // second. Medians of five strictly alternating rounds read 0.67 twice under the release job's
+        // concurrent two-framework test pass, with both sides doing identical work.
         IPasswordHasher hasher = _sut;
         const string password = "KnownAnswerPassword123";
         var salt = DeterministicSalt();
@@ -255,31 +258,42 @@ public sealed class PasswordHasherSecurityTests
         hasher.BurnVerificationCost(password);
         _sut.VerifyPassword(password, legacy, salt).Should().BeTrue();
 
-        var burns = new List<double>();
-        var verifies = new List<double>();
-        for (var round = 0; round < 5; round++)
+        var fastestBurn = double.MaxValue;
+        var fastestVerify = double.MaxValue;
+        for (var round = 0; round < 8; round++)
+        {
+            if (round % 2 == 0)
+            {
+                fastestBurn = Math.Min(fastestBurn, TimeBurn());
+                fastestVerify = Math.Min(fastestVerify, TimeVerify());
+            }
+            else
+            {
+                fastestVerify = Math.Min(fastestVerify, TimeVerify());
+                fastestBurn = Math.Min(fastestBurn, TimeBurn());
+            }
+        }
+
+        var ratio = fastestBurn / fastestVerify;
+        ratio.Should().BeGreaterThan(
+            0.7,
+            "the burn must derive at the legacy work factor, not the cheaper current one (fastest burn {0:F1} ms, fastest legacy verify {1:F1} ms)",
+            fastestBurn,
+            fastestVerify);
+
+        double TimeBurn()
         {
             var started = Stopwatch.GetTimestamp();
             hasher.BurnVerificationCost(password);
-            burns.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
-
-            started = Stopwatch.GetTimestamp();
-            _ = _sut.VerifyPassword(password, legacy, salt);
-            verifies.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            return Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         }
 
-        var ratio = Median(burns) / Median(verifies);
-        ratio.Should().BeGreaterThan(
-            0.7,
-            "the burn must derive at the legacy work factor, not the cheaper current one (measured burn {0:F1} ms, legacy verify {1:F1} ms)",
-            Median(burns),
-            Median(verifies));
-    }
-
-    private static double Median(List<double> values)
-    {
-        var sorted = values.Order().ToList();
-        return sorted[sorted.Count / 2];
+        double TimeVerify()
+        {
+            var started = Stopwatch.GetTimestamp();
+            _ = _sut.VerifyPassword(password, legacy, salt);
+            return Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        }
     }
 
     private static byte[] Pbkdf2(string password, byte[] salt, int iterations) =>
