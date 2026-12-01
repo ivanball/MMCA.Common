@@ -1,4 +1,5 @@
 using Microsoft.JSInterop;
+using MMCA.Common.UI.Common;
 
 namespace MMCA.Common.UI.Services.Auth;
 
@@ -13,9 +14,6 @@ namespace MMCA.Common.UI.Services.Auth;
 /// </summary>
 public sealed class JsFetchSessionCookieSync(IJSRuntime jsRuntime) : ISessionCookieSync
 {
-    private static bool IsInteropUnavailable(Exception ex) =>
-        ex is InvalidOperationException or JSDisconnectedException or JSException or OperationCanceledException;
-
     /// <summary>
     /// Writes nothing and reports success: the browser never posts tokens for the cookies, because the
     /// server already wrote them when it obtained this token pair.
@@ -32,7 +30,7 @@ public sealed class JsFetchSessionCookieSync(IJSRuntime jsRuntime) : ISessionCoo
         {
             return await jsRuntime.InvokeAsync<bool>("mmcaAuthCookie.clear");
         }
-        catch (Exception ex) when (IsInteropUnavailable(ex))
+        catch (Exception ex) when (JsInteropFailure.IsUnavailable(ex))
         {
             // JS interop unavailable: the cookie was not cleared by this call.
             return false;

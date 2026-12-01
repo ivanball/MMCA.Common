@@ -13,8 +13,8 @@ namespace MMCA.Common.UI.Services.Auth;
 /// Deliberately NOT built on the entity service bases: those run the retry pipeline, and both
 /// endpoints spend a single-use token or a per-address request budget, so this takes the named API
 /// client straight from the factory and posts exactly once (the same shape as the anonymous calls in
-/// <see cref="AuthUIService"/>). Both actions are anonymous on the server, so a bearer token the
-/// client's shared handler attaches from an earlier sign-in is ignored rather than required. Nothing
+/// <see cref="AuthUIService"/>). Both actions are anonymous on the server, so each request opts out of the
+/// bearer (<see cref="AnonymousApiRequest"/>): a token left from an earlier sign-in is never sent. Nothing
 /// here throws for a server answer: the response is read back through
 /// <see cref="ProblemDetailsResultReader"/> with the API's own <see cref="ErrorType"/> intact.
 /// </remarks>
@@ -39,8 +39,8 @@ public sealed class EmailConfirmationUIService(IHttpClientFactory httpClientFact
 
                 // No retry: a repeat is a second request (a spent token, a second email), never a
                 // replayed response.
-                using var response = await httpClient.PostAsJsonAsync(
-                    new Uri(relativeUrl, UriKind.Relative), body, cancellationToken);
+                using var request = AnonymousApiRequest.PostJson(relativeUrl, body);
+                using var response = await httpClient.SendAsync(request, cancellationToken);
 
                 return await ProblemDetailsResultReader.ReadAsync(response, cancellationToken);
             },

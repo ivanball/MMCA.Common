@@ -3,8 +3,8 @@ namespace MMCA.Common.UI.Common.Interfaces;
 /// <summary>
 /// Modal confirmation prompts, abstracted away from the component library that draws them. The one
 /// shape the framework needs is a yes/no question the user must answer before something
-/// irreversible (or lossy) happens, so that is all this contract exposes; richer, entity-specific
-/// dialogs stay component-side (<c>DeleteConfirmation</c>).
+/// irreversible (or lossy) happens, so that is all this contract exposes; <c>DeleteConfirmation</c> is a
+/// localized delete prompt built on it.
 /// <para>
 /// Every prompt opens with Cancel rendered first and focused, so a stray Enter declines rather than
 /// confirms, and Escape declines too.
@@ -43,4 +43,18 @@ public interface IAppDialogService
     /// </param>
     /// <returns><see langword="true"/> only when the user actively confirmed.</returns>
     Task<bool> ConfirmAsync(string title, string message, string confirmText, string cancelText, bool destructive);
+
+    /// <summary>
+    /// Asks the user to confirm, as <see cref="ConfirmAsync(string, string, string, string, bool)"/>
+    /// does, with the confirming button carrying a caller-chosen <c>data-testid</c> so an end-to-end
+    /// test can target that specific prompt (<c>DeleteConfirmation</c> uses <c>confirm-delete</c>).
+    /// </summary>
+    /// <param name="title">The already-localized dialog title.</param>
+    /// <param name="message">The already-localized question or explanation.</param>
+    /// <param name="confirmText">The already-localized label of the confirming button.</param>
+    /// <param name="cancelText">The already-localized label of the declining button.</param>
+    /// <param name="destructive">Draws the confirming button in the error color.</param>
+    /// <param name="confirmTestId">The <c>data-testid</c> of the confirming button.</param>
+    /// <returns><see langword="true"/> only when the user actively confirmed.</returns>
+    Task<bool> ConfirmAsync(string title, string message, string confirmText, string cancelText, bool destructive, string confirmTestId);
 }

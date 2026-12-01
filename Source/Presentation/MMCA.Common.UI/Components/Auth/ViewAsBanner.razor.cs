@@ -133,7 +133,7 @@ public partial class ViewAsBanner : IAsyncDisposable
         {
             await JS.InvokeVoidAsync("mmcaViewAs.end", _cts.LifetimeToken(), (ApiPathPrefix ?? "/api").TrimEnd('/') + "/auth/view-as/end");
         }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or OperationCanceledException)
+        catch (Exception ex) when (JsInteropFailure.IsUnavailable(ex))
         {
             // The page is reloading or the circuit is gone; the overlay expires on its own.
             _ending = false;

@@ -45,7 +45,8 @@ public sealed class ServerSignInPreferenceReadTests
             accessor.Object,
             new CookieTokenReader(accessor.Object, TestCookieProtection.Provider),
             cookieSync.Object,
-            refresher.Object);
+            refresher.Object,
+            timeProvider: null);
 
         var auth = new AuthUIService(
             httpClientFactory.Object,

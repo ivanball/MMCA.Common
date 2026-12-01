@@ -21,8 +21,14 @@ public static class PagedReadAll
     public const int PageSize = 500;
 
     /// <summary>
+    /// The <see cref="Error.Code"/> of the failure <see cref="ReadAllAsync{T}"/> returns when its
+    /// runaway guard stops the read before the server's reported total is reached.
+    /// </summary>
+    public const string TruncatedCode = "PagedReadAll.Truncated";
+
+    /// <summary>
     /// Runaway guard: 20,000 rows, so a server that keeps reporting a larger total than it returns
-    /// stops the loop instead of spinning forever.
+    /// stops the loop instead of spinning forever (and the read fails with <see cref="TruncatedCode"/>).
     /// </summary>
     private const int MaxPages = 40;
 
@@ -46,12 +52,16 @@ public static class PagedReadAll
 
     /// <summary>
     /// Fetches pages 1, 2, ... until a page is empty or the accumulated count reaches the total the
-    /// server reports, stopping after 40 pages whatever the server claims.
+    /// server reports. After 40 pages with the total still unreached the read stops and fails with
+    /// <see cref="TruncatedCode"/> rather than returning a partial list as if it were complete.
     /// </summary>
     /// <typeparam name="T">The row type.</typeparam>
     /// <param name="fetchPage">Reads one 1-based page.</param>
     /// <param name="cancellationToken">Cancellation token, checked before every page.</param>
-    /// <returns>Every row, or the first failure that stopped the read, unchanged.</returns>
+    /// <returns>
+    /// Every row; the first failure that stopped the read, unchanged; or a
+    /// <see cref="TruncatedCode"/> failure when the runaway guard stopped it.
+    /// </returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
     public static async Task<Result<List<T>>> ReadAllAsync<T>(
         Func<int, Task<Result<PagedCollectionResult<T>>>> fetchPage,
@@ -74,17 +84,23 @@ public static class PagedReadAll
             var items = page.Items ?? [];
             if (items.Count == 0)
             {
-                break;
+                return Result.Success(accumulated);
             }
 
             accumulated.AddRange(items);
 
             if (accumulated.Count >= page.PaginationMetadata.TotalItemCount)
             {
-                break;
+                return Result.Success(accumulated);
             }
         }
 
-        return Result.Success(accumulated);
+        // The guard stopped the read with rows still unread: a partial list returned as a success is
+        // exactly the silent truncation this type exists to prevent, so it is a named failure.
+        return Result.Failure<List<T>>(Error.Unexpected(
+            TruncatedCode,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"The read stopped after {MaxPages} pages ({accumulated.Count} rows) while the server still reported more.")));
     }
 }

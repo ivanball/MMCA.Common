@@ -129,6 +129,11 @@ public static class DependencyInjection
             // authoritative regardless of host registration order.
             services.TryAddTransient<MudBlazor.MudLocalizer, ResxMudLocalizer>();
 
+            // The snackbar position and on-screen cap every head shares (MudToastService's pinned-toast
+            // eviction is measured against that cap). Registered as the first configure step, so a host
+            // that configures the snackbar itself still wins, whichever order it calls AddMudServices in.
+            SnackbarDefaults.Register(services);
+
             // MudBlazor's default interceptor reads its built-in English strings by assigning
             // CultureInfo.CurrentUICulture (invariant, then the previous value back), which writes an
             // AsyncLocal culture into the calling context. On a MAUI hybrid head that is the main
@@ -219,7 +224,6 @@ public static class DependencyInjection
             services.TryAddScoped<OAuthFlowStateStore>();
             services.TryAddScoped<ListPageStateService>();
             services.TryAddScoped<ListPageQueryStateService>();
-            services.TryAddScoped<NavigationHistoryService>();
 
             // Day/Dark theme preference (ADR-028): cookie + localStorage persistence, system-pref default.
             services.TryAddScoped<ThemeService>();
@@ -265,13 +269,12 @@ public static class DependencyInjection
         /// <c>IToastService</c> and <c>IAppDialogService</c>, plus <c>IPendingToastService</c> (the
         /// toast that survives a <c>forceLoad</c> navigation), which the shared layout's
         /// <c>PendingToastHost</c> injects. Apart from the two Mud-backed implementations (and the
-        /// <c>ConfirmationDialog</c> they open), the only framework types that name MudBlazor's
-        /// <c>ISnackbar</c> / <c>IDialogService</c> are the <c>DeleteConfirmation</c> component, which
-        /// injects <c>IDialogService</c> directly to show its typed dialog, and the
-        /// <c>StaleToastSweeper</c>, which injects <c>ISnackbar</c> to remove toasts a navigation left
-        /// behind; pages, other components and the <c>Result</c> helpers depend on the
-        /// contracts instead, so a test can record toasts without a rendered snackbar host. Scoped,
-        /// to match the MudBlazor services they wrap.
+        /// <c>ConfirmationDialog</c> they open), the only framework type that names MudBlazor's
+        /// <c>ISnackbar</c> is the <c>StaleToastSweeper</c>, which injects it to remove toasts a
+        /// navigation left behind (asking <c>MudToastService</c> which of them are pinned); pages,
+        /// other components and the <c>Result</c> helpers depend on the contracts instead, so a
+        /// test can record toasts without a rendered snackbar host. Scoped, to match the MudBlazor
+        /// services they wrap.
         /// <para>
         /// Called by <c>AddUIShared</c>, and separately by the shipped bUnit base
         /// (<c>MMCA.Common.Testing.UI</c>) so a component test resolves the facades without the rest

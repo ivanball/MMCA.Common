@@ -30,6 +30,8 @@ public sealed class TokenRefreshPipelineTests
         secureStore.Setup(s => s.GetRefreshTokenAsync()).ReturnsAsync("old-refresh");
 
         var services = new ServiceCollection();
+        // AddUIShared registers the clock every host resolves WasmTokenStorageService with.
+        services.AddSingleton(TimeProvider.System);
         services.AddTransient<AuthDelegatingHandler>();
         services.AddScoped<ITokenStorageService, WasmTokenStorageService>();
         services.AddScoped<ITokenRefresher, DirectApiTokenRefresher>();

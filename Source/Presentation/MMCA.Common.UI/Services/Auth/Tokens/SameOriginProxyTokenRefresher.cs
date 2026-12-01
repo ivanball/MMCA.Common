@@ -1,4 +1,5 @@
 using Microsoft.JSInterop;
+using MMCA.Common.UI.Common;
 
 namespace MMCA.Common.UI.Services.Auth.Tokens;
 
@@ -27,7 +28,7 @@ public sealed class SameOriginProxyTokenRefresher(IJSRuntime jsRuntime) : ISessi
             var token = await jsRuntime.InvokeAsync<string?>("mmcaAuthSession.getToken", cancellationToken);
             return string.IsNullOrWhiteSpace(token) ? TokenAcquisition.NoSession : TokenAcquisition.Acquired(token);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or JSDisconnectedException or JSException or OperationCanceledException)
+        catch (Exception ex) when (JsInteropFailure.IsUnavailable(ex))
         {
             // JS interop unavailable (SSR prerender / disconnected circuit), a cancelled call, or the
             // token endpoint failing transiently: none of these says anything about the session. The

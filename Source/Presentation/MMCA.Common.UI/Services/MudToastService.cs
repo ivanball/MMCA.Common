@@ -170,6 +170,23 @@ internal sealed class MudToastService : IToastService
         }
     }
 
+    /// <summary>
+    /// Whether <paramref name="snackbar"/> is a pinned toast this service raised and that is still
+    /// open: the <see cref="ShowPersistent"/> and <c>requireInteraction</c> shapes the contract
+    /// promises stay on screen until the user dismisses them. <c>StaleToastSweeper</c> reads it so a
+    /// navigation never removes one (MudBlazor does not expose a snackbar's options, so the service
+    /// that raised the toast is the only place that knows it is pinned).
+    /// </summary>
+    /// <param name="snackbar">A snackbar currently shown by the host.</param>
+    /// <returns><see langword="true"/> when the toast is pinned.</returns>
+    internal bool IsPinned(Snackbar snackbar)
+    {
+        lock (_pinnedSync)
+        {
+            return _pinned.Contains(snackbar);
+        }
+    }
+
     private void ForgetPinned(Snackbar snackbar)
     {
         lock (_pinnedSync)

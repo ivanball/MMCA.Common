@@ -1,1 +1,11 @@
 ﻿#nullable enable
+const MMCA.Common.UI.Services.Api.PagedReadAll.TruncatedCode = "PagedReadAll.Truncated" -> string!
+*REMOVED*MMCA.Common.UI.Services.Navigation.NavigationHistoryService
+*REMOVED*MMCA.Common.UI.Services.Navigation.NavigationHistoryService.CanGoBackAsync() -> System.Threading.Tasks.ValueTask<bool>
+*REMOVED*MMCA.Common.UI.Services.Navigation.NavigationHistoryService.DisposeAsync() -> System.Threading.Tasks.ValueTask
+*REMOVED*MMCA.Common.UI.Services.Navigation.NavigationHistoryService.GoBackAsync(string! fallback = "/") -> System.Threading.Tasks.ValueTask
+*REMOVED*MMCA.Common.UI.Services.Navigation.NavigationHistoryService.NavigationHistoryService(Microsoft.AspNetCore.Components.NavigationManager! navigation, Microsoft.JSInterop.IJSRuntime! js) -> void
+*REMOVED*MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.WasmTokenStorageService(MMCA.Common.UI.Services.Auth.ISessionCookieSync! sessionCookieSync, MMCA.Common.UI.Services.Auth.Tokens.ITokenRefresher! tokenRefresher) -> void
+*REMOVED*MMCA.Common.UI.Components.Forms.DeleteConfirmation.ShowAsync(string? entityName) -> System.Threading.Tasks.Task<bool?>!
+MMCA.Common.UI.Components.Forms.DeleteConfirmation.ShowAsync(string? entityName) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.UI.Common.Interfaces.IAppDialogService.ConfirmAsync(string! title, string! message, string! confirmText, string! cancelText, bool destructive, string! confirmTestId) -> System.Threading.Tasks.Task<bool>!

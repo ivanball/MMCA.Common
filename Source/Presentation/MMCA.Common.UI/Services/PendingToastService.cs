@@ -1,4 +1,5 @@
 using Microsoft.JSInterop;
+using MMCA.Common.UI.Common;
 using MMCA.Common.UI.Common.Interfaces;
 
 namespace MMCA.Common.UI.Services;
@@ -32,7 +33,7 @@ internal sealed class PendingToastService(IJSRuntime js) : IPendingToastService,
             var module = await _module.GetOrImportAsync(ct).ConfigureAwait(false);
             await module.InvokeVoidAsync("sessionSet", ct, StorageKey, new PendingToast(severity, message)).ConfigureAwait(false);
         }
-        catch (Exception ex) when (IsInteropUnavailable(ex))
+        catch (Exception ex) when (JsInteropFailure.IsUnavailable(ex))
         {
             // The toast is a courtesy; losing it must not fail the action that raised it.
         }
@@ -58,7 +59,7 @@ internal sealed class PendingToastService(IJSRuntime js) : IPendingToastService,
                 ? null
                 : (pending.Severity, pending.Message);
         }
-        catch (Exception ex) when (IsInteropUnavailable(ex))
+        catch (Exception ex) when (JsInteropFailure.IsUnavailable(ex))
         {
             return null;
         }
@@ -66,11 +67,6 @@ internal sealed class PendingToastService(IJSRuntime js) : IPendingToastService,
 
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _module.DisposeAsync();
-
-    // Prerender (InvalidOperationException), a torn-down circuit (JSDisconnectedException), a
-    // browser-side failure (JSException) and an interop timeout or cancellation (TaskCanceledException).
-    private static bool IsInteropUnavailable(Exception ex) =>
-        ex is InvalidOperationException or JSDisconnectedException or JSException or TaskCanceledException;
 
     /// <summary>The stored payload; serialized camelCase by JS interop as <c>{ severity, message }</c>.</summary>
     internal sealed record PendingToast(ToastSeverity Severity, string Message);
