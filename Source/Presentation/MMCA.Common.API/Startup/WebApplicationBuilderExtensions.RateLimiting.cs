@@ -98,7 +98,7 @@ public static partial class WebApplicationBuilderExtensions
                 permitLimit: settings.AnonymousHubPermitLimit,
                 queueLimit: 0,
                 settings,
-                allowDistributed: true)
+                countLocallyOnRedisFault: false)
             : RateLimitPartition.GetNoLimiter("__anonymous");
 
     /// <summary>
@@ -193,7 +193,7 @@ public static partial class WebApplicationBuilderExtensions
             permitLimit: settings.GlobalPermitLimit,
             queueLimit: 0,
             settings,
-            allowDistributed: true);
+            countLocallyOnRedisFault: false);
     }
 
     /// <summary>
@@ -221,7 +221,7 @@ public static partial class WebApplicationBuilderExtensions
                 permitLimit: settings.McpPermitLimit,
                 queueLimit: 0,
                 settings,
-                allowDistributed: true);
+                countLocallyOnRedisFault: false);
     }
 
     /// <summary>
@@ -251,10 +251,11 @@ public static partial class WebApplicationBuilderExtensions
     /// <param name="permitLimit">Permits per one-minute window for this partition.</param>
     /// <param name="queueLimit">Queued requests allowed once the partition is saturated.</param>
     /// <param name="settings">The bound rate-limiting settings.</param>
-    /// <param name="allowDistributed">
-    /// Whether this partition may use the Redis counter. False for the <c>auth-ip</c> policy, which
-    /// stays per-instance: per-account login protection already backs it, and a login throttle that
-    /// fails open on a Redis outage is a worse trade than one that stays local.
+    /// <param name="countLocallyOnRedisFault">
+    /// What a Redis fault does to a partition on the shared counter. False fails open (the request is
+    /// permitted, capacity protection never rejects a healthy request); true counts in this process
+    /// for the outage, which the <c>auth-ip</c> policy takes because a login throttle that fails open
+    /// for an outage's length is a worse trade than one that stays local.
     /// </param>
     private static RateLimitPartition<string> CreateLimitedPartition(
         HttpContext httpContext,
@@ -263,9 +264,9 @@ public static partial class WebApplicationBuilderExtensions
         int permitLimit,
         int queueLimit,
         RateLimitingSettings settings,
-        bool allowDistributed)
+        bool countLocallyOnRedisFault)
     {
-        if (allowDistributed && settings.Distributed)
+        if (settings.Distributed)
         {
             // RequestServices is declared non-nullable but is genuinely null outside a request
             // pipeline (a bare DefaultHttpContext in a unit test), so it is read through a nullable
@@ -287,7 +288,9 @@ public static partial class WebApplicationBuilderExtensions
                         connection,
                         $"{RateLimitKeyNamespace(requestServices!)}:{redisScope}:{key}",
                         permitLimit,
-                        logger));
+                        logger,
+                        timeProvider: null,
+                        countLocallyOnRedisFault));
             }
 
             // No multiplexer registered: fall through to the in-memory limiters rather than failing
@@ -334,8 +337,11 @@ public static partial class WebApplicationBuilderExtensions
 
     /// <summary>
     /// Partition selector for <see cref="RateLimitPolicyAuthIp"/>, configured from
-    /// <see cref="RateLimitingSettings"/>. Honors the configured algorithm but never the
-    /// distributed counter: see the <c>allowDistributed</c> note on the partition factory.
+    /// <see cref="RateLimitingSettings"/>. With <see cref="RateLimitingSettings.Distributed"/> and a
+    /// registered Redis client every instance counts one IP against one shared allowance, so an IP
+    /// gets the same allowance however many replicas serve it; a Redis fault falls back to a per-instance
+    /// count rather than failing open (see the <c>countLocallyOnRedisFault</c> note on the partition
+    /// factory). Without them it is the in-memory limiter of the configured algorithm.
     /// </summary>
     /// <remarks>Internal (not private) for the same reason as the permit-count overload.</remarks>
     internal static RateLimitPartition<string> AuthIpRateLimitPartition(HttpContext httpContext, RateLimitingSettings settings)
@@ -351,7 +357,7 @@ public static partial class WebApplicationBuilderExtensions
                 permitLimit: settings.AuthIpPermitLimit,
                 queueLimit: 0,
                 settings,
-                allowDistributed: false);
+                countLocallyOnRedisFault: true);
     }
 
     extension(IServiceCollection services)

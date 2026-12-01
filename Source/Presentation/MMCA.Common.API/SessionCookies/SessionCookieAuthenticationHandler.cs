@@ -16,10 +16,11 @@ namespace MMCA.Common.API.SessionCookies;
 /// F5, external deep link) before the interactive phase starts.
 /// </summary>
 /// <remarks>
-/// Signature is not validated here — the cookie was minted by the UI host in response to a
-/// successful login against the API, and the API still performs full JWT validation on every
-/// API call. This handler only extracts claims so ASP.NET Core's auth system can read the
-/// user's identity.
+/// The JWT signature is not validated here (the UI host holds no signing keys); the API still performs
+/// full JWT validation on every API call. Integrity comes from the cookie instead: only the server
+/// writes it, protected with ASP.NET Core DataProtection, and <see cref="CookieTokenReader"/>
+/// unprotects it, so a token the browser planted reads as no cookie at all. This handler then only
+/// checks expiry and extracts claims so ASP.NET Core's auth system can read the user's identity.
 /// </remarks>
 public sealed class SessionCookieAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,

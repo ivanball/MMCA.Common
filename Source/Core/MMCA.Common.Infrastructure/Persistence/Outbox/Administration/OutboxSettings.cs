@@ -88,8 +88,9 @@ public sealed class OutboxSettings
     /// double-dispatch; if a replica dies mid-batch, its rows become claimable again once the
     /// lease expires. The lease is checked before each row is dispatched and renewed for the rows
     /// not yet dispatched only once less than half of it remains, so half the lease must
-    /// comfortably exceed the time to dispatch one message. Local domain-event rows are also
-    /// inserted under this lease while their in-process dispatch runs. Defaults to <c>300</c>.
+    /// comfortably exceed the time to dispatch one message. Local domain-event rows, and the rows
+    /// <c>InProcessEventBus</c> publishes, are also inserted under this lease while their in-process
+    /// dispatch runs. Defaults to <c>300</c>.
     /// </summary>
     [Range(10, 3600)]
     public int LeaseSeconds { get; init; } = 300;

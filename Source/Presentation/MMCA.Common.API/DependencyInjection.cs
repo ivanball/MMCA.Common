@@ -192,9 +192,15 @@ public static class DependencyInjection
             // Singleton: the refresher's in-flight map must be shared across requests for single-flight to work.
             services.TryAddSingleton<ICookieSessionRefresher, CookieSessionRefresher>();
 
-            // Cookie options (SameSite, claims-only browser tokens) default to the long-standing
-            // behavior; the same-origin API proxy in MMCA.Common.UI.Web tightens them when opted in.
+            // Cookie options (SameSite, lifetime) default to the long-standing behavior; the
+            // same-origin API proxy in MMCA.Common.UI.Web tightens SameSite when opted in.
             services.AddOptions<SessionCookieSettings>();
+
+            // The access-token cookie is protected with DataProtection on write and unprotected on
+            // every read. A multi-replica host persists the key ring (AddAzureDataProtection and its
+            // peers); without that, a cookie another replica wrote reads as no access cookie and the
+            // refresh cookie re-issues one.
+            services.AddDataProtection();
             services.TryAddSingleton<ISessionCookieStore, SessionCookieStore>();
 
             // The refresher judges access-token expiry against the injected clock. A Blazor Web host

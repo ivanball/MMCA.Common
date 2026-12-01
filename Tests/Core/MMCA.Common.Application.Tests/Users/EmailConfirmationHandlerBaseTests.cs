@@ -18,8 +18,8 @@ using Moq;
 namespace MMCA.Common.Application.Tests.Users;
 
 /// <summary>
-/// Exercises the two shared email-confirmation use-case bases: the send side is an anti-enumeration
-/// success whatever happens, and the confirm side redeems a token exactly once, collapses every
+/// Exercises the two shared email-confirmation use-case bases: the send side queues itself inline
+/// (the same answer for every address) and does the work on the durable path, and the confirm side redeems a token exactly once, collapses every
 /// rejection to one error, and treats an already-confirmed address as a duplicate rather than a fault.
 /// </summary>
 public sealed class EmailConfirmationHandlerBaseTests
@@ -35,7 +35,7 @@ public sealed class EmailConfirmationHandlerBaseTests
     {
         var (sut, mocks) = CreateSendSut();
 
-        Result result = await sut.HandleAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest("nope")));
+        Result result = await sut.HandleDurablyAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest("nope")));
 
         result.IsSuccess.Should().BeTrue("a malformed address must not be distinguishable from a known one");
         sut.LookupCount.Should().Be(0);
@@ -47,7 +47,7 @@ public sealed class EmailConfirmationHandlerBaseTests
     {
         var (sut, mocks) = CreateSendSut();
 
-        Result result = await sut.HandleAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail)));
+        Result result = await sut.HandleDurablyAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail)));
 
         result.IsSuccess.Should().BeTrue();
         mocks.TokenService.Verify(
@@ -64,7 +64,7 @@ public sealed class EmailConfirmationHandlerBaseTests
         var (sut, mocks) = CreateSendSut();
         sut.Found = new ConfirmableUser { Id = TestUserId, Confirmed = true };
 
-        Result result = await sut.HandleAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail)));
+        Result result = await sut.HandleDurablyAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail)));
 
         result.IsSuccess.Should().BeTrue();
         mocks.TokenService.Verify(
@@ -79,7 +79,7 @@ public sealed class EmailConfirmationHandlerBaseTests
         var (sut, mocks) = CreateSendSut();
         sut.Found = new ConfirmableUser { Id = TestUserId, Confirmed = false };
 
-        Result result = await sut.HandleAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail)));
+        Result result = await sut.HandleDurablyAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail)));
 
         result.IsSuccess.Should().BeTrue();
         mocks.SentTo.Should().Be(KnownEmail);
@@ -94,40 +94,47 @@ public sealed class EmailConfirmationHandlerBaseTests
         var (sut, mocks) = CreateSendSut(confirmationUrl: string.Empty);
         sut.Found = new ConfirmableUser { Id = TestUserId, Confirmed = false };
 
-        await sut.HandleAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail)));
+        await sut.HandleDurablyAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail)));
 
         mocks.SentBody.Should().Contain(IssuedToken);
         mocks.SentBody.Should().NotContain("<a href", "an unconfigured base must degrade to the token, not to a broken link");
     }
 
-    [Fact]
-    public async Task Send_WhenTheTokenServiceThrottles_StillSucceeds()
+    // N3: the inline dispatch (the anonymous endpoint) only queues the command. It never looks the
+    // address up, so its answer and its work are the same for a known and an unknown address.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Send_Inline_SchedulesTheCommand_WithoutLookupIssueOrEmail(bool accountExists)
     {
         var (sut, mocks) = CreateSendSut();
-        sut.Found = new ConfirmableUser { Id = TestUserId, Confirmed = false };
-        mocks.TokenService
-            .Setup(x => x.IssueAsync(It.IsAny<string>(), It.IsAny<UserIdentifierType>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<string>(Error.Unauthorized("Authentication.ConfirmationThrottled", "Too many.")));
+        sut.Found = accountExists ? new ConfirmableUser { Id = TestUserId, Confirmed = false } : null;
+        var command = new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail));
 
-        Result result = await sut.HandleAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail)));
+        Result result = await sut.HandleAsync(command);
 
         result.IsSuccess.Should().BeTrue();
+        mocks.Scheduled.Should().ContainSingle().Which.Should().BeSameAs(command);
+        sut.LookupCount.Should().Be(0);
+        mocks.TokenService.Verify(
+            x => x.IssueAsync(It.IsAny<string>(), It.IsAny<UserIdentifierType>(), It.IsAny<CancellationToken>()),
+            Times.Never);
         VerifyNoEmail(mocks);
     }
 
     [Fact]
-    public async Task Send_WhenTheEmailFails_StillSucceeds()
+    public async Task Send_Inline_WhenTheCommandCannotBeScheduled_ReturnsTheFailure()
     {
+        // A queue write failure does not depend on the address, so returning it is no oracle.
         var (sut, mocks) = CreateSendSut();
-        sut.Found = new ConfirmableUser { Id = TestUserId, Confirmed = false };
-        mocks.EmailSender
-            .Setup(x => x.SendAsync(
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("relay is down"));
+        mocks.Scheduler
+            .Setup(x => x.ScheduleAsync(It.IsAny<IInternalCommand>(), It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<Guid>(Error.Unexpected("InternalCommand.Write", "row could not be written")));
 
         Result result = await sut.HandleAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail)));
 
-        result.IsSuccess.Should().BeTrue("reporting the send failure to the caller would be an oracle");
+        result.IsFailure.Should().BeTrue();
+        result.Errors.Should().ContainSingle(e => e.Code == "InternalCommand.Write");
     }
 
     [Fact]
@@ -144,7 +151,7 @@ public sealed class EmailConfirmationHandlerBaseTests
 
         using (InternalCommandExecution.Begin())
         {
-            Func<Task> act = () => sut.HandleAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail)));
+            Func<Task> act = () => sut.HandleDurablyAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail)));
             await act.Should().ThrowAsync<InvalidOperationException>(
                 "the processor records the exception and retries the row with backoff");
         }
@@ -166,7 +173,7 @@ public sealed class EmailConfirmationHandlerBaseTests
         Result result;
         using (InternalCommandExecution.Begin())
         {
-            result = await sut.HandleAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail)));
+            result = await sut.HandleDurablyAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail)));
         }
 
         result.IsFailure.Should().BeTrue();
@@ -185,7 +192,7 @@ public sealed class EmailConfirmationHandlerBaseTests
         Result result;
         using (InternalCommandExecution.Begin())
         {
-            result = await sut.HandleAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail)));
+            result = await sut.HandleDurablyAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail)));
         }
 
         result.IsSuccess.Should().BeTrue();
@@ -303,7 +310,7 @@ public sealed class EmailConfirmationHandlerBaseTests
         sut.Found = new ConfirmableUser { Id = TestUserId, PreferredCulture = preferredCulture };
 
         await UnderUiCulture(requestCulture, () =>
-            sut.HandleAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail))));
+            sut.HandleDurablyAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail))));
 
         mocks.SentSubject.Should().Be(expectedSubject, "the recipient's stored culture wins over the request's");
         mocks.SentBody.Should().Contain(expectedIntro).And.Contain(expectedExpiry);
@@ -317,7 +324,7 @@ public sealed class EmailConfirmationHandlerBaseTests
         sut.Found = new ConfirmableUser { Id = TestUserId };
 
         await UnderUiCulture("es", () =>
-            sut.HandleAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail))));
+            sut.HandleDurablyAsync(new TestSendConfirmationCommand(new SendEmailConfirmationRequest(KnownEmail))));
 
         mocks.SentSubject.Should().Be("Confirme su dirección de correo electrónico");
         mocks.SentBody.Should().Contain("Confirmar su dirección de correo electrónico", "the link text is localized too");
@@ -376,6 +383,7 @@ public sealed class EmailConfirmationHandlerBaseTests
             mocks.UnitOfWork.Object,
             mocks.TokenService.Object,
             mocks.EmailSender.Object,
+            mocks.Scheduler.Object,
             Options.Create(new EmailConfirmationSettings { ConfirmationUrl = confirmationUrl }));
 
         return (sut, mocks);
@@ -399,11 +407,21 @@ public sealed class EmailConfirmationHandlerBaseTests
 
     private sealed class HandlerMocks
     {
+        public HandlerMocks() =>
+            Scheduler
+                .Setup(x => x.ScheduleAsync(It.IsAny<IInternalCommand>(), It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>()))
+                .Callback<IInternalCommand, DateTimeOffset?, CancellationToken>((command, _, _) => Scheduled.Add(command))
+                .ReturnsAsync(Result.Success(Guid.NewGuid()));
+
         public Mock<IUnitOfWork> UnitOfWork { get; } = new();
 
         public Mock<IEmailConfirmationTokenService> TokenService { get; } = new();
 
         public Mock<IEmailSender> EmailSender { get; } = new();
+
+        public Mock<IInternalCommandScheduler> Scheduler { get; } = new();
+
+        public List<IInternalCommand> Scheduled { get; } = [];
 
         public string? SentTo { get; set; }
 
@@ -417,7 +435,7 @@ public sealed class EmailConfirmationHandlerBaseTests
 
 /// <summary>App-side send-confirmation command shape (the shared request payload only).</summary>
 public sealed record TestSendConfirmationCommand(SendEmailConfirmationRequest Request)
-    : ICommandWithRequest<SendEmailConfirmationRequest>;
+    : ICommandWithRequest<SendEmailConfirmationRequest>, IInternalCommand;
 
 /// <summary>App-side confirm-email command shape.</summary>
 public sealed record TestConfirmEmailCommand(ConfirmEmailRequest Request)
@@ -467,10 +485,20 @@ public sealed class TestSendConfirmationHandler(
     IUnitOfWork unitOfWork,
     IEmailConfirmationTokenService tokenService,
     IEmailSender emailSender,
+    IInternalCommandScheduler scheduler,
     IOptions<EmailConfirmationSettings> settings)
     : SendEmailConfirmationHandlerBase<ConfirmableUser, TestSendConfirmationCommand>(
-        unitOfWork, tokenService, emailSender, settings, NullLogger.Instance)
+        unitOfWork, tokenService, emailSender, scheduler, settings, NullLogger.Instance)
 {
+    /// <summary>Runs the command as the internal-command processor does (the durable path).</summary>
+    public async Task<Result> HandleDurablyAsync(TestSendConfirmationCommand command)
+    {
+        using (InternalCommandExecution.Begin())
+        {
+            return await HandleAsync(command);
+        }
+    }
+
     /// <summary>The account the lookup hook resolves, or <see langword="null"/> for an unknown address.</summary>
     public ConfirmableUser? Found { get; set; }
 

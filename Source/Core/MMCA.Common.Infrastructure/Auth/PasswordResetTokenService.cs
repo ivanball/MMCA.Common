@@ -26,12 +26,14 @@ namespace MMCA.Common.Infrastructure.Auth;
 ///     cannot both succeed; a redemption that cannot take the lock is answered as invalid.</item>
 /// </list>
 /// </summary>
-/// <param name="cacheService">Holds the hashed token record and the request counter.</param>
+/// <param name="cacheService">Holds the hashed token record.</param>
+/// <param name="counterStore">The store the per-email request throttle counts in.</param>
 /// <param name="settings">The bound password-reset settings.</param>
 /// <param name="distributedLock">Serializes redemptions of one token.</param>
 /// <param name="timeProvider">Clock for the record expiry stamp and the remaining-lifetime check.</param>
 public sealed class PasswordResetTokenService(
     ICacheService cacheService,
+    ICounterStore counterStore,
     IOptions<PasswordResetSettings> settings,
     IDistributedLock distributedLock,
     TimeProvider timeProvider) : IPasswordResetTokenService
@@ -63,9 +65,8 @@ public sealed class PasswordResetTokenService(
         UserIdentifierType userId,
         CancellationToken cancellationToken = default)
     {
-        // Read-modify-write on the distributed cache (the LoginProtectionService gap, documented
-        // there): concurrent requests can undercount, which loosens the throttle but never tightens it.
-        long requests = await cacheService.IncrementAsync(
+        // Atomic fixed-window throttle: the window opens on the first request and is never extended.
+        long requests = await counterStore.IncrementAsync(
             RequestKey(email),
             TimeSpan.FromMinutes(_settings.RequestWindowMinutes),
             cancellationToken).ConfigureAwait(false);
@@ -152,7 +153,7 @@ public sealed class PasswordResetTokenService(
         // Consume: the token and the address's request counter both go, so a successful reset does
         // not leave the user throttled out of a later legitimate request.
         await cacheService.RemoveAsync(key, cancellationToken).ConfigureAwait(false);
-        await cacheService.RemoveAsync(RequestKey(email), cancellationToken).ConfigureAwait(false);
+        await counterStore.ResetAsync(RequestKey(email), cancellationToken).ConfigureAwait(false);
 
         return Result.Success(entry.UserId);
     }

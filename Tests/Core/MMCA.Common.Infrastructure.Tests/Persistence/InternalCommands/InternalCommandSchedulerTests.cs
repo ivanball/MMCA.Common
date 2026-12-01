@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -185,6 +186,26 @@ public sealed class InternalCommandSchedulerTests : IDisposable
         saved.CreatedBy.Should().Be(42, "the co-pending change was made by the scheduling user");
     }
 
+    // A cyclic payload is a broken command, refused at schedule time: ignoring the cycle wrote the
+    // back-reference as null, so the processor later ran a command that was not the one scheduled.
+    [Fact]
+    public async Task ScheduleAsync_WithACyclicPayload_ThrowsAndQueuesNothing()
+    {
+        var sut = CreateScheduler();
+        var parent = new CyclicNode { Name = "parent" };
+        var child = new CyclicNode { Name = "child", Parent = parent };
+        parent.Children.Add(child);
+
+        var act = () => sut.ScheduleAsync(new CyclicPayloadCommand(parent), runAt: null, TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<JsonException>(
+            "the default reference handling refuses a cycle inside the caller's transaction instead of nulling it");
+        _context.ChangeTracker.Entries<InternalCommandMessage>().Should().BeEmpty("nothing was enrolled for the caller's save");
+        _context.ChangeTracker.Clear();
+        (await _context.Set<InternalCommandMessage>().ToListAsync(TestContext.Current.CancellationToken)).Should().BeEmpty();
+        _signal.Verify(s => s.Signal(), Times.Never);
+    }
+
     private InternalCommandScheduler CreateScheduler(
         MMCA.Common.Application.Interfaces.Infrastructure.Auth.ICurrentUserService? currentUser = null) =>
         InternalCommandTestHarness.CreateScheduler(
@@ -193,4 +214,18 @@ public sealed class InternalCommandSchedulerTests : IDisposable
             _clock,
             _signal.Object,
             currentUser);
+}
+
+/// <summary>A command whose payload holds a reference cycle (a parent listing a child that points back).</summary>
+/// <param name="Root">The root of the cyclic graph.</param>
+internal sealed record CyclicPayloadCommand(CyclicNode Root) : MMCA.Common.Application.InternalCommands.IInternalCommand;
+
+/// <summary>A node that references its parent and lists its children, as an entity graph does.</summary>
+internal sealed class CyclicNode
+{
+    public string Name { get; init; } = string.Empty;
+
+    public CyclicNode? Parent { get; init; }
+
+    public List<CyclicNode> Children { get; } = [];
 }

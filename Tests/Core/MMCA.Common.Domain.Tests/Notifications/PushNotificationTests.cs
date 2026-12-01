@@ -209,6 +209,33 @@ public class PushNotificationTests
         notification.Status.Should().Be(PushNotificationStatus.Failed);
     }
 
+    // -- AddNativePushOutcome (one delivery page at a time) --
+    [Fact]
+    public void AddNativePushOutcome_OnAFreshRow_RecordsExactlyWhatThePageReports()
+    {
+        PushNotification notification = CreateNotification();
+
+        notification.AddNativePushOutcome("Batch", androidSent: 3, androidFailed: 0, appleSent: null, appleFailed: null);
+
+        notification.NativeDeliveryUnit.Should().Be("Batch");
+        (notification.AndroidSent, notification.AndroidFailed).Should().Be((3, 0));
+        notification.AppleSent.Should().BeNull("a platform no page attempted stays not recorded");
+        notification.AppleFailed.Should().BeNull();
+    }
+
+    [Fact]
+    public void AddNativePushOutcome_AcrossPages_AddsTheCounts_AndKeepsTheUnitWhenAPageNamesNone()
+    {
+        PushNotification notification = CreateNotification();
+
+        notification.AddNativePushOutcome("Batch", androidSent: 3, androidFailed: 1, appleSent: null, appleFailed: null);
+        notification.AddNativePushOutcome(null, androidSent: 2, androidFailed: 0, appleSent: 4, appleFailed: 1);
+
+        notification.NativeDeliveryUnit.Should().Be("Batch");
+        (notification.AndroidSent, notification.AndroidFailed).Should().Be((5, 1));
+        (notification.AppleSent, notification.AppleFailed).Should().Be((4, 1));
+    }
+
     // -- Helpers --
     private static PushNotification CreateNotification() =>
         PushNotification.Create("Test Title", "Test Body", sentByUserId: 1, recipientCount: 50).Value!;

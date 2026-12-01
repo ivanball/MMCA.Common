@@ -2,6 +2,8 @@
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
 using MMCA.Common.Infrastructure.Notifications;
@@ -14,10 +16,15 @@ public sealed class NotificationHubTests
 {
     private const string ConnectionId = "connection-1";
 
+    // Channel joins fail closed without an authorizer, so the shape tests run with an allow-all one;
+    // the fail-closed test passes registerAuthorizer: false.
     private static (NotificationHub Hub, Mock<IGroupManager> Groups) CreateHub(
         string? channelKeyPattern = null,
-        IChannelJoinAuthorizer? joinAuthorizer = null)
+        IChannelJoinAuthorizer? joinAuthorizer = null,
+        bool registerAuthorizer = true,
+        ILogger<NotificationHub>? logger = null)
     {
+        joinAuthorizer ??= registerAuthorizer ? new StubChannelJoinAuthorizer(allow: true) : null;
         PushNotificationSettings settings = channelKeyPattern is null
             ? new PushNotificationSettings()
             : new PushNotificationSettings { ChannelKeyPattern = channelKeyPattern };
@@ -28,7 +35,7 @@ public sealed class NotificationHubTests
         context.SetupGet(c => c.User).Returns(new ClaimsPrincipal(
             new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "7")], authenticationType: "TestAuth")));
 
-        var hub = new NotificationHub(Options.Create(settings), joinAuthorizer)
+        var hub = new NotificationHub(Options.Create(settings), logger ?? NullLogger<NotificationHub>.Instance, joinAuthorizer)
         {
             Groups = groups.Object,
             Context = context.Object,
@@ -68,16 +75,40 @@ public sealed class NotificationHubTests
     }
 
     [Fact]
-    public async Task JoinChannelAsync_WithNoAuthorizerRegistered_KeepsTheHistoricalBehaviour()
+    public async Task JoinChannelAsync_WithNoAuthorizerRegistered_RefusesTheJoinAndLogs()
     {
-        var (hub, groups) = CreateHub();
+        var logger = new Mock<ILogger<NotificationHub>>();
+        logger.Setup(l => l.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
+        var (hub, groups) = CreateHub(registerAuthorizer: false, logger: logger.Object);
 
-        await hub.JoinChannelAsync("event:42");
+        Func<Task> join = () => hub.JoinChannelAsync("event:42");
+
+        await join.Should().ThrowAsync<HubException>(
+            "a channel join fails closed: with no entitlement check a well-formed key would admit any "
+            + "authenticated caller");
+        groups.Verify(
+            g => g.AddToGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        logger.Verify(
+            l => l.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.IsAny<It.IsAnyType>(),
+                It.IsAny<Exception?>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task LeaveChannelAsync_WithNoAuthorizerRegistered_StillLeaves()
+    {
+        var (hub, groups) = CreateHub(registerAuthorizer: false);
+
+        await hub.LeaveChannelAsync("event:42");
 
         groups.Verify(
-            g => g.AddToGroupAsync(ConnectionId, "event:42", It.IsAny<CancellationToken>()),
-            Times.Once,
-            "the hook is opt-in so an existing host is not broken by adopting this version");
+            g => g.RemoveFromGroupAsync(ConnectionId, "event:42", It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     private sealed class StubChannelJoinAuthorizer(bool allow) : IChannelJoinAuthorizer

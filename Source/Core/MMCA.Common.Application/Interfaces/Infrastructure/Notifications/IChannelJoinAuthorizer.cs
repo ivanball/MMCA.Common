@@ -5,12 +5,11 @@ namespace MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
 /// <summary>
 /// Decides whether a caller may subscribe to a live channel.
 /// <para>
-/// SECURITY: the notification hub validates only the SHAPE of a channel key, so without an
-/// authorizer any authenticated principal can join any well-formed channel and receive everything
-/// published to it (live poll results, session-scoped announcements) for as long as the connection
-/// lasts. A host that publishes anything to a channel that is not public to every signed-in user
-/// MUST register an implementation of this interface; with none registered the hub keeps its
-/// historical behaviour and admits any authenticated caller.
+/// SECURITY: the notification hub validates only the SHAPE of a channel key, which is not
+/// entitlement: a well-formed key says nothing about whether the caller may receive what is
+/// published to it (live poll results, session-scoped announcements). A host that uses channels
+/// MUST register an implementation of this interface; with none registered the hub refuses every
+/// channel join (fail closed) and logs a warning.
 /// </para>
 /// </summary>
 public interface IChannelJoinAuthorizer

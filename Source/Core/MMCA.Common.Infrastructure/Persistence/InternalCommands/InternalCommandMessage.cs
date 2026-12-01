@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using MMCA.Common.Application.InternalCommands;
 using MMCA.Common.Infrastructure.Persistence.InternalCommands.Processing;
 
@@ -20,10 +19,17 @@ namespace MMCA.Common.Infrastructure.Persistence.InternalCommands;
 /// </summary>
 public sealed class InternalCommandMessage
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        ReferenceHandler = ReferenceHandler.IgnoreCycles,
-    };
+    /// <summary>
+    /// The payload serializer options: the System.Text.Json defaults, deliberately, exactly as
+    /// <c>OutboxMessage</c>. A reference cycle in a command is a modelling error (in practice an entity
+    /// graph put on the payload), and the default reference handling refuses it with a
+    /// <see cref="JsonException"/> at schedule time, inside the caller's transaction. Ignoring the
+    /// cycle instead wrote the back-reference as <see langword="null"/>, so the processor later ran a
+    /// command that was not the one scheduled. The architecture rule
+    /// <c>InternalCommandPayloadsHoldNoEntities</c> catches the usual cause at build time. Rows written
+    /// under the old cycle-ignoring options carry no reference metadata, so they still read back.
+    /// </summary>
+    private static readonly JsonSerializerOptions SerializerOptions = new();
 
     /// <summary>
     /// Caches resolved command types per STORED name (an assembly-qualified name, or an

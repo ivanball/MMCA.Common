@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Mail;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.InternalCommands;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.Users.Emails;
 using MMCA.Common.Domain.Entities;
@@ -16,14 +17,26 @@ namespace MMCA.Common.Application.Users.UseCases.ForgotPassword;
 
 /// <summary>
 /// The shared start-a-password-reset workflow: resolve the account behind the address, mint a
-/// single-use token, and email it. Every outcome returns <see cref="Result.Success()"/>.
+/// single-use token, and email it. An inline dispatch only schedules the command as an internal
+/// command (ADR-114) and answers <see cref="Result.Success()"/>; the scheduled execution does the work.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Anti-enumeration is the whole point of the success-always rule.</b> A malformed address, an
-/// address with no account, a throttled request and a failed send all log and report success, so the
-/// response body and status code carry no signal about which addresses are registered. Only the
-/// request validator can produce a 400, and it only inspects the shape of the address.
+/// <b>Anti-enumeration is the whole point of the success-always rule.</b> The inline dispatch (the
+/// anonymous endpoint) never looks the address up: it writes one queue row and answers success, so
+/// neither the response nor its timing depends on whether the address is registered. Only the request
+/// validator can produce a 400, and it only inspects the shape of the address; a failure to write the
+/// queue row is an infrastructure fault that does not depend on the address either, and it is returned.
+/// </para>
+/// <para>
+/// <b>The scheduled execution</b> (<see cref="InternalCommandExecution.IsActive"/>) resolves the
+/// account and sends. A malformed address, an address with no account and a throttled request
+/// complete the row without an email: every row comes from an anonymous request, so a throttle refusal
+/// is the per-address limit doing its job, not work to retry. A failed send propagates, so the row is
+/// retried with backoff (a retry issues a fresh token, replacing the undelivered one) and dead-lettered,
+/// visibly, if it never clears. The token is issued here rather than inline because nothing needs it
+/// before the response, and carrying it in the queue row would store the raw credential the token
+/// service keeps out of the database.
 /// </para>
 /// <para>
 /// The command record stays app-side (<typeparamref name="TCommand"/>), matching
@@ -33,15 +46,25 @@ namespace MMCA.Common.Application.Users.UseCases.ForgotPassword;
 /// </para>
 /// </remarks>
 /// <typeparam name="TUser">The app's <c>User</c> aggregate.</typeparam>
-/// <typeparam name="TCommand">The app's forgot-password command record.</typeparam>
+/// <typeparam name="TCommand">
+/// The app's forgot-password command record. It is also an <see cref="IInternalCommand"/>, because the
+/// inline dispatch schedules it; give it an <see cref="InternalCommandNameAttribute"/>.
+/// </typeparam>
+/// <param name="unitOfWork">The unit of work the lookup override reaches a read repository through.</param>
+/// <param name="tokenService">Issues the single-use reset token.</param>
+/// <param name="emailSender">Sends the reset email.</param>
+/// <param name="scheduler">Schedules the command from the inline dispatch.</param>
+/// <param name="settings">The bound password-reset settings.</param>
+/// <param name="logger">Logger for the password-reset audit lines.</param>
 public abstract partial class ForgotPasswordHandlerBase<TUser, TCommand>(
     IUnitOfWork unitOfWork,
     IPasswordResetTokenService tokenService,
     IEmailSender emailSender,
+    IInternalCommandScheduler scheduler,
     IOptions<PasswordResetSettings> settings,
     ILogger logger) : ICommandHandler<TCommand, Result>
     where TUser : AuditableAggregateRootEntity<UserIdentifierType>
-    where TCommand : ICommandWithRequest<ForgotPasswordRequest>
+    where TCommand : ICommandWithRequest<ForgotPasswordRequest>, IInternalCommand
 {
     /// <summary>The unit of work (exposed so the lookup override can reach a read repository).</summary>
     protected IUnitOfWork UnitOfWork => unitOfWork;
@@ -56,6 +79,27 @@ public abstract partial class ForgotPasswordHandlerBase<TUser, TCommand>(
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        return InternalCommandExecution.IsActive
+            ? await SendAsync(command, cancellationToken).ConfigureAwait(false)
+            : await ScheduleAsync(command, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The inline dispatch: one queue row, the same answer for every address.</summary>
+    private async Task<Result> ScheduleAsync(TCommand command, CancellationToken cancellationToken)
+    {
+        var scheduled = await scheduler.ScheduleAsync(command, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (scheduled.IsFailure)
+        {
+            PasswordResetScheduleFailed(logger);
+            return Result.Failure(scheduled.Errors);
+        }
+
+        return Result.Success();
+    }
+
+    /// <summary>The scheduled execution: resolve, issue and send (see the class remarks).</summary>
+    private async Task<Result> SendAsync(TCommand command, CancellationToken cancellationToken)
+    {
         var emailResult = Email.Create(command.Request.Email);
         if (!emailResult.TryGetValue(out var email))
         {
@@ -77,20 +121,12 @@ public abstract partial class ForgotPasswordHandlerBase<TUser, TCommand>(
             return Result.Success();
         }
 
-        try
-        {
-            var (subject, body) = UserEmailResources.InRecipientCulture(
-                user,
-                () => (ComposeSubject(), ComposeBody(ComposeResetLink(email.Value, token), token)));
-            await emailSender.SendAsync(email.Value, subject, body, isHtml: true, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // The token is already issued and still valid, so the user can retry (or use a link from
-            // a later request). Reporting the send failure to the caller would be an oracle.
-            PasswordResetEmailFailed(logger, ex, user.Id);
-            return Result.Success();
-        }
+        // A send failure propagates: there is no caller to leak it to on this path, and the processor
+        // logs it with the stack and retries the row.
+        var (subject, body) = UserEmailResources.InRecipientCulture(
+            user,
+            () => (ComposeSubject(), ComposeBody(ComposeResetLink(email.Value, token), token)));
+        await emailSender.SendAsync(email.Value, subject, body, isHtml: true, cancellationToken).ConfigureAwait(false);
 
         PasswordResetRequested(logger, user.Id);
         return Result.Success();
@@ -157,8 +193,8 @@ public abstract partial class ForgotPasswordHandlerBase<TUser, TCommand>(
     [LoggerMessage(Level = LogLevel.Information, Message = "Password reset requested for user {UserId}; reset email sent")]
     private static partial void PasswordResetRequested(ILogger logger, UserIdentifierType userId);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Password reset email could not be sent for user {UserId}; the issued token stays valid")]
-    private static partial void PasswordResetEmailFailed(ILogger logger, Exception exception, UserIdentifierType userId);
+    [LoggerMessage(Level = LogLevel.Error, Message = "A password reset request could not be scheduled; no reset email will be sent for it")]
+    private static partial void PasswordResetScheduleFailed(ILogger logger);
 
     // No address and no account id: the reset endpoints answer identically whether or not the
     // address exists, and the log must not become the enumeration oracle the responses are not.

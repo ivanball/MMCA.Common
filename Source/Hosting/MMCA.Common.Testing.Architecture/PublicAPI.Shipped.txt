@@ -154,6 +154,7 @@ MMCA.Common.Testing.Architecture.EventConventionTestsBase.IntegrationEvents_Shou
 MMCA.Common.Testing.Architecture.EventConventionTestsBase.IntegrationEvents_ShouldInherit_BaseIntegrationEvent() -> void
 MMCA.Common.Testing.Architecture.EventConventionTestsBase.IntegrationEvents_ShouldNotHold_Entities() -> void
 MMCA.Common.Testing.Architecture.EventConventionTestsBase.IntegrationEvents_ShouldResideIn_SharedIntegrationEventsNamespace() -> void
+MMCA.Common.Testing.Architecture.EventConventionTestsBase.InternalCommands_ShouldNotHold_Entities() -> void
 MMCA.Common.Testing.Architecture.FeatureFlagLifecycleTestsBase
 MMCA.Common.Testing.Architecture.FeatureFlagLifecycleTestsBase.FeatureFlagLifecycleTestsBase() -> void
 MMCA.Common.Testing.Architecture.FeatureFlagLifecycleTestsBase.FeatureFlags_ShouldDeclare_Lifetime() -> void
@@ -355,6 +356,13 @@ MMCA.Common.Testing.Architecture.ProcessTimeoutConventionTestsBase.ProcessTimeou
 MMCA.Common.Testing.Architecture.ProtoContractTestsBase
 MMCA.Common.Testing.Architecture.ProtoContractTestsBase.ProtoContractTestsBase() -> void
 MMCA.Common.Testing.Architecture.ProtoContractTestsBase.ProtoContracts_ShouldMatch_TheFrozenSnapshot() -> void
+MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase
+MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.PublicCachedReadControllers() -> System.Collections.Generic.IEnumerable<System.Type!>!
+MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.PublicCachedReadControllers_DoNotScopeReadsPerCaller() -> void
+MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.PublicCachedReadScopeTestsBase() -> void
+MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.ReadScopeOverrides() -> System.Collections.Generic.IEnumerable<string!>!
+MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.ReviewedReadScopeOverrides_HaveNoStaleEntries() -> void
+MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.ScannedPublicCachedReadControllers_MeetTheFloor() -> void
 MMCA.Common.Testing.Architecture.QueryHandlerReadRepositoryTestsBase
 MMCA.Common.Testing.Architecture.QueryHandlerReadRepositoryTestsBase.QueryHandlerReadRepositoryTestsBase() -> void
 MMCA.Common.Testing.Architecture.QueryHandlerReadRepositoryTestsBase.QueryHandlers_ShouldUseReadRepositories() -> void
@@ -492,6 +500,7 @@ abstract MMCA.Common.Testing.Architecture.ProcessTimeoutConventionTestsBase.Map.
 abstract MMCA.Common.Testing.Architecture.ProtoContractTestsBase.FrozenProtoContracts.get -> System.Collections.Generic.IReadOnlyList<string!>!
 abstract MMCA.Common.Testing.Architecture.ProtoContractTestsBase.ProtoFiles.get -> System.Collections.Generic.IReadOnlyList<string!>!
 abstract MMCA.Common.Testing.Architecture.ProtoContractTestsBase.SolutionFileName.get -> string!
+abstract MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.TargetAssemblies.get -> System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>!
 abstract MMCA.Common.Testing.Architecture.QueryHandlerReadRepositoryTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.RawQueryableConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.RawSqlConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
@@ -617,6 +626,7 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.IntegrationEventsDecla
 static MMCA.Common.Testing.Architecture.ArchitectureRules.IntegrationEventsInheritBaseIntegrationEvent(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.IntegrationEventsLiveInSharedAssemblies(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.IntegrationEventsResideInSharedIntegrationEventsNamespace(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.InternalCommandPayloadsHoldNoEntities(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.InvariantClassesAreStatic(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.IsRoutableRazorPage(string! razor) -> bool
 static MMCA.Common.Testing.Architecture.ArchitectureRules.LanguageModelSdksStayAtTheModelBoundary(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
@@ -785,6 +795,8 @@ virtual MMCA.Common.Testing.Architecture.PermissionCoverageTestsBase.AdditionalR
 virtual MMCA.Common.Testing.Architecture.PermissionCoverageTestsBase.MinimumNamedPermissions.get -> int
 virtual MMCA.Common.Testing.Architecture.PiiConventionTestsBase.AnonymizableSamples.get -> System.Collections.Generic.IReadOnlyDictionary<System.Type!, System.Func<object!>!>!
 virtual MMCA.Common.Testing.Architecture.ProcessTimeoutConventionTestsBase.MinimumTimeoutCommands.get -> int
+virtual MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.MinimumScannedControllers.get -> int
+virtual MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.ReviewedReadScopeOverrides.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.QueryHandlerReadRepositoryTestsBase.AllowedHandlers.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.RawQueryableConventionTestsBase.AllowedFiles.get -> System.Collections.Generic.IReadOnlyList<string!>!
 virtual MMCA.Common.Testing.Architecture.RawQueryableConventionTestsBase.ApplicationSourceDirectories() -> System.Collections.Generic.IEnumerable<string!>!

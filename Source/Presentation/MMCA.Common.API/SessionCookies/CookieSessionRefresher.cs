@@ -1,6 +1,9 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Memory;
@@ -61,9 +64,12 @@ public interface ICookieSessionRefresher
 
 /// <summary>
 /// Singleton refresher. A per-token lock plus a short rotation-grace cache collapse concurrent
-/// refreshes (single-flight): the first request rotates and caches the result keyed by the OLD refresh
-/// token; queued/slightly-late siblings carrying the same expired pair return the cached result instead
-/// of rotating again — preventing double rotation under a thundering herd.
+/// refreshes (single-flight): the first request rotates and caches the result keyed by a SHA-256 hash
+/// of the OLD refresh token (never the token itself); queued/slightly-late siblings carrying the same
+/// expired pair return the cached result instead of rotating again, preventing double rotation under a
+/// thundering herd. The entry records the browser origin (IP and user agent) that rotated it, and a
+/// sibling from a different origin is treated as a miss, so a stolen refresh token replayed from
+/// elsewhere inside the grace window does not receive the successor pair.
 /// <para>
 /// The lock is striped by refresh token rather than process-wide: it is held across an outbound HTTP
 /// call, so a single semaphore serialized every unrelated user's cold navigation behind whichever
@@ -77,7 +83,8 @@ internal sealed partial class CookieSessionRefresher(
     IWebHostEnvironment environment,
     ILogger<CookieSessionRefresher> logger,
     TimeProvider timeProvider,
-    IOptions<SessionCookieSettings> cookieSettings) : ICookieSessionRefresher
+    IOptions<SessionCookieSettings> cookieSettings,
+    IDataProtectionProvider dataProtectionProvider) : ICookieSessionRefresher
 {
     internal const string RefreshClientName = "SessionCookieRefreshClient";
 
@@ -85,6 +92,7 @@ internal sealed partial class CookieSessionRefresher(
     private static readonly TimeSpan RotationGrace = TimeSpan.FromSeconds(10);
 
     private readonly KeyedSemaphoreStripe _refreshLocks = new();
+    private readonly IDataProtector _accessTokenProtector = SessionCookieJar.CreateAccessTokenProtector(dataProtectionProvider);
 
     public async Task<SessionTokenResult?> GetOrRefreshAsync(HttpContext context, CancellationToken cancellationToken = default) =>
         (await ValidateOrRefreshAsync(context, cancellationToken).ConfigureAwait(false)).Session;
@@ -93,7 +101,7 @@ internal sealed partial class CookieSessionRefresher(
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        var accessToken = context.Request.Cookies[SessionCookieEndpoints.AccessTokenCookieName];
+        var accessToken = SessionCookieJar.ReadAccessToken(context.Request, _accessTokenProtector);
         if (TryReadValidExpiry(accessToken, out var expiry))
         {
             return Task.FromResult(SessionRefreshOutcome.Refreshed(new SessionTokenResult(accessToken!, expiry)));
@@ -106,7 +114,7 @@ internal sealed partial class CookieSessionRefresher(
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        var accessToken = context.Request.Cookies[SessionCookieEndpoints.AccessTokenCookieName];
+        var accessToken = SessionCookieJar.ReadAccessToken(context.Request, _accessTokenProtector);
         return RefreshFromCookiesAsync(context, accessToken, cancellationToken);
     }
 
@@ -139,7 +147,7 @@ internal sealed partial class CookieSessionRefresher(
             return failure!;
         }
 
-        SessionCookieJar.Append(context, auth.Value.AccessToken, auth.Value.RefreshToken, environment, cookieSettings.Value.SameSite);
+        SessionCookieJar.Append(context, _accessTokenProtector, auth.Value.AccessToken, auth.Value.RefreshToken, environment, cookieSettings.Value.SameSite);
 
         // Make the freshly-minted access token visible to this request's SSR authentication, which reads
         // via CookieTokenReader (the Set-Cookie above only affects subsequent requests).
@@ -150,24 +158,40 @@ internal sealed partial class CookieSessionRefresher(
     private async Task<(AuthenticationResponse? Auth, SessionRefreshOutcome? Failure)> RefreshAsync(
         string accessToken, string refreshToken, BrowserOrigin origin, CancellationToken cancellationToken)
     {
-        if (cache.TryGetValue(CacheKey(refreshToken), out AuthenticationResponse cached))
+        var cacheKey = CacheKey(refreshToken);
+        if (TryGetGraceEntry(cacheKey, origin, out var cached))
         {
             return (cached, null);
         }
 
-        using var releaser = await _refreshLocks.AcquireAsync(CacheKey(refreshToken), cancellationToken).ConfigureAwait(false);
+        using var releaser = await _refreshLocks.AcquireAsync(cacheKey, cancellationToken).ConfigureAwait(false);
 
         // Double-check: a request we were queued behind may have just rotated this same token.
-        if (cache.TryGetValue(CacheKey(refreshToken), out cached))
+        if (TryGetGraceEntry(cacheKey, origin, out cached))
         {
             return (cached, null);
         }
 
-        return await CallRefreshAsync(accessToken, refreshToken, origin).ConfigureAwait(false);
+        return await CallRefreshAsync(cacheKey, accessToken, refreshToken, origin).ConfigureAwait(false);
+    }
+
+    // A grace entry answers only the browser origin that rotated it: the same refresh token from
+    // another IP or user agent is a miss, so it goes to the identity endpoint, which refuses the
+    // already-rotated token instead of this cache handing over the successor pair.
+    private bool TryGetGraceEntry(string cacheKey, BrowserOrigin origin, out AuthenticationResponse response)
+    {
+        if (cache.TryGetValue(cacheKey, out RotationGraceEntry? entry) && entry is not null && entry.Origin == origin)
+        {
+            response = entry.Response;
+            return true;
+        }
+
+        response = default;
+        return false;
     }
 
     private async Task<(AuthenticationResponse? Auth, SessionRefreshOutcome? Failure)> CallRefreshAsync(
-        string accessToken, string refreshToken, BrowserOrigin origin)
+        string cacheKey, string accessToken, string refreshToken, BrowserOrigin origin)
     {
         var client = httpClientFactory.CreateClient(RefreshClientName);
 
@@ -203,8 +227,9 @@ internal sealed partial class CookieSessionRefresher(
                 return (null, SessionRefreshOutcome.Unavailable());
             }
 
-            // Cache by the OLD refresh token so a slightly-late sibling request gets the same rotated pair.
-            cache.Set(CacheKey(refreshToken), auth, RotationGrace);
+            // Cache by the OLD refresh token's hash so a slightly-late sibling request from the same
+            // browser origin gets the same rotated pair.
+            cache.Set(cacheKey, new RotationGraceEntry(auth, origin), RotationGrace);
             return (auth, null);
         }
         // Polly.ExecutionRejectedException covers the resilience pipeline's own refusals (a timed-out
@@ -271,10 +296,13 @@ internal sealed partial class CookieSessionRefresher(
     }
 
     /// <summary>
-    /// The rotation-grace cache key, which is also the striping key. Internal rather than private so a
-    /// concurrency test can pick two refresh tokens that do not land on the same stripe.
+    /// The rotation-grace cache key, which is also the striping key: a lowercase hex SHA-256 of the
+    /// refresh token, so no credential sits in a cache key (diagnostics and cache dumps list keys).
+    /// Internal rather than private so a concurrency test can pick two refresh tokens that do not land
+    /// on the same stripe.
     /// </summary>
-    internal static string CacheKey(string refreshToken) => $"mmca:session-refresh:{refreshToken}";
+    internal static string CacheKey(string refreshToken) =>
+        "mmca:session-refresh:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken)));
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Session cookie refresh call failed; the request renders anonymously and the next navigation retries")]
     private static partial void LogRefreshCallFailed(ILogger logger, Exception exception);
@@ -285,6 +313,8 @@ internal sealed partial class CookieSessionRefresher(
     /// instead of this host's own (empty user-agent, loopback address). The identity endpoint trusts
     /// <c>X-Forwarded-For</c> through <see cref="MMCA.Common.API.Startup.CommonForwardedHeaders"/>.
     /// </summary>
+    private sealed record RotationGraceEntry(AuthenticationResponse Response, BrowserOrigin Origin);
+
     private readonly record struct BrowserOrigin(string? UserAgent, string? RemoteIpAddress)
     {
         public static BrowserOrigin From(HttpContext context)

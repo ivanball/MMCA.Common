@@ -216,4 +216,4 @@ internal sealed class RoutedOAuthController(
     IAuthenticationService authenticationService,
     ICacheService cacheService,
     IConfiguration configuration)
-    : OAuthControllerBase(authenticationService, cacheService, configuration);
+    : OAuthControllerBase(authenticationService, cacheService, configuration, FreeDistributedLock.Instance);

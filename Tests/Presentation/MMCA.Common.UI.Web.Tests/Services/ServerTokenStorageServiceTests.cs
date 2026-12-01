@@ -6,6 +6,7 @@ using MMCA.Common.Tests.Shared.UI;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.Tokens;
 using MMCA.Common.UI.Web.Services;
+using MMCA.Common.UI.Web.Tests.SameOriginProxy;
 using Moq;
 
 namespace MMCA.Common.UI.Web.Tests.Services;
@@ -45,7 +46,7 @@ public sealed class ServerTokenStorageServiceTests : TokenStorageServiceTestsBas
             .ReturnsAsync(refresherToken);
         var sut = new ServerTokenStorageService(
             accessor.Object,
-            new CookieTokenReader(accessor.Object),
+            new CookieTokenReader(accessor.Object, TestCookieProtection.Provider),
             cookieSync.Object,
             refresher.Object,
             timeProvider);
@@ -58,7 +59,7 @@ public sealed class ServerTokenStorageServiceTests : TokenStorageServiceTestsBas
         var cookies = new List<string>();
         if (accessToken is not null)
         {
-            cookies.Add($"{SessionCookieEndpoints.AccessTokenCookieName}={accessToken}");
+            cookies.Add($"{SessionCookieEndpoints.AccessTokenCookieName}={TestCookieProtection.Protect(accessToken)}");
         }
 
         if (refreshToken is not null)
@@ -233,7 +234,7 @@ public sealed class ServerTokenStorageServiceTests : TokenStorageServiceTestsBas
         accessor.SetupGet(a => a.HttpContext).Returns((HttpContext?)null);
         return new ServerTokenStorageService(
             accessor.Object,
-            new CookieTokenReader(accessor.Object),
+            new CookieTokenReader(accessor.Object, TestCookieProtection.Provider),
             sessionCookieSync,
             tokenRefresher,
             timeProvider);
@@ -251,7 +252,7 @@ public sealed class ServerTokenStorageServiceTests : TokenStorageServiceTestsBas
         cookieSync.Setup(c => c.SyncAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(true);
         var sut = new ServerTokenStorageService(
             accessor.Object,
-            new CookieTokenReader(accessor.Object),
+            new CookieTokenReader(accessor.Object, TestCookieProtection.Provider),
             cookieSync.Object,
             refresher.Object,
             timeProvider: null);

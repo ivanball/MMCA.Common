@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Auth;
+using MMCA.Common.Infrastructure.Caching;
 using MMCA.Common.Shared.Abstractions;
 using Moq;
 
@@ -59,7 +60,7 @@ public sealed class LoginProtectionServiceTests
     {
         var cache = new Mock<ICacheService>();
         cache.Setup(c => c.GetFromSharedStoreAsync<bool?>(LockoutKey, It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        var sut = new LoginProtectionService(cache.Object, Options.Create(new LoginProtectionSettings()));
+        var sut = new LoginProtectionService(cache.Object, new InMemoryCounterStore(), Options.Create(new LoginProtectionSettings()));
 
         Result result = await sut.CheckLockoutAsync(TestEmail);
 
@@ -74,7 +75,7 @@ public sealed class LoginProtectionServiceTests
         var cache = new Mock<ICacheService>();
         cache.Setup(c => c.GetAsync<bool?>(LockoutKey, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         cache.Setup(c => c.GetFromSharedStoreAsync<bool?>(LockoutKey, It.IsAny<CancellationToken>())).ReturnsAsync((bool?)null);
-        var sut = new LoginProtectionService(cache.Object, Options.Create(new LoginProtectionSettings()));
+        var sut = new LoginProtectionService(cache.Object, new InMemoryCounterStore(), Options.Create(new LoginProtectionSettings()));
 
         Result result = await sut.CheckLockoutAsync(TestEmail);
 
@@ -183,7 +184,7 @@ public sealed class LoginProtectionServiceTests
     {
         var cache = new Mock<ICacheService>();
         cache.Setup(c => c.GetFromSharedStoreAsync<bool?>(LockoutKey, It.IsAny<CancellationToken>())).ReturnsAsync((bool?)null);
-        var sut = new LoginProtectionService(cache.Object, Options.Create(new LoginProtectionSettings()));
+        var sut = new LoginProtectionService(cache.Object, new InMemoryCounterStore(), Options.Create(new LoginProtectionSettings()));
 
         Result result = await sut.CheckLockoutAsync(TestEmail);
 
@@ -227,16 +228,18 @@ public sealed class LoginProtectionServiceTests
         cache.Ttls[LockoutKey].Should().Be(TimeSpan.FromSeconds(expectedLockoutSeconds));
     }
 
+    // Fixed window (C1): only the increment that creates the counter sets its lifetime. A failure
+    // that re-stamped it would let a steady trickle of guesses hold the window open forever.
     [Fact]
-    public async Task IncrementFailedAttemptsAsync_EveryAttempt_RefreshesAttemptWindowTtl()
+    public async Task IncrementFailedAttemptsAsync_OnAnExistingCounter_LeavesItsWindowAlone()
     {
         var (sut, cache) = CreateSut(maxFailedAttempts: 5, failedAttemptWindowMinutes: 15);
-        cache.Seed(AttemptsKey, 7L);
+        cache.Seed(AttemptsKey, 7L, TimeSpan.FromMinutes(5));
 
         await sut.IncrementFailedAttemptsAsync(TestEmail);
 
         cache.Values[AttemptsKey].Should().Be(8L);
-        cache.Ttls[AttemptsKey].Should().Be(TimeSpan.FromMinutes(15));
+        cache.Ttls[AttemptsKey].Should().Be(TimeSpan.FromMinutes(5), "the window opened by the first failure is never extended");
     }
 
     // ── Lockout log event (T13) ──
@@ -246,8 +249,10 @@ public sealed class LoginProtectionServiceTests
     public async Task IncrementFailedAttemptsAsync_LogsTheLockoutWarningOnceWhenTheThresholdIsCrossed_AndNeverTheEmail()
     {
         var logger = CreateRecordingLogger(out var logged);
+        var store = new FakeCacheService();
         var sut = new LoginProtectionService(
-            new FakeCacheService(),
+            store,
+            store,
             Options.Create(new LoginProtectionSettings { MaxFailedAttempts = 3, MaxLockoutSeconds = 300 }),
             logger);
 
@@ -283,8 +288,10 @@ public sealed class LoginProtectionServiceTests
     public async Task IncrementFailedAttemptsAsync_LogsOneInformationLinePerAttemptWithTheKeyHashAndTheCount_AndNeverTheEmail()
     {
         var logger = CreateRecordingLogger(out var logged);
+        var store = new FakeCacheService();
         var sut = new LoginProtectionService(
-            new FakeCacheService(),
+            store,
+            store,
             Options.Create(new LoginProtectionSettings { MaxFailedAttempts = 10, MaxLockoutSeconds = 300 }),
             logger);
 
@@ -387,15 +394,15 @@ public sealed class LoginProtectionServiceTests
     }
 
     [Fact]
-    public async Task IncrementRegistrationCountAsync_ExistingCount_IncrementsAndRefreshesWindow()
+    public async Task IncrementRegistrationCountAsync_ExistingCount_IncrementsWithinTheSameWindow()
     {
         var (sut, cache) = CreateSut(registrationRateLimitWindowMinutes: 45);
-        cache.Seed(RegistrationKey, 2L);
+        cache.Seed(RegistrationKey, 2L, TimeSpan.FromMinutes(10));
 
         await sut.IncrementRegistrationCountAsync(TestIp);
 
         cache.Values[RegistrationKey].Should().Be(3L);
-        cache.Ttls[RegistrationKey].Should().Be(TimeSpan.FromMinutes(45));
+        cache.Ttls[RegistrationKey].Should().Be(TimeSpan.FromMinutes(10), "the window opened by the first registration is never extended");
     }
 
     // ── Identity normalization ──
@@ -527,9 +534,8 @@ public sealed class LoginProtectionServiceTests
     public async Task CheckLockoutAsync_WhenTheStoreCancelsOnItsOwn_TreatsItAsAnOutage()
     {
         // A store-side timeout surfaces as OperationCanceledException with the caller's token live.
-        var sut = new LoginProtectionService(
-            new ThrowingCacheService(new OperationCanceledException("store timeout")),
-            Options.Create(new LoginProtectionSettings()));
+        var store = new ThrowingCacheService(new OperationCanceledException("store timeout"));
+        var sut = new LoginProtectionService(store, store, Options.Create(new LoginProtectionSettings()));
 
         Result result = await sut.CheckLockoutAsync(TestEmail);
 
@@ -564,11 +570,11 @@ public sealed class LoginProtectionServiceTests
     private static string HashedIp(string ip) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ip)));
 
-    private static LoginProtectionService CreateOutageSut(out List<(LogLevel Level, string Message)> logged) =>
-        new(
-            new ThrowingCacheService(new InvalidOperationException("It was not possible to connect to the redis server(s).")),
-            Options.Create(new LoginProtectionSettings()),
-            CreateRecordingLogger(out logged));
+    private static LoginProtectionService CreateOutageSut(out List<(LogLevel Level, string Message)> logged)
+    {
+        var store = new ThrowingCacheService(new InvalidOperationException("It was not possible to connect to the redis server(s)."));
+        return new(store, store, Options.Create(new LoginProtectionSettings()), CreateRecordingLogger(out logged));
+    }
 
     private static ILogger<LoginProtectionService> CreateRecordingLogger(out List<(LogLevel Level, string Message)> logged)
     {
@@ -611,22 +617,72 @@ public sealed class LoginProtectionServiceTests
             MaxRegistrationsPerIpPerHour = maxRegistrationsPerIpPerHour,
             RegistrationRateLimitWindowMinutes = registrationRateLimitWindowMinutes,
         };
-        var sut = new LoginProtectionService(cache, Options.Create(settings), timeProvider: timeProvider);
+        var sut = new LoginProtectionService(cache, cache, Options.Create(settings), timeProvider: timeProvider);
 
         return (sut, cache);
     }
 
-    /// <summary>In-memory <see cref="ICacheService"/> recording every value and TTL written.</summary>
-    private sealed class FakeCacheService : ICacheService
+    /// <summary>
+    /// In-memory <see cref="ICacheService"/> and <see cref="ICounterStore"/> over one table, recording
+    /// every value and TTL written. A counter's TTL is set only by the increment that creates it, the
+    /// fixed-window contract <see cref="ICounterStore"/> documents.
+    /// </summary>
+    private sealed class FakeCacheService : ICacheService, ICounterStore
     {
         public Dictionary<string, object?> Values { get; } = new(StringComparer.Ordinal);
 
         public Dictionary<string, TimeSpan?> Ttls { get; } = new(StringComparer.Ordinal);
 
-        public void Seed(string key, object? value) => Values[key] = value;
+        public void Seed(string key, object? value, TimeSpan? ttl = null)
+        {
+            Values[key] = value;
+            if (ttl is not null)
+                Ttls[key] = ttl;
+        }
 
         public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default) =>
             Task.FromResult(Values.TryGetValue(key, out object? value) ? (T?)value : default);
+
+        public Task<(bool Found, T? Value)> TryGetAsync<T>(string key, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Values.TryGetValue(key, out object? value) ? (true, (T?)value) : (false, default));
+
+        public Task<T?> GetFromSharedStoreAsync<T>(string key, CancellationToken cancellationToken = default) =>
+            GetAsync<T>(key, cancellationToken);
+
+        public async Task<T> GetOrCreateAsync<T>(
+            string key,
+            Func<CancellationToken, Task<T>> factory,
+            TimeSpan? expiration = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (Values.TryGetValue(key, out object? cached))
+                return (T)cached!;
+
+            var created = await factory(cancellationToken);
+            await SetAsync(key, created, expiration, cancellationToken);
+            return created;
+        }
+
+        public Task<long> IncrementAsync(string key, TimeSpan window, CancellationToken cancellationToken = default)
+        {
+            if (Values.TryGetValue(key, out object? current))
+            {
+                Values[key] = (long)current! + 1;
+            }
+            else
+            {
+                Values[key] = 1L;
+                Ttls[key] = window;
+            }
+
+            return Task.FromResult((long)Values[key]!);
+        }
+
+        public Task<long> GetAsync(string key, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Values.TryGetValue(key, out object? value) ? (long)value! : 0L);
+
+        public Task ResetAsync(string key, CancellationToken cancellationToken = default) =>
+            RemoveAsync(key, cancellationToken);
 
         public Task SetAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken cancellationToken = default)
         {
@@ -655,11 +711,12 @@ public sealed class LoginProtectionServiceTests
     }
 
     /// <summary>
-    /// An <see cref="ICacheService"/> whose every member fails the way an unreachable store does,
-    /// including the members the interface implements by default, after first honoring the caller's
-    /// token exactly as a real store would.
+    /// An <see cref="ICacheService"/> and <see cref="ICounterStore"/> whose every member fails the way
+    /// an unreachable store does, after first honoring the caller's token exactly as a real store
+    /// would. The shipped Redis counter store never throws on a fault (it counts locally), but the
+    /// service must still fail open over an implementation that does.
     /// </summary>
-    private sealed class ThrowingCacheService(Exception fault) : ICacheService
+    private sealed class ThrowingCacheService(Exception fault) : ICacheService, ICounterStore
     {
         public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default) => Fail<T?>(cancellationToken);
 
@@ -675,8 +732,18 @@ public sealed class LoginProtectionServiceTests
 
         public Task RemoveByPrefixAsync(string prefix, CancellationToken cancellationToken = default) => Fail<bool>(cancellationToken);
 
-        public Task<long> IncrementAsync(string key, TimeSpan expiration, CancellationToken cancellationToken = default) =>
+        public Task<T> GetOrCreateAsync<T>(
+            string key,
+            Func<CancellationToken, Task<T>> factory,
+            TimeSpan? expiration = null,
+            CancellationToken cancellationToken = default) => Fail<T>(cancellationToken);
+
+        public Task<long> IncrementAsync(string key, TimeSpan window, CancellationToken cancellationToken = default) =>
             Fail<long>(cancellationToken);
+
+        public Task<long> GetAsync(string key, CancellationToken cancellationToken = default) => Fail<long>(cancellationToken);
+
+        public Task ResetAsync(string key, CancellationToken cancellationToken = default) => Fail<bool>(cancellationToken);
 
         private Task<TResult> Fail<TResult>(CancellationToken cancellationToken) =>
             cancellationToken.IsCancellationRequested

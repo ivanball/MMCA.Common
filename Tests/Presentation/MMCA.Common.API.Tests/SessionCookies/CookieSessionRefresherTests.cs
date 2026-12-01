@@ -180,7 +180,9 @@ public sealed class CookieSessionRefresherTests
         context.Items[CookieTokenReader.FreshAccessTokenItemKey].Should().Be(
             "new-access", "this request's SSR authentication must see the rotated token");
         string setCookies = context.Response.Headers.SetCookie.ToString();
-        setCookies.Should().Contain("new-access").And.Contain("new-refresh");
+        setCookies.Should().Contain("new-refresh");
+        TestCookieProtection.Unprotect(ReadSetAccessCookie(context)).Should().Be(
+            "new-access", "the rotated access token is written DataProtection-protected");
     }
 
     [Fact]
@@ -288,6 +290,62 @@ public sealed class CookieSessionRefresherTests
         siblingResult!.Value.AccessToken.Should().Be("new-access");
         sibling.Items[CookieTokenReader.FreshAccessTokenItemKey].Should().Be(
             "new-access", "the sibling still gets cookies and the stashed token for its own SSR pass");
+    }
+
+    [Fact]
+    public async Task GetOrRefreshAsync_SiblingFromAnotherBrowserOrigin_DoesNotGetTheCachedRotation()
+    {
+        // The same (stolen) refresh token replayed from another IP and user agent inside the grace
+        // window must not be handed the successor pair: it misses the grace cache and goes to the
+        // identity endpoint, which decides on its own.
+        string expired = CreateJwt(DateTime.UtcNow.AddMinutes(-5));
+        using var harness = CreateSut(RespondWith(HttpStatusCode.Unauthorized));
+        harness.Handler.Responder = RespondWithTokens("new-access", "new-refresh", DateTime.UtcNow.AddMinutes(15));
+        var first = CreateContext(accessToken: expired, refreshToken: "old-refresh");
+        first.Request.Headers.UserAgent = "Mozilla/5.0 (Windows NT 10.0)";
+        first.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.10");
+        var replay = CreateContext(accessToken: expired, refreshToken: "old-refresh");
+        replay.Request.Headers.UserAgent = "curl/8.0";
+        replay.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.20");
+
+        (await harness.Sut.GetOrRefreshAsync(first))!.Value.AccessToken.Should().Be("new-access");
+        harness.Handler.Responder = RespondWith(HttpStatusCode.Unauthorized);
+        SessionRefreshOutcome replayed = await harness.Sut.ValidateOrRefreshAsync(replay);
+
+        harness.Handler.CallCount.Should().Be(2, "a grace hit from a different origin is a miss");
+        replayed.Status.Should().Be(SessionRefreshStatus.Rejected);
+        replay.Items.Should().NotContainKey(CookieTokenReader.FreshAccessTokenItemKey);
+        replay.Response.Headers.SetCookie.Count.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task GetOrRefreshAsync_SiblingFromTheSameBrowserOrigin_GetsTheCachedRotation()
+    {
+        string expired = CreateJwt(DateTime.UtcNow.AddMinutes(-5));
+        using var harness = CreateSut(RespondWithTokens("new-access", "new-refresh", DateTime.UtcNow.AddMinutes(15)));
+        var first = CreateContext(accessToken: expired, refreshToken: "old-refresh");
+        var sibling = CreateContext(accessToken: expired, refreshToken: "old-refresh");
+        foreach (var context in new[] { first, sibling })
+        {
+            context.Request.Headers.UserAgent = "Mozilla/5.0 (Windows NT 10.0)";
+            context.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.10");
+        }
+
+        await harness.Sut.GetOrRefreshAsync(first);
+        (await harness.Sut.GetOrRefreshAsync(sibling))!.Value.AccessToken.Should().Be("new-access");
+
+        harness.Handler.CallCount.Should().Be(1);
+    }
+
+    [Fact]
+    public void CacheKey_IsAHashOfTheRefreshToken_NeverTheTokenItself()
+    {
+        var key = CookieSessionRefresher.CacheKey("old-refresh-token-value");
+
+        key.Should().NotContain("old-refresh-token-value")
+            .And.MatchRegex("^mmca:session-refresh:[0-9a-f]{64}$");
+        CookieSessionRefresher.CacheKey("old-refresh-token-value").Should().Be(key, "the key is deterministic");
+        CookieSessionRefresher.CacheKey("another-token").Should().NotBe(key);
     }
 
     // ── Per-token single flight (M52) ──
@@ -599,8 +657,9 @@ public sealed class CookieSessionRefresherTests
         harness.Handler.CallCount.Should().Be(1);
         harness.Handler.LastRequestBody.Should().Contain("refresh-1", "the old refresh cookie is what gets exchanged");
         string setCookies = atThreshold.Response.Headers.SetCookie.ToString();
-        setCookies.Should().Contain($"{SessionCookieEndpoints.AccessTokenCookieName}={rotatedAccess}")
-            .And.Contain($"{SessionCookieEndpoints.RefreshTokenCookieName}=refresh-2");
+        setCookies.Should().Contain($"{SessionCookieEndpoints.RefreshTokenCookieName}=refresh-2")
+            .And.NotContain(rotatedAccess, "the access cookie is written DataProtection-protected");
+        TestCookieProtection.Unprotect(ReadSetAccessCookie(atThreshold)).Should().Be(rotatedAccess);
         atThreshold.Items[CookieTokenReader.FreshAccessTokenItemKey].Should().Be(rotatedAccess);
 
         // The browser's next navigation carries the rotated cookies: valid again, no second refresh.
@@ -657,6 +716,16 @@ public sealed class CookieSessionRefresherTests
         throw new InvalidOperationException("No candidate refresh token landed on a different stripe.");
     }
 
+    // The value of the access-token Set-Cookie the refresher appended to the response.
+    private static string ReadSetAccessCookie(HttpContext context)
+    {
+        var prefix = SessionCookieEndpoints.AccessTokenCookieName + "=";
+        var header = context.Response.Headers.SetCookie
+            .Single(value => value!.StartsWith(prefix, StringComparison.Ordinal))!;
+        var end = header.IndexOf(';', StringComparison.Ordinal);
+        return header[prefix.Length..(end < 0 ? header.Length : end)];
+    }
+
     private static uint StripeOf(string refreshToken) =>
         (uint)string.GetHashCode(CookieSessionRefresher.CacheKey(refreshToken), StringComparison.Ordinal)
         % KeyedSemaphoreStripe.DefaultWidth;
@@ -672,7 +741,7 @@ public sealed class CookieSessionRefresherTests
         var cookies = new List<string>();
         if (accessToken is not null)
         {
-            cookies.Add($"{SessionCookieEndpoints.AccessTokenCookieName}={accessToken}");
+            cookies.Add($"{SessionCookieEndpoints.AccessTokenCookieName}={TestCookieProtection.Protect(accessToken)}");
         }
 
         if (refreshToken is not null)
@@ -721,7 +790,8 @@ public sealed class CookieSessionRefresherTests
                 environment.Object,
                 NullLogger<CookieSessionRefresher>.Instance,
                 timeProvider ?? TimeProvider.System,
-                Microsoft.Extensions.Options.Options.Create(new SessionCookieSettings()));
+                Microsoft.Extensions.Options.Options.Create(new SessionCookieSettings()),
+                TestCookieProtection.Provider);
         }
 
         public CookieSessionRefresher Sut { get; }
@@ -750,6 +820,9 @@ public sealed class CookieSessionRefresherTests
         // Counted with Interlocked because the concurrency tests drive this handler from two
         // requests at once.
         public int CallCount => Volatile.Read(ref _callCount);
+
+        /// <summary>Answers each call; a test may swap it between calls.</summary>
+        public Func<HttpRequestMessage, HttpResponseMessage> Responder { get; set; } = responder;
 
         public Uri? LastRequestUri { get; private set; }
 
@@ -788,7 +861,7 @@ public sealed class CookieSessionRefresherTests
                 await Gate.Task.ConfigureAwait(false);
             }
 
-            return responder(request);
+            return Responder(request);
         }
     }
 }

@@ -107,12 +107,7 @@ public sealed class CurrentUserTargetingContextAccessor(IHttpContextAccessor htt
             });
         }
 
-        var groups = user.Claims
-            .Where(claim =>
-                string.Equals(claim.Type, ClaimTypes.Role, StringComparison.Ordinal)
-                || string.Equals(claim.Type, "role", StringComparison.Ordinal)
-                || string.Equals(claim.Type, "roles", StringComparison.Ordinal))
-            .Select(claim => claim.Value)
+        var groups = user.GetRoleValues()
             .Concat(tenantGroups)
             .ToArray();
 

@@ -81,8 +81,8 @@ public static partial class DependencyInjection
                 // A shared distributed cache is served by the two-level cache only
                 // (AddCommonHybridCache, which replaces this registration). Reaching this factory
                 // with one registered means the host wired Redis without that call; falling back to
-                // the in-process cache would silently make single-use records, counters and the
-                // lockout flag per-replica, so fail loudly and name the call instead.
+                // the in-process cache would silently make single-use records and the lockout
+                // flag per-replica, so fail loudly and name the call instead.
                 var distributedCache = sp.GetService<IDistributedCache>();
                 if (distributedCache is not null and not MemoryDistributedCache)
                 {
@@ -102,7 +102,7 @@ public static partial class DependencyInjection
             // in-framework callers pair the two: the API idempotency filter guards its execute-then-store
             // window, password-reset token redemption guards its read, compare and remove of one cache
             // record, the two-factor authenticator guards its read, compare and write of an account's
-            // last accepted time step, OAuthControllerBase (when given a lock) guards its
+            // last accepted time step, OAuthControllerBase guards its
             // read-and-burn of a single-use exchange code, and PasskeyChallenges guards each challenge
             // redemption and each account's passkey deletes. Redis when a multiplexer is
             // registered, process-local (and warn-once) otherwise, mirroring the cache above.
@@ -122,6 +122,23 @@ public static partial class DependencyInjection
                 return new InProcessDistributedLock(fallbackLogger);
             });
 
+            // Atomic fixed-window counters (rate limits, brute-force throttles), chosen exactly as the
+            // lock above: Redis when a multiplexer is registered, so every replica counts against one
+            // number, and process-local otherwise.
+            services.TryAddSingleton<ICounterStore>(sp =>
+            {
+                var timeProvider = sp.GetService<TimeProvider>();
+                var multiplexer = sp.GetService<IConnectionMultiplexer>();
+                if (multiplexer is not null)
+                {
+                    var counterLogger = sp.GetService<ILogger<RedisCounterStore>>()
+                        ?? NullLogger<RedisCounterStore>.Instance;
+                    return new RedisCounterStore(multiplexer, counterLogger, CacheKeyNamespace.From(sp), timeProvider);
+                }
+
+                return new InMemoryCounterStore(timeProvider);
+            });
+
             return services;
         }
 
@@ -137,6 +154,15 @@ public static partial class DependencyInjection
         /// Required for, and intended for, hosts that register a distributed L2 (Redis): it is the
         /// only cache service over a shared store. A memory-only host gains nothing:
         /// <see cref="MemoryCacheService"/> is already in-process.
+        /// </para>
+        /// <para>
+        /// <b>Throws when no shared distributed cache is registered yet.</b> Without a real L2 the
+        /// two-level cache stores nothing on the shared-store path (single-use records and the reads
+        /// that bypass L1 would always miss), so a call with no distributed cache registered, or with
+        /// only the in-memory <c>MemoryDistributedCache</c>, fails here naming the missing Redis
+        /// configuration. Register the L2 first (<c>AddRedisCaching()</c>, MMCA.Common.Aspire), or call
+        /// <see cref="AddCommonHybridCacheWhenRedisConfigured"/>, which skips this call when Redis is
+        /// not configured.
         /// </para>
         /// <para>
         /// Order-independent with <c>AddInfrastructure</c> and
@@ -159,8 +185,11 @@ public static partial class DependencyInjection
         /// the invalidation, stay in this process.
         /// </para>
         /// </remarks>
+        /// <exception cref="InvalidOperationException">No shared distributed cache is registered.</exception>
         public IServiceCollection AddCommonHybridCache(Action<HybridCacheOptions>? configure = null)
         {
+            EnsureSharedDistributedCacheRegistered(services);
+
             services.AddHybridCache();
 
             // Configured through the options pipeline rather than the AddHybridCache callback,
@@ -212,13 +241,13 @@ public static partial class DependencyInjection
         /// configured, and otherwise leaves the host's cache registration untouched.
         /// </summary>
         /// <remarks>
-        /// <see cref="AddCommonHybridCache"/> has no guard of its own, and with no Redis L2 the hybrid
-        /// tier degrades to a plain in-memory cache, which is exactly what the
-        /// <see cref="MemoryCacheService"/> fallback already provides. Pair it with
-        /// <c>AddRedisCaching()</c> (MMCA.Common.Aspire), which registers the distributed cache and
-        /// the <see cref="IConnectionMultiplexer"/> the hybrid tier keeps its invalidation tokens on,
-        /// under the same connection name. Order-independent with <c>AddInfrastructure</c>, as
-        /// <see cref="AddCommonHybridCache"/> is.
+        /// <see cref="AddCommonHybridCache"/> throws when no shared distributed cache is registered;
+        /// this overload is the conditional form for a host where Redis is optional, leaving the
+        /// <see cref="MemoryCacheService"/> fallback in place when it is not configured. Pair it with
+        /// <c>AddRedisCaching()</c> (MMCA.Common.Aspire), called BEFORE this one, which registers the
+        /// distributed cache and the <see cref="IConnectionMultiplexer"/> the hybrid tier keeps its
+        /// invalidation tokens on, under the same connection name. Order-independent with
+        /// <c>AddInfrastructure</c>, as <see cref="AddCommonHybridCache"/> is.
         /// </remarks>
         /// <param name="configuration">The host configuration holding the connection string.</param>
         /// <param name="connectionName">The connection-string name of the Redis resource. Defaults to <c>redis</c>, the name every MMCA host uses.</param>
@@ -229,7 +258,7 @@ public static partial class DependencyInjection
         {
             ArgumentNullException.ThrowIfNull(configuration);
 
-            if (!string.IsNullOrEmpty(configuration.GetConnectionString(connectionName)))
+            if (!string.IsNullOrWhiteSpace(configuration.GetConnectionString(connectionName)))
             {
                 services.AddCommonHybridCache();
             }
@@ -261,6 +290,32 @@ public static partial class DependencyInjection
                 ServiceDescriptor.Singleton<IPostConfigureOptions<ConfigurationOptions>, RedisConfigurationOptionsPostConfigure>());
 
             return services;
+        }
+    }
+
+    /// <summary>
+    /// Fails <c>AddCommonHybridCache</c> when the collection holds no shared distributed cache: none
+    /// at all, or the in-memory <see cref="MemoryDistributedCache"/> as the one that would resolve.
+    /// A factory registration is trusted, since its type is unknown until it runs.
+    /// </summary>
+    /// <param name="services">The collection being configured.</param>
+    /// <exception cref="InvalidOperationException">No shared distributed cache is registered.</exception>
+    private static void EnsureSharedDistributedCacheRegistered(IServiceCollection services)
+    {
+        // The last non-keyed registration is the one IDistributedCache resolves to.
+        var registered = services.LastOrDefault(d => d.ServiceType == typeof(IDistributedCache) && !d.IsKeyedService);
+
+        var isInMemory = registered is not null
+            && (registered.ImplementationType == typeof(MemoryDistributedCache)
+                || registered.ImplementationInstance is MemoryDistributedCache);
+
+        if (registered is null || isInMemory)
+        {
+            throw new InvalidOperationException(
+                "AddCommonHybridCache needs a shared distributed cache (Redis) registered before it, and "
+                + (registered is null ? "none is" : "only the in-memory MemoryDistributedCache is")
+                + ". Configure the 'ConnectionStrings:redis' connection string and call builder.AddRedisCaching() first, "
+                + "or call AddCommonHybridCacheWhenRedisConfigured(configuration), which keeps the in-process cache when Redis is not configured.");
         }
     }
 }

@@ -96,6 +96,8 @@ internal sealed class ReloadableFlagsHost : IAsyncDisposable
         services.AddSingleton<IConfiguration>(configuration);
         services.AddLogging();
         services.AddFeatureManagement().WithTargeting<MutableTargetingContextAccessor>();
+        // AddCommonHybridCache refuses a host with no shared L2; an empty one stands in for Redis.
+        services.AddSingleton(new Mock<Microsoft.Extensions.Caching.Distributed.IDistributedCache>().Object);
         services.AddCommonHybridCache();
         services.AddSingleton<IEntityDataSourceRegistry>(new EmptyEntityDataSourceRegistry());
         services.AddSingleton<IDataSourceResolver>(new DefaultDataSourceResolver());

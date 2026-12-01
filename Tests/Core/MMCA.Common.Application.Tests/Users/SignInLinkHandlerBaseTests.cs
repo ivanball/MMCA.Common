@@ -8,6 +8,7 @@ using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.SignInLinks;
 using MMCA.Common.Application.Interfaces.Infrastructure.Mail;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.InternalCommands;
 using MMCA.Common.Application.Tests.Auth.SignIn;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.Users.UseCases.SignInLinks;
@@ -23,8 +24,9 @@ using Moq;
 namespace MMCA.Common.Application.Tests.Users;
 
 /// <summary>
-/// Exercises the two shared sign-in-link use-case bases: the send side is an anti-enumeration success
-/// whatever happens and never creates an account, and the redeem side spends the token first,
+/// Exercises the two shared sign-in-link use-case bases: the send side queues itself inline (the same
+/// answer for every address), does the work on the durable path
+/// and never creates an account, and the redeem side spends the token first,
 /// collapses every rejection to one error, confirms the address, creates an invited account only
 /// through the app hook, and opens the session through the authentication service.
 /// </summary>
@@ -43,10 +45,67 @@ public sealed class SignInLinkHandlerBaseTests
     {
         var (sut, mocks) = CreateSendSut(enabled: false);
 
-        Result result = await sut.HandleAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
+        Result inline = await sut.HandleAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
+        Result durable = await sut.HandleDurablyAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
+
+        inline.IsSuccess.Should().BeTrue();
+        durable.IsSuccess.Should().BeTrue();
+        mocks.Scheduled.Should().BeEmpty("a disabled feature queues nothing");
+        sut.LookupCount.Should().Be(0);
+        VerifyNoEmail(mocks);
+    }
+
+    // N3: with the feature on, the inline dispatch (the anonymous endpoint) only queues the command.
+    // It never looks the address up, so its answer and its work are the same for every address.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Send_Inline_SchedulesTheCommand_WithoutLookupIssueOrEmail(bool accountExists)
+    {
+        var (sut, mocks) = CreateSendSut();
+        sut.Found = accountExists ? new ConfirmableUser { Id = TestUserId } : null;
+        var command = new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail));
+
+        Result result = await sut.HandleAsync(command);
 
         result.IsSuccess.Should().BeTrue();
+        mocks.Scheduled.Should().ContainSingle().Which.Should().BeSameAs(command);
         sut.LookupCount.Should().Be(0);
+        mocks.TokenService.Verify(
+            x => x.IssueAsync(It.IsAny<string>(), It.IsAny<SignInLinkPurpose>(), It.IsAny<SignInLinkProfile?>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        VerifyNoEmail(mocks);
+    }
+
+    [Fact]
+    public async Task Send_Inline_WhenTheCommandCannotBeScheduled_ReturnsTheFailure()
+    {
+        // A queue write failure does not depend on the address, so returning it is no oracle.
+        var (sut, mocks) = CreateSendSut();
+        mocks.Scheduler
+            .Setup(x => x.ScheduleAsync(It.IsAny<IInternalCommand>(), It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<Guid>(Error.Unexpected("InternalCommand.Write", "row could not be written")));
+
+        Result result = await sut.HandleAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
+
+        result.IsFailure.Should().BeTrue();
+        result.Errors.Should().ContainSingle(e => e.Code == "InternalCommand.Write");
+    }
+
+    [Fact]
+    public async Task Send_OnTheDurablePath_WhenThrottled_CompletesWithoutEmailing()
+    {
+        // Every row comes from an anonymous request, so a refusal is the per-address limit doing its
+        // job: retrying it would turn a request flood into a stream of mails.
+        var (sut, mocks) = CreateSendSut();
+        sut.Found = new ConfirmableUser { Id = TestUserId };
+        mocks.TokenService
+            .Setup(x => x.IssueAsync(It.IsAny<string>(), It.IsAny<SignInLinkPurpose>(), It.IsAny<SignInLinkProfile?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<string>(Error.Unauthorized("Auth.SignInLinkThrottled", "Too many.")));
+
+        Result result = await sut.HandleDurablyAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
+
+        result.IsSuccess.Should().BeTrue();
         VerifyNoEmail(mocks);
     }
 
@@ -55,7 +114,7 @@ public sealed class SignInLinkHandlerBaseTests
     {
         var (sut, mocks) = CreateSendSut();
 
-        Result result = await sut.HandleAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
+        Result result = await sut.HandleDurablyAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
 
         result.IsSuccess.Should().BeTrue("an unknown address must be indistinguishable from a known one");
         mocks.TokenService.Verify(
@@ -70,7 +129,7 @@ public sealed class SignInLinkHandlerBaseTests
         var (sut, mocks) = CreateSendSut();
         sut.Found = new ConfirmableUser { Id = TestUserId };
 
-        Result result = await sut.HandleAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
+        Result result = await sut.HandleDurablyAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
 
         result.IsSuccess.Should().BeTrue();
         mocks.TokenService.Verify(
@@ -82,7 +141,7 @@ public sealed class SignInLinkHandlerBaseTests
     }
 
     [Fact]
-    public async Task Send_WhenTheEmailFails_StillSucceeds()
+    public async Task Send_OnTheDurablePath_WhenTheEmailFails_PropagatesSoTheRowRetries()
     {
         var (sut, mocks) = CreateSendSut();
         sut.Found = new ConfirmableUser { Id = TestUserId };
@@ -91,9 +150,9 @@ public sealed class SignInLinkHandlerBaseTests
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("relay is down"));
 
-        Result result = await sut.HandleAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
+        Func<Task> act = () => sut.HandleDurablyAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
 
-        result.IsSuccess.Should().BeTrue("reporting the send failure to the caller would be an oracle");
+        await act.Should().ThrowAsync<InvalidOperationException>("the processor records the exception and retries the row");
     }
 
     // ── Send: the no-account extension point ──
@@ -103,7 +162,7 @@ public sealed class SignInLinkHandlerBaseTests
         var pending = new TaskCompletionSource();
         var (sut, mocks) = CreateNoAccountSut((_, _) => pending.Task);
 
-        Task<Result> handling = sut.HandleAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest("  User@Example.com ")));
+        Task<Result> handling = sut.HandleDurablyAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest("  User@Example.com ")));
 
         handling.IsCompleted.Should().BeFalse("the handler answers only after the extension point's work completes");
         pending.SetResult();
@@ -123,7 +182,7 @@ public sealed class SignInLinkHandlerBaseTests
         var (sut, mocks) = CreateNoAccountSut((_, _) => Task.CompletedTask);
         sut.Found = new ConfirmableUser { Id = TestUserId };
 
-        Result result = await sut.HandleAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
+        Result result = await sut.HandleDurablyAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
 
         result.IsSuccess.Should().BeTrue();
         sut.NoAccountCalls.Should().BeEmpty();
@@ -137,7 +196,7 @@ public sealed class SignInLinkHandlerBaseTests
     {
         var (sut, _) = CreateNoAccountSut((_, _) => Task.CompletedTask, enabled);
 
-        Result result = await sut.HandleAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(address)));
+        Result result = await sut.HandleDurablyAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(address)));
 
         result.IsSuccess.Should().BeTrue();
         sut.NoAccountCalls.Should().BeEmpty("the extension point runs only for a well-formed address that holds no account");
@@ -148,7 +207,7 @@ public sealed class SignInLinkHandlerBaseTests
     {
         var (sut, mocks) = CreateNoAccountSut((_, _) => throw new InvalidOperationException("invitation store is down"));
 
-        Result result = await sut.HandleAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
+        Result result = await sut.HandleDurablyAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
 
         result.IsSuccess.Should().BeTrue("the answer must not depend on what the override does");
         result.Errors.Should().BeEmpty();
@@ -164,7 +223,7 @@ public sealed class SignInLinkHandlerBaseTests
     {
         var (sut, _) = CreateNoAccountSut((_, _) => Task.FromException(new InvalidOperationException("faulted")));
 
-        Result result = await sut.HandleAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
+        Result result = await sut.HandleDurablyAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
 
         result.IsSuccess.Should().BeTrue();
         sut.Log.Lines.Should().ContainSingle(line => line.Level == LogLevel.Warning);
@@ -175,7 +234,7 @@ public sealed class SignInLinkHandlerBaseTests
     {
         var (sut, _) = CreateNoAccountSut((_, _) => throw new OperationCanceledException());
 
-        Func<Task> act = () => sut.HandleAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
+        Func<Task> act = () => sut.HandleDurablyAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
 
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
@@ -185,7 +244,7 @@ public sealed class SignInLinkHandlerBaseTests
     {
         var (sut, mocks) = CreateSendSut();
 
-        Result result = await sut.HandleAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
+        Result result = await sut.HandleDurablyAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
 
         result.IsSuccess.Should().BeTrue();
         result.Errors.Should().BeEmpty();
@@ -572,6 +631,7 @@ public sealed class SignInLinkHandlerBaseTests
             mocks.UnitOfWork.Object,
             mocks.TokenService.Object,
             mocks.EmailSender.Object,
+            mocks.Scheduler.Object,
             Options.Create(Settings(enabled)));
 
         return (sut, mocks);
@@ -599,6 +659,7 @@ public sealed class SignInLinkHandlerBaseTests
             mocks.UnitOfWork.Object,
             mocks.TokenService.Object,
             mocks.EmailSender.Object,
+            mocks.Scheduler.Object,
             Options.Create(Settings(enabled)),
             onNoAccount,
             new CapturingLogger());
@@ -643,6 +704,12 @@ public sealed class SignInLinkHandlerBaseTests
 
     private sealed class HandlerMocks
     {
+        public HandlerMocks() =>
+            Scheduler
+                .Setup(x => x.ScheduleAsync(It.IsAny<IInternalCommand>(), It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>()))
+                .Callback<IInternalCommand, DateTimeOffset?, CancellationToken>((command, _, _) => Scheduled.Add(command))
+                .ReturnsAsync(Result.Success(Guid.NewGuid()));
+
         public Mock<IUnitOfWork> UnitOfWork { get; } = new();
 
         public Mock<IRepository<ConfirmableUser, UserIdentifierType>> Repository { get; } = new();
@@ -650,6 +717,10 @@ public sealed class SignInLinkHandlerBaseTests
         public Mock<ISignInLinkTokenService> TokenService { get; } = new();
 
         public Mock<IEmailSender> EmailSender { get; } = new();
+
+        public Mock<IInternalCommandScheduler> Scheduler { get; } = new();
+
+        public List<IInternalCommand> Scheduled { get; } = [];
 
         public Mock<IAuthenticationService> Auth { get; } = new();
 
@@ -702,7 +773,7 @@ public sealed class PasswordAccountRedeemHandler<TUser>(
 
 /// <summary>App-side send-sign-in-link command shape.</summary>
 public sealed record TestSendSignInLinkCommand(SendSignInLinkRequest Request)
-    : ICommandWithRequest<SendSignInLinkRequest>;
+    : ICommandWithRequest<SendSignInLinkRequest>, IInternalCommand;
 
 /// <summary>App-side redeem-sign-in-link command shape.</summary>
 public sealed record TestRedeemSignInLinkCommand(RedeemSignInLinkRequest Request, string? IpAddress, string? UserAgent)
@@ -713,10 +784,20 @@ public sealed class TestSendSignInLinkHandler(
     IUnitOfWork unitOfWork,
     ISignInLinkTokenService tokenService,
     IEmailSender emailSender,
+    IInternalCommandScheduler scheduler,
     IOptions<SignInLinkSettings> settings)
     : SendSignInLinkHandlerBase<ConfirmableUser, TestSendSignInLinkCommand>(
-        unitOfWork, tokenService, emailSender, settings, NullLogger.Instance)
+        unitOfWork, tokenService, emailSender, scheduler, settings, NullLogger.Instance)
 {
+    /// <summary>Runs the command as the internal-command processor does (the durable path).</summary>
+    public async Task<Result> HandleDurablyAsync(TestSendSignInLinkCommand command)
+    {
+        using (InternalCommandExecution.Begin())
+        {
+            return await HandleAsync(command);
+        }
+    }
+
     /// <summary>The account the lookup hook resolves, or <see langword="null"/> for an unknown address.</summary>
     public ConfirmableUser? Found { get; set; }
 
@@ -738,12 +819,22 @@ public sealed class NoAccountSendSignInLinkHandler(
     IUnitOfWork unitOfWork,
     ISignInLinkTokenService tokenService,
     IEmailSender emailSender,
+    IInternalCommandScheduler scheduler,
     IOptions<SignInLinkSettings> settings,
     Func<Email, CancellationToken, Task> onNoAccount,
     CapturingLogger log)
     : SendSignInLinkHandlerBase<ConfirmableUser, TestSendSignInLinkCommand>(
-        unitOfWork, tokenService, emailSender, settings, log)
+        unitOfWork, tokenService, emailSender, scheduler, settings, log)
 {
+    /// <summary>Runs the command as the internal-command processor does (the durable path).</summary>
+    public async Task<Result> HandleDurablyAsync(TestSendSignInLinkCommand command)
+    {
+        using (InternalCommandExecution.Begin())
+        {
+            return await HandleAsync(command);
+        }
+    }
+
     private readonly List<string> _noAccountCalls = [];
 
     /// <summary>Every log line this handler wrote.</summary>

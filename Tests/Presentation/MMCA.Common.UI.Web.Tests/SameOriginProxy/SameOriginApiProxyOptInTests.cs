@@ -1,5 +1,6 @@
 using System.Net;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -34,16 +35,15 @@ public sealed class SameOriginApiProxyOptInTests : IAsyncLifetime
 
         using var proxied = await client.GetAsync(new Uri("/api/orders", UriKind.Relative), TestContext.Current.CancellationToken);
         var config = await client.GetStringAsync(new Uri("/client-config", UriKind.Relative), TestContext.Current.CancellationToken);
-        using var cookieWrite = await client.PostAsync(
+        using var cookieClear = await client.DeleteAsync(
             new Uri("/auth/session-cookie", UriKind.Relative),
-            new StringContent("""{"accessToken":"a","refreshToken":"r"}""", System.Text.Encoding.UTF8, "application/json"),
             TestContext.Current.CancellationToken);
 
         proxied.StatusCode.Should().Be(HttpStatusCode.NotFound);
         _gateway.Seen.Should().BeEmpty();
         config.Should().Be("{\"api\":{\"apiEndpoint\":\"" + ProxyHost.WasmApiEndpoint + "\"},\"modules\":{}}");
-        ProxyHost.SetCookies(cookieWrite).Should().HaveCount(2).And.OnlyContain(c => c.Contains("samesite=lax", StringComparison.OrdinalIgnoreCase));
-        host.Services.GetRequiredService<IOptions<SessionCookieSettings>>().Value.ClaimsOnlyBrowserTokens.Should().BeFalse();
+        ProxyHost.SetCookies(cookieClear).Should().HaveCount(2).And.OnlyContain(c => c.Contains("samesite=lax", StringComparison.OrdinalIgnoreCase));
+        host.Services.GetRequiredService<IOptions<SessionCookieSettings>>().Value.SameSite.Should().Be(SameSiteMode.Lax);
     }
 
     [Fact]

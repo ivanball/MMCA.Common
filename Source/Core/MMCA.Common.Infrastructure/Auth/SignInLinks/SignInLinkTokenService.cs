@@ -35,10 +35,12 @@ namespace MMCA.Common.Infrastructure.Auth.SignInLinks;
 /// </para>
 /// </remarks>
 /// <param name="cacheService">The cache the token records live in.</param>
+/// <param name="counterStore">The store the per-address request throttle counts in.</param>
 /// <param name="settings">The bound sign-in-link settings.</param>
 /// <param name="timeProvider">Clock for the record expiry stamp and the remaining-lifetime check.</param>
 public sealed class SignInLinkTokenService(
     ICacheService cacheService,
+    ICounterStore counterStore,
     IOptions<SignInLinkSettings> settings,
     TimeProvider timeProvider) : ISignInLinkTokenService
 {
@@ -55,9 +57,8 @@ public sealed class SignInLinkTokenService(
         SignInLinkProfile? profile = null,
         CancellationToken cancellationToken = default)
     {
-        // Read-modify-write on the distributed cache (the LoginProtectionService gap, documented
-        // there): concurrent requests can undercount, which loosens the throttle but never tightens it.
-        long requests = await cacheService.IncrementAsync(
+        // Atomic fixed-window throttle: the window opens on the first request and is never extended.
+        long requests = await counterStore.IncrementAsync(
             RequestKey(email),
             TimeSpan.FromMinutes(_settings.RequestWindowMinutes),
             cancellationToken).ConfigureAwait(false);
@@ -119,7 +120,7 @@ public sealed class SignInLinkTokenService(
                 // Consume: the matched token and the address's request counter both go, so a signed-in
                 // owner is not left throttled out of the next legitimate request.
                 await cacheService.RemoveAsync(key, cancellationToken).ConfigureAwait(false);
-                await cacheService.RemoveAsync(RequestKey(email), cancellationToken).ConfigureAwait(false);
+                await counterStore.ResetAsync(RequestKey(email), cancellationToken).ConfigureAwait(false);
 
                 return Result.Success(new SignInLinkGrant(entry.Purpose, ProfileOf(entry)));
             }

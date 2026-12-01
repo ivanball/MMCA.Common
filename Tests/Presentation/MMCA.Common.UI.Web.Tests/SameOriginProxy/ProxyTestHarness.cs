@@ -4,6 +4,7 @@ using System.Net;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -227,6 +228,7 @@ internal static class ProxyHost
                     }
 
                     afterOptIn?.Invoke(services);
+                    services.UseTestCookieProtection();
                 })
                 .Configure(app =>
                 {
@@ -253,7 +255,7 @@ internal static class ProxyHost
         var cookies = new List<string> { "theme=dark" };
         if (accessToken is not null)
         {
-            cookies.Add($"{SessionCookieEndpoints.AccessTokenCookieName}={accessToken}");
+            cookies.Add($"{SessionCookieEndpoints.AccessTokenCookieName}={TestCookieProtection.Protect(accessToken)}");
         }
 
         if (viewAsToken is not null)
@@ -304,4 +306,39 @@ internal static class Jwt
             notBefore: expires.AddHours(-1),
             expires: expires,
             signingCredentials: new SigningCredentials(Key, SecurityAlgorithms.HmacSha256)));
+}
+
+/// <summary>
+/// One process-wide DataProtection provider for the UI host tests: every test host registers it in
+/// place of its own, so an access cookie protected here unprotects in the host (the server writes the
+/// access-token cookie protected and reads it back the same way).
+/// </summary>
+internal static class TestCookieProtection
+{
+    public static readonly IDataProtectionProvider Provider = new EphemeralDataProtectionProvider();
+
+    /// <summary>Protects an access token the way the server writes it into the cookie.</summary>
+    public static string Protect(string accessToken) =>
+        Provider.CreateProtector(SessionCookieEndpoints.AccessTokenCookieProtectionPurpose).Protect(accessToken);
+
+    /// <summary>Unprotects an access-token cookie value the host wrote.</summary>
+    public static string Unprotect(string cookieValue) =>
+        Provider.CreateProtector(SessionCookieEndpoints.AccessTokenCookieProtectionPurpose).Unprotect(cookieValue);
+
+    /// <summary>The unprotected access token of the access-token Set-Cookie in <paramref name="setCookies"/>.</summary>
+    public static string ReadAccessCookie(IEnumerable<string> setCookies)
+    {
+        var prefix = SessionCookieEndpoints.AccessTokenCookieName + "=";
+        var header = setCookies.Single(c => c.StartsWith(prefix, StringComparison.Ordinal));
+        var end = header.IndexOf(';', StringComparison.Ordinal);
+        return Unprotect(header[prefix.Length..(end < 0 ? header.Length : end)]);
+    }
+
+    /// <summary>Makes <see cref="Provider"/> the host's only DataProtection provider.</summary>
+    public static IServiceCollection UseTestCookieProtection(this IServiceCollection services)
+    {
+        services.RemoveAll<IDataProtectionProvider>();
+        services.AddSingleton(Provider);
+        return services;
+    }
 }

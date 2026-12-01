@@ -8,6 +8,7 @@ using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Auth;
+using MMCA.Common.Infrastructure.Caching;
 using MMCA.Common.Infrastructure.Concurrency;
 using MMCA.Common.Shared.Abstractions;
 using Moq;
@@ -244,6 +245,7 @@ public sealed class PasswordResetTokenServiceTests
         var settings = new PasswordResetSettings { ResetUrl = "https://app.example.com/reset-password" };
         var sut = new PasswordResetTokenService(
             cache.Object,
+            new InMemoryCounterStore(),
             Options.Create(settings),
             new InProcessDistributedLock(NullLogger<InProcessDistributedLock>.Instance),
             TimeProvider.System);
@@ -290,11 +292,11 @@ public sealed class PasswordResetTokenServiceTests
         };
 
         var distributedLock = new InProcessDistributedLock(NullLogger<InProcessDistributedLock>.Instance);
-        return (new PasswordResetTokenService(cache, Options.Create(settings), distributedLock, timeProvider ?? TimeProvider.System), cache);
+        return (new PasswordResetTokenService(cache, cache, Options.Create(settings), distributedLock, timeProvider ?? TimeProvider.System), cache);
     }
 
     /// <summary>In-memory <see cref="ICacheService"/> recording every value and TTL written.</summary>
-    private sealed class FakeCacheService : ICacheService
+    private sealed class FakeCacheService : ICacheService, ICounterStore
     {
         private readonly Lock _sync = new();
         private TaskCompletionSource? _readGate;
@@ -334,6 +336,62 @@ public sealed class PasswordResetTokenServiceTests
                 return Values.TryGetValue(key, out object? value) ? (T?)value : default;
             }
         }
+
+        public Task<(bool Found, T? Value)> TryGetAsync<T>(string key, CancellationToken cancellationToken = default)
+        {
+            lock (_sync)
+            {
+                return Task.FromResult(Values.TryGetValue(key, out object? value) ? (true, (T?)value) : (false, default));
+            }
+        }
+
+        public Task<T?> GetFromSharedStoreAsync<T>(string key, CancellationToken cancellationToken = default) =>
+            GetAsync<T>(key, cancellationToken);
+
+        public async Task<T> GetOrCreateAsync<T>(
+            string key,
+            Func<CancellationToken, Task<T>> factory,
+            TimeSpan? expiration = null,
+            CancellationToken cancellationToken = default)
+        {
+            var (found, cached) = await TryGetAsync<T>(key, cancellationToken);
+            if (found)
+                return cached!;
+
+            var created = await factory(cancellationToken);
+            await SetAsync(key, created, expiration, cancellationToken);
+            return created;
+        }
+
+        // ICounterStore over the same table: a fixed window, so only the creating increment sets the TTL.
+        public Task<long> IncrementAsync(string key, TimeSpan window, CancellationToken cancellationToken = default)
+        {
+            lock (_sync)
+            {
+                if (Values.TryGetValue(key, out object? current))
+                {
+                    Values[key] = (long)current! + 1;
+                }
+                else
+                {
+                    Values[key] = 1L;
+                    Ttls[key] = window;
+                }
+
+                return Task.FromResult((long)Values[key]!);
+            }
+        }
+
+        public Task<long> GetAsync(string key, CancellationToken cancellationToken = default)
+        {
+            lock (_sync)
+            {
+                return Task.FromResult(Values.TryGetValue(key, out object? value) ? (long)value! : 0L);
+            }
+        }
+
+        public Task ResetAsync(string key, CancellationToken cancellationToken = default) =>
+            RemoveAsync(key, cancellationToken);
 
         public Task SetAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken cancellationToken = default)
         {

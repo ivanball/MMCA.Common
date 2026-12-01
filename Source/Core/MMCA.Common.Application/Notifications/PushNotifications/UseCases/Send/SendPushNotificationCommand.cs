@@ -9,13 +9,13 @@ namespace MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send;
 /// Embeds the <see cref="SendPushNotificationRequest"/> for automatic FluentValidation via
 /// <see cref="ICommandWithRequest{TRequest}"/>.
 /// <para>
-/// <b>Transactional on purpose.</b> The handler writes the audit row first and the per-recipient rows
-/// second, so without a transaction a fault between the two leaves a committed notification row
-/// carrying <see cref="DedupKey"/> that nothing ever delivered: every retry with that key then
-/// short-circuits on the dedup lookup and reports success forever. Under
-/// <see cref="ITransactional"/> the failed attempt rolls back whole, so the retry re-runs the send.
-/// The cost is that the sender calls run inside the transaction; both are bounded by their own
-/// timeouts and hold locks only on rows this request just inserted.
+/// <b>Transactional on purpose.</b> The handler writes the audit row and schedules the first
+/// <see cref="DeliverPushNotificationPageInternalCommand"/> on the same unit of work, so without a
+/// transaction a fault between the two leaves a committed notification row carrying
+/// <see cref="DedupKey"/> that nothing ever delivers: every retry with that key then short-circuits
+/// on the dedup lookup and reports success forever. Under <see cref="ITransactional"/> the failed
+/// attempt rolls back whole, so the retry re-runs the send. No sender call runs inside this
+/// transaction: the delivery pages make them, each in its own.
 /// </para>
 /// </summary>
 public sealed record SendPushNotificationCommand(

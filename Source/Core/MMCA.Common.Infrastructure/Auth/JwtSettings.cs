@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 
 namespace MMCA.Common.Infrastructure.Auth;
 
@@ -8,7 +9,7 @@ namespace MMCA.Common.Infrastructure.Auth;
 /// <see cref="SigningAlgorithm"/>:
 /// <list type="bullet">
 ///   <item><see cref="JwtSigningAlgorithm.RS256"/> (default): <see cref="RsaPrivateKeyPem"/> is required for issuers; <see cref="RsaPublicKeyPem"/> is required for in-process validators.</item>
-///   <item><see cref="JwtSigningAlgorithm.HS256"/>: <see cref="SecretForKey"/> is required (Base64 HMAC key, min 32 chars).</item>
+///   <item><see cref="JwtSigningAlgorithm.HS256"/>: <see cref="SecretForKey"/> is required (Base64 HMAC key decoding to at least 32 bytes).</item>
 /// </list>
 /// Implements <see cref="IValidatableObject"/> so key-material validation is
 /// conditional on the selected <see cref="SigningAlgorithm"/>.
@@ -17,6 +18,9 @@ public sealed class JwtSettings : IValidatableObject
 {
     /// <summary>Configuration section name used for options binding.</summary>
     public static readonly string SectionName = "Jwt";
+
+    // HMAC-SHA256 needs a key at least as long as its 256-bit output.
+    private const int MinimumHmacKeyBytes = 32;
 
     /// <summary>
     /// Gets the algorithm used to sign access tokens and the key type used to validate them.
@@ -74,14 +78,16 @@ public sealed class JwtSettings : IValidatableObject
 
     /// <summary>
     /// Algorithm-aware validation: RS256 (the default) requires <see cref="RsaPrivateKeyPem"/>,
-    /// HS256 requires <see cref="SecretForKey"/> (min 32 chars).
+    /// HS256 requires <see cref="SecretForKey"/> to be Base64 that decodes to at least 32 bytes
+    /// (the check <see cref="DecodeHmacSigningKey"/> applies), so a short key fails host startup
+    /// rather than the first sign-in.
     /// </summary>
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (SigningAlgorithm == JwtSigningAlgorithm.HS256 && SecretForKey.Length < 32)
+        if (SigningAlgorithm == JwtSigningAlgorithm.HS256 && CheckHmacSigningKey(SecretForKey, out _) is { } keyError)
         {
             yield return new ValidationResult(
-                "SecretForKey must be at least 32 characters when SigningAlgorithm is HS256. Replace the placeholder value with a real secret via user-secrets or environment variables.",
+                keyError + " Replace the placeholder value with a real secret via user-secrets or environment variables.",
                 [nameof(SecretForKey)]);
         }
 
@@ -91,5 +97,41 @@ public sealed class JwtSettings : IValidatableObject
                 "RsaPrivateKeyPem is required when SigningAlgorithm is RS256.",
                 [nameof(RsaPrivateKeyPem)]);
         }
+    }
+
+    /// <summary>
+    /// Decodes a Base64 HS256 signing key (<see cref="SecretForKey"/>) and enforces the HMAC-SHA256
+    /// minimum of 256 bits (32 bytes). The one check every HS256 reader applies: the startup
+    /// validation, the token issuer and the in-process validator.
+    /// </summary>
+    /// <param name="secretForKey">The Base64-encoded key.</param>
+    /// <returns>The decoded key bytes.</returns>
+    /// <exception cref="InvalidOperationException">The key is not Base64 or decodes to fewer than 32 bytes.</exception>
+    public static byte[] DecodeHmacSigningKey(string secretForKey) =>
+        CheckHmacSigningKey(secretForKey, out var keyBytes) is { } error
+            ? throw new InvalidOperationException(error)
+            : keyBytes;
+
+    // Returns the reason the key is unusable, or null with the decoded bytes.
+    private static string? CheckHmacSigningKey(string? secretForKey, out byte[] keyBytes)
+    {
+        keyBytes = [];
+        if (string.IsNullOrWhiteSpace(secretForKey))
+        {
+            return "JWT SecretForKey is required when SigningAlgorithm is HS256.";
+        }
+
+        try
+        {
+            keyBytes = Convert.FromBase64String(secretForKey);
+        }
+        catch (FormatException)
+        {
+            return "JWT SecretForKey must be a Base64-encoded key when SigningAlgorithm is HS256.";
+        }
+
+        return keyBytes.Length < MinimumHmacKeyBytes
+            ? string.Create(CultureInfo.InvariantCulture, $"JWT SecretForKey must be at least 256 bits (32 bytes) for HMAC-SHA256. Current key is {keyBytes.Length * 8} bits.")
+            : null;
     }
 }

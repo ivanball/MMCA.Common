@@ -241,6 +241,7 @@ MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotification
 MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.Title.init -> void
 MMCA.Common.Domain.Notifications.PushNotifications.Invariants.PushNotificationInvariants
 MMCA.Common.Domain.Notifications.PushNotifications.PushNotification
+MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.AddNativePushOutcome(string? deliveryUnit, int? androidSent, int? androidFailed, int? appleSent, int? appleFailed) -> void
 MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.AndroidFailed.get -> int?
 MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.AndroidSent.get -> int?
 MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.AppleFailed.get -> int?
@@ -251,7 +252,6 @@ MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.MarkAsFailed
 MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.MarkAsSent() -> void
 MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.NativeDeliveryUnit.get -> string?
 MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.RecipientCount.get -> int
-MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.RecordNativePushOutcome(string? deliveryUnit, int? androidSent, int? androidFailed, int? appleSent, int? appleFailed) -> void
 MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.ScopeKey.get -> string?
 MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.SentByUserId.get -> int
 MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.Status.get -> MMCA.Common.Domain.Notifications.PushNotifications.PushNotificationStatus

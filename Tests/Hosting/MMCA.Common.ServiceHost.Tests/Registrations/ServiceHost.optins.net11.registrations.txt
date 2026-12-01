@@ -83,6 +83,7 @@ Microsoft.Extensions.DependencyInjection.DataAnnotationValidateOptionsAdapter<MM
 Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.Application.Settings.QueryCachePipelineSettings> [Transient] factory
 MMCA.Common.Application.Interfaces.ICacheService [Singleton] factory
 MMCA.Common.Application.Interfaces.IDistributedLock [Singleton] factory
+MMCA.Common.Application.Interfaces.ICounterStore [Singleton] factory
 Microsoft.Extensions.Options.IOptionsChangeTokenSource<MMCA.Common.Infrastructure.Persistence.PersistenceSettings> [Singleton] instance Microsoft.Extensions.Options.ConfigurationChangeTokenSource<MMCA.Common.Infrastructure.Persistence.PersistenceSettings>
 Microsoft.Extensions.Options.IConfigureOptions<MMCA.Common.Infrastructure.Persistence.PersistenceSettings> [Singleton] instance Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<MMCA.Common.Infrastructure.Persistence.PersistenceSettings>
 Microsoft.Extensions.DependencyInjection.DataAnnotationValidateOptionsRegistration<MMCA.Common.Infrastructure.Persistence.PersistenceSettings> [Singleton] instance Microsoft.Extensions.DependencyInjection.DataAnnotationValidateOptionsRegistration<MMCA.Common.Infrastructure.Persistence.PersistenceSettings>
@@ -138,6 +139,7 @@ Microsoft.Extensions.DependencyInjection.DataAnnotationValidateOptionsAdapter<MM
 Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.Infrastructure.Auth.JwksSettings> [Transient] factory
 MMCA.Common.Infrastructure.Auth.IJwksProvider [Singleton] type MMCA.Common.Infrastructure.Auth.RsaJwksProvider
 Microsoft.Extensions.Hosting.IHostedService [Singleton] type MMCA.Common.Infrastructure.Messaging.Consumers.EventUpcasterStartupValidator
+Microsoft.Extensions.Hosting.IHostedService [Singleton] type MMCA.Common.Infrastructure.Persistence.Navigation.NavigationPopulatorStartupValidator
 Microsoft.Extensions.Hosting.IHostedService [Singleton] type MMCA.Common.Infrastructure.Configuration.StartupConfigurationSummaryService
 Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.Infrastructure.Configuration.CloudAdapterTripwireOptions> [Singleton] type MMCA.Common.Infrastructure.Configuration.CloudAdapterTripwire
 MMCA.Common.Infrastructure.Persistence.Outbox.Processing.IOutboxSignal [Singleton] type MMCA.Common.Infrastructure.Persistence.Outbox.Processing.OutboxSignal
@@ -182,6 +184,7 @@ MMCA.Common.Application.Interfaces.Events.IDomainEventDispatcher [Singleton] typ
 MMCA.Common.Application.Interfaces.Events.IEventUpcasterRegistry [Singleton] type MMCA.Common.Application.Services.Events.EventUpcasterRegistry
 MMCA.Common.Application.Services.Navigation.INavigationMetadataProvider [Singleton] type MMCA.Common.Application.Services.Navigation.NavigationMetadataProvider
 MMCA.Common.Application.Services.Query.IEntityQueryPipeline [Singleton] type MMCA.Common.Application.Services.Query.EntityQueryPipeline
+MMCA.Common.Application.Interfaces.Navigation.INavigationPopulator<> [Scoped] type MMCA.Common.Application.Services.Navigation.NullNavigationPopulator<>
 MMCA.Common.Application.Auth.SoftDeletedUsers.ISoftDeletedUserMarkerWriter [Scoped] factory
 FluentValidation.IValidator<MMCA.Common.Shared.ValueObjects.Contact.Address> [Scoped] type MMCA.Common.Application.Validation.AddressValidator
 MMCA.Common.Application.Validation.AddressValidator [Scoped] type MMCA.Common.Application.Validation.AddressValidator
@@ -191,6 +194,8 @@ FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.SetUserRolesRequest
 MMCA.Common.Application.Auth.Validation.SetUserRolesRequestValidator [Scoped] type MMCA.Common.Application.Auth.Validation.SetUserRolesRequestValidator
 FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.SetRolePermissionsRequest> [Scoped] type MMCA.Common.Application.Auth.Validation.SetRolePermissionsRequestValidator
 MMCA.Common.Application.Auth.Validation.SetRolePermissionsRequestValidator [Scoped] type MMCA.Common.Application.Auth.Validation.SetRolePermissionsRequestValidator
+FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.ChangePasswordRequest> [Scoped] type MMCA.Common.Application.Auth.Validation.ChangePasswordRequestValidator
+MMCA.Common.Application.Auth.Validation.ChangePasswordRequestValidator [Scoped] type MMCA.Common.Application.Auth.Validation.ChangePasswordRequestValidator
 FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.SendEmailConfirmationRequest> [Scoped] type MMCA.Common.Application.Auth.Validation.SendEmailConfirmationRequestValidator
 MMCA.Common.Application.Auth.Validation.SendEmailConfirmationRequestValidator [Scoped] type MMCA.Common.Application.Auth.Validation.SendEmailConfirmationRequestValidator
 FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest> [Scoped] type MMCA.Common.Application.Auth.Validation.ConfirmEmailRequestValidator
@@ -201,6 +206,8 @@ FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.LoginRequest> [Scop
 MMCA.Common.Application.Auth.Validation.LoginRequestValidator [Scoped] type MMCA.Common.Application.Auth.Validation.LoginRequestValidator
 FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.RefreshTokenRequest> [Scoped] type MMCA.Common.Application.Auth.Validation.RefreshTokenRequestValidator
 MMCA.Common.Application.Auth.Validation.RefreshTokenRequestValidator [Scoped] type MMCA.Common.Application.Auth.Validation.RefreshTokenRequestValidator
+FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.RegisterRequest> [Scoped] type MMCA.Common.Application.Auth.Validation.RegisterRequestValidator
+MMCA.Common.Application.Auth.Validation.RegisterRequestValidator [Scoped] type MMCA.Common.Application.Auth.Validation.RegisterRequestValidator
 FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.ResetPasswordRequest> [Scoped] type MMCA.Common.Application.Auth.Validation.ResetPasswordRequestValidator
 MMCA.Common.Application.Auth.Validation.ResetPasswordRequestValidator [Scoped] type MMCA.Common.Application.Auth.Validation.ResetPasswordRequestValidator
 FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.SendSignInLinkRequest> [Scoped] type MMCA.Common.Application.Auth.Validation.SendSignInLinkRequestValidator

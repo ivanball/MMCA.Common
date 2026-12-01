@@ -103,6 +103,44 @@ public sealed class ClaimsPrincipalExtensionsTests
         principal.HasMultiFactorWithheldRole().Should().BeFalse();
     }
 
+    // -- IsRoleClaim: the one role-claim predicate --
+    [Theory]
+    [InlineData(ClaimTypes.Role)]
+    [InlineData("role")]
+    [InlineData("roles")]
+    public void IsRoleClaim_MatchesEverySpellingGetRoleValuesReads(string type) =>
+        new Claim(type, "Admin").IsRoleClaim().Should().BeTrue();
+
+    [Fact]
+    public void IsRoleClaim_IgnoresOtherClaimsAndNull()
+    {
+        new Claim("sub", "1").IsRoleClaim().Should().BeFalse();
+        ((Claim?)null).IsRoleClaim().Should().BeFalse();
+        ((Claim?)null).IsRoleClaim(includeIdentityRoleClaimType: true).Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsRoleClaim_MatchesTheIdentitysOwnRoleClaimType_OnlyWhenAsked()
+    {
+        var identity = new ClaimsIdentity([new Claim("app_role", "Admin")], "Test", nameType: null, roleType: "app_role");
+        var claim = identity.Claims.Single();
+
+        claim.IsRoleClaim().Should().BeFalse("the default reads the three framework spellings only");
+        claim.IsRoleClaim(includeIdentityRoleClaimType: true).Should().BeTrue();
+    }
+
+    [Fact]
+    public void GetRoleValues_ReadsExactlyTheClaimsIsRoleClaimMatches()
+    {
+        ClaimsPrincipal principal = Principal(
+            new Claim(ClaimTypes.Role, "A"),
+            new Claim("role", "B"),
+            new Claim("roles", "C"),
+            new Claim("scope", "D"));
+
+        principal.GetRoleValues().Should().Equal("A", "B", "C");
+    }
+
     private static ClaimsPrincipal Principal(params Claim[] claims) =>
         new(new ClaimsIdentity(claims, authenticationType: "Test"));
 }
