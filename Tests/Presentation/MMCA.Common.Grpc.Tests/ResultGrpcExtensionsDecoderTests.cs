@@ -212,8 +212,9 @@ public sealed class ResultGrpcExtensionsDecoderTests
     [InlineData(StatusCode.Internal)]
     [InlineData(StatusCode.Unknown)]
     [InlineData(StatusCode.ResourceExhausted)]
-    [InlineData(StatusCode.Unimplemented)]
     [InlineData(StatusCode.Cancelled)]
+    [InlineData(StatusCode.Aborted)]
+    [InlineData(StatusCode.DataLoss)]
     public void ToResult_TransportFaultWithoutTrailers_IsAnUnavailableDependency(StatusCode statusCode)
     {
         var exception = new RpcException(new Status(statusCode, "transport"));
@@ -223,6 +224,26 @@ public sealed class ResultGrpcExtensionsDecoderTests
 
         result.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.Unavailable);
         typed.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.Unavailable);
+        result.Errors[0].Code.Should().Be($"Grpc.{statusCode}");
+        typed.Errors[0].Source.Should().Be("Validate");
+    }
+
+    // G13-2 split: a rejected credential (401/403 from the peer's edge) or a contract mismatch is a fault
+    // in THIS service's configuration or deployment. Waiting does not cure it, so it stays Unexpected
+    // (HTTP 500, which the failure alerts watch) instead of hiding as a retryable 503.
+    [Theory]
+    [InlineData(StatusCode.Unauthenticated)]
+    [InlineData(StatusCode.PermissionDenied)]
+    [InlineData(StatusCode.Unimplemented)]
+    public void ToResult_CredentialOrContractFaultWithoutTrailers_IsUnexpected(StatusCode statusCode)
+    {
+        var exception = new RpcException(new Status(statusCode, "transport"));
+
+        var result = exception.ToResult(CancellationToken.None, "Validate");
+        var typed = exception.ToResult<int>(CancellationToken.None, "Validate");
+
+        result.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.Unexpected);
+        typed.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.Unexpected);
         result.Errors[0].Code.Should().Be($"Grpc.{statusCode}");
         typed.Errors[0].Source.Should().Be("Validate");
     }

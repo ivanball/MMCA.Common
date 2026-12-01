@@ -25,7 +25,8 @@ namespace MMCA.Common.Grpc;
 ///   <item><see cref="ErrorType.Unavailable"/> -&gt; <see cref="StatusCode.Unavailable"/></item>
 /// </list>
 /// Decoding reverses the table through the structured trailers; a transport fault that carries none
-/// (any status) decodes as <see cref="ErrorType.Unavailable"/>.
+/// decodes as <see cref="ErrorType.Unexpected"/> for Unauthenticated, PermissionDenied and Unimplemented
+/// (a fault in this service) and as <see cref="ErrorType.Unavailable"/> for every other status.
 /// </summary>
 [SuppressMessage(
     "Naming",
@@ -191,8 +192,11 @@ public static class ResultGrpcExtensions
         /// Converts a caught <see cref="RpcException"/> back into a failed <see cref="Result"/>,
         /// closing the round trip opened by <see cref="ToRpcException"/>. The structured
         /// <c>error-{i}-*</c> trailers win when present; a transport-level fault that carries none
-        /// degrades to a single <see cref="ErrorType.Unavailable"/> error (the peer failed or did not
-        /// answer in time, HTTP 503 at the edge) coded <c>Grpc.{StatusCode}</c> carrying the RPC detail.
+        /// degrades to a single error coded <c>Grpc.{StatusCode}</c> carrying the RPC detail:
+        /// <see cref="ErrorType.Unexpected"/> (HTTP 500) for Unauthenticated, PermissionDenied and
+        /// Unimplemented, a fault in this service's credentials or contract, and
+        /// <see cref="ErrorType.Unavailable"/> (HTTP 503) for every other status, a peer that failed or
+        /// did not answer in time.
         /// The caller's own cancellation is not a failure: a <see cref="StatusCode.Cancelled"/> call
         /// whose <paramref name="cancellationToken"/> is cancelled rethrows as an
         /// <see cref="OperationCanceledException"/>.
@@ -214,8 +218,11 @@ public static class ResultGrpcExtensions
         /// Converts a caught <see cref="RpcException"/> back into a failed <see cref="Result{T}"/>,
         /// closing the round trip opened by <see cref="ToRpcException"/>. The structured
         /// <c>error-{i}-*</c> trailers win when present; a transport-level fault that carries none
-        /// degrades to a single <see cref="ErrorType.Unavailable"/> error (the peer failed or did not
-        /// answer in time, HTTP 503 at the edge) coded <c>Grpc.{StatusCode}</c> carrying the RPC detail.
+        /// degrades to a single error coded <c>Grpc.{StatusCode}</c> carrying the RPC detail:
+        /// <see cref="ErrorType.Unexpected"/> (HTTP 500) for Unauthenticated, PermissionDenied and
+        /// Unimplemented, a fault in this service's credentials or contract, and
+        /// <see cref="ErrorType.Unavailable"/> (HTTP 503) for every other status, a peer that failed or
+        /// did not answer in time.
         /// The caller's own cancellation is not a failure: a <see cref="StatusCode.Cancelled"/> call
         /// whose <paramref name="cancellationToken"/> is cancelled rethrows as an
         /// <see cref="OperationCanceledException"/>.
@@ -329,18 +336,31 @@ public static class ResultGrpcExtensions
     /// </summary>
     /// <remarks>
     /// A fault with no trailers never came from the peer's own <see cref="Result"/> (the peer would
-    /// have sent them), so it says nothing about the request: the peer was down, slow, unreachable or
-    /// broken, or the client gave up on it (an expired deadline, an open circuit breaker, which the
-    /// client reports as <see cref="StatusCode.Internal"/>). To this service that is a dependency that
-    /// failed or did not answer in time, so it is <see cref="ErrorType.Unavailable"/> (HTTP 503 at the
-    /// edge, where retrying later can succeed), never <see cref="ErrorType.Unexpected"/>, which reports
-    /// a fault in this service itself, and never a 400-family type, which reaches clients as a
-    /// definitive "fix your request". Every status maps the same way, so the classification does not
-    /// depend on which status the client library happened to pick for a local failure.
+    /// have sent them), so it says nothing about the end user's request. Two kinds remain:
+    /// <list type="bullet">
+    ///   <item><see cref="StatusCode.Unauthenticated"/> (the peer's bearer scheme rejected this
+    ///   service's own or forwarded token, an HTTP 401 the client maps),
+    ///   <see cref="StatusCode.PermissionDenied"/> (the peer's edge policy refused this service, an HTTP
+    ///   403) and <see cref="StatusCode.Unimplemented"/> (this service's contract does not match the
+    ///   peer's) are faults in THIS service's credentials, configuration or deployment. Waiting does not
+    ///   cure them, so they are <see cref="ErrorType.Unexpected"/> (HTTP 500 at the edge, which the failure
+    ///   alerts watch) rather than a transient outage that invites retries and hides the defect.</item>
+    ///   <item>Every other status says the peer was down, slow, unreachable or broken, or the client gave
+    ///   up on it (an expired deadline, or an open circuit breaker, which the client reports as
+    ///   <see cref="StatusCode.Internal"/>). To this service that is a dependency that failed or did not
+    ///   answer in time, so it is <see cref="ErrorType.Unavailable"/> (HTTP 503, where retrying later can
+    ///   succeed).</item>
+    /// </list>
+    /// Neither is ever a 400-family type, which reaches clients as a definitive "fix your request".
     /// </remarks>
     private static Error TransportError(RpcException exception, string source) =>
-        Error.Unavailable(
-            code: $"Grpc.{exception.StatusCode}",
-            message: exception.Status.Detail,
-            source: source);
+        exception.StatusCode is StatusCode.Unauthenticated or StatusCode.PermissionDenied or StatusCode.Unimplemented
+            ? Error.Unexpected(
+                code: $"Grpc.{exception.StatusCode}",
+                message: exception.Status.Detail,
+                source: source)
+            : Error.Unavailable(
+                code: $"Grpc.{exception.StatusCode}",
+                message: exception.Status.Detail,
+                source: source);
 }
