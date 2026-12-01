@@ -1,1 +1,11 @@
 #nullable enable
+MMCA.Common.Domain.Extensions.EntityTypeExtensions.extension(System.Type!).ResolveIdOrNewGuid(System.Guid? id) -> System.Guid
+MMCA.Common.Domain.Extensions.EntityTypeExtensions.extension(System.Type!).TryResolveId<TId>(TId? id, out TId resolved, out MMCA.Common.Shared.Abstractions.Error? error) -> bool
+MMCA.Common.Domain.Extensions.EntityTypeExtensions.extension(System.Type!).TryResolveId(string? id, out string! resolved, out MMCA.Common.Shared.Abstractions.Error? error) -> bool
+MMCA.Common.Domain.Extensions.EntityTypeExtensions.extension(System.Type!).TryResolveImportedId<TId>(TId? id, out TId resolved, out MMCA.Common.Shared.Abstractions.Error? error) -> bool
+MMCA.Common.Domain.Extensions.EntityTypeExtensions.extension(System.Type!).TryResolveImportedId(string? id, out string! resolved, out MMCA.Common.Shared.Abstractions.Error? error) -> bool
+static MMCA.Common.Domain.Extensions.EntityTypeExtensions.ResolveIdOrNewGuid(this System.Type! entityType, System.Guid? id) -> System.Guid
+static MMCA.Common.Domain.Extensions.EntityTypeExtensions.TryResolveId<TId>(this System.Type! entityType, TId? id, out TId resolved, out MMCA.Common.Shared.Abstractions.Error? error) -> bool
+static MMCA.Common.Domain.Extensions.EntityTypeExtensions.TryResolveId(this System.Type! entityType, string? id, out string! resolved, out MMCA.Common.Shared.Abstractions.Error? error) -> bool
+static MMCA.Common.Domain.Extensions.EntityTypeExtensions.TryResolveImportedId<TId>(this System.Type! entityType, TId? id, out TId resolved, out MMCA.Common.Shared.Abstractions.Error? error) -> bool
+static MMCA.Common.Domain.Extensions.EntityTypeExtensions.TryResolveImportedId(this System.Type! entityType, string? id, out string! resolved, out MMCA.Common.Shared.Abstractions.Error? error) -> bool
