@@ -82,7 +82,7 @@ public sealed class PagedReadAllTests
     }
 
     [Fact]
-    public async Task ReadAllAsync_StopsAfterFortyPagesWhenTheServerKeepsReportingMore()
+    public async Task ReadAllAsync_StopsAfterFortyPagesAndFailsWhenTheServerKeepsReportingMore()
     {
         var requested = 0;
 
@@ -95,7 +95,10 @@ public sealed class PagedReadAllTests
             TestContext.Current.CancellationToken);
 
         requested.Should().Be(40, "a server over-reporting its total must not spin the loop forever");
-        result.Value.Should().HaveCount(40);
+        result.IsFailure.Should().BeTrue("a read the guard cut short is not the whole set");
+        var error = result.Errors.Should().ContainSingle().Subject;
+        error.Code.Should().Be(PagedReadAll.TruncatedCode);
+        error.Type.Should().Be(ErrorType.Unexpected);
     }
 
     [Fact]

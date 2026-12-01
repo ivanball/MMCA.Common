@@ -198,14 +198,14 @@ public sealed class SessionBearerRenewalTests
             Refresher
                 .Setup(r => r.AcquireAccessTokenAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(renewalRefused ? null : _renewedToken);
-            Storage = new WasmTokenStorageService(SucceedingCookieSync(), Refresher.Object);
+            Storage = new WasmTokenStorageService(SucceedingCookieSync(), Refresher.Object, timeProvider: null);
             Storage.SessionEnded += (_, _) => Interlocked.Increment(ref _ended);
 
             var handlerScopeRefresher = new Mock<ISessionAwareTokenRefresher>();
             handlerScopeRefresher
                 .Setup(r => r.TryAcquireAccessTokenAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(TokenAcquisition.NoSession);
-            _handlerScopeStorage = new WasmTokenStorageService(SucceedingCookieSync(), handlerScopeRefresher.Object);
+            _handlerScopeStorage = new WasmTokenStorageService(SucceedingCookieSync(), handlerScopeRefresher.Object, timeProvider: null);
         }
 
         public Mock<ISessionAwareTokenRefresher> Refresher { get; } = new();

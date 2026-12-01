@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
+using MMCA.Common.UI.Common;
 using MMCA.Common.UI.Common.Settings;
 
 namespace MMCA.Common.UI.Theme;
@@ -34,7 +35,7 @@ internal static class ColorModeStamp
                 "import", "./_content/MMCA.Common.UI/theme.js");
             await module.InvokeVoidAsync("stampColorMode", isDarkMode ? "dark" : "light");
         }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        catch (Exception ex) when (JsInteropFailure.IsUnavailable(ex))
         {
             // Best-effort: the stamp is skipped and the theme stays as it is.
         }

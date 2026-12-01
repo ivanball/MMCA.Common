@@ -8,6 +8,7 @@ using Bunit;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using MMCA.Common.Shared.Abstractions;
+using MMCA.Common.Shared.Auth.Passkeys;
 using MMCA.Common.Shared.Auth.Requests;
 using MMCA.Common.Shared.Auth.Responses;
 using MMCA.Common.UI.Services;
@@ -1058,4 +1059,69 @@ public sealed class AuthUIServiceTests : IDisposable
         _authStates.Should().ContainSingle();
         _authStates[0].User.Identity!.IsAuthenticated.Should().BeFalse();
     }
+
+    // ==================== Anonymous calls carry no bearer ====================
+
+    /// <summary>Every AuthUIService call that targets an [AllowAnonymous] endpoint.</summary>
+    public static TheoryData<string> AnonymousCalls =>
+    [
+        "login", "register", "oauth-exchange", "sign-in-link-redeem", "passkey-sign-in",
+        "forgot-password", "sign-in-link", "reset-password", "passkey-sign-in-options",
+    ];
+
+    [Theory]
+    [MemberData(nameof(AnonymousCalls))]
+    public async Task AnonymousCall_BehindTheBearerHandler_SendsNoBearerAndLeavesTheStorageAlone(string call)
+    {
+        // The real AuthDelegatingHandler in front of the stub, over a storage that holds a session:
+        // the request must go out bare, and its 401 must not be reported as a rejected session.
+        var sut = CreateSutBehindBearerHandler(HttpStatusCode.Unauthorized);
+
+        await InvokeAnonymousAsync(sut, call);
+
+        _handler.CallCount.Should().Be(1);
+        _handler.LastRequest.Authorization.Should().BeNull("an anonymous endpoint never receives the stored bearer");
+        _tokenStorage.Verify(s => s.GetAccessTokenAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task AuthenticatedCall_BehindTheBearerHandler_StillCarriesTheStoredBearer()
+    {
+        var sut = CreateSutBehindBearerHandler(HttpStatusCode.OK, "[]");
+
+        await sut.GetSessionsAsync(Ct);
+
+        _handler.LastRequest.Authorization!.Parameter.Should().Be(StoredAccessToken);
+    }
+
+    private AuthUIService CreateSutBehindBearerHandler(HttpStatusCode statusCode, string? json = null)
+    {
+        _handler.Dispose();
+        _handler = new StubHttpMessageHandler(_ => StubHttpMessageHandler.CreateResponse(statusCode, json));
+#pragma warning disable CA2000 // The factory hands out non-owning clients; the stub is disposed by Dispose
+        var bearer = new AuthDelegatingHandler(_tokenStorage.Object) { InnerHandler = _handler };
+#pragma warning restore CA2000
+        return new AuthUIService(
+            new StubHttpClientFactory(bearer),
+            _tokenStorage.Object,
+            _tokenRefresher.Object,
+            _authStateProvider,
+            _pushRegistration.Object,
+            localCache: _localCache.Object);
+    }
+
+    private static Task InvokeAnonymousAsync(AuthUIService sut, string call) => call switch
+    {
+        "login" => sut.LoginAsync(Credentials(), Ct),
+        "register" => sut.RegisterAsync(Registration(), Ct),
+        "oauth-exchange" => sut.ExchangeOAuthCodeAsync("code-1", Ct),
+        "sign-in-link-redeem" => sut.RedeemSignInLinkAsync("user@test.com", "link-token", acceptedTerms: true, Ct),
+        "passkey-sign-in" => sut.SignInAsync(
+            new PasskeySignInRequest("flow-1", System.Text.Json.JsonElement.Parse("{}")), Ct),
+        "forgot-password" => sut.RequestPasswordResetAsync("user@test.com", Ct),
+        "sign-in-link" => sut.RequestSignInLinkAsync("user@test.com", Ct),
+        "reset-password" => sut.ResetPasswordAsync("user@test.com", "reset-token", "N3wP@ssw0rd!", Ct),
+        "passkey-sign-in-options" => sut.BeginSignInAsync(Ct),
+        _ => throw new ArgumentOutOfRangeException(nameof(call), call, "Unknown anonymous call."),
+    };
 }

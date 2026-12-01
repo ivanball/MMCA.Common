@@ -5,6 +5,7 @@ using Microsoft.Extensions.Localization;
 using Microsoft.JSInterop;
 using MMCA.Common.Shared.Auth;
 using MMCA.Common.Shared.Auth.Permissions;
+using MMCA.Common.UI.Common;
 using MMCA.Common.UI.Resources;
 
 namespace MMCA.Common.UI.Components.Auth;
@@ -93,7 +94,7 @@ public partial class ViewAsButton
                 _error = L["Auth.ViewAs.Refused"].Value;
             }
         }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+        catch (Exception ex) when (JsInteropFailure.IsUnavailable(ex))
         {
             _error = L["Auth.ViewAs.Refused"].Value;
         }

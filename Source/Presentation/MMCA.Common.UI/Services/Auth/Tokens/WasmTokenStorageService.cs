@@ -58,17 +58,6 @@ public sealed class WasmTokenStorageService(
     /// <inheritdoc />
     public event EventHandler? SessionEnded;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="WasmTokenStorageService"/> class on the system
-    /// clock. Kept so code compiled against the original two-argument constructor keeps binding.
-    /// </summary>
-    /// <param name="sessionCookieSync">Seeds and clears the HttpOnly session cookies.</param>
-    /// <param name="tokenRefresher">Acquires an access token from the session cookies.</param>
-    public WasmTokenStorageService(ISessionCookieSync sessionCookieSync, ITokenRefresher tokenRefresher)
-        : this(sessionCookieSync, tokenRefresher, timeProvider: null)
-    {
-    }
-
     public async Task<string?> GetAccessTokenAsync()
     {
         if (JwtTokenInfo.IsFresh(_accessToken, ExpirySkew))

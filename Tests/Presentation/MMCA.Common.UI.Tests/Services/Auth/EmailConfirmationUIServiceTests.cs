@@ -3,6 +3,8 @@ using AwesomeAssertions;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Testing.UI;
 using MMCA.Common.UI.Services.Auth;
+using MMCA.Common.UI.Services.Auth.Tokens;
+using Moq;
 
 namespace MMCA.Common.UI.Tests.Services.Auth;
 
@@ -68,5 +70,26 @@ public sealed class EmailConfirmationUIServiceTests
         var request = handler.Requests.Should().ContainSingle().Subject;
         request.Path.Should().Be("/auth/send-email-confirmation");
         request.Body.Should().Contain("ada@example.com");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BehindTheBearerHandler_ASignedInStorageNeverLendsItsBearer(bool confirm)
+    {
+        // The real AuthDelegatingHandler over a storage holding a session: both endpoints are
+        // anonymous, so the request goes out bare and the storage is never consulted.
+        var storage = new Mock<ITokenStorageService>();
+        storage.Setup(s => s.GetAccessTokenAsync()).ReturnsAsync("stored-access-token");
+        var handler = new CapturingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        using var bearer = new AuthDelegatingHandler(storage.Object) { InnerHandler = handler };
+        var sut = new EmailConfirmationUIService(HttpTestDoubles.ClientFactory(bearer));
+
+        _ = confirm
+            ? await sut.ConfirmEmailAsync("ada@example.com", "tok-123", Ct)
+            : await sut.ResendEmailConfirmationAsync("ada@example.com", Ct);
+
+        handler.Requests.Should().ContainSingle().Which.Authorization.Should().BeNull();
+        storage.Verify(s => s.GetAccessTokenAsync(), Times.Never);
     }
 }

@@ -1,6 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
+using MMCA.Common.UI.Services.Auth;
+using MMCA.Common.UI.Services.Auth.Tokens;
 using MudBlazor;
 
 namespace MMCA.Common.UI.Components.Forms;
@@ -89,8 +93,9 @@ public partial class ApiFileDownloadButton
     /// browser gets the plain download link, which streams a large file without loading it into
     /// memory but carries cookies only, never an Authorization header. When <see langword="true"/>
     /// the browser branch renders no link; a click fetches through the <see cref="HttpClientName"/>
-    /// client (the one the native branch uses, which attaches the token on every head, a Blazor
-    /// Server circuit included) and saves the bytes through the shipped <c>file-download.js</c>
+    /// client (the one the native branch uses) with the bearer read from the component's own token
+    /// storage and set on the request, so it is the signed-in user's token on every head, a Blazor
+    /// Server circuit included, and saves the bytes through the shipped <c>file-download.js</c>
     /// module. The native branch is the same either way.
     /// </summary>
     [Parameter]
@@ -109,6 +114,11 @@ public partial class ApiFileDownloadButton
     public string? StagingFolderName { get; set; }
 
     private bool _isExporting;
+
+    // Resolved optionally: a host or a component test that registers no token storage still gets the
+    // handler's own bearer, exactly as before.
+    [Inject]
+    private IServiceProvider Services { get; set; } = default!;
 
     private string AccessibleLabel => AriaLabel ?? L["Button.Download.Aria"].Value;
 
@@ -151,8 +161,7 @@ public partial class ApiFileDownloadButton
                 return;
             }
 
-            using var client = HttpClientFactory.CreateClient(HttpClientName);
-            var bytes = await client.GetByteArrayAsync(new Uri(RelativeApiPath, UriKind.Relative));
+            var bytes = await FetchAsync();
 
             if (ExternalLink.InterceptsLinks)
             {
@@ -186,6 +195,37 @@ public partial class ApiFileDownloadButton
         {
             _isExporting = false;
         }
+    }
+
+    /// <summary>
+    /// Reads the file through the <see cref="HttpClientName"/> client. When
+    /// <see cref="RequiresAuthentication"/> is set, the bearer is read from the token storage of the
+    /// component's own scope and set on the request, the way <c>AuthenticatedServiceBase</c> and
+    /// <c>ApiUserPreferenceWriter</c> do: <c>IHttpClientFactory</c> builds <c>AuthDelegatingHandler</c>
+    /// in a DI scope of its own, which on a Blazor Server circuit is not the circuit's, so left to the
+    /// handler the download could go out anonymous. The handler leaves an existing
+    /// <c>Authorization</c> header alone and is told which storage owns the token, so a 401 still
+    /// renews (or ends) the session this page holds.
+    /// </summary>
+    private async Task<byte[]> FetchAsync()
+    {
+        using var client = HttpClientFactory.CreateClient(HttpClientName);
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(RelativeApiPath, UriKind.Relative));
+
+        var tokenStorage = RequiresAuthentication ? Services.GetService<ITokenStorageService>() : null;
+        if (tokenStorage is not null)
+        {
+            var token = await tokenStorage.GetAccessTokenAsync();
+            if (!string.IsNullOrWhiteSpace(token))
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                AuthDelegatingHandler.TrackTokenOwner(token, tokenStorage);
+            }
+        }
+
+        using var response = await client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsByteArrayAsync();
     }
 
     private void WarnDownloadFailed() => Toast.Warning(FailureMessage ?? L["Snackbar.DownloadFailed"].Value);

@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using MMCA.Common.UI.Common.Interfaces;
 using MMCA.Common.UI.Components.Notifications;
 using MudBlazor;
 
@@ -61,6 +62,36 @@ public sealed class StaleToastSweeperTests : BunitTestBase
         navigation.NavigateTo("/products?sort=name", new NavigationOptions { ReplaceHistoryEntry = true });
 
         snackbar.ShownSnackbars.Should().ContainSingle("a grid sort mirrored into the URL does not leave the page");
+    }
+
+    [Fact]
+    public void Navigation_KeepsAPersistentToast()
+    {
+        var snackbar = Services.GetRequiredService<ISnackbar>();
+        var toasts = Services.GetRequiredService<IToastService>();
+        RenderUnderTest<StaleToastSweeper>(_ => { });
+
+        toasts.ShowPersistent("New message", "You have a reply.");
+        _time.Advance(TimeSpan.FromSeconds(2));
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/elsewhere");
+
+        snackbar.ShownSnackbars.Should().ContainSingle("a persistent toast stays until the user dismisses it");
+    }
+
+    [Fact]
+    public void Navigation_KeepsAPinnedActionToast_AndRemovesTheTimedOneBesideIt()
+    {
+        var snackbar = Services.GetRequiredService<ISnackbar>();
+        var toasts = Services.GetRequiredService<IToastService>();
+        RenderUnderTest<StaleToastSweeper>(_ => { });
+
+        toasts.ShowAction("A poll is open", "Vote", () => Task.CompletedTask, requireInteraction: true);
+        toasts.Success("Saved");
+        _time.Advance(TimeSpan.FromSeconds(2));
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/elsewhere");
+
+        snackbar.ShownSnackbars.Should().ContainSingle("only the pinned action toast survives the navigation")
+            .Which.Message.Should().Be("A poll is open");
     }
 
     [Fact]

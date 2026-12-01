@@ -114,13 +114,13 @@ public sealed class AuthDelegatingHandlerTests
     {
         var componentRefresher = new Mock<ISessionAwareTokenRefresher>();
         componentRefresher.Setup(r => r.TryAcquireAccessTokenAsync(It.IsAny<CancellationToken>())).ReturnsAsync(TokenAcquisition.NoSession);
-        var componentStorage = new WasmTokenStorageService(SucceedingCookieSync(), componentRefresher.Object);
+        var componentStorage = new WasmTokenStorageService(SucceedingCookieSync(), componentRefresher.Object, timeProvider: null);
         await componentStorage.SetTokensAsync(CreateUniqueJwt(), "refresh-token");
         var ended = 0;
         componentStorage.SessionEnded += (_, _) => ended++;
 
         var handlerRefresher = new Mock<ISessionAwareTokenRefresher>();
-        var handlerScopeStorage = new WasmTokenStorageService(SucceedingCookieSync(), handlerRefresher.Object);
+        var handlerScopeStorage = new WasmTokenStorageService(SucceedingCookieSync(), handlerRefresher.Object, timeProvider: null);
         var factory = new Mock<IHttpClientFactory>();
         factory.Setup(f => f.CreateClient("APIClient")).Returns(() =>
             new HttpClient(new AuthDelegatingHandler(handlerScopeStorage) { InnerHandler = StubHttpMessageHandler.RespondingWith(HttpStatusCode.Unauthorized) })
@@ -142,7 +142,7 @@ public sealed class AuthDelegatingHandlerTests
     {
         // The refresh POST itself: its 401 is the refresher's own "no session" answer.
         var refresher = new Mock<ISessionAwareTokenRefresher>();
-        var storage = new WasmTokenStorageService(SucceedingCookieSync(), refresher.Object);
+        var storage = new WasmTokenStorageService(SucceedingCookieSync(), refresher.Object, timeProvider: null);
         var token = CreateUniqueJwt();
         await storage.SetTokensAsync(token, "refresh-token");
         var handler = new AuthDelegatingHandler(storage) { InnerHandler = StubHttpMessageHandler.RespondingWith(HttpStatusCode.Unauthorized) };
@@ -167,7 +167,7 @@ public sealed class AuthDelegatingHandlerTests
     [Fact]
     public void Sweep_AboveTheThreshold_DropsDeadAndExpiredOwners_AndKeepsLiveOnes()
     {
-        var live = new WasmTokenStorageService(SucceedingCookieSync(), new Mock<ISessionAwareTokenRefresher>().Object);
+        var live = new WasmTokenStorageService(SucceedingCookieSync(), new Mock<ISessionAwareTokenRefresher>().Object, timeProvider: null);
         var run = Guid.NewGuid().ToString("N");
         var liveTokens = Enumerable.Range(0, AboveTheSweepThreshold).Select(i => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"sweep-live-{run}-{i}")).ToList();
         foreach (var token in liveTokens)
@@ -215,7 +215,7 @@ public sealed class AuthDelegatingHandlerTests
         var token = $"untracked-{Guid.NewGuid():N}";
 
         AuthDelegatingHandler.TrackTokenOwner(token, plain);
-        AuthDelegatingHandler.TrackTokenOwner("   ", new WasmTokenStorageService(SucceedingCookieSync(), new Mock<ISessionAwareTokenRefresher>().Object));
+        AuthDelegatingHandler.TrackTokenOwner("   ", new WasmTokenStorageService(SucceedingCookieSync(), new Mock<ISessionAwareTokenRefresher>().Object, timeProvider: null));
 
         AuthDelegatingHandler.IsTrackedOwner(token).Should().BeFalse("a storage without the session-aware capability cannot renew");
         AuthDelegatingHandler.IsTrackedOwner("   ").Should().BeFalse();
@@ -326,7 +326,7 @@ public sealed class AuthDelegatingHandlerTests
     public async Task SendAsync_On403_ToABearerAServiceAttached_RaisesForTheStorageThatHeldIt()
     {
         // Same owner rule as the 401 path: the handler's own scope storage is not the page's.
-        var componentStorage = new WasmTokenStorageService(SucceedingCookieSync(), new Mock<ISessionAwareTokenRefresher>().Object);
+        var componentStorage = new WasmTokenStorageService(SucceedingCookieSync(), new Mock<ISessionAwareTokenRefresher>().Object, timeProvider: null);
         await componentStorage.SetTokensAsync(CreateUniqueJwt(), "refresh-token");
         var handlerScopeStorage = new StubTokenStorageService($"handler-{Guid.NewGuid():N}");
         var componentRaised = 0;

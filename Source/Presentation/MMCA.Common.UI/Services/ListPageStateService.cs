@@ -1,4 +1,5 @@
 using Microsoft.JSInterop;
+using MMCA.Common.UI.Common;
 
 namespace MMCA.Common.UI.Services;
 
@@ -136,7 +137,7 @@ public sealed class ListPageStateService(IJSRuntime js) : IAsyncDisposable
 
             return persisted;
         }
-        catch (Exception ex) when (IsInteropUnavailable(ex))
+        catch (Exception ex) when (JsInteropFailure.IsUnavailable(ex))
         {
             // Defensive: never let storage failures break the calling page.
             return null;
@@ -165,7 +166,7 @@ public sealed class ListPageStateService(IJSRuntime js) : IAsyncDisposable
 
             await module.InvokeVoidAsync("sessionSet", SessionKeyPrefix + routePath, state).ConfigureAwait(false);
         }
-        catch (Exception ex) when (IsInteropUnavailable(ex))
+        catch (Exception ex) when (JsInteropFailure.IsUnavailable(ex))
         {
             // Defensive: never let storage failures break the calling page (this call is
             // fire-and-forget from DataGridListPageBase, so an escape is an unobserved fault).
@@ -194,7 +195,7 @@ public sealed class ListPageStateService(IJSRuntime js) : IAsyncDisposable
 
             await module.InvokeVoidAsync("sessionRemoveByPrefix", SessionKeyPrefix).ConfigureAwait(false);
         }
-        catch (Exception ex) when (IsInteropUnavailable(ex))
+        catch (Exception ex) when (JsInteropFailure.IsUnavailable(ex))
         {
             // Defensive: never let storage failures break sign-out, which awaits this before it
             // resets the auth state to anonymous.
@@ -219,10 +220,4 @@ public sealed class ListPageStateService(IJSRuntime js) : IAsyncDisposable
 
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _module.DisposeAsync();
-
-    // Prerender (InvalidOperationException), a torn-down circuit (JSDisconnectedException), a
-    // browser-side failure (JSException) and an interop timeout or cancellation
-    // (TaskCanceledException). The same set PendingToastService swallows.
-    private static bool IsInteropUnavailable(Exception ex) =>
-        ex is InvalidOperationException or JSDisconnectedException or JSException or TaskCanceledException;
 }
