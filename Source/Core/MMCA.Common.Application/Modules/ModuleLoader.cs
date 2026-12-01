@@ -43,10 +43,6 @@ public sealed partial class ModuleLoader
     /// </param>
     /// <param name="applicationSettings">Global application settings shared across modules.</param>
     /// <param name="modulesSettings">Per-module enabled/disabled configuration.</param>
-    /// <param name="environmentName">
-    /// The hosting environment name. Not read by the loader; kept so the signature stays stable
-    /// until the next <see cref="IModule"/> contract change.
-    /// </param>
     /// <param name="moduleAssemblies">
     /// The assemblies to scan for <see cref="IModule"/> and <see cref="IModuleSeeder"/>
     /// implementations. The host names them explicitly: an AppDomain scan only sees assemblies
@@ -62,9 +58,6 @@ public sealed partial class ModuleLoader
         IConfigurationBuilder configurationBuilder,
         ApplicationSettings applicationSettings,
         ModulesSettings modulesSettings,
-#pragma warning disable IDE0060 // Unused since modules.{name}.json loading went; removed with the next IModule contract change
-        string? environmentName,
-#pragma warning restore IDE0060
         IEnumerable<System.Reflection.Assembly> moduleAssemblies)
     {
         // Scan the host-named assemblies for concrete IModule implementations. A missing transitive

@@ -44,7 +44,6 @@ public sealed class ModuleLoaderTests
             new ConfigurationBuilder(),
             CreateApplicationSettings(),
             modulesSettings,
-            environmentName: null,
             moduleAssemblies: [typeof(ModuleLoaderTests).Assembly]);
 
     // ── Kahn topological order: dependencies register before dependents ──
@@ -139,7 +138,6 @@ public sealed class ModuleLoaderTests
             configuration,
             CreateApplicationSettings(),
             CreateModulesSettings(("FakeAlpha", true)),
-            environmentName: "Development",
             moduleAssemblies: [typeof(ModuleLoaderTests).Assembly]);
 
         loader.EnabledModules.Should().Contain(m => m.Name == "FakeAlpha");
@@ -220,7 +218,6 @@ public sealed class ModuleLoaderTests
             new ConfigurationBuilder(),
             CreateApplicationSettings(),
             modulesSettings,
-            environmentName: null,
             moduleAssemblies: [assembly]);
 
     private static void VerifyLoggedOnce(Mock<ILogger<ModuleLoader>> logger, LogLevel level, string messageFragment) =>

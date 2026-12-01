@@ -80,7 +80,6 @@ public static class ModuleHostExtensions
 
             return new ModuleHostContext(
                 configuration,
-                builder.Environment.EnvironmentName,
                 applicationSettings,
                 modulesSettings,
                 moduleLoader,

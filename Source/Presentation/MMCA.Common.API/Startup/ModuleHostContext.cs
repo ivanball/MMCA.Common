@@ -21,19 +21,16 @@ namespace MMCA.Common.API.Startup;
 public sealed class ModuleHostContext
 {
     private readonly IConfigurationManager _configuration;
-    private readonly string? _environmentName;
     private readonly IEnumerable<Assembly> _moduleAssemblies;
 
     internal ModuleHostContext(
         IConfigurationManager configuration,
-        string? environmentName,
         ApplicationSettings applicationSettings,
         ModulesSettings modulesSettings,
         ModuleLoader moduleLoader,
         IEnumerable<Assembly> moduleAssemblies)
     {
         _configuration = configuration;
-        _environmentName = environmentName;
         _moduleAssemblies = moduleAssemblies;
         ApplicationSettings = applicationSettings;
         ModulesSettings = modulesSettings;
@@ -54,8 +51,8 @@ public sealed class ModuleHostContext
     public ModuleLoader ModuleLoader { get; }
 
     /// <summary>
-    /// Runs <see cref="ModuleLoader.DiscoverAndRegister(IServiceCollection, IConfigurationBuilder, ApplicationSettings, ModulesSettings, string?, IEnumerable{Assembly})"/>
-    /// with the configuration, settings, environment name and module assemblies captured at
+    /// Runs <see cref="ModuleLoader.DiscoverAndRegister(IServiceCollection, IConfigurationBuilder, ApplicationSettings, ModulesSettings, IEnumerable{Assembly})"/>
+    /// with the configuration, settings and module assemblies captured at
     /// <c>AddModuleHost</c> time.
     /// Register it as a step of the host's application pipeline
     /// (<c>pipeline.Register(moduleHost.RegisterModules)</c>) so every module handler lands in the
@@ -72,7 +69,6 @@ public sealed class ModuleHostContext
             _configuration,
             ApplicationSettings,
             ModulesSettings,
-            _environmentName,
             _moduleAssemblies);
     }
 }
