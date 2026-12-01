@@ -29,9 +29,6 @@ namespace MMCA.Common.API.Authorization.MultiFactor;
 /// </remarks>
 internal static class MultiFactorRoleWithholding
 {
-    /// <summary>The role claim spellings <see cref="ClaimsPrincipalExtensions.GetRoleValues"/> reads.</summary>
-    private static readonly string[] RoleClaimTypes = [ClaimTypes.Role, "role", "roles"];
-
     /// <summary>
     /// Applies the withholding with the role list and the permission registry the request's services
     /// hold.
@@ -69,7 +66,10 @@ internal static class MultiFactorRoleWithholding
             return;
         }
 
-        var withheldRoles = RemoveClaims(principal, claim => IsRoleClaim(claim) && listed.Contains(claim.Value));
+        // The canonical role predicate plus whatever type the claim's own identity names as its role
+        // claim type (what ClaimsPrincipal.IsInRole reads), so no spelling of a listed role survives.
+        var withheldRoles = RemoveClaims(principal, claim =>
+            claim.IsRoleClaim(includeIdentityRoleClaimType: true) && listed.Contains(claim.Value));
         if (withheldRoles.Count == 0)
         {
             return;
@@ -94,12 +94,6 @@ internal static class MultiFactorRoleWithholding
         principal.Identity?.IsAuthenticated == true
         && !principal.HasClaim(AuthClaimTypes.TokenUse, AuthClaimTypes.TokenUseMachine)
         && !principal.HasMultiFactor();
-
-    // The three spellings ClaimsPrincipalExtensions.GetRoleValues reads, plus whatever type the claim's own
-    // identity names as its role claim type (what ClaimsPrincipal.IsInRole reads).
-    private static bool IsRoleClaim(Claim claim) =>
-        RoleClaimTypes.Contains(claim.Type, StringComparer.Ordinal)
-        || string.Equals(claim.Type, claim.Subject?.RoleClaimType, StringComparison.Ordinal);
 
     private static void AddMarkers(ClaimsIdentity identity, string markerType, IEnumerable<string> values)
     {
