@@ -178,11 +178,11 @@ public sealed class SignInLinkTokenServiceTests
             MaxRequestsPerEmail = maxRequestsPerEmail,
         };
 
-        return (new SignInLinkTokenService(cache, Options.Create(settings), timeProvider ?? TimeProvider.System), cache);
+        return (new SignInLinkTokenService(cache, cache, Options.Create(settings), timeProvider ?? TimeProvider.System), cache);
     }
 
     /// <summary>In-memory <see cref="ICacheService"/> recording every value and TTL written.</summary>
-    private sealed class FakeCacheService : ICacheService
+    private sealed class FakeCacheService : ICacheService, ICounterStore
     {
         public Dictionary<string, object?> Values { get; } = new(StringComparer.Ordinal);
 
@@ -190,6 +190,49 @@ public sealed class SignInLinkTokenServiceTests
 
         public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default) =>
             Task.FromResult(Values.TryGetValue(key, out object? value) ? (T?)value : default);
+
+        public Task<(bool Found, T? Value)> TryGetAsync<T>(string key, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Values.TryGetValue(key, out object? value) ? (true, (T?)value) : (false, default));
+
+        public Task<T?> GetFromSharedStoreAsync<T>(string key, CancellationToken cancellationToken = default) =>
+            GetAsync<T>(key, cancellationToken);
+
+        public async Task<T> GetOrCreateAsync<T>(
+            string key,
+            Func<CancellationToken, Task<T>> factory,
+            TimeSpan? expiration = null,
+            CancellationToken cancellationToken = default)
+        {
+            var (found, cached) = await TryGetAsync<T>(key, cancellationToken);
+            if (found)
+                return cached!;
+
+            var created = await factory(cancellationToken);
+            await SetAsync(key, created, expiration, cancellationToken);
+            return created;
+        }
+
+        // ICounterStore over the same table: a fixed window, so only the creating increment sets the TTL.
+        public Task<long> IncrementAsync(string key, TimeSpan window, CancellationToken cancellationToken = default)
+        {
+            if (Values.TryGetValue(key, out object? current))
+            {
+                Values[key] = (long)current! + 1;
+            }
+            else
+            {
+                Values[key] = 1L;
+                Ttls[key] = window;
+            }
+
+            return Task.FromResult((long)Values[key]!);
+        }
+
+        public Task<long> GetAsync(string key, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Values.TryGetValue(key, out object? value) ? (long)value! : 0L);
+
+        public Task ResetAsync(string key, CancellationToken cancellationToken = default) =>
+            RemoveAsync(key, cancellationToken);
 
         public Task SetAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken cancellationToken = default)
         {

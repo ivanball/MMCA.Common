@@ -518,6 +518,30 @@ public sealed class ViewAsGuardMiddlewareTests
             return Task.FromResult(Entries.TryGetValue(key, out var value) ? (T?)value : default);
         }
 
+        public async Task<(bool Found, T? Value)> TryGetAsync<T>(string key, CancellationToken cancellationToken = default)
+        {
+            var value = await GetAsync<T>(key, cancellationToken);
+            return (Entries.ContainsKey(key), value);
+        }
+
+        public Task<T?> GetFromSharedStoreAsync<T>(string key, CancellationToken cancellationToken = default) =>
+            GetAsync<T>(key, cancellationToken);
+
+        public async Task<T> GetOrCreateAsync<T>(
+            string key,
+            Func<CancellationToken, Task<T>> factory,
+            TimeSpan? expiration = null,
+            CancellationToken cancellationToken = default)
+        {
+            var (found, cached) = await TryGetAsync<T>(key, cancellationToken);
+            if (found)
+                return cached!;
+
+            var created = await factory(cancellationToken);
+            await SetAsync(key, created, expiration, cancellationToken);
+            return created;
+        }
+
         public Task SetAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken cancellationToken = default)
         {
             Entries[key] = value;

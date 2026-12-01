@@ -67,6 +67,7 @@ Microsoft.Extensions.Options.IConfigureOptions<MMCA.Common.Application.Settings.
 Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.Application.Settings.QueryCachePipelineSettings> [Singleton] instance Microsoft.Extensions.Options.DataAnnotationValidateOptions<MMCA.Common.Application.Settings.QueryCachePipelineSettings>
 MMCA.Common.Application.Interfaces.ICacheService [Singleton] factory
 MMCA.Common.Application.Interfaces.IDistributedLock [Singleton] factory
+MMCA.Common.Application.Interfaces.ICounterStore [Singleton] factory
 Microsoft.Extensions.Options.IOptionsChangeTokenSource<MMCA.Common.Infrastructure.Persistence.PersistenceSettings> [Singleton] instance Microsoft.Extensions.Options.ConfigurationChangeTokenSource<MMCA.Common.Infrastructure.Persistence.PersistenceSettings>
 Microsoft.Extensions.Options.IConfigureOptions<MMCA.Common.Infrastructure.Persistence.PersistenceSettings> [Singleton] instance Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<MMCA.Common.Infrastructure.Persistence.PersistenceSettings>
 Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.Infrastructure.Persistence.PersistenceSettings> [Singleton] instance Microsoft.Extensions.Options.DataAnnotationValidateOptions<MMCA.Common.Infrastructure.Persistence.PersistenceSettings>

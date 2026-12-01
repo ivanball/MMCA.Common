@@ -175,7 +175,7 @@ public sealed class RedisFixedWindowRateLimiterTests
             Times.Never);
 
         // The create-only decision now runs inside the script, on the server's own count.
-        RedisFixedWindowRateLimiter.IncrementScript.Should().Contain(
+        MMCA.Common.Redis.RedisCounterScript.Increment.Should().Contain(
             "if count <= tonumber(ARGV[1]) then",
             "a later request of the same window must not reset the expiry");
     }
@@ -244,6 +244,42 @@ public sealed class RedisFixedWindowRateLimiterTests
         lease.IsAcquired.Should().BeTrue();
     }
 
+    // The auth-ip mode (H5): a Redis fault is answered from a per-instance count of the same window,
+    // so the login throttle keeps applying through an outage instead of failing open.
+    [Fact]
+    public async Task AcquireAsync_WhenRedisFaultsAndCountingLocally_EnforcesTheLimitPerInstance()
+    {
+        await using var sut = new RedisFixedWindowRateLimiter(
+            FaultingConnection(), "auth-ip:203.0.113.9", 2, NullLogger.Instance, new FakeTimeProvider(FixedInstant), countLocallyOnFault: true);
+
+        using var first = await sut.AcquireAsync();
+        using var second = await sut.AcquireAsync();
+        using var third = await sut.AcquireAsync();
+
+        first.IsAcquired.Should().BeTrue();
+        second.IsAcquired.Should().BeTrue();
+        third.IsAcquired.Should().BeFalse("the local count of the window is past the limit");
+        third.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter).Should().BeTrue();
+        retryAfter.Should().Be(RedisFixedWindowRateLimiter.TimeUntilNextWindow(FixedInstant, FixedInstant.ToUnixTimeSeconds() / 60));
+    }
+
+    [Fact]
+    public async Task AcquireAsync_WhenRedisFaultsAndCountingLocally_StartsAFreshCountInTheNextWindow()
+    {
+        var time = new FakeTimeProvider(FixedInstant);
+        await using var sut = new RedisFixedWindowRateLimiter(
+            FaultingConnection(), "auth-ip:203.0.113.9", 1, NullLogger.Instance, time, countLocallyOnFault: true);
+
+        using var first = await sut.AcquireAsync();
+        using var refused = await sut.AcquireAsync();
+        time.Advance(TimeSpan.FromMinutes(1));
+        using var nextWindow = await sut.AcquireAsync();
+
+        first.IsAcquired.Should().BeTrue();
+        refused.IsAcquired.Should().BeFalse();
+        nextWindow.IsAcquired.Should().BeTrue("a window rollover resets the local count, as it resets the Redis key");
+    }
+
     // A request asking for more permits than the window can ever hold is rejected without a round
     // trip: incrementing for it would burn the whole window's allowance on a request that can
     // never be satisfied.
@@ -308,6 +344,17 @@ public sealed class RedisFixedWindowRateLimiterTests
 
     private static RedisFixedWindowRateLimiter CreateLimiter(IConnectionMultiplexer connection, int permitLimit) =>
         new(connection, "global:alice", permitLimit, NullLogger.Instance, new FakeTimeProvider(FixedInstant));
+
+    private static IConnectionMultiplexer FaultingConnection()
+    {
+        var database = new Mock<IDatabase>();
+        database.Setup(d => d.ScriptEvaluateAsync(It.IsAny<string>(), It.IsAny<RedisKey[]>(), It.IsAny<RedisValue[]>(), It.IsAny<CommandFlags>()))
+            .ThrowsAsync(new RedisConnectionException(ConnectionFailureType.UnableToConnect, CommandFlags.None, "down", innerException: null, CommandStatus.Unknown));
+
+        var connection = new Mock<IConnectionMultiplexer>();
+        connection.Setup(c => c.GetDatabase(It.IsAny<int>(), It.IsAny<object?>())).Returns(database.Object);
+        return connection.Object;
+    }
 
     private static (Mock<IConnectionMultiplexer> Connection, Mock<IDatabase> Database) CreateConnection(long incrementResult)
     {

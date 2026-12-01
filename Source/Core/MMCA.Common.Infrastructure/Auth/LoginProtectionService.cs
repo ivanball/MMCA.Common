@@ -11,7 +11,8 @@ using MMCA.Common.Shared.ValueObjects.Contact;
 namespace MMCA.Common.Infrastructure.Auth;
 
 /// <summary>
-/// Implements brute-force and rate-limiting protection using <see cref="ICacheService"/>.
+/// Implements brute-force and rate-limiting protection: the counters live in <see cref="ICounterStore"/>
+/// (atomic, fixed window) and the lockout flag and its expiry in <see cref="ICacheService"/>.
 /// <list type="bullet">
 ///   <item><b>Login lockout</b>: after <see cref="LoginProtectionSettings.MaxFailedAttempts"/>
 ///     consecutive failures, applies exponential backoff lockout (1s, 2s, 4s, ...)
@@ -20,11 +21,12 @@ namespace MMCA.Common.Infrastructure.Auth;
 ///     configurable time window.</item>
 /// </list>
 /// <para>
-/// <b>Fails open on a cache outage.</b> The counters live in the cache, and the cache is an
-/// optimization that never turns its own outage into an error (<c>CacheSettings</c>). When the cache
-/// throws, a check answers success and an increment or reset does nothing, each with a warning log,
-/// so an unreachable cache suspends the limits instead of failing every sign-in and registration.
-/// Cancellation of the caller's own token still propagates.
+/// <b>Fails open on a cache outage.</b> The cache is an optimization that never turns its own outage
+/// into an error (<c>CacheSettings</c>). When it throws, a check answers success and an increment or
+/// reset does nothing, each with a warning log, so an unreachable cache suspends the lockout instead
+/// of failing every sign-in and registration. The counter store does not throw on a Redis fault (it
+/// counts in this process instead, see <see cref="ICounterStore"/>), so the counts keep running per
+/// replica through an outage. Cancellation of the caller's own token still propagates.
 /// </para>
 /// <para>
 /// <b>The lockout carries its remaining time.</b> Beside the boolean lockout flag, a lockout also
@@ -37,6 +39,7 @@ namespace MMCA.Common.Infrastructure.Auth;
 /// </summary>
 public sealed partial class LoginProtectionService(
     ICacheService cacheService,
+    ICounterStore counterStore,
     IOptions<LoginProtectionSettings> settings,
     ILogger<LoginProtectionService>? logger = null,
     TimeProvider? timeProvider = null) : ILoginProtectionService
@@ -126,18 +129,11 @@ public sealed partial class LoginProtectionService(
     /// <inheritdoc />
     public async Task IncrementFailedAttemptsAsync(string email, CancellationToken cancellationToken = default)
     {
-        // NOT atomic on the distributed cache today: ICacheService.IncrementAsync is a
-        // read-modify-write in every shipped store, because the Redis INCR it used to issue wrote a plain string key while
-        // IDistributedCache reads entries back as hashes, and the mismatch made the counter
-        // unreadable (WRONGTYPE). Readability was the right thing to buy first, but the cost is the
-        // known one: parallel attempts can overwrite each other's increments, so a burst of
-        // genuinely concurrent guesses can stay below MaxFailedAttempts. Sequential guessing, which
-        // is what a credential-stuffing run against one account looks like, still trips the lockout.
-        // Closing the gap needs the increment made atomic again WITHIN the hash layout (a Lua
-        // script) or counters moved off IDistributedCache so both sides speak Redis strings.
+        // Atomic in the counter store, so a burst of genuinely concurrent guesses counts every one,
+        // and the window is fixed by the first failure: later failures never extend it.
         try
         {
-            var newCount = await cacheService.IncrementAsync(
+            var newCount = await counterStore.IncrementAsync(
                 AttemptsKey(email),
                 TimeSpan.FromMinutes(_settings.FailedAttemptWindowMinutes),
                 cancellationToken).ConfigureAwait(false);
@@ -185,7 +181,7 @@ public sealed partial class LoginProtectionService(
     {
         try
         {
-            await cacheService.RemoveAsync(AttemptsKey(email), cancellationToken).ConfigureAwait(false);
+            await counterStore.ResetAsync(AttemptsKey(email), cancellationToken).ConfigureAwait(false);
             await cacheService.RemoveAsync(LockoutKey(email), cancellationToken).ConfigureAwait(false);
             await cacheService.RemoveAsync(LockoutUntilKey(email), cancellationToken).ConfigureAwait(false);
         }
@@ -207,10 +203,7 @@ public sealed partial class LoginProtectionService(
         long registrationCount;
         try
         {
-            // Read the counter from the shared store, never from a process-local copy: IncrementAsync
-            // writes the shared store only, so a hybrid cache's in-process entry would pin the first
-            // count it saw and the limit would never trip while that copy lived.
-            registrationCount = await cacheService.GetFromSharedStoreAsync<long?>(key, cancellationToken).ConfigureAwait(false) ?? 0;
+            registrationCount = await counterStore.GetAsync(key, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (IsCacheOutage(ex, cancellationToken))
         {
@@ -234,12 +227,10 @@ public sealed partial class LoginProtectionService(
             return;
         }
 
-        // Read-modify-write (see IncrementFailedAttemptsAsync for why the native-counter path was
-        // removed), so the TTL is refreshed on every write. That makes the window slide rather than
-        // stay anchored to the first registration, which only ever tightens the limit.
+        // A fixed window anchored to the first registration from this address.
         try
         {
-            await cacheService.IncrementAsync(
+            await counterStore.IncrementAsync(
                 RegistrationKey(ipAddress),
                 TimeSpan.FromMinutes(_settings.RegistrationRateLimitWindowMinutes),
                 cancellationToken).ConfigureAwait(false);

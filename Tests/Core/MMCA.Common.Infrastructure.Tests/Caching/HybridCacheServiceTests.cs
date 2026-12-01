@@ -222,49 +222,6 @@ public sealed class HybridCacheServiceTests
         recording.FactoryInvocations.Should().Be(0, "a read must never run a factory");
     }
 
-    // ── IncrementAsync: L2-only counter semantics ──
-    [Fact]
-    public async Task IncrementAsync_BypassesTheLocalCacheOnBothLegs()
-    {
-        var recording = new RecordingHybridCache();
-        var sut = new HybridCacheService(recording, NullLogger<HybridCacheService>.Instance);
-
-        await sut.IncrementAsync("login:attempts", TimeSpan.FromMinutes(5), TestContext.Current.CancellationToken);
-
-        const HybridCacheEntryFlags noLocalCache =
-            HybridCacheEntryFlags.DisableLocalCacheRead | HybridCacheEntryFlags.DisableLocalCacheWrite;
-
-        recording.LastGetOptions!.Flags.Should().Be(HybridCacheEntryFlags.DisableUnderlyingData | noLocalCache);
-        recording.LastSetOptions!.Flags.Should().Be(noLocalCache);
-    }
-
-    [Fact]
-    public async Task IncrementAsync_ReadsTheDistributedCopyOnEveryCall()
-    {
-        var (sut, l2, _) = CreateSut();
-        var key = "login:attempts";
-
-        (await sut.IncrementAsync(key, TimeSpan.FromMinutes(5), TestContext.Current.CancellationToken)).Should().Be(1);
-        (await sut.IncrementAsync(key, TimeSpan.FromMinutes(5), TestContext.Current.CancellationToken)).Should().Be(2);
-        (await sut.IncrementAsync(key, TimeSpan.FromMinutes(5), TestContext.Current.CancellationToken)).Should().Be(3);
-
-        l2.ReadCount($"{Prefix}hc:{key}").Should().Be(3, "a counter served from L1 would be stale and would undercount silently");
-    }
-
-    [Fact]
-    public async Task IncrementAsync_LeavesNothingInTheLocalCache()
-    {
-        var (sut, l2, _) = CreateSut();
-        var key = "login:attempts";
-
-        await sut.IncrementAsync(key, TimeSpan.FromMinutes(5), TestContext.Current.CancellationToken);
-
-        // Drop the distributed copy: anything still answering now could only come from L1.
-        l2.Clear();
-
-        (await sut.GetAsync<long?>(key, TestContext.Current.CancellationToken)).Should().BeNull();
-    }
-
     // ── GetFromSharedStoreAsync: single-use records never answered from L1 ──
     [Fact]
     public async Task GetFromSharedStoreAsync_AfterAnotherReplicaRemovedTheKey_IsAMissEvenWithALocalCopy()
@@ -556,29 +513,19 @@ public sealed class HybridCacheServiceTests
     }
 
     /// <summary>
-    /// In-memory <see cref="IDistributedCache"/> that records the raw keys, the read count per key
-    /// and the number of writes: everything needed to assert the key shape and to prove that a leg
-    /// which must bypass L1 really did reach the distributed level.
+    /// In-memory <see cref="IDistributedCache"/> that records the raw keys and the number of writes:
+    /// everything needed to assert the key shape and to prove that a write reached the distributed level.
     /// </summary>
     private sealed class RecordingDistributedCache : IDistributedCache
     {
         private readonly ConcurrentDictionary<string, byte[]> _store = new(StringComparer.Ordinal);
-        private readonly ConcurrentDictionary<string, int> _reads = new(StringComparer.Ordinal);
         private int _writes;
 
         public IReadOnlyCollection<string> Keys => [.. _store.Keys];
 
         public int Writes => Volatile.Read(ref _writes);
 
-        public int ReadCount(string key) => _reads.TryGetValue(key, out var count) ? count : 0;
-
-        public void Clear() => _store.Clear();
-
-        public byte[]? Get(string key)
-        {
-            _reads.AddOrUpdate(key, 1, (_, current) => current + 1);
-            return _store.TryGetValue(key, out var bytes) ? bytes : null;
-        }
+        public byte[]? Get(string key) => _store.TryGetValue(key, out var bytes) ? bytes : null;
 
         public Task<byte[]?> GetAsync(string key, CancellationToken token = default) =>
             Task.FromResult(Get(key));

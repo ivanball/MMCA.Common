@@ -15,8 +15,9 @@ namespace MMCA.Common.Infrastructure.Tests.Auth;
 /// <c>AddCommonHybridCache</c> registers (an in-process L1 in front of a shared
 /// <see cref="IDistributedCache"/> L2), with the default
 /// <see cref="LoginProtectionSettings"/>. The unit tests in <see cref="LoginProtectionServiceTests"/>
-/// use a single-level fake, so they cannot see a counter whose read and write legs land on
-/// different tiers: the write goes to the shared store while the read is answered from a local copy.
+/// use a single-level fake, so they cannot see a value whose read and write legs land on different
+/// tiers (the lockout flag written to the shared store while the read is answered from a local copy).
+/// The counters come from the <see cref="ICounterStore"/> <c>AddCaching</c> registers next to it.
 /// </summary>
 public sealed class LoginProtectionServiceHybridCacheTests
 {
@@ -87,12 +88,13 @@ public sealed class LoginProtectionServiceHybridCacheTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IDistributedCache>(new SharedStore());
+        services.AddCaching();
         services.AddCommonHybridCache();
         return services.BuildServiceProvider();
     }
 
     private static LoginProtectionService CreateSut(ServiceProvider provider) =>
-        new(provider.GetRequiredService<ICacheService>(), Options.Create(new LoginProtectionSettings()));
+        new(provider.GetRequiredService<ICacheService>(), provider.GetRequiredService<ICounterStore>(), Options.Create(new LoginProtectionSettings()));
 
     /// <summary>In-memory <see cref="IDistributedCache"/> playing the shared store (Redis) every replica reads.</summary>
     private sealed class SharedStore : IDistributedCache

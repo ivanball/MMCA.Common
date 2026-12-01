@@ -53,6 +53,7 @@ public sealed class AddCommonHybridCacheTests
     public void AddCommonHybridCache_LeavesExactlyOneCacheServiceRegistered()
     {
         var services = new ServiceCollection();
+        services.AddSingleton(new Mock<IDistributedCache>().Object);
         services.AddLogging();
         services.AddCaching();
         services.AddCommonHybridCache();
@@ -66,6 +67,7 @@ public sealed class AddCommonHybridCacheTests
         // Documented behavior, not an accident: calling this is a statement that the two-level cache
         // is the cache for this host.
         var services = new ServiceCollection();
+        services.AddSingleton(new Mock<IDistributedCache>().Object);
         services.AddLogging();
         services.AddSingleton(new Mock<ICacheService>().Object);
 
@@ -101,11 +103,64 @@ public sealed class AddCommonHybridCacheTests
         provider.GetRequiredService<ICacheService>().Should().BeOfType<MemoryCacheService>();
     }
 
+    // -- No shared L2: fail at registration (C8) --
+    // Without a real L2 the shared-store reads bypass the only tier that exists, so single-use records
+    // would never be found. The call must refuse to build that host and name the missing configuration.
+    [Fact]
+    public void AddCommonHybridCache_WithNoDistributedCacheRegistered_ThrowsNamingTheRedisConfiguration()
+    {
+        var services = new ServiceCollection();
+        services.AddCaching();
+
+        Action register = () => services.AddCommonHybridCache();
+
+        register.Should().Throw<InvalidOperationException>()
+            .WithMessage("*ConnectionStrings:redis*AddRedisCaching*AddCommonHybridCacheWhenRedisConfigured*");
+    }
+
+    [Fact]
+    public void AddCommonHybridCache_WithOnlyTheInMemoryDistributedCache_Throws()
+    {
+        var services = new ServiceCollection();
+        services.AddDistributedMemoryCache();
+
+        Action register = () => services.AddCommonHybridCache();
+
+        register.Should().Throw<InvalidOperationException>().WithMessage("*MemoryDistributedCache*");
+    }
+
+    [Fact]
+    public void AddCommonHybridCache_WhenARealCacheReplacesTheInMemoryOne_Registers()
+    {
+        // The last registration is the one that resolves, so a Redis cache added after the in-memory
+        // default is a shared L2.
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDistributedMemoryCache();
+        services.AddSingleton(new Mock<IDistributedCache>().Object);
+
+        services.AddCommonHybridCache();
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+        provider.GetRequiredService<ICacheService>().Should().BeOfType<HybridCacheService>();
+    }
+
+    [Fact]
+    public void AddCommonHybridCacheWhenRedisConfigured_WithAConnectionStringButNoL2Registered_Throws()
+    {
+        var services = new ServiceCollection();
+
+        Action register = () => services.AddCommonHybridCacheWhenRedisConfigured(Configuration(("ConnectionStrings:redis", "localhost:6379")));
+
+        register.Should().Throw<InvalidOperationException>("Redis is configured but AddRedisCaching never registered the L2");
+    }
+
     // ── Options ──
     [Fact]
     public void AddCommonHybridCache_AppliesTheFrameworkEntryDefaults()
     {
         var services = new ServiceCollection();
+        services.AddSingleton(new Mock<IDistributedCache>().Object);
         services.AddLogging();
         services.AddCommonHybridCache();
 
@@ -120,6 +175,7 @@ public sealed class AddCommonHybridCacheTests
     public void AddCommonHybridCache_LetsTheHostOverrideTheDefaults()
     {
         var services = new ServiceCollection();
+        services.AddSingleton(new Mock<IDistributedCache>().Object);
         services.AddLogging();
         services.AddCommonHybridCache(options =>
         {
@@ -139,6 +195,7 @@ public sealed class AddCommonHybridCacheTests
     public void AddCommonHybridCache_RegistersTheHybridCacheItself()
     {
         var services = new ServiceCollection();
+        services.AddSingleton(new Mock<IDistributedCache>().Object);
         services.AddLogging();
         services.AddCommonHybridCache();
 
@@ -148,14 +205,14 @@ public sealed class AddCommonHybridCacheTests
     }
 
     // ── AddCommonHybridCacheWhenRedisConfigured ──
-    // The guard every ADC and Store service host wrapped around AddCommonHybridCache by hand:
-    // the two-level cache is registered only when the Redis connection string is configured,
-    // because AddCommonHybridCache has no guard of its own and with no L2 the hybrid tier is just
-    // the in-memory cache the MemoryCacheService fallback already provides.
+    // The conditional form for a host where Redis is optional: the two-level cache is registered
+    // only when the Redis connection string is configured (AddRedisCaching has registered the L2 by
+    // then), and the MemoryCacheService fallback stays otherwise.
     [Fact]
     public void AddCommonHybridCacheWhenRedisConfigured_WithTheRedisConnectionString_RegistersTheHybridCache()
     {
         var services = new ServiceCollection();
+        services.AddSingleton(new Mock<IDistributedCache>().Object);
         services.AddLogging();
         services.AddCaching();
 
@@ -169,6 +226,7 @@ public sealed class AddCommonHybridCacheTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
+    [InlineData("   ")]
     public void AddCommonHybridCacheWhenRedisConfigured_WithoutTheRedisConnectionString_LeavesTheHostUntouched(string? connectionString)
     {
         var services = new ServiceCollection();
@@ -186,6 +244,7 @@ public sealed class AddCommonHybridCacheTests
     public void AddCommonHybridCacheWhenRedisConfigured_HonoursANamedConnection()
     {
         var services = new ServiceCollection();
+        services.AddSingleton(new Mock<IDistributedCache>().Object);
         services.AddLogging();
         services.AddCaching();
 
@@ -202,6 +261,7 @@ public sealed class AddCommonHybridCacheTests
     public void AddCommonHybridCacheWhenRedisConfigured_NullConfiguration_Throws()
     {
         var services = new ServiceCollection();
+        services.AddSingleton(new Mock<IDistributedCache>().Object);
 
         Action act = () => services.AddCommonHybridCacheWhenRedisConfigured(null!);
 

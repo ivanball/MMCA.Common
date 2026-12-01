@@ -58,12 +58,12 @@ public sealed class RateLimitingSettings
     public int SegmentsPerWindow { get; init; } = 4;
 
     /// <summary>
-    /// Whether the global limiter, the anonymous hub partition and the <c>mcp</c> policy should count
-    /// against a shared Redis counter instead of per-instance memory, so a limit means the same thing behind a load
-    /// balancer as it does on one node. Requires an <c>IConnectionMultiplexer</c> in the container;
-    /// when none is registered the limiters silently fall back to the in-memory (per-instance)
-    /// behaviour rather than failing startup. The <c>auth-ip</c> policy stays in memory either way,
-    /// because per-account login protection already backs it.
+    /// Whether the global limiter, the anonymous hub partition, the <c>mcp</c> policy and the
+    /// <c>auth-ip</c> policy should count against a shared Redis counter instead of per-instance
+    /// memory, so a limit means the same thing behind a load balancer as it does on one node. Requires
+    /// an <c>IConnectionMultiplexer</c> in the container; when none is registered the limiters silently
+    /// fall back to the in-memory (per-instance) behaviour rather than failing startup. On a Redis
+    /// fault the first three fail open, while <c>auth-ip</c> counts per instance until Redis recovers.
     /// </summary>
     public bool Distributed { get; init; }
 

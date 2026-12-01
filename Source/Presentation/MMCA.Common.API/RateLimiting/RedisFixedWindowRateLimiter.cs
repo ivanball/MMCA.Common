@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Threading.RateLimiting;
 using Microsoft.Extensions.Logging;
+using MMCA.Common.Redis;
 using StackExchange.Redis;
 
 namespace MMCA.Common.API.RateLimiting;
@@ -10,8 +11,9 @@ namespace MMCA.Common.API.RateLimiting;
 /// A <see cref="RateLimiter"/> that counts a fixed one-minute window in Redis, so every instance
 /// behind a load balancer shares one allowance per partition instead of each getting its own.
 /// Selected by <c>RateLimitingSettings.Distributed</c> for the global limiter, the anonymous hub
-/// partition and the <c>mcp</c> policy; when no <see cref="IConnectionMultiplexer"/> is registered the
-/// caller falls back to the in-memory limiters instead.
+/// partition, the <c>mcp</c> policy and the <c>auth-ip</c> policy; when no
+/// <see cref="IConnectionMultiplexer"/> is registered the caller falls back to the in-memory limiters
+/// instead.
 /// <para>
 /// <b>Layering:</b> this lives in MMCA.Common.API rather than behind an abstraction implemented in
 /// Infrastructure because API already references Infrastructure (which owns the
@@ -26,7 +28,8 @@ namespace MMCA.Common.API.RateLimiting;
 /// applications sharing one Redis do not share a counter by default (the namespace defaults to the
 /// host's application name; two hosts given the same <c>Application:Namespace</c> share counters),
 /// incremented and given a TTL slightly longer than the window on the increment that creates it.
-/// The increment and the TTL run in ONE Lua script (<see cref="IncrementScript"/>), so no failure
+/// The increment and the TTL run in ONE Lua script (<see cref="RedisCounterScript.Increment"/>, shared
+/// with the framework's counter store), so no failure
 /// between them can leave a key with no expiry. Keys expire on their own, so nothing has to sweep
 /// them, and a window rollover is a new key rather than a reset. The counter is not transactional
 /// with the permit decision (increment then compare), which can let a burst arriving in the same
@@ -37,21 +40,15 @@ namespace MMCA.Common.API.RateLimiting;
 /// per window across the process. Rate limiting protects capacity; it must never become the reason
 /// an otherwise healthy request is rejected.
 /// </para>
+/// <para>
+/// <b>Count locally instead</b> (the <c>auth-ip</c> policy only): a login throttle that fails open
+/// for the length of an outage is a worse trade than one that keeps counting in this process, so a
+/// limiter built with a local fallback answers a Redis fault from a per-instance count of the same
+/// window, rejected with the same Retry-After hint, until Redis answers again.
+/// </para>
 /// </summary>
 public sealed partial class RedisFixedWindowRateLimiter : RateLimiter
 {
-    /// <summary>
-    /// Increments the window's counter and, on the increment that created the key, sets its TTL, as
-    /// one atomic server-side step. <c>KEYS[1]</c> is the window key, <c>ARGV[1]</c> the permits
-    /// requested and <c>ARGV[2]</c> the TTL in seconds; returns the new count. Only the creating
-    /// increment sets the TTL: re-stamping it on every request would slide the window forward for a
-    /// caller who keeps hitting it, so the allowance would never reset.
-    /// </summary>
-    internal const string IncrementScript =
-        "local count = redis.call('INCRBY', KEYS[1], ARGV[1]) "
-        + "if count <= tonumber(ARGV[1]) then redis.call('EXPIRE', KEYS[1], ARGV[2]) end "
-        + "return count";
-
     /// <summary>
     /// The key's TTL in seconds. The skew past the window length covers clock drift between
     /// instances: an early-expiring key would hand the partition a fresh allowance inside the same
@@ -71,8 +68,18 @@ public sealed partial class RedisFixedWindowRateLimiter : RateLimiter
     private readonly int _permitLimit;
     private readonly ILogger _logger;
     private readonly TimeProvider _timeProvider;
+    private readonly bool _countLocallyOnFault;
+
+    /// <summary>Guards the local fallback window and its count.</summary>
+    private readonly Lock _localGate = new();
 
     private long _lastUsedTimestamp = Stopwatch.GetTimestamp();
+
+    /// <summary>The window the local fallback count belongs to.</summary>
+    private long _localWindow = -1;
+
+    /// <summary>Permits granted from the local fallback in <see cref="_localWindow"/>.</summary>
+    private long _localCount;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RedisFixedWindowRateLimiter"/> class.
@@ -94,6 +101,30 @@ public sealed partial class RedisFixedWindowRateLimiter : RateLimiter
         int permitLimit,
         ILogger logger,
         TimeProvider? timeProvider = null)
+        : this(connection, partitionKey, permitLimit, logger, timeProvider, countLocallyOnFault: false)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RedisFixedWindowRateLimiter"/> class, choosing what
+    /// a Redis fault does.
+    /// </summary>
+    /// <param name="connection">The shared Redis connection multiplexer.</param>
+    /// <param name="partitionKey">The partition this limiter counts, already scoped by the caller.</param>
+    /// <param name="permitLimit">Permits allowed per one-minute window.</param>
+    /// <param name="logger">Logger for the fault warning.</param>
+    /// <param name="timeProvider">Clock used to compute the window stamp.</param>
+    /// <param name="countLocallyOnFault">
+    /// <see langword="true"/> to answer a Redis fault from a per-instance count of the same window;
+    /// <see langword="false"/> to permit the request (fail open).
+    /// </param>
+    internal RedisFixedWindowRateLimiter(
+        IConnectionMultiplexer connection,
+        string partitionKey,
+        int permitLimit,
+        ILogger logger,
+        TimeProvider? timeProvider,
+        bool countLocallyOnFault)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentException.ThrowIfNullOrWhiteSpace(partitionKey);
@@ -105,6 +136,7 @@ public sealed partial class RedisFixedWindowRateLimiter : RateLimiter
         _permitLimit = permitLimit;
         _logger = logger;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _countLocallyOnFault = countLocallyOnFault;
     }
 
     /// <summary>
@@ -167,7 +199,7 @@ public sealed partial class RedisFixedWindowRateLimiter : RateLimiter
         {
             var database = _connection.GetDatabase();
             var result = await database.ScriptEvaluateAsync(
-                IncrementScript,
+                RedisCounterScript.Increment,
                 [key],
                 [permitCount, KeyTtlSeconds]).ConfigureAwait(false);
             var count = (long)result;
@@ -178,11 +210,52 @@ public sealed partial class RedisFixedWindowRateLimiter : RateLimiter
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            if (Interlocked.Exchange(ref _lastLoggedFailureWindow, window) != window)
+            var firstInWindow = Interlocked.Exchange(ref _lastLoggedFailureWindow, window) != window;
+
+            if (_countLocallyOnFault)
+            {
+                if (firstInWindow)
+                {
+                    LogRedisUnavailableCountingLocally(_logger, _partitionKey, ex);
+                }
+
+                return AcquireLocally(permitCount, now, window);
+            }
+
+            if (firstInWindow)
             {
                 LogRedisUnavailable(_logger, _partitionKey, ex);
             }
 
+            return RedisRateLimitLease.Acquired;
+        }
+    }
+
+    /// <summary>
+    /// The per-instance answer to a Redis fault: counts <paramref name="permitCount"/> against this
+    /// process's own tally of <paramref name="window"/>, which restarts at zero when the window rolls
+    /// over, and rejects past the limit with the same hint the Redis path gives.
+    /// </summary>
+    /// <param name="permitCount">The permits requested.</param>
+    /// <param name="now">The instant the window was read at.</param>
+    /// <param name="window">The unix minute the request is counted in.</param>
+    /// <returns>The lease.</returns>
+    private RedisRateLimitLease AcquireLocally(int permitCount, DateTimeOffset now, long window)
+    {
+        lock (_localGate)
+        {
+            if (_localWindow != window)
+            {
+                _localWindow = window;
+                _localCount = 0;
+            }
+
+            if (_localCount + permitCount > _permitLimit)
+            {
+                return RedisRateLimitLease.Rejected(TimeUntilNextWindow(now, window));
+            }
+
+            _localCount += permitCount;
             return RedisRateLimitLease.Acquired;
         }
     }
@@ -202,6 +275,11 @@ public sealed partial class RedisFixedWindowRateLimiter : RateLimiter
         Level = LogLevel.Warning,
         Message = "Distributed rate limiting is failing open for partition '{PartitionKey}': the Redis counter is unreachable, so requests are permitted uncounted until it recovers")]
     private static partial void LogRedisUnavailable(ILogger logger, string partitionKey, Exception exception);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Distributed rate limiting cannot reach Redis for partition '{PartitionKey}': counting in this process until it recovers, so the limit applies per instance meanwhile")]
+    private static partial void LogRedisUnavailableCountingLocally(ILogger logger, string partitionKey, Exception exception);
 }
 
 /// <summary>

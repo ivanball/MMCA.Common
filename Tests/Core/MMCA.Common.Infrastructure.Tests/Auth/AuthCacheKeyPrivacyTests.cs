@@ -11,6 +11,7 @@ using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.EmailConfirmation;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Auth;
+using MMCA.Common.Infrastructure.Caching;
 using MMCA.Common.Infrastructure.Concurrency;
 using MMCA.Common.Shared.Abstractions;
 
@@ -118,6 +119,7 @@ public sealed class AuthCacheKeyPrivacyTests
         await using var provider = services.BuildServiceProvider();
         var sut = new LoginProtectionService(
             provider.GetRequiredService<ICacheService>(),
+            new InMemoryCounterStore(),
             Options.Create(new LoginProtectionSettings()),
             provider.GetRequiredService<ILogger<LoginProtectionService>>());
         var settings = new LoginProtectionSettings();
@@ -145,10 +147,10 @@ public sealed class AuthCacheKeyPrivacyTests
     }
 
     // ── Flows ──
-    private static async Task RunLoginFlowAsync(ICacheService cache, string email, CancellationToken cancellationToken)
+    private static async Task RunLoginFlowAsync(RecordingCacheService cache, string email, CancellationToken cancellationToken)
     {
         var settings = new LoginProtectionSettings();
-        var sut = new LoginProtectionService(cache, Options.Create(settings));
+        var sut = new LoginProtectionService(cache, cache, Options.Create(settings));
 
         for (var attempt = 1; attempt <= settings.MaxFailedAttempts; attempt++)
         {
@@ -164,13 +166,13 @@ public sealed class AuthCacheKeyPrivacyTests
     }
 
     private static async Task RunPasswordResetFlowAsync(
-        ICacheService cache,
+        RecordingCacheService cache,
         IDistributedLock distributedLock,
         string email,
         CancellationToken cancellationToken)
     {
         var settings = new PasswordResetSettings { ResetUrl = "https://app.example.com/reset-password" };
-        var sut = new PasswordResetTokenService(cache, Options.Create(settings), distributedLock, TimeProvider.System);
+        var sut = new PasswordResetTokenService(cache, cache, Options.Create(settings), distributedLock, TimeProvider.System);
 
         Result<string> issued = await sut.IssueAsync(email, TestUserId, cancellationToken);
         issued.IsSuccess.Should().BeTrue();
@@ -182,10 +184,10 @@ public sealed class AuthCacheKeyPrivacyTests
         redeemed.IsSuccess.Should().BeTrue("the issued token redeems once");
     }
 
-    private static async Task RunEmailConfirmationFlowAsync(ICacheService cache, string email, CancellationToken cancellationToken)
+    private static async Task RunEmailConfirmationFlowAsync(RecordingCacheService cache, string email, CancellationToken cancellationToken)
     {
         var settings = new EmailConfirmationSettings { ConfirmationUrl = "https://app.example.com/confirm-email" };
-        var sut = new EmailConfirmationTokenService(cache, Options.Create(settings), TimeProvider.System);
+        var sut = new EmailConfirmationTokenService(cache, cache, Options.Create(settings), TimeProvider.System);
 
         Result<string> issued = await sut.IssueAsync(email, TestUserId, cancellationToken);
         issued.IsSuccess.Should().BeTrue();
@@ -227,8 +229,11 @@ public sealed class AuthCacheKeyPrivacyTests
         text.Contains(TestEmail, StringComparison.OrdinalIgnoreCase)
         || text.Contains(LocalPart, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>In-memory <see cref="ICacheService"/> recording every key read, written or removed.</summary>
-    private sealed class RecordingCacheService : ICacheService
+    /// <summary>
+    /// In-memory <see cref="ICacheService"/> and <see cref="ICounterStore"/> recording every key read,
+    /// written, incremented or removed, so the counter keys are held to the same rule as the rest.
+    /// </summary>
+    private sealed class RecordingCacheService : ICacheService, ICounterStore
     {
         private readonly ConcurrentDictionary<string, object?> _values = new(StringComparer.Ordinal);
         private readonly ConcurrentQueue<string> _keys = new();
@@ -243,6 +248,42 @@ public sealed class AuthCacheKeyPrivacyTests
 
         public Task<T?> GetFromSharedStoreAsync<T>(string key, CancellationToken cancellationToken = default) =>
             GetAsync<T>(key, cancellationToken);
+
+        public Task<(bool Found, T? Value)> TryGetAsync<T>(string key, CancellationToken cancellationToken = default)
+        {
+            _keys.Enqueue(key);
+            return Task.FromResult(_values.TryGetValue(key, out object? value) ? (true, (T?)value) : (false, default));
+        }
+
+        public async Task<T> GetOrCreateAsync<T>(
+            string key,
+            Func<CancellationToken, Task<T>> factory,
+            TimeSpan? expiration = null,
+            CancellationToken cancellationToken = default)
+        {
+            var (found, cached) = await TryGetAsync<T>(key, cancellationToken);
+            if (found)
+                return cached!;
+
+            var created = await factory(cancellationToken);
+            await SetAsync(key, created, expiration, cancellationToken);
+            return created;
+        }
+
+        public Task<long> IncrementAsync(string key, TimeSpan window, CancellationToken cancellationToken = default)
+        {
+            _keys.Enqueue(key);
+            return Task.FromResult((long)_values.AddOrUpdate(key, 1L, (_, current) => (long)current! + 1)!);
+        }
+
+        public Task<long> GetAsync(string key, CancellationToken cancellationToken = default)
+        {
+            _keys.Enqueue(key);
+            return Task.FromResult(_values.TryGetValue(key, out object? value) ? (long)value! : 0L);
+        }
+
+        public Task ResetAsync(string key, CancellationToken cancellationToken = default) =>
+            RemoveAsync(key, cancellationToken);
 
         public Task SetAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken cancellationToken = default)
         {

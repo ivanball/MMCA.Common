@@ -36,12 +36,10 @@ namespace MMCA.Common.Infrastructure.Caching;
 /// email-confirmation token, the last accepted second-factor time step). Those are read through
 /// <see cref="GetFromSharedStoreAsync{T}"/>, which never answers from L1 and never promotes into
 /// it, so a record consumed on one replica is a miss on every other replica at once rather than
-/// usable a second time for up to the local expiration. Counters get the same treatment: they are
-/// incremented through <see cref="IncrementAsync"/>, which reads and writes L2 only, and a caller
-/// that reads a counter without incrementing it (the registration rate-limit check in
-/// <c>LoginProtectionService</c>) reads it through <see cref="GetFromSharedStoreAsync{T}"/> too, as do
-/// the reads whose correctness depends on seeing a removal at once (the login lockout flag and the
-/// soft-deleted-user marker). Their keys still carry generation tokens, so invalidating a prefix
+/// usable a second time for up to the local expiration. The reads whose correctness depends on
+/// seeing a removal at once (the login lockout flag and the soft-deleted-user marker) go through
+/// <see cref="GetFromSharedStoreAsync{T}"/> too. Counters are not kept here at all: they live in the
+/// <see cref="ICounterStore"/>, whose Redis store increments atomically. These keys still carry generation tokens, so invalidating a prefix
 /// that covers them converges across replicas within the local expiration like any other entry;
 /// nothing in the framework invalidates such a prefix.
 /// </para>
@@ -83,11 +81,9 @@ internal sealed partial class HybridCacheService : ICacheService
 
     /// <summary>
     /// A read answered by L2 alone: the read-only flags plus a full L1 bypass (no L1 read, no L1
-    /// promotion). Shared by the two reads whose correctness depends on every replica seeing the
-    /// same value: the read leg of <see cref="IncrementAsync"/> (a counter) and
-    /// <see cref="GetFromSharedStoreAsync{T}"/> (a single-use record, a counter, or a cross-replica
-    /// flag such as the lockout flag or the soft-deleted-user marker). See the remarks on each for
-    /// why neither may touch L1.
+    /// promotion). Used by <see cref="GetFromSharedStoreAsync{T}"/>, whose correctness depends on
+    /// every replica seeing the same value (a single-use record, or a cross-replica flag such as the
+    /// lockout flag or the soft-deleted-user marker). See its remarks for why it may not touch L1.
     /// </summary>
     private static readonly HybridCacheEntryOptions SharedStoreReadOptions = new()
     {
@@ -204,9 +200,9 @@ internal sealed partial class HybridCacheService : ICacheService
     /// <inheritdoc />
     /// <remarks>
     /// <para>
-    /// Overrides the interface default, which infers presence from a non-null
-    /// <see cref="GetAsync{T}"/> result and so reports a value-type miss (<c>default(T)</c>, which is
-    /// not null) as found. <see cref="HybridCache"/> has no presence-reporting read, so presence is
+    /// Inferring presence from a non-null <see cref="GetAsync{T}"/> result would report a value-type
+    /// miss (<c>default(T)</c>, which is not null) as found. <see cref="HybridCache"/> has no
+    /// presence-reporting read, so presence is
     /// read from whether it had to call the factory: a hit (L1, or L2 promoted into L1 exactly as
     /// <see cref="GetAsync{T}"/> promotes) never calls it, and on a miss it throws a
     /// <see cref="KeyNotFoundException"/> tagged with <see cref="MissMarker"/>, caught here as "not
@@ -251,8 +247,8 @@ internal sealed partial class HybridCacheService : ICacheService
     /// <inheritdoc />
     /// <remarks>
     /// <para>
-    /// Overrides the interface default (which calls <see cref="GetAsync{T}"/>) because this service
-    /// has a process-local tier: the read disables both the L1 read and the L1 write, so the answer
+    /// Not <see cref="GetAsync{T}"/>, because this service has a process-local tier: the read
+    /// disables both the L1 read and the L1 write, so the answer
     /// always comes from L2 and nothing is promoted into this replica's memory. A removal on another
     /// replica is therefore seen immediately, which is what keeps a single-use record single-use.
     /// </para>
@@ -338,56 +334,10 @@ internal sealed partial class HybridCacheService : ICacheService
 
     /// <inheritdoc />
     /// <remarks>
-    /// <para>
-    /// A read-modify-write with the honest limitation the interface documents: concurrent increments
-    /// can undercount. It is not routed through <see cref="GetAsync{T}"/> and <see cref="SetAsync{T}"/>
-    /// because both legs must bypass L1 (<see cref="HybridCacheEntryFlags.DisableLocalCacheRead"/> and
-    /// <see cref="HybridCacheEntryFlags.DisableLocalCacheWrite"/>), which those members deliberately
-    /// do not.
-    /// </para>
-    /// <para>
-    /// The reason is that a counter is the one value in this cache whose correctness depends on
-    /// every replica seeing the same number. An L1 copy would let a process read its own stale count
-    /// for up to the local expiration and write it back, so a brute-force counter could be held near
-    /// its starting value indefinitely by a steady stream of attempts against one replica: a
-    /// security control silently weakened by a cache optimization. Keeping both legs on L2 preserves
-    /// exactly today's semantics (ADR-029) and gives up only the L1 hit, which a counter that
-    /// changes on every read was never going to benefit from.
-    /// </para>
-    /// <para>
-    /// Faults are deliberately NOT swallowed here, unlike <see cref="GetAsync{T}"/>: a counter that
-    /// silently reads as zero would reset the limit it exists to enforce, so the caller decides.
-    /// </para>
-    /// </remarks>
-    public async Task<long> IncrementAsync(string key, TimeSpan expiration, CancellationToken cancellationToken = default)
-    {
-        var fullKey = await HybridKeyAsync(key, cancellationToken).ConfigureAwait(false);
-
-        var current = await _hybrid.GetOrCreateAsync(
-            fullKey,
-            static _ => ValueTask.FromResult<long?>(null),
-            SharedStoreReadOptions,
-            tags: null,
-            cancellationToken).ConfigureAwait(false) ?? 0;
-
-        var next = current + 1;
-
-        await _hybrid.SetAsync(
-            fullKey,
-            next,
-            WriteOptions(expiration, HybridCacheEntryFlags.DisableLocalCacheRead | HybridCacheEntryFlags.DisableLocalCacheWrite),
-            tags: null,
-            cancellationToken).ConfigureAwait(false);
-
-        return next;
-    }
-
-    /// <inheritdoc />
-    /// <remarks>
-    /// Overrides the interface default (get, stripe, double-check, factory, set) with
-    /// <see cref="HybridCache"/>'s own implementation, which folds the same double-check and
-    /// stampede protection into one call and additionally deduplicates concurrent callers before
-    /// they reach L2. The guarantees the default member documents are unchanged: the factory result
+    /// <see cref="HybridCache"/>'s own implementation, which folds the double-check and stampede
+    /// protection <see cref="MemoryCacheService"/> spells out into one call and additionally
+    /// deduplicates concurrent callers before they reach L2. The guarantees the interface documents
+    /// hold: the factory result
     /// is cached unconditionally, and stampede protection is process-local, so several replicas can
     /// still each run the factory once.
     /// </remarks>
