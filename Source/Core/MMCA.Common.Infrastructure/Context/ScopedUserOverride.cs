@@ -42,9 +42,10 @@ internal sealed class ScopedUserOverride
     /// <summary>
     /// Drops any principal previously set, so the scope reads back through to its ambient identity.
     /// <para>
-    /// Needed by the outbox processor, which restores one captured identity per row on a scope it
-    /// keeps for the whole batch: without an explicit clear, a row raised by a user would answer for
-    /// every later row raised by the system.
+    /// Reached through <c>AmbientOrigin</c> when a restored origin carries no user (a row or message
+    /// raised by the system). The outbox processor opens a fresh scope per row, but this override is
+    /// seeded at construction from the ambient origin flowing at that moment, so without an explicit
+    /// clear a system-raised row could still act as whatever principal that flow carried.
     /// </para>
     /// </summary>
     public void Clear() => Principal = null;

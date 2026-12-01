@@ -31,7 +31,7 @@ namespace MMCA.Common.Infrastructure.Configuration;
 /// <param name="messageBus">The bound message bus settings.</param>
 /// <param name="tenancy">The bound tenancy settings; the defaults when the host never called <c>AddMultiTenancy</c>.</param>
 /// <param name="services">The root provider, asked which cache registrations exist; the cache itself is never resolved.</param>
-/// <param name="logger">Logger for the summary and the warning.</param>
+/// <param name="logger">Logger for the summary line.</param>
 internal sealed partial class StartupConfigurationSummaryService(
     IOptions<ConnectionStringSettings> connectionStrings,
     DataSourcesSettings dataSources,
