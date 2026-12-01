@@ -1,3 +1,1 @@
 #nullable enable
-*REMOVED*static MMCA.Common.Infrastructure.Messaging.Transports.BrokerTransportPolicies.ResolveConcurrentMessageLimit(MMCA.Common.Infrastructure.Messaging.MessageBusSettings! settings) -> int?
-*REMOVED*static MMCA.Common.Infrastructure.Messaging.Transports.BrokerTransportPolicies.ResolvePrefetchCount(MMCA.Common.Infrastructure.Messaging.MessageBusSettings! settings) -> int?

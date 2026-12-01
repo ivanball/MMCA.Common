@@ -196,7 +196,8 @@ public sealed class ResultGrpcExtensionsDecoderTests
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle();
         result.Errors[0].Code.Should().Be("Grpc.Unavailable");
-        result.Errors[0].Message.Should().Be("Connection reset");
+        result.Errors[0].Message.Should().Be(ResultGrpcExtensions.TransportUnavailableMessage);
+        result.Errors[0].Message.Should().NotContain("Connection reset", "the edge writes the message into the Problem Details a browser shows");
         result.Errors[0].Source.Should().Be("GetEventLiveInfoAsync");
         result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
     }
@@ -224,6 +225,8 @@ public sealed class ResultGrpcExtensionsDecoderTests
 
         result.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.Unavailable);
         typed.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.Unavailable);
+        result.Errors[0].Message.Should().Be(ResultGrpcExtensions.TransportUnavailableMessage, "the transport detail is diagnostic text a page would show the user");
+        result.Errors[0].Message.Should().NotContain("transport");
         result.Errors[0].Code.Should().Be($"Grpc.{statusCode}");
         typed.Errors[0].Source.Should().Be("Validate");
     }
@@ -244,6 +247,7 @@ public sealed class ResultGrpcExtensionsDecoderTests
 
         result.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.Unexpected);
         typed.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.Unexpected);
+        result.Errors[0].Message.Should().Be(ResultGrpcExtensions.TransportRejectedMessage);
         result.Errors[0].Code.Should().Be($"Grpc.{statusCode}");
         typed.Errors[0].Source.Should().Be("Validate");
     }
