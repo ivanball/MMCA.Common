@@ -103,7 +103,7 @@ public abstract class AuthenticatedServiceBase(
     /// 401 earns, on that storage, before the 401 reaches the caller; a caller replaying the request reads
     /// the renewed token (<see cref="ReadRenewedAccessTokenAsync"/>) instead of refreshing a second time.
     /// </summary>
-    private protected bool StorageRenewsRejectedTokens => _tokenStorageService is ISessionAwareTokenStorage;
+    protected bool StorageRenewsRejectedTokens => _tokenStorageService is ISessionAwareTokenStorage;
 
     /// <summary>
     /// Reads the token the storage holds after the API refused <paramref name="rejectedToken"/> and the
@@ -114,7 +114,7 @@ public abstract class AuthenticatedServiceBase(
     /// The renewed token, or <see langword="null"/> when there is nothing to replay with: no bearer was
     /// sent, the refused renewal ended the session, or the storage still holds the refused token.
     /// </returns>
-    private protected async Task<string?> ReadRenewedAccessTokenAsync(string? rejectedToken)
+    protected async Task<string?> ReadRenewedAccessTokenAsync(string? rejectedToken)
     {
         if (rejectedToken is null)
         {

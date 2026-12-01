@@ -23,3 +23,5 @@ MMCA.Common.UI.Services.Capabilities.Files.NullSensitiveFileSaver.NullSensitiveF
 MMCA.Common.UI.Services.Capabilities.Files.NullSensitiveFileSaver.SaveAsync(string! fileName, string! contentType, byte[]! content, string! shareTitle, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 MMCA.Common.UI.Services.Capabilities.Files.SafeFileName
 static MMCA.Common.UI.Services.Capabilities.Files.SafeFileName.Reduce(string? fileName) -> string?
+MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.StorageRenewsRejectedTokens.get -> bool
+MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.ReadRenewedAccessTokenAsync(string? rejectedToken) -> System.Threading.Tasks.Task<string?>!
