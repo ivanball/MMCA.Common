@@ -396,17 +396,18 @@
     <PackageVersion Include="Microsoft.Testing.Extensions.Retry" Version="2.5.3" />
     <!-- Shared integration-test scaffolding (MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase):
          in-process host boot + throwaway SQL database + Respawn reset. SqlClient is referenced directly
-         only by MMCA.Common.Testing and CPM does not pin transitives, so every other project keeps
-         resolving the 6.1.6 that EF Core SqlServer 10.0.11 floors. On the 7.0 line since 2026-08-28:
-         Aspire.Hosting already pulls 7.0.1 into the AppHost graph, so the test-tier pin sits on
-         the same major the hosting stack does. -->
+         only by MMCA.Common.Testing and CPM does not pin transitives, so a project with neither this
+         nor MMCA.Common.Azure keeps resolving the floor EF Core SqlServer sets (6.1.7 on 10.0.15,
+         7.1.1 on 11.0.0). On the 8.0 line since 2026-12-01: 8.0 needs .NET 10, defaults an omitted
+         MultiSubnetFailover to true, counts a pool wait against Connect Timeout, and drops SQL Server
+         2005 connectivity. -->
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="$(MmcaFrameworkVersion)" />
-    <PackageVersion Include="Microsoft.Data.SqlClient" Version="7.1.2" />
+    <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
     <!-- Same version as Microsoft.Data.SqlClient: since 7.0 the Entra ID authentication providers live
          here, and MMCA.Common.Azure references it so every Azure host that connects with
          Authentication=Active Directory Managed Identity keeps working (the 2026-09-16 ADC startup
          failure). Bump the two together. -->
-    <PackageVersion Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="7.1.2" />
+    <PackageVersion Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="8.0.0" />
     <PackageVersion Include="Respawn" Version="7.0.0" />
     <!-- Health Checks. AspNetCore.HealthChecks.Redis is deliberately absent: its check issues
          CLUSTER INFO against any server StackExchange.Redis 3.x reports as clustered, which Azure
