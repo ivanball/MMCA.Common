@@ -78,7 +78,7 @@ public sealed class ModulesSettingsTests
         settings.ContainsKey("A").Should().BeTrue();
     }
 
-    // ── Comparer: module names match case-insensitively, like ModuleLoader ──
+    // -- Comparer: module names match case-insensitively, like ModuleLoader --
     [Fact]
     public void ModulesSettings_MatchesModuleNamesCaseInsensitively()
     {

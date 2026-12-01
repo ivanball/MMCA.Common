@@ -127,7 +127,7 @@ public sealed class ModuleLoaderTests
         loader.EnabledModules.Should().Contain(m => m.Name == "FakeConsumer");
     }
 
-    // ── Configuration: the loader adds no source of its own (no per-module JSON files) ──
+    // -- Configuration: the loader adds no source of its own (no per-module JSON files) --
     [Fact]
     public void DiscoverAndRegister_AddsNoConfigurationSource()
     {
