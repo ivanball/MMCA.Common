@@ -47,7 +47,7 @@ public sealed class ServiceTokenSettingsTests
     }
 
     [Theory]
-    [InlineData(1)]
+    [InlineData(2)]
     [InlineData(60)]
     public void Validate_WithALifetimeAtTheRangeBoundary_YieldsNoResults(int lifetimeMinutes)
     {
@@ -99,6 +99,7 @@ public sealed class ServiceTokenSettingsTests
     }
 
     [Theory]
+    [InlineData(1)]
     [InlineData(0)]
     [InlineData(-1)]
     [InlineData(61)]
@@ -106,7 +107,7 @@ public sealed class ServiceTokenSettingsTests
     {
         var settings = ServiceTokenTestData.ValidSettings(ServiceTokenTestData.NewBase64Key(), lifetimeMinutes);
 
-        Validate(settings).Should().ContainSingle("the lifetime must be between 1 and 60 minutes");
+        Validate(settings).Should().ContainSingle("the lifetime must be between 2 and 60 minutes: a one-minute token is always inside the providers 60-second refresh window");
     }
 
     [Fact]

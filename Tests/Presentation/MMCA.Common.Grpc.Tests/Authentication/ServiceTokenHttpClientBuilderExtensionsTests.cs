@@ -36,11 +36,11 @@ public sealed class ServiceTokenHttpClientBuilderExtensionsTests
         var sibling = factoryOptions.Get(nameof(SiblingClient)).InterceptorRegistrations;
 
         optedIn.Select(r => r.Creator(provider).GetType()).Should().BeEquivalentTo(
-            [typeof(JwtForwardingClientInterceptor), typeof(ServiceTokenClientInterceptor)],
+            [typeof(JwtForwardingClientInterceptor), typeof(GrpcDefaultDeadlineInterceptor), typeof(ServiceTokenClientInterceptor)],
             "the opted-in client forwards the user's token and falls back to the service token");
         optedIn.Should().OnlyContain(r => r.Scope == InterceptorScope.Client);
         sibling.Select(r => r.Creator(provider).GetType()).Should().Equal(
-            [typeof(JwtForwardingClientInterceptor)],
+            [typeof(JwtForwardingClientInterceptor), typeof(GrpcDefaultDeadlineInterceptor)],
             "a client that did not opt in must never send a service token its server may not validate");
     }
 

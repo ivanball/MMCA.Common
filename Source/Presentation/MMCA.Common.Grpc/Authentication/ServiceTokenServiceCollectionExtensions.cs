@@ -22,6 +22,9 @@ namespace MMCA.Common.Grpc.Authentication;
 /// </remarks>
 public static class ServiceTokenServiceCollectionExtensions
 {
+    /// <summary>The clock skew a service token's lifetime is validated with.</summary>
+    internal static readonly TimeSpan ServiceTokenClockSkew = TimeSpan.FromSeconds(30);
+
     extension(IServiceCollection services)
     {
         /// <summary>
@@ -142,6 +145,11 @@ public static class ServiceTokenServiceCollectionExtensions
             ValidateIssuer = true,
             ValidateAudience = true,
             ValidateLifetime = true,
+
+            // Explicit, because the library default is five minutes: a token minted for the default
+            // five-minute lifetime would otherwise be accepted for ten. Thirty seconds covers clock drift
+            // between in-cluster hosts.
+            ClockSkew = ServiceTokenClockSkew,
             ValidateIssuerSigningKey = true,
             ValidIssuer = settings.Issuer,
             ValidAudience = settings.Audience,

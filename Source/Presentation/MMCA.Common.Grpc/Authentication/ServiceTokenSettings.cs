@@ -23,6 +23,12 @@ public sealed class ServiceTokenSettings : IValidatableObject
     /// <summary>The smallest key HS256 accepts: 256 bits.</summary>
     private const int MinimumSigningKeyBytes = 32;
 
+    /// <summary>
+    /// The shortest lifetime, in minutes, a service token may be configured with. The provider replaces
+    /// a token in its last 60 seconds, so a one-minute token would never be reused: every call would mint.
+    /// </summary>
+    private const int MinimumLifetimeMinutes = 2;
+
     /// <summary>The longest lifetime, in minutes, a service token may be configured with.</summary>
     private const int MaximumLifetimeMinutes = 60;
 
@@ -47,7 +53,7 @@ public sealed class ServiceTokenSettings : IValidatableObject
     /// </summary>
     public string Audience { get; init; } = "internal-grpc";
 
-    /// <summary>Gets the token lifetime in minutes, between 1 and 60. Defaults to 5.</summary>
+    /// <summary>Gets the token lifetime in minutes, between 2 and 60. Defaults to 5.</summary>
     public int LifetimeMinutes { get; init; } = 5;
 
     /// <summary>
@@ -84,10 +90,10 @@ public sealed class ServiceTokenSettings : IValidatableObject
                 [nameof(ServiceName)]);
         }
 
-        if (LifetimeMinutes is < 1 or > MaximumLifetimeMinutes)
+        if (LifetimeMinutes is < MinimumLifetimeMinutes or > MaximumLifetimeMinutes)
         {
             yield return new ValidationResult(
-                $"{SectionName}:{nameof(LifetimeMinutes)} must be between 1 and {MaximumLifetimeMinutes.ToString(CultureInfo.InvariantCulture)}; it is {LifetimeMinutes.ToString(CultureInfo.InvariantCulture)}.",
+                $"{SectionName}:{nameof(LifetimeMinutes)} must be between {MinimumLifetimeMinutes.ToString(CultureInfo.InvariantCulture)} and {MaximumLifetimeMinutes.ToString(CultureInfo.InvariantCulture)}; it is {LifetimeMinutes.ToString(CultureInfo.InvariantCulture)}.",
                 [nameof(LifetimeMinutes)]);
         }
     }
