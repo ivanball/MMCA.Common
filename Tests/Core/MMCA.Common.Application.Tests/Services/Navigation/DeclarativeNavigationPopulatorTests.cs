@@ -1,3 +1,5 @@
+using AwesomeAssertions;
+using Microsoft.Extensions.Logging;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Interfaces.Navigation;
 using MMCA.Common.Application.Services.Navigation;
@@ -9,6 +11,7 @@ namespace MMCA.Common.Application.Tests.Services.Navigation;
 public sealed class DeclarativeNavigationPopulatorTests
 {
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
+    private readonly Mock<ILogger<DeclarativeNavigationPopulator<NavigationPopulatorStubEntity>>> _logger = new();
 
     // ── Empty entities ──
     [Fact]
@@ -18,9 +21,7 @@ public sealed class DeclarativeNavigationPopulatorTests
         descriptor.Setup(d => d.PropertyName).Returns("Nav");
         descriptor.Setup(d => d.RequiresChildren).Returns(false);
 
-        var sut = new DeclarativeNavigationPopulator<NavigationPopulatorStubEntity>(
-            _unitOfWork.Object,
-            [descriptor.Object]);
+        var sut = CreateSut([descriptor.Object]);
 
         var metadata = new NavigationMetadata();
         AddUnsupportedInclude(metadata, "Nav");
@@ -40,9 +41,7 @@ public sealed class DeclarativeNavigationPopulatorTests
         descriptor.Setup(d => d.PropertyName).Returns("Nav");
         descriptor.Setup(d => d.RequiresChildren).Returns(false);
 
-        var sut = new DeclarativeNavigationPopulator<NavigationPopulatorStubEntity>(
-            _unitOfWork.Object,
-            [descriptor.Object]);
+        var sut = CreateSut([descriptor.Object]);
 
         IReadOnlyCollection<NavigationPopulatorStubEntity> entities = [new NavigationPopulatorStubEntity { Id = 1 }];
         var metadata = new NavigationMetadata();
@@ -64,9 +63,7 @@ public sealed class DeclarativeNavigationPopulatorTests
         descriptor.Setup(d => d.LoadAsync(It.IsAny<IReadOnlyCollection<NavigationPopulatorStubEntity>>(), _unitOfWork.Object, It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
-        var sut = new DeclarativeNavigationPopulator<NavigationPopulatorStubEntity>(
-            _unitOfWork.Object,
-            [descriptor.Object]);
+        var sut = CreateSut([descriptor.Object]);
 
         IReadOnlyCollection<NavigationPopulatorStubEntity> entities = [new NavigationPopulatorStubEntity { Id = 1 }];
         var metadata = new NavigationMetadata();
@@ -87,9 +84,7 @@ public sealed class DeclarativeNavigationPopulatorTests
         descriptor.Setup(d => d.PropertyName).Returns("Category");
         descriptor.Setup(d => d.RequiresChildren).Returns(false);
 
-        var sut = new DeclarativeNavigationPopulator<NavigationPopulatorStubEntity>(
-            _unitOfWork.Object,
-            [descriptor.Object]);
+        var sut = CreateSut([descriptor.Object]);
 
         IReadOnlyCollection<NavigationPopulatorStubEntity> entities = [new NavigationPopulatorStubEntity { Id = 1 }];
         var metadata = new NavigationMetadata();
@@ -112,9 +107,7 @@ public sealed class DeclarativeNavigationPopulatorTests
         descriptor.Setup(d => d.LoadAsync(It.IsAny<IReadOnlyCollection<NavigationPopulatorStubEntity>>(), _unitOfWork.Object, It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
-        var sut = new DeclarativeNavigationPopulator<NavigationPopulatorStubEntity>(
-            _unitOfWork.Object,
-            [descriptor.Object]);
+        var sut = CreateSut([descriptor.Object]);
 
         IReadOnlyCollection<NavigationPopulatorStubEntity> entities = [new NavigationPopulatorStubEntity { Id = 1 }];
         var metadata = new NavigationMetadata();
@@ -135,9 +128,7 @@ public sealed class DeclarativeNavigationPopulatorTests
         descriptor.Setup(d => d.PropertyName).Returns("Category");
         descriptor.Setup(d => d.RequiresChildren).Returns(false);
 
-        var sut = new DeclarativeNavigationPopulator<NavigationPopulatorStubEntity>(
-            _unitOfWork.Object,
-            [descriptor.Object]);
+        var sut = CreateSut([descriptor.Object]);
 
         IReadOnlyCollection<NavigationPopulatorStubEntity> entities = [new NavigationPopulatorStubEntity { Id = 1 }];
         var metadata = new NavigationMetadata();
@@ -164,9 +155,7 @@ public sealed class DeclarativeNavigationPopulatorTests
         childDescriptor.Setup(d => d.PropertyName).Returns("Items");
         childDescriptor.Setup(d => d.RequiresChildren).Returns(true);
 
-        var sut = new DeclarativeNavigationPopulator<NavigationPopulatorStubEntity>(
-            _unitOfWork.Object,
-            [fkDescriptor.Object, childDescriptor.Object]);
+        var sut = CreateSut([fkDescriptor.Object, childDescriptor.Object]);
 
         IReadOnlyCollection<NavigationPopulatorStubEntity> entities = [new NavigationPopulatorStubEntity { Id = 1 }];
         var metadata = new NavigationMetadata();
@@ -183,7 +172,83 @@ public sealed class DeclarativeNavigationPopulatorTests
             Times.Never);
     }
 
+    // ── Coverage (the host-start check reads it) ──
+    [Fact]
+    public void Handles_ANavigationADescriptorLoadsUnderTheMatchingFlag()
+    {
+        var sut = CreateSut([Descriptor("Category", requiresChildren: false), Descriptor("Items", requiresChildren: true)]);
+
+        sut.Handles(Navigation("Category", NavigationType.ForeignKey)).Should().BeTrue();
+        sut.Handles(Navigation("Items", NavigationType.ChildCollection)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Handles_IsFalse_ForANavigationNoDescriptorNames()
+    {
+        var sut = CreateSut([Descriptor("Category", requiresChildren: false)]);
+
+        sut.Handles(Navigation("Owner", NavigationType.ForeignKey)).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Handles_IsFalse_WhenTheDescriptorIsLoadedByTheOtherIncludeFlag()
+    {
+        // A foreign-key descriptor for a collection navigation would only run under includeFKs, while
+        // the collection is requested under includeChildren: it never loads.
+        var sut = CreateSut([Descriptor("Items", requiresChildren: false)]);
+
+        sut.Handles(Navigation("Items", NavigationType.ChildCollection)).Should().BeFalse();
+    }
+
+    // ── Runtime warning instead of a silent skip ──
+    [Fact]
+    public async Task PopulateAsync_WithAnUnsupportedNavigationNoDescriptorLoads_LogsAWarningNamingIt()
+    {
+        _logger.Setup(l => l.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
+        var sut = CreateSut([Descriptor("Category", requiresChildren: false)]);
+        IReadOnlyCollection<NavigationPopulatorStubEntity> entities = [new NavigationPopulatorStubEntity { Id = 1 }];
+        var metadata = new NavigationMetadata();
+        AddUnsupportedInclude(metadata, "Category");
+        AddUnsupportedInclude(metadata, "Owner");
+
+        await sut.PopulateAsync(entities, metadata, includeFKs: true, includeChildren: false, CancellationToken.None);
+
+        _logger.Verify(
+            l => l.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((state, _) => $"{state}".Contains(".Owner", StringComparison.Ordinal)),
+                It.IsAny<Exception?>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Once);
+        _logger.Verify(
+            l => l.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((state, _) => $"{state}".Contains(".Category", StringComparison.Ordinal)),
+                It.IsAny<Exception?>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Never);
+    }
+
     // ── Helpers ──
+    private DeclarativeNavigationPopulator<NavigationPopulatorStubEntity> CreateSut(
+        IReadOnlyList<INavigationDescriptor<NavigationPopulatorStubEntity>> descriptors) =>
+        new(_unitOfWork.Object, descriptors, _logger.Object);
+
+    private static INavigationDescriptor<NavigationPopulatorStubEntity> Descriptor(string propertyName, bool requiresChildren)
+    {
+        var descriptor = new Mock<INavigationDescriptor<NavigationPopulatorStubEntity>>();
+        descriptor.Setup(d => d.PropertyName).Returns(propertyName);
+        descriptor.Setup(d => d.RequiresChildren).Returns(requiresChildren);
+        descriptor.Setup(d => d.LoadAsync(It.IsAny<IReadOnlyCollection<NavigationPopulatorStubEntity>>(), It.IsAny<IUnitOfWork>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        return descriptor.Object;
+    }
+
+    private static NavigationPropertyInfo Navigation(string propertyName, NavigationType type) =>
+        new(propertyName, type, typeof(NavigationPopulatorStubEntity), typeof(NavigationPopulatorStubEntity));
+
     private static void AddUnsupportedInclude(NavigationMetadata metadata, string propertyName)
     {
         var method = typeof(NavigationMetadata).GetMethod(

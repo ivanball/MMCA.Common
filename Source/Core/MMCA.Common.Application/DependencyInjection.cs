@@ -7,6 +7,7 @@ using MMCA.Common.Application.Auth.SoftDeletedUsers;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
+using MMCA.Common.Application.Interfaces.Navigation;
 using MMCA.Common.Application.Services.Events;
 using MMCA.Common.Application.Services.Navigation;
 using MMCA.Common.Application.Services.Query;
@@ -47,6 +48,14 @@ public static partial class DependencyInjection
 
             services.TryAddSingleton<INavigationMetadataProvider, NavigationMetadataProvider>();
             services.TryAddSingleton<IEntityQueryPipeline, EntityQueryPipeline>();
+
+            // The default populator for every entity: a no-op, because a navigation EF Core can
+            // include needs no manual loading. An open generic, so a module registers a closed
+            // INavigationPopulator<TEntity> only for an entity with a cross-data-source navigation;
+            // the container always prefers that closed registration over this one. The host-start
+            // check (NavigationPopulatorStartupValidator) fails when a cross-source navigation is
+            // left on this default.
+            services.TryAdd(ServiceDescriptor.Scoped(typeof(INavigationPopulator<>), typeof(NullNavigationPopulator<>)));
 
             // A factory, not a type registration: a Development host validates every registration at
             // build, and only a factory defers the writer's dependencies to the moment it is resolved,

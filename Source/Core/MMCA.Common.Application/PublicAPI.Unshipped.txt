@@ -1,1 +1,13 @@
 #nullable enable
+*REMOVED*MMCA.Common.Application.Services.Navigation.DeclarativeNavigationPopulator<TEntity>.DeclarativeNavigationPopulator(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, System.Collections.Generic.IReadOnlyList<MMCA.Common.Application.Services.Navigation.INavigationDescriptor<TEntity>!>! descriptors) -> void
+MMCA.Common.Application.Services.Navigation.DeclarativeNavigationPopulator<TEntity>.DeclarativeNavigationPopulator(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, System.Collections.Generic.IReadOnlyList<MMCA.Common.Application.Services.Navigation.INavigationDescriptor<TEntity>!>! descriptors, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Application.Services.Navigation.DeclarativeNavigationPopulator<TEntity>!>! logger) -> void
+MMCA.Common.Application.Services.Navigation.DeclarativeNavigationPopulator<TEntity>.Handles(MMCA.Common.Application.Interfaces.Navigation.NavigationPropertyInfo! navigation) -> bool
+MMCA.Common.Application.Services.Navigation.NullNavigationPopulator<TEntity>.Handles(MMCA.Common.Application.Interfaces.Navigation.NavigationPropertyInfo! navigation) -> bool
+MMCA.Common.Application.Interfaces.Navigation.INavigationPopulatorCoverage
+MMCA.Common.Application.Interfaces.Navigation.INavigationPopulatorCoverage.Handles(MMCA.Common.Application.Interfaces.Navigation.NavigationPropertyInfo! navigation) -> bool
+MMCA.Common.Application.Auth.Validation.RegisterRequestValidator
+MMCA.Common.Application.Auth.Validation.RegisterRequestValidator.RegisterRequestValidator() -> void
+const MMCA.Common.Application.Auth.Validation.RegisterRequestValidator.EmailMaxLength = 100 -> int
+const MMCA.Common.Application.Auth.Validation.RegisterRequestValidator.NameMaxLength = 100 -> int
+MMCA.Common.Application.Auth.Validation.ChangePasswordRequestValidator
+MMCA.Common.Application.Auth.Validation.ChangePasswordRequestValidator.ChangePasswordRequestValidator() -> void
