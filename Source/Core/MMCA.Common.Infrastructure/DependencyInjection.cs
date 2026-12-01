@@ -131,6 +131,11 @@ public static partial class DependencyInjection
             services.TryAddScoped<IRepositoryFactory, RepositoryFactory>();
             services.TryAddScoped<IUnitOfWork, UnitOfWork>();
 
+            // The explicit audit-trail writer (a personal-data export records itself through it).
+            // Always registered so a handler can depend on it unconditionally; it is inert until
+            // AddAuditTrail and AuditTrail:Enabled put the trail table in the model.
+            services.TryAddScoped<IAuditTrailWriter, Persistence.AuditTrail.AuditTrailWriter>();
+
             // Assembly scan: discovers all EF entity configurations from this assembly and registers
             // them as their implemented interfaces (scoped, matching DbContext lifetime).
             services.AddAssignableTypes(
