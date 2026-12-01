@@ -4,7 +4,8 @@ namespace MMCA.Common.UI.Services.Auth.Tokens;
 /// WebAssembly token storage (cookie-only, no localStorage). The access token lives <b>in memory only</b>
 /// and is hydrated/refreshed on demand from the HttpOnly cookies via the same-origin
 /// <c>/auth/session/token</c> endpoint (<see cref="ITokenRefresher"/>). The refresh token is never readable
-/// by JS. <see cref="SetTokensAsync"/> seeds the cookies at login via <see cref="ISessionCookieSync"/>.
+/// by JS. <see cref="SetTokensAsync"/> reports the login to <see cref="ISessionCookieSync"/>, which writes
+/// nothing from the browser: the server already wrote the cookies when it obtained the tokens.
 /// Hoisted from the app WASM clients (it carries no app-specific state); its Blazor Server sibling is
 /// <c>ServerTokenStorageService</c> in MMCA.Common.UI.Web.
 /// <para>

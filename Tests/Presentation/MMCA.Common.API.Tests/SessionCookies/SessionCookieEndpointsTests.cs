@@ -12,55 +12,43 @@ namespace MMCA.Common.API.Tests.SessionCookies;
 
 /// <summary>
 /// In-memory TestServer smoke tests over the mapped session-cookie routes:
-/// <c>POST/DELETE /auth/session-cookie</c> seed and clear the HttpOnly cookies, and
-/// <c>POST /auth/session/token</c> enforces the Sec-Fetch-Site cross-site guard, returns 401
+/// <c>DELETE /auth/session-cookie</c> clears the HttpOnly cookies behind the Sec-Fetch-Site
+/// cross-site guard, and <c>POST /auth/session/token</c> enforces the same guard, returns 401
 /// JSON with no session, and never serializes the refresh token to the browser.
 /// </summary>
 public sealed class SessionCookieEndpointsTests
 {
-    // ── POST /auth/session-cookie ──
+    // ── DELETE /auth/session-cookie ──
     [Fact]
-    public async Task PostSessionCookie_SeedsBothHttpOnlyCookies_AndReturns204()
+    public async Task DeleteSessionCookie_CrossSiteRequest_Returns403AndClearsNothing()
     {
         using var host = await CreateHostAsync(new StubRefresher(result: null));
         using HttpClient client = host.GetTestClient();
+        using var request = new HttpRequestMessage(HttpMethod.Delete, "/auth/session-cookie");
+        request.Headers.Add("Sec-Fetch-Site", "cross-site");
 
-        using var response = await client.PostAsJsonAsync(
-            "/auth/session-cookie",
-            new SessionCookieEndpoints.SessionCookieRequest("the-access", "the-refresh"));
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var setCookies = GetSetCookies(response);
-        setCookies.Should().HaveCount(2);
-        setCookies.Should().ContainSingle(c => c.StartsWith($"{SessionCookieEndpoints.AccessTokenCookieName}=the-access", StringComparison.Ordinal));
-        setCookies.Should().ContainSingle(c => c.StartsWith($"{SessionCookieEndpoints.RefreshTokenCookieName}=the-refresh", StringComparison.Ordinal));
-        setCookies.Should().OnlyContain(c => c.Contains("httponly", StringComparison.OrdinalIgnoreCase));
-    }
-
-    // L184: the anonymous POST used to hand a missing token to Response.Cookies.Append, which threw
-    // and answered 500 with an error-level log entry.
-    [Theory]
-    [InlineData("{}")]
-    [InlineData("""{"accessToken":"the-access"}""")]
-    [InlineData("""{"refreshToken":"the-refresh"}""")]
-    [InlineData("""{"accessToken":"   ","refreshToken":"the-refresh"}""")]
-    [InlineData("""{"accessToken":"the-access","refreshToken":""}""")]
-    public async Task PostSessionCookie_WithAMissingToken_Returns400AndSetsNoCookie(string body)
-    {
-        using var host = await CreateHostAsync(new StubRefresher(result: null));
-        using HttpClient client = host.GetTestClient();
-        using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
-
-        using var response = await client.PostAsync(
-            new Uri("/auth/session-cookie", UriKind.Relative),
-            content,
-            TestContext.Current.CancellationToken);
-
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(
+            HttpStatusCode.Forbidden,
+            "another site must not be able to sign the user out");
         GetSetCookies(response).Should().BeEmpty();
     }
 
-    // ── DELETE /auth/session-cookie ──
+    [Fact]
+    public async Task DeleteSessionCookie_SameOriginRequest_IsNotBlockedByCrossSiteGuard()
+    {
+        using var host = await CreateHostAsync(new StubRefresher(result: null));
+        using HttpClient client = host.GetTestClient();
+        using var request = new HttpRequestMessage(HttpMethod.Delete, "/auth/session-cookie");
+        request.Headers.Add("Sec-Fetch-Site", "same-origin");
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        GetSetCookies(response).Should().HaveCount(2);
+    }
+
     [Fact]
     public async Task DeleteSessionCookie_ExpiresBothCookies_AndReturns204()
     {
@@ -123,10 +111,12 @@ public sealed class SessionCookieEndpointsTests
     }
 
     [Fact]
-    public async Task PostSessionToken_ValidSession_ReturnsAccessTokenButNeverTheRefreshToken()
+    public async Task PostSessionToken_ValidSession_ReturnsClaimsOnlyTokenButNeverTheRefreshToken()
     {
         var expiry = new DateTime(2026, 7, 5, 12, 30, 0, DateTimeKind.Utc);
-        using var host = await CreateHostAsync(new StubRefresher(new SessionTokenResult("the-access-token", expiry)));
+        var accessToken = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().WriteToken(
+            new System.IdentityModel.Tokens.Jwt.JwtSecurityToken(claims: [new System.Security.Claims.Claim("sub", "7")]));
+        using var host = await CreateHostAsync(new StubRefresher(new SessionTokenResult(accessToken, expiry)));
         using HttpClient client = host.GetTestClient();
 
         using var response = await client.PostAsync(new Uri("/auth/session/token", UriKind.Relative), content: null);
@@ -134,7 +124,7 @@ public sealed class SessionCookieEndpointsTests
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         SessionTokenResponse? payload = await response.Content.ReadFromJsonAsync<SessionTokenResponse>();
         payload.Should().NotBeNull();
-        payload!.AccessToken.Should().Be("the-access-token");
+        payload!.AccessToken.Should().Be(SessionClaimsToken.Create(accessToken), "the browser gets the claims, never the credential");
         payload.AccessTokenExpiry.Should().Be(expiry);
 
         string raw = await response.Content.ReadAsStringAsync();

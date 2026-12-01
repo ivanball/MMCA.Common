@@ -853,15 +853,16 @@ public sealed class OAuthControllerBaseTests
 
 // [ApiController] mirrors the attribute set the XML docs on OAuthControllerBase tell consumers to
 // apply to their derived controller, and satisfies AV0014 from the Asp.Versioning analyzers.
+// The lock is uncontended, so the exchange tests exercise the read-and-burn itself.
 [ApiController]
 internal sealed class TestOAuthController(
     IAuthenticationService authenticationService,
     ICacheService cacheService,
     IConfiguration configuration)
-    : OAuthControllerBase(authenticationService, cacheService, configuration);
+    : OAuthControllerBase(authenticationService, cacheService, configuration, FreeDistributedLock.Instance);
 
-// The same controller handed an IDistributedLock through the base's optional constructor parameter,
-// the way a consumer's DI-activated subclass receives it.
+// The same controller handed a recording IDistributedLock through the base's constructor, the way a
+// consumer's DI-activated subclass receives it.
 [ApiController]
 internal sealed class LockingTestOAuthController(
     IAuthenticationService authenticationService,
@@ -869,3 +870,18 @@ internal sealed class LockingTestOAuthController(
     IConfiguration configuration,
     IDistributedLock distributedLock)
     : OAuthControllerBase(authenticationService, cacheService, configuration, distributedLock);
+
+/// <summary>An uncontended <see cref="IDistributedLock"/>: every acquire succeeds.</summary>
+internal sealed class FreeDistributedLock : IDistributedLock, IAsyncDisposable
+{
+    public static readonly FreeDistributedLock Instance = new();
+
+    public Task<IAsyncDisposable?> TryAcquireAsync(
+        string key,
+        TimeSpan ttl,
+        TimeSpan wait,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IAsyncDisposable?>(this);
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+}

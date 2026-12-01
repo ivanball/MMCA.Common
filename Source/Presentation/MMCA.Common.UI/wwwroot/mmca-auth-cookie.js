@@ -1,26 +1,10 @@
-// Mirrors the in-memory JWT (supplied as an argument by ISessionCookieSync, never read from
-// localStorage) into an HttpOnly cookie on the UI host's origin so SSR prerender of [Authorize] pages
-// works after right-click -> "Open in new tab" or F5. Invoked via JS interop in Blazor Server and
-// WebAssembly in the default mode. On a host with the same-origin API proxy enabled, the Server
-// circuit uses mmcaAuthHandoff.setCookie (below) instead, and a POST here writes nothing (the host is
-// claims-only and answers 204).
-// Both helpers return whether the endpoint answered 2xx, so the caller can tell a written cookie from
-// a failed one (a 429 from the host limiter, a dropped connection). The clear is tried twice.
+// Clears the HttpOnly session cookies on the UI host's origin at logout (invoked via JS interop by
+// ISessionCookieSync in Blazor Server and WebAssembly). Nothing on this page ever writes those
+// cookies: the server is their only writer, when it obtains or rotates the tokens itself, and a
+// Blazor Server circuit seeds them through mmcaAuthHandoff.setCookie (below) with an opaque handoff.
+// Returns whether the endpoint answered 2xx, so the caller can tell a cleared cookie from a failed
+// clear (a 429 from the host limiter, a dropped connection). The clear is tried twice.
 window.mmcaAuthCookie = {
-    set: async function (accessToken, refreshToken) {
-        try {
-            const response = await fetch('/auth/session-cookie', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'same-origin',
-                body: JSON.stringify({ accessToken: accessToken, refreshToken: refreshToken })
-            });
-            return response.ok;
-        } catch (e) {
-            console.warn('mmcaAuthCookie.set failed', e);
-            return false;
-        }
-    },
     clear: async function () {
         let ok = false;
         for (let attempt = 0; attempt < 2 && !ok; attempt++) {

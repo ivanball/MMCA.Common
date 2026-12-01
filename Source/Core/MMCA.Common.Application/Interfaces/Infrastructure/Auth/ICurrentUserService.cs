@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MMCA.Common.Shared.Auth;
 
 namespace MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 
@@ -46,13 +47,9 @@ public interface ICurrentUserService
     {
         get
         {
-            var claimed = User?.Claims
-                .Where(claim =>
-                    string.Equals(claim.Type, ClaimTypes.Role, StringComparison.Ordinal)
-                    || string.Equals(claim.Type, "role", StringComparison.Ordinal)
-                    || string.Equals(claim.Type, "roles", StringComparison.Ordinal))
-                .Select(claim => claim.Value)
-                .ToArray() ?? [];
+            // ClaimsPrincipalExtensions.GetRoleValues is the one role-claim predicate; it null-guards
+            // the principal, which is declared non-nullable but may be null on a test double.
+            var claimed = User.GetRoleValues().ToArray();
 
             if (claimed.Length > 0)
             {

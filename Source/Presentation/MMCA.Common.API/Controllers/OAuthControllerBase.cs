@@ -38,26 +38,21 @@ namespace MMCA.Common.API.Controllers;
 /// carries the class-level routing/versioning attributes (not reliably inherited):
 /// <c>[ApiController][Route("auth/oauth")][ApiVersion("1.0")]</c>.
 /// <para>
-/// Multi-replica hosts: give the subclass an <see cref="IDistributedLock"/> constructor parameter and
-/// pass it to the four-argument base constructor (<c>AddCaching</c> registers a Redis-backed lock when
-/// an <c>IConnectionMultiplexer</c> is present). <see cref="ExchangeAsync"/> then reads and burns the
-/// single-use code inside that lock, so two replicas redeeming the same code at the same instant
-/// cannot both mint the token pair. A subclass that keeps the three-argument constructor gets no lock
-/// and the unlocked read-then-burn, which is single-use only per replica.
+/// The subclass passes an <see cref="IDistributedLock"/> (<c>AddCaching</c> always registers one:
+/// Redis-backed when an <c>IConnectionMultiplexer</c> is present). <see cref="ExchangeAsync"/> reads and
+/// burns the single-use code inside that lock, so two replicas redeeming the same code at the same
+/// instant cannot both mint the token pair.
 /// </para>
 /// </summary>
 /// <param name="authenticationService">Issues the local token pair for an external sign-in.</param>
 /// <param name="cacheService">Holds the single-use exchange codes.</param>
 /// <param name="configuration">Supplies the <c>OAuth</c> settings (UI base URL, allowed return schemes).</param>
-/// <param name="distributedLock">
-/// The lock that makes the code exchange atomic across replicas, or <see langword="null"/> to redeem
-/// without one.
-/// </param>
+/// <param name="distributedLock">The lock that makes the code exchange atomic across replicas.</param>
 public abstract class OAuthControllerBase(
     IAuthenticationService authenticationService,
     ICacheService cacheService,
     IConfiguration configuration,
-    IDistributedLock? distributedLock) : ControllerBase
+    IDistributedLock distributedLock) : ControllerBase
 {
     /// <summary>
     /// The configuration key that holds the UI base URL the OAuth completion redirects to (the
@@ -91,21 +86,6 @@ public abstract class OAuthControllerBase(
     // caller that cannot get the lock within five is answered as an invalid code.
     private static readonly TimeSpan RedeemLockTimeToLive = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan RedeemLockWait = TimeSpan.FromSeconds(5);
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OAuthControllerBase"/> class without a distributed
-    /// lock: the exchange code is read and burned unlocked, which is single-use per replica only.
-    /// </summary>
-    /// <param name="authenticationService">Issues the local token pair for an external sign-in.</param>
-    /// <param name="cacheService">Holds the single-use exchange codes.</param>
-    /// <param name="configuration">Supplies the <c>OAuth</c> settings.</param>
-    protected OAuthControllerBase(
-        IAuthenticationService authenticationService,
-        ICacheService cacheService,
-        IConfiguration configuration)
-        : this(authenticationService, cacheService, configuration, distributedLock: null)
-    {
-    }
 
     /// <summary>
     /// Initiates the Google OAuth2 login flow by redirecting to Google's consent screen.
@@ -300,11 +280,6 @@ public abstract class OAuthControllerBase(
         }
 
         var cacheKey = OAuthExchangeCodePrefix + request.Code;
-
-        if (distributedLock is null)
-        {
-            return await RedeemExchangeCodeAsync(cacheKey, cancellationToken).ConfigureAwait(false);
-        }
 
         // The read and the burn are one critical section: without it, two replicas that both read
         // before either removes would both hand out the token pair. A contended redeem is answered

@@ -61,11 +61,44 @@ public static class ClaimsPrincipalExtensions
         principal is null
             ? []
             : principal.Claims
-                .Where(claim =>
-                    string.Equals(claim.Type, ClaimTypes.Role, StringComparison.Ordinal)
-                    || string.Equals(claim.Type, "role", StringComparison.Ordinal)
-                    || string.Equals(claim.Type, "roles", StringComparison.Ordinal))
+                .Where(claim => claim.IsRoleClaim())
                 .Select(claim => claim.Value);
+
+    /// <summary>
+    /// Whether <paramref name="claim"/> is a role claim under one of the spellings
+    /// <see cref="GetRoleValues"/> reads: the standard <see cref="ClaimTypes.Role"/> URI, or the raw
+    /// <c>role</c>/<c>roles</c> claim.
+    /// </summary>
+    /// <remarks>
+    /// SECURITY: the ONE role-claim predicate. Every reader that classifies claims as roles (the
+    /// current-user service, feature targeting, multi-factor role withholding) goes through it, so
+    /// none of them can drift from what the authorization handler treats as a role.
+    /// </remarks>
+    /// <param name="claim">The claim to classify; a null claim is not a role claim.</param>
+    /// <param name="includeIdentityRoleClaimType">
+    /// Also match the claim type the claim's own identity names as its role claim type
+    /// (<see cref="ClaimsIdentity.RoleClaimType"/>, what <see cref="ClaimsPrincipal.IsInRole(string)"/>
+    /// reads). A reader that removes role claims sets it, so a role the BCL check would still see
+    /// cannot stay behind.
+    /// </param>
+    /// <returns><see langword="true"/> when the claim is a role claim.</returns>
+    public static bool IsRoleClaim(this Claim? claim, bool includeIdentityRoleClaimType = false)
+    {
+        if (claim is null)
+        {
+            return false;
+        }
+
+        if (string.Equals(claim.Type, ClaimTypes.Role, StringComparison.Ordinal)
+            || string.Equals(claim.Type, "role", StringComparison.Ordinal)
+            || string.Equals(claim.Type, "roles", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return includeIdentityRoleClaimType
+            && string.Equals(claim.Type, claim.Subject?.RoleClaimType, StringComparison.Ordinal);
+    }
 
     /// <summary>
     /// Whether the principal holds <paramref name="role"/> under any of the claim types

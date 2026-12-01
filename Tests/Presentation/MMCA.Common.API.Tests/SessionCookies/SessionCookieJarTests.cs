@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,20 +22,48 @@ public sealed class SessionCookieJarTests
 {
     private static readonly TimeSpan ExpectedLifetime = TimeSpan.FromDays(7);
 
+    private static readonly IDataProtector AccessProtector =
+        SessionCookieJar.CreateAccessTokenProtector(TestCookieProtection.Provider);
+
     // ── Append ──
     [Fact]
-    public void Append_WritesBothTokenCookies()
+    public void Append_WritesBothTokenCookies_TheAccessTokenProtected()
     {
         var context = new DefaultHttpContext();
 
-        SessionCookieJar.Append(context, "access-value", "refresh-value", CreateEnvironment(Environments.Production));
+        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Production));
 
         var cookies = ParseSetCookies(context);
         cookies.Should().HaveCount(2);
+        var access = cookies.Should().ContainSingle(c => c.Name == SessionCookieEndpoints.AccessTokenCookieName).Subject;
+        access.Value.ToString().Should().NotBe("access-value", "the access token is written DataProtection-protected");
+        TestCookieProtection.Unprotect(access.Value.ToString()).Should().Be("access-value");
         cookies.Should().ContainSingle(c =>
-            c.Name == SessionCookieEndpoints.AccessTokenCookieName && c.Value == "access-value");
-        cookies.Should().ContainSingle(c =>
-            c.Name == SessionCookieEndpoints.RefreshTokenCookieName && c.Value == "refresh-value");
+            c.Name == SessionCookieEndpoints.RefreshTokenCookieName && c.Value == "refresh-value",
+            "the refresh cookie stays as issued: opaque and validated server-side");
+    }
+
+    // -- ReadAccessToken --
+    [Fact]
+    public void ReadAccessToken_RoundTripsAProtectedCookie()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Cookie = $"{SessionCookieEndpoints.AccessTokenCookieName}={TestCookieProtection.Protect("the-token")}";
+
+        SessionCookieJar.ReadAccessToken(context.Request, AccessProtector).Should().Be("the-token");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not-protected-at-all")]
+    [InlineData("eyJhbGciOiJub25lIn0.eyJzdWIiOiIxIn0.")]
+    [InlineData("!!!not*base64url!!!")]
+    public void ReadAccessToken_WhenTheValueDoesNotUnprotect_ReadsAsNoCookie(string value)
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Cookie = $"{SessionCookieEndpoints.AccessTokenCookieName}={value}";
+
+        SessionCookieJar.ReadAccessToken(context.Request, AccessProtector).Should().BeNull();
     }
 
     [Fact]
@@ -42,7 +71,7 @@ public sealed class SessionCookieJarTests
     {
         var context = new DefaultHttpContext();
 
-        SessionCookieJar.Append(context, "access-value", "refresh-value", CreateEnvironment(Environments.Production));
+        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Production));
 
         foreach (SetCookieHeaderValue cookie in ParseSetCookies(context))
         {
@@ -66,7 +95,7 @@ public sealed class SessionCookieJarTests
                 .BuildServiceProvider(),
         };
 
-        SessionCookieJar.Append(context, "access-value", "refresh-value", CreateEnvironment(Environments.Production));
+        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Production));
 
         foreach (SetCookieHeaderValue cookie in ParseSetCookies(context))
         {
@@ -85,7 +114,7 @@ public sealed class SessionCookieJarTests
                 .BuildServiceProvider(),
         };
 
-        SessionCookieJar.Append(context, "access-value", "refresh-value", CreateEnvironment(Environments.Production));
+        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Production));
 
         foreach (SetCookieHeaderValue cookie in ParseSetCookies(context))
         {
@@ -98,7 +127,7 @@ public sealed class SessionCookieJarTests
     {
         var context = new DefaultHttpContext();
 
-        SessionCookieJar.Append(context, "access-value", "refresh-value", CreateEnvironment(Environments.Development));
+        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Development));
 
         foreach (SetCookieHeaderValue cookie in ParseSetCookies(context))
         {
@@ -116,7 +145,7 @@ public sealed class SessionCookieJarTests
         var context = new DefaultHttpContext();
         context.Request.IsHttps = true;
 
-        SessionCookieJar.Append(context, "access-value", "refresh-value", CreateEnvironment(Environments.Development));
+        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Development));
 
         foreach (SetCookieHeaderValue cookie in ParseSetCookies(context))
         {

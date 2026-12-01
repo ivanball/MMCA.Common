@@ -5,8 +5,8 @@ using System.Text;
 namespace MMCA.Common.API.SessionCookies;
 
 /// <summary>
-/// Builds the claims-only token a browser receives when the host keeps every credential server-side
-/// (<see cref="SessionCookieSettings.ClaimsOnlyBrowserTokens"/>). It is the access token's own payload
+/// Builds the claims-only token a browser receives: the host keeps every credential server-side, so
+/// <c>POST /auth/session/token</c> answers with this instead of the access token. It is the access token's own payload
 /// under an unsecured JWT header (<c>alg</c> <c>none</c>) with an empty signature: the client can still
 /// read the user's claims and the expiry to render its authentication state, but the token authorizes
 /// nothing, because every API validates signatures and rejects an unsigned token.

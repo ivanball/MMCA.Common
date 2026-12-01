@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Infrastructure.Notifications;
 using MMCA.Common.Infrastructure.Notifications.Push;
@@ -27,7 +28,7 @@ public sealed class NotificationHubConnectionCapTests
         context.SetupGet(c => c.User).Returns(new ClaimsPrincipal(
             new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId)], authenticationType: "TestAuth")));
 
-        return new NotificationHub(Options.Create(settings))
+        return new NotificationHub(Options.Create(settings), NullLogger<NotificationHub>.Instance)
         {
             Groups = Mock.Of<IGroupManager>(),
             Context = context.Object,

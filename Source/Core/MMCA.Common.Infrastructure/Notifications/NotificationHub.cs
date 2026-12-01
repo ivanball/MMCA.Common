@@ -2,6 +2,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
 using MMCA.Common.Infrastructure.Notifications.Push;
@@ -15,15 +16,17 @@ namespace MMCA.Common.Infrastructure.Notifications;
 /// <see cref="Notifications.Live.SignalRLiveChannelPublisher"/>, both using <see cref="IHubContext{THub}"/>.
 /// </summary>
 /// <param name="settings">Push settings, including the channel-key shape pattern.</param>
+/// <param name="logger">Logs a channel join refused because no entitlement check is registered.</param>
 /// <param name="joinAuthorizer">
-/// Optional entitlement check consulted before a connection joins a channel. Optional and defaulted
-/// so an existing host keeps working unchanged; a host that publishes anything to a channel that is
-/// not public to every signed-in user must register one, because the shape pattern alone lets any
-/// authenticated caller subscribe to any well-formed key.
+/// The entitlement check consulted before a connection joins a channel. A host that uses channels
+/// must register one: with none registered every join is refused (fail closed), because the shape
+/// pattern alone would let any authenticated caller subscribe to any well-formed key. A host that
+/// uses no channels needs none; user-targeted notifications do not go through channels.
 /// </param>
 [Authorize]
-public sealed class NotificationHub(
+public sealed partial class NotificationHub(
     IOptions<PushNotificationSettings> settings,
+    ILogger<NotificationHub> logger,
     IChannelJoinAuthorizer? joinAuthorizer = null) : Hub
 {
     /// <summary>The SignalR method name clients listen on to receive notifications.</summary>
@@ -150,15 +153,15 @@ public sealed class NotificationHub(
         return Groups.RemoveFromGroupAsync(Context.ConnectionId, channelKey, Context.ConnectionAborted);
     }
 
-    // SECURITY: shape is not entitlement. Without an authorizer the hub keeps its historical
-    // behaviour (any authenticated caller may join any well-formed key); with one, a caller who is
-    // not entitled to the channel is refused before the group membership is created, so it never
-    // receives a single published payload.
+    // SECURITY: shape is not entitlement. Without an authorizer the join is refused (fail closed);
+    // with one, a caller who is not entitled to the channel is refused before the group membership
+    // is created, so it never receives a single published payload.
     private async Task EnsureAuthorizedForChannelAsync(string channelKey)
     {
         if (joinAuthorizer is null)
         {
-            return;
+            LogJoinRefusedNoAuthorizer(logger, channelKey);
+            throw new HubException("Not authorized for this channel.");
         }
 
         var allowed = await joinAuthorizer
@@ -182,4 +185,7 @@ public sealed class NotificationHub(
             throw new HubException("Invalid channel key.");
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Channel join to {ChannelKey} refused: no IChannelJoinAuthorizer is registered, so channel joins fail closed")]
+    private static partial void LogJoinRefusedNoAuthorizer(ILogger logger, string channelKey);
 }
