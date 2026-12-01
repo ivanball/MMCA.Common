@@ -102,7 +102,7 @@ public static partial class DependencyInjection
             // in-framework callers pair the two: the API idempotency filter guards its execute-then-store
             // window, password-reset token redemption guards its read, compare and remove of one cache
             // record, the two-factor authenticator guards its read, compare and write of an account's
-            // last accepted time step, OAuthControllerBase (when given a lock) guards its
+            // last accepted time step, OAuthControllerBase guards its
             // read-and-burn of a single-use exchange code, and PasskeyChallenges guards each challenge
             // redemption and each account's passkey deletes. Redis when a multiplexer is
             // registered, process-local (and warn-once) otherwise, mirroring the cache above.

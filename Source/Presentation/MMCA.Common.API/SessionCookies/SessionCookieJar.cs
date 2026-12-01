@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,23 +10,66 @@ using MMCA.Common.Infrastructure.Auth;
 namespace MMCA.Common.API.SessionCookies;
 
 /// <summary>
-/// Single place that writes and clears the HttpOnly auth cookies, so the endpoints, the
+/// Single place that writes, reads and clears the HttpOnly auth cookies, so the endpoints, the
 /// server-side refresher, and the SSR middleware all use identical cookie options.
 /// </summary>
+/// <remarks>
+/// The server is the only writer of these cookies. The access-token cookie carries the token
+/// protected with ASP.NET Core DataProtection (<see cref="SessionCookieEndpoints.AccessTokenCookieProtectionPurpose"/>), so a
+/// browser cannot plant a self-made token in it: the claims-reading session-cookie handler never
+/// validates the JWT signature, and an unprotect failure reads as no access cookie at all (the
+/// refresh cookie then re-issues one). The refresh cookie stays as issued: it is opaque and the
+/// identity endpoint validates it server-side on every exchange.
+/// </remarks>
 internal static class SessionCookieJar
 {
     // The refresh-token lifetime's default (JwtSettings.RefreshTokenExpirationDays), used when the
     // host configures neither the cookie lifetime nor the Jwt section.
     private static readonly TimeSpan DefaultLifetime = TimeSpan.FromDays(7);
 
-    internal static void Append(HttpContext context, string accessToken, string refreshToken, IWebHostEnvironment environment) =>
-        Append(context, accessToken, refreshToken, environment, SameSiteMode.Lax);
+    /// <summary>Creates the protector for the access-token cookie.</summary>
+    /// <param name="provider">The host's DataProtection provider.</param>
+    /// <returns>The protector under <see cref="SessionCookieEndpoints.AccessTokenCookieProtectionPurpose"/>.</returns>
+    internal static IDataProtector CreateAccessTokenProtector(IDataProtectionProvider provider)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+        return provider.CreateProtector(SessionCookieEndpoints.AccessTokenCookieProtectionPurpose);
+    }
 
-    internal static void Append(HttpContext context, string accessToken, string refreshToken, IWebHostEnvironment environment, SameSiteMode sameSite)
+    internal static void Append(HttpContext context, IDataProtector accessTokenProtector, string accessToken, string refreshToken, IWebHostEnvironment environment) =>
+        Append(context, accessTokenProtector, accessToken, refreshToken, environment, SameSiteMode.Lax);
+
+    internal static void Append(HttpContext context, IDataProtector accessTokenProtector, string accessToken, string refreshToken, IWebHostEnvironment environment, SameSiteMode sameSite)
     {
         var options = BuildOptions(context, environment, ResolveLifetime(context), sameSite);
-        context.Response.Cookies.Append(SessionCookieEndpoints.AccessTokenCookieName, accessToken, options);
+        context.Response.Cookies.Append(SessionCookieEndpoints.AccessTokenCookieName, accessTokenProtector.Protect(accessToken), options);
         context.Response.Cookies.Append(SessionCookieEndpoints.RefreshTokenCookieName, refreshToken, options);
+    }
+
+    /// <summary>
+    /// Reads the access token from the request's access-token cookie, unprotecting it. A missing
+    /// cookie, or one that does not unprotect (written by anyone but this server, under a rotated-out
+    /// key, or tampered with), reads as no access cookie: <see langword="null"/>, never an exception.
+    /// </summary>
+    /// <param name="request">The request.</param>
+    /// <param name="accessTokenProtector">The protector from <see cref="CreateAccessTokenProtector"/>.</param>
+    /// <returns>The access token, or <see langword="null"/>.</returns>
+    internal static string? ReadAccessToken(HttpRequest request, IDataProtector accessTokenProtector)
+    {
+        var value = request.Cookies[SessionCookieEndpoints.AccessTokenCookieName];
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        try
+        {
+            return accessTokenProtector.Unprotect(value);
+        }
+        catch (Exception ex) when (ex is CryptographicException or FormatException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

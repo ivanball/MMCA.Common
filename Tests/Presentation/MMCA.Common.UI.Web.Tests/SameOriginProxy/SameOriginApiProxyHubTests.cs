@@ -60,7 +60,7 @@ public sealed class SameOriginApiProxyHubTests : IAsyncLifetime
         await using var proxy = await StartProxyAsync(Address(upstream));
 
         using var socket = new ClientWebSocket();
-        socket.Options.SetRequestHeader("Cookie", $"{SessionCookieEndpoints.AccessTokenCookieName}={access}; {SessionCookieEndpoints.RefreshTokenCookieName}=refresh-1");
+        socket.Options.SetRequestHeader("Cookie", $"{SessionCookieEndpoints.AccessTokenCookieName}={TestCookieProtection.Protect(access)}; {SessionCookieEndpoints.RefreshTokenCookieName}=refresh-1");
         socket.Options.SetRequestHeader("Origin", Address(proxy));
         await socket.ConnectAsync(HubUri(proxy), cancellationToken);
 
@@ -82,7 +82,7 @@ public sealed class SameOriginApiProxyHubTests : IAsyncLifetime
         await using var proxy = await StartProxyAsync(Address(upstream));
 
         using var socket = new ClientWebSocket();
-        socket.Options.SetRequestHeader("Cookie", $"{SessionCookieEndpoints.AccessTokenCookieName}={Jwt.Create(DateTime.UtcNow.AddMinutes(10))}");
+        socket.Options.SetRequestHeader("Cookie", $"{SessionCookieEndpoints.AccessTokenCookieName}={TestCookieProtection.Protect(Jwt.Create(DateTime.UtcNow.AddMinutes(10)))}");
         socket.Options.SetRequestHeader("Origin", "https://evil.example.com");
         Func<Task> connect = () => socket.ConnectAsync(HubUri(proxy), cancellationToken);
 
@@ -101,7 +101,7 @@ public sealed class SameOriginApiProxyHubTests : IAsyncLifetime
 
         using var invoker = new HttpMessageInvoker(new SocketsHttpHandler());
         using var socket = Http2Socket();
-        socket.Options.SetRequestHeader("Cookie", $"{SessionCookieEndpoints.AccessTokenCookieName}={access}; {SessionCookieEndpoints.RefreshTokenCookieName}=refresh-1");
+        socket.Options.SetRequestHeader("Cookie", $"{SessionCookieEndpoints.AccessTokenCookieName}={TestCookieProtection.Protect(access)}; {SessionCookieEndpoints.RefreshTokenCookieName}=refresh-1");
         socket.Options.SetRequestHeader("Origin", Address(proxy));
         socket.Options.SetRequestHeader("Sec-Fetch-Site", "same-origin");
         await socket.ConnectAsync(HubUri(proxy), invoker, cancellationToken);
@@ -126,7 +126,7 @@ public sealed class SameOriginApiProxyHubTests : IAsyncLifetime
 
         using var invoker = new HttpMessageInvoker(new SocketsHttpHandler());
         using var socket = Http2Socket();
-        socket.Options.SetRequestHeader("Cookie", $"{SessionCookieEndpoints.AccessTokenCookieName}={Jwt.Create(DateTime.UtcNow.AddMinutes(10))}");
+        socket.Options.SetRequestHeader("Cookie", $"{SessionCookieEndpoints.AccessTokenCookieName}={TestCookieProtection.Protect(Jwt.Create(DateTime.UtcNow.AddMinutes(10)))}");
         socket.Options.SetRequestHeader("Origin", "https://evil.example.com");
         Func<Task> connect = () => socket.ConnectAsync(HubUri(proxy), invoker, cancellationToken);
 
@@ -177,7 +177,7 @@ public sealed class SameOriginApiProxyHubTests : IAsyncLifetime
             VersionPolicy = HttpVersionPolicy.RequestVersionExact,
         };
         request.Headers.Protocol = protocol;
-        request.Headers.Add("Cookie", $"{SessionCookieEndpoints.AccessTokenCookieName}={Jwt.Create(DateTime.UtcNow.AddMinutes(10))}");
+        request.Headers.Add("Cookie", $"{SessionCookieEndpoints.AccessTokenCookieName}={TestCookieProtection.Protect(Jwt.Create(DateTime.UtcNow.AddMinutes(10)))}");
         if (origin is not null)
         {
             request.Headers.Add("Origin", origin);
@@ -255,6 +255,7 @@ public sealed class SameOriginApiProxyHubTests : IAsyncLifetime
             builder.Services.AddRouting();
             builder.Services.AddServerAuthSessionCookie(upstreamAddress);
             builder.Services.AddCommonSameOriginApiProxy(builder.Configuration);
+            builder.Services.UseTestCookieProtection();
         },
         app => app.MapCommonSameOriginApiProxy(),
         protocols);

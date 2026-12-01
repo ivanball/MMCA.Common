@@ -10,6 +10,7 @@ using MMCA.Common.UI.Services.Auth.Tokens;
 using MMCA.Common.UI.Services.Capabilities.Notifications;
 using MMCA.Common.UI.Services.Preferences;
 using MMCA.Common.UI.Web.Services;
+using MMCA.Common.UI.Web.Tests.SameOriginProxy;
 using Moq;
 
 namespace MMCA.Common.UI.Web.Tests.Services;
@@ -42,7 +43,7 @@ public sealed class ServerSignInPreferenceReadTests
         var refresher = new Mock<ITokenRefresher>();
         var storage = new ServerTokenStorageService(
             accessor.Object,
-            new CookieTokenReader(accessor.Object),
+            new CookieTokenReader(accessor.Object, TestCookieProtection.Provider),
             cookieSync.Object,
             refresher.Object);
 

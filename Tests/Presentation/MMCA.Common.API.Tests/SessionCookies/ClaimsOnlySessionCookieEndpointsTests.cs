@@ -15,15 +15,15 @@ using MMCA.Common.API.SessionCookies;
 namespace MMCA.Common.API.Tests.SessionCookies;
 
 /// <summary>
-/// The session-cookie endpoints under <see cref="SessionCookieSettings.ClaimsOnlyBrowserTokens"/> (set
-/// by the same-origin API proxy): the token endpoint hands script a claims-only token instead of the
-/// credential, the cookie-seeding POST ignores tokens posted by script, and the cookies carry the
-/// configured SameSite. The default mode is pinned by <see cref="SessionCookieEndpointsTests"/>.
+/// The session-cookie endpoints are claims-only toward the browser on every host: the token endpoint
+/// hands script a claims-only token instead of the credential, no endpoint accepts tokens from
+/// script (the server is the only writer of the cookies), and the cookies carry the configured
+/// SameSite. The routes themselves are pinned by <see cref="SessionCookieEndpointsTests"/>.
 /// </summary>
 public sealed class ClaimsOnlySessionCookieEndpointsTests
 {
     [Fact]
-    public async Task PostSessionToken_ClaimsOnly_ReturnsAnUnsignedClaimsCopy_NeverTheCredential()
+    public async Task PostSessionToken_ReturnsAnUnsignedClaimsCopy_NeverTheCredential()
     {
         var accessToken = new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
             claims: [new Claim("sub", "42")],
@@ -31,7 +31,7 @@ public sealed class ClaimsOnlySessionCookieEndpointsTests
             signingCredentials: new SigningCredentials(
                 new SymmetricSecurityKey(Encoding.UTF8.GetBytes("claims-only-endpoint-tests-key-long-enough-for-hs256")),
                 SecurityAlgorithms.HmacSha256)));
-        using var host = await CreateHostAsync(claimsOnly: true, new SessionTokenResult(accessToken, DateTime.UtcNow.AddMinutes(10)));
+        using var host = await CreateHostAsync(new SessionTokenResult(accessToken, DateTime.UtcNow.AddMinutes(10)));
         using HttpClient client = host.GetTestClient();
 
         using var response = await client.PostAsync(new Uri("/auth/session/token", UriKind.Relative), content: null, TestContext.Current.CancellationToken);
@@ -43,42 +43,28 @@ public sealed class ClaimsOnlySessionCookieEndpointsTests
     }
 
     [Fact]
-    public async Task PostSessionCookie_ClaimsOnly_IgnoresScriptSuppliedTokens()
+    public async Task PostSessionCookie_IsNotMapped_SoScriptCannotSeedTheCookies()
     {
-        using var host = await CreateHostAsync(claimsOnly: true, result: null);
+        using var host = await CreateHostAsync(result: null);
         using HttpClient client = host.GetTestClient();
-
-        using var response = await client.PostAsJsonAsync(
-            "/auth/session-cookie",
-            new SessionCookieEndpoints.SessionCookieRequest("forged-access", "forged-refresh"),
-            TestContext.Current.CancellationToken);
-
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        response.Headers.Contains("Set-Cookie").Should().BeFalse("only the server writes the cookies in claims-only mode");
-    }
-
-    [Fact]
-    public async Task PostSessionCookie_ClaimsOnly_WithNoTokens_StillReturns204()
-    {
-        // L184: the missing-token 400 applies only where the tokens are used; a claims-only host
-        // ignores the body, so a client written for the default mode keeps signing in.
-        using var host = await CreateHostAsync(claimsOnly: true, result: null);
-        using HttpClient client = host.GetTestClient();
-        using var content = new StringContent("{}", Encoding.UTF8, "application/json");
+        using var content = new StringContent(
+            """{"accessToken":"forged-access","refreshToken":"forged-refresh"}""",
+            Encoding.UTF8,
+            "application/json");
 
         using var response = await client.PostAsync(
             new Uri("/auth/session-cookie", UriKind.Relative),
             content,
             TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        response.IsSuccessStatusCode.Should().BeFalse("the server is the only writer of the session cookies");
         response.Headers.Contains("Set-Cookie").Should().BeFalse();
     }
 
     [Fact]
     public async Task DeleteSessionCookie_UsesTheConfiguredSameSite()
     {
-        using var host = await CreateHostAsync(claimsOnly: true, result: null);
+        using var host = await CreateHostAsync(result: null);
         using HttpClient client = host.GetTestClient();
 
         using var response = await client.DeleteAsync(new Uri("/auth/session-cookie", UriKind.Relative), TestContext.Current.CancellationToken);
@@ -86,7 +72,7 @@ public sealed class ClaimsOnlySessionCookieEndpointsTests
         response.Headers.GetValues("Set-Cookie").Should().OnlyContain(c => c.Contains("samesite=strict", StringComparison.OrdinalIgnoreCase));
     }
 
-    private static Task<IHost> CreateHostAsync(bool claimsOnly, SessionTokenResult? result) =>
+    private static Task<IHost> CreateHostAsync(SessionTokenResult? result) =>
         new HostBuilder()
             .ConfigureWebHost(webBuilder => webBuilder
                 .UseTestServer()
@@ -95,11 +81,7 @@ public sealed class ClaimsOnlySessionCookieEndpointsTests
                 {
                     services.AddRouting();
                     services.AddSingleton<ICookieSessionRefresher>(new StubRefresher(result));
-                    services.Configure<SessionCookieSettings>(settings =>
-                    {
-                        settings.ClaimsOnlyBrowserTokens = claimsOnly;
-                        settings.SameSite = SameSiteMode.Strict;
-                    });
+                    services.Configure<SessionCookieSettings>(settings => settings.SameSite = SameSiteMode.Strict);
                 })
                 .Configure(app =>
                 {

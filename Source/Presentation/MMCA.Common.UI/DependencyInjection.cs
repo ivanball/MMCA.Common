@@ -288,9 +288,10 @@ public static class DependencyInjection
         }
 
         /// <summary>
-        /// Registers the session-cookie sync used to mirror the client's in-memory tokens into the
-        /// HttpOnly cookie read by server-side SSR prerender. Called from both the Blazor
-        /// Server (UI.Web) host and the WebAssembly client.
+        /// Registers the browser session-cookie sync (<see cref="JsFetchSessionCookieSync"/>): it clears the
+        /// HttpOnly session cookies at logout and writes nothing on sign-in, because the server is the only
+        /// writer of those cookies. Called from both the Blazor Server (UI.Web) host and the WebAssembly
+        /// client.
         /// </summary>
         public IServiceCollection AddClientAuthSessionCookieSync()
         {

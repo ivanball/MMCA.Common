@@ -1,13 +1,19 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 
 namespace MMCA.Common.API.SessionCookies;
 
 /// <summary>
-/// Reads the auth JWT and refresh token from the request cookies written by
-/// <see cref="SessionCookieEndpoints"/>. Used by the server-side token storage
-/// during SSR prerender, when JS interop (localStorage) is unreachable.
+/// Reads the auth JWT and refresh token from the request cookies the server wrote
+/// (<see cref="ISessionCookieStore"/> and the server-side refresher). Used by the server-side token
+/// storage during SSR prerender, when JS interop (localStorage) is unreachable.
 /// </summary>
-public sealed class CookieTokenReader(IHttpContextAccessor httpContextAccessor)
+/// <param name="httpContextAccessor">Supplies the current request.</param>
+/// <param name="dataProtectionProvider">
+/// Unprotects the access-token cookie, which the server writes protected with ASP.NET Core
+/// DataProtection; a value that does not unprotect reads as no access cookie.
+/// </param>
+public sealed class CookieTokenReader(IHttpContextAccessor httpContextAccessor, IDataProtectionProvider dataProtectionProvider)
 {
     /// <summary>
     /// <see cref="HttpContext.Items"/> key under which <see cref="CookieSessionRefresher"/> stashes a
@@ -16,10 +22,12 @@ public sealed class CookieTokenReader(IHttpContextAccessor httpContextAccessor)
     /// </summary>
     internal const string FreshAccessTokenItemKey = "mmca.fresh-access-token";
 
+    private readonly IDataProtector _accessTokenProtector = SessionCookieJar.CreateAccessTokenProtector(dataProtectionProvider);
+
     /// <summary>
     /// Returns the access token the current request renders as: a live view-as overlay's token first
     /// (<see cref="ViewAsOverlayCookie"/>, ADR-137), else a token the refresher just minted, else the
-    /// session access cookie.
+    /// unprotected session access cookie.
     /// </summary>
     /// <returns>The access token, or <see langword="null"/>.</returns>
     public string? ReadAccessToken()
@@ -41,9 +49,11 @@ public sealed class CookieTokenReader(IHttpContextAccessor httpContextAccessor)
             return freshToken;
         }
 
-        return context.Request.Cookies[SessionCookieEndpoints.AccessTokenCookieName];
+        return SessionCookieJar.ReadAccessToken(context.Request, _accessTokenProtector);
     }
 
+    /// <summary>Returns the refresh token from its cookie (stored as issued, not protected).</summary>
+    /// <returns>The refresh token, or <see langword="null"/>.</returns>
     public string? ReadRefreshToken() =>
         httpContextAccessor.HttpContext?.Request.Cookies[SessionCookieEndpoints.RefreshTokenCookieName];
 }

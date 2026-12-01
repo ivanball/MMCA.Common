@@ -19,9 +19,9 @@ namespace MMCA.Common.UI.Web.SameOriginProxy;
 /// <remarks>
 /// <para>
 /// <b>What changes when a host opts in.</b> The session cookies become <c>SameSite=Strict</c> (by
-/// default) and claims-only toward the browser: <c>/auth/session/token</c> answers with
-/// <see cref="SessionClaimsToken"/> and <c>POST /auth/session-cookie</c> stops accepting tokens from
-/// script. <c>/client-config</c> adds <c>api.sameOriginApiEndpoint</c>, which switches the WebAssembly
+/// default); toward the browser they stay claims-only as on every host (<c>/auth/session/token</c>
+/// answers with <see cref="SessionClaimsToken"/>, and only the server writes the cookies).
+/// <c>/client-config</c> adds <c>api.sameOriginApiEndpoint</c>, which switches the WebAssembly
 /// client's <c>"APIClient"</c> and notification hub to the proxy. The Blazor Server circuit keeps
 /// calling the gateway server-to-server and exchanges tokens with the cookies only as protected
 /// handoffs (<c>/auth/session/handoff</c>, <c>/auth/session-cookie/handoff</c>).
@@ -41,7 +41,7 @@ public static class SameOriginApiProxyServiceExtensions
         /// <summary>
         /// Registers the same-origin API proxy: binds and validates <see cref="SameOriginApiProxySettings"/>
         /// (section <c>"SameOriginApiProxy"</c>, gateway defaulting to <c>Api:ApiEndpoint</c>), tightens the
-        /// session cookies (Strict, claims-only toward the browser), registers YARP's forwarder, and
+        /// session cookies (Strict by default), registers YARP's forwarder, and
         /// replaces the Blazor Server circuit's <see cref="ITokenRefresher"/> and
         /// <see cref="ISessionCookieSync"/> with the protected-handoff implementations. Pair with
         /// <c>MapCommonSameOriginApiProxy()</c>.
@@ -67,11 +67,7 @@ public static class SameOriginApiProxyServiceExtensions
                 ServiceDescriptor.Singleton<IValidateOptions<SameOriginApiProxySettings>, SameOriginApiProxySettingsValidator>());
 
             services.AddOptions<SessionCookieSettings>()
-                .Configure<IOptions<SameOriginApiProxySettings>>((cookie, proxy) =>
-                {
-                    cookie.SameSite = proxy.Value.SessionCookieSameSite;
-                    cookie.ClaimsOnlyBrowserTokens = true;
-                });
+                .Configure<IOptions<SameOriginApiProxySettings>>((cookie, proxy) => cookie.SameSite = proxy.Value.SessionCookieSameSite);
 
             services.AddHttpForwarder();
             services.AddDataProtection();

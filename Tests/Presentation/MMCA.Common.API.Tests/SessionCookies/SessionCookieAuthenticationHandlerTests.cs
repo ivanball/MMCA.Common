@@ -54,6 +54,22 @@ public sealed class SessionCookieAuthenticationHandlerTests
     }
 
     [Fact]
+    public async Task AuthenticateAsync_WhenCookieHoldsABrowserPlantedToken_ReturnsNoResult()
+    {
+        // A well-formed, unexpired, self-made JWT written straight into the cookie: the server never
+        // protected it, so it reads as no access cookie and grants no identity.
+        string forged = CreateJwt(expires: DateTime.UtcNow.AddMinutes(10), new Claim(ClaimTypes.Role, "Admin"));
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Cookie = $"{SessionCookieEndpoints.AccessTokenCookieName}={forged}";
+        var sut = await CreateSutAsync(context);
+
+        AuthenticateResult result = await sut.AuthenticateAsync();
+
+        result.None.Should().BeTrue();
+        result.Succeeded.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task AuthenticateAsync_WhenTokenExpired_Fails()
     {
         string token = CreateJwt(expires: DateTime.UtcNow.AddMinutes(-5), new Claim("user_id", "42"));
@@ -159,7 +175,7 @@ public sealed class SessionCookieAuthenticationHandlerTests
     private static DefaultHttpContext CreateContextWithAccessCookie(string token)
     {
         var context = new DefaultHttpContext();
-        context.Request.Headers.Cookie = $"{SessionCookieEndpoints.AccessTokenCookieName}={token}";
+        context.Request.Headers.Cookie = $"{SessionCookieEndpoints.AccessTokenCookieName}={TestCookieProtection.Protect(token)}";
         return context;
     }
 
@@ -185,7 +201,7 @@ public sealed class SessionCookieAuthenticationHandlerTests
             options.Object,
             NullLoggerFactory.Instance,
             UrlEncoder.Default,
-            new CookieTokenReader(accessor.Object));
+            new CookieTokenReader(accessor.Object, TestCookieProtection.Provider));
 
         var scheme = new AuthenticationScheme(
             SessionCookieAuthenticationHandler.SchemeName,

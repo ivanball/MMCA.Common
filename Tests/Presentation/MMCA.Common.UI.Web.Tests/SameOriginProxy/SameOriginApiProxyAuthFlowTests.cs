@@ -46,7 +46,7 @@ public sealed class SameOriginApiProxyAuthFlowTests : IAsyncLifetime
         response.Headers.CacheControl!.NoStore.Should().BeTrue();
 
         var cookies = ProxyHost.SetCookies(response);
-        cookies.Should().Contain(c => c.StartsWith($"{SessionCookieEndpoints.AccessTokenCookieName}={_gateway.LoginAccessToken}", StringComparison.Ordinal));
+        TestCookieProtection.ReadAccessCookie(cookies).Should().Be(_gateway.LoginAccessToken, "the server writes the access cookie DataProtection-protected");
         cookies.Should().Contain(c => c.StartsWith($"{SessionCookieEndpoints.RefreshTokenCookieName}={FakeGateway.LoginRefreshToken}", StringComparison.Ordinal));
         cookies.Should().OnlyContain(c => c.Contains("httponly", StringComparison.OrdinalIgnoreCase) && c.Contains("samesite=strict", StringComparison.OrdinalIgnoreCase));
     }
@@ -67,7 +67,7 @@ public sealed class SameOriginApiProxyAuthFlowTests : IAsyncLifetime
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         body.Should().NotContain(_gateway.LoginAccessToken).And.NotContain(FakeGateway.LoginRefreshToken);
         var cookies = ProxyHost.SetCookies(response);
-        cookies.Should().Contain(c => c.StartsWith($"{SessionCookieEndpoints.AccessTokenCookieName}={_gateway.LoginAccessToken}", StringComparison.Ordinal));
+        TestCookieProtection.ReadAccessCookie(cookies).Should().Be(_gateway.LoginAccessToken, "the server writes the access cookie DataProtection-protected");
         cookies.Should().Contain(c => c.StartsWith($"{SessionCookieEndpoints.RefreshTokenCookieName}={FakeGateway.LoginRefreshToken}", StringComparison.Ordinal));
     }
 
@@ -87,7 +87,7 @@ public sealed class SameOriginApiProxyAuthFlowTests : IAsyncLifetime
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         body.Should().NotContain(_gateway.LoginAccessToken).And.NotContain(FakeGateway.LoginRefreshToken);
         var cookies = ProxyHost.SetCookies(response);
-        cookies.Should().Contain(c => c.StartsWith($"{SessionCookieEndpoints.AccessTokenCookieName}={_gateway.LoginAccessToken}", StringComparison.Ordinal));
+        TestCookieProtection.ReadAccessCookie(cookies).Should().Be(_gateway.LoginAccessToken, "the server writes the access cookie DataProtection-protected");
         cookies.Should().Contain(c => c.StartsWith($"{SessionCookieEndpoints.RefreshTokenCookieName}={FakeGateway.LoginRefreshToken}", StringComparison.Ordinal));
     }
 
