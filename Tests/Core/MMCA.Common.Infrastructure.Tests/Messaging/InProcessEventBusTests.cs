@@ -37,7 +37,13 @@ public sealed class InProcessEventBusTests : IDisposable
             .Returns((DataSource engine, string _) => DataSourceKey.Default(engine));
 
         IOptions<OutboxSettings> options = Options.Create(_outboxSettings);
-        _sut = new InProcessEventBus(_mockDbContextFactory.Object, _mockDispatcher.Object, _mockResolver.Object, options, timeProvider: TimeProvider.System);
+        _sut = new InProcessEventBus(
+            _mockDbContextFactory.Object,
+            _mockDispatcher.Object,
+            _mockResolver.Object,
+            options,
+            TimeProvider.System,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<InProcessEventBus>.Instance);
     }
 
     public void Dispose() => _testContext.Dispose();
@@ -77,7 +83,7 @@ public sealed class InProcessEventBusTests : IDisposable
             .WithParameterName("integrationEvents");
     }
 
-    // ── Batch dispatches every event in a single call ──
+    // -- Batch dispatches each event in its own call --
     [Fact]
     public async Task PublishBatch_DispatchesEachEvent()
     {
@@ -87,11 +93,16 @@ public sealed class InProcessEventBusTests : IDisposable
 
         await _sut.PublishAsync(events, CancellationToken.None);
 
-        // The batch is dispatched in one call carrying every event (one save + one
-        // set-based mark-processed instead of two round trips per event).
+        // One dispatch per event (the G4-2 shape the save interceptor uses), so a throwing handler
+        // settles only its own event instead of every event after it in the batch.
         _mockDispatcher.Verify(
             x => x.DispatchAsync(
-                It.Is<IEnumerable<IDomainEvent>>(e => e.Contains(event1.Object) && e.Contains(event2.Object)),
+                It.Is<IEnumerable<IDomainEvent>>(e => e.Take(2).Count() == 1 && e.Contains(event1.Object)),
+                CancellationToken.None),
+            Times.Once);
+        _mockDispatcher.Verify(
+            x => x.DispatchAsync(
+                It.Is<IEnumerable<IDomainEvent>>(e => e.Take(2).Count() == 1 && e.Contains(event2.Object)),
                 CancellationToken.None),
             Times.Once);
     }

@@ -378,9 +378,17 @@ public sealed partial class DomainEventSaveChangesInterceptor(
             if (state.LocalEvents.Length > 0)
             {
                 if (state.LocalOutboxEntries.Count == 0)
-                    await DispatchUnbackedAsync(state.LocalEvents, cancellationToken).ConfigureAwait(false);
+                {
+                    await InProcessDispatch.DispatchUnbackedAsync(domainEventDispatcher, logger, state.LocalEvents, cancellationToken)
+                        .ConfigureAwait(false);
+                }
                 else
-                    (delivered, undelivered) = await DispatchBackedAsync(state, cancellationToken).ConfigureAwait(false);
+                {
+                    // LocalEvents and LocalOutboxEntries are built together in capture order, one entry per event.
+                    (delivered, undelivered) = await InProcessDispatch.DispatchBackedAsync(
+                        domainEventDispatcher, logger, state.LocalEvents, state.LocalOutboxEntries, cancellationToken)
+                        .ConfigureAwait(false);
+                }
             }
 
             RemoveCapturedEvents(state);
@@ -392,7 +400,7 @@ public sealed partial class DomainEventSaveChangesInterceptor(
                 // Release the lease the failed (and held-back) rows were inserted under, so the
                 // processor can take them once the processing delay has elapsed rather than after
                 // the full lease, then signal it to pick them up.
-                await ReleaseLocalLeaseAsync(context, undelivered, state.LocalLeaseToken).ConfigureAwait(false);
+                await InProcessDispatch.ReleaseLeaseAsync(context, undelivered, state.LocalLeaseToken, logger).ConfigureAwait(false);
                 outboxSignal.Signal();
             }
             else if (state.HasIntegrationEvents)
@@ -405,11 +413,11 @@ public sealed partial class DomainEventSaveChangesInterceptor(
 #pragma warning restore CA1031
         {
             // Reached only by a cancellation or a failed finalize: a handler failure is settled per
-            // event inside DispatchBackedAsync. Neither outcome was recorded, so every local row of
-            // the save goes back to the processor (a row already stamped processed is unaffected by
-            // the release, and its handlers do not run again).
+            // event inside InProcessDispatch.DispatchBackedAsync. Neither outcome was recorded, so
+            // every local row of the save goes back to the processor (a row already stamped processed
+            // is unaffected by the release, and its handlers do not run again).
             LogDispatchError(logger, ex);
-            await ReleaseLocalLeaseAsync(context, state.LocalOutboxEntries, state.LocalLeaseToken).ConfigureAwait(false);
+            await InProcessDispatch.ReleaseLeaseAsync(context, state.LocalOutboxEntries, state.LocalLeaseToken, logger).ConfigureAwait(false);
 
             if (state.LocalOutboxEntries.Count > 0 || state.HasIntegrationEvents)
                 outboxSignal.Signal();
@@ -418,109 +426,6 @@ public sealed partial class DomainEventSaveChangesInterceptor(
         {
             // Idempotent — covers the dispatch-failure path.
             RemoveCapturedEvents(state);
-        }
-    }
-
-    /// <summary>
-    /// Dispatches outbox-backed local events one at a time and reports each one's outcome, so the
-    /// caller finalizes exactly the events that succeeded (G4-2). Before this, one call dispatched the
-    /// whole save and stopped at the first throwing event; nothing was marked processed, so the
-    /// outbox processor re-ran the handlers of every event BEFORE the failure and the events after
-    /// it waited for a poll they did not need.
-    /// <para>
-    /// A failure stops only the later events that share the failed event's ordering key
-    /// (<see cref="IHasOrderingKey"/>): they are handed to the processor unattempted, behind their
-    /// predecessor, because running them now would deliver that key out of order. Unkeyed events and
-    /// other keys carry on. The isolation is per event, not per handler, exactly as on the unbacked
-    /// path. A cancellation is not a delivery failure and propagates.
-    /// </para>
-    /// </summary>
-    /// <returns>The outbox entries of the events that succeeded, and of those that failed or were held back.</returns>
-    private async Task<(IReadOnlyList<OutboxMessage> Delivered, IReadOnlyList<OutboxMessage> Undelivered)> DispatchBackedAsync(
-        CapturedState state,
-        CancellationToken cancellationToken)
-    {
-        // LocalEvents and LocalOutboxEntries are built together in capture order, one entry per event.
-        List<OutboxMessage> delivered = [with(state.LocalOutboxEntries.Count)];
-        List<OutboxMessage> undelivered = [];
-        HashSet<string>? failedKeys = null;
-
-        for (var i = 0; i < state.LocalEvents.Length; i++)
-        {
-            var domainEvent = state.LocalEvents[i];
-            var entry = state.LocalOutboxEntries[i];
-
-            if (entry.OrderingKey is { } heldKey && failedKeys?.Contains(heldKey) == true)
-            {
-                undelivered.Add(entry);
-                continue;
-            }
-
-            try
-            {
-                await domainEventDispatcher.DispatchAsync([domainEvent], cancellationToken).ConfigureAwait(false);
-                delivered.Add(entry);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-            {
-                LogLocalEventDispatchFailed(logger, domainEvent.GetType().Name, ex);
-                undelivered.Add(entry);
-
-                if (entry.OrderingKey is { } failedKey)
-                    (failedKeys ??= [with(StringComparer.Ordinal)]).Add(failedKey);
-            }
-        }
-
-        return (delivered, undelivered);
-    }
-
-    /// <summary>
-    /// Dispatches events that no outbox row backs (the outbox is off, or the engine is not
-    /// relational) one at a time. Nothing retries such an event, so one throwing handler must not
-    /// take the later events of the save down with it: each failure is logged at Error, naming the
-    /// event type, and the next event still dispatches. The isolation is per event, not per handler:
-    /// the dispatcher runs one event's handlers in sequence, so a throwing handler still skips the
-    /// handlers registered after it for that same event. A host whose handlers must all run, or run
-    /// again, enables the outbox.
-    /// </summary>
-    private async Task DispatchUnbackedAsync(IDomainEvent[] events, CancellationToken cancellationToken)
-    {
-        foreach (var domainEvent in events)
-        {
-            try
-            {
-                await domainEventDispatcher.DispatchAsync([domainEvent], cancellationToken).ConfigureAwait(false);
-            }
-#pragma warning disable CA1031 // An unbacked domain event's handler failure is logged; the save already committed
-            catch (Exception ex)
-#pragma warning restore CA1031
-            {
-                LogUnbackedDispatchFailed(logger, domainEvent.GetType().Name, ex);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Clears the lease on the given local rows of this save, guarded by the save's lease token.
-    /// Best effort: when it fails the rows simply wait out the lease, and a failure here must not
-    /// escape the save that already committed. <see cref="CancellationToken.None"/> on purpose,
-    /// because a dispatch that failed by cancellation still has to hand its rows back.
-    /// </summary>
-    private async Task ReleaseLocalLeaseAsync(ApplicationDbContext context, IReadOnlyList<OutboxMessage> entries, Guid? localLeaseToken)
-    {
-        if (localLeaseToken is not { } leaseToken || entries.Count == 0)
-            return;
-
-        try
-        {
-            await OutboxFinalizer.ReleaseLeaseAsync(context, entries, leaseToken, CancellationToken.None)
-                .ConfigureAwait(false);
-        }
-#pragma warning disable CA1031 // Lease release is best-effort: the lease expires on its own
-        catch (Exception ex)
-#pragma warning restore CA1031
-        {
-            LogLeaseReleaseFailed(logger, ex);
         }
     }
 
@@ -538,15 +443,6 @@ public sealed partial class DomainEventSaveChangesInterceptor(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "In-process domain event dispatch failed; the outbox processor will retry")]
     private static partial void LogDispatchError(ILogger logger, Exception exception);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "In-process dispatch of domain event {EventType} failed; the outbox processor will retry it")]
-    private static partial void LogLocalEventDispatchFailed(ILogger logger, string eventType, Exception exception);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "In-process domain event {EventType} dispatch failed and no outbox row backs it (outbox disabled or non-relational engine): the event is not retried")]
-    private static partial void LogUnbackedDispatchFailed(ILogger logger, string eventType, Exception exception);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not release the outbox lease after a failed in-process dispatch; the outbox processor will retry once the lease expires")]
-    private static partial void LogLeaseReleaseFailed(ILogger logger, Exception exception);
 
     /// <summary>One tracked aggregate root and the exact events captured from it for this save.</summary>
     /// <param name="Entry">The tracked aggregate root.</param>

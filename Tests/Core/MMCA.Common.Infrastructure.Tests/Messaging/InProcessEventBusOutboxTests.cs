@@ -2,6 +2,7 @@ using System.Reflection;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
@@ -28,8 +29,12 @@ public sealed class InProcessEventBusOutboxTests : IDisposable
     private readonly Mock<IDomainEventDispatcher> _mockDispatcher = new();
     private readonly Mock<IDataSourceResolver> _mockResolver = new();
     private readonly OutboxSettings _outboxSettings = new() { DataSource = DataSource.SQLServer };
+    private readonly RecordingLogger<InProcessEventBus> _logger = new();
     private readonly TestOutboxContext _testContext;
     private readonly InProcessEventBus _sut;
+
+    /// <summary>Every keyed event the dispatcher was handed, in order, failed ones included.</summary>
+    private readonly List<string> _dispatched = [];
 
     public InProcessEventBusOutboxTests()
     {
@@ -41,8 +46,7 @@ public sealed class InProcessEventBusOutboxTests : IDisposable
             .Setup(x => x.ResolveLogical(It.IsAny<DataSource>(), It.IsAny<string>()))
             .Returns((DataSource engine, string _) => DataSourceKey.Default(engine));
 
-        IOptions<OutboxSettings> options = Options.Create(_outboxSettings);
-        _sut = new InProcessEventBus(_mockDbContextFactory.Object, _mockDispatcher.Object, _mockResolver.Object, options, timeProvider: TimeProvider.System);
+        _sut = CreateBus();
     }
 
     public void Dispose() => _testContext.Dispose();
@@ -97,13 +101,7 @@ public sealed class InProcessEventBusOutboxTests : IDisposable
     [Fact]
     public async Task PublishAsync_WithOutboxDisabled_DispatchesDirectlyAndWritesNoRows()
     {
-        var sut = new InProcessEventBus(
-            _mockDbContextFactory.Object,
-            _mockDispatcher.Object,
-            _mockResolver.Object,
-            Options.Create(_outboxSettings),
-            timeProvider: TimeProvider.System,
-            Options.Create(new MessageBusSettings { EnableOutbox = false }));
+        var sut = CreateBus(new MessageBusSettings { EnableOutbox = false });
         var integrationEvent = new TestIntegrationEvent { DateOccurred = DateTime.UtcNow };
 
         await sut.PublishAsync(integrationEvent, CancellationToken.None);
@@ -131,11 +129,174 @@ public sealed class InProcessEventBusOutboxTests : IDisposable
         messages.Should().ContainSingle();
     }
 
+    // -- Per-event dispatch (the G4-2 shape, shared with the save interceptor) --
+    // One call per event: a failing event no longer leaves the events before it unprocessed (so the
+    // outbox processor ran their handlers a second time) nor stops the unrelated events after it.
+    [Fact]
+    public async Task PublishBatch_MiddleEventFails_DifferentKeys_TheOthersAreFinalizedAndOnlyTheFailedOneIsRetried()
+    {
+        DispatchRecordingAndFailing();
+
+        var act = () => _sut.PublishAsync(
+            [new KeyedIntegrationEvent("E1", "order-1"), new KeyedIntegrationEvent("E2", "order-2", Fails: true), new KeyedIntegrationEvent("E3", "order-3")],
+            CancellationToken.None);
+
+        await act.Should().NotThrowAsync(
+            "the rows are committed, so the failed event is still delivered: the outbox processor retries it");
+        var rows = await RowsByDataAsync();
+        rows["E1"].ProcessedOn.Should().NotBeNull(
+            "E1 succeeded; leaving it unprocessed made the outbox processor run its handlers a second time");
+        rows["E3"].ProcessedOn.Should().NotBeNull("E3 does not share a key with the failed event, so nothing holds it back");
+        rows["E2"].ProcessedOn.Should().BeNull("the failed event is the one the outbox processor retries");
+        rows["E2"].LockedUntil.Should().BeNull("its lease is released so the processor can retry it promptly");
+        _dispatched.Should().Equal(["E1", "E2", "E3"], "every event is attempted once, in publish order");
+    }
+
+    [Fact]
+    public async Task PublishBatch_EventFails_ALaterEventWithTheSameKeyWaits_ButOtherKeysAndUnkeyedEventsProceed()
+    {
+        DispatchRecordingAndFailing();
+
+        await _sut.PublishAsync(
+            [
+                new KeyedIntegrationEvent("E1", "order-1"),
+                new KeyedIntegrationEvent("E2", "order-1", Fails: true),
+                new KeyedIntegrationEvent("E3", "order-1"),
+                new KeyedIntegrationEvent("E4", "order-2"),
+                new KeyedIntegrationEvent("E5", Key: null),
+            ],
+            CancellationToken.None);
+
+        var rows = await RowsByDataAsync();
+        rows["E1"].ProcessedOn.Should().NotBeNull("it ran before the failure in its key and succeeded");
+        rows["E2"].ProcessedOn.Should().BeNull();
+        rows["E3"].ProcessedOn.Should().BeNull(
+            "running E3 ahead of the retried E2 would deliver key order-1 out of order");
+        rows["E3"].LockedUntil.Should().BeNull("the held-back event is released to the processor with its predecessor");
+        rows["E4"].ProcessedOn.Should().NotBeNull("the stop is per key, not for the whole batch");
+        rows["E5"].ProcessedOn.Should().NotBeNull("an unkeyed event has no order to protect");
+        _dispatched.Should().Equal(["E1", "E2", "E4", "E5"], "E3 is never dispatched in-process");
+    }
+
+    [Fact]
+    public async Task PublishBatch_RowsAreLeasedWhileTheirEventDispatches()
+    {
+        DateTime? leasedUntil = null;
+        _mockDispatcher
+            .Setup(d => d.DispatchAsync(It.IsAny<IEnumerable<IDomainEvent>>(), It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                leasedUntil = _testContext.Set<OutboxMessage>().AsNoTracking().Single().LockedUntil;
+                return Task.CompletedTask;
+            });
+
+        await _sut.PublishAsync([new KeyedIntegrationEvent("E1", "order-1")], CancellationToken.None);
+
+        leasedUntil.Should().NotBeNull(
+            "an unleased row is visible to every replica's processor while the in-process dispatch runs, so it could be delivered twice");
+    }
+
+    [Fact]
+    public async Task PublishBatch_CancelledMidBatch_HandsEveryRowBackWithoutThrowing()
+    {
+        using var cts = new CancellationTokenSource();
+        _mockDispatcher
+            .Setup(d => d.DispatchAsync(It.IsAny<IEnumerable<IDomainEvent>>(), It.IsAny<CancellationToken>()))
+            .Returns<IEnumerable<IDomainEvent>, CancellationToken>(async (events, token) =>
+            {
+                foreach (var domainEvent in events.Cast<KeyedIntegrationEvent>())
+                {
+                    _dispatched.Add(domainEvent.Data);
+                    if (domainEvent.Fails)
+                    {
+                        await cts.CancelAsync();
+                        token.ThrowIfCancellationRequested();
+                    }
+                }
+            });
+
+        var act = () => _sut.PublishAsync(
+            [new KeyedIntegrationEvent("E1", "order-1"), new KeyedIntegrationEvent("E2", "order-2", Fails: true), new KeyedIntegrationEvent("E3", "order-3")],
+            cts.Token);
+
+        await act.Should().NotThrowAsync("the rows committed before the cancellation, so the publish itself is durable");
+        var rows = await RowsByDataAsync();
+        rows.Values.Should().AllSatisfy(r =>
+        {
+            r.ProcessedOn.Should().BeNull("no outcome was recorded, so every row goes back to the processor");
+            r.LockedUntil.Should().BeNull("the lease is released even though the caller's token is cancelled");
+        });
+        _dispatched.Should().Equal(["E1", "E2"], "a cancellation stops the batch; it is not a per-event failure");
+    }
+
+    [Fact]
+    public async Task PublishBatch_WithOutboxDisabled_AFailingEventIsLoggedAndTheNextStillDispatches()
+    {
+        DispatchRecordingAndFailing();
+        var sut = CreateBus(new MessageBusSettings { EnableOutbox = false });
+
+        var act = () => sut.PublishAsync(
+            [new KeyedIntegrationEvent("E1", "order-1"), new KeyedIntegrationEvent("E2", "order-2", Fails: true), new KeyedIntegrationEvent("E3", "order-3")],
+            CancellationToken.None);
+
+        await act.Should().NotThrowAsync("with no row behind the batch nothing retries, so one failure must not take the rest down");
+        _dispatched.Should().Equal(["E1", "E2", "E3"], "E3 is still dispatched after E2 fails");
+        var error = _logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Error).Which;
+        error.Message.Should().Contain(nameof(KeyedIntegrationEvent));
+        error.Exception.Should().BeOfType<InvalidOperationException>();
+        (await _testContext.Set<OutboxMessage>().ToListAsync()).Should().BeEmpty();
+    }
+
+    private InProcessEventBus CreateBus(MessageBusSettings? messageBusSettings = null) =>
+        new(
+            _mockDbContextFactory.Object,
+            _mockDispatcher.Object,
+            _mockResolver.Object,
+            Options.Create(_outboxSettings),
+            TimeProvider.System,
+            _logger,
+            messageBusSettings is null ? null : Options.Create(messageBusSettings));
+
+    /// <summary>Records each keyed event handed to the dispatcher and fails the ones flagged to fail.</summary>
+    private void DispatchRecordingAndFailing() =>
+        _mockDispatcher
+            .Setup(d => d.DispatchAsync(It.IsAny<IEnumerable<IDomainEvent>>(), It.IsAny<CancellationToken>()))
+            .Returns<IEnumerable<IDomainEvent>, CancellationToken>((events, _) =>
+            {
+                foreach (var domainEvent in events.Cast<KeyedIntegrationEvent>())
+                {
+                    _dispatched.Add(domainEvent.Data);
+                    if (domainEvent.Fails)
+                        return Task.FromException(new InvalidOperationException($"handler failed for {domainEvent.Data}"));
+                }
+
+                return Task.CompletedTask;
+            });
+
+    private async Task<Dictionary<string, OutboxMessage>> RowsByDataAsync()
+    {
+        var rows = await _testContext.Set<OutboxMessage>().AsNoTracking().ToListAsync();
+        return rows.ToDictionary(r => ((KeyedIntegrationEvent)r.DeserializeEvent()!).Data, StringComparer.Ordinal);
+    }
+
     public sealed class TestIntegrationEvent : IIntegrationEvent
     {
         public DateTime DateOccurred { get; init; }
 
         public Guid MessageId { get; init; } = Guid.NewGuid();
+    }
+
+    /// <summary>An integration event, optionally keyed, optionally failing its dispatch.</summary>
+    /// <param name="Data">The event's label.</param>
+    /// <param name="Key">The ordering key, or null for an unordered event.</param>
+    /// <param name="Fails">Whether the dispatcher throws for this event.</param>
+    public sealed record KeyedIntegrationEvent(string Data, string? Key, bool Fails = false) : IIntegrationEvent, IHasOrderingKey
+    {
+        public DateTime DateOccurred { get; init; } = DateTime.UtcNow;
+
+        public Guid MessageId { get; init; } = Guid.NewGuid();
+
+        public string? OrderingKey => Key;
     }
 
     /// <summary>

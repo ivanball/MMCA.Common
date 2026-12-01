@@ -1,7 +1,9 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Domain.Interfaces;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
+using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.Outbox;
 using MMCA.Common.Infrastructure.Persistence.Outbox.Administration;
 using MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
@@ -14,8 +16,19 @@ namespace MMCA.Common.Infrastructure.Messaging;
 /// This is the default implementation: all modules run in the same process, so events are
 /// dispatched synchronously. When the outbox is enabled (<c>MessageBus:EnableOutbox=true</c>; it
 /// resolves to off by default for the in-process provider) the events are persisted to the outbox
-/// first and the <see cref="OutboxProcessor"/> provides at-least-once retry for events that fail
-/// during in-process dispatch; with it off they are dispatched directly, with no retry.
+/// first, under a lease, and the <see cref="OutboxProcessor"/> provides at-least-once retry for events
+/// that fail during in-process dispatch; with it off they are dispatched directly, with no retry.
+/// <para>
+/// A batch is dispatched one event at a time through the same per-event loop the save interceptor
+/// uses (<see cref="InProcessDispatch"/>), so one failing event settles only itself (and the later
+/// events sharing its ordering key) instead of the whole batch. A handler failure does NOT surface to
+/// the caller, exactly as it does not surface from the save that raised a local event: with the outbox
+/// on, the rows are committed before dispatch, so the failed event is still delivered by the
+/// processor and an exception would report a failure for work that is going to happen; with it off,
+/// nothing could retry the event either way, so the failure is logged at Error and the next event
+/// runs. A failure to persist the rows (the save itself) still throws, because then nothing was
+/// published.
+/// </para>
 /// <para>
 /// A broker deployment does not register a replacement by hand: a non-in-process
 /// <c>MessageBus:Provider</c> makes <c>AddBrokerMessaging</c> replace this registration with
@@ -28,15 +41,17 @@ namespace MMCA.Common.Infrastructure.Messaging;
 /// <param name="outboxOptions">Configurable outbox settings supplying that target.</param>
 /// <param name="timeProvider">Clock stamping <c>ProcessedOn</c> on the dispatched rows; resolved from
 /// the container <c>AddServices</c> registers it in.</param>
+/// <param name="logger">Logs each event whose in-process dispatch failed.</param>
 /// <param name="messageBusOptions">Transport posture supplying <c>IsOutboxEnabled</c>. A host that
 /// resolves no options (and any test constructing this type directly) keeps the outbox path, so the
 /// opt-out is only ever taken because configuration asked for it.</param>
-public sealed class InProcessEventBus(
+public sealed partial class InProcessEventBus(
     IDbContextFactory dbContextFactory,
     IDomainEventDispatcher domainEventDispatcher,
     IDataSourceResolver dataSourceResolver,
     IOptions<OutboxSettings> outboxOptions,
     TimeProvider timeProvider,
+    ILogger<InProcessEventBus> logger,
     IOptions<MessageBusSettings>? messageBusOptions = null) : IEventBus
 {
     private readonly TimeProvider _timeProvider = timeProvider;
@@ -64,10 +79,13 @@ public sealed class InProcessEventBus(
     }
 
     /// <summary>
-    /// Persists all events to the outbox in a single save, dispatches them, then marks them
-    /// processed with one set-based update. A dispatch failure leaves every entry in the batch
-    /// unprocessed for the <see cref="OutboxProcessor"/> to retry (at-least-once delivery;
-    /// handlers are idempotent via the inbox store).
+    /// Persists all events to the outbox in a single save, under a lease so no replica's processor
+    /// delivers them while this call is still dispatching them, then dispatches each one in-process and
+    /// settles the rows on each event's outcome: delivered rows are marked processed with one set-based
+    /// update, the rest have their lease released so the processor's next poll retries them
+    /// (at-least-once delivery; handlers are idempotent via the inbox store). Unlike the save
+    /// interceptor the bus does not wake the processor for them: retrying a failed handler is not
+    /// latency-critical, and the poll interval bounds the wait.
     /// <para>
     /// With the outbox turned off (<c>MessageBus:EnableOutbox</c> resolving to false: set to false, or
     /// left unset, which is the in-process default) the direct-dispatch branch below is taken
@@ -82,24 +100,66 @@ public sealed class InProcessEventBus(
 
         if (!context.Engine.Capabilities.IsRelational || !_outboxEnabled)
         {
-            await domainEventDispatcher.DispatchAsync(events, cancellationToken).ConfigureAwait(false);
+            await InProcessDispatch.DispatchUnbackedAsync(domainEventDispatcher, logger, events, cancellationToken).ConfigureAwait(false);
             return;
         }
 
         // One read of the scope's ambient context for the whole batch, through the live accessor the
         // scoped context factory attached: the batch is one caller's work, so one origin describes it.
         var origin = context.CurrentOutboxOrigin;
+        var leaseToken = Guid.NewGuid();
+        var leasedUntil = _timeProvider.GetUtcNow().UtcDateTime.AddSeconds(outboxOptions.Value.LeaseSeconds);
 
         var outboxEntries = new List<OutboxMessage>(events.Length);
         foreach (var integrationEvent in events)
-            outboxEntries.Add(OutboxMessage.FromDomainEvent(integrationEvent, origin));
+        {
+            var entry = OutboxMessage.FromDomainEvent(integrationEvent, origin);
+            entry.LockedUntil = leasedUntil;
+            entry.LockToken = leaseToken;
+            outboxEntries.Add(entry);
+        }
 
         // EF DbSet.AddRange is intentionally synchronous (in-memory); AddRangeAsync is only for special value generators (EF guidance).
         context.Set<OutboxMessage>().AddRange(outboxEntries);
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        await domainEventDispatcher.DispatchAsync(events, cancellationToken).ConfigureAwait(false);
-
-        await OutboxFinalizer.MarkProcessedAsync(context, outboxEntries, _timeProvider, cancellationToken).ConfigureAwait(false);
+        await DispatchAndSettleAsync(context, events, outboxEntries, leaseToken, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Dispatches the committed batch one event at a time and settles each row on its event's outcome,
+    /// exactly as the save interceptor settles a save's local events. A cancellation or a failed
+    /// finalize records no outcome, so every row of the batch goes back to the processor (a row
+    /// already stamped processed is unaffected by the release, and its handlers do not run again).
+    /// </summary>
+    private async Task DispatchAndSettleAsync(
+        ApplicationDbContext context,
+        IIntegrationEvent[] events,
+        List<OutboxMessage> outboxEntries,
+        Guid leaseToken,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var (delivered, undelivered) = await InProcessDispatch.DispatchBackedAsync(
+                domainEventDispatcher, logger, events, outboxEntries, cancellationToken).ConfigureAwait(false);
+
+            await OutboxFinalizer.MarkProcessedAsync(context, delivered, _timeProvider, cancellationToken).ConfigureAwait(false);
+
+            if (undelivered.Count == 0)
+                return;
+
+            await InProcessDispatch.ReleaseLeaseAsync(context, undelivered, leaseToken, logger).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // The rows are committed: the processor delivers them, so the publish must not report a failure
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            LogDispatchError(logger, ex);
+            await InProcessDispatch.ReleaseLeaseAsync(context, outboxEntries, leaseToken, logger).ConfigureAwait(false);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "In-process dispatch of a published batch did not complete; the outbox processor will deliver its remaining events")]
+    private static partial void LogDispatchError(ILogger logger, Exception exception);
 }
