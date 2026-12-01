@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using MMCA.Common.API.SessionCookies;
@@ -21,7 +22,11 @@ internal static class SessionHandoffEndpoints
     {
         // Validate-or-refresh from the cookies, answered with a protected access token for the circuit.
         endpoints.MapPost(TokenHandoffPath, async (
-                HttpContext httpContext, ICookieSessionRefresher refresher, SessionHandoffProtector protector, CancellationToken cancellationToken) =>
+                HttpContext httpContext,
+                ICookieSessionRefresher refresher,
+                SessionHandoffProtector protector,
+                IDataProtectionProvider dataProtectionProvider,
+                CancellationToken cancellationToken) =>
             {
                 if (!SameOriginApiProxyEndpoint.HasCsrfHeader(httpContext.Request))
                 {
@@ -29,8 +34,9 @@ internal static class SessionHandoffEndpoints
                 }
 
                 // A live view-as overlay (ADR-137) is what the page is viewing as, so the circuit holds
-                // that token; it is never refreshed, and an expired one falls through to the session.
-                if (ViewAsOverlayCookie.TryRead(httpContext.Request, TimeProvider.System.GetUtcNow(), out var viewAsToken, out _))
+                // that token; it is never refreshed, and an expired one, or one that does not unprotect,
+                // falls through to the session.
+                if (ViewAsOverlayCookie.TryRead(httpContext.Request, dataProtectionProvider, TimeProvider.System.GetUtcNow(), out var viewAsToken, out _))
                 {
                     return Results.Json(new HandoffBody(protector.ProtectAccessToken(viewAsToken)));
                 }

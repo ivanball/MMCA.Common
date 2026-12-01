@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Net.Http.Headers;
 using MMCA.Common.API.SessionCookies;
@@ -53,6 +54,7 @@ internal sealed class SameOriginProxyTransformer(
     ProxyResponseMode mode,
     bool captureUnauthorized,
     ISessionCookieStore cookieStore,
+    IDataProtectionProvider dataProtectionProvider,
     ViewAsOverlayTreatment overlay = default) : HttpTransformer
 {
     private static readonly string[] SessionCookieNames =
@@ -207,7 +209,7 @@ internal sealed class SameOriginProxyTransformer(
             return null;
         }
 
-        ViewAsOverlayCookie.Write(httpContext, accessToken, expiresAt, overlay.SameSite);
+        ViewAsOverlayCookie.Write(httpContext, dataProtectionProvider, accessToken, expiresAt, overlay.SameSite);
         json["accessToken"] = claimsOnly;
         return JsonSerializer.SerializeToUtf8Bytes(json);
     }

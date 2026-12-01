@@ -249,7 +249,19 @@ internal static class ProxyHost
             .StartAndReturnAsync();
     }
 
-    public static HttpRequestMessage Request(HttpMethod method, string path, string? accessToken = null, string? refreshToken = null, bool csrf = false, string? viewAsToken = null)
+    /// <summary>Builds a browser request carrying the given session and overlay cookies.</summary>
+    /// <remarks>
+    /// <paramref name="viewAsToken"/> is written into the overlay cookie protected the way the proxy
+    /// writes it; <paramref name="rawViewAsCookie"/> is written verbatim (a browser-planted value).
+    /// </remarks>
+    public static HttpRequestMessage Request(
+        HttpMethod method,
+        string path,
+        string? accessToken = null,
+        string? refreshToken = null,
+        bool csrf = false,
+        string? viewAsToken = null,
+        string? rawViewAsCookie = null)
     {
         var request = new HttpRequestMessage(method, path);
         var cookies = new List<string> { "theme=dark" };
@@ -260,7 +272,11 @@ internal static class ProxyHost
 
         if (viewAsToken is not null)
         {
-            cookies.Add($"{ViewAsOverlayCookie.Name}={viewAsToken}");
+            cookies.Add($"{ViewAsOverlayCookie.Name}={TestCookieProtection.ProtectViewAs(viewAsToken)}");
+        }
+        else if (rawViewAsCookie is not null)
+        {
+            cookies.Add($"{ViewAsOverlayCookie.Name}={rawViewAsCookie}");
         }
 
         if (refreshToken is not null)
@@ -333,6 +349,23 @@ internal static class TestCookieProtection
         var end = header.IndexOf(';', StringComparison.Ordinal);
         return Unprotect(header[prefix.Length..(end < 0 ? header.Length : end)]);
     }
+
+    /// <summary>Protects a view-as token the way the proxy writes it into the overlay cookie.</summary>
+    public static string ProtectViewAs(string viewAsToken) =>
+        Provider.CreateProtector(ViewAsOverlayCookie.ProtectionPurpose).Protect(viewAsToken);
+
+    /// <summary>The raw value of the overlay Set-Cookie in <paramref name="setCookies"/>, as the host wrote it.</summary>
+    public static string ReadViewAsCookieValue(IEnumerable<string> setCookies)
+    {
+        var prefix = ViewAsOverlayCookie.Name + "=";
+        var header = setCookies.Single(c => c.StartsWith(prefix, StringComparison.Ordinal));
+        var end = header.IndexOf(';', StringComparison.Ordinal);
+        return header[prefix.Length..(end < 0 ? header.Length : end)];
+    }
+
+    /// <summary>Unprotects an overlay cookie value the host wrote.</summary>
+    public static string UnprotectViewAs(string cookieValue) =>
+        Provider.CreateProtector(ViewAsOverlayCookie.ProtectionPurpose).Unprotect(cookieValue);
 
     /// <summary>Makes <see cref="Provider"/> the host's only DataProtection provider.</summary>
     public static IServiceCollection UseTestCookieProtection(this IServiceCollection services)

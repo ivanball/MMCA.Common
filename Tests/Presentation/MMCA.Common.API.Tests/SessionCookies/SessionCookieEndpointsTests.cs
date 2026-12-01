@@ -133,7 +133,75 @@ public sealed class SessionCookieEndpointsTests
             "the refresh token must live only in the HttpOnly cookie, never in a browser-readable body");
     }
 
+    // -- POST /auth/session/token under a view-as overlay (ADR-137) --
+    [Fact]
+    public async Task PostSessionToken_LiveProtectedOverlay_AnswersTheOverlayClaims()
+    {
+        var viewAs = TestCookieProtection.Jwt("viewed-user", DateTime.UtcNow.AddMinutes(10));
+        using var host = await CreateHostAsync(new StubRefresher(SessionFor("staff-user")));
+        using HttpClient client = host.GetTestClient();
+
+        var payload = await PostSessionTokenAsync(client, TestCookieProtection.ProtectViewAs(viewAs));
+
+        payload.AccessToken.Should().Be(SessionClaimsToken.Create(viewAs));
+    }
+
+    [Fact]
+    public async Task PostSessionToken_ForgedRawOverlay_IsIgnored_AndTheSessionAnswers()
+    {
+        var forged = TestCookieProtection.Jwt("forged-user", DateTime.UtcNow.AddMinutes(10));
+        var session = SessionFor("staff-user");
+        using var host = await CreateHostAsync(new StubRefresher(session));
+        using HttpClient client = host.GetTestClient();
+
+        var payload = await PostSessionTokenAsync(client, forged);
+
+        payload.AccessToken.Should().Be(SessionClaimsToken.Create(session.AccessToken), "a raw overlay value was never written by the server");
+    }
+
+    [Fact]
+    public async Task PostSessionToken_OverlayProtectedUnderTheAccessCookiePurpose_IsIgnored_AndTheSessionAnswers()
+    {
+        var other = TestCookieProtection.Jwt("other-user", DateTime.UtcNow.AddMinutes(10));
+        var session = SessionFor("staff-user");
+        using var host = await CreateHostAsync(new StubRefresher(session));
+        using HttpClient client = host.GetTestClient();
+
+        var payload = await PostSessionTokenAsync(client, TestCookieProtection.Protect(other));
+
+        payload.AccessToken.Should().Be(SessionClaimsToken.Create(session.AccessToken));
+    }
+
+    [Fact]
+    public async Task PostSessionToken_ExpiredProtectedOverlay_FallsThroughToTheSession()
+    {
+        var expired = TestCookieProtection.Jwt("viewed-user", DateTime.UtcNow.AddMinutes(-1));
+        var session = SessionFor("staff-user");
+        using var host = await CreateHostAsync(new StubRefresher(session));
+        using HttpClient client = host.GetTestClient();
+
+        var payload = await PostSessionTokenAsync(client, TestCookieProtection.ProtectViewAs(expired));
+
+        payload.AccessToken.Should().Be(SessionClaimsToken.Create(session.AccessToken));
+    }
+
     // ── Helpers ──
+    private static SessionTokenResult SessionFor(string subject) =>
+        new(TestCookieProtection.Jwt(subject, DateTime.UtcNow.AddMinutes(10)), DateTime.UtcNow.AddMinutes(10));
+
+    private static async Task<SessionTokenResponse> PostSessionTokenAsync(HttpClient client, string overlayCookieValue)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/auth/session/token");
+        request.Headers.Add("Cookie", $"{ViewAsOverlayCookie.Name}={overlayCookieValue}");
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var payload = await response.Content.ReadFromJsonAsync<SessionTokenResponse>(TestContext.Current.CancellationToken);
+        payload.Should().NotBeNull();
+        return payload;
+    }
+
     private static Task<IHost> CreateHostAsync(ICookieSessionRefresher refresher) =>
         new HostBuilder()
             .ConfigureWebHost(webBuilder => webBuilder
@@ -143,6 +211,7 @@ public sealed class SessionCookieEndpointsTests
                 {
                     services.AddRouting();
                     services.AddSingleton(refresher);
+                    services.AddSingleton(TestCookieProtection.Provider);
                 })
                 .Configure(app =>
                 {
