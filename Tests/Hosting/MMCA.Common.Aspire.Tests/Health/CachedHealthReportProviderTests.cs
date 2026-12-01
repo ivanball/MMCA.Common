@@ -31,7 +31,9 @@ public sealed class CachedHealthReportProviderTests
 
             if (Gate is not null)
             {
-                await Gate.Task.ConfigureAwait(false);
+                // Honours the round's token like a real dependency check, so a round that is
+                // cancelled really stops.
+                await Gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
             }
 
             return HealthCheckResult.Healthy();
@@ -231,6 +233,92 @@ public sealed class CachedHealthReportProviderTests
         refreshed.Entries["hanging"].Description.Should().Contain("timeout");
         elapsed.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(4), "the check timeout bounds the round");
         afterTheRound.Status.Should().Be(HealthStatus.Unhealthy, "no stale report survives the round that timed out");
+    }
+
+    // G16-1: the shared round must not belong to the caller that happened to start it. A probe that
+    // gives up (platform timeout) or a client that disconnects drops only its own wait; the round
+    // finishes, publishes, and the next caller is served from the cache.
+    [Fact]
+    public async Task TheStartingCallerCancelling_DoesNotCancelTheSharedRound()
+    {
+        var (sut, check, _, services) = Build(cacheSeconds: 5);
+        await using var scope = services;
+        check.Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        using var starter = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var abandoned = sut.GetReportAsync("/health", predicate: null, starter.Token);
+        while (check.Invocations == 0)
+        {
+            await Task.Yield();
+        }
+
+        var follower = sut.GetReportAsync("/health", predicate: null, TestContext.Current.CancellationToken);
+
+        await starter.CancelAsync();
+        var starterOutcome = async () => await abandoned.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await starterOutcome.Should().ThrowAsync<OperationCanceledException>("the caller's own token stops its own wait");
+
+        check.Gate.SetResult();
+        var followerReport = await follower.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        var cached = await sut.GetReportAsync("/health", predicate: null, TestContext.Current.CancellationToken);
+
+        followerReport.Status.Should().Be(HealthStatus.Healthy, "the round the abandoned caller started still completes");
+        cached.Should().BeSameAs(followerReport, "the completed round was published to the cache");
+        check.Invocations.Should().Be(1, "no caller restarts a round that another caller abandoned");
+    }
+
+    [Fact]
+    public async Task ARoundAbandonedByEveryCaller_StillFillsTheCache()
+    {
+        var (sut, check, _, services) = Build(cacheSeconds: 5);
+        await using var scope = services;
+        check.Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        using var probe = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var abandoned = sut.GetReportAsync("/health/ready", predicate: null, probe.Token);
+        while (check.Invocations == 0)
+        {
+            await Task.Yield();
+        }
+
+        await probe.CancelAsync();
+        var probeOutcome = async () => await abandoned.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await probeOutcome.Should().ThrowAsync<OperationCanceledException>();
+
+        check.Gate.SetResult();
+
+        // Either joins the round still finishing or reads what it published; never starts another.
+        var cached = await sut.GetReportAsync("/health/ready", predicate: null, TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+        cached.Status.Should().Be(HealthStatus.Healthy);
+        check.Invocations.Should().Be(1, "the next probe reads the verdict the abandoned round produced");
+    }
+
+    [Fact]
+    public async Task Disposing_CancelsTheRoundInProgress()
+    {
+        var hang = new HangingCheck { Hangs = true };
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddHealthChecks().AddCheck("hanging", hang);
+        await using var provider = services.BuildServiceProvider();
+        var sut = new CachedHealthReportProvider(
+            provider.GetRequiredService<HealthCheckService>(),
+            Options.Create(new HealthReportCacheOptions { CacheSeconds = 5 }),
+            new StubClock());
+
+        var waiting = sut.GetReportAsync("/health", predicate: null, TestContext.Current.CancellationToken);
+        while (hang.Started == 0)
+        {
+            await Task.Yield();
+        }
+
+        sut.Dispose();
+        sut.Dispose();
+
+        var outcome = async () => await waiting.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await outcome.Should().ThrowAsync<OperationCanceledException>("host shutdown is the one thing that cancels a shared round");
     }
 
     [Fact]
