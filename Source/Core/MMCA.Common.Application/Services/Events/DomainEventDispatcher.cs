@@ -33,6 +33,20 @@ public sealed class DomainEventDispatcher(IServiceProvider serviceProvider, ILog
         new(serviceProvider.GetService<IEventUpcasterRegistry>);
 
     /// <summary>
+    /// The container's registration query, resolved on first use. A provider that does not expose
+    /// one (a hand-built test double) answers every presence question with "has handlers".
+    /// </summary>
+    private readonly Lazy<IServiceProviderIsService?> _isService =
+        new(serviceProvider.GetService<IServiceProviderIsService>);
+
+    /// <summary>
+    /// Handler presence per event type, per instance. Registrations cannot change once the container
+    /// is built, so each answer is computed once; the cache is not static because two containers
+    /// (two hosts, or two test fixtures) can register different handler sets.
+    /// </summary>
+    private readonly ConcurrentDictionary<Type, bool> _handlerPresence = new();
+
+    /// <summary>
     /// Caches the closed handler interface type and its compiled invoker keyed by
     /// (eventType, handlerInterfaceType). Each entry compiles a single expression tree that
     /// invokes <c>HandleAsync</c> without boxing or reflection at call time; caching the
@@ -64,6 +78,31 @@ public sealed class DomainEventDispatcher(IServiceProvider serviceProvider, ILog
                 await DispatchToHandlersAsync(terminalEvent.GetType(), typeof(IIntegrationEventHandler<>), terminalEvent, cancellationToken).ConfigureAwait(false);
             }
         }
+    }
+
+    /// <summary>
+    /// Whether this container registers at least one <see cref="IDomainEventHandler{T}"/> closed over
+    /// exactly <paramref name="eventType"/>. <see cref="DispatchAsync"/> resolves domain handlers by the
+    /// event's exact runtime type only (a handler for a base type or an interface the event implements
+    /// is never invoked), so <see langword="false"/> means dispatching such an event in this host does
+    /// nothing. Handlers from every module loaded into the container count. The answer is cached per type.
+    /// </summary>
+    /// <remarks>
+    /// Conservative by construction: when the container cannot answer registration questions the
+    /// result is <see langword="true"/>, and an open generic handler registration counts as present
+    /// even if its constraints would reject the type. The save interceptor uses this to skip the
+    /// outbox row of a local event nothing in this host handles (ADR-003).
+    /// </remarks>
+    /// <param name="eventType">The concrete domain event type.</param>
+    /// <returns><see langword="true"/> when a handler may be registered for the exact type.</returns>
+    public bool HasDomainEventHandlers(Type eventType)
+    {
+        ArgumentNullException.ThrowIfNull(eventType);
+
+        return _handlerPresence.GetOrAdd(
+            eventType,
+            static (type, isService) => isService?.IsService(typeof(IDomainEventHandler<>).MakeGenericType(type)) != false,
+            _isService.Value);
     }
 
     private async Task DispatchToHandlersAsync(Type eventType, Type openHandlerType, IDomainEvent domainEvent, CancellationToken cancellationToken)

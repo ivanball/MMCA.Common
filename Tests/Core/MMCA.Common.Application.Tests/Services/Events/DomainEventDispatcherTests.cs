@@ -302,4 +302,116 @@ public class DomainEventDispatcherTests
         retiredHandler.HandledEvents.Should().ContainSingle()
             .Which.Should().BeSameAs(retired);
     }
+
+    // ── Handler presence (the save interceptor skips outbox rows for handler-less local events) ──
+    private abstract record BasePresenceEvent : BaseDomainEvent;
+
+    private sealed record DerivedPresenceEvent : BasePresenceEvent;
+
+    private sealed class BasePresenceEventHandler : IDomainEventHandler<BasePresenceEvent>
+    {
+        public int Calls { get; private set; }
+
+        public Task HandleAsync(BasePresenceEvent domainEvent, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class OpenGenericHandler<TEvent> : IDomainEventHandler<TEvent>
+        where TEvent : IDomainEvent
+    {
+        public Task HandleAsync(TEvent domainEvent, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    [Fact]
+    public void HasDomainEventHandlers_WithExactTypeHandler_ReturnsTrue()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IDomainEventHandler<TestEvent>>(new TestEventHandler());
+        var dispatcher = new DomainEventDispatcher(services.BuildServiceProvider(), NullLogger<DomainEventDispatcher>.Instance);
+
+        dispatcher.HasDomainEventHandlers(typeof(TestEvent)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void HasDomainEventHandlers_WithNoHandler_ReturnsFalse()
+    {
+        var dispatcher = new DomainEventDispatcher(new ServiceCollection().BuildServiceProvider(), NullLogger<DomainEventDispatcher>.Instance);
+
+        dispatcher.HasDomainEventHandlers(typeof(TestEvent)).Should().BeFalse();
+    }
+
+    [Fact]
+    public void HasDomainEventHandlers_WithOnlyAnIntegrationHandler_ReturnsFalse()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IIntegrationEventHandler<TestIntegrationEvent>>(new TestIntegrationEventHandler());
+        var dispatcher = new DomainEventDispatcher(services.BuildServiceProvider(), NullLogger<DomainEventDispatcher>.Instance);
+
+        dispatcher.HasDomainEventHandlers(typeof(TestIntegrationEvent)).Should().BeFalse(
+            "only IDomainEventHandler<T> registrations count; integration handlers are reached through the transport");
+    }
+
+    [Fact]
+    public async Task HasDomainEventHandlers_WithOnlyABaseTypeHandler_ReturnsFalseAndDispatchAgrees()
+    {
+        var baseHandler = new BasePresenceEventHandler();
+        var services = new ServiceCollection();
+        services.AddSingleton<IDomainEventHandler<BasePresenceEvent>>(baseHandler);
+        var dispatcher = new DomainEventDispatcher(services.BuildServiceProvider(), NullLogger<DomainEventDispatcher>.Instance);
+
+        dispatcher.HasDomainEventHandlers(typeof(DerivedPresenceEvent)).Should().BeFalse(
+            "dispatch resolves handlers by the exact runtime type, so a base-type handler never runs");
+        await dispatcher.DispatchAsync([new DerivedPresenceEvent()]);
+        baseHandler.Calls.Should().Be(0, "the presence answer and the dispatch rule must agree");
+    }
+
+    [Fact]
+    public void HasDomainEventHandlers_WithOpenGenericRegistration_ReturnsTrue()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(typeof(IDomainEventHandler<>), typeof(OpenGenericHandler<>));
+        var dispatcher = new DomainEventDispatcher(services.BuildServiceProvider(), NullLogger<DomainEventDispatcher>.Instance);
+
+        dispatcher.HasDomainEventHandlers(typeof(TestEvent)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void HasDomainEventHandlers_WhenTheProviderCannotAnswer_ReturnsTrue()
+    {
+        var provider = new Moq.Mock<IServiceProvider>();
+        var dispatcher = new DomainEventDispatcher(provider.Object, NullLogger<DomainEventDispatcher>.Instance);
+
+        dispatcher.HasDomainEventHandlers(typeof(TestEvent)).Should().BeTrue(
+            "with no IServiceProviderIsService the answer is conservative, so no row is ever skipped wrongly");
+    }
+
+    [Fact]
+    public void HasDomainEventHandlers_AsksTheContainerOncePerType()
+    {
+        var isService = new Moq.Mock<IServiceProviderIsService>();
+        isService.Setup(s => s.IsService(typeof(IDomainEventHandler<TestEvent>))).Returns(true);
+        var provider = new Moq.Mock<IServiceProvider>();
+        provider.Setup(p => p.GetService(typeof(IServiceProviderIsService))).Returns(isService.Object);
+        var dispatcher = new DomainEventDispatcher(provider.Object, NullLogger<DomainEventDispatcher>.Instance);
+
+        dispatcher.HasDomainEventHandlers(typeof(TestEvent)).Should().BeTrue();
+        dispatcher.HasDomainEventHandlers(typeof(TestEvent)).Should().BeTrue();
+        dispatcher.HasDomainEventHandlers(typeof(MultiHandlerEvent)).Should().BeFalse();
+
+        isService.Verify(s => s.IsService(typeof(IDomainEventHandler<TestEvent>)), Moq.Times.Once);
+        isService.Verify(s => s.IsService(typeof(IDomainEventHandler<MultiHandlerEvent>)), Moq.Times.Once);
+    }
+
+    [Fact]
+    public void HasDomainEventHandlers_WithNullType_Throws()
+    {
+        var dispatcher = new DomainEventDispatcher(new ServiceCollection().BuildServiceProvider(), NullLogger<DomainEventDispatcher>.Instance);
+
+        var act = () => dispatcher.HasDomainEventHandlers(null!);
+
+        act.Should().Throw<ArgumentNullException>();
+    }
 }
