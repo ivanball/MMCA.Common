@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.Interfaces.Navigation;
@@ -99,7 +101,47 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
     /// Override in subclasses when DTO field names differ from entity properties
     /// (e.g. <c>"CategoryName" -> "Category.Name"</c>).
     /// </summary>
+    /// <remarks>
+    /// Keys always match a client name case-insensitively, whatever comparer the override was
+    /// built with: the service reads the map through a case-insensitive copy made once per map
+    /// instance, so a static map is copied once per process. An override whose comparer is
+    /// already <see cref="StringComparer.OrdinalIgnoreCase"/> is used as is. Two keys that differ
+    /// only by case are a configuration error and throw <see cref="InvalidOperationException"/>
+    /// on the first query.
+    /// </remarks>
     protected virtual IReadOnlyDictionary<string, string> DTOToEntityPropertyMap { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// <see cref="DTOToEntityPropertyMap"/> as every lookup in this service reads it: keyed
+    /// case-insensitively, as the field contract, the entity fallback and validation already are.
+    /// </summary>
+    private IReadOnlyDictionary<string, string> PropertyMap
+        => field ??= ToCaseInsensitive(DTOToEntityPropertyMap);
+
+    private static IReadOnlyDictionary<string, string> ToCaseInsensitive(IReadOnlyDictionary<string, string> map)
+        => IsCaseInsensitive(map) ? map : CaseInsensitiveMaps.GetValue(map, CopyCaseInsensitive);
+
+    private static IReadOnlyDictionary<string, string> CopyCaseInsensitive(IReadOnlyDictionary<string, string> map)
+    {
+        var copy = new Dictionary<string, string>(map.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, value) in map)
+        {
+            if (!copy.TryAdd(key, value))
+            {
+                throw new InvalidOperationException(
+                    $"DTOToEntityPropertyMap of {typeof(TEntity).Name} declares keys that differ only by case ('{key}').");
+            }
+        }
+
+        return copy.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static bool IsCaseInsensitive(IReadOnlyDictionary<string, string> map) => map switch
+    {
+        Dictionary<string, string> dictionary => ReferenceEquals(dictionary.Comparer, StringComparer.OrdinalIgnoreCase),
+        FrozenDictionary<string, string> frozen => ReferenceEquals(frozen.Comparer, StringComparer.OrdinalIgnoreCase),
+        _ => false,
+    };
 
     /// <summary>
     /// The contract a client-supplied sort column, filter key or lookup name property must belong
@@ -141,6 +183,10 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
     // typed key without per-call reflection. A type with no usable string converter simply misses
     // the fast path and uses the pipeline.
     private static readonly ConcurrentDictionary<Type, TypeConverter?> IdConverterCache = new();
+
+    // Case-insensitive copies of DTOToEntityPropertyMap overrides, keyed by the override's own
+    // instance: a static map is copied once per process, an instance map is collected with it.
+    private static readonly ConditionalWeakTable<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>> CaseInsensitiveMaps = [];
 
     /// <summary>
     /// Attempts the keyed by-id fast path: for a plain primary-key lookup (no field projection, no
@@ -301,9 +347,9 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
 
         var validateResult = Result.Combine(
             ValidateFields(fields, project),
-            QueryFieldService.ValidateSortColumn<TEntity>(sortColumn, DTOToEntityPropertyMap, FieldContract),
+            QueryFieldService.ValidateSortColumn<TEntity>(sortColumn, PropertyMap, FieldContract),
             QueryFieldService.ValidateSortDirection(sortDirection),
-            QueryFilterService.ValidateFilters<TEntity>(filters, DTOToEntityPropertyMap, FieldContract)
+            QueryFilterService.ValidateFilters<TEntity>(filters, PropertyMap, FieldContract)
             );
         if (validateResult.IsFailure)
         {
@@ -335,7 +381,7 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
             PageSize = pageSize,
             IncludeFKs = includeFKs,
             IncludeChildren = includeChildren,
-            DTOToEntityPropertyMap = DTOToEntityPropertyMap,
+            DTOToEntityPropertyMap = PropertyMap,
             FieldContract = FieldContract
         };
 
@@ -547,7 +593,7 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var validation = QueryFieldService.ValidateSortColumn<TEntity>(request.SortColumn, DTOToEntityPropertyMap, FieldContract);
+        var validation = QueryFieldService.ValidateSortColumn<TEntity>(request.SortColumn, PropertyMap, FieldContract);
         if (validation.IsFailure)
         {
             return Result.Failure<KeysetCollectionResult<TEntityDTO>>(
@@ -561,7 +607,7 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
 
         var entityRequest = request;
         if (!string.IsNullOrWhiteSpace(request.SortColumn)
-            && DTOToEntityPropertyMap.TryGetValue(request.SortColumn.Trim(), out var entitySortColumn))
+            && PropertyMap.TryGetValue(request.SortColumn.Trim(), out var entitySortColumn))
         {
             entityRequest = request with { SortColumn = entitySortColumn };
         }
@@ -645,7 +691,7 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
     private Result ValidateFields(string? fields, bool projected)
     {
         var dtoResult = QueryFieldService.Validate<TEntityDTO>(
-            fields, DTOToEntityPropertyMap, allowWriteableFields: true, FieldContract);
+            fields, PropertyMap, allowWriteableFields: true, FieldContract);
 
         return projected
             ? dtoResult
@@ -751,7 +797,7 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
             PageSize = pageSize,
             IncludeFKs = includeFKs,
             IncludeChildren = includeChildren,
-            DTOToEntityPropertyMap = DTOToEntityPropertyMap,
+            DTOToEntityPropertyMap = PropertyMap,
             FieldContract = FieldContract
         };
 
