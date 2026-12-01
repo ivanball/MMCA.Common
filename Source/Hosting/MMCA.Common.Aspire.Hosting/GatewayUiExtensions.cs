@@ -25,14 +25,13 @@ public static class GatewayUiExtensions
         /// (<c>/alive</c>) and the <c>https</c> endpoint pinned to <paramref name="httpsPort"/>, the
         /// well-known URL every client and the E2E suite dial.
         /// <para>
-        /// The startup probe is <c>/alive</c>, never <c>/health/ready</c>: the gateway's readiness
-        /// aggregate includes one probe per downstream service, so a startup gate on it means any one
-        /// unreachable downstream stops <c>ui.WaitFor(gateway)</c> from ever releasing. That was the
-        /// 2026-08-29 UI WaitFor wedge: the stack never became ready and a whole E2E run reported zero
-        /// tests executed. Liveness proves what a wait needs (Kestrel up and serving) without pulling
-        /// cross-resource readiness into the startup order. Deployed environments own their own
-        /// probes; the ADC and Store Container Apps point the gateway's readiness probe at <c>/alive</c>
-        /// as well, and <c>/health/ready</c> stays a reporting endpoint.
+        /// The startup probe is <c>/alive</c>, never <c>/health/ready</c>: a startup gate on readiness
+        /// pulls cross-resource state into the startup order. That was the 2026-08-29 UI WaitFor
+        /// wedge, from when the gateway's readiness still included one probe per downstream service:
+        /// one unreachable downstream stopped <c>ui.WaitFor(gateway)</c> from ever releasing, the
+        /// stack never became ready and a whole E2E run reported zero tests executed. The downstream
+        /// checks are tagged optional (on <c>/health</c> only), but liveness is still what a wait
+        /// needs (Kestrel up and serving). Deployed environments own their own probes.
         /// </para>
         /// </summary>
         /// <param name="httpsPort">The fixed host port of the gateway's <c>https</c> endpoint.</param>

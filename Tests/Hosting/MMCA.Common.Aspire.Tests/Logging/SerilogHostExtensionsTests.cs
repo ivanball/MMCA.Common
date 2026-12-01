@@ -2,6 +2,8 @@ using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 using MMCA.Common.Aspire.Logging;
 using Serilog;
 using Serilog.Events;
@@ -162,6 +164,76 @@ public sealed class SerilogHostExtensionsTests
             Log.CloseAndFlush();
             Log.Logger = previous;
             Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    // G16-3: the Serilog console sink and the default Console provider both wrote every line to
+    // stdout. AddCommonSerilog removes exactly that one provider: the set it leaves is the builder's
+    // default set minus ConsoleLoggerProvider plus Serilog, nothing more and nothing less.
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public void AddCommonSerilog_RemovesOnlyTheDefaultConsoleProvider(string environmentName)
+    {
+        var directory = CreateTempDirectory();
+        var previous = Log.Logger;
+        try
+        {
+            var options = new WebApplicationOptions { EnvironmentName = environmentName };
+            var defaults = ProviderTypes(WebApplication.CreateBuilder(options));
+            defaults.Should().Contain(typeof(ConsoleLoggerProvider), "the premise: CreateBuilder registers the default Console provider");
+
+            var builder = WebApplication.CreateBuilder(options);
+            builder.Services.AddSingleton<ILoggerProvider, MarkerLoggerProvider>();
+            builder.AddCommonSerilog(Path.Combine(directory, "svc.txt"));
+
+            Type[] expected =
+            [
+                .. defaults.Where(t => t != typeof(ConsoleLoggerProvider)),
+                typeof(MarkerLoggerProvider),
+                typeof(Serilog.Extensions.Logging.SerilogLoggerProvider),
+            ];
+            ProviderTypes(builder).Should().BeEquivalentTo(
+                expected,
+                "only the duplicate console writer goes; every other provider, including one a host added itself, stays");
+        }
+        finally
+        {
+            Log.CloseAndFlush();
+            Log.Logger = previous;
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RemoveDefaultConsoleProvider_LeavesEveryOtherProviderRegistration()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging(logging => logging.AddConsole().AddDebug());
+        services.AddSingleton<ILoggerProvider, MarkerLoggerProvider>();
+        var before = services.Count;
+
+        SerilogHostExtensions.RemoveDefaultConsoleProvider(services);
+
+        services.Should().HaveCount(before - 1);
+        services.Should().NotContain(d => d.ServiceType == typeof(ILoggerProvider) && d.ImplementationType == typeof(ConsoleLoggerProvider));
+        services.Should().Contain(d => d.ServiceType == typeof(ILoggerProvider) && d.ImplementationType == typeof(MarkerLoggerProvider));
+        services.Should().Contain(d => d.ServiceType == typeof(ILoggerProvider) && d.ImplementationType == typeof(Microsoft.Extensions.Logging.Debug.DebugLoggerProvider));
+    }
+
+    private static List<Type> ProviderTypes(WebApplicationBuilder builder)
+    {
+        using var provider = builder.Services.BuildServiceProvider();
+        return [.. provider.GetServices<ILoggerProvider>().Select(p => p.GetType())];
+    }
+
+    private sealed class MarkerLoggerProvider : ILoggerProvider
+    {
+        public Microsoft.Extensions.Logging.ILogger CreateLogger(string categoryName) =>
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+
+        public void Dispose()
+        {
         }
     }
 

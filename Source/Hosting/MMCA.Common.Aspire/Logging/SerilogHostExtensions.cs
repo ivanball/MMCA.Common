@@ -1,8 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 using Serilog;
 using Serilog.Events;
 
@@ -18,6 +20,15 @@ namespace MMCA.Common.Aspire.Logging;
 /// to Azure Monitor one wired by <c>AddAzureMonitorExporter()</c> (MMCA.Common.Azure): a host that calls it publishes no
 /// application log line to App Insights at all. <c>builder.Logging.AddSerilog(...)</c> adds Serilog
 /// alongside the others instead, which is why this helper does that and never the former.
+/// </para>
+/// <para>
+/// The one provider it removes is the default <see cref="ConsoleLoggerProvider"/> that
+/// <c>WebApplication.CreateBuilder</c> registers. The Serilog console sink already writes every event
+/// to stdout, so leaving the default provider in place writes each line twice, and a container
+/// platform ships and bills both copies (measured in a deployed host: the default provider's copy was
+/// 64 percent of console log volume). Nothing else is removed, and <c>ClearProviders()</c> is never
+/// called: that would also drop the OpenTelemetry provider and any provider a host or vendor adapter
+/// registered.
 /// </para>
 /// </summary>
 [SuppressMessage(
@@ -52,6 +63,7 @@ public static class SerilogHostExtensions
             ArgumentNullException.ThrowIfNull(builder);
 
             Log.Logger = CreateLoggerConfiguration(builder.Environment, logFilePath, configure).CreateLogger();
+            RemoveDefaultConsoleProvider(builder.Services);
             builder.Logging.AddSerilog(Log.Logger, dispose: true);
 
             return builder;
@@ -66,6 +78,26 @@ public static class SerilogHostExtensions
     /// <returns>A logger factory backed by the current global Serilog logger.</returns>
     public static ILoggerFactory CreateBootstrapLoggerFactory() =>
         LoggerFactory.Create(logging => logging.AddSerilog());
+
+    /// <summary>
+    /// Removes the default <see cref="ConsoleLoggerProvider"/> registration and nothing else, so the
+    /// Serilog console sink is the only writer to stdout while every other provider (the
+    /// OpenTelemetry one above all) stays registered.
+    /// </summary>
+    /// <param name="services">The host's service collection.</param>
+    internal static void RemoveDefaultConsoleProvider(IServiceCollection services)
+    {
+        for (var i = services.Count - 1; i >= 0; i--)
+        {
+            var descriptor = services[i];
+            if (descriptor.ServiceType == typeof(ILoggerProvider)
+                && !descriptor.IsKeyedService
+                && descriptor.ImplementationType == typeof(ConsoleLoggerProvider))
+            {
+                services.RemoveAt(i);
+            }
+        }
+    }
 
     /// <summary>
     /// The minimum level the framework defaults to: <see cref="LogEventLevel.Debug"/> in Development,

@@ -48,7 +48,11 @@ public static class HttpResilienceDefaults
     /// <summary>Keep idle connections pooled for 5 minutes so low-traffic inter-service calls skip the handshake.</summary>
     public static TimeSpan PooledConnectionIdleTimeout => TimeSpan.FromMinutes(5);
 
-    /// <summary>Socket-level keep-alive ping interval (does not count as user traffic to the ACA platform).</summary>
+    /// <summary>
+    /// HTTP/2 keep-alive ping interval. The framework clients pair it with
+    /// <c>HttpKeepAlivePingPolicy.WithActiveRequests</c>, so pings go out only while a request is in
+    /// flight (detecting a peer that dies mid-call); an idle pooled connection is never pinged.
+    /// </summary>
     public static TimeSpan KeepAlivePingDelay => TimeSpan.FromSeconds(60);
 
     /// <summary>Timeout waiting for a keep-alive ping acknowledgement.</summary>
