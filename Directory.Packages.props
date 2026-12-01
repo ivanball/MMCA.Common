@@ -401,7 +401,7 @@
          Aspire.Hosting already pulls 7.0.1 into the AppHost graph, so the test-tier pin sits on
          the same major the hosting stack does. -->
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="$(MmcaFrameworkVersion)" />
-    <PackageVersion Include="Microsoft.Data.SqlClient" Version="7.1.2" />
+    <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
     <!-- Same version as Microsoft.Data.SqlClient: since 7.0 the Entra ID authentication providers live
          here, and MMCA.Common.Azure references it so every Azure host that connects with
          Authentication=Active Directory Managed Identity keeps working (the 2026-09-16 ADC startup
