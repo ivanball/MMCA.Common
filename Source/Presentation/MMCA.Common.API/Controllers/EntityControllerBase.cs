@@ -210,6 +210,13 @@ public abstract class EntityControllerBase<
     /// the two return the same rows.
     /// </para>
     /// <para>
+    /// <b>Caller gate.</b> A controller whose download is narrower than its list (the list is
+    /// public, the export is staff-only, say) declares that audience once by overriding
+    /// <see cref="AuthorizeExport"/> instead of overriding this action. The gate runs before anything
+    /// else, and a refusal answers a 403 Problem Details (by default carrying
+    /// <see cref="ExportNotPermittedErrorCode"/>) with nothing queried and nothing written.
+    /// </para>
+    /// <para>
     /// <b>Row ceiling and the truncation signal.</b> Every response carries
     /// <c>X-Export-Row-Limit</c> up front, and a truncated export ends with a final
     /// <c># export truncated at N rows</c> line. The ceiling cannot be reported as a
@@ -247,9 +254,10 @@ public abstract class EntityControllerBase<
     /// column set here and on the JSON endpoints.</param>
     /// <param name="filters">Query string filters parsed by <see cref="QueryFilterModelBinder"/>.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>An empty result: the CSV has already been written to the response body. A failure on
-    /// the FIRST page (before any byte is written), or an unscoped export the controller has not opted
-    /// in to, returns Problem Details instead.</returns>
+    /// <returns>An empty result: the CSV has already been written to the response body. A caller the
+    /// <see cref="AuthorizeExport"/> gate refuses, a failure on the FIRST page (before any byte is
+    /// written), or an unscoped export the controller has not opted in to, returns Problem Details
+    /// instead.</returns>
     [HttpGet("export")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
@@ -263,6 +271,11 @@ public abstract class EntityControllerBase<
         [ModelBinder(typeof(QueryFilterModelBinder))] Dictionary<string, (string Operator, string Value)>? filters = null,
         CancellationToken cancellationToken = default)
     {
+        // The caller gate runs first: a refused caller learns nothing about the column set or the row scope.
+        var authorization = AuthorizeExport();
+        if (authorization.IsFailure)
+            return HandleFailure(authorization.Errors);
+
         var unexportableFieldErrors = EntityCsvExporter<TEntityDTO>.ValidateFields(fields);
         if (unexportableFieldErrors is not null)
             return HandleFailure(unexportableFieldErrors);
@@ -526,6 +539,46 @@ public abstract class EntityControllerBase<
     /// <see langword="null"/> and the controller has not opted in through <see cref="AllowUnscopedExport"/>.
     /// </summary>
     public const string ExportRowScopeRequiredErrorCode = "Export.RowScopeRequired";
+
+    /// <summary>
+    /// Error code of the 403 <see cref="ExportNotPermitted"/> builds, the refusal a controller's
+    /// <see cref="AuthorizeExport"/> override returns for a caller outside the export audience.
+    /// </summary>
+    public const string ExportNotPermittedErrorCode = "Export.NotPermitted";
+
+    /// <summary>
+    /// The caller gate <see cref="ExportAsync"/> checks before anything else. Defaults to success, so
+    /// a controller that overrides nothing exports to exactly the callers its attributes admit.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Override it where the download is narrower than the list it mirrors, typically
+    /// <c>=&gt; IsPrivileged ? Result.Success() : ExportNotPermitted();</c>, or by returning an
+    /// existing gate's own <see cref="Result"/> (an ownership check, say) so its error code survives.
+    /// A failure is answered through <see cref="ApiControllerBase.HandleFailure(IEnumerable{Error})"/>,
+    /// so a <see cref="ErrorType.Forbidden"/> error becomes a 403 Problem Details, and nothing is
+    /// validated, queried or written.
+    /// </para>
+    /// <para>
+    /// It is read per request, so it may depend on the principal. It decides WHO may export; which
+    /// rows they get stays with <see cref="GetReadSpecificationAsync"/> and
+    /// <see cref="AllowUnscopedExport"/>.
+    /// </para>
+    /// </remarks>
+    /// <returns>Success to let the export proceed, or the failure to answer instead.</returns>
+    protected virtual Result AuthorizeExport() => Result.Success();
+
+    /// <summary>
+    /// Builds the standard refusal for an <see cref="AuthorizeExport"/> override: a
+    /// <see cref="ErrorType.Forbidden"/> error carrying <see cref="ExportNotPermittedErrorCode"/>.
+    /// </summary>
+    /// <returns>The refusal error; it converts implicitly to a failed <see cref="Result"/>.</returns>
+    protected Error ExportNotPermitted() =>
+        Error.Forbidden(
+            ExportNotPermittedErrorCode,
+            "You are not permitted to export this data.",
+            nameof(ExportAsync),
+            EntityName);
 
     /// <summary>
     /// Gets a value indicating whether <see cref="ExportAsync"/> may stream the WHOLE table when

@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Users.UseCases.ExportUserData;
 using MMCA.Common.Shared.Abstractions;
@@ -226,6 +227,86 @@ public sealed class ExportUserDataHandlerBaseTests
             "cancellation is the caller giving up, not a contributor failing");
     }
 
+    // -- Access record on the audit trail --
+    [Fact]
+    public async Task HandleAsync_OnSuccess_RecordsTheExportAgainstTheAccountWithTheCallerAsActor()
+    {
+        var (sut, mocks) = CreateSut();
+        ArrangeUser(mocks, new TestIdentityUser { Id = 7 });
+
+        Result<UserDataExportDTO> result = await sut.HandleAsync(
+            new TestExportUserDataQuery(UserId: 7, CurrentUserId: 2, PrivilegedRole));
+
+        result.IsSuccess.Should().BeTrue();
+        mocks.AuditTrailWriter.Verify(
+            w => w.RecordAsync(
+                typeof(TestIdentityUser).FullName!,
+                "7",
+                ExportUserDataHandlerBase<TestIdentityUser, TestExportUserDataQuery>.ExportedAuditOperation,
+                2,
+                It.IsAny<CancellationToken>()),
+            Times.Once,
+            "the record names the exported account and the caller who asked, so a cross-account export reads as one");
+        mocks.AuditTrailWriter.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenForbidden_RecordsNothing()
+    {
+        var (sut, mocks) = CreateSut();
+
+        await sut.HandleAsync(new TestExportUserDataQuery(UserId: 1, CurrentUserId: 2, "Member"));
+
+        mocks.AuditTrailWriter.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenUserMissing_RecordsNothing()
+    {
+        var (sut, mocks) = CreateSut();
+        mocks.Repository
+            .Setup(x => x.GetByIdAsync(404, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((TestIdentityUser?)null);
+
+        await sut.HandleAsync(new TestExportUserDataQuery(UserId: 404, CurrentUserId: 404, null));
+
+        mocks.AuditTrailWriter.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task HandleAsync_RecordsBeforeTheCompletionHookRuns()
+    {
+        var (sut, mocks) = CreateSut();
+        ArrangeUser(mocks, new TestIdentityUser { Id = 1 });
+        bool hookHadRunWhenRecorded = true;
+        mocks.AuditTrailWriter
+            .Setup(w => w.RecordAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<UserIdentifierType?>(), It.IsAny<CancellationToken>()))
+            .Callback(() => hookHadRunWhenRecorded = sut.CompletedExport is not null)
+            .Returns(Task.CompletedTask);
+
+        await sut.HandleAsync(new TestExportUserDataQuery(UserId: 1, CurrentUserId: 1, null));
+
+        hookHadRunWhenRecorded.Should().BeFalse("the access record is the base's, written before the app's tail");
+        sut.CompletedExport.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenTheRecordCannotBeWritten_FailsTheExportAndSkipsTheHook()
+    {
+        var (sut, mocks) = CreateSut();
+        ArrangeUser(mocks, new TestIdentityUser { Id = 1 });
+        mocks.AuditTrailWriter
+            .Setup(w => w.RecordAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<UserIdentifierType?>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("trail database unreachable"));
+
+        Func<Task> act = async () => await sut.HandleAsync(
+            new TestExportUserDataQuery(UserId: 1, CurrentUserId: 1, null));
+
+        await act.Should().ThrowAsync<InvalidOperationException>(
+            "personal data is not released without its access record");
+        sut.CompletedExport.Should().BeNull();
+    }
+
     private static void ArrangeUser(HandlerMocks mocks, TestIdentityUser user) =>
         mocks.Repository
             .Setup(x => x.GetByIdAsync(user.Id, It.IsAny<CancellationToken>()))
@@ -233,18 +314,20 @@ public sealed class ExportUserDataHandlerBaseTests
 
     private sealed record HandlerMocks(
         Mock<IUnitOfWork> UnitOfWork,
-        Mock<IReadRepository<TestIdentityUser, UserIdentifierType>> Repository);
+        Mock<IReadRepository<TestIdentityUser, UserIdentifierType>> Repository,
+        Mock<IAuditTrailWriter> AuditTrailWriter);
 
     private static (TestExportUserDataHandler Sut, HandlerMocks Mocks) CreateSut(
         params IUserDataExportSection[] sections)
     {
         var unitOfWork = new Mock<IUnitOfWork>();
         var repository = new Mock<IReadRepository<TestIdentityUser, UserIdentifierType>>();
+        var auditTrailWriter = new Mock<IAuditTrailWriter>();
 
         unitOfWork.Setup(x => x.GetReadRepository<TestIdentityUser, UserIdentifierType>()).Returns(repository.Object);
 
-        var sut = new TestExportUserDataHandler(unitOfWork.Object, sections, new FakeTimeProvider(FixedNow));
-        return (sut, new HandlerMocks(unitOfWork, repository));
+        var sut = new TestExportUserDataHandler(unitOfWork.Object, sections, auditTrailWriter.Object, new FakeTimeProvider(FixedNow));
+        return (sut, new HandlerMocks(unitOfWork, repository, auditTrailWriter));
     }
 }
 
@@ -252,9 +335,10 @@ public sealed class ExportUserDataHandlerBaseTests
 public sealed class TestExportUserDataHandler(
     IUnitOfWork unitOfWork,
     IEnumerable<IUserDataExportSection> sections,
+    IAuditTrailWriter auditTrailWriter,
     TimeProvider timeProvider)
     : ExportUserDataHandlerBase<TestIdentityUser, TestExportUserDataQuery>(
-        unitOfWork, sections, timeProvider, NullLogger.Instance)
+        unitOfWork, sections, auditTrailWriter, timeProvider, NullLogger.Instance)
 {
     public object? LastSnapshot { get; private set; }
 

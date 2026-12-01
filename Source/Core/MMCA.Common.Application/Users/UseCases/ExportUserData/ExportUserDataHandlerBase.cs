@@ -1,4 +1,6 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
+using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Domain.Entities;
@@ -23,9 +25,18 @@ namespace MMCA.Common.Application.Users.UseCases.ExportUserData;
 ///     personal data. It is asynchronous, and receives the query, because an app may need to read a
 ///     second owned aggregate for the snapshot (an app with a linked profile aggregate snapshots it
 ///     as well).</item>
-///   <item><see cref="OnExportCompletedAsync"/> - the app's tail (an access-log row, a metric), run
-///     after the package is assembled and before it is returned.</item>
+///   <item><see cref="OnExportCompletedAsync"/> - the app's tail (a metric, a notification), run
+///     after the package is assembled and recorded, and before it is returned.</item>
 /// </list>
+/// </para>
+/// <para>
+/// <b>Every completed export is recorded.</b> Once the package is assembled, the base writes one
+/// <see cref="ExportedAuditOperation"/> row to the audit trail through <see cref="IAuditTrailWriter"/>:
+/// the account's type and id, the caller who asked (so an export of someone else's account reads as
+/// such) and when, never any exported content. The record is written before the package is handed
+/// back, and a failure to write it fails the export: personal data is not released without its
+/// access record. It is inert in a host whose trail is off (see <see cref="IAuditTrailWriter"/>).
+/// A refused or not-found request exports nothing and records nothing.
 /// </para>
 /// <para>
 /// <b>Sections never fail the export.</b> Each registered section is invoked inside its own
@@ -35,9 +46,10 @@ namespace MMCA.Common.Application.Users.UseCases.ExportUserData;
 /// runs. Cancellation is not degradation: an <see cref="OperationCanceledException"/> propagates.
 /// </para>
 /// <para>
-/// This is a query handler, so it never calls <c>SaveChangesAsync</c>, and the account is fetched
-/// through <c>GetReadRepository</c>: a no-tracking read is the correct choice for a projection that is
-/// only read.
+/// This is a query handler, so it never calls the unit of work's <c>SaveChangesAsync</c> (the access
+/// record above is the trail writer's own save, of its own row), and the account is fetched through
+/// <c>GetReadRepository</c>: a no-tracking read is the correct choice for a projection that is only
+/// read.
 /// </para>
 /// <para>
 /// The document it produces is <b>PII by design</b>. It must never be logged or cached; the caching
@@ -49,6 +61,7 @@ namespace MMCA.Common.Application.Users.UseCases.ExportUserData;
 public abstract partial class ExportUserDataHandlerBase<TUser, TQuery>(
     IUnitOfWork unitOfWork,
     IEnumerable<IUserDataExportSection> sections,
+    IAuditTrailWriter auditTrailWriter,
     TimeProvider timeProvider,
     ILogger logger) : IQueryHandler<TQuery, Result<UserDataExportDTO>>
     where TUser : AuditableAggregateRootEntity<UserIdentifierType>
@@ -59,6 +72,12 @@ public abstract partial class ExportUserDataHandlerBase<TUser, TQuery>(
     /// envelope only; an app changing its own subject or section payloads does not move it.
     /// </summary>
     public const string CurrentFormatVersion = "1.0";
+
+    /// <summary>
+    /// The operation recorded on the audit trail for every completed export, against the exported
+    /// account's type and id, with the caller as the actor.
+    /// </summary>
+    public const string ExportedAuditOperation = "Exported";
 
     /// <summary>The unit of work (exposed so a subject-snapshot override can read further aggregates).</summary>
     protected IUnitOfWork UnitOfWork => unitOfWork;
@@ -116,6 +135,14 @@ public abstract partial class ExportUserDataHandlerBase<TUser, TQuery>(
             Sections = envelopes,
         };
 
+        // The access record, before the package leaves: identifiers only, never the content.
+        await auditTrailWriter.RecordAsync(
+            typeof(TUser).FullName ?? typeof(TUser).Name,
+            query.UserId.ToString(CultureInfo.InvariantCulture),
+            ExportedAuditOperation,
+            query.CurrentUserId,
+            cancellationToken).ConfigureAwait(false);
+
         await OnExportCompletedAsync(user, query, export, cancellationToken).ConfigureAwait(false);
 
         return Result.Success(export);
@@ -147,9 +174,10 @@ public abstract partial class ExportUserDataHandlerBase<TUser, TQuery>(
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// The app's export tail, invoked once the package is assembled and before it is returned
-    /// (default: nothing). Use it for an access-log row or a metric. It must not mutate the export,
-    /// and a failure here is the app's to handle: the export has already succeeded.
+    /// The app's export tail, invoked once the package is assembled and its access record written,
+    /// and before it is returned (default: nothing). The base already records the export on the
+    /// audit trail, so use this for app extras (a metric, a notification). It must not mutate the
+    /// export, and a failure here is the app's to handle: the export has already succeeded.
     /// </summary>
     /// <param name="user">The loaded account.</param>
     /// <param name="query">The originating query.</param>

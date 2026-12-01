@@ -75,6 +75,7 @@ public sealed class DependencyInjectionInfrastructureTests
     [InlineData(typeof(IDataSourceService), ServiceLifetime.Singleton)]
     [InlineData(typeof(IDbContextFactory), ServiceLifetime.Scoped)]
     [InlineData(typeof(IUnitOfWork), ServiceLifetime.Scoped)]
+    [InlineData(typeof(MMCA.Common.Application.Interfaces.IAuditTrailWriter), ServiceLifetime.Scoped)]
     public void AddInfrastructure_RegistersTheService(Type serviceType, ServiceLifetime? expectedLifetime)
     {
         var services = new ServiceCollection();

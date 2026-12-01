@@ -1,2 +1,7 @@
 #nullable enable
 MMCA.Common.Application.Services.Events.DomainEventDispatcher.HasDomainEventHandlers(System.Type! eventType) -> bool
+*REMOVED*MMCA.Common.Application.Users.UseCases.ExportUserData.ExportUserDataHandlerBase<TUser, TQuery>.ExportUserDataHandlerBase(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, System.Collections.Generic.IEnumerable<MMCA.Common.Application.Users.UseCases.ExportUserData.IUserDataExportSection!>! sections, System.TimeProvider! timeProvider, Microsoft.Extensions.Logging.ILogger! logger) -> void
+MMCA.Common.Application.Users.UseCases.ExportUserData.ExportUserDataHandlerBase<TUser, TQuery>.ExportUserDataHandlerBase(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, System.Collections.Generic.IEnumerable<MMCA.Common.Application.Users.UseCases.ExportUserData.IUserDataExportSection!>! sections, MMCA.Common.Application.Interfaces.IAuditTrailWriter! auditTrailWriter, System.TimeProvider! timeProvider, Microsoft.Extensions.Logging.ILogger! logger) -> void
+const MMCA.Common.Application.Users.UseCases.ExportUserData.ExportUserDataHandlerBase<TUser, TQuery>.ExportedAuditOperation = "Exported" -> string!
+MMCA.Common.Application.Interfaces.IAuditTrailWriter
+MMCA.Common.Application.Interfaces.IAuditTrailWriter.RecordAsync(string! entityType, string! entityKey, string! operation, int? actorId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!

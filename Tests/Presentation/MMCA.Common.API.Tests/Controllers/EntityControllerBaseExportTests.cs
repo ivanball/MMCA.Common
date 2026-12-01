@@ -467,6 +467,61 @@ public sealed class EntityControllerBaseExportTests : IDisposable
             Times.Never);
     }
 
+    // -- Caller gate (AuthorizeExport) --
+    [Fact]
+    public async Task ExportAsync_CallerGateRefuses_Answers403ProblemDetailsAndQueriesNothing()
+    {
+        var sut = new GatedExportTestController(_queryServiceMock.Object, _loggerMock.Object, allowCaller: false)
+        {
+            ControllerContext = CreateControllerContext(maxPageSize: 10, maxExportRows: 100)
+        };
+
+        IActionResult result = await sut.ExportAsync(cancellationToken: CancellationToken.None);
+
+        var objectResult = result.Should().BeAssignableTo<ObjectResult>().Subject;
+        objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        var problem = objectResult.Value.Should().BeOfType<ProblemDetails>().Subject;
+        System.Text.Json.JsonSerializer.Serialize(problem.Extensions["errors"])
+            .Should().Contain(EntityControllerBase<ExportTestEntity, ExportTestDTO, int>.ExportNotPermittedErrorCode);
+        _body.ToArray().Should().BeEmpty(because: "a refused caller gets no header row and no data");
+        _queryServiceMock.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ExportAsync_CallerGateAdmits_ExportsAsUsual()
+    {
+        SetupPages().ReturnsAsync(Result.Success(Page([Dto(1, "Ada")], totalItemCount: 1)));
+        var sut = new GatedExportTestController(_queryServiceMock.Object, _loggerMock.Object, allowCaller: true)
+        {
+            ControllerContext = CreateControllerContext(maxPageSize: 10, maxExportRows: 100)
+        };
+
+        IActionResult result = await sut.ExportAsync(cancellationToken: CancellationToken.None);
+
+        result.Should().BeOfType<EmptyResult>();
+        BodyLines(BodyText()).Should().HaveCount(2, because: "an admitted caller gets the header row and the one data row");
+    }
+
+    [Fact]
+    public async Task ExportAsync_CallerGateReturnsItsOwnError_ThatErrorIsAnswered()
+    {
+        var ownError = Error.Forbidden("Owner.Unresolvable", "Access denied.");
+        var sut = new CustomErrorGatedExportTestController(_queryServiceMock.Object, _loggerMock.Object, ownError)
+        {
+            ControllerContext = CreateControllerContext(maxPageSize: 10, maxExportRows: 100)
+        };
+
+        IActionResult result = await sut.ExportAsync(cancellationToken: CancellationToken.None);
+
+        var objectResult = result.Should().BeAssignableTo<ObjectResult>().Subject;
+        objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        var problem = objectResult.Value.Should().BeOfType<ProblemDetails>().Subject;
+        string errors = System.Text.Json.JsonSerializer.Serialize(problem.Extensions["errors"]);
+        errors.Should().Contain("Owner.Unresolvable", because: "an existing gate's own code survives the hook");
+        errors.Should().NotContain(EntityControllerBase<ExportTestEntity, ExportTestDTO, int>.ExportNotPermittedErrorCode);
+        _queryServiceMock.VerifyNoOtherCalls();
+    }
+
     // ── Scoping hook (fail-closed) ──
     [Fact]
     public async Task ExportAsync_NoScopeAndNoOptIn_IsRefusedAndQueriesNothing()
@@ -602,6 +657,34 @@ public sealed class DefaultExportTestController(
     IEntityQueryService<ExportTestEntity, ExportTestDTO, int> queryService,
     ILogger<EntityControllerBase<ExportTestEntity, ExportTestDTO, int>> logger)
     : EntityControllerBase<ExportTestEntity, ExportTestDTO, int>(queryService, logger);
+
+/// <summary>
+/// A whole-table exporter whose download is limited to a caller audience through the
+/// <c>AuthorizeExport</c> hook, standing in for the consumer controllers that gate the export on a
+/// privileged reader.
+/// </summary>
+public sealed class GatedExportTestController(
+    IEntityQueryService<ExportTestEntity, ExportTestDTO, int> queryService,
+    ILogger<EntityControllerBase<ExportTestEntity, ExportTestDTO, int>> logger,
+    bool allowCaller)
+    : EntityControllerBase<ExportTestEntity, ExportTestDTO, int>(queryService, logger)
+{
+    protected override bool AllowUnscopedExport => true;
+
+    protected override Result AuthorizeExport() => allowCaller ? Result.Success() : ExportNotPermitted();
+}
+
+/// <summary>A gated exporter that forwards an existing gate's own failure (an ownership check, say).</summary>
+public sealed class CustomErrorGatedExportTestController(
+    IEntityQueryService<ExportTestEntity, ExportTestDTO, int> queryService,
+    ILogger<EntityControllerBase<ExportTestEntity, ExportTestDTO, int>> logger,
+    Error gateError)
+    : EntityControllerBase<ExportTestEntity, ExportTestDTO, int>(queryService, logger)
+{
+    protected override bool AllowUnscopedExport => true;
+
+    protected override Result AuthorizeExport() => Result.Failure(gateError);
+}
 
 /// <summary>
 /// A controller that row-scopes its export, standing in for the consumer controllers whose list
