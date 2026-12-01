@@ -1,1 +1,9 @@
 #nullable enable
+MMCA.Common.Shared.Serialization.CsvWriter
+const MMCA.Common.Shared.Serialization.CsvWriter.LineEnding = "\r\n" -> string!
+static MMCA.Common.Shared.Serialization.CsvWriter.FormatCell(object? value) -> string!
+static MMCA.Common.Shared.Serialization.CsvWriter.Utf8ByteOrderMark.get -> string!
+static MMCA.Common.Shared.Serialization.CsvWriter.Utf8NoPreamble.get -> System.Text.Encoding!
+static MMCA.Common.Shared.Serialization.CsvWriter.WriteByteOrderMark(System.IO.TextWriter! writer) -> void
+static MMCA.Common.Shared.Serialization.CsvWriter.WriteHeader(System.Collections.Generic.IReadOnlyList<string!>! columns, System.IO.TextWriter! writer) -> void
+static MMCA.Common.Shared.Serialization.CsvWriter.WriteRow(System.Collections.Generic.IReadOnlyList<object?>! cells, System.IO.TextWriter! writer) -> void

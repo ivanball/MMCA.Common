@@ -7,14 +7,15 @@ using System.Text;
 using System.Text.Json;
 using MMCA.Common.Shared.ValueObjects.Financial;
 
-namespace MMCA.Common.API.Export;
+namespace MMCA.Common.Shared.Serialization;
 
 /// <summary>
-/// Minimal RFC 4180 CSV writer used by the generic <c>/export</c> endpoint. It writes into a
-/// caller-supplied <see cref="TextWriter"/> one row at a time. <c>EntityCsvExporter</c> points that
-/// writer at a per-page <see cref="MemoryStream"/> and drains it to the response body with awaited
-/// writes after each page, so an export holds at most one page of rendered CSV in memory, never the
-/// full result set.
+/// Minimal RFC 4180 CSV writer (ADR-078), the writing half beside <see cref="CsvReader"/>. It writes
+/// into a caller-supplied <see cref="TextWriter"/> one row at a time, so every layer renders CSV the
+/// same way: the generic <c>/export</c> endpoint (MMCA.Common.API's <c>EntityCsvExporter</c>) points
+/// that writer at a per-page <see cref="MemoryStream"/> and drains it to the response body after each
+/// page, so an export holds at most one page of rendered CSV in memory, and an Application-layer
+/// report that builds a whole file can write into a <see cref="StringWriter"/>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -41,7 +42,7 @@ namespace MMCA.Common.API.Export;
 /// untrusted exports in a spreadsheet should import them as text.
 /// </para>
 /// </remarks>
-internal static class CsvWriter
+public static class CsvWriter
 {
     /// <summary>
     /// The UTF-8 byte order mark, written as the first characters of an export file.
@@ -50,19 +51,21 @@ internal static class CsvWriter
     /// Excel reads a BOM-less UTF-8 CSV in the machine's ANSI code page, which turns every accented
     /// or non-Latin character into mojibake on the desktops these exports are opened on. The BOM
     /// costs three bytes and is ignored by every other consumer worth supporting, so it is written
-    /// unconditionally rather than offered as a setting nobody would find in time.
+    /// unconditionally rather than offered as a setting nobody would find in time. A property rather
+    /// than a constant, so the declared public API stays plain ASCII instead of carrying the invisible
+    /// character itself.
     /// </remarks>
-    internal const string Utf8ByteOrderMark = "\uFEFF";
+    public static string Utf8ByteOrderMark { get; } = "\uFEFF";
 
     /// <summary>The RFC 4180 record separator: CRLF, regardless of the host operating system.</summary>
-    internal const string LineEnding = "\r\n";
+    public const string LineEnding = "\r\n";
 
     /// <summary>
     /// UTF-8 with no encoder preamble, for the <see cref="StreamWriter"/> an export streams through.
     /// The byte order mark is written explicitly by <see cref="WriteByteOrderMark"/> instead, so the
     /// file gets exactly one and the decision lives in a single place.
     /// </summary>
-    internal static readonly Encoding Utf8NoPreamble = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+    public static Encoding Utf8NoPreamble { get; } = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
     /// <summary>
     /// Characters that force a field to be quoted per RFC 4180 section 2: the delimiter itself, the
@@ -79,7 +82,7 @@ internal static class CsvWriter
     /// two).
     /// </summary>
     /// <param name="writer">The destination writer.</param>
-    internal static void WriteByteOrderMark(TextWriter writer)
+    public static void WriteByteOrderMark(TextWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
 
@@ -91,7 +94,7 @@ internal static class CsvWriter
     /// </summary>
     /// <param name="columns">The column names, in output order.</param>
     /// <param name="writer">The destination writer.</param>
-    internal static void WriteHeader(IReadOnlyList<string> columns, TextWriter writer)
+    public static void WriteHeader(IReadOnlyList<string> columns, TextWriter writer)
     {
         ArgumentNullException.ThrowIfNull(columns);
         ArgumentNullException.ThrowIfNull(writer);
@@ -115,7 +118,7 @@ internal static class CsvWriter
     /// </summary>
     /// <param name="cells">The cell values, in the same order as the header columns.</param>
     /// <param name="writer">The destination writer.</param>
-    internal static void WriteRow(IReadOnlyList<object?> cells, TextWriter writer)
+    public static void WriteRow(IReadOnlyList<object?> cells, TextWriter writer)
     {
         ArgumentNullException.ThrowIfNull(cells);
         ArgumentNullException.ThrowIfNull(writer);
@@ -138,7 +141,7 @@ internal static class CsvWriter
     /// </summary>
     /// <param name="value">The value to format.</param>
     /// <returns>The text written to the field (before any quoting).</returns>
-    internal static string FormatCell(object? value) => value switch
+    public static string FormatCell(object? value) => value switch
     {
         null => string.Empty,
         string text => text,
