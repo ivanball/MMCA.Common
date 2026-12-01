@@ -18,6 +18,13 @@ namespace MMCA.Common.Aspire.Health;
 /// probe flood into a queue of waiting requests. The very first call after startup has nothing to
 /// serve and does wait, which is correct: an answer before the first probe would be a guess.
 /// </para>
+/// <para>
+/// The shared round belongs to the provider, not to the caller that started it. It runs on a token
+/// cancelled only when the provider is disposed (host shutdown) and is bounded by each check's own
+/// timeout; a caller's token only stops that caller waiting. A caller that disconnects mid-round, or
+/// a platform probe that gives up before a slow but healthy dependency answers, therefore cannot
+/// cancel the round for everyone else or keep the cache from filling.
+/// </para>
 /// </remarks>
 /// <param name="healthCheckService">The health-check service that executes the probes.</param>
 /// <param name="options">The cache window.</param>
@@ -29,25 +36,28 @@ public sealed class CachedHealthReportProvider(
 {
     private readonly Dictionary<string, Entry> _entries = [];
     private readonly Lock _gate = new();
+    private readonly CancellationTokenSource _shutdown = new();
+    private bool _disposed;
 
-    private sealed class Entry : IDisposable
+    private sealed class Entry
     {
         public HealthReport? Report { get; set; }
 
         public DateTimeOffset ExpiresAt { get; set; }
 
-        public SemaphoreSlim Refresh { get; } = new(1, 1);
-
-        public void Dispose() => Refresh.Dispose();
+        public Task<HealthReport>? Round { get; set; }
     }
 
     /// <summary>
     /// The report for <paramref name="endpointKey"/>: the cached one while it is fresh, otherwise a
-    /// newly computed one. Only one caller per key computes at a time.
+    /// newly computed one. Only one round per key runs at a time.
     /// </summary>
     /// <param name="endpointKey">Identifies the check set, so two endpoints never share a result.</param>
     /// <param name="predicate">Which registered checks take part, exactly as <c>HealthCheckOptions</c> would select them.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <param name="cancellationToken">
+    /// Stops this caller waiting. It never cancels a cached round, which other callers share; with
+    /// caching disabled it cancels this caller's own probe run.
+    /// </param>
     /// <returns>The health report to render.</returns>
     public async Task<HealthReport> GetReportAsync(
         string endpointKey,
@@ -62,93 +72,89 @@ public sealed class CachedHealthReportProvider(
             return await healthCheckService.CheckHealthAsync(predicate, cancellationToken).ConfigureAwait(false);
         }
 
-        var entry = GetEntry(endpointKey);
-        var now = timeProvider.GetUtcNow();
-
-        if (TryReadFresh(entry, now) is { } fresh)
+        Task<HealthReport> round;
+        lock (_gate)
         {
-            return fresh;
-        }
-
-        // Single flight. A caller that cannot take the refresh slot serves the stale report rather
-        // than queueing, so a slow dependency never converts a probe flood into a request backlog.
-        if (!await entry.Refresh.WaitAsync(TimeSpan.Zero, cancellationToken).ConfigureAwait(false))
-        {
-            var stale = ReadAny(entry);
-            if (stale is not null)
+            var entry = GetEntry(endpointKey);
+            if (entry.Report is not null && timeProvider.GetUtcNow() < entry.ExpiresAt)
             {
-                return stale;
+                return entry.Report;
             }
 
-            // Nothing cached yet: there is no answer to serve, so wait for the round in progress.
-            await entry.Refresh.WaitAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        try
-        {
-            // Re-check: the holder we waited behind may have just published a fresh report.
-            if (TryReadFresh(entry, timeProvider.GetUtcNow()) is { } published)
+            if (entry.Round is { IsCompleted: false } running)
             {
-                return published;
+                // Single flight. While a round is in progress, serve the stale report rather than
+                // queueing, so a slow dependency never converts a probe flood into a request
+                // backlog. Nothing cached yet: there is no answer to serve, so wait for the round.
+                if (entry.Report is { } stale)
+                {
+                    return stale;
+                }
+
+                round = running;
             }
-
-            var report = await healthCheckService.CheckHealthAsync(predicate, cancellationToken).ConfigureAwait(false);
-
-            lock (_gate)
+            else
             {
-                entry.Report = report;
-                entry.ExpiresAt = timeProvider.GetUtcNow().Add(window);
+                round = StartRound(entry, predicate, window);
             }
+        }
 
-            return report;
-        }
-        finally
+        return await round.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // Called under _gate. Task.Run keeps the checks themselves off the lock; the publish inside the
+    // round takes the lock again, so it cannot interleave with the assignment below.
+    private Task<HealthReport> StartRound(Entry entry, Func<HealthCheckRegistration, bool>? predicate, TimeSpan window)
+    {
+        var shutdown = _shutdown.Token;
+        var round = Task.Run(() => RunRoundAsync(entry, predicate, window, shutdown), CancellationToken.None);
+        entry.Round = round;
+        return round;
+    }
+
+    private async Task<HealthReport> RunRoundAsync(
+        Entry entry,
+        Func<HealthCheckRegistration, bool>? predicate,
+        TimeSpan window,
+        CancellationToken shutdown)
+    {
+        var report = await healthCheckService.CheckHealthAsync(predicate, shutdown).ConfigureAwait(false);
+
+        lock (_gate)
         {
-            entry.Refresh.Release();
+            entry.Report = report;
+            entry.ExpiresAt = timeProvider.GetUtcNow().Add(window);
         }
+
+        return report;
     }
 
     private Entry GetEntry(string endpointKey)
     {
-        lock (_gate)
+        if (!_entries.TryGetValue(endpointKey, out var entry))
         {
-            if (!_entries.TryGetValue(endpointKey, out var entry))
-            {
-                entry = new Entry();
-                _entries[endpointKey] = entry;
-            }
-
-            return entry;
+            entry = new Entry();
+            _entries[endpointKey] = entry;
         }
+
+        return entry;
     }
 
-    private HealthReport? TryReadFresh(Entry entry, DateTimeOffset now)
-    {
-        lock (_gate)
-        {
-            return entry.Report is not null && now < entry.ExpiresAt ? entry.Report : null;
-        }
-    }
-
-    private HealthReport? ReadAny(Entry entry)
-    {
-        lock (_gate)
-        {
-            return entry.Report;
-        }
-    }
-
-    /// <inheritdoc />
+    /// <summary>Cancels any round still in progress (host shutdown) and releases the provider's resources.</summary>
     public void Dispose()
     {
         lock (_gate)
         {
-            foreach (var entry in _entries.Values)
+            if (_disposed)
             {
-                entry.Dispose();
+                return;
             }
 
+            _disposed = true;
             _entries.Clear();
         }
+
+        _shutdown.Cancel();
+        _shutdown.Dispose();
     }
 }

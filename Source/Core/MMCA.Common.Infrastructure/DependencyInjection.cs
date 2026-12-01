@@ -252,10 +252,9 @@ public static partial class DependencyInjection
             services.TryAddEnumerable(
                 ServiceDescriptor.Singleton<IHostedService, Persistence.Navigation.NavigationPopulatorStartupValidator>());
 
-            // One Information line per host start naming the resolved posture (version, engines, bus,
-            // cache, tenancy), plus the RabbitMQ delayed-redelivery-off Warning. Every service host
-            // passes through here; TryAddEnumerable keeps it to one line when several modules call
-            // AddInfrastructure.
+            // One Information line per host start naming the resolved posture (version, engines, bus
+            // with its ProvisionTopology value, cache, tenancy). Every service host passes through
+            // here; TryAddEnumerable keeps it to one line when several modules call AddInfrastructure.
             services.TryAddEnumerable(
                 ServiceDescriptor.Singleton<IHostedService, Configuration.StartupConfigurationSummaryService>());
 

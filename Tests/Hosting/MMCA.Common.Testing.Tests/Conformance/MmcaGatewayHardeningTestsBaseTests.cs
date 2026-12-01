@@ -27,7 +27,7 @@ public sealed class MmcaGatewayHardeningTestsBaseTests
         "BypassedPaths_AreNotThrottledEvenAfterTheWindowIsExhausted",
         "Response_CarriesAGeneratedCorrelationId_WhenTheCallerSuppliesNone",
         "Response_EchoesTheCallerSuppliedCorrelationId",
-        "Readiness_IncludesADownstreamCheckPerService",
+        "Health_ReportsADownstreamCheckPerService_OutsideReadiness",
         "EveryCluster_CarriesAnActiveHealthCheckProbingAlive",
         "RateLimiter_PartitionsByForwardedClientIp_NotByProxyIp",
     ];

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.JSInterop;
+using MMCA.Common.UI.Common;
 
 namespace MMCA.Common.UI.Services.Capabilities.Auth;
 
@@ -48,7 +49,7 @@ public sealed class BrowserPasskeyCapability : IPasskeyCapability, IAsyncDisposa
             var module = await _module.GetOrImportAsync(cancellationToken).ConfigureAwait(false);
             return await module.InvokeAsync<bool>("isAutofillAvailable", cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (IsInteropUnavailable(exception))
+        catch (Exception exception) when (JsInteropFailure.IsUnavailable(exception))
         {
             // A browser (or a prerender) that cannot answer cannot run autofill either.
             return false;
@@ -67,7 +68,7 @@ public sealed class BrowserPasskeyCapability : IPasskeyCapability, IAsyncDisposa
             var module = await _module.GetOrImportAsync(cancellationToken).ConfigureAwait(false);
             return await module.InvokeAsync<bool>("startAutofill", cancellationToken, options, _autofillCallback).ConfigureAwait(false);
         }
-        catch (Exception exception) when (IsInteropUnavailable(exception))
+        catch (Exception exception) when (JsInteropFailure.IsUnavailable(exception))
         {
             return false;
         }
@@ -86,7 +87,7 @@ public sealed class BrowserPasskeyCapability : IPasskeyCapability, IAsyncDisposa
             var module = await _module.GetOrImportAsync().ConfigureAwait(false);
             await module.InvokeVoidAsync("cancelAutofill").ConfigureAwait(false);
         }
-        catch (Exception exception) when (IsInteropUnavailable(exception))
+        catch (Exception exception) when (JsInteropFailure.IsUnavailable(exception))
         {
             // Nothing pending can be reached any more; nothing to cancel.
         }
@@ -100,9 +101,6 @@ public sealed class BrowserPasskeyCapability : IPasskeyCapability, IAsyncDisposa
         await _module.DisposeAsync().ConfigureAwait(false);
     }
 
-    private static bool IsInteropUnavailable(Exception exception) =>
-        exception is InvalidOperationException or JSDisconnectedException or JSException or TaskCanceledException;
-
     private async Task<JsonElement?> InvokeCeremonyAsync(string identifier, JsonElement options, CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -112,7 +110,7 @@ public sealed class BrowserPasskeyCapability : IPasskeyCapability, IAsyncDisposa
             var module = await _module.GetOrImportAsync(limit.Token).ConfigureAwait(false);
             return await module.InvokeAsync<JsonElement?>(identifier, limit.Token, options).ConfigureAwait(false);
         }
-        catch (Exception exception) when (IsInteropUnavailable(exception) && !cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (JsInteropFailure.IsUnavailable(exception) && !cancellationToken.IsCancellationRequested)
         {
             // Prerender, a torn-down circuit, a browser that throws, or the prompt outliving its limit:
             // the same "no credential" answer as a cancelled prompt.

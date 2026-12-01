@@ -23,6 +23,9 @@
     <!-- The MAUI scanner shares RepeatScanFilter with the default continuous scan, so a code held in
          view is skipped the same way on every head; the two packages ship in lockstep (ADR-016). -->
     <InternalsVisibleTo Include="MMCA.Common.UI.Maui" />
+    <!-- The Blazor Server handoff services absorb the same JS interop failures as the shared UI, through
+         the one JsInteropFailure predicate rather than a copy that can drift. -->
+    <InternalsVisibleTo Include="MMCA.Common.UI.Web" />
   </ItemGroup>
 
   <ItemGroup>

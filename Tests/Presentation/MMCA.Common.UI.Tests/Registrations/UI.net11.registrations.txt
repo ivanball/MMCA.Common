@@ -1,3 +1,4 @@
+Microsoft.Extensions.Options.IConfigureOptions<MudBlazor.SnackbarConfiguration> [Singleton] type MMCA.Common.UI.Services.SnackbarDefaults
 Microsoft.Extensions.Configuration.IConfiguration [Singleton] instance Microsoft.Extensions.Configuration.ConfigurationRoot
 System.TimeProvider [Singleton] instance System.TimeProvider.SystemTimeProvider
 MudBlazor.IDialogService [Scoped] type MudBlazor.DialogService
@@ -94,7 +95,6 @@ MMCA.Common.UI.Services.Legal.ILegalAcceptanceUIService [Scoped] type MMCA.Commo
 MMCA.Common.UI.Services.Auth.OAuth.OAuthFlowStateStore [Scoped] type MMCA.Common.UI.Services.Auth.OAuth.OAuthFlowStateStore
 MMCA.Common.UI.Services.ListPageStateService [Scoped] type MMCA.Common.UI.Services.ListPageStateService
 MMCA.Common.UI.Services.ListPageQueryStateService [Scoped] type MMCA.Common.UI.Services.ListPageQueryStateService
-MMCA.Common.UI.Services.Navigation.NavigationHistoryService [Scoped] type MMCA.Common.UI.Services.Navigation.NavigationHistoryService
 MMCA.Common.UI.Theme.ThemeService [Scoped] type MMCA.Common.UI.Theme.ThemeService
 MMCA.Common.UI.Services.Culture.ICultureApplier [Scoped] type MMCA.Common.UI.Services.Culture.EndpointCultureApplier
 MMCA.Common.UI.Services.Culture.ViewerTimeZone [Scoped] type MMCA.Common.UI.Services.Culture.ViewerTimeZone

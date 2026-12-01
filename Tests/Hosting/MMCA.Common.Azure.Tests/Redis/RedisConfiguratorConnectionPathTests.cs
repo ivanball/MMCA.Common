@@ -17,8 +17,8 @@ namespace MMCA.Common.Azure.Tests.Redis;
 
 /// <summary>
 /// Security lane D1, the one Redis extension point across every framework connection: the Redis
-/// client and the distributed cache over it (<c>AddRedisCaching</c>), the output-cache store
-/// (<c>AddRedisOutputCaching</c>), the SignalR backplane (<c>AddPushNotifications</c>) and the
+/// client (<c>AddRedisCaching</c>), which the distributed cache and the output-cache store
+/// (<c>AddRedisOutputCaching</c>) both ride, the SignalR backplane (<c>AddPushNotifications</c>) and the
 /// <c>redis</c> PING health check's own connection (<c>AddInfrastructureHealthChecks</c>). This test
 /// project is the one that sees both public sides (MMCA.Common.Infrastructure and MMCA.Common.Aspire).
 /// Only the built options are read; the health-check case uses a configurator that throws, so the
@@ -78,15 +78,18 @@ public sealed class RedisConfiguratorConnectionPathTests
         cache.Configuration.Should().BeNullOrEmpty();
     }
 
+    // G16-13: the output-cache store rides the client's multiplexer instead of opening a second
+    // connection from the connection string.
     [Fact]
-    public void NoConfigurator_OutputCache_ConnectsFromTheConnectionStringAlone()
+    public void NoConfigurator_OutputCache_UsesTheClientConnectionAndNoOptionsOfItsOwn()
     {
         using var provider = AllOptionPaths(configurator: null);
 
         var outputCache = provider.GetRequiredService<IOptions<RedisOutputCacheOptions>>().Value;
 
-        outputCache.Configuration.Should().Be(RedisConnectionString);
-        outputCache.ConfigurationOptions.Should().BeNull("with no configurator the store is not moved onto parsed options");
+        outputCache.ConnectionMultiplexerFactory.Should().NotBeNull("the output-cache store rides the Redis client connection");
+        outputCache.ConfigurationOptions.Should().BeNull();
+        outputCache.Configuration.Should().BeNullOrEmpty();
     }
 
     [Fact]
@@ -108,7 +111,7 @@ public sealed class RedisConfiguratorConnectionPathTests
         using var provider = AllOptionPaths(configurator);
 
         var client = provider.GetRequiredService<IOptions<ConfigurationOptions>>().Value;
-        var outputCache = provider.GetRequiredService<IOptions<RedisOutputCacheOptions>>().Value.ConfigurationOptions;
+        var outputCache = provider.GetRequiredService<IOptions<RedisOutputCacheOptions>>().Value;
         var backplane = provider.GetRequiredService<IOptions<RedisOptions>>().Value.Configuration;
 
         // Resolving each path again does not run the configurator again.
@@ -116,13 +119,12 @@ public sealed class RedisConfiguratorConnectionPathTests
         _ = provider.GetRequiredService<IOptions<RedisOutputCacheOptions>>().Value;
         _ = provider.GetRequiredService<IOptions<RedisOptions>>().Value;
 
-        outputCache.Should().NotBeNull("a registered configurator moves the output-cache store onto configured options");
-        configurator.Calls.Should().HaveCount(3, "one run per connection path: client, output cache, backplane");
+        outputCache.ConfigurationOptions.Should().BeNull("the output-cache store opens no connection of its own to configure");
+        configurator.Calls.Should().HaveCount(2, "one run per connection path: the client (which the output cache rides) and the backplane");
         configurator.Calls.Should().Contain(call => ReferenceEquals(call, client));
-        configurator.Calls.Should().Contain(call => ReferenceEquals(call, outputCache));
         configurator.Calls.Should().Contain(call => ReferenceEquals(call, backplane));
 
-        foreach (var options in new[] { client, outputCache!, backplane })
+        foreach (var options in new[] { client, backplane })
         {
             options.ClientName.Should().Be(RecordingConfigurator.Mark, "the configured options are the ones the path connects with");
             options.EndPoints.Select(EndPointCollection.ToString).Should().Equal("cache.example.invalid:6380");
@@ -140,6 +142,18 @@ public sealed class RedisConfiguratorConnectionPathTests
         cache.ConnectionMultiplexerFactory.Should().NotBeNull("the distributed cache opens no connection of its own");
         cache.ConfigurationOptions.Should().BeNull();
         cache.Configuration.Should().BeNullOrEmpty();
+    }
+
+    [Fact]
+    public void WithAConfigurator_OutputCache_StillRidesTheConfiguredClient()
+    {
+        using var provider = AllOptionPaths(new RecordingConfigurator());
+
+        var outputCache = provider.GetRequiredService<IOptions<RedisOutputCacheOptions>>().Value;
+
+        outputCache.ConnectionMultiplexerFactory.Should().NotBeNull("the output-cache store opens no connection of its own");
+        outputCache.ConfigurationOptions.Should().BeNull();
+        outputCache.Configuration.Should().BeNullOrEmpty();
     }
 
     [Fact]

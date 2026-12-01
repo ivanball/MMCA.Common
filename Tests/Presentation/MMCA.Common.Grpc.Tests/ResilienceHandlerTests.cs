@@ -182,6 +182,83 @@ public sealed class ResilienceHandlerTests
         HttpResilienceDefaults.GrpcCircuitBreakerFailureRatio.Should().Be(0.5);
         HttpResilienceDefaults.GrpcCircuitBreakerMinimumThroughput.Should().Be(10);
         HttpResilienceDefaults.GrpcCircuitBreakerBreakDuration.Should().Be(TimeSpan.FromSeconds(10));
+        HttpResilienceDefaults.GrpcCallDeadline.Should().Be(TimeSpan.FromSeconds(5));
+    }
+
+    // -- G13-12: the default call deadline ends a hung call before the attempt timeout does --
+    [Fact]
+    public void GrpcCallDeadline_IsBelowTheAttemptTimeout()
+    {
+        HttpResilienceDefaults.GrpcCallDeadline.Should().BeLessThan(
+            HttpResilienceDefaults.GrpcAttemptTimeout,
+            "the call's own deadline, which the peer also sees, must end a hung call before the HTTP attempt timeout");
+        HttpResilienceDefaults.GrpcCallDeadline.Should().BePositive();
+    }
+
+    // -- G13-1: the breaker keeps the HTTP predicate and adds the two gRPC failure shapes --
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable, true)]
+    [InlineData(HttpStatusCode.InternalServerError, true)]
+    [InlineData(HttpStatusCode.OK, false)]
+    public async Task AddTypedGrpcClient_BreakerKeepsTheHttpPredicate(HttpStatusCode status, bool counted)
+    {
+        var options = ResolveOptions();
+
+        (await BreakerShouldHandleAsync(options, Outcome.FromResult(new HttpResponseMessage(status))))
+            .Should().Be(counted);
+        (await BreakerShouldHandleAsync(options, Outcome.FromException<HttpResponseMessage>(new TimeoutRejectedException())))
+            .Should().BeTrue("an attempt timeout is still a failure");
+    }
+
+    [Theory]
+    [InlineData("14", true)]
+    [InlineData("13", true)]
+    [InlineData("2", true)]
+    [InlineData("4", true)]
+    [InlineData("5", false)]
+    [InlineData("8", false)]
+    [InlineData("0", false)]
+    [InlineData("not-a-status", false)]
+    public async Task AddTypedGrpcClient_BreakerCountsOnlyThePeerFailureStatuses(string grpcStatus, bool counted)
+    {
+        var options = ResolveOptions();
+        using var response = new HttpResponseMessage(HttpStatusCode.OK);
+        response.Headers.Add("grpc-status", grpcStatus);
+
+        (await BreakerShouldHandleAsync(options, Outcome.FromResult(response))).Should().Be(counted);
+    }
+
+    [Fact]
+    public async Task AddTypedGrpcClient_BreakerIgnoresAnUnmarkedCancellation()
+    {
+        var options = ResolveOptions();
+
+        (await BreakerShouldHandleAsync(options, Outcome.FromException<HttpResponseMessage>(new OperationCanceledException())))
+            .Should().BeFalse("a cancellation that is not an expired deadline is the caller leaving");
+    }
+
+    private static HttpStandardResilienceOptions ResolveOptions()
+    {
+        var services = new ServiceCollection();
+        services.AddTypedGrpcClient<FakeGrpcClient>("fake-service");
+        using var provider = services.BuildServiceProvider();
+        return provider
+            .GetRequiredService<IOptionsMonitor<HttpStandardResilienceOptions>>()
+            .Get($"{nameof(FakeGrpcClient)}-standard");
+    }
+
+    private static async Task<bool> BreakerShouldHandleAsync(HttpStandardResilienceOptions options, Outcome<HttpResponseMessage> outcome)
+    {
+        var context = ResilienceContextPool.Shared.Get(TestContext.Current.CancellationToken);
+        try
+        {
+            return await options.CircuitBreaker.ShouldHandle(
+                new Polly.CircuitBreaker.CircuitBreakerPredicateArguments<HttpResponseMessage>(context, outcome));
+        }
+        finally
+        {
+            ResilienceContextPool.Shared.Return(context);
+        }
     }
 
     [Fact]

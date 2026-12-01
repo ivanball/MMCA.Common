@@ -23,18 +23,9 @@ namespace MMCA.Common.Shared.Abstractions;
 public sealed class ServiceContractAttribute : Attribute
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="ServiceContractAttribute"/> class with no version.
+    /// Initializes a new instance of the <see cref="ServiceContractAttribute"/> class.
     /// </summary>
     public ServiceContractAttribute()
     {
     }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ServiceContractAttribute"/> class.
-    /// </summary>
-    /// <param name="version">Optional contract version (e.g. <c>"v1"</c>). Defaults to <c>v1</c> when omitted.</param>
-    public ServiceContractAttribute(string version) => Version = version;
-
-    /// <summary>Gets the contract version. Defaults to <c>v1</c>.</summary>
-    public string Version { get; } = "v1";
 }

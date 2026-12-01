@@ -261,31 +261,4 @@ public sealed class ResultGrpcExtensionsTests
         exception.StatusCode.Should().Be(StatusCode.Internal);
         exception.Status.Detail.Should().Be("Unspecified failure");
     }
-
-    [Fact]
-    public void UnwrapOrThrow_OnSuccess_ReturnsValue()
-    {
-        // Arrange
-        var success = Result.Success(42);
-
-        // Act
-        var value = success.UnwrapOrThrow();
-
-        // Assert
-        value.Should().Be(42);
-    }
-
-    [Fact]
-    public void UnwrapOrThrow_OnFailure_ThrowsResultFailureException()
-    {
-        // Arrange
-        var failure = Result.Failure<int>([Error.NotFoundError("Missing", "no value")]);
-
-        // Act
-        var act = failure.UnwrapOrThrow;
-
-        // Assert
-        act.Should().Throw<ResultFailureException>()
-            .Which.Errors.Should().ContainSingle(e => e.Code == "Missing");
-    }
 }

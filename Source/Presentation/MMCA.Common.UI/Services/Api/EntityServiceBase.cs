@@ -49,6 +49,13 @@ public abstract class EntityServiceBase<TEntityDTO, TIdentifierType>(
     protected virtual bool PagedIncludeFKs => false;
 
     /// <inheritdoc />
+    /// <remarks>
+    /// The API's GET-all endpoint answers with only its first <c>ApplicationSettings.MaxPageSize</c>
+    /// rows (500 by default) and reports the full count in the paging metadata. When that count says
+    /// rows are missing, the whole set is read again through the <c>/paged</c> endpoint in stable id
+    /// order (<see cref="PagedReadAll"/>), so the list returned is every entity, never a silent first
+    /// page. A set within one page costs the single GET-all request, as before.
+    /// </remarks>
     public virtual async Task<Result<IReadOnlyList<TEntityDTO>>> GetAllAsync(
         bool includeFKs = false,
         bool includeChildren = false,
@@ -62,8 +69,23 @@ public abstract class EntityServiceBase<TEntityDTO, TIdentifierType>(
 
         var url = $"{Endpoint}?{string.Join("&", queryParams)}";
         var wrapper = await SendGetAsync<PagedCollectionResult<TEntityDTO>>(url, cancellationToken);
+        if (!wrapper.TryGetValue(out var firstPage))
+        {
+            return Result.Failure<IReadOnlyList<TEntityDTO>>(wrapper.Errors);
+        }
 
-        return wrapper.Map(page => AsReadOnlyList(page.Items));
+        var items = AsReadOnlyList(firstPage.Items);
+        if (items.Count >= firstPage.PaginationMetadata.TotalItemCount)
+        {
+            return Result.Success(items);
+        }
+
+        var all = await PagedReadAll.ReadAllAsync(
+            pageNumber => SendGetAsync<PagedCollectionResult<TEntityDTO>>(
+                AllPagesUrl(pageNumber, includeFKs, includeChildren), cancellationToken),
+            cancellationToken);
+
+        return all.Map(list => (IReadOnlyList<TEntityDTO>)list);
     }
 
     /// <inheritdoc />
@@ -231,6 +253,16 @@ public abstract class EntityServiceBase<TEntityDTO, TIdentifierType>(
             httpClient => httpClient.GetAsync(new Uri(url, UriKind.Relative), cancellationToken),
             cancellationToken);
     }
+
+    /// <summary>
+    /// One page of the full set <see cref="GetAllAsync"/> reads when the GET-all answer was cut at
+    /// the server's page cap: the <c>/paged</c> endpoint in stable id order (so consecutive pages
+    /// neither skip nor repeat a row) with the caller's include flags.
+    /// </summary>
+    private string AllPagesUrl(int pageNumber, bool includeFKs, bool includeChildren) =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"{Endpoint}/paged?pageNumber={pageNumber}&pageSize={PagedReadAll.PageSize}&sortColumn=Id&sortDirection=asc&includeFKs={includeFKs}&includeChildren={includeChildren}");
 
     /// <summary>
     /// Presents a deserialized <c>Items</c> collection as an <see cref="IReadOnlyList{T}"/> without

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http.Resilience;
 using MMCA.Common.Grpc.Interceptors;
+using MMCA.Common.Grpc.Resilience;
 using MMCA.Common.Shared.Resilience;
 
 namespace MMCA.Common.Grpc;
@@ -67,7 +68,11 @@ public static class DependencyInjection
         ///   to attach this service's own token.</item>
         ///   <item>Standard Polly resilience handler: the east-west gRPC values from
         ///   <see cref="HttpResilienceDefaults"/> (its <c>Grpc</c>-prefixed members), then
-        ///   <paramref name="configureResilience"/> when the caller passes one.</item>
+        ///   <paramref name="configureResilience"/> when the caller passes one. Its circuit breaker also
+        ///   counts a failing gRPC status (HTTP 200 with <c>grpc-status</c> Unavailable, Internal, Unknown or
+        ///   DeadlineExceeded) and a call ended by its own deadline, the two ways a gRPC peer fails.</item>
+        ///   <item>A default deadline: a unary call whose caller sets none gets
+        ///   <see cref="HttpResilienceDefaults.GrpcCallDeadline"/>; a caller-set deadline wins.</item>
         /// </list>
         /// <para>
         /// Generated gRPC client classes (e.g. <c>Catalog.V1.ProductVariantService.ProductVariantServiceClient</c>)
@@ -104,12 +109,16 @@ public static class DependencyInjection
             ArgumentException.ThrowIfNullOrWhiteSpace(serviceName);
 
             services.AddHttpContextAccessor();
+            services.TryAddSingleton(TimeProvider.System);
             services.TryAddTransient<JwtForwardingClientInterceptor>();
+            services.TryAddSingleton<GrpcDefaultDeadlineInterceptor>();
+            services.TryAddTransient<GrpcDeadlineObserverHandler>();
 
 #pragma warning disable S5332 // Deliberate h2c (HTTP/2 cleartext) gRPC transport for in-cluster service-to-service calls; see the class-level extraction boundary remarks
             var builder = services.AddGrpcClient<TClient>(options =>
                     options.Address = new Uri($"http://{serviceName}"))
-                .AddInterceptor<JwtForwardingClientInterceptor>(InterceptorScope.Client);
+                .AddInterceptor<JwtForwardingClientInterceptor>(InterceptorScope.Client)
+                .AddInterceptor<GrpcDefaultDeadlineInterceptor>(InterceptorScope.Client);
 #pragma warning restore S5332
 
             // Force the primary handler to a SocketsHttpHandler that explicitly opts into
@@ -163,9 +172,17 @@ public static class DependencyInjection
                 options.CircuitBreaker.MinimumThroughput = HttpResilienceDefaults.GrpcCircuitBreakerMinimumThroughput;
                 options.CircuitBreaker.BreakDuration = HttpResilienceDefaults.GrpcCircuitBreakerBreakDuration;
 
+                // A gRPC peer fails as HTTP 200 with a grpc-status, or hangs until the call's deadline
+                // cancels the request; the HTTP predicate sees neither, so it is widened to count both.
+                options.CircuitBreaker.ShouldHandle = GrpcCircuitBreakerPredicate.Extend(options.CircuitBreaker.ShouldHandle);
+
                 // The caller's override runs last, so it wins over every default above.
                 configureResilience?.Invoke(options);
             });
+
+            // Added after the resilience handler, so it runs inside it, once per attempt: it marks a
+            // request whose deadline expired for the breaker predicate above.
+            builder.AddHttpMessageHandler<GrpcDeadlineObserverHandler>();
             return builder;
         }
     }

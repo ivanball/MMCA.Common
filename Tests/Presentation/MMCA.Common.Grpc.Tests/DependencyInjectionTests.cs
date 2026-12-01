@@ -35,6 +35,34 @@ public sealed class DependencyInjectionTests
         services.Should().Contain(d => d.ServiceType == typeof(IHttpContextAccessor));
     }
 
+    // -- G13-12 / G13-1: the default deadline and the deadline observer come with every typed client --
+    [Fact]
+    public void AddTypedGrpcClient_RegistersTheDefaultDeadlineInterceptorAndTheDeadlineObserver()
+    {
+        var services = new ServiceCollection();
+
+        services.AddTypedGrpcClient<FakeClient>("catalog");
+
+        services.Should().Contain(d =>
+            d.ServiceType == typeof(GrpcDefaultDeadlineInterceptor)
+            && d.Lifetime == ServiceLifetime.Singleton);
+        services.Should().Contain(d => d.ServiceType == typeof(MMCA.Common.Grpc.Resilience.GrpcDeadlineObserverHandler));
+        services.Should().Contain(d => d.ServiceType == typeof(TimeProvider));
+    }
+
+    [Fact]
+    public async Task AddTypedGrpcClient_KeepsAHostRegisteredClock()
+    {
+        var services = new ServiceCollection();
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        services.AddSingleton<TimeProvider>(clock);
+
+        services.AddTypedGrpcClient<FakeClient>("catalog");
+        await using var provider = services.BuildServiceProvider();
+
+        provider.GetRequiredService<TimeProvider>().Should().BeSameAs(clock);
+    }
+
     // ── AddTypedGrpcClient: service-discovery address ──
     [Fact]
     public async Task AddTypedGrpcClient_PointsClientAtHttpServiceDiscoveryAddress()
@@ -54,7 +82,7 @@ public sealed class DependencyInjectionTests
 
     // ── AddTypedGrpcClient: client-scoped interceptor registration ──
     [Fact]
-    public async Task AddTypedGrpcClient_AddsSingleClientScopedInterceptorRegistration()
+    public async Task AddTypedGrpcClient_AddsClientScopedInterceptorRegistrations()
     {
         var services = new ServiceCollection();
         services.AddTypedGrpcClient<FakeClient>("catalog");
@@ -64,10 +92,12 @@ public sealed class DependencyInjectionTests
             .GetRequiredService<IOptionsMonitor<GrpcClientFactoryOptions>>()
             .Get(nameof(FakeClient));
 
-        options.InterceptorRegistrations.Should().ContainSingle()
-            .Which.Scope.Should().Be(
-                InterceptorScope.Client,
-                "one interceptor instance per client keeps the forwarding stateless per call chain");
+        options.InterceptorRegistrations.Select(r => r.Creator(provider).GetType()).Should().Equal(
+            [typeof(JwtForwardingClientInterceptor), typeof(GrpcDefaultDeadlineInterceptor)],
+            "every typed client forwards the user's token and gets the default deadline");
+        options.InterceptorRegistrations.Should().OnlyContain(
+            r => r.Scope == InterceptorScope.Client,
+            "one interceptor instance per client keeps the forwarding stateless per call chain");
     }
 
     // ── AddGrpcServiceDefaults: server-side defaults ──

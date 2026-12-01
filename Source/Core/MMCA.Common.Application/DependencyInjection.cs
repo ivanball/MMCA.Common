@@ -277,7 +277,7 @@ public static partial class DependencyInjection
         /// services.AddMmcaApplicationPipeline(pipeline => pipeline
         ///     .ScanModule&lt;TicketsClassReference&gt;()
         ///     .Register(s => moduleLoader.DiscoverAndRegister(
-        ///         s, configuration, appSettings, moduleSettings, environmentName, moduleAssemblies)));
+        ///         s, configuration, appSettings, moduleSettings, moduleAssemblies)));
         /// </code>
         /// </example>
         /// </remarks>

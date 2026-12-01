@@ -15,9 +15,6 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
-    <!-- ModuleLoader loads each module's modules.{name}.json via AddJsonFile. Referenced directly,
-         so this host-agnostic feature never depends on a web package's graph to supply it. -->
-    <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
     <PackageReference Include="Microsoft.FeatureManagement" />
 
     <!-- MiniProfiler.Shared, NOT MiniProfiler.AspNetCore.Mvc: the profiling decorators only touch

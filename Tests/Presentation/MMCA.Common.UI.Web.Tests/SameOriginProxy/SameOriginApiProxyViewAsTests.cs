@@ -2,7 +2,9 @@ using System.Net;
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.API.SessionCookies;
+using MMCA.Common.UI.Web.SameOriginProxy;
 
 namespace MMCA.Common.UI.Web.Tests.SameOriginProxy;
 
@@ -34,7 +36,9 @@ public sealed class SameOriginApiProxyViewAsTests : IAsyncLifetime
         _gateway.Seen.Should().ContainSingle().Which.Authorization.Should().Be($"Bearer {admin}", "the grant is asked for with the staff user's own session");
         var cookies = ProxyHost.SetCookies(response);
         var overlay = cookies.Should().ContainSingle(c => c.StartsWith(ViewAsOverlayCookie.Name + "=", StringComparison.Ordinal)).Subject;
-        overlay.Should().Contain(_gateway.ViewAsAccessToken);
+        overlay.Should().NotContain(_gateway.ViewAsAccessToken, "the overlay carries the token protected, never raw");
+        TestCookieProtection.UnprotectViewAs(TestCookieProtection.ReadViewAsCookieValue(cookies))
+            .Should().Be(_gateway.ViewAsAccessToken, "the overlay carries the granted token under its own protection purpose");
         overlay.Should().ContainEquivalentOf("httponly").And.ContainEquivalentOf("samesite=strict").And.ContainEquivalentOf("max-age");
         cookies.Should().NotContain(c => c.StartsWith(SessionCookieEndpoints.AccessTokenCookieName, StringComparison.Ordinal)
             || c.StartsWith(SessionCookieEndpoints.RefreshTokenCookieName, StringComparison.Ordinal));
@@ -178,5 +182,110 @@ public sealed class SameOriginApiProxyViewAsTests : IAsyncLifetime
         var body = await response.Content.ReadFromJsonAsync<SessionTokenResponse>(TestContext.Current.CancellationToken);
         var claims = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(body!.AccessToken).Claims;
         claims.Should().Contain(c => c.Type == "sub" && c.Value == "viewed-user");
+    }
+
+    // A browser can overwrite its own overlay cookie. A value the server did not protect (a forged raw
+    // JWT) or protected under another purpose (the access-token cookie's) is no overlay: it is
+    // treated exactly as an expired overlay is, deleted, with the session bearer forwarded.
+    [Fact]
+    public async Task AForgedRawOverlay_IsIgnoredAndDeleted_AndTheSessionBearerIsUsed()
+    {
+        var admin = Jwt.Create(DateTime.UtcNow.AddMinutes(10), "admin");
+        var forged = Jwt.CreateViewAs(DateTime.UtcNow.AddMinutes(10), "forged-user");
+        using var host = await ProxyHost.StartAsync(_gateway);
+        using var client = host.GetTestClient();
+        using var request = ProxyHost.Request(HttpMethod.Get, "/api/orders", admin, "refresh-1", rawViewAsCookie: forged);
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        _gateway.Seen.Should().ContainSingle().Which.Authorization.Should().Be($"Bearer {admin}", "a raw overlay value was never written by the server");
+        ProxyHost.SetCookies(response).Should().Contain(c => c.StartsWith(ViewAsOverlayCookie.Name + "=;", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AnOverlayProtectedUnderTheAccessCookiePurpose_IsIgnoredAndDeleted_AndTheSessionBearerIsUsed()
+    {
+        var admin = Jwt.Create(DateTime.UtcNow.AddMinutes(10), "admin");
+        var other = Jwt.Create(DateTime.UtcNow.AddMinutes(10), "other-user");
+        using var host = await ProxyHost.StartAsync(_gateway);
+        using var client = host.GetTestClient();
+        using var request = ProxyHost.Request(
+            HttpMethod.Get, "/api/orders", admin, "refresh-1", rawViewAsCookie: TestCookieProtection.Protect(other));
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        _gateway.Seen.Should().ContainSingle().Which.Authorization.Should().Be(
+            $"Bearer {admin}", "an access-cookie value copied into the overlay must not unprotect as an overlay");
+        ProxyHost.SetCookies(response).Should().Contain(c => c.StartsWith(ViewAsOverlayCookie.Name + "=;", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SessionTokenEndpoint_IgnoresAForgedRawOverlay_AndAnswersTheSession()
+    {
+        var admin = Jwt.Create(DateTime.UtcNow.AddMinutes(10), "admin");
+        var forged = Jwt.CreateViewAs(DateTime.UtcNow.AddMinutes(10), "forged-user");
+        using var host = await ProxyHost.StartAsync(_gateway);
+        using var client = host.GetTestClient();
+        using var request = ProxyHost.Request(HttpMethod.Post, "/auth/session/token", admin, "refresh-1", rawViewAsCookie: forged);
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<SessionTokenResponse>(TestContext.Current.CancellationToken);
+        var claims = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(body!.AccessToken).Claims;
+        claims.Should().Contain(c => c.Type == "sub" && c.Value == "admin");
+        claims.Should().NotContain(c => c.Type == "sub" && c.Value == "forged-user");
+    }
+
+    [Fact]
+    public async Task LocalRefresh_IgnoresAForgedRawOverlay_AndRefreshesTheSession()
+    {
+        var forged = Jwt.CreateViewAs(DateTime.UtcNow.AddMinutes(10), "forged-user");
+        using var host = await ProxyHost.StartAsync(_gateway);
+        using var client = host.GetTestClient();
+        using var request = ProxyHost.Request(
+            HttpMethod.Post, "/api/auth/refresh", Jwt.Create(DateTime.UtcNow.AddMinutes(10)), "refresh-1", csrf: true, rawViewAsCookie: forged);
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        _gateway.RefreshCalls.Should().Be(1, "a forged overlay must not short-circuit the refresh");
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var claims = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(json.RootElement.GetProperty("accessToken").GetString()).Claims;
+        claims.Should().Contain(c => c.Type == "sub" && c.Value == "rotated-user");
+    }
+
+    [Fact]
+    public async Task TokenHandoff_IgnoresAForgedRawOverlay_AndHandsOffTheSessionToken()
+    {
+        var admin = Jwt.Create(DateTime.UtcNow.AddMinutes(10), "admin");
+        var forged = Jwt.CreateViewAs(DateTime.UtcNow.AddMinutes(10), "forged-user");
+        using var host = await ProxyHost.StartAsync(_gateway);
+        using var client = host.GetTestClient();
+        using var request = ProxyHost.Request(HttpMethod.Post, "/auth/session/handoff", admin, "refresh-1", csrf: true, rawViewAsCookie: forged);
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var handoff = JsonElement.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).GetProperty("handoff").GetString();
+        host.Services.GetRequiredService<SessionHandoffProtector>().UnprotectAccessToken(handoff).Should().Be(admin);
+    }
+
+    [Fact]
+    public async Task TokenHandoff_WithALiveOverlay_HandsOffTheOverlayToken()
+    {
+        var admin = Jwt.Create(DateTime.UtcNow.AddMinutes(10), "admin");
+        var viewAs = Jwt.Create(DateTime.UtcNow.AddMinutes(10), "viewed-user");
+        using var host = await ProxyHost.StartAsync(_gateway);
+        using var client = host.GetTestClient();
+        using var request = ProxyHost.Request(HttpMethod.Post, "/auth/session/handoff", admin, "refresh-1", csrf: true, viewAsToken: viewAs);
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var handoff = JsonElement.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).GetProperty("handoff").GetString();
+        host.Services.GetRequiredService<SessionHandoffProtector>().UnprotectAccessToken(handoff).Should().Be(viewAs);
     }
 }

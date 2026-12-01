@@ -1,4 +1,4 @@
-using Microsoft.JSInterop;
+using MMCA.Common.UI.Common;
 
 namespace MMCA.Common.UI.Theme;
 
@@ -11,10 +11,9 @@ internal static class ThemeInterop
     /// <summary>Runs one best-effort interop call.</summary>
     /// <param name="call">The interop call.</param>
     /// <returns>
-    /// <see langword="false"/> when it failed: the asset is missing or the call failed in the
-    /// browser (<see cref="JSException"/>), the circuit was torn down mid-call
-    /// (<see cref="JSDisconnectedException"/>), or interop is unavailable on this renderer
-    /// (<see cref="InvalidOperationException"/>: a prerender race or a disposed dispatcher).
+    /// <see langword="false"/> when it failed in any way <see cref="JsInteropFailure.IsUnavailable"/>
+    /// names: the asset is missing or the call failed in the browser, the circuit was torn down
+    /// mid-call, interop is unavailable on this renderer, or the call outlived the JS interop timeout.
     /// </returns>
     internal static async Task<bool> TryAsync(Func<Task> call)
     {
@@ -23,7 +22,7 @@ internal static class ThemeInterop
             await call();
             return true;
         }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        catch (Exception ex) when (JsInteropFailure.IsUnavailable(ex))
         {
             return false;
         }

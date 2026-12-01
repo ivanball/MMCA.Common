@@ -8,6 +8,7 @@ using MMCA.Common.Testing.UI;
 using MMCA.Common.UI.Common.Interfaces;
 using MMCA.Common.UI.Common.Settings;
 using MMCA.Common.UI.Components.Forms;
+using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Capabilities.Interop;
 using Moq;
 
@@ -61,6 +62,28 @@ public sealed class ApiFileDownloadButtonAuthenticatedTests : BunitTestBase
         var invocation = module.VerifyInvoke("saveFile");
         invocation.Arguments[0].Should().Be("roster.csv");
         invocation.Arguments[1].Should().Be("text/csv");
+        _toast.Verify(t => t.Warning(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RequiresAuthentication_OnAServerCircuit_SendsTheBearerTheComponentScopeHolds()
+    {
+        // A Blazor Server circuit: the component's scope holds the signed-in token, but
+        // IHttpClientFactory builds the AuthDelegatingHandler in its own DI scope, whose storage
+        // knows nothing of this circuit (modelled here as an empty one).
+        var handler = new CapturingHttpMessageHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(PayloadBytes) });
+        using var bearer = new AuthDelegatingHandler(HttpTestDoubles.TokenStorage(accessToken: null)) { InnerHandler = handler };
+        Services.AddSingleton(HttpTestDoubles.ClientFactory(bearer));
+        Services.AddSingleton(HttpTestDoubles.TokenStorage("circuit-token"));
+        var module = JSInterop.SetupModule(SaveFileModulePath);
+        module.SetupVoid("saveFile", _ => true).SetVoidResult();
+
+        var cut = RenderButton(requiresAuthentication: true);
+        await cut.Find("button").ClickAsync(new MouseEventArgs());
+
+        handler.Requests.Should().ContainSingle()
+            .Which.Authorization.Should().Be("Bearer circuit-token", "the download carries the circuit's own bearer");
         _toast.Verify(t => t.Warning(It.IsAny<string>()), Times.Never);
     }
 

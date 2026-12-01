@@ -44,8 +44,7 @@ public static class ListPageActions
         ArgumentNullException.ThrowIfNull(errorMessage);
         ArgumentNullException.ThrowIfNull(reloadAsync);
 
-        var confirmed = await deleteConfirm.ShowAsync(entityName);
-        if (confirmed is not true)
+        if (!await deleteConfirm.ShowAsync(entityName))
         {
             return;
         }

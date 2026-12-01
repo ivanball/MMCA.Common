@@ -18,8 +18,6 @@ public sealed partial class ModuleLoader
     private readonly List<IModule> _enabledModules = [];
     private readonly List<IModuleSeeder> _seeders = [];
     private readonly List<string> _disabledModuleNames = [];
-    private readonly Dictionary<string, List<ServiceDescriptor>> _stubRegistrations = [with(StringComparer.OrdinalIgnoreCase)];
-    private ModulesSettings? _modulesSettings;
 
     /// <summary>Gets the modules that were successfully registered.</summary>
     public IReadOnlyList<IModule> EnabledModules => _enabledModules;
@@ -39,13 +37,12 @@ public sealed partial class ModuleLoader
     /// container. Disabled modules receive stub registrations instead.
     /// </summary>
     /// <param name="services">The service collection to register module services into.</param>
-    /// <param name="configurationBuilder">Allows modules to add their own configuration sources.</param>
+    /// <param name="configurationBuilder">
+    /// The host's configuration, handed unchanged to each enabled module's <see cref="IModule.Register"/>.
+    /// The loader adds no configuration source of its own: a module reads the host's configuration.
+    /// </param>
     /// <param name="applicationSettings">Global application settings shared across modules.</param>
     /// <param name="modulesSettings">Per-module enabled/disabled configuration.</param>
-    /// <param name="environmentName">
-    /// Optional hosting environment name (e.g. "Development"). When provided, the loader
-    /// also loads <c>modules.{name}.{environmentName}.json</c> for each module.
-    /// </param>
     /// <param name="moduleAssemblies">
     /// The assemblies to scan for <see cref="IModule"/> and <see cref="IModuleSeeder"/>
     /// implementations. The host names them explicitly: an AppDomain scan only sees assemblies
@@ -61,11 +58,8 @@ public sealed partial class ModuleLoader
         IConfigurationBuilder configurationBuilder,
         ApplicationSettings applicationSettings,
         ModulesSettings modulesSettings,
-        string? environmentName,
         IEnumerable<System.Reflection.Assembly> moduleAssemblies)
     {
-        _modulesSettings = modulesSettings;
-
         // Scan the host-named assemblies for concrete IModule implementations. A missing transitive
         // reference fails GetTypes() for the whole assembly with a ReflectionTypeLoadException that
         // still carries every type that DID load: those are kept, so one unloadable type does not
@@ -114,19 +108,13 @@ public sealed partial class ModuleLoader
             if (!modulesSettings.IsModuleEnabled(module.Name))
             {
                 LogModuleDisabled(Logger, module.Name);
-
-                // Record what the stub registration added so ValidateRemoteDependencies can
-                // later check that remote-declared dependencies were actually re-wired.
-                var countBefore = services.Count;
                 module.RegisterDisabledStubs(services);
-                _stubRegistrations[module.Name] = [.. services.Skip(countBefore)];
-
                 _disabledModuleNames.Add(module.Name);
                 continue;
             }
 
             ValidateModuleDependencies(module, modulesSettings);
-            RegisterEnabledModule(module, services, configurationBuilder, applicationSettings, environmentName);
+            RegisterEnabledModule(module, services, configurationBuilder, applicationSettings);
 
             if (allSeeders.TryGetValue(module.Name, out var seeder))
             {
@@ -174,88 +162,15 @@ public sealed partial class ModuleLoader
         IModule module,
         IServiceCollection services,
         IConfigurationBuilder configurationBuilder,
-        ApplicationSettings applicationSettings,
-        string? environmentName)
+        ApplicationSettings applicationSettings)
     {
         LogModuleRegistering(Logger, module.Name, module.Dependencies.Count);
-
-        // Centralized config: load module-specific JSON files by naming convention
-        // before calling Register(), so configuration is available during DI registration.
-#pragma warning disable CA1308 // Module config files use lowercase naming convention (e.g., modules.catalog.json)
-        var moduleConfigName = module.Name.ToLowerInvariant();
-#pragma warning restore CA1308
-        configurationBuilder.AddJsonFile($"modules.{moduleConfigName}.json", optional: true, reloadOnChange: true);
-        if (!string.IsNullOrEmpty(environmentName))
-        {
-            configurationBuilder.AddJsonFile($"modules.{moduleConfigName}.{environmentName}.json", optional: true, reloadOnChange: true);
-        }
 
         var sw = Stopwatch.StartNew();
         module.Register(services, configurationBuilder, applicationSettings);
         sw.Stop();
         LogModuleRegistered(Logger, module.Name, sw.ElapsedMilliseconds);
         _enabledModules.Add(module);
-    }
-
-    /// <summary>
-    /// Validates, against the built container, that every dependency a module declared as
-    /// remote (<c>Modules:{Module}:RemoteDependencies</c>) is actually satisfied: each service
-    /// type the disabled dependency's stub registration added must resolve, and should no
-    /// longer resolve to the stub implementation itself. Config trust alone is not enough — a
-    /// typo'd or forgotten <c>AddTypedGrpcClient</c> otherwise surfaces as a resolution failure
-    /// (or a silent stub no-op) at the first request instead of at startup.
-    /// </summary>
-    /// <param name="serviceProvider">The built root service provider.</param>
-    /// <exception cref="InvalidOperationException">Thrown when a remote-declared dependency's
-    /// service type cannot be resolved at all.</exception>
-    /// <remarks>Call after the host has wired its cross-process replacements (typed gRPC
-    /// clients), typically right after <c>builder.Build()</c>. A service that intentionally
-    /// keeps a stub (best-effort dependency) triggers a warning, not a failure.</remarks>
-    public void ValidateRemoteDependencies(IServiceProvider serviceProvider)
-    {
-        ArgumentNullException.ThrowIfNull(serviceProvider);
-
-        if (_modulesSettings is null)
-            return;
-
-        using var scope = serviceProvider.CreateScope();
-
-        foreach (var module in _enabledModules)
-        {
-            var remoteDeps = module.Dependencies
-                .Where(d => _modulesSettings.IsDependencyRemote(module.Name, d));
-
-            foreach (var dependency in remoteDeps)
-            {
-                if (!_stubRegistrations.TryGetValue(dependency, out var stubs))
-                    continue;
-
-                ValidateRemoteDependencyStubs(scope.ServiceProvider, module.Name, dependency, stubs);
-            }
-        }
-    }
-
-    private void ValidateRemoteDependencyStubs(
-        IServiceProvider scopedProvider,
-        string moduleName,
-        string dependencyName,
-        List<ServiceDescriptor> stubs)
-    {
-        foreach (var stub in stubs.Where(s => !s.ServiceType.IsGenericTypeDefinition))
-        {
-            var resolved = scopedProvider.GetService(stub.ServiceType)
-                ?? throw new InvalidOperationException(
-                    $"Module '{moduleName}' declares dependency '{dependencyName}' as remote, but " +
-                    $"'{stub.ServiceType.FullName}' does not resolve from the container. The host must " +
-                    "register the cross-process replacement (e.g. AddTypedGrpcClient) after " +
-                    "ModuleLoader.DiscoverAndRegister, or remove the RemoteDependencies declaration.");
-
-            if (stub.ImplementationType is not null && resolved.GetType() == stub.ImplementationType)
-            {
-                LogRemoteDependencyStillStub(
-                    Logger, moduleName, dependencyName, stub.ServiceType.Name, stub.ImplementationType.Name);
-            }
-        }
     }
 
     /// <summary>
@@ -353,7 +268,4 @@ public sealed partial class ModuleLoader
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Assembly '{AssemblyName}' loaded only partially; its loadable modules are registered and the rest are missing. Loader errors: {LoaderErrors}")]
     private static partial void LogAssemblyPartiallyLoaded(ILogger logger, string assemblyName, string loaderErrors, Exception exception);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Module '{ModuleName}' declares dependency '{DependencyName}' as remote, but {ServiceType} still resolves to the disabled stub {StubType} — did the host forget to wire the gRPC client? (Intentional for best-effort dependencies.)")]
-    private static partial void LogRemoteDependencyStillStub(ILogger logger, string moduleName, string dependencyName, string serviceType, string stubType);
 }

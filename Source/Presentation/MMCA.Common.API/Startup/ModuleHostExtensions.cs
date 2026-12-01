@@ -12,7 +12,7 @@ namespace MMCA.Common.API.Startup;
 /// Collapses the settings-bind plus <see cref="ModuleLoader"/> construction every module-hosting
 /// service repeats verbatim in its <c>Program.cs</c>.
 /// <para>
-/// Deliberately narrow: it binds and validates the two settings sections, builds the loader and
+/// Deliberately narrow: it binds the two settings sections, builds the loader and
 /// registers it as a singleton. It does NOT run discovery, add the module health checks, or touch
 /// the surrounding registration order. Those stay explicit at the host, because discovery has to sit
 /// at a host-chosen position inside the ADR-014 application pipeline and the health checks can only
@@ -25,7 +25,7 @@ public static class ModuleHostExtensions
     {
         /// <summary>
         /// Binds <see cref="ApplicationSettings"/> and <see cref="ModulesSettings"/> from
-        /// configuration (both validated on start), constructs the host's
+        /// configuration (<see cref="ApplicationSettings"/> is also validated on start), constructs the host's
         /// <see cref="ModuleLoader"/> and registers it as a singleton.
         /// </summary>
         /// <param name="moduleAssemblies">
@@ -66,11 +66,8 @@ public static class ModuleHostExtensions
             var applicationSettings = configuration.GetSection(ApplicationSettings.SectionName).Get<ApplicationSettings>()
                 ?? throw new InvalidOperationException("ApplicationSettings section is not configured.");
 
-            services.AddOptions<ModulesSettings>()
-                .Bind(configuration.GetSection(ModulesSettings.SectionName))
-                .ValidateDataAnnotations()
-                .ValidateOnStart();
-
+            // Bound eagerly and handed to the loader and AddAPI directly; never registered as
+            // IOptions<ModulesSettings>, since nothing resolves it and the type carries no annotations.
             var modulesSettings = configuration
                 .GetSection(ModulesSettings.SectionName)
                 .Get<ModulesSettings>() ?? [];
@@ -83,7 +80,6 @@ public static class ModuleHostExtensions
 
             return new ModuleHostContext(
                 configuration,
-                builder.Environment.EnvironmentName,
                 applicationSettings,
                 modulesSettings,
                 moduleLoader,

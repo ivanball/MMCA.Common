@@ -125,6 +125,53 @@ public sealed class EntityServiceBaseTests
         error.Type.Should().Be(ErrorType.Unauthorized);
     }
 
+    [Fact]
+    public async Task GetAllAsync_WhenTheServerCutTheList_PagesThroughEveryRow()
+    {
+        // The GET-all endpoint answers with its first page and a total that says more exist: the
+        // service reads the whole set through /paged in id order instead of returning page one.
+        var (sut, mocks) = CreateSut(request => request.RequestUri!.AbsolutePath switch
+        {
+            "/widgets" => PagedResponse(3, Widget(1), Widget(2)),
+            _ => request.RequestUri.Query.Contains("pageNumber=1&", StringComparison.Ordinal)
+                ? PagedResponse(3, Widget(1), Widget(2))
+                : PagedResponse(3, Widget(3)),
+        });
+
+        var result = await sut.GetAllAsync(includeFKs: true, cancellationToken: TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.Select(w => w.Id).Should().Equal(1, 2, 3);
+        mocks.Handler.Requests.Select(r => r.Uri!.PathAndQuery).Should().Equal(
+            "/widgets?includeFKs=True&includeChildren=False",
+            "/widgets/paged?pageNumber=1&pageSize=500&sortColumn=Id&sortDirection=asc&includeFKs=True&includeChildren=False",
+            "/widgets/paged?pageNumber=2&pageSize=500&sortColumn=Id&sortDirection=asc&includeFKs=True&includeChildren=False");
+    }
+
+    [Fact]
+    public async Task GetAllAsync_WhenTheListFitsOnePage_SendsOnlyTheGetAllRequest()
+    {
+        var (sut, mocks) = CreateSut(_ => PagedResponse(2, Widget(1), Widget(2)));
+
+        var result = await sut.GetAllAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        result.Value.Should().HaveCount(2);
+        mocks.Handler.CallCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_WhenAFollowUpPageFails_ReturnsThatFailureNotAPartialList()
+    {
+        var (sut, _) = CreateSut(request => request.RequestUri!.AbsolutePath == "/widgets"
+            ? PagedResponse(3, Widget(1), Widget(2))
+            : new HttpResponseMessage(HttpStatusCode.Forbidden));
+
+        var result = await sut.GetAllAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        result.IsFailure.Should().BeTrue();
+        result.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.Forbidden);
+    }
+
     // == GetPagedAsync ==
     [Fact]
     public async Task GetPagedAsync_BuildsPagedQueryWithSortAndEscapedFilters()

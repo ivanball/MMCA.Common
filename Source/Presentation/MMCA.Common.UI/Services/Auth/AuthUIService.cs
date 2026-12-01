@@ -230,8 +230,8 @@ public sealed class AuthUIService(
                 // Anonymous endpoint: no bearer header is attached, matching LoginAsync/RegisterAsync. A
                 // signed-in caller must not have the reset bound to their current session either.
                 using var httpClient = httpClientFactory.CreateClient(ApiClientName);
-                using var response = await httpClient.PostAsJsonAsync(
-                    new Uri("auth/forgot-password", UriKind.Relative), new ForgotPasswordRequest(email), cancellationToken);
+                using var request = AnonymousApiRequest.PostJson("auth/forgot-password", new ForgotPasswordRequest(email));
+                using var response = await httpClient.SendAsync(request, cancellationToken);
 
                 // The endpoint answers 202 for every well-formed address, so a failure here is a
                 // malformed request or an outage, never a signal about whether the account exists.
@@ -246,8 +246,8 @@ public sealed class AuthUIService(
             {
                 // Anonymous endpoint that answers 202 for every well-formed address, like forgot-password.
                 using var httpClient = httpClientFactory.CreateClient(ApiClientName);
-                using var response = await httpClient.PostAsJsonAsync(
-                    new Uri("auth/sign-in-link", UriKind.Relative), new SendSignInLinkRequest(email), cancellationToken);
+                using var request = AnonymousApiRequest.PostJson("auth/sign-in-link", new SendSignInLinkRequest(email));
+                using var response = await httpClient.SendAsync(request, cancellationToken);
 
                 return await ProblemDetailsResultReader.ReadAsync(response, cancellationToken);
             },
@@ -274,10 +274,9 @@ public sealed class AuthUIService(
             async () =>
             {
                 using var httpClient = httpClientFactory.CreateClient(ApiClientName);
-                using var response = await httpClient.PostAsJsonAsync(
-                    new Uri("auth/reset-password", UriKind.Relative),
-                    new ResetPasswordRequest(email, token, newPassword),
-                    cancellationToken);
+                using var request = AnonymousApiRequest.PostJson(
+                    "auth/reset-password", new ResetPasswordRequest(email, token, newPassword));
+                using var response = await httpClient.SendAsync(request, cancellationToken);
                 return await ProblemDetailsResultReader.ReadAsync(response, cancellationToken);
             },
             cancellationToken);
@@ -392,8 +391,8 @@ public sealed class AuthUIService(
             {
                 // Anonymous, like login: no bearer header, so a stale session cannot ride along.
                 using var httpClient = httpClientFactory.CreateClient(ApiClientName);
-                using var response = await httpClient.PostAsync(
-                    new Uri("auth/passkeys/signin/options", UriKind.Relative), content: null, cancellationToken);
+                using var request = AnonymousApiRequest.Post("auth/passkeys/signin/options", content: null);
+                using var response = await httpClient.SendAsync(request, cancellationToken);
                 return await ProblemDetailsResultReader.ReadAsync<PasskeyOptionsResponse>(response, cancellationToken: cancellationToken);
             },
             cancellationToken);
@@ -427,7 +426,8 @@ public sealed class AuthUIService(
             async () =>
             {
                 using var httpClient = httpClientFactory.CreateClient(ApiClientName);
-                using var response = await httpClient.PostAsJsonAsync(new Uri(relativeUrl, UriKind.Relative), request, cancellationToken);
+                using var anonymous = AnonymousApiRequest.PostJson(relativeUrl, request);
+                using var response = await httpClient.SendAsync(anonymous, cancellationToken);
                 if (allowConfirmationPending && response.StatusCode == HttpStatusCode.Accepted)
                 {
                     confirmationPending = true;

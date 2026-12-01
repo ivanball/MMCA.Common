@@ -1,5 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.IdentityModel.Tokens.Jwt;
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,11 +26,24 @@ namespace MMCA.Common.API.SessionCookies;
 /// rendering), <c>POST /auth/session/token</c> and the Blazor Server handoff. An expired one is
 /// ignored, so the browser falls back to the staff user's own session.
 /// </para>
+/// <para>
+/// <b>Its value is protected</b> with ASP.NET Core DataProtection under <see cref="ProtectionPurpose"/>,
+/// because no reader validates the JWT's signature: a value the browser planted, or one protected under
+/// another purpose, does not unprotect and is treated exactly as an expired overlay.
+/// </para>
 /// </remarks>
 public static class ViewAsOverlayCookie
 {
     /// <summary>The cookie name.</summary>
     public const string Name = "mmca_view_as";
+
+    /// <summary>
+    /// The ASP.NET Core DataProtection purpose the overlay's value is protected under. It differs from
+    /// <see cref="SessionCookieEndpoints.AccessTokenCookieProtectionPurpose"/>, so a value written into
+    /// one cookie never unprotects as the other. Public so a test host that seeds the overlay directly
+    /// can protect its value with the host's own <see cref="IDataProtectionProvider"/>.
+    /// </summary>
+    public const string ProtectionPurpose = "MMCA.Common.API.SessionCookies.ViewAsOverlayCookie";
 
     /// <summary>Whether the request carries the cookie at all, expired or not.</summary>
     /// <param name="request">The request.</param>
@@ -40,22 +55,41 @@ public static class ViewAsOverlayCookie
     }
 
     /// <summary>
-    /// Reads the overlay's token when it is a well-formed JWT that has not expired at
-    /// <paramref name="now"/>.
+    /// Reads the overlay's token when the value unprotects under <see cref="ProtectionPurpose"/> to a
+    /// well-formed JWT that has not expired at <paramref name="now"/>. A value that does not unprotect
+    /// (planted by the browser, protected under another purpose or a rotated-out key, or tampered with)
+    /// reads as no overlay, exactly like an expired one: <see langword="false"/>, never an exception.
     /// </summary>
     /// <param name="request">The request.</param>
+    /// <param name="dataProtectionProvider">The host's DataProtection provider.</param>
     /// <param name="now">The current instant.</param>
     /// <param name="token">The view-as access token.</param>
     /// <param name="expiresAt">The token's UTC expiry.</param>
     /// <returns><see langword="true"/> when a usable overlay is present.</returns>
-    public static bool TryRead(HttpRequest request, DateTimeOffset now, [NotNullWhen(true)] out string? token, out DateTime expiresAt)
+    public static bool TryRead(
+        HttpRequest request,
+        IDataProtectionProvider dataProtectionProvider,
+        DateTimeOffset now,
+        [NotNullWhen(true)] out string? token,
+        out DateTime expiresAt)
     {
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(dataProtectionProvider);
         token = null;
         expiresAt = default;
 
-        var value = request.Cookies[Name];
-        if (string.IsNullOrWhiteSpace(value))
+        var protectedValue = request.Cookies[Name];
+        if (string.IsNullOrWhiteSpace(protectedValue))
+        {
+            return false;
+        }
+
+        string value;
+        try
+        {
+            value = CreateProtector(dataProtectionProvider).Unprotect(protectedValue);
+        }
+        catch (Exception ex) when (ex is CryptographicException or FormatException)
         {
             return false;
         }
@@ -84,14 +118,19 @@ public static class ViewAsOverlayCookie
         }
     }
 
-    /// <summary>Writes the overlay, living exactly as long as the token it carries.</summary>
+    /// <summary>
+    /// Writes the overlay, its token protected under <see cref="ProtectionPurpose"/>, living exactly as
+    /// long as the token it carries.
+    /// </summary>
     /// <param name="context">The request whose response carries the cookie.</param>
+    /// <param name="dataProtectionProvider">The host's DataProtection provider.</param>
     /// <param name="token">The view-as access token.</param>
     /// <param name="expiresAt">The token's UTC expiry.</param>
     /// <param name="sameSite">The <c>SameSite</c> mode (the session cookies' own).</param>
-    public static void Write(HttpContext context, string token, DateTime expiresAt, SameSiteMode sameSite)
+    public static void Write(HttpContext context, IDataProtectionProvider dataProtectionProvider, string token, DateTime expiresAt, SameSiteMode sameSite)
     {
         ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(dataProtectionProvider);
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
 
         var lifetime = expiresAt - DateTime.UtcNow;
@@ -100,7 +139,7 @@ public static class ViewAsOverlayCookie
             return;
         }
 
-        context.Response.Cookies.Append(Name, token, BuildOptions(context, sameSite, lifetime));
+        context.Response.Cookies.Append(Name, CreateProtector(dataProtectionProvider).Protect(token), BuildOptions(context, sameSite, lifetime));
     }
 
     /// <summary>Expires the overlay on the response.</summary>
@@ -111,6 +150,11 @@ public static class ViewAsOverlayCookie
         ArgumentNullException.ThrowIfNull(context);
         context.Response.Cookies.Delete(Name, BuildOptions(context, sameSite, lifetime: null));
     }
+
+    // The purpose is bound here, not by the caller, so no caller can read or write the overlay under
+    // another cookie's protector.
+    private static IDataProtector CreateProtector(IDataProtectionProvider dataProtectionProvider) =>
+        dataProtectionProvider.CreateProtector(ProtectionPurpose);
 
     // The session cookies' rule (SessionCookieJar): Secure outside Development whatever the request
     // scheme, and in Development whenever the request itself is HTTPS.

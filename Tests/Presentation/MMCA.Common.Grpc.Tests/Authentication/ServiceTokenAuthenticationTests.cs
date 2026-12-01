@@ -80,6 +80,40 @@ public sealed class ServiceTokenAuthenticationTests
         parameters.ValidIssuer.Should().Be(ServiceTokenTestData.Issuer);
         parameters.ValidAudience.Should().Be(ServiceTokenTestData.Audience);
         parameters.ValidAlgorithms.Should().Equal(SecurityAlgorithms.HmacSha256);
+        parameters.ClockSkew.Should().Be(
+            TimeSpan.FromSeconds(30),
+            "the library default of five minutes would double the default five-minute token lifetime");
+    }
+
+    // -- G13-7: the 30-second skew, not the five-minute library default, bounds an expired token --
+    [Fact]
+    public async Task ServiceTokenExpiredAMinuteAgo_OnAnInternalCallerEndpoint_IsRejected()
+    {
+        var key = ServiceTokenTestData.NewBase64Key();
+        await using var app = await CreateHostAsync(key);
+        var token = ServiceTokenTestData.Mint(
+            key,
+            notBefore: DateTime.UtcNow.AddMinutes(-6),
+            expires: DateTime.UtcNow.AddMinutes(-1));
+
+        var status = await GetAsync(app, InternalPath, token);
+
+        status.Should().Be(HttpStatusCode.Unauthorized, "a minute past expiry is outside the 30-second skew");
+    }
+
+    [Fact]
+    public async Task ServiceTokenExpiredTenSecondsAgo_OnAnInternalCallerEndpoint_IsAccepted()
+    {
+        var key = ServiceTokenTestData.NewBase64Key();
+        await using var app = await CreateHostAsync(key);
+        var token = ServiceTokenTestData.Mint(
+            key,
+            notBefore: DateTime.UtcNow.AddMinutes(-5),
+            expires: DateTime.UtcNow.AddSeconds(-10));
+
+        var status = await GetAsync(app, InternalPath, token);
+
+        status.Should().Be(HttpStatusCode.OK, "ten seconds of clock drift between hosts is inside the skew");
     }
 
     [Fact]

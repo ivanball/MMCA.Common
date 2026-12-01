@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.OutputCaching.StackExchangeRedis;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using StackExchange.Redis;
 
 namespace MMCA.Common.Aspire.Caching;
 
@@ -29,11 +30,11 @@ namespace MMCA.Common.Aspire.Caching;
 /// <para>
 /// A Redis configurator registered through <c>AddRedisConfigurationOptionsConfigurator</c>
 /// (MMCA.Common.Infrastructure; for example the Entra token login of
-/// <c>AddAzureRedisEntraAuthentication</c>) reaches every connection these calls open: the client and
-/// the distributed cache over it read their options from the options pipeline the configurator
-/// registration post-configures, and the output-cache store goes through the same steps
-/// (<see cref="RedisConfigurationOptionsPipeline"/>). With none registered, every connection is made
-/// from the connection string alone.
+/// <c>AddAzureRedisEntraAuthentication</c>) reaches the one connection these calls open: the client
+/// reads its options from the options pipeline the configurator registration post-configures, and the
+/// distributed cache and the output-cache store both ride that client's
+/// <c>IConnectionMultiplexer</c> instead of connecting on their own. With none registered, the
+/// connection is made from the connection string alone.
 /// </para>
 /// </summary>
 public static class RedisCachingExtensions
@@ -90,6 +91,14 @@ public static class RedisCachingExtensions
         /// here wins either way, but keeping the order explicit documents the intent.
         /// </para>
         /// <para>
+        /// The store opens no connection of its own: it rides the host's <c>IConnectionMultiplexer</c>
+        /// (the client <c>AddRedisCaching</c> registers), so a replica holds one Redis connection rather
+        /// than two, and a Redis configurator that reaches the client reaches the store with it. Call
+        /// <c>AddRedisCaching</c> first, as <c>AddMmcaServiceHost</c> does; when no client is
+        /// registered yet this call registers it for <paramref name="connectionName"/>, with the
+        /// Aspire health check disabled.
+        /// </para>
+        /// <para>
         /// This integration registers no health check of its own, so there is nothing to disable here.
         /// The PING check contributed by <c>AddInfrastructureHealthChecks()</c> already covers
         /// reachability for the whole Redis resource.
@@ -102,27 +111,39 @@ public static class RedisCachingExtensions
         /// <returns>The same builder instance for chaining.</returns>
         public TBuilder AddRedisOutputCaching(string connectionName = DefaultConnectionName)
         {
-            var connectionString = builder.Configuration.GetConnectionString(connectionName);
-            if (string.IsNullOrWhiteSpace(connectionString))
+            if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(connectionName)))
             {
                 return builder;
             }
 
-            builder.Services.AddStackExchangeRedisOutputCache(options => options.Configuration = connectionString);
+            if (!HasRedisClient(builder.Services))
+            {
+                builder.AddRedisClient(connectionName, settings => settings.DisableHealthChecks = true);
+            }
 
-            // A registered Redis configurator (RedisConfigurationOptionsPipeline) puts the store on
-            // configured options; with none, the store keeps connecting from the connection string.
+            builder.Services.AddStackExchangeRedisOutputCache(static _ => { });
             builder.Services.AddOptions<RedisOutputCacheOptions>()
-                .Configure<IServiceProvider>((options, services) =>
-                {
-                    var configured = RedisConfigurationOptionsPipeline.CreateConfigured(services, connectionString);
-                    if (configured is not null)
-                    {
-                        options.ConfigurationOptions = configured;
-                    }
-                });
+                .Configure<IServiceProvider>(static (options, services) =>
+                    options.ConnectionMultiplexerFactory = () =>
+                        Task.FromResult(services.GetRequiredService<IConnectionMultiplexer>()));
 
             return builder;
         }
+    }
+
+    /// <summary>Whether an unkeyed <see cref="IConnectionMultiplexer"/> is already registered.</summary>
+    /// <param name="services">The host's service collection.</param>
+    /// <returns><see langword="true"/> when a Redis client registration exists.</returns>
+    private static bool HasRedisClient(IServiceCollection services)
+    {
+        foreach (var descriptor in services)
+        {
+            if (descriptor.ServiceType == typeof(IConnectionMultiplexer) && !descriptor.IsKeyedService)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

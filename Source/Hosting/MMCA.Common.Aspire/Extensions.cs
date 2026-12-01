@@ -98,10 +98,12 @@ public static partial class Extensions
                 //     (e.g., ACA replica rollover) are picked up without app restart.
                 //   - PooledConnectionIdleTimeout: keep idle connections in the pool for 5 min so
                 //     low-traffic inter-service calls don't pay TCP+TLS handshake every time.
-                //   - KeepAlivePingDelay/Timeout: socket-level keep-alive pings every 60s keep the
-                //     TCP connection alive without generating HTTP traffic — crucially, this does
-                //     NOT count as user traffic to the ACA platform, so the replica stays on
-                //     idle-vCPU billing (~8x cheaper than active).
+                //   - KeepAlivePingDelay/Timeout with KeepAlivePingPolicy.WithActiveRequests: HTTP/2
+                //     PING frames every 60s, sent ONLY while the connection has a request in flight,
+                //     so a peer that dies during a long call or stream is detected within the ping
+                //     timeout. An idle connection is never pinged: it sends nothing at all, which is
+                //     what keeps an idle replica on idle-vCPU billing (~8x cheaper than active), and
+                //     PooledConnectionIdleTimeout alone decides how long it stays pooled.
                 //   - EnableMultipleHttp2Connections: HTTP/2 connections are multiplexed but a
                 //     single connection can become a bottleneck; allow new ones when needed.
                 http.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler

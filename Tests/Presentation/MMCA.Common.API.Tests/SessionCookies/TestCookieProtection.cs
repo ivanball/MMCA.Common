@@ -24,4 +24,26 @@ internal static class TestCookieProtection
     /// <returns>The raw access token.</returns>
     internal static string Unprotect(string cookieValue) =>
         Provider.CreateProtector(SessionCookieEndpoints.AccessTokenCookieProtectionPurpose).Unprotect(cookieValue);
+
+    /// <summary>Protects a view-as token the way the proxy writes it into the overlay cookie.</summary>
+    /// <param name="viewAsToken">The raw view-as access token.</param>
+    /// <returns>The overlay cookie value.</returns>
+    internal static string ProtectViewAs(string viewAsToken) =>
+        Provider.CreateProtector(ViewAsOverlayCookie.ProtectionPurpose).Protect(viewAsToken);
+
+    /// <summary>Unprotects an overlay cookie value written by the proxy.</summary>
+    /// <param name="cookieValue">The cookie value.</param>
+    /// <returns>The raw view-as access token.</returns>
+    internal static string UnprotectViewAs(string cookieValue) =>
+        Provider.CreateProtector(ViewAsOverlayCookie.ProtectionPurpose).Unprotect(cookieValue);
+
+    /// <summary>An unsigned JWT for <paramref name="subject"/> that expires at <paramref name="expires"/>.</summary>
+    /// <param name="subject">The <c>sub</c> claim.</param>
+    /// <param name="expires">The UTC expiry.</param>
+    /// <returns>The serialized token.</returns>
+    internal static string Jwt(string subject, DateTime expires) =>
+        new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().WriteToken(new System.IdentityModel.Tokens.Jwt.JwtSecurityToken(
+            claims: [new System.Security.Claims.Claim("sub", subject)],
+            notBefore: expires.AddHours(-1),
+            expires: expires));
 }

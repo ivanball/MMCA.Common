@@ -92,7 +92,7 @@ internal sealed class RabbitMqBrokerTransport : IBrokerTransport
     /// <param name="settings">The bound settings.</param>
     /// <returns>The concurrency.</returns>
     internal static ushort ResolveConcurrency(MessageBusSettings settings) =>
-        (ushort)Math.Clamp(BrokerTransportPolicies.ResolveConcurrentMessageLimit(settings) ?? Environment.ProcessorCount, 1, ushort.MaxValue);
+        (ushort)Math.Clamp(settings.ConcurrentMessageLimit ?? Environment.ProcessorCount, 1, ushort.MaxValue);
 
     /// <summary>
     /// The channel prefetch window: <c>MessageBus:PrefetchCount</c>, else twice the concurrency, so a
@@ -102,5 +102,5 @@ internal sealed class RabbitMqBrokerTransport : IBrokerTransport
     /// <param name="concurrency">The resolved concurrency.</param>
     /// <returns>The prefetch count.</returns>
     internal static ushort ResolvePrefetchCount(MessageBusSettings settings, ushort concurrency) =>
-        (ushort)Math.Clamp(BrokerTransportPolicies.ResolvePrefetchCount(settings) ?? concurrency * 2, 1, ushort.MaxValue);
+        (ushort)Math.Clamp(settings.PrefetchCount ?? concurrency * 2, 1, ushort.MaxValue);
 }

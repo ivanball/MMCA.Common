@@ -1,1 +1,4 @@
 #nullable enable
+*REMOVED*MMCA.Common.Shared.Abstractions.ServiceContractAttribute.ServiceContractAttribute(string! version) -> void
+*REMOVED*MMCA.Common.Shared.Abstractions.ServiceContractAttribute.Version.get -> string!
+static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcCallDeadline.get -> System.TimeSpan

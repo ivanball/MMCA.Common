@@ -8,8 +8,8 @@ namespace MMCA.Common.Infrastructure.Caching;
 /// one with <c>services.AddRedisConfigurationOptionsConfigurator(...)</c>; an adapter package does
 /// that from its own registration call (for example <c>AddAzureRedisEntraAuthentication(configuration)</c>).
 /// <para>
-/// The connections it reaches: the Redis client and the distributed cache over it
-/// (<c>AddRedisCaching()</c>), the output-cache store (<c>AddRedisOutputCaching()</c>), the SignalR
+/// The connections it reaches: the Redis client (<c>AddRedisCaching()</c>), which the distributed
+/// cache and the output-cache store (<c>AddRedisOutputCaching()</c>) both ride, the SignalR
 /// backplane (<c>AddPushNotifications</c>) and the <c>redis</c> PING health check when it opens a
 /// connection of its own. Each runs every registered configurator once on its own options instance,
 /// parsed from the connection string. MMCA.Common.Aspire reaches the configurators without

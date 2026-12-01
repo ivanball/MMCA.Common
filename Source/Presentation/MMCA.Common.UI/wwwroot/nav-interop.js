@@ -1,5 +1,5 @@
-// Centralised navigation/session interop helpers used by NavigationHistoryService,
-// ListPageStateService (sessionStorage tier), and MauiBackNavigationBridge.
+// Centralised navigation/session interop helpers used by ListPageStateService
+// (sessionStorage tier) and MauiBackNavigationBridge.
 //
 // Every call is wrapped in try/catch so that:
 //   * Safari Private Browsing (which throws on storage writes)
@@ -61,23 +61,6 @@ export function sessionRemoveByPrefix(prefix) {
 }
 
 // ── History helpers ─────────────────────────────────────────────────────────
-
-export function historyLength() {
-    try {
-        return window.history.length || 0;
-    } catch {
-        return 0;
-    }
-}
-
-export function historyBack() {
-    try {
-        window.history.back();
-        return true;
-    } catch {
-        return false;
-    }
-}
 
 // Used by MauiBackNavigationBridge: attempt to go back inside the WebView's
 // own history stack. Returns { handled, atRoot } so the MAUI host can decide

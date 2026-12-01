@@ -31,9 +31,6 @@ public sealed class PackageGraphPurityTests
     /// inherits, so each one carries its reason:
     /// <list type="bullet">
     /// <item><c>FluentValidation.DependencyInjectionExtensions</c>: the validators the pipeline resolves.</item>
-    /// <item><c>Microsoft.Extensions.Configuration.Json</c>: ModuleLoader reads each module's
-    /// modules.{name}.json. Host-agnostic, and referenced directly so it never depends on arriving
-    /// transitively through some other package's graph.</item>
     /// <item><c>Microsoft.FeatureManagement</c>: the abstractions-only feature-flag package the feature
     /// gate decorators read (the <c>.AspNetCore</c> variant belongs to MMCA.Common.API).</item>
     /// <item><c>MiniProfiler.Shared</c>: profiling primitives only. Deliberately NOT
@@ -51,7 +48,6 @@ public sealed class PackageGraphPurityTests
     private static readonly string[] AllowedPackageReferences =
     [
         "FluentValidation.DependencyInjectionExtensions",
-        "Microsoft.Extensions.Configuration.Json",
         "Microsoft.FeatureManagement",
         "MiniProfiler.Shared",
         "Riok.Mapperly",

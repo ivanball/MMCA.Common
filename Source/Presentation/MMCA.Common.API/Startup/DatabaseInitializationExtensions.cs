@@ -113,8 +113,10 @@ public static class DatabaseInitializationExtensions
             try
             {
                 // Apply schema initialisation based on the configured strategy:
-                //   "Migrate": auto-apply pending EF Core migrations per migrated source (development/testing).
-                //   "None":    production, validate no pending migrations on any source, throw if behind.
+                //   "Migrate": auto-apply pending EF Core migrations per migrated source, in every
+                //              environment (the multi-replica-safe default; see the lock note above).
+                //   "None":    migrations are applied out of band; validate none is pending on any
+                //              source and throw if behind.
                 switch (applicationSettings.DatabaseInitStrategy)
                 {
                     case "Migrate":

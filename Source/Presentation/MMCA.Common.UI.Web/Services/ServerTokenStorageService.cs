@@ -87,23 +87,6 @@ public sealed class ServerTokenStorageService(
     /// <inheritdoc />
     public event EventHandler? SessionEnded;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ServerTokenStorageService"/> class on the system
-    /// clock. Kept so code compiled against the original four-argument constructor keeps binding.
-    /// </summary>
-    /// <param name="httpContextAccessor">Tells the SSR prerender apart from the interactive circuit.</param>
-    /// <param name="cookieTokenReader">Reads the HttpOnly cookies during SSR.</param>
-    /// <param name="sessionCookieSync">Seeds and clears the HttpOnly session cookies.</param>
-    /// <param name="tokenRefresher">Acquires an access token from the session cookies on the circuit.</param>
-    public ServerTokenStorageService(
-        IHttpContextAccessor httpContextAccessor,
-        CookieTokenReader cookieTokenReader,
-        ISessionCookieSync sessionCookieSync,
-        ITokenRefresher tokenRefresher)
-        : this(httpContextAccessor, cookieTokenReader, sessionCookieSync, tokenRefresher, timeProvider: null)
-    {
-    }
-
     public async Task<string?> GetAccessTokenAsync()
     {
         if (TryAnswerFromCookie(out var cookieToken))

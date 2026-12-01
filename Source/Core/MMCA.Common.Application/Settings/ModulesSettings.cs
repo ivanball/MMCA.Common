@@ -2,12 +2,23 @@ namespace MMCA.Common.Application.Settings;
 
 /// <summary>
 /// Dictionary of module names to their settings, bound from the "Modules" configuration section.
-/// Controls which modules are enabled at startup.
+/// Controls which modules are enabled at startup. Module names match case-insensitively, the same
+/// way <c>ModuleLoader</c> matches them.
 /// </summary>
 public sealed class ModulesSettings : Dictionary<string, ModuleSettings>
 {
     /// <summary>The configuration section name this class binds to.</summary>
     public static readonly string SectionName = "Modules";
+
+    /// <summary>
+    /// Initializes an empty settings dictionary keyed by <see cref="StringComparer.OrdinalIgnoreCase"/>,
+    /// so <c>Modules:catalog</c> and a module named <c>Catalog</c> are the same entry. Configuration
+    /// binding creates the instance through this constructor and keeps the comparer.
+    /// </summary>
+    public ModulesSettings()
+        : base(StringComparer.OrdinalIgnoreCase)
+    {
+    }
 
     /// <summary>
     /// Returns <see langword="true"/> if the named module exists in configuration and is enabled.

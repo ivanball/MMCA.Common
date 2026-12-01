@@ -110,7 +110,7 @@ public sealed class RabbitMqBrokerTransportTests
     [Fact]
     public void Backpressure_Unset_DefaultsToTheProcessorCountAndTwiceItsWindow()
     {
-        var settings = new MessageBusSettings { ConcurrentMessageLimit = 0, PrefetchCount = -1 };
+        var settings = new MessageBusSettings();
 
         var concurrency = RabbitMqBrokerTransport.ResolveConcurrency(settings);
 

@@ -557,7 +557,13 @@ public sealed class UserAdminListTests : BunitTestBase
     {
         SetupUsers(Grace);
         var deleted = new List<TestUser>();
-        var providers = RenderMudProviders();
+        RenderMudProviders();
+
+        // DeleteConfirmation asks through IAppDialogService, so the delete prompt is answered here,
+        // as a destructive prompt whose confirm button carries the confirm-delete test id.
+        _dialogs
+            .Setup(d => d.ConfirmAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), true, "confirm-delete"))
+            .ReturnsAsync(true);
 
         var cut = RenderList(extra: p => p.Add(
             x => x.OnDelete,
@@ -569,9 +575,6 @@ public sealed class UserAdminListTests : BunitTestBase
         cut.WaitForAssertion(() => cut.Find("button[aria-label='Delete grace@example.com']"));
 
         cut.Find("button[aria-label='Delete grace@example.com']").Click();
-
-        providers.Dialog.WaitForAssertion(() => providers.Dialog.Find("[data-testid=confirm-delete]"));
-        providers.Dialog.Find("[data-testid=confirm-delete]").Click();
 
         cut.WaitForAssertion(() => deleted.Should().ContainSingle(u => u.Id == 2));
     }
