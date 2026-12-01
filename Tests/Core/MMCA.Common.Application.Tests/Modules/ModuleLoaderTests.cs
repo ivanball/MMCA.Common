@@ -2,7 +2,6 @@ using System.Reflection;
 using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.Application.Modules;
 using MMCA.Common.Application.Settings;
@@ -128,70 +127,24 @@ public sealed class ModuleLoaderTests
         loader.EnabledModules.Should().Contain(m => m.Name == "FakeConsumer");
     }
 
-    // ── ValidateRemoteDependencies: host wired the replacement → passes ──
+    // ── Configuration: the loader adds no source of its own (no per-module JSON files) ──
     [Fact]
-    public void ValidateRemoteDependencies_HostRewiredService_DoesNotThrow()
+    public void DiscoverAndRegister_AddsNoConfigurationSource()
     {
-        var (loader, services) = DiscoverConsumerWithRemoteStubbedDependency();
-        services.Replace(ServiceDescriptor.Scoped<IFakeRemoteContract, FakeRemoteContractRealAdapter>());
-        using var provider = services.BuildServiceProvider();
+        var loader = new ModuleLoader();
+        var configuration = new ConfigurationBuilder();
 
-        var act = () => loader.ValidateRemoteDependencies(provider);
+        loader.DiscoverAndRegister(
+            new ServiceCollection(),
+            configuration,
+            CreateApplicationSettings(),
+            CreateModulesSettings(("FakeAlpha", true)),
+            environmentName: "Development",
+            moduleAssemblies: [typeof(ModuleLoaderTests).Assembly]);
 
-        act.Should().NotThrow();
-    }
-
-    // ── ValidateRemoteDependencies: service removed by the host → throws ──
-    [Fact]
-    public void ValidateRemoteDependencies_ServiceNoLongerResolvable_Throws()
-    {
-        var (loader, services) = DiscoverConsumerWithRemoteStubbedDependency();
-        services.RemoveAll<IFakeRemoteContract>();
-        using var provider = services.BuildServiceProvider();
-
-        var act = () => loader.ValidateRemoteDependencies(provider);
-
-        act.Should().Throw<InvalidOperationException>()
-            .Which.Message.Should().ContainAll("FakeConsumer", "FakeStubbed", typeof(IFakeRemoteContract).FullName!);
-    }
-
-    // ── ValidateRemoteDependencies: still resolving to the stub → warns, no throw ──
-    [Fact]
-    public void ValidateRemoteDependencies_StillResolvesToStub_LogsWarningButDoesNotThrow()
-    {
-        var logger = new Mock<ILogger<ModuleLoader>>();
-        logger.Setup(l => l.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
-        var (loader, services) = DiscoverConsumerWithRemoteStubbedDependency(logger.Object);
-        using var provider = services.BuildServiceProvider();
-
-        var act = () => loader.ValidateRemoteDependencies(provider);
-
-        act.Should().NotThrow("an intentionally kept stub is a best-effort dependency, not a startup failure");
-        logger.Verify(
-            l => l.Log(
-                LogLevel.Warning,
-                It.Is<EventId>(e => e.Name == "LogRemoteDependencyStillStub"),
-                It.IsAny<It.IsAnyType>(),
-                null,
-                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
-            Times.Once);
-    }
-
-    /// <summary>
-    /// Runs a discover where FakeConsumer (enabled, strict) declares its disabled dependency
-    /// FakeStubbed as remote, so FakeStubbed's stub registration is recorded for validation.
-    /// </summary>
-    private static (ModuleLoader Loader, ServiceCollection Services) DiscoverConsumerWithRemoteStubbedDependency(
-        ILogger<ModuleLoader>? logger = null)
-    {
-        var loader = logger is null ? new ModuleLoader() : new ModuleLoader { Logger = logger };
-        var services = new ServiceCollection();
-        var modulesSettings = CreateModulesSettings(("FakeConsumer", true), ("FakeStubbed", false));
-        modulesSettings["FakeConsumer"].RemoteDependencies = ["FakeStubbed"];
-
-        Discover(loader, services, modulesSettings);
-
-        return (loader, services);
+        loader.EnabledModules.Should().Contain(m => m.Name == "FakeAlpha");
+        configuration.Sources.Should().BeEmpty(
+            "modules read the host's configuration; a per-module file appended here would override Key Vault and environment variables");
     }
 
     // ── SeedAllAsync: runs discovered seeders of enabled modules ──
@@ -343,9 +296,6 @@ public interface IFakeRemoteContract;
 /// <summary>The disabled-module stub implementation.</summary>
 public sealed class FakeRemoteContractStub : IFakeRemoteContract;
 
-/// <summary>Stands in for the host-wired cross-process adapter (e.g. a typed gRPC client).</summary>
-public sealed class FakeRemoteContractRealAdapter : IFakeRemoteContract;
-
 // Deliberately declared before its dependencies so discovery order differs from dependency
 // order and only a real topological sort passes the ordering test.
 public sealed class FakeModuleCharlie : IModule
@@ -413,7 +363,7 @@ public sealed class FakeStubbedModule : IModule
         services.AddScoped<IFakeRemoteContract, FakeRemoteContractStub>();
 }
 
-/// <summary>A strict consumer whose dependency is satisfied remotely in the validation tests.</summary>
+/// <summary>A strict consumer whose dependency is declared remote in the RemoteDependencies test.</summary>
 public sealed class FakeConsumerModule : IModule
 {
     public string Name => "FakeConsumer";

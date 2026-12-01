@@ -124,11 +124,17 @@ public sealed class ModuleHostExtensionsTests
     public void DoesNotRunDiscoveryItself()
     {
         var builder = CreateBuilder(MinimalApplicationSettings());
+        var assemblies = new EnumerationProbe();
 
-        var moduleHost = builder.AddModuleHost(TestModuleAssemblies);
+        var moduleHost = builder.AddModuleHost(assemblies);
 
-        ReadCapturedModulesSettings(moduleHost.ModuleLoader).Should().BeNull(
+        assemblies.Enumerated.Should().BeFalse(
             "discovery belongs inside the host's application pipeline, between AddApplication and AddApplicationDecorators");
+
+        // The probe does detect discovery: RegisterModules scans it (an empty list, so no module
+        // type from this assembly is swept in).
+        moduleHost.RegisterModules(new ServiceCollection());
+        assemblies.Enumerated.Should().BeTrue();
     }
 
     // There is deliberately no test driving RegisterModules through to a real discovery pass: the
@@ -146,13 +152,20 @@ public sealed class ModuleHostExtensionsTests
     }
 
     /// <summary>
-    /// Reads the settings the loader captured on its last <c>DiscoverAndRegister</c> call. Private
-    /// state, but it is the only observable proof that the hoisted bind actually reached discovery
-    /// (the loader is sealed, so it cannot be mocked); the same reflection idiom is already used by
-    /// <c>DependencyInjectionTests</c>.
+    /// An empty module-assembly list that records whether anything enumerated it: discovery is the
+    /// only code that walks the list, so it is the observable proof of whether discovery ran (the
+    /// loader is sealed and keeps no record of the call).
     /// </summary>
-    private static ModulesSettings? ReadCapturedModulesSettings(ModuleLoader loader) =>
-        (ModulesSettings?)typeof(ModuleLoader)
-            .GetField("_modulesSettings", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(loader);
+    private sealed class EnumerationProbe : IEnumerable<Assembly>
+    {
+        public bool Enumerated { get; private set; }
+
+        public IEnumerator<Assembly> GetEnumerator()
+        {
+            Enumerated = true;
+            return Enumerable.Empty<Assembly>().GetEnumerator();
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
 }
