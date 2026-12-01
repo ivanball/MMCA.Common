@@ -49,6 +49,60 @@ public class JwtSettingsTests
             .Which.MemberNames.Should().Contain(nameof(JwtSettings.SecretForKey));
     }
 
+    // A4: the HS256 key length is judged on the DECODED bytes, so a key long in characters but short
+    // in bytes (24 bytes is 32 Base64 characters) fails at startup instead of at signing.
+    [Theory]
+    [InlineData(24)]
+    [InlineData(31)]
+    public void Validate_WithHS256AndAKeyDecodingToFewerThan32Bytes_RejectsIt(int keyBytes)
+    {
+        var sut = Hs256Settings(Convert.ToBase64String(new byte[keyBytes]));
+
+        sut.Validate(new ValidationContext(sut))
+            .Should().ContainSingle()
+            .Which.ErrorMessage.Should().Contain("at least 256 bits");
+    }
+
+    [Fact]
+    public void Validate_WithHS256AndANonBase64Key_RejectsIt()
+    {
+        var sut = Hs256Settings(new string('!', 64));
+
+        sut.Validate(new ValidationContext(sut))
+            .Should().ContainSingle()
+            .Which.MemberNames.Should().Contain(nameof(JwtSettings.SecretForKey));
+    }
+
+    [Theory]
+    [InlineData(32)]
+    [InlineData(64)]
+    public void Validate_WithHS256AndAKeyOfAtLeast32Bytes_Passes(int keyBytes)
+    {
+        var sut = Hs256Settings(Convert.ToBase64String(new byte[keyBytes]));
+
+        sut.Validate(new ValidationContext(sut)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void DecodeHmacSigningKey_ReturnsTheDecodedBytes_OrThrowsForAShortKey()
+    {
+        var key = Enumerable.Range(0, 32).Select(i => (byte)i).ToArray();
+
+        JwtSettings.DecodeHmacSigningKey(Convert.ToBase64String(key)).Should().Equal(key);
+        FluentActions.Invoking(() => JwtSettings.DecodeHmacSigningKey(Convert.ToBase64String(new byte[16])))
+            .Should().Throw<InvalidOperationException>().WithMessage("*at least 256 bits*");
+        FluentActions.Invoking(() => JwtSettings.DecodeHmacSigningKey(string.Empty))
+            .Should().Throw<InvalidOperationException>().WithMessage("*SecretForKey is required*");
+    }
+
+    private static JwtSettings Hs256Settings(string secret) => new()
+    {
+        SigningAlgorithm = JwtSigningAlgorithm.HS256,
+        SecretForKey = secret,
+        Issuer = "https://issuer.example.com",
+        Audience = "api",
+    };
+
     [Fact]
     public void Properties_RoundTrip()
     {

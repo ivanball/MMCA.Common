@@ -7,9 +7,9 @@ namespace MMCA.Common.Infrastructure.Notifications;
 
 /// <summary>
 /// Emits one startup Warning when push notifications are registered and no
-/// <see cref="IChannelJoinAuthorizer"/> is, because <see cref="NotificationHub"/> then lets any
-/// authenticated caller join any channel whose key has the configured shape. Join behavior is not
-/// changed; the warning only makes the open posture visible once, at startup.
+/// <see cref="IChannelJoinAuthorizer"/> is, because <see cref="NotificationHub"/> then refuses every
+/// channel join (fail closed). The warning makes that visible once, at startup, rather than only on
+/// the first refused join.
 /// </summary>
 /// <param name="serviceProviderIsService">Answers whether an authorizer is registered, without resolving one.</param>
 /// <param name="logger">Logger for the startup warning.</param>
@@ -35,6 +35,6 @@ internal sealed partial class ChannelJoinAuthorizerMissingWarningService(
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Push notifications are registered without an {InterfaceName}: any authenticated caller can join any well-formed channel key on the notification hub and receive what is published to it. Register one if any channel is not meant for every signed-in user.")]
+        Message = "Push notifications are registered without an {InterfaceName}: the notification hub refuses every channel join. Register one if the host uses live channels.")]
     private static partial void LogNoChannelJoinAuthorizer(ILogger logger, string interfaceName);
 }

@@ -1,5 +1,4 @@
-﻿using System.Globalization;
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -195,22 +194,6 @@ public static partial class WebApplicationBuilderExtensions
     };
 
     /// <summary>
-    /// Decodes a Base64-encoded JWT signing key and validates that it meets the
-    /// minimum length requirement for HMAC-SHA256 (256 bits / 32 bytes).
-    /// </summary>
-    internal static byte[] GetValidatedSigningKey(string base64Key)
-    {
-        var keyBytes = Convert.FromBase64String(base64Key);
-        if (keyBytes.Length < 32)
-        {
-            throw new InvalidOperationException(
-                string.Create(CultureInfo.InvariantCulture, $"JWT SecretForKey must be at least 256 bits (32 bytes) for HMAC-SHA256. Current key is {keyBytes.Length * 8} bits."));
-        }
-
-        return keyBytes;
-    }
-
-    /// <summary>
     /// Builds the <see cref="TokenValidationParameters"/> for the configured signing
     /// algorithm. RS256 deployments (the default) load the public key from
     /// <see cref="JwtSettings.RsaPublicKeyPem"/>; HS256 uses the Base64 HMAC secret. The validator pins
@@ -258,10 +241,7 @@ public static partial class WebApplicationBuilderExtensions
             ValidateIssuerSigningKey = true,
             ValidIssuer = jwtSettings.Issuer,
             ValidAudience = jwtSettings.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(
-                GetValidatedSigningKey(
-                    jwtSettings.SecretForKey
-                    ?? throw new KeyNotFoundException("SecretForKey not found or invalid"))),
+            IssuerSigningKey = new SymmetricSecurityKey(JwtSettings.DecodeHmacSigningKey(jwtSettings.SecretForKey)),
             ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
         };
     }

@@ -258,14 +258,9 @@ public sealed partial class TokenService : ITokenService, IDisposable
 
     private static (SigningCredentials Signing, SecurityKey Validation) BuildHmacCredentials(JwtSettings jwtSettings)
     {
-        if (string.IsNullOrWhiteSpace(jwtSettings.SecretForKey))
-        {
-            throw new InvalidOperationException(
-                "JwtSettings.SecretForKey is required when SigningAlgorithm is HS256.");
-        }
-
-        // SecretForKey is Base64-encoded to safely store arbitrary bytes in JSON/env config.
-        var symmetricKey = new SymmetricSecurityKey(Convert.FromBase64String(jwtSettings.SecretForKey));
+        // SecretForKey is Base64-encoded to safely store arbitrary bytes in JSON/env config. The one
+        // decode-and-length check JwtSettings validation applies at startup.
+        var symmetricKey = new SymmetricSecurityKey(JwtSettings.DecodeHmacSigningKey(jwtSettings.SecretForKey));
         var signing = new SigningCredentials(symmetricKey, SecurityAlgorithms.HmacSha256);
         return (signing, symmetricKey);
     }

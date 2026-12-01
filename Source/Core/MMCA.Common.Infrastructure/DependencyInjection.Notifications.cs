@@ -80,7 +80,7 @@ public static partial class DependencyInjection
             // the raw sub claim got a null UserIdentifier.
             services.Replace(ServiceDescriptor.Singleton<IUserIdProvider, ClaimBasedUserIdProvider>());
 
-            // Channel joins stay open without an IChannelJoinAuthorizer; one startup Warning names
+            // Channel joins are refused without an IChannelJoinAuthorizer; one startup Warning names
             // the interface when none is registered. AddHostedService is a TryAddEnumerable, so a
             // second call adds no second warning.
             services.AddHostedService<Notifications.ChannelJoinAuthorizerMissingWarningService>();
