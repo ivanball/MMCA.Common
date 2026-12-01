@@ -595,6 +595,8 @@ MMCA.Common.Application.Interfaces.Events.IIntegrationEventHandler<TIntegrationE
 MMCA.Common.Application.Interfaces.Events.IIntegrationEventHandler<TIntegrationEvent>.HandleAsync(TIntegrationEvent integrationEvent, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Application.Interfaces.IAuditTrailReader
 MMCA.Common.Application.Interfaces.IAuditTrailReader.GetForEntityAsync(string! entityType, string! entityKey, int page = 1, int pageSize = 50, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO!>!>!
+MMCA.Common.Application.Interfaces.IAuditTrailWriter
+MMCA.Common.Application.Interfaces.IAuditTrailWriter.RecordAsync(string! entityType, string! entityKey, string! operation, int? actorId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Application.Interfaces.ICacheService
 MMCA.Common.Application.Interfaces.ICacheService.GetAsync<T>(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
 MMCA.Common.Application.Interfaces.ICacheService.GetFromSharedStoreAsync<T>(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
@@ -1099,6 +1101,7 @@ MMCA.Common.Application.ProcessManagers.ProcessTimeoutScheduler.ProcessTimeoutSc
 MMCA.Common.Application.Services.Events.DomainEventDispatcher
 MMCA.Common.Application.Services.Events.DomainEventDispatcher.DispatchAsync(System.Collections.Generic.IEnumerable<MMCA.Common.Domain.Interfaces.IDomainEvent!>! domainEvents, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Application.Services.Events.DomainEventDispatcher.DomainEventDispatcher(System.IServiceProvider! serviceProvider, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Application.Services.Events.DomainEventDispatcher!>! logger) -> void
+MMCA.Common.Application.Services.Events.DomainEventDispatcher.HasDomainEventHandlers(System.Type! eventType) -> bool
 MMCA.Common.Application.Services.Events.EventUpcasterRegistry
 MMCA.Common.Application.Services.Events.EventUpcasterRegistry.EventUpcasterRegistry(System.Collections.Generic.IEnumerable<MMCA.Common.Application.Interfaces.Events.IEventUpcaster!>! upcasters) -> void
 MMCA.Common.Application.Services.Events.EventUpcasterRegistry.HasUpcasterFor(System.Type! eventType) -> bool
@@ -1441,7 +1444,7 @@ MMCA.Common.Application.Users.UseCases.EmailConfirmation.SendEmailConfirmationHa
 MMCA.Common.Application.Users.UseCases.EmailConfirmation.SendEmailConfirmationHandlerBase<TUser, TCommand>.Settings.get -> MMCA.Common.Application.Auth.EmailConfirmation.EmailConfirmationSettings!
 MMCA.Common.Application.Users.UseCases.EmailConfirmation.SendEmailConfirmationHandlerBase<TUser, TCommand>.UnitOfWork.get -> MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork!
 MMCA.Common.Application.Users.UseCases.ExportUserData.ExportUserDataHandlerBase<TUser, TQuery>
-MMCA.Common.Application.Users.UseCases.ExportUserData.ExportUserDataHandlerBase<TUser, TQuery>.ExportUserDataHandlerBase(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, System.Collections.Generic.IEnumerable<MMCA.Common.Application.Users.UseCases.ExportUserData.IUserDataExportSection!>! sections, System.TimeProvider! timeProvider, Microsoft.Extensions.Logging.ILogger! logger) -> void
+MMCA.Common.Application.Users.UseCases.ExportUserData.ExportUserDataHandlerBase<TUser, TQuery>.ExportUserDataHandlerBase(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, System.Collections.Generic.IEnumerable<MMCA.Common.Application.Users.UseCases.ExportUserData.IUserDataExportSection!>! sections, MMCA.Common.Application.Interfaces.IAuditTrailWriter! auditTrailWriter, System.TimeProvider! timeProvider, Microsoft.Extensions.Logging.ILogger! logger) -> void
 MMCA.Common.Application.Users.UseCases.ExportUserData.ExportUserDataHandlerBase<TUser, TQuery>.HandleAsync(TQuery query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Privacy.UserDataExportDTO!>!>!
 MMCA.Common.Application.Users.UseCases.ExportUserData.ExportUserDataHandlerBase<TUser, TQuery>.UnitOfWork.get -> MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork!
 MMCA.Common.Application.Users.UseCases.ExportUserData.IUserDataExportSection
@@ -1539,6 +1542,7 @@ MMCA.Common.Application.Users.UseCases.TwoFactor.DisableTwoFactorHandlerBase<TCo
 MMCA.Common.Application.Users.UseCases.TwoFactor.RegenerateRecoveryCodesHandlerBase<TCommand>
 MMCA.Common.Application.Users.UseCases.TwoFactor.RegenerateRecoveryCodesHandlerBase<TCommand>.HandleAsync(TCommand command, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Auth.Responses.TwoFactorRecoveryCodesResponse!>!>!
 MMCA.Common.Application.Users.UseCases.TwoFactor.RegenerateRecoveryCodesHandlerBase<TCommand>.RegenerateRecoveryCodesHandlerBase(MMCA.Common.Application.Auth.TwoFactor.ITwoFactorAuthenticator! authenticator, MMCA.Common.Application.Auth.TwoFactor.ITwoFactorService! twoFactorService, MMCA.Common.Application.Auth.TwoFactor.ITwoFactorStore! store, MMCA.Common.Application.Auth.ILoginProtectionService! loginProtection, Microsoft.Extensions.Logging.ILogger! logger) -> void
+MMCA.Common.Application.Users.UserEmailLookup
 MMCA.Common.Application.Users.UserOwnershipRule
 MMCA.Common.Application.Validation.AbsoluteUrlRules<T>
 MMCA.Common.Application.Validation.AbsoluteUrlRules<T>.AbsoluteUrlRules(System.Linq.Expressions.Expression<System.Func<T, string?>!>! selector, string! fieldName, int maxLength, string? errorCode = null, string? codePrefix = null) -> void
@@ -1713,7 +1717,6 @@ abstract MMCA.Common.Application.Auth.Administration.UserAdministrationServiceBa
 abstract MMCA.Common.Application.Auth.AuthenticationServiceBase<TUser>.CreateAccessToken(TUser! user) -> string!
 abstract MMCA.Common.Application.Auth.AuthenticationServiceBase<TUser>.CreateUser(MMCA.Common.Shared.Auth.Requests.RegisterRequest request, byte[]! passwordHash, byte[]! passwordSalt) -> MMCA.Common.Shared.Abstractions.Result<TUser!>!
 abstract MMCA.Common.Application.Auth.AuthenticationServiceBase<TUser>.EmailExistsAsync(MMCA.Common.Shared.ValueObjects.Contact.Email? email, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
-abstract MMCA.Common.Application.Auth.AuthenticationServiceBase<TUser>.FindUntrackedByEmailAsync(MMCA.Common.Shared.ValueObjects.Contact.Email? email, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TUser?>!
 abstract MMCA.Common.Application.DomainEvents.SafeDomainEventHandler<TDomainEvent>.HandleSafelyAsync(TDomainEvent! domainEvent, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 abstract MMCA.Common.Application.DomainEvents.ScopedIntegrationEventHandlerBase<TIntegrationEvent>.HandleScopedAsync(TIntegrationEvent integrationEvent, System.IServiceProvider! services, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 abstract MMCA.Common.Application.ProcessManagers.ProcessDomainEventHandlerBase<TDomainEvent, TProcess, TProcessId>.CorrelateProcessId(TDomainEvent domainEvent) -> TProcessId
@@ -1726,12 +1729,8 @@ abstract MMCA.Common.Application.UseCases.Crud.AddChildEntityHandlerBase<TComman
 abstract MMCA.Common.Application.UseCases.Crud.MutateEntityHandlerCore<TCommand, TEntity, TIdentifierType>.EntityId(TCommand command) -> TIdentifierType
 abstract MMCA.Common.Application.UseCases.Crud.MutateEntityPayloadHandlerBase<TCommand, TEntity, TIdentifierType, TResultPayload>.BuildResult(TEntity! entity, TCommand command, MMCA.Common.Application.UseCases.Crud.MutationContext! context) -> MMCA.Common.Shared.Abstractions.Result<TResultPayload>!
 abstract MMCA.Common.Application.Users.UseCases.DeleteUser.DeleteUserHandlerBase<TUser, TCommand>.HasDeletePrivilege(string? currentUserRole) -> bool
-abstract MMCA.Common.Application.Users.UseCases.EmailConfirmation.SendEmailConfirmationHandlerBase<TUser, TCommand>.FindUntrackedByEmailAsync(MMCA.Common.Shared.ValueObjects.Contact.Email! email, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TUser?>!
 abstract MMCA.Common.Application.Users.UseCases.ExportUserData.ExportUserDataHandlerBase<TUser, TQuery>.BuildSubjectSnapshotAsync(TUser! user, TQuery query, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<object?>!
 abstract MMCA.Common.Application.Users.UseCases.ExportUserData.ExportUserDataHandlerBase<TUser, TQuery>.HasExportPrivilege(string? currentUserRole) -> bool
-abstract MMCA.Common.Application.Users.UseCases.ForgotPassword.ForgotPasswordHandlerBase<TUser, TCommand>.FindUntrackedByEmailAsync(MMCA.Common.Shared.ValueObjects.Contact.Email! email, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TUser?>!
-abstract MMCA.Common.Application.Users.UseCases.SignInLinks.RedeemSignInLinkHandlerBase<TUser, TCommand>.FindUntrackedByEmailAsync(MMCA.Common.Shared.ValueObjects.Contact.Email! email, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TUser?>!
-abstract MMCA.Common.Application.Users.UseCases.SignInLinks.SendSignInLinkHandlerBase<TUser, TCommand>.FindUntrackedByEmailAsync(MMCA.Common.Shared.ValueObjects.Contact.Email! email, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TUser?>!
 abstract MMCA.Common.Application.Users.UseCases.TwoFactor.BeginTwoFactorEnrollmentHandlerBase<TCommand>.ResolveAccountNameAsync(int userId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string?>!
 const MMCA.Common.Application.Auth.EmailConfirmation.EmailConfirmationErrors.EmailNotConfirmedCode = "Authentication.EmailNotConfirmed" -> string!
 const MMCA.Common.Application.Auth.EmailConfirmation.EmailConfirmationErrors.InvalidTokenCode = "Authentication.InvalidConfirmationToken" -> string!
@@ -1786,6 +1785,7 @@ const MMCA.Common.Application.Services.Filtering.QueryFilterService.MaxFilters =
 const MMCA.Common.Application.Services.Query.EntityQueryPipeline.MaxUnboundedResultLimit = 1000 -> int
 const MMCA.Common.Application.Services.Query.QueryFieldContract.MaxNavigationDepth = 3 -> int
 const MMCA.Common.Application.Users.UseCases.ExportUserData.ExportUserDataHandlerBase<TUser, TQuery>.CurrentFormatVersion = "1.0" -> string!
+const MMCA.Common.Application.Users.UseCases.ExportUserData.ExportUserDataHandlerBase<TUser, TQuery>.ExportedAuditOperation = "Exported" -> string!
 const MMCA.Common.Application.Users.UseCases.ExportUserData.RefreshSessionUserDataExportSection.Name = "SignInSessions" -> string!
 const MMCA.Common.Application.Users.UseCases.ExportUserData.UserDataExportSectionDefaults.UnavailableReason = "This section could not be retrieved. The data is unchanged; the export can be requested again later." -> string!
 const MMCA.Common.Application.Webhooks.Delivery.WebhookSignature.IdHeader = "webhook-id" -> string!
@@ -2106,6 +2106,7 @@ static MMCA.Common.Application.Users.UseCases.ExportUserData.UserSessionExportDT
 static MMCA.Common.Application.Users.UseCases.ExportUserData.UserSessionExportDTO.operator ==(MMCA.Common.Application.Users.UseCases.ExportUserData.UserSessionExportDTO? left, MMCA.Common.Application.Users.UseCases.ExportUserData.UserSessionExportDTO? right) -> bool
 static MMCA.Common.Application.Users.UseCases.GetPreferences.GetUserPreferencesQuery.operator !=(MMCA.Common.Application.Users.UseCases.GetPreferences.GetUserPreferencesQuery? left, MMCA.Common.Application.Users.UseCases.GetPreferences.GetUserPreferencesQuery? right) -> bool
 static MMCA.Common.Application.Users.UseCases.GetPreferences.GetUserPreferencesQuery.operator ==(MMCA.Common.Application.Users.UseCases.GetPreferences.GetUserPreferencesQuery? left, MMCA.Common.Application.Users.UseCases.GetPreferences.GetUserPreferencesQuery? right) -> bool
+static MMCA.Common.Application.Users.UserEmailLookup.HasEmail<TUser>(MMCA.Common.Shared.ValueObjects.Contact.Email? email) -> System.Linq.Expressions.Expression<System.Func<TUser!, bool>!>!
 static MMCA.Common.Application.Users.UserOwnershipRule.CheckOwnership(MMCA.Common.Application.Users.IUserOwnedRequest! request, bool callerHasPrivilegedRole, string! code, string! message, string! source) -> MMCA.Common.Shared.Abstractions.Error?
 static MMCA.Common.Application.Webhooks.Delivery.DeliverWebhookInternalCommand.operator !=(MMCA.Common.Application.Webhooks.Delivery.DeliverWebhookInternalCommand? left, MMCA.Common.Application.Webhooks.Delivery.DeliverWebhookInternalCommand? right) -> bool
 static MMCA.Common.Application.Webhooks.Delivery.DeliverWebhookInternalCommand.operator ==(MMCA.Common.Application.Webhooks.Delivery.DeliverWebhookInternalCommand? left, MMCA.Common.Application.Webhooks.Delivery.DeliverWebhookInternalCommand? right) -> bool
@@ -2213,7 +2214,7 @@ virtual MMCA.Common.Application.Users.UseCases.ForgotPassword.ForgotPasswordHand
 virtual MMCA.Common.Application.Users.UseCases.GetPreferences.GetUserPreferencesHandlerBase<TUser>.HandlerName.get -> string!
 virtual MMCA.Common.Application.Users.UseCases.ResetPassword.ResetPasswordHandlerBase<TUser, TCommand>.HandlerName.get -> string!
 virtual MMCA.Common.Application.Users.UseCases.SignInLinks.RedeemSignInLinkHandlerBase<TUser, TCommand>.HandlerName.get -> string!
-virtual MMCA.Common.Application.Users.UseCases.SignInLinks.RedeemSignInLinkHandlerBase<TUser, TCommand>.OnEmailOwnershipProvedAsync(TUser! user, MMCA.Common.Application.Auth.SignInLinks.SignInLinkGrant! grant, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+virtual MMCA.Common.Application.Users.UseCases.SignInLinks.RedeemSignInLinkHandlerBase<TUser, TCommand>.OnEmailOwnershipProvedAsync(TUser! user, MMCA.Common.Application.Auth.SignInLinks.SignInLinkGrant! grant, bool confirmedByThisRedemption, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 virtual MMCA.Common.Application.Users.UseCases.SignInLinks.RedeemSignInLinkHandlerBase<TUser, TCommand>.OnUserProvisionedAsync(TUser! user, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 virtual MMCA.Common.Application.Users.UseCases.SignInLinks.RedeemSignInLinkHandlerBase<TUser, TCommand>.ProvisionUser(MMCA.Common.Shared.ValueObjects.Contact.Email! email, MMCA.Common.Application.Auth.SignInLinks.SignInLinkProfile! profile, MMCA.Common.Shared.Auth.Requests.RedeemSignInLinkRequest request) -> MMCA.Common.Shared.Abstractions.Result<TUser!>!
 virtual MMCA.Common.Application.Users.UseCases.SignInLinks.SendSignInLinkHandlerBase<TUser, TCommand>.ComposeBody(string! signInLink) -> string!
