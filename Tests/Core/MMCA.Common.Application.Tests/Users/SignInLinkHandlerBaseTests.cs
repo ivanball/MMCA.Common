@@ -10,6 +10,7 @@ using MMCA.Common.Application.Interfaces.Infrastructure.Mail;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.InternalCommands;
 using MMCA.Common.Application.Tests.Auth.SignIn;
+using MMCA.Common.Application.Tests.Users.Lookup;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.Users.UseCases.SignInLinks;
 using MMCA.Common.Domain.Auth.Credentials;
@@ -266,6 +267,10 @@ public sealed class SignInLinkHandlerBaseTests
         mocks.UnitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         mocks.Auth.Verify(x => x.SignInVerifiedEmailOwnerAsync(TestUserId, "10.0.0.1", "agent", It.IsAny<CancellationToken>()), Times.Once);
         sut.OwnershipProvedCount.Should().Be(1);
+        sut.LastConfirmedByThisRedemption.Should().BeTrue("the aggregate's confirm transition ran in this redemption");
+        sut.LookupCount.Should().Be(1);
+        sut.Lookup.LastAsTracking.Should().BeFalse("the account is re-fetched tracked by id before it changes");
+        sut.Lookup.LastIgnoreQueryFilters.Should().BeFalse("a deleted account is never found by its old address");
     }
 
     [Fact]
@@ -278,6 +283,8 @@ public sealed class SignInLinkHandlerBaseTests
 
         result.IsSuccess.Should().BeTrue();
         mocks.UnitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        sut.OwnershipProvedCount.Should().Be(1);
+        sut.LastConfirmedByThisRedemption.Should().BeFalse("the address was already confirmed, so this redemption confirmed nothing");
     }
 
     [Fact]
@@ -348,6 +355,7 @@ public sealed class SignInLinkHandlerBaseTests
         mocks.Repository.Verify(x => x.AddAsync(sut.Provisioned, It.IsAny<CancellationToken>()), Times.Once);
         sut.ProvisionedHookCount.Should().Be(1);
         sut.OwnershipProvedCount.Should().Be(1);
+        sut.LastConfirmedByThisRedemption.Should().BeTrue("the provisioned account was created unconfirmed and confirmed by this redemption");
     }
 
     [Fact]
@@ -762,13 +770,17 @@ public sealed class PasswordAccountRedeemHandler<TUser>(
     ILogger logger)
     : RedeemSignInLinkHandlerBase<TUser, TestRedeemSignInLinkCommand>(
         unitOfWork, tokenService, authenticationService, settings, logger)
-    where TUser : AuditableAggregateRootEntity<UserIdentifierType>
+    where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IEmailIdentifiedUser
 {
     /// <summary>The account the lookup hook resolves.</summary>
-    public TUser? Found { get; set; }
+    public TUser? Found
+    {
+        get => Lookup.Found;
+        set => Lookup.Found = value;
+    }
 
-    protected override Task<TUser?> FindUntrackedByEmailAsync(Email email, CancellationToken cancellationToken) =>
-        Task.FromResult(Found);
+    /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
+    public UserLookupStub<TUser> Lookup { get; } = UserLookupStub.Wire<TUser>(unitOfWork);
 }
 
 /// <summary>App-side send-sign-in-link command shape.</summary>
@@ -799,16 +811,17 @@ public sealed class TestSendSignInLinkHandler(
     }
 
     /// <summary>The account the lookup hook resolves, or <see langword="null"/> for an unknown address.</summary>
-    public ConfirmableUser? Found { get; set; }
+    public ConfirmableUser? Found
+    {
+        get => Lookup.Found;
+        set => Lookup.Found = value;
+    }
 
     /// <summary>How many times the app lookup hook ran.</summary>
-    public int LookupCount { get; private set; }
+    public int LookupCount => Lookup.LookupCount;
 
-    protected override Task<ConfirmableUser?> FindUntrackedByEmailAsync(Email email, CancellationToken cancellationToken)
-    {
-        LookupCount++;
-        return Task.FromResult(Found);
-    }
+    /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
+    public UserLookupStub<ConfirmableUser> Lookup { get; } = UserLookupStub.Wire<ConfirmableUser>(unitOfWork);
 }
 
 /// <summary>
@@ -841,13 +854,17 @@ public sealed class NoAccountSendSignInLinkHandler(
     public CapturingLogger Log { get; } = log;
 
     /// <summary>The account the lookup hook resolves, or <see langword="null"/> for an unknown address.</summary>
-    public ConfirmableUser? Found { get; set; }
+    public ConfirmableUser? Found
+    {
+        get => Lookup.Found;
+        set => Lookup.Found = value;
+    }
 
     /// <summary>The address each call of the extension point received.</summary>
     public IReadOnlyList<string> NoAccountCalls => _noAccountCalls;
 
-    protected override Task<ConfirmableUser?> FindUntrackedByEmailAsync(Email email, CancellationToken cancellationToken) =>
-        Task.FromResult(Found);
+    /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
+    public UserLookupStub<ConfirmableUser> Lookup { get; } = UserLookupStub.Wire<ConfirmableUser>(unitOfWork);
 
     protected override Task OnNoAccountAsync(Email email, CancellationToken cancellationToken)
     {
@@ -866,13 +883,17 @@ public sealed class TestRedeemSignInLinkHandler(
         unitOfWork, tokenService, authenticationService, settings, NullLogger.Instance)
 {
     /// <summary>The account the lookup hook resolves, or <see langword="null"/> for an address with none.</summary>
-    public ConfirmableUser? Found { get; set; }
+    public ConfirmableUser? Found
+    {
+        get => Lookup.Found;
+        set => Lookup.Found = value;
+    }
 
     /// <summary>Whether the provisioning hook creates an account (true) or defers to the base (false).</summary>
     public bool Provisions { get; set; } = true;
 
     /// <summary>How many times the app lookup hook ran.</summary>
-    public int LookupCount { get; private set; }
+    public int LookupCount => Lookup.LookupCount;
 
     /// <summary>How many times the provisioning hook ran.</summary>
     public int ProvisionCount { get; private set; }
@@ -889,11 +910,11 @@ public sealed class TestRedeemSignInLinkHandler(
     /// <summary>How many times the ownership-proved hook ran.</summary>
     public int OwnershipProvedCount { get; private set; }
 
-    protected override Task<ConfirmableUser?> FindUntrackedByEmailAsync(Email email, CancellationToken cancellationToken)
-    {
-        LookupCount++;
-        return Task.FromResult(Found);
-    }
+    /// <summary>What the ownership-proved hook was told about this redemption's confirmation.</summary>
+    public bool? LastConfirmedByThisRedemption { get; private set; }
+
+    /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
+    public UserLookupStub<ConfirmableUser> Lookup { get; } = UserLookupStub.Wire<ConfirmableUser>(unitOfWork);
 
     protected override Result<ConfirmableUser> ProvisionUser(Email email, SignInLinkProfile profile, RedeemSignInLinkRequest request)
     {
@@ -914,9 +935,14 @@ public sealed class TestRedeemSignInLinkHandler(
         return Task.CompletedTask;
     }
 
-    protected override Task OnEmailOwnershipProvedAsync(ConfirmableUser user, SignInLinkGrant grant, CancellationToken cancellationToken)
+    protected override Task OnEmailOwnershipProvedAsync(
+        ConfirmableUser user,
+        SignInLinkGrant grant,
+        bool confirmedByThisRedemption,
+        CancellationToken cancellationToken)
     {
         OwnershipProvedCount++;
+        LastConfirmedByThisRedemption = confirmedByThisRedemption;
         return Task.CompletedTask;
     }
 }

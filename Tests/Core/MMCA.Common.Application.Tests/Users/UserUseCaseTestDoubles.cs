@@ -1,8 +1,10 @@
 ﻿using MMCA.Common.Application.Users;
 using MMCA.Common.Domain.Auth;
+using MMCA.Common.Domain.Auth.Credentials;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Requests;
+using MMCA.Common.Shared.ValueObjects.Contact;
 
 namespace MMCA.Common.Application.Tests.Users;
 
@@ -11,8 +13,11 @@ namespace MMCA.Common.Application.Tests.Users;
 /// use-case base tests. Public (not nested) because Moq must proxy <c>IRepository</c> closed over it.
 /// </summary>
 public class TestIdentityUser : AuditableAggregateRootEntity<UserIdentifierType>,
-    IPasswordChangeableUser, IUserPreferences, IErasableUser
+    IPasswordChangeableUser, IUserPreferences, IErasableUser, IEmailIdentifiedUser
 {
+    /// <summary>The address the account signs in with.</summary>
+    public Email Email { get; set; } = Email.Create("user@example.com").Value!;
+
     public byte[] PasswordHash { get; private set; } = [1, 2, 3];
 
     public byte[] PasswordSalt { get; private set; } = [4, 5, 6];

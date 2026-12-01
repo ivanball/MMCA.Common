@@ -8,6 +8,7 @@ using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.InternalCommands;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.Users.Emails;
+using MMCA.Common.Domain.Auth.Credentials;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Requests;
@@ -40,17 +41,20 @@ namespace MMCA.Common.Application.Users.UseCases.ForgotPassword;
 /// </para>
 /// <para>
 /// The command record stays app-side (<typeparamref name="TCommand"/>), matching
-/// <c>ChangePasswordHandlerBase</c>: the base reads it only through <see cref="ICommandWithRequest{TRequest}"/>. Resolving an
-/// account by email is the one app-specific step (each app's <c>User</c> stores the address
-/// differently), so it is the single abstract member.
+/// <c>ChangePasswordHandlerBase</c>: the base reads it only through <see cref="ICommandWithRequest{TRequest}"/>. The account is
+/// found by address through the framework's own lookup (<see cref="UserEmailLookup"/>), so the app
+/// supplies only the command record and, optionally, the email wording.
 /// </para>
 /// </remarks>
-/// <typeparam name="TUser">The app's <c>User</c> aggregate.</typeparam>
+/// <typeparam name="TUser">
+/// The app's <c>User</c> aggregate; the workflow finds it by address through
+/// <see cref="IEmailIdentifiedUser.Email"/> (<see cref="UserEmailLookup"/>).
+/// </typeparam>
 /// <typeparam name="TCommand">
 /// The app's forgot-password command record. It is also an <see cref="IInternalCommand"/>, because the
 /// inline dispatch schedules it; give it an <see cref="InternalCommandNameAttribute"/>.
 /// </typeparam>
-/// <param name="unitOfWork">The unit of work the lookup override reaches a read repository through.</param>
+/// <param name="unitOfWork">The unit of work the account is read through.</param>
 /// <param name="tokenService">Issues the single-use reset token.</param>
 /// <param name="emailSender">Sends the reset email.</param>
 /// <param name="scheduler">Schedules the command from the inline dispatch.</param>
@@ -63,10 +67,10 @@ public abstract partial class ForgotPasswordHandlerBase<TUser, TCommand>(
     IInternalCommandScheduler scheduler,
     IOptions<PasswordResetSettings> settings,
     ILogger logger) : ICommandHandler<TCommand, Result>
-    where TUser : AuditableAggregateRootEntity<UserIdentifierType>
+    where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IEmailIdentifiedUser
     where TCommand : ICommandWithRequest<ForgotPasswordRequest>, IInternalCommand
 {
-    /// <summary>The unit of work (exposed so the lookup override can reach a read repository).</summary>
+    /// <summary>The unit of work (exposed for app-level extensions).</summary>
     protected IUnitOfWork UnitOfWork => unitOfWork;
 
     /// <summary>The bound password-reset settings.</summary>
@@ -107,7 +111,10 @@ public abstract partial class ForgotPasswordHandlerBase<TUser, TCommand>(
             return Result.Success();
         }
 
-        var user = await FindUntrackedByEmailAsync(email, cancellationToken).ConfigureAwait(false);
+        var user = await unitOfWork
+            .GetReadRepository<TUser, UserIdentifierType>()
+            .FindUntrackedByEmailAsync(email, cancellationToken)
+            .ConfigureAwait(false);
         if (user is null)
         {
             PasswordResetRejected(logger, "no account for the address");
@@ -131,15 +138,6 @@ public abstract partial class ForgotPasswordHandlerBase<TUser, TCommand>(
         PasswordResetRequested(logger, user.Id);
         return Result.Success();
     }
-
-    /// <summary>
-    /// Resolves the account behind <paramref name="email"/> without tracking it. Implement with the
-    /// app's own no-tracking lookup; return <see langword="null"/> when no account matches.
-    /// </summary>
-    /// <param name="email">The normalized address from the request.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The matching account, or <see langword="null"/>.</returns>
-    protected abstract Task<TUser?> FindUntrackedByEmailAsync(Email email, CancellationToken cancellationToken);
 
     /// <summary>
     /// The subject line of the reset email, in the recipient's culture: both compose members run with

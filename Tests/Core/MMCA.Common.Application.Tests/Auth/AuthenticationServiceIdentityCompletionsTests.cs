@@ -11,7 +11,9 @@ using MMCA.Common.Application.Auth.SignInLinks;
 using MMCA.Common.Application.Auth.TwoFactor;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.Tests.Users.Lookup;
 using MMCA.Common.Domain.Auth;
+using MMCA.Common.Domain.Auth.Credentials;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth;
@@ -379,8 +381,11 @@ public sealed class AuthenticationServiceIdentityCompletionsTests
 }
 
 /// <summary>A user aggregate that also carries the email-confirmation contract.</summary>
-public sealed class ConfirmableAuthUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailConfirmableUser
+public sealed class ConfirmableAuthUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailConfirmableUser, IEmailIdentifiedUser
 {
+    /// <summary>The address the account signs in with.</summary>
+    public Email Email { get; set; } = Email.Create("user@example.com").Value!;
+
     public byte[] PasswordHash { get; set; } = [1, 2, 3];
 
     public byte[] PasswordSalt { get; set; } = [4, 5, 6];
@@ -420,10 +425,14 @@ public sealed class ConfirmableAuthenticationService(
         twoFactor,
         emailConfirmationSettings)
 {
-    public ConfirmableAuthUser? UntrackedUser { get; set; }
+    public ConfirmableAuthUser? UntrackedUser
+    {
+        get => Lookup.Found;
+        set => Lookup.Found = value;
+    }
 
-    protected override Task<ConfirmableAuthUser?> FindUntrackedByEmailAsync(Email? email, CancellationToken cancellationToken) =>
-        Task.FromResult(UntrackedUser);
+    /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
+    public UserLookupStub<ConfirmableAuthUser> Lookup { get; } = UserLookupStub.Wire<ConfirmableAuthUser>(unitOfWork);
 
     protected override Task<bool> EmailExistsAsync(Email? email, CancellationToken cancellationToken) =>
         Task.FromResult(false);

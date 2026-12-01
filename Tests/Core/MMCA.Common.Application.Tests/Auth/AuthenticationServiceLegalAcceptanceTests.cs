@@ -8,6 +8,7 @@ using MMCA.Common.Application.Auth.Legal;
 using MMCA.Common.Application.Auth.Sessions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.Tests.Users.Lookup;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth;
 using MMCA.Common.Shared.Auth.Requests;
@@ -192,8 +193,8 @@ public sealed class TermsAwareAuthenticationService(
 
     public string? TermsVersionSeenByCreateUser { get; private set; }
 
-    protected override Task<TestAuthUser?> FindUntrackedByEmailAsync(Email? email, CancellationToken cancellationToken) =>
-        Task.FromResult<TestAuthUser?>(null);
+    /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
+    public UserLookupStub<TestAuthUser> Lookup { get; } = UserLookupStub.Wire<TestAuthUser>(unitOfWork);
 
     protected override Task<bool> EmailExistsAsync(Email? email, CancellationToken cancellationToken) =>
         Task.FromResult(false);
