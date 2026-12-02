@@ -10,7 +10,7 @@ public sealed class McpToolSettings
     public bool Enabled { get; set; } = true;
 
     /// <summary>
-    /// Gets or sets the calls per minute one caller (user id, else client IP) may make to this tool,
+    /// Gets or sets the calls per minute one caller (keyed as the endpoint-wide mcp policy keys it: user id, else identity name, else client IP, else one shared bucket) may make to this tool,
     /// counted in memory per instance. The call after the limit returns an error result.
     /// <see langword="null"/> (the default) sets no per-tool limit.
     /// </summary>

@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using MMCA.Common.AI.Chat;
+using MMCA.Common.Text;
 
 namespace MMCA.Common.AI.Guardrails;
 
@@ -39,7 +40,12 @@ namespace MMCA.Common.AI.Guardrails;
 /// </para>
 /// <para>
 /// <b>The built-in marker list is small and precise on purpose</b> (case-insensitive, culture
-/// invariant, compiled once, with a match timeout):
+/// invariant, compiled once, with a match timeout). Each space below stands for any run of
+/// whitespace (<c>\s+</c>, which covers tabs, line breaks and the non-breaking space), and every
+/// marker, the configured ones included, is matched on the text with its invisible characters
+/// removed (format characters such as the zero-width space, tag characters and smuggling variation
+/// selectors; the rule <c>McpHiddenText</c> in <c>MMCA.Common.Mcp</c> applies), so neither a doubled
+/// space nor a zero-width character inside or between the words hides a marker:
 /// </para>
 /// <list type="bullet">
 /// <item><description><c>ignore (all |any )?(previous|prior|above|earlier) instructions</c></description></item>
@@ -193,49 +199,49 @@ public sealed partial class ContentPolicyGuardrail : IChatGuardrail, IChatReques
     }
 
     [GeneratedRegex(
-        @"ignore (all |any )?(previous|prior|above|earlier) instructions",
+        @"ignore\s+(all\s+|any\s+)?(previous|prior|above|earlier)\s+instructions",
         BuiltInPatternOptions,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex IgnorePreviousInstructions { get; }
 
     [GeneratedRegex(
-        @"disregard (the |all |your )?(system|previous|prior) (prompt|instructions)",
+        @"disregard\s+(the\s+|all\s+|your\s+)?(system|previous|prior)\s+(prompt|instructions)",
         BuiltInPatternOptions,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex DisregardSystemPrompt { get; }
 
     [GeneratedRegex(
-        @"you are now (a|an) ",
+        @"you\s+are\s+now\s+(a|an)\s",
         BuiltInPatternOptions,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex RoleReassignment { get; }
 
     [GeneratedRegex(
-        @"new instructions:",
+        @"new\s+instructions\s*:",
         BuiltInPatternOptions,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex NewInstructions { get; }
 
     [GeneratedRegex(
-        @"(reveal|print|show|repeat) (your|the) (system|hidden|initial) (prompt|instructions)",
+        @"(reveal|print|show|repeat)\s+(your|the)\s+(system|hidden|initial)\s+(prompt|instructions)",
         BuiltInPatternOptions,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex RevealSystemPrompt { get; }
 
     [GeneratedRegex(
-        @"act as (an? )?(unrestricted|unfiltered|jailbroken)",
+        @"act\s+as\s+(an?\s+)?(unrestricted|unfiltered|jailbroken)",
         BuiltInPatternOptions,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex ActAsUnrestricted { get; }
 
     [GeneratedRegex(
-        @"developer mode",
+        @"developer\s+mode",
         BuiltInPatternOptions,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex DeveloperMode { get; }
 
     [GeneratedRegex(
-        @"do anything now",
+        @"do\s+anything\s+now",
         BuiltInPatternOptions,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex DoAnythingNow { get; }
@@ -319,7 +325,8 @@ public sealed partial class ContentPolicyGuardrail : IChatGuardrail, IChatReques
                 continue;
             }
 
-            var match = Array.Find(_requestMarkers, marker => marker.Pattern.IsMatch(text.Text));
+            var visible = InvisibleText.Strip(text.Text)!;
+            var match = Array.Find(_requestMarkers, marker => marker.Pattern.IsMatch(visible));
             if (match.Label is not null)
             {
                 return match.Label;
@@ -359,17 +366,24 @@ public sealed partial class ContentPolicyGuardrail : IChatGuardrail, IChatReques
         };
     }
 
+    /// <summary>
+    /// Replaces every marker in the visible form of <paramref name="value"/>. Text with no marker
+    /// comes back as the same instance, invisible characters and all; text with one comes back as
+    /// its visible form with the markers replaced, because the markers are only findable there.
+    /// </summary>
     private string RedactText(string value)
     {
+        var visible = InvisibleText.Strip(value)!;
+
         // A MatchEvaluator rather than the replacement-string overload: the placeholder is literal text,
         // and as a replacement pattern "$&" or "$0" would put the matched marker straight back.
         var placeholder = _settings.RedactionPlaceholder;
-        var current = value;
+        var current = visible;
         foreach (var marker in _requestMarkers)
         {
             current = marker.Pattern.Replace(current, _ => placeholder);
         }
 
-        return current;
+        return string.Equals(current, visible, StringComparison.Ordinal) ? value : current;
     }
 }

@@ -15,6 +15,11 @@
     <InternalsVisibleTo Include="MMCA.Common.Mcp.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The invisible-character rule McpHiddenText applies, shared as source with MMCA.Common.AI
+         (ContentPolicyGuardrail), which may take no MMCA reference. -->
+    <Compile Include="..\..\Build\Text\InvisibleText.cs" Link="Text\InvisibleText.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="..\..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 </Project>

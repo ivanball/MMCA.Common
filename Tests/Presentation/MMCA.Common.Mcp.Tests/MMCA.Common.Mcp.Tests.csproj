@@ -15,4 +15,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\Source\Presentation\MMCA.Common.Mcp\MMCA.Common.Mcp.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The invisible-character corpus, shared with MMCA.Common.AI.Tests: both packages compile the same
+         rule from Source/Build/Text, so both copies run the same cases. -->
+    <Compile Include="..\..\Shared\Text\InvisibleTextCorpus.cs" Link="Shared\Text\InvisibleTextCorpus.cs" />
+  </ItemGroup>
 </Project>

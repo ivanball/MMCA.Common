@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MMCA.Common.API.Authorization;
-using MMCA.Common.Shared.Auth;
+using MMCA.Common.API.RateLimiting;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -144,10 +144,9 @@ internal static class McpToolGovernance
         return result.Succeeded;
     }
 
+    // The endpoint-wide mcp policys key, so a caller is one partition at the endpoint and at the tool.
     private static string CallerKey(IServiceProvider services, ClaimsPrincipal? user) =>
-        user.FindUserIdValue()
-        ?? services.GetService<IHttpContextAccessor>()?.HttpContext?.Connection.RemoteIpAddress?.ToString()
-        ?? "anonymous";
+        McpCallerKey.For(user, services.GetService<IHttpContextAccessor>()?.HttpContext?.Connection.RemoteIpAddress);
 
     // The starter-kit shape: a refusal is a tool error result carrying a code, so the model reads
     // it and stops instead of retrying blindly.

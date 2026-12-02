@@ -28,16 +28,12 @@ public sealed class OpenAiProviderFactory : IAiProviderFactory
     /// The OpenAI client binds its model at construction, so the pinned model is the one every
     /// request goes to; <c>BoundedChatClient</c> refuses a request naming any other, which is what
     /// keeps a prompt contract's model meaningful here as well as on adapters that honor a
-    /// per-request override.
+    /// per-request override. <see cref="AiSettings.Model"/> and <see cref="AiSettings.ApiKey"/> are
+    /// read as present because <see cref="IAiProviderFactory.Create"/> receives validated settings.
     /// </remarks>
     public IChatClient Create(AiSettings settings, IServiceProvider serviceProvider)
     {
         ArgumentNullException.ThrowIfNull(settings);
-
-        var model = settings.Model
-            ?? throw new InvalidOperationException($"{AiSettings.SectionName}:{nameof(AiSettings.Model)} is required.");
-        var apiKey = settings.ApiKey
-            ?? throw new InvalidOperationException($"{AiSettings.SectionName}:{nameof(AiSettings.ApiKey)} is required.");
 
         var options = new OpenAIClientOptions { NetworkTimeout = settings.Timeout };
 
@@ -46,8 +42,8 @@ public sealed class OpenAiProviderFactory : IAiProviderFactory
             options.Endpoint = endpoint;
         }
 
-        return new OpenAIClient(new ApiKeyCredential(apiKey), options)
-            .GetChatClient(model)
+        return new OpenAIClient(new ApiKeyCredential(settings.ApiKey!), options)
+            .GetChatClient(settings.Model!)
             .AsIChatClient();
     }
 }

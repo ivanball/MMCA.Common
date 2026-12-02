@@ -26,7 +26,7 @@ internal sealed class McpToolRateLimiter : IDisposable
 
     /// <summary>Takes one permit for <paramref name="caller"/> on <paramref name="tool"/>.</summary>
     /// <param name="tool">The tool name.</param>
-    /// <param name="caller">The caller key: user id, else client IP.</param>
+    /// <param name="caller">The caller key, from <c>McpCallerKey</c> (the endpoint policys key).</param>
     /// <param name="permitsPerMinute">The tool's configured limit.</param>
     /// <returns><see langword="true"/> when the call may proceed.</returns>
     public bool TryAcquire(string tool, string caller, int permitsPerMinute)

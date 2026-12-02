@@ -28,6 +28,9 @@
   <ItemGroup>
     <!-- Expose the internal rate-limit partition/exemption helpers to the test project (ADR-019). -->
     <InternalsVisibleTo Include="MMCA.Common.API.Tests" />
+    <!-- McpCallerKey: the MCP per-tool limiter keys a caller exactly as the endpoint-wide "mcp"
+         policy does, from the one function rather than a copy. -->
+    <InternalsVisibleTo Include="MMCA.Common.Mcp" />
   </ItemGroup>
   <ItemGroup>
     <!-- The in-memory fixed window with a remaining-window Retry-After. One source file compiled as an
