@@ -3,6 +3,7 @@ using Google.Cloud.SecretManager.V1;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using MMCA.Common.Aspire.Integrations;
 using MMCA.Common.Gcp.Secrets;
 
@@ -115,11 +116,21 @@ public static class GoogleSecretManagerConfigurationExtensions
             // this call fails the host instead of starting it with every secret missing.
             builder.Services.AddSingleton(new HostIntegrationMarker(HostIntegrationNames.GoogleSecretManagerConfiguration));
 
-            configuration.Add(new GoogleSecretManagerConfigurationSource(
+            var source = new GoogleSecretManagerConfigurationSource(
                 SecretManagerServiceClient.Create,
                 projectId,
                 namePrefix,
-                reloadInterval));
+                reloadInterval);
+            configuration.Add(source);
+
+            // A failed timed reload keeps the values already loaded, so without a log line a revoked
+            // grant would leave the host on stale secrets unnoticed.
+            if (reloadInterval is not null)
+            {
+                builder.Services.AddHostedService(provider => new GoogleSecretManagerReloadLogging(
+                    source,
+                    provider.GetRequiredService<ILoggerFactory>()));
+            }
 
             return builder;
         }

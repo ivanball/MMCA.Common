@@ -3,6 +3,7 @@ using Amazon.SecretsManager;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using MMCA.Common.Aspire.Integrations;
 using MMCA.Common.Aws.Secrets;
 
@@ -124,10 +125,20 @@ public static class AwsSecretsManagerConfigurationExtensions
             // call fails the host instead of starting it with every secret missing.
             builder.Services.AddSingleton(new HostIntegrationMarker(HostIntegrationNames.AwsSecretsManagerConfiguration));
 
-            configuration.Add(new AwsSecretsManagerConfigurationSource(
+            var source = new AwsSecretsManagerConfigurationSource(
                 () => credentials is null ? new AmazonSecretsManagerClient(clientConfig) : new AmazonSecretsManagerClient(credentials, clientConfig),
                 namePrefix,
-                reloadInterval));
+                reloadInterval);
+            configuration.Add(source);
+
+            // A failed timed reload keeps the values already loaded, so without a log line a revoked
+            // grant would leave the host on stale secrets unnoticed.
+            if (reloadInterval is not null)
+            {
+                builder.Services.AddHostedService(provider => new AwsSecretsManagerReloadLogging(
+                    source,
+                    provider.GetRequiredService<ILoggerFactory>()));
+            }
 
             return builder;
         }
