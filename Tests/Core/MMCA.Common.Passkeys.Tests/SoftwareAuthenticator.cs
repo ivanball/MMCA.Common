@@ -35,15 +35,19 @@ internal sealed class SoftwareAuthenticator : IDisposable
     /// <summary>Gets the user handle the registration options carried, returned on every assertion.</summary>
     public byte[] UserHandle { get; private set; } = [];
 
-    /// <summary>Answers creation options with a <c>none</c> attestation (the RegistrationResponseJSON shape).</summary>
-    public JsonElement CreateAttestation(JsonElement creationOptions, uint signCount = 0)
+    /// <summary>
+    /// Answers creation options with a <c>none</c> attestation (the RegistrationResponseJSON shape).
+    /// <paramref name="userVerified"/> false models an authenticator that proved presence only (a
+    /// security key tapped with no PIN).
+    /// </summary>
+    public JsonElement CreateAttestation(JsonElement creationOptions, uint signCount = 0, bool userVerified = true)
     {
         var challenge = creationOptions.GetProperty("challenge").GetString()!;
         UserHandle = Base64Url.DecodeFromChars(creationOptions.GetProperty("user").GetProperty("id").GetString());
 
         var clientDataJson = ClientData("webauthn.create", challenge);
         var authenticatorData = AuthenticatorData(
-            UserPresent | UserVerified | AttestedCredentialData, signCount, includeCredential: true);
+            (byte)(Flags(userVerified) | AttestedCredentialData), signCount, includeCredential: true);
 
         var attestationObject = Cbor.Map(
             (Cbor.Text("fmt"), Cbor.Text("none")),
@@ -67,12 +71,15 @@ internal sealed class SoftwareAuthenticator : IDisposable
         return JsonSerializer.SerializeToElement(json);
     }
 
-    /// <summary>Answers request options with an ES256 assertion (the AuthenticationResponseJSON shape).</summary>
-    public JsonElement CreateAssertion(JsonElement requestOptions, uint signCount)
+    /// <summary>
+    /// Answers request options with an ES256 assertion (the AuthenticationResponseJSON shape).
+    /// <paramref name="userVerified"/> false clears the UV flag (user presence only).
+    /// </summary>
+    public JsonElement CreateAssertion(JsonElement requestOptions, uint signCount, bool userVerified = true)
     {
         var challenge = requestOptions.GetProperty("challenge").GetString()!;
         var clientDataJson = ClientData("webauthn.get", challenge);
-        var authenticatorData = AuthenticatorData(UserPresent | UserVerified, signCount, includeCredential: false);
+        var authenticatorData = AuthenticatorData(Flags(userVerified), signCount, includeCredential: false);
 
         // The signature covers authenticatorData || SHA-256(clientDataJSON), DER-encoded for ES256.
         var signed = authenticatorData.Concat(SHA256.HashData(clientDataJson)).ToArray();
@@ -97,6 +104,8 @@ internal sealed class SoftwareAuthenticator : IDisposable
     }
 
     public void Dispose() => _key.Dispose();
+
+    private static byte Flags(bool userVerified) => userVerified ? (byte)(UserPresent | UserVerified) : UserPresent;
 
     private byte[] ClientData(string type, string challenge) =>
         Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new JsonObject
