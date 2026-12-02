@@ -619,3 +619,44 @@ public sealed class DataSourceResolverTests
             new DataSourcesSettings(sources),
             NullLogger<DataSourceResolver>.Instance);
 }
+
+/// <summary>
+/// PER-104: the one home resolution every store and sweep over an opt-in framework table shares
+/// (<see cref="FrameworkTableTargets.ResolveHome{TEntity}"/>), so a sweep cannot drift from its store.
+/// </summary>
+public sealed class FrameworkTableHomeResolutionTests
+{
+    [Fact]
+    public void ResolveHome_EntityTheRegistryMaps_ReturnsTheRegistryKey()
+    {
+        var mapped = new DataSourceKey(DataSource.PostgreSQL, "Identity");
+        var registry = new Moq.Mock<IEntityDataSourceRegistry>();
+        registry.Setup(r => r.TryGetDataSourceKey(typeof(HomeProbe).FullName!, out mapped)).Returns(true);
+
+        var home = FrameworkTableTargets.ResolveHome<HomeProbe>(
+            registry.Object, new SqliteDefaultResolver(), configuredDataSourceName: "Ignored");
+
+        home.Should().Be(mapped, "a consumer that registered the entity decides where it lives");
+    }
+
+    [Fact]
+    public void ResolveHome_EntityTheRegistryDoesNotMap_UsesTheResolverEngineAndTheConfiguredNameVerbatim()
+    {
+        var home = FrameworkTableTargets.ResolveHome<HomeProbe>(
+            new TestDoubles.EmptyEntityDataSourceRegistry(), new SqliteDefaultResolver(), configuredDataSourceName: "Identity");
+
+        home.Should().Be(new DataSourceKey(DataSource.Sqlite, "Identity"),
+            "only the engine goes through the resolver; the configured name is used as written");
+    }
+
+    private sealed class HomeProbe;
+
+    /// <summary>A resolver whose default source is SQLite, so the engine provably comes from it.</summary>
+    private sealed class SqliteDefaultResolver : IDataSourceResolver
+    {
+        public DataSourceKey ResolveLogical(DataSource engine, string logicalName) =>
+            DataSourceKey.Default(DataSource.Sqlite);
+
+        public PhysicalDataSource GetPhysical(DataSourceKey key) => new(key, string.Empty, null, string.Empty);
+    }
+}

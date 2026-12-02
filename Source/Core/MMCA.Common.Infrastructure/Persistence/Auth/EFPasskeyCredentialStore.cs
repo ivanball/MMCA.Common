@@ -80,12 +80,7 @@ internal sealed class EFPasskeyCredentialStore(
         await dbContextFactory.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    // The configured NAME is used verbatim; only the engine goes through the resolver (the
-    // EFViewAsGrantStore precedent).
+    // The one resolution every store and sweep over this table shares (FrameworkTableTargets.ResolveHome).
     private DataSourceKey ResolveDataSourceKey() =>
-        registry.TryGetDataSourceKey(typeof(PasskeyCredential).FullName!, out var key)
-            ? key
-            : new DataSourceKey(
-                dataSourceResolver.ResolveLogical(DataSource.SQLServer, DataSourceKey.DefaultName).Engine,
-                settings.Value.DataSourceName);
+        FrameworkTableTargets.ResolveHome<PasskeyCredential>(registry, dataSourceResolver, settings.Value.DataSourceName);
 }

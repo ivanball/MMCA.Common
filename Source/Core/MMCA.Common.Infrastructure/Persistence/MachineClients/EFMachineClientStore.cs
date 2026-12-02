@@ -84,12 +84,7 @@ internal sealed class EFMachineClientStore(
         }
     }
 
-    // The configured NAME is used verbatim; only the engine goes through the resolver (the
-    // EFViewAsGrantStore precedent).
+    // The one resolution every store and sweep over this table shares (FrameworkTableTargets.ResolveHome).
     private DataSourceKey ResolveDataSourceKey() =>
-        registry.TryGetDataSourceKey(typeof(MachineClient).FullName!, out var key)
-            ? key
-            : new DataSourceKey(
-                dataSourceResolver.ResolveLogical(DataSource.SQLServer, DataSourceKey.DefaultName).Engine,
-                settings.Value.DataSourceName);
+        FrameworkTableTargets.ResolveHome<MachineClient>(registry, dataSourceResolver, settings.Value.DataSourceName);
 }

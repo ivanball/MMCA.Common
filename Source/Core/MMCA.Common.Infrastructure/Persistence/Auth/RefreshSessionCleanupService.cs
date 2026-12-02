@@ -121,8 +121,9 @@ public sealed partial class RefreshSessionCleanupService(
             return;
         }
 
-        // Ordered by the key, which the sweep's predicate columns have no index to serve.
-        // Logged on every sweep, zero included: this line is the operator's evidence that retention
+        // Each leg of the predicate has its own index (ExpiresAtIndexName, RevokedAtIndexName), so a
+        // batch seeks the dead rows instead of scanning the table; ordered by the key for a stable
+        // batch boundary. Logged on every sweep, zero included: this line is the operator's evidence that retention
         // is running at all, which a "only when it deleted something" log cannot give.
         await BatchedDelete.DeleteAsync<RefreshSession, Guid>(
             context,
@@ -139,11 +140,7 @@ public sealed partial class RefreshSessionCleanupService(
     /// than the store reads.
     /// </summary>
     private DataSourceKey ResolveDataSourceKey(IEntityDataSourceRegistry registry, IDataSourceResolver resolver) =>
-        registry.TryGetDataSourceKey(typeof(RefreshSession).FullName!, out var key)
-            ? key
-            : new DataSourceKey(
-                resolver.ResolveLogical(DataSource.SQLServer, DataSourceKey.DefaultName).Engine,
-                _settings.DataSourceName);
+        FrameworkTableTargets.ResolveHome<RefreshSession>(registry, resolver, _settings.DataSourceName);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Refresh-session cleanup not started: RefreshSessions:Enabled is false")]
     private static partial void LogSessionsDisabled(ILogger logger);

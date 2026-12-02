@@ -31,6 +31,12 @@ public static class RefreshSessionModelBuilderExtensions
     /// <summary>The per-user index backing the family revocation and the session cap.</summary>
     public const string UserIndexName = "IX_RefreshSessions_UserId";
 
+    /// <summary>The <c>(ExpiresAt)</c> index serving the retention sweep's never-revoked leg.</summary>
+    public const string ExpiresAtIndexName = "IX_RefreshSessions_ExpiresAt";
+
+    /// <summary>The <c>(RevokedAt)</c> index serving the retention sweep's revoked leg.</summary>
+    public const string RevokedAtIndexName = "IX_RefreshSessions_RevokedAt";
+
     /// <summary>The <c>(UserId, SignInId, CreatedAt)</c> index backing the sign-in history.</summary>
     public const string SignInIndexName = "IX_RefreshSessions_UserId_SignInId";
 
@@ -101,6 +107,19 @@ public static class RefreshSessionModelBuilderExtensions
             entity.Property(e => e.SignInId);
             entity.HasIndex(e => new { e.UserId, e.SignInId, e.CreatedAt })
                   .HasDatabaseName(SignInIndexName);
+
+            // Retention path (RefreshSessionCleanupService): a row is past retention when it was
+            // revoked before the cutoff, or never revoked and expired before it. Neither index above
+            // leads with either column, so without these the six-hourly sweep re-scans the whole
+            // table for every batch on every replica (the outbox and audit-trail sweeps have their
+            // own retention index for the same reason). One plain single-column index per leg, no
+            // filter or INCLUDE list, so one configuration serves every relational engine and each
+            // OR branch of the predicate can seek its own index.
+            entity.HasIndex(e => e.ExpiresAt)
+                  .HasDatabaseName(ExpiresAtIndexName);
+
+            entity.HasIndex(e => e.RevokedAt)
+                  .HasDatabaseName(RevokedAtIndexName);
         });
 
         return modelBuilder;
