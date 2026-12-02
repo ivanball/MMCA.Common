@@ -66,14 +66,17 @@ public sealed class BatchedDeleteTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task DeleteAsync_CancelledBetweenBatches_StopsAndReportsWhatWasDeleted()
+    public async Task DeleteAsync_CancelledBetweenBatches_ThrowsAndReportsWhatWasDeleted()
     {
         await SeedAsync(expired: 25, live: 0);
         using var cts = new CancellationTokenSource();
         _deletes.OnDeleted = () => cts.Cancel();
 
-        await DeleteExpiredAsync(cts.Token);
+        var act = () => DeleteExpiredAsync(cts.Token);
 
+        // PER-108: a stopped sweep must not read as a completed one, or the scheduler records the
+        // run as Succeeded and does not retry it.
+        await act.Should().ThrowAsync<OperationCanceledException>();
         _reported.Should().Equal(10);
         (await _context.Rows.AsNoTracking().CountAsync(TestContext.Current.CancellationToken)).Should().Be(15);
         _deletes.Count.Should().Be(1);
