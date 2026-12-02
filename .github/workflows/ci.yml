@@ -778,28 +778,13 @@ jobs:
       # Aspire 17 C# AppHosts (Microsoft.NET.Sdk + Aspire.Hosting.AppHost) need the matching Aspire CLI
       # bundle to BUILD (ASPIRE013, unsuppressible): the AppHost targets find `aspire` on PATH and run
       # its setup, or fall back to fetching aspire.cli through dnx. Here the AppHost is Helpdesk's,
-      # built inside MMCA.Helpdesk.slnx by the next step. The exact version matches the Aspire packages
-      # pinned in Directory.Packages.props; bump this version with them (the apphost-testing job
-      # installs the same one). --skip-path plus the explicit GITHUB_PATH line keeps the installer
-      # from editing shell profiles on the runner.
-      - name: Install Aspire CLI 17.0.0
+      # built inside MMCA.Helpdesk.slnx by the next step. The shared aspire-cli action pins the
+      # version (matching the Aspire packages in Directory.Packages.props) and its SHA-512 in one
+      # place; the apphost-testing job installs the same one. This repository is checked out under
+      # MMCA.Common/ here, hence the path.
+      - name: Install Aspire CLI
         if: needs.changes.outputs.code == 'true'
-        env:
-          ASPIRE_CLI_VERSION: 17.0.0
-          # SHA-512 published beside the release asset (aspire-cli-linux-x64-17.0.0.tar.gz.sha512). The step
-          # downloads the versioned archive, refuses it unless it matches this value, then extracts it as
-          # the official installer does. Bump the value with the version, from that file.
-          ASPIRE_CLI_SHA512: f9208b531cc324a8612d1ef57bca9914901493b4086af8eb4a18282c4a5b6b31246cb1ce5bad51f08a91fb1658d614362875766aaf0311d83e1362f7d44f253b
-        run: |
-          set -euo pipefail
-          archive="$RUNNER_TEMP/aspire-cli-linux-x64-${ASPIRE_CLI_VERSION}.tar.gz"
-          curl -fsSL --retry 3 -o "$archive" "https://github.com/microsoft/aspire/releases/download/v${ASPIRE_CLI_VERSION}/aspire-cli-linux-x64-${ASPIRE_CLI_VERSION}.tar.gz"
-          echo "${ASPIRE_CLI_SHA512}  ${archive}" | sha512sum -c -
-          mkdir -p "$HOME/.aspire/bin"
-          tar -xzf "$archive" -C "$HOME/.aspire/bin"
-          rm -f "$archive"
-          echo "$HOME/.aspire/bin" >> "$GITHUB_PATH"
-          "$HOME/.aspire/bin/aspire" --version
+        uses: ./MMCA.Common/.github/actions/aspire-cli
 
       - name: Build Helpdesk against Common source (UseLocalMMCA)
         if: needs.changes.outputs.code == 'true'
@@ -1477,26 +1462,10 @@ jobs:
       # bundle to BUILD (ASPIRE013, unsuppressible): the AppHost targets find `aspire` on PATH and run
       # its setup, or fall back to fetching aspire.cli through dnx. Installing the exact version here
       # keeps the orchestrator the tests boot identical to the Aspire packages pinned in
-      # Directory.Packages.props; bump this version with them. --skip-path plus the explicit
-      # GITHUB_PATH line keeps the installer from editing shell profiles on the runner.
-      - name: Install Aspire CLI 17.0.0
+      # Directory.Packages.props; the shared aspire-cli action holds that version and its SHA-512.
+      - name: Install Aspire CLI
         if: needs.changes.outputs.code == 'true'
-        env:
-          ASPIRE_CLI_VERSION: 17.0.0
-          # SHA-512 published beside the release asset (aspire-cli-linux-x64-17.0.0.tar.gz.sha512). The step
-          # downloads the versioned archive, refuses it unless it matches this value, then extracts it as
-          # the official installer does. Bump the value with the version, from that file.
-          ASPIRE_CLI_SHA512: f9208b531cc324a8612d1ef57bca9914901493b4086af8eb4a18282c4a5b6b31246cb1ce5bad51f08a91fb1658d614362875766aaf0311d83e1362f7d44f253b
-        run: |
-          set -euo pipefail
-          archive="$RUNNER_TEMP/aspire-cli-linux-x64-${ASPIRE_CLI_VERSION}.tar.gz"
-          curl -fsSL --retry 3 -o "$archive" "https://github.com/microsoft/aspire/releases/download/v${ASPIRE_CLI_VERSION}/aspire-cli-linux-x64-${ASPIRE_CLI_VERSION}.tar.gz"
-          echo "${ASPIRE_CLI_SHA512}  ${archive}" | sha512sum -c -
-          mkdir -p "$HOME/.aspire/bin"
-          tar -xzf "$archive" -C "$HOME/.aspire/bin"
-          rm -f "$archive"
-          echo "$HOME/.aspire/bin" >> "$GITHUB_PATH"
-          "$HOME/.aspire/bin/aspire" --version
+        uses: ./.github/actions/aspire-cli
 
       - name: Run AppHost integration tests
         # Code-guarded like every other heavy job: a docs-only PR must not start an orchestrator. The

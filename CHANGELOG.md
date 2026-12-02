@@ -4,6 +4,12 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+### Added
+
+- **`aspire-cli` composite action** (`.github/actions/aspire-cli`): installs one exact Aspire CLI release on a linux-x64 runner, verified against its SHA-512 before extraction, and puts `aspire` on PATH. Inputs `version` (default `17.0.0`) and `sha512` (default the 17.0.0 archive digest); overriding `version` without `sha512` fails. `ci.yml` uses it in place of its two inline install steps, and consumers pin it by commit SHA like the other shared actions.
+
 ## [1.328.0] - 2026-12-02
 
 Onboarding 26-29 hardening wave (device capability layer, AI integration, cloud adapters, testing infrastructure).
