@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -7,6 +7,7 @@ using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Aspire.Integrations;
 using MMCA.Common.Aspire.Warmup;
+using MMCA.Common.Shared.Http;
 using MMCA.Common.Shared.Resilience;
 
 namespace MMCA.Common.Aspire;
@@ -85,9 +86,13 @@ public static partial class Extensions
                     // Retry-After, which a rate limiter sets to the rest of its window: up to a minute
                     // holding the request. A 429 asking for more than MaxRetryAfterWait is not retried
                     // here, matching the UI service base classes, so a refused action is one request.
+                    // A 500 marked as a commit with an unknown outcome is never retried either (a PUT
+                    // or DELETE would otherwise run again against a write that may be durable; see
+                    // CommitOutcomeUnknown).
                     var shouldHandle = options.Retry.ShouldHandle;
                     options.Retry.ShouldHandle = args =>
                         RetryAfterHeader.ExceedsRetryBudget(args.Outcome.Result, TimeProvider.System)
+                        || args.Outcome.Result is { } response && CommitOutcomeUnknown.Is(response)
                             ? ValueTask.FromResult(false)
                             : shouldHandle(args);
                 });

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
+using MMCA.Common.Shared.Http;
 using Polly;
 using Polly.Retry;
 using Polly.Timeout;
@@ -84,6 +85,33 @@ public sealed class ServiceDefaultsRetryTests
             Outcome.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests)));
 
         handled.Should().BeTrue();
+    }
+
+    // PER-201: a commit with an unknown outcome may be durable; even an idempotent verb is not resent.
+    [Theory]
+    [InlineData("GET")]
+    [InlineData("PUT")]
+    [InlineData("DELETE")]
+    public async Task StandardRetry_OnACommitOutcomeUnknown500_RetriesNoVerb(string method)
+    {
+        var options = ResolveProbeOptions();
+        using var response = new HttpResponseMessage(HttpStatusCode.InternalServerError);
+        response.Headers.Add(CommitOutcomeUnknown.HeaderName, CommitOutcomeUnknown.HeaderValue);
+
+        var handled = await ShouldHandleAsync(options, new HttpMethod(method), Outcome.FromResult(response));
+
+        handled.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task StandardRetry_OnAnUnmarked500_KeepsTheIdempotentVerbRetry()
+    {
+        var options = ResolveProbeOptions();
+        using var response = new HttpResponseMessage(HttpStatusCode.InternalServerError);
+
+        var handled = await ShouldHandleAsync(options, HttpMethod.Put, Outcome.FromResult(response));
+
+        handled.Should().BeTrue("only the marked 500 loses its retry");
     }
 
     private static HttpStandardResilienceOptions ResolveProbeOptions()

@@ -578,7 +578,6 @@ public sealed class OfflineWriteQueueTests : IDisposable
 
     [Theory]
     [InlineData("timeout")]
-    [InlineData("unexpected")]
     [InlineData("too-many-requests")]
     [InlineData("unauthorized")]
     [InlineData("unavailable")]
@@ -596,6 +595,92 @@ public sealed class OfflineWriteQueueTests : IDisposable
         handler.Calls.Should().ContainSingle();
         Stored().Single(w => w.Id == first.Id).Attempts.Should().Be(1);
         Stored().Single(w => w.Id == second.Id).Attempts.Should().Be(0);
+    }
+
+    // DOM-2: an unexpected error (a 500, and the 502 or 504 the reader also maps to Unexpected) is
+    // about this write, not the connection: the write is kept with one more attempt and the pass goes on.
+    [Fact]
+    public async Task Replay_UnexpectedError_KeepsEntry_IncrementsAttempts_ContinuesThePass()
+    {
+        var poison = Write(WidgetKind, "7", TimeSpan.FromMinutes(10));
+        var good = Write(WidgetKind, "7", TimeSpan.FromMinutes(5));
+        Seed(poison, good);
+        var handler = new ScriptedWriteHandler(WidgetKind, (write, _) => Task.FromResult(
+            write.Id == poison.Id ? Result.Failure(TransientError("unexpected")) : Result.Success()));
+        var queue = CreateQueue(handler);
+        var settled = new List<OfflineWriteSettledEventArgs>();
+        queue.WriteSettled += (_, args) => settled.Add(args);
+
+        var count = await queue.ReplayAsync(Ct);
+
+        count.Should().Be(1, "the write behind the failing one is still sent");
+        handler.Calls.Select(w => w.Id).Should().Equal(poison.Id, good.Id);
+        var kept = Stored().Should().ContainSingle().Subject;
+        kept.Id.Should().Be(poison.Id);
+        kept.Attempts.Should().Be(1);
+        settled.Should().ContainSingle().Which.Outcome.Should().Be(OfflineWriteOutcome.Completed);
+    }
+
+    [Fact]
+    public async Task Replay_UnexpectedError_IsNeverDiscardedByAttemptCount()
+    {
+        var write = Write(WidgetKind, "7");
+        Seed(write);
+        var handler = ScriptedWriteHandler.Returning(WidgetKind, Result.Failure(TransientError("unexpected")));
+        var queue = CreateQueue(handler);
+        var settled = new List<OfflineWriteSettledEventArgs>();
+        queue.WriteSettled += (_, args) => settled.Add(args);
+
+        for (var pass = 0; pass < 12; pass++)
+        {
+            (await queue.ReplayAsync(Ct)).Should().Be(0);
+        }
+
+        Stored().Should().ContainSingle().Which.Attempts.Should().Be(12, "only MaxAge ends a write the server keeps failing");
+        settled.Should().BeEmpty();
+    }
+
+    // PER-201: a commit with an unknown outcome may be durable, so it is never kept for a resend
+    // (which would run it again); it settles, carrying the code, and the pass goes on.
+    [Fact]
+    public async Task Replay_CommitOutcomeUnknown_SettlesAsRejected_WithTheCode_AndContinuesThePass()
+    {
+        var ambiguous = Write(WidgetKind, "7", TimeSpan.FromMinutes(10));
+        var next = Write(WidgetKind, "7", TimeSpan.FromMinutes(5));
+        Seed(ambiguous, next);
+        var unknown = Result.Failure(Error.Unexpected(CommitOutcomeUnknown.Code, CommitOutcomeUnknown.Message));
+        var handler = new ScriptedWriteHandler(WidgetKind, (write, _) => Task.FromResult(
+            write.Id == ambiguous.Id ? unknown : Result.Success()));
+        var queue = CreateQueue(handler);
+        var settled = new List<OfflineWriteSettledEventArgs>();
+        queue.WriteSettled += (_, args) => settled.Add(args);
+
+        var count = await queue.ReplayAsync(Ct);
+
+        count.Should().Be(2);
+        var first = settled[0];
+        first.Write.Id.Should().Be(ambiguous.Id);
+        first.Outcome.Should().Be(OfflineWriteOutcome.Rejected);
+        CommitOutcomeUnknown.Is(first.Result!).Should().BeTrue("the app reads the item back instead of resending");
+        settled[1].Outcome.Should().Be(OfflineWriteOutcome.Completed);
+        Stored().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Replay_CommitOutcomeUnknownBesideAPassStoppingError_IsStillSettled()
+    {
+        Seed(Write(WidgetKind, "7"));
+        var mixed = Result.Failure(
+        [
+            Error.Unexpected(CommitOutcomeUnknown.Code, CommitOutcomeUnknown.Message),
+            Error.Validation(HttpResultExecutor.TimeoutErrorCode, "Timed out."),
+        ]);
+        var queue = CreateQueue(ScriptedWriteHandler.Returning(WidgetKind, mixed));
+
+        var count = await queue.ReplayAsync(Ct);
+
+        count.Should().Be(1, "the unknown-outcome check runs before anything could keep the write");
+        Stored().Should().BeEmpty();
     }
 
     [Fact]

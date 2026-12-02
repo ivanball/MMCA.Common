@@ -269,10 +269,20 @@ public abstract class AuthenticatedServiceBase(
     /// A 429 whose <c>Retry-After</c> asks for longer than
     /// <see cref="HttpResilienceDefaults.MaxRetryAfterWait"/> is the exception: the rate-limit window
     /// will not reset within any wait worth holding the user for, so the refusal surfaces at once.
+    /// <para>
+    /// A 500 marked as a commit with an unknown outcome (<see cref="CommitOutcomeUnknown"/>) is never
+    /// retried, whatever the request: the write may already be durable, and the server stores no
+    /// idempotency record for a non-2xx, so a resend under the same key would run it again.
+    /// </para>
     /// </remarks>
     private static bool IsRetryableResponse(HttpResponseMessage response, TimeProvider timeProvider)
     {
         if (response.StatusCode is HttpStatusCode.NotImplemented or HttpStatusCode.HttpVersionNotSupported)
+        {
+            return false;
+        }
+
+        if (CommitOutcomeUnknown.Is(response))
         {
             return false;
         }

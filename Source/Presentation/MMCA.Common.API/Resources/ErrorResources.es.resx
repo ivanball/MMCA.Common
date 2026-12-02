@@ -520,4 +520,7 @@
   <data name="ProcessManagers.TimeoutNotInFuture" xml:space="preserve">
     <value>El plazo de un proceso debe programarse para un momento futuro.</value>
   </data>
+  <data name="Transaction.CommitOutcomeUnknown" xml:space="preserve">
+    <value>Es posible que el cambio se haya guardado o no: la confirmación falló después de enviarse. Compruebe el estado actual antes de volver a intentarlo.</value>
+  </data>
 </root>

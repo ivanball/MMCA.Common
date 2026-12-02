@@ -520,4 +520,7 @@
   <data name="ProcessManagers.TimeoutNotInFuture" xml:space="preserve">
     <value>A process timeout must be armed for a delay in the future.</value>
   </data>
+  <data name="Transaction.CommitOutcomeUnknown" xml:space="preserve">
+    <value>The change may or may not have been saved: the commit failed after it was sent. Check the current state before trying again.</value>
+  </data>
 </root>
