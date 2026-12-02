@@ -9,6 +9,7 @@ and are the git release tags (see [the published versioning policy](https://ivan
 ### Added
 
 - **`aspire-cli` composite action** (`.github/actions/aspire-cli`): installs one exact Aspire CLI release on a linux-x64 runner, verified against its SHA-512 before extraction, and puts `aspire` on PATH. Inputs `version` (default `17.0.0`) and `sha512` (default the 17.0.0 archive digest); overriding `version` without `sha512` fails. `ci.yml` uses it in place of its two inline install steps, and consumers pin it by commit SHA like the other shared actions.
+- **`gitleaks-install` composite action** (`.github/actions/gitleaks-install`): installs one exact gitleaks release on a linux-x64 runner, verified against its SHA-256, puts the binary on PATH and returns its absolute path as the `path` output. Inputs `version` (default `8.30.1`) and `sha256` (default that archive's digest); overriding `version` without `sha256` fails. For the consumers' secret-scan workflows; the scan itself stays in the caller.
 
 ## [1.328.0] - 2026-12-02
 
