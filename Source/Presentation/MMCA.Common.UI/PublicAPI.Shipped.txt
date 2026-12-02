@@ -624,7 +624,6 @@ MMCA.Common.UI.DependencyInjection.extension(Microsoft.Extensions.DependencyInje
 MMCA.Common.UI.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddUIModule<TModule>() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.UI.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddUIShared(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.UI.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddUserAdministrationUI<TUserDto>() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-MMCA.Common.UI.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddWasmFormFactor() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.UI.Extensions.MoneyExtensions
 MMCA.Common.UI.Extensions.MoneyExtensions.extension(MMCA.Common.Shared.ValueObjects.Financial.Money!)
 MMCA.Common.UI.Extensions.MoneyExtensions.extension(MMCA.Common.Shared.ValueObjects.Financial.Money!).ToDisplayString(System.Globalization.CultureInfo? culture = null) -> string!
@@ -1358,7 +1357,6 @@ MMCA.Common.UI.Services.Capabilities.DeviceStatus.NullHapticFeedbackService.Vibr
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.BrowserDevicePreferences
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.BrowserDevicePreferences.BrowserDevicePreferences(MMCA.Common.UI.Services.Capabilities.CapabilitiesJsModule! module) -> void
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.BrowserDevicePreferences.GetAsync<T>(string! key, T fallback, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
-MMCA.Common.UI.Services.Capabilities.DeviceStorage.BrowserDevicePreferences.IsPersistent.get -> bool
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.BrowserDevicePreferences.RemoveAsync(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.BrowserDevicePreferences.SetAsync<T>(string! key, T value, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.BrowserLocalCacheStore
@@ -1371,7 +1369,6 @@ MMCA.Common.UI.Services.Capabilities.DeviceStorage.BrowserLocalCacheStore.SetAsy
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.DevicePreferenceKeys
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.IDevicePreferences
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.IDevicePreferences.GetAsync<T>(string! key, T fallback, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
-MMCA.Common.UI.Services.Capabilities.DeviceStorage.IDevicePreferences.IsPersistent.get -> bool
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.IDevicePreferences.RemoveAsync(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.IDevicePreferences.SetAsync<T>(string! key, T value, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.ILocalCacheStore
@@ -1383,7 +1380,6 @@ MMCA.Common.UI.Services.Capabilities.DeviceStorage.ILocalCacheStore.SetAsync<T>(
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.InMemoryDevicePreferences
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.InMemoryDevicePreferences.GetAsync<T>(string! key, T fallback, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.InMemoryDevicePreferences.InMemoryDevicePreferences() -> void
-MMCA.Common.UI.Services.Capabilities.DeviceStorage.InMemoryDevicePreferences.IsPersistent.get -> bool
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.InMemoryDevicePreferences.RemoveAsync(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.InMemoryDevicePreferences.SetAsync<T>(string! key, T value, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.NullLocalCacheStore
@@ -1638,9 +1634,6 @@ MMCA.Common.UI.Services.Diagnostics.InAppLoggerProvider
 MMCA.Common.UI.Services.Diagnostics.InAppLoggerProvider.CreateLogger(string! categoryName) -> Microsoft.Extensions.Logging.ILogger!
 MMCA.Common.UI.Services.Diagnostics.InAppLoggerProvider.Dispose() -> void
 MMCA.Common.UI.Services.Diagnostics.InAppLoggerProvider.InAppLoggerProvider(MMCA.Common.UI.Services.Diagnostics.InAppLogBuffer! buffer, Microsoft.Extensions.Options.IOptions<MMCA.Common.UI.Services.Diagnostics.InAppDiagnosticsOptions!>! options, System.TimeProvider! timeProvider) -> void
-MMCA.Common.UI.Services.IFormFactor
-MMCA.Common.UI.Services.IFormFactor.GetFormFactor() -> string!
-MMCA.Common.UI.Services.IFormFactor.GetPlatform() -> string!
 MMCA.Common.UI.Services.Legal.ILegalAcceptanceUIService
 MMCA.Common.UI.Services.Legal.ILegalAcceptanceUIService.AcceptAsync(string! version, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Legal.LegalAcceptanceDTO!>!>!
 MMCA.Common.UI.Services.Legal.ILegalAcceptanceUIService.GetAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Legal.LegalAcceptanceDTO!>!>!
@@ -1848,10 +1841,6 @@ MMCA.Common.UI.Services.Preferences.UserPreferences.Equals(MMCA.Common.UI.Servic
 MMCA.Common.UI.Services.Preferences.UserPreferences.Theme.get -> string?
 MMCA.Common.UI.Services.Preferences.UserPreferences.Theme.init -> void
 MMCA.Common.UI.Services.Preferences.UserPreferences.UserPreferences(string? Culture, string? Theme) -> void
-MMCA.Common.UI.Services.WasmFormFactor
-MMCA.Common.UI.Services.WasmFormFactor.GetFormFactor() -> string!
-MMCA.Common.UI.Services.WasmFormFactor.GetPlatform() -> string!
-MMCA.Common.UI.Services.WasmFormFactor.WasmFormFactor() -> void
 MMCA.Common.UI.Theme.BrandColors
 MMCA.Common.UI.Theme.IInitialThemeModeSource
 MMCA.Common.UI.Theme.IInitialThemeModeSource.IsDarkMode.get -> bool?
@@ -2113,7 +2102,6 @@ static MMCA.Common.UI.DependencyInjection.AddSupportAccessLogUI(this Microsoft.E
 static MMCA.Common.UI.DependencyInjection.AddUIModule<TModule>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.UI.DependencyInjection.AddUIShared(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.UI.DependencyInjection.AddUserAdministrationUI<TUserDto>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static MMCA.Common.UI.DependencyInjection.AddWasmFormFactor(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.UI.Extensions.MoneyExtensions.ToDisplayRange(this System.Collections.Generic.IReadOnlyCollection<MMCA.Common.Shared.ValueObjects.Financial.Money!>! prices, System.Globalization.CultureInfo? culture = null) -> string!
 static MMCA.Common.UI.Extensions.MoneyExtensions.ToDisplayString(this MMCA.Common.Shared.ValueObjects.Financial.Money! price, System.Globalization.CultureInfo? culture = null) -> string!
 static MMCA.Common.UI.Globalization.PseudoLocalizer.Transform(string! value) -> string!
