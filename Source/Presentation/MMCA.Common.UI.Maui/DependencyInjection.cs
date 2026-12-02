@@ -75,7 +75,8 @@ public static class DependencyInjection
             services.AddSingleton<ILocalNotificationService, MauiLocalNotificationService>();
             services.AddSingleton<IScreenshotService, MauiScreenshotService>();
             services.AddSingleton<IDevicePreferences, MauiDevicePreferences>();
-            services.AddSingleton<ILocalCacheStore, MauiLocalCacheStore>();
+            services.AddSingleton<ILocalCacheStore>(_ => new MauiLocalCacheStore(
+                Path.Combine(FileSystem.AppDataDirectory, MauiLocalCacheStore.FolderName)));
             services.AddSingleton<IBiometricAuthenticator, MauiBiometricAuthenticator>();
             services.AddSingleton<ISpeechToTextService, MauiSpeechToTextService>();
 

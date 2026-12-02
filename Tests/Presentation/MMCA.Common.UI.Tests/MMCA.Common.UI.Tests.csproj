@@ -33,6 +33,10 @@
     <!-- Same reason: the native sensitive file hand-off and its staging folder (MauiSensitiveFileSaverTests). -->
     <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\Files\SensitiveFileStagingFolder.cs" Link="Linked\SensitiveFileStagingFolder.cs" />
     <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\Files\MauiSensitiveFileSaver.cs" Link="Linked\MauiSensitiveFileSaver.cs" />
+    <!-- Same reason: the device JSON cache, which the offline write queue persists through (MauiLocalCacheStoreTests). -->
+    <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\DeviceStorage\MauiLocalCacheStore.cs" Link="Linked\MauiLocalCacheStore.cs" />
+    <!-- Same reason: the notification-tap route rule, applied at schedule time and on tap (NotificationTapRouteTests). -->
+    <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\Notifications\NotificationTapRoute.cs" Link="Linked\NotificationTapRoute.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Embed the shipped CSS tokens so BrandColorTokenTests can assert app.css mirrors BrandColors.cs. -->
