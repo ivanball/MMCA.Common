@@ -100,23 +100,6 @@ public sealed partial class InternalCommandProcessor(
             stoppingToken);
 
     /// <summary>
-    /// Computes how long to wait before the next cycle: until the earliest upcoming row becomes due
-    /// (its scheduled instant plus the grace period), capped at the polling interval and floored at
-    /// one second so an overdue row another replica holds cannot spin the loop.
-    /// </summary>
-    /// <param name="earliestUpcoming">The scheduled instant of the oldest not-yet-due row, or null.</param>
-    /// <param name="utcNow">The current UTC instant.</param>
-    /// <param name="processingDelay">The configured grace period.</param>
-    /// <param name="pollingInterval">The configured fallback polling interval.</param>
-    /// <returns>The wait before the next cycle.</returns>
-    internal static TimeSpan ComputeWaitTime(
-        DateTime? earliestUpcoming,
-        DateTime utcNow,
-        TimeSpan processingDelay,
-        TimeSpan pollingInterval) =>
-        PollingLoop.ComputeWaitTime(earliestUpcoming, utcNow, processingDelay, pollingInterval);
-
-    /// <summary>
     /// The units this cycle visits: every relational source this host owns (every source backing a
     /// registered entity plus the configured scheduling target; Cosmos has no queue table) against
     /// the shared database, plus one extra unit per tenant that keeps its own copy of a source, whose

@@ -21,7 +21,8 @@ namespace MMCA.Common.Infrastructure.Persistence.Repositories;
 /// <paramref name="timeProvider"/> and the optional <paramref name="currentUserService"/> serve
 /// audit stamping on <see cref="ExecuteUpdateAsync"/>, which bypasses the save pipeline and so
 /// stamps the clock and the acting user itself. Without a user service (direct construction in
-/// tests) the user stamp is skipped.
+/// tests) or without a current user (a background or system scope), <c>LastModifiedBy</c> is stamped
+/// with the default sentinel, exactly as the save pipeline attributes a system save.
 /// </remarks>
 internal sealed class EFRepository<TEntity, TIdentifierType>(
     DbContext context,

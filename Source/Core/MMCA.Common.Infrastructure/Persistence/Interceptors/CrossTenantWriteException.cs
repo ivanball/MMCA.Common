@@ -5,7 +5,8 @@ namespace MMCA.Common.Infrastructure.Persistence.Interceptors;
 /// <summary>
 /// Thrown by <see cref="TenantSaveChangesInterceptor"/> when a save would write across the tenant
 /// boundary: inserting, updating or deleting a row owned by a tenant other than the one the current
-/// scope resolved, or inserting an untenanted row from a scope that resolved no tenant at all.
+/// scope resolved, inserting an untenanted row from a scope that resolved no tenant at all, or writing
+/// a tenanted row from a scope that resolved no tenant and is not an all-tenants system scope.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -91,6 +92,31 @@ public sealed class CrossTenantWriteException : InvalidOperationException
                 currentTenantId),
             entityType,
             currentTenantId,
+            entityTenantId);
+
+    /// <summary>
+    /// Creates the failure for a write of a tenanted row from a scope that resolved no tenant and
+    /// was not declared an all-tenants system scope.
+    /// </summary>
+    /// <param name="entityType">The entity CLR type name.</param>
+    /// <param name="operation">The save operation (<c>insert</c>, <c>update</c>, <c>delete</c>).</param>
+    /// <param name="entityTenantId">The tenant recorded on the entity.</param>
+    /// <returns>The exception to throw.</returns>
+    internal static CrossTenantWriteException ForUnscopedWrite(
+        string entityType,
+        string operation,
+        string entityTenantId) =>
+        new(
+            string.Format(
+                CultureInfo.InvariantCulture,
+                "The {0} of \"{1}\" was rejected: the entity belongs to tenant \"{2}\" but this scope "
+                + "resolved no tenant and is not an all-tenants scope. Resolve the tenant for the scope "
+                + "(ITenantContext.SetTenant), or declare a system operation with ITenantContext.SetAllTenants().",
+                operation,
+                entityType,
+                entityTenantId),
+            entityType,
+            currentTenantId: null,
             entityTenantId);
 
     /// <summary>

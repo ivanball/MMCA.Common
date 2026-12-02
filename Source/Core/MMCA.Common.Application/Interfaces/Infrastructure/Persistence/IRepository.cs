@@ -438,20 +438,25 @@ public interface IWriteRepository<TEntity, TIdentifierType>
     /// ADR-035 promises.
     /// </para>
     /// <para>
-    /// A default no-op implementation keeps this addition source- and binary-compatible for an
-    /// existing implementer; the EF repository overrides it. A repository that does not implement it
-    /// keeps the pre-hardening behaviour rather than failing to compile.
+    /// Every implementer provides it: a repository (or a test double) that silently skipped the touch
+    /// would lose the 412 instead of failing to compile. An in-memory double with no concurrency
+    /// token implements it as a no-op.
     /// </para>
     /// </remarks>
-    void TouchConcurrencyToken(TEntity entity)
-    {
-        // Default: do nothing. See the remarks.
-    }
+    void TouchConcurrencyToken(TEntity entity);
 
     /// <summary>
     /// Executes a bulk delete directly in the database, bypassing change tracking.
-    /// WARNING: Does NOT trigger domain events, audit stamps, or soft-delete behavior.
-    /// Use only for maintenance scenarios where domain events are not needed.
+    /// WARNING: Does NOT trigger domain events, audit stamps, or soft-delete behavior, and writes no
+    /// field-level audit trail (<c>AuditTrailEntry</c> rows) for an <c>IAuditedEntity</c>: the trail is
+    /// produced only by the save pipeline, so a set-based delete leaves no record of the rows it
+    /// erased. Use only for maintenance scenarios where domain events are not needed.
+    /// <para>
+    /// There is deliberately no guard against an auditable or audited entity (unlike the retention
+    /// helper <c>BatchedDelete</c>, which refuses one): erasing derived rows the caller is about to
+    /// rewrite (a recomputed score, say) is a legitimate use. The caller owns that decision, so do not
+    /// point this at user data that carries an audit, restore or erasure obligation.
+    /// </para>
     /// </summary>
     /// <param name="where">A predicate identifying the entities to delete.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -468,8 +473,10 @@ public interface IWriteRepository<TEntity, TIdentifierType>
     /// means the condition did not hold, and two racing callers can never both win, with no
     /// rowversion retry loop, because the database itself arbitrates.
     /// <para>
-    /// WARNING: bypasses domain events. Global query filters (soft delete) DO apply to
-    /// <paramref name="where"/>. Audit fields are NOT bypassed: <c>LastModifiedOn</c> and
+    /// WARNING: bypasses domain events and the field-level audit trail (no <c>AuditTrailEntry</c>
+    /// rows are written for an <c>IAuditedEntity</c>, since the trail is produced only by the save
+    /// pipeline). Global query filters (soft delete) DO apply to <paramref name="where"/>. Audit
+    /// stamp fields are NOT bypassed: <c>LastModifiedOn</c> and
     /// <c>LastModifiedBy</c> are stamped automatically unless the caller sets them explicitly, and
     /// on an engine with an application-stamped row version (PostgreSQL, SQLite) <c>RowVersion</c>
     /// is re-stamped too, so a client holding the pre-update token gets a concurrency conflict.

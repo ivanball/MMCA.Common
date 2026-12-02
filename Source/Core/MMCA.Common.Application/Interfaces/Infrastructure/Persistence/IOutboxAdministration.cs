@@ -23,7 +23,10 @@ public interface IOutboxAdministration
     /// Source name to restrict to, as reported by <see cref="OutboxDeadLetter.DataSource"/>;
     /// <see langword="null"/> lists every source.
     /// </param>
-    /// <param name="skip">Rows to skip, for paging.</param>
+    /// <param name="skip">
+    /// Rows to skip, for paging: 0 to 10,000. A larger offset is a validation failure, because each
+    /// source returns up to <c>skip + take</c> rows for the in-memory merge.
+    /// </param>
     /// <param name="take">Maximum rows to return.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The page of dead letters, oldest first.</returns>
@@ -81,7 +84,7 @@ public interface IOutboxAdministration
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Counts rows still awaiting dispatch (unprocessed, retries not exhausted) across every outbox
+    /// Counts rows still awaiting dispatch (unprocessed and not dead-lettered) across every outbox
     /// source this host owns or just the one named. Unlike the <c>outbox.pending.depth</c> gauge,
     /// which reports what the processor last observed, this counts the tables at the moment of the
     /// call and includes rows currently under a claim lease.

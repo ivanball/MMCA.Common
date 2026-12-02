@@ -98,19 +98,33 @@ public sealed class InternalCommandAdministrationTests : IDisposable
         (await _sut.ListDeadLettersAsync(null, 0, 501, TestContext.Current.CancellationToken)).IsFailure.Should().BeTrue();
     }
 
-    // L180: skip + take in int arithmetic wraps negative near int.MaxValue; SQLite would read the
-    // wrapped LIMIT as "no limit", while SQL Server and PostgreSQL reject it and fail the call.
+    // PER-202 (supersedes L180's clamp): each source returns up to skip + take rows into memory, so
+    // the offset is capped. A skip near int.MaxValue is now refused before any query runs, so no
+    // wrapped negative LIMIT can reach SQL Server or PostgreSQL either.
     [Fact]
-    public async Task ListDeadLettersAsync_WithASkipNearIntMax_SendsNoNegativeLimitAndReturnsAnEmptyPage()
+    public async Task ListDeadLettersAsync_WithASkipBeyondTheCap_IsRefusedWithoutQuerying()
     {
         Seed("abandoned", deadLetteredOn: InternalCommandTestHarness.EpochUtc);
 
-        var result = await _sut.ListDeadLettersAsync(null, int.MaxValue - 5, 10, TestContext.Current.CancellationToken);
+        var nearMax = await _sut.ListDeadLettersAsync(null, int.MaxValue - 5, 10, TestContext.Current.CancellationToken);
+        var justPast = await _sut.ListDeadLettersAsync(null, 10_001, 10, TestContext.Current.CancellationToken);
+
+        nearMax.IsFailure.Should().BeTrue();
+        nearMax.Errors.Should().ContainSingle().Which.Code.Should().Be("InternalCommands.InvalidSkip");
+        justPast.IsFailure.Should().BeTrue();
+        _context.NegativeParameters.Negatives.Should().BeEmpty(
+            "a wrapped negative page size is rejected by SQL Server and PostgreSQL");
+    }
+
+    [Fact]
+    public async Task ListDeadLettersAsync_AtTheSkipCap_ReturnsAnEmptyPage()
+    {
+        Seed("abandoned", deadLetteredOn: InternalCommandTestHarness.EpochUtc);
+
+        var result = await _sut.ListDeadLettersAsync(null, 10_000, 10, TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeEmpty("a page past the end is empty, not an error");
-        _context.NegativeParameters.Negatives.Should().BeEmpty(
-            "a wrapped negative page size is rejected by SQL Server and PostgreSQL");
     }
 
     [Fact]

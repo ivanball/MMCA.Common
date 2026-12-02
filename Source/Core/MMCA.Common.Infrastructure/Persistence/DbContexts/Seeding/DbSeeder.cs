@@ -8,9 +8,13 @@ namespace MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding;
 /// to the module's identifier type, enabling seeders to work consistently across int and Guid key strategies,
 /// and the save that tolerates a concurrent replica seeding the same rows.
 /// </summary>
-public abstract class DbSeeder : IDbSeeder
+public abstract class DbSeeder
 {
-    /// <inheritdoc />
+    /// <summary>
+    /// Seeds the database with initial data for the implementing module.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
     public abstract Task SeedAsync(CancellationToken cancellationToken);
 
     /// <summary>

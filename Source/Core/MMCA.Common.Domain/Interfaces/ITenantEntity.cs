@@ -15,7 +15,8 @@ namespace MMCA.Common.Domain.Interfaces;
 /// </para>
 /// <para>
 /// <b>Writes.</b> <c>TenantSaveChangesInterceptor</c> stamps <see cref="TenantId"/> on insert and
-/// refuses a save that would write across the tenant boundary. The property is therefore read-only
+/// refuses a save that would write across the tenant boundary; a scope with no resolved tenant
+/// writes a tenanted row only when it is an all-tenants scope. The property is therefore read-only
 /// on the domain type: the value is not a caller's to choose, and EF writes it through the backing
 /// field.
 /// </para>

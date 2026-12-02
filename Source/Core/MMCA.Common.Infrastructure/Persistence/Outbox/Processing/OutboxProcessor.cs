@@ -151,18 +151,6 @@ public sealed partial class OutboxProcessor(
             stoppingToken);
 
     /// <summary>
-    /// Computes how long to wait before the next polling cycle: until the earliest pending message
-    /// becomes eligible, capped at the polling interval and floored at one second (see
-    /// <see cref="PollingLoop.ComputeWaitTime"/>).
-    /// </summary>
-    internal static TimeSpan ComputeWaitTime(
-        DateTime? earliestPendingOccurredOn,
-        DateTime utcNow,
-        TimeSpan processingDelay,
-        TimeSpan pollingInterval) =>
-        PollingLoop.ComputeWaitTime(earliestPendingOccurredOn, utcNow, processingDelay, pollingInterval);
-
-    /// <summary>
     /// The units this cycle visits: every relational source this host owns (every source backing a
     /// registered entity plus the configured publish target; Cosmos has no outbox table) against the
     /// shared database, plus one extra unit per tenant that keeps its own copy of a source. A tenant

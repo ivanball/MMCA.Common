@@ -1,7 +1,9 @@
 using System.Reflection;
 using AwesomeAssertions;
 using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using MMCA.Common.Infrastructure.Persistence;
+using Npgsql;
 
 namespace MMCA.Common.Infrastructure.Tests.Persistence;
 
@@ -103,6 +105,69 @@ public sealed class SqlServerUniqueConstraintViolationDetectorTests
             "Command timed out after 2601 milliseconds (correlation 2627).");
 
         _sut.IsUniqueConstraintViolation(exception).Should().BeFalse();
+    }
+
+    // PER-3: the other engines' own codes answer before any text, so a localized message still classifies.
+    [Fact]
+    public void IsUniqueConstraintViolation_WithPostgresUniqueViolationSqlState_AndALocalizedMessage_ReturnsTrue()
+    {
+        // A German-locale server: the text matches neither fallback literal, only the SQLSTATE can answer.
+        var inner = new PostgresException(
+            "doppelter Schluesselwert verletzt Unique-Constraint \"UX_Widgets_Code\"", "FEHLER", "ERROR", "23505");
+
+        var exception = new InvalidOperationException("An error occurred while saving the entity changes.", inner);
+
+        _sut.IsUniqueConstraintViolation(exception).Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsUniqueConstraintViolation_WithAnotherPostgresSqlState_ReturnsFalse()
+    {
+        // 23503 is foreign_key_violation: a real fault that must keep propagating.
+        var exception = new PostgresException(
+            "Einfuegen oder Aktualisieren verletzt Fremdschluessel-Constraint", "FEHLER", "ERROR", "23503");
+
+        _sut.IsUniqueConstraintViolation(exception).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("CREATE TABLE Widgets (Id INTEGER PRIMARY KEY, Code TEXT NOT NULL UNIQUE)", "INSERT INTO Widgets (Id, Code) VALUES (2, 'a')")]
+    [InlineData("CREATE TABLE Widgets (Id INTEGER NOT NULL, Code TEXT NOT NULL, CONSTRAINT PK_Widgets PRIMARY KEY (Id, Code))", "INSERT INTO Widgets (Id, Code) VALUES (1, 'a')")]
+    public void IsUniqueConstraintViolation_WithARealSqliteConstraintFailure_ReturnsTrueByExtendedCode(string createTable, string duplicateInsert)
+    {
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        connection.Open();
+        Execute(connection, createTable);
+        Execute(connection, "INSERT INTO Widgets (Id, Code) VALUES (1, 'a')");
+
+        var exception = Assert.Throws<SqliteException>(() => Execute(connection, duplicateInsert));
+
+        exception.SqliteExtendedErrorCode.Should().BeOneOf(2067, 1555);
+        _sut.IsUniqueConstraintViolation(exception).Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsUniqueConstraintViolation_WithASqliteUniqueExtendedCode_AndNoMatchingText_ReturnsTrue()
+    {
+        var exception = new SqliteException("contrainte non respectee", 19, 2067);
+
+        _sut.IsUniqueConstraintViolation(exception).Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsUniqueConstraintViolation_WithASqliteNotNullConstraint_ReturnsFalse()
+    {
+        // 1299 is SQLITE_CONSTRAINT_NOTNULL: same primary code 19, not a collision.
+        var exception = new SqliteException("NOT NULL constraint failed: Widgets.Code", 19, 1299);
+
+        _sut.IsUniqueConstraintViolation(exception).Should().BeFalse();
+    }
+
+    private static void Execute(SqliteConnection connection, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
     }
 
     /// <summary>

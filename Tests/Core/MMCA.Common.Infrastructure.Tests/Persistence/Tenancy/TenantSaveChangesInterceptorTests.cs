@@ -55,6 +55,69 @@ public sealed class TenantSaveChangesInterceptorTests : IDisposable
             "a seeder or a per-tenant job legitimately writes an explicitly tenanted row");
     }
 
+    // PER-2: no resolved tenant is not the system scope; only an all-tenants scope writes freely.
+    [Fact]
+    public async Task Added_WithNoResolvedTenantAndNoAllTenantsScope_ButAnExplicitTenant_Throws()
+    {
+        await using var unscoped = TenantTestContext.Create(_connection, tenantAccessor: null);
+
+        unscoped.Things.Add(new TenantThing { Id = 1, TenantId = Globex, Name = "smuggled" });
+
+        var act = async () => await unscoped.SaveChangesAsync(null);
+
+        var exception = (await act.Should().ThrowAsync<CrossTenantWriteException>()).Which;
+        exception.CurrentTenantId.Should().BeNull();
+        exception.EntityTenantId.Should().Be(Globex);
+        exception.Message.Should().Contain("SetAllTenants");
+    }
+
+    [Fact]
+    public async Task Modified_WithNoResolvedTenantAndNoAllTenantsScope_Throws()
+    {
+        await SeedAsync(Globex, id: 1, name: "theirs");
+
+        await using var unscoped = TenantTestContext.Create(_connection, tenantAccessor: null);
+
+        // Attached by key, the way a client-built entity reaches the context past the read filter.
+        var row = new TenantThing { Id = 1, TenantId = Globex, Name = "hijacked" };
+        unscoped.Things.Update(row);
+
+        var act = async () => await unscoped.SaveChangesAsync(null);
+
+        (await act.Should().ThrowAsync<CrossTenantWriteException>())
+            .Which.EntityTenantId.Should().Be(Globex);
+    }
+
+    [Fact]
+    public async Task Deleted_WithNoResolvedTenantAndNoAllTenantsScope_Throws()
+    {
+        await SeedAsync(Globex, id: 1, name: "theirs");
+
+        await using var unscoped = TenantTestContext.Create(_connection, tenantAccessor: null);
+
+        var row = await unscoped.Things.IgnoreQueryFilters().SingleAsync();
+        unscoped.Things.Remove(row);
+
+        var act = async () => await unscoped.SaveChangesAsync(null);
+
+        await act.Should().ThrowAsync<CrossTenantWriteException>();
+    }
+
+    [Fact]
+    public async Task Modified_FromAnAllTenantsScope_OfAnyTenantsRow_Succeeds()
+    {
+        await SeedAsync(Globex, id: 1, name: "theirs");
+
+        await using var system = TenantTestContext.Create(_connection, tenantAccessor: null, allTenantsAccessor: () => true);
+
+        var row = await system.Things.SingleAsync();
+        row.Name = "maintained";
+        await system.SaveChangesAsync(null);
+
+        (await system.Things.AsNoTracking().SingleAsync()).Name.Should().Be("maintained",
+            "an all-tenants system scope is deliberately unrestricted, exactly as on the read side");
+    }
+
     [Fact]
     public async Task Added_ForAnotherTenant_Throws()
     {
@@ -194,7 +257,7 @@ public sealed class TenantSaveChangesInterceptorTests : IDisposable
     public async Task AuditTrailRows_LeaveTheTenantNull_ForASystemSave()
     {
         await using var system = TenantTestContext.Create(
-            _connection, tenantAccessor: null, registerTrailInterceptor: true);
+            _connection, tenantAccessor: null, registerTrailInterceptor: true, allTenantsAccessor: () => true);
 
         system.TrailedThings.Add(new TrailedTenantThing { Id = 1, TenantId = Acme, Name = "seeded" });
         await system.SaveChangesAsync(null);
@@ -203,10 +266,10 @@ public sealed class TenantSaveChangesInterceptorTests : IDisposable
             .Should().OnlyContain(row => row.TenantId == null);
     }
 
-    /// <summary>Writes one row for a tenant through a system context, bypassing the write guard.</summary>
+    /// <summary>Writes one row for a tenant through an all-tenants system context.</summary>
     private async Task SeedAsync(string tenantId, int id, string name)
     {
-        await using var system = TenantTestContext.Create(_connection, tenantAccessor: null);
+        await using var system = TenantTestContext.Create(_connection, tenantAccessor: null, allTenantsAccessor: () => true);
         system.Things.Add(new TenantThing { Id = id, TenantId = tenantId, Name = name });
         await system.SaveChangesAsync(null);
     }

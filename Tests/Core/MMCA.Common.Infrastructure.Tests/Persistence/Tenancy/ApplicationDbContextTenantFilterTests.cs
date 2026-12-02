@@ -229,12 +229,12 @@ public sealed class ApplicationDbContextTenantFilterTests : IDisposable
     }
 
     /// <summary>
-    /// Seeds two tenants from a system (untenanted) context: one live row each, plus one
+    /// Seeds two tenants from an all-tenants system context: one live row each, plus one
     /// soft-deleted row for the first tenant.
     /// </summary>
     private async Task SeedAsync()
     {
-        await using var system = TenantTestContext.Create(_connection, tenantAccessor: null);
+        await using var system = TenantTestContext.Create(_connection, tenantAccessor: null, allTenantsAccessor: () => true);
 
         var deleted = new TenantThing { Id = 2, TenantId = Acme, Name = "acme-deleted" };
 
