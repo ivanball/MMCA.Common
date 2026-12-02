@@ -4,6 +4,52 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [1.328.0] - 2026-12-02
+
+Onboarding 26-29 hardening wave (device capability layer, AI integration, cloud adapters, testing infrastructure).
+
+**Breaking (MMCA.Common.UI, MMCA.Common.UI.Web, MMCA.Common.UI.Maui):** `IFormFactor` is removed together with `WasmFormFactor`, `WebFormFactor`, `MauiFormFactor` and their registration helpers `AddWasmFormFactor()`, `AddCommonWebFormFactor()` and `AddMauiFormFactor()`. Nothing in the framework or the consumers read it, and `AddMmcaBlazorWebHost` no longer registers one. Fix: delete the `AddWasmFormFactor()` call in the WASM client `Program.cs` and the `AddMauiFormFactor()` call in `MauiProgram.cs`; there is no replacement.
+
+**Breaking (MMCA.Common.UI):** `IDevicePreferences.IsPersistent` is removed (with `InMemoryDevicePreferences`, `BrowserDevicePreferences` and `MauiDevicePreferences.IsPersistent`). No component gated on it. Fix: delete the member from any custom `IDevicePreferences` implementation or test double.
+
+**Breaking (MMCA.Common.UI):** `ILocalCacheStore.ClearAsync` is no longer a default interface member. The no-op default failed open: a custom store that forgot it kept the previous account's offline snapshots after sign-out. Fix: implement `Task ClearAsync(CancellationToken cancellationToken = default)` on any custom `ILocalCacheStore` (delete every entry the store holds).
+
+**Breaking (MMCA.Common.UI.Maui):** `MauiLocalCacheStore` takes its folder in the constructor, `new MauiLocalCacheStore(string directory)`, and exposes `MauiLocalCacheStore.FolderName` (`mmca-cache`). `UseMauiDeviceCapabilities` / `AddMauiDeviceCapabilities` register it over `Path.Combine(FileSystem.AppDataDirectory, MauiLocalCacheStore.FolderName)`, so a head using those calls changes nothing. Fix (only for a head that constructs the type itself): pass that path.
+
+**Breaking (MMCA.Common.Testing.Architecture):** `ArchitectureRules.PinnedPackageMajorBelow` (both overloads) and the two-argument `ArchitectureRules.ModulesDeclareLayers(map, required)` are removed. The first had no use left after the MassTransit exit; a banned package family uses `ArchitectureRules.NoPackageVersionWithPrefix`. Fix for the second: call `ModulesDeclareLayers(map, required, overrides: null)`; `LayerDependencyTestsBase` already does.
+
+**Breaking (MMCA.Common.Testing, MMCA.Common.Testing.E2E):** `FeatureManagementTestExtensions.ConfigureTestFeatureFlags` is removed (set `FeatureManagement:*` configuration directly), and `ResetPasswordPage.ResetAsync` and `ResetPasswordPage.SuccessAlert` are removed (no caller).
+
+Map and fix: UPGRADING.md, [1.328.0].
+
+### Added
+
+- **Stronger shared gates** (MMCA.Common.Testing.Architecture): `RouteAuthorizationTestsBase` fails a governed page carrying `[AllowAnonymous]`; `ProtoContractTestsBase` fails an unlisted `*.Contracts/Protos/**/*.proto`; `PiiConventionTestsBase` adds the name-based `[Pii]` marking facts (`UnmarkedPersonalDataAllowList` for deliberate exceptions, string members only); `CostTagConventionTestsBase` checks every declared SQL database for a `service:` tag; the concurrency rule scans module Shared and API as well as Application; the error catalog reads codes passed to `CommonInvariants.Ensure*`; FolderWidth counts code under `Resources/`, and under `Platforms/` unless it sits beneath a MAUI head.
+- **Non-vacuity floors** (MMCA.Common.Testing.Architecture): `MinimumContracts`, `MinimumAuditedEntities` and `MinimumPersonalDataMembers`, default 0.
+- **OpenAPI breaking-change detector reads composition** (MMCA.Common.Testing): single-arm `oneOf`/`anyOf`/`allOf` nullable wrappers, multi-arm `allOf`, `additionalProperties` and `enum`; new `OpenApiBreakingChangeKind.RemovedEnumValue`.
+- **Transport conformance on the adapter transports** (tests): the Amazon SQS (LocalStack) and Azure Service Bus (emulator) tiers run `BrokerTransportConformanceTestsBase`.
+
+### Changed
+
+- **Prompt-injection hardening** (MMCA.Common.Mcp, MMCA.Common.AI): `McpHiddenText` treats variation selectors as hidden text (every U+E0100-E01EF, and every U+FE00-FE0F except one presentation selector directly after an emoji), so a tool description carrying one fails the startup inspection and tool results lose them. `ContentPolicyGuardrail` built-in markers accept any whitespace between words, and every marker matches on user text with invisible characters removed. `BoundedChatClient` refuses a response calling a tool the request did not offer (`ChatGuardrailException`).
+- **One MCP caller key** (MMCA.Common.API, MMCA.Common.Mcp): the `mcp` endpoint policy and the per-tool limit key a caller the same way (user id, name, then IP). A caller with no user and no remote address no longer bypasses the endpoint limit: such callers share one bucket of `RateLimiting:McpPermitLimit`.
+- **External links allow-list** (MMCA.Common.UI, MMCA.Common.UI.Maui): `ExternalLink` renders plain text, and the MAUI `IExternalLinkService` returns false, for a scheme other than http, https, mailto, tel, sms or otpauth.
+- **Map label honored** (MMCA.Common.UI, MMCA.Common.UI.Maui): `IMapNavigationService` applies the label (Android and Apple pin name, web search text; Windows ignores it).
+- **A dismissed browser share sheet counts as shared**, so `SharePageButton` no longer copies the link after a cancel.
+- **`WithMmcaUi` waits for the services without referencing them** (MMCA.Common.Aspire.Hosting): the UI gets only the gateway's `services__` variables; the AppHost-Bicep parity parser counts only the gateway edge.
+- **`FallbackAuthorizationTestsBase`** no longer follows redirects: a public path that 3xx-redirects to `/login` fails.
+- **`SqlServerIntegrationTestFixtureBase`** re-points every SQL Server `DataSources` entry from the host's appsettings (base plus Testing), so consumer fixtures no longer override them by hand.
+- **`OpenAiProviderFactory`** no longer re-checks `Model`/`ApiKey`; settings arrive validated by `AiSettings` (stated on `IAiProviderFactory.Create`).
+
+### Fixed
+
+- **Atomic device cache writes** (MMCA.Common.UI.Maui): `MauiLocalCacheStore.SetAsync` writes a temp file and replaces the document in one rename, so a kill or a cancelled write keeps the previous document (it could truncate the offline write queue); keys map to file names one to one.
+- **Notification-tap routes are checked** (MMCA.Common.UI.Maui): `MauiLocalNotificationService.ScheduleAsync` throws `ArgumentException` for a route that is not app-relative and safe to publish; the tap bridge drops and logs such a route instead of throwing out of the plugin callback.
+- **Adapters answer failure instead of throwing** (MMCA.Common.UI.Maui, MMCA.Common.UI, MMCA.Common.Azure, MMCA.Common.Aws, MMCA.Common.Gcp): the MAUI auth broker, text-to-speech, map and link services; `CapabilitiesJsModule` absorbs the JS-interop timeout; a Notification Hubs attempt that times out is a transient hub failure (the registrar returns `UpsertFailed`/`DeleteFailed`, including the unretried listing in `DeleteAllForUserAsync`); the SNS and FCM senders count every failure except the caller's cancellation in `NativePushOutcome.FirstFailure`; the file stores share one transport-failure classification (Blob and Cloud Storage report a `TimeoutException` as `FileStorage.*Failed`).
+- **Push unregistration waits for a registration in flight** (MMCA.Common.UI.Maui), so the logout DELETE comes after its PUT.
+- **`NullSensitiveFileSaver`** applies the file-name check the contract states.
+- **Secrets reload failures are logged** (MMCA.Common.Aws, MMCA.Common.Gcp) as a Warning naming the prefix.
+
 ## [1.327.0] - 2026-12-01
 
 Onboarding 17-25 hardening wave plus the NuGet audit of 2026-12-01 (#836).
