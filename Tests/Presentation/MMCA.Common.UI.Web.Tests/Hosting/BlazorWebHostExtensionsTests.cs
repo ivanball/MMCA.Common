@@ -12,13 +12,11 @@ using Microsoft.Extensions.Options;
 using MMCA.Common.API.Authorization.Fallback;
 using MMCA.Common.API.SessionCookies;
 using MMCA.Common.Aspire.Security;
-using MMCA.Common.UI.Services;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.OAuth;
 using MMCA.Common.UI.Web.Hardening;
 using MMCA.Common.UI.Web.Hosting;
 using MMCA.Common.UI.Web.Security;
-using MMCA.Common.UI.Web.Services;
 using Moq;
 
 namespace MMCA.Common.UI.Web.Tests.Hosting;
@@ -306,18 +304,16 @@ public sealed class BlazorWebHostExtensionsTests
     }
 
     /// <summary>
-    /// Rule 20.13: the last registration of each contract is the server head's implementation, so it
+    /// Rule 20.13: the last registration of the contract is the server head's implementation, so it
     /// is the one the container resolves.
     /// </summary>
     [Fact]
-    public void FormFactor_IsWebFormFactor_AndStateProvider_IsJwtAuthenticationStateProvider()
+    public void StateProvider_IsJwtAuthenticationStateProvider()
     {
         var builder = BlazorWebHostHarness.CreateBuilder();
 
         builder.AddMmcaBlazorWebHost(BlazorWebHostHarness.DefaultOptions());
 
-        builder.Services.Last(d => d.ServiceType == typeof(IFormFactor))
-            .ImplementationType.Should().Be<WebFormFactor>();
         builder.Services.Last(d => d.ServiceType == typeof(AuthenticationStateProvider))
             .ImplementationType.Should().Be<JwtAuthenticationStateProvider>();
     }

@@ -144,7 +144,6 @@ public static class BlazorWebHostExtensions
             services.AddScoped<AuthenticationStateProvider, JwtAuthenticationStateProvider>();
             services.AddCascadingAuthenticationState();
             services.AddDistributedMemoryCache();
-            services.AddCommonWebFormFactor();
 
             // The antiforgery cookie follows the request scheme: Secure whenever the request is https,
             // which behind a TLS-terminating ingress is the forwarded scheme UseCommonUiForwardedHeaders

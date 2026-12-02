@@ -10,13 +10,6 @@ namespace MMCA.Common.UI.Services.Capabilities.DeviceStorage;
 /// </summary>
 public interface IDevicePreferences
 {
-    /// <summary>
-    /// Whether values survive an app restart. The in-memory default
-    /// (<see cref="InMemoryDevicePreferences"/>) is not (<see langword="false"/>), and hosts hide
-    /// device-settings UI when not persistent.
-    /// </summary>
-    bool IsPersistent { get; }
-
     /// <summary>Reads a value, returning <paramref name="fallback"/> when absent or unreadable.</summary>
     /// <typeparam name="T">One of the supported value types listed on the interface.</typeparam>
     Task<T> GetAsync<T>(string key, T fallback, CancellationToken cancellationToken = default);

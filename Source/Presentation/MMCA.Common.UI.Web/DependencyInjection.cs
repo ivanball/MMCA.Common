@@ -6,7 +6,6 @@ using Microsoft.Extensions.Options;
 using MMCA.Common.Aspire.Gateway;
 using MMCA.Common.Aspire.Security;
 using MMCA.Common.UI.Common.Settings;
-using MMCA.Common.UI.Services;
 using MMCA.Common.UI.Services.Auth.Tokens;
 using MMCA.Common.UI.Web.Security;
 using MMCA.Common.UI.Web.Services;
@@ -76,14 +75,6 @@ public static class DependencyInjection
 
             return services.AddSingleton<ICspPolicyProvider, BlazorCspPolicyProvider>();
         }
-
-        /// <summary>
-        /// Registers the Blazor Server <see cref="IFormFactor"/> (<see cref="WebFormFactor"/>: reports
-        /// "Web" plus the server OS description). The WASM client registers <c>AddWasmFormFactor()</c>
-        /// from MMCA.Common.UI instead.
-        /// </summary>
-        public IServiceCollection AddCommonWebFormFactor() =>
-            services.AddSingleton<IFormFactor, WebFormFactor>();
 
         /// <summary>
         /// Presents the deployment's trusted-internal-caller secret on this host's server-to-server

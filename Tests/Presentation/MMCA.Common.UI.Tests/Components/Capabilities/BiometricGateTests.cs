@@ -369,8 +369,6 @@ public sealed class BiometricGateTests : BunitTestBase
     {
         private readonly Dictionary<string, object?> _values = new(StringComparer.Ordinal);
 
-        public bool IsPersistent => true;
-
         /// <summary>When set, every read throws the exception it builds (a failing platform store).</summary>
         public Func<Exception>? GetThrows { get; set; }
 
