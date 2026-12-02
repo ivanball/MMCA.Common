@@ -179,10 +179,8 @@ MMCA.Common.Testing.E2E.PageObjects.ResetPasswordPage.GoToLoginLink.get -> Micro
 MMCA.Common.Testing.E2E.PageObjects.ResetPasswordPage.GotoAsync() -> System.Threading.Tasks.Task!
 MMCA.Common.Testing.E2E.PageObjects.ResetPasswordPage.GotoWithLinkAsync(string! email, string! token) -> System.Threading.Tasks.Task!
 MMCA.Common.Testing.E2E.PageObjects.ResetPasswordPage.NewPasswordField.get -> Microsoft.Playwright.ILocator!
-MMCA.Common.Testing.E2E.PageObjects.ResetPasswordPage.ResetAsync(string! email, string! token, string! newPassword) -> System.Threading.Tasks.Task!
 MMCA.Common.Testing.E2E.PageObjects.ResetPasswordPage.ResetPasswordPage(Microsoft.Playwright.IPage! page) -> void
 MMCA.Common.Testing.E2E.PageObjects.ResetPasswordPage.SubmitButton.get -> Microsoft.Playwright.ILocator!
-MMCA.Common.Testing.E2E.PageObjects.ResetPasswordPage.SuccessAlert.get -> Microsoft.Playwright.ILocator!
 MMCA.Common.Testing.E2E.PageObjects.ResetPasswordPage.TokenField.get -> Microsoft.Playwright.ILocator!
 MMCA.Common.Testing.E2E.PageObjects.RoleAdminPage
 MMCA.Common.Testing.E2E.PageObjects.RoleAdminPage.EditLinks.get -> Microsoft.Playwright.ILocator!

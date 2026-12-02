@@ -1,6 +1,1 @@
 #nullable enable
-*REMOVED*MMCA.Common.Testing.Support.FeatureManagementTestExtensions
-*REMOVED*MMCA.Common.Testing.Support.FeatureManagementTestExtensions.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!)
-*REMOVED*MMCA.Common.Testing.Support.FeatureManagementTestExtensions.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).ConfigureTestFeatureFlags(System.Collections.Generic.Dictionary<string!, bool>! features) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-*REMOVED*static MMCA.Common.Testing.Support.FeatureManagementTestExtensions.ConfigureTestFeatureFlags(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Collections.Generic.Dictionary<string!, bool>! features) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind.RemovedEnumValue = 13 -> MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind

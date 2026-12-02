@@ -50,6 +50,7 @@ MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind.AddedRequiredRequestBo
 MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind.ChangedParameterType = 9 -> MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind
 MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind.ChangedPropertyType = 5 -> MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind
 MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind.ParameterNewlyRequired = 7 -> MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind
+MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind.RemovedEnumValue = 13 -> MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind
 MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind.RemovedOperation = 1 -> MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind
 MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind.RemovedParameter = 6 -> MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind
 MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind.RemovedPath = 0 -> MMCA.Common.Testing.Conformance.OpenApiBreakingChangeKind
@@ -147,9 +148,6 @@ MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.Sq
 MMCA.Common.Testing.Registrations.RegistrationGraphSnapshot
 MMCA.Common.Testing.Support.DependencyInjectionAssert
 MMCA.Common.Testing.Support.EvictOutputCacheAssertions
-MMCA.Common.Testing.Support.FeatureManagementTestExtensions
-MMCA.Common.Testing.Support.FeatureManagementTestExtensions.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!)
-MMCA.Common.Testing.Support.FeatureManagementTestExtensions.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).ConfigureTestFeatureFlags(System.Collections.Generic.Dictionary<string!, bool>! features) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Testing.Support.HandlerTestBase<THandler>
 MMCA.Common.Testing.Support.HandlerTestBase<THandler>.HandlerTestBase() -> void
 MMCA.Common.Testing.Support.HandlerTestBase<THandler>.Logger.get -> Microsoft.Extensions.Logging.ILogger<THandler!>!
@@ -273,7 +271,6 @@ static MMCA.Common.Testing.Registrations.RegistrationGraphSnapshot.CaptureText(M
 static MMCA.Common.Testing.Registrations.RegistrationGraphSnapshot.TypeName(System.Type! type) -> string!
 static MMCA.Common.Testing.Support.DependencyInjectionAssert.ReturnsSameCollection(System.Func<Microsoft.Extensions.DependencyInjection.IServiceCollection!, Microsoft.Extensions.DependencyInjection.IServiceCollection!>! register) -> void
 static MMCA.Common.Testing.Support.EvictOutputCacheAssertions.EvictedTagsOf<TController>(string! actionName) -> string![]!
-static MMCA.Common.Testing.Support.FeatureManagementTestExtensions.ConfigureTestFeatureFlags(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Collections.Generic.Dictionary<string!, bool>! features) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Testing.Support.JwtTokenGenerator.ConfigureInProcessTokenValidation(Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions! options, string! audience) -> void
 static MMCA.Common.Testing.Support.JwtTokenGenerator.GenerateToken(string! audience, int userId, string! role, System.Collections.Generic.IEnumerable<System.Security.Claims.Claim!>? additionalClaims = null, string? privateKeyPem = null, string! issuer = "https://localhost:6001", string! keyId = "mmca-test-key") -> string!
 static MMCA.Common.Testing.Support.RateLimiterTestExtensions.NeutralizeGlobalRateLimiter(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! partitionName = "tests") -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

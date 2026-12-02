@@ -1,13 +1,1 @@
 #nullable enable
-*REMOVED*MMCA.Common.UI.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddWasmFormFactor() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-*REMOVED*MMCA.Common.UI.Services.Capabilities.DeviceStorage.BrowserDevicePreferences.IsPersistent.get -> bool
-*REMOVED*MMCA.Common.UI.Services.Capabilities.DeviceStorage.IDevicePreferences.IsPersistent.get -> bool
-*REMOVED*MMCA.Common.UI.Services.Capabilities.DeviceStorage.InMemoryDevicePreferences.IsPersistent.get -> bool
-*REMOVED*MMCA.Common.UI.Services.IFormFactor
-*REMOVED*MMCA.Common.UI.Services.IFormFactor.GetFormFactor() -> string!
-*REMOVED*MMCA.Common.UI.Services.IFormFactor.GetPlatform() -> string!
-*REMOVED*MMCA.Common.UI.Services.WasmFormFactor
-*REMOVED*MMCA.Common.UI.Services.WasmFormFactor.GetFormFactor() -> string!
-*REMOVED*MMCA.Common.UI.Services.WasmFormFactor.GetPlatform() -> string!
-*REMOVED*MMCA.Common.UI.Services.WasmFormFactor.WasmFormFactor() -> void
-*REMOVED*static MMCA.Common.UI.DependencyInjection.AddWasmFormFactor(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
