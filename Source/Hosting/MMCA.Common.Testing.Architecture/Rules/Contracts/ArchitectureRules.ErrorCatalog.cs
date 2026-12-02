@@ -230,7 +230,7 @@ public static partial class ArchitectureRules
                 continue;
             }
 
-            var codeArgument = PurePushArgument(instruction, codeArgumentDistance);
+            var codeArgument = ArgumentPush(instruction, codeArgumentDistance);
             if (codeArgument is not null && codeArgument.OpCode == OpCodes.Ldstr && codeArgument.Operand is string code)
             {
                 sites.Add((code, OwnerName(type)));
@@ -277,35 +277,103 @@ public static partial class ArchitectureRules
         && string.Equals(callee.ParameterTypes[0].FullName, "System.String", StringComparison.Ordinal);
 
     /// <summary>
-    /// The instruction that pushed the FIRST argument of a call, or null when the arguments are not
-    /// all single-instruction pushes. Walking back one instruction per argument is exact for the
-    /// overwhelmingly common shape (literals, nulls, locals, fields); anything computed makes the
-    /// offset unsound, so the walk bails and the site is reported as UNVERIFIABLE instead of guessed.
+    /// The instruction that pushed the argument <paramref name="distance"/> slots below the top of the
+    /// stack at <paramref name="call"/> (1 is the last argument), or null when it cannot be told.
+    /// The walk goes back through straight-line IL, tracking each instruction's pops and pushes, so a
+    /// computed argument after the code (an interpolated message builds and drains a string handler)
+    /// is stepped over rather than ending the walk. A branch, return or throw on the way, an
+    /// instruction whose stack effect is unknown (<c>calli</c>), or a slot filled by an instruction
+    /// pushing more than one value (<c>dup</c>) makes the position unsound, and the site is reported
+    /// as UNVERIFIABLE instead of guessed.
     /// </summary>
-    private static IlInstruction? PurePushArgument(IlInstruction call, int argumentCount)
+    private static IlInstruction? ArgumentPush(IlInstruction call, int distance)
     {
-        var current = call;
-        for (var remaining = argumentCount; remaining > 0; remaining--)
+        var depth = distance;
+        for (var current = call.Previous; current is not null; current = current.Previous)
         {
-            current = current.Previous;
-            if (current is null || !IsPurePush(current))
+            if (!TryStackEffect(current, out var pops, out var pushes))
             {
                 return null;
             }
+
+            if (depth <= pushes)
+            {
+                // A jump target is reached from somewhere else too: unsound unless the instruction
+                // before it falls through (no unconditional transfer lands control only here).
+                return pushes == 1 && !EndsStraightLine(current.Previous) ? current : null;
+            }
+
+            depth += pops - pushes;
         }
 
-        return current;
+        return null;
     }
 
-    /// <summary>True when an instruction pushes exactly one value and pops nothing.</summary>
-    private static bool IsPurePush(IlInstruction instruction) =>
-        instruction.OpCode.StackBehaviourPop == StackBehaviour.Pop0
-        && instruction.OpCode.StackBehaviourPush is StackBehaviour.Push1
-            or StackBehaviour.Pushi
-            or StackBehaviour.Pushi8
-            or StackBehaviour.Pushr4
-            or StackBehaviour.Pushr8
-            or StackBehaviour.Pushref;
+    /// <summary>True when an instruction ends straight-line flow: a branch, return or throw.</summary>
+    private static bool EndsStraightLine(IlInstruction? instruction) =>
+        instruction is not null
+        && instruction.OpCode.FlowControl is FlowControl.Branch or FlowControl.Cond_Branch or FlowControl.Return or FlowControl.Throw;
+
+    /// <summary>
+    /// How many values an instruction pops and pushes, or false when it ends straight-line flow or its
+    /// effect cannot be read from the opcode and operand.
+    /// </summary>
+    private static bool TryStackEffect(IlInstruction instruction, out int pops, out int pushes)
+    {
+        pops = 0;
+        pushes = 0;
+        var opCode = instruction.OpCode;
+        if (EndsStraightLine(instruction))
+        {
+            return false;
+        }
+
+        if (opCode.StackBehaviourPop == StackBehaviour.Varpop || opCode.StackBehaviourPush == StackBehaviour.Varpush)
+        {
+            if (instruction.Operand is not MethodOperand method)
+            {
+                return false;
+            }
+
+            var isConstruction = opCode == OpCodes.Newobj;
+            pops = method.ParameterTypes.Length + (method.HasThis && !isConstruction ? 1 : 0);
+            pushes = isConstruction || method.ReturnsValue ? 1 : 0;
+            return true;
+        }
+
+        var popCount = PopCount(opCode.StackBehaviourPop);
+        var pushCount = PushCount(opCode.StackBehaviourPush);
+        if (popCount < 0 || pushCount < 0)
+        {
+            return false;
+        }
+
+        pops = popCount;
+        pushes = pushCount;
+        return true;
+    }
+
+    /// <summary>The fixed number of values a pop behaviour takes, or -1 when it is not fixed (<c>Varpop</c>).</summary>
+    private static int PopCount(StackBehaviour behaviour) => SlotCount(behaviour, "Pop");
+
+    /// <summary>The fixed number of values a push behaviour leaves, or -1 when it is not fixed (<c>Varpush</c>).</summary>
+    private static int PushCount(StackBehaviour behaviour) => SlotCount(behaviour, "Push");
+
+    /// <summary>
+    /// Reads a stack behaviour's slot count from its name, which spells one segment per slot
+    /// (<c>Popref_popi_popi</c> takes three, <c>Push1_push1</c> leaves two, <c>Pop0</c> none); -1 for
+    /// a variable behaviour.
+    /// </summary>
+    private static int SlotCount(StackBehaviour behaviour, string prefix)
+    {
+        var name = behaviour.ToString();
+        if (!name.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            return -1;
+        }
+
+        return string.Equals(name, prefix + "0", StringComparison.Ordinal) ? 0 : name.Count(static c => c == '_') + 1;
+    }
 
     /// <summary>
     /// The type credited with a code. Compiler-generated nested types (lambda closures, async state

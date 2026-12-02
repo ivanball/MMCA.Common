@@ -110,7 +110,7 @@ public static partial class ArchitectureRules
         }
         else if (IsErrorFactory(callee))
         {
-            pushed = PurePushArgument(call, callee.ParameterTypes.Length);
+            pushed = ArgumentPush(call, callee.ParameterTypes.Length);
         }
 
         return pushed is { Operand: string literal } && pushed.OpCode == OpCodes.Ldstr ? literal : null;

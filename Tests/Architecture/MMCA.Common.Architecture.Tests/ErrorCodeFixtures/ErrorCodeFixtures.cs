@@ -1,3 +1,4 @@
+using System.Globalization;
 using MMCA.Common.Domain.Invariants;
 using MMCA.Common.Shared.Abstractions;
 
@@ -67,8 +68,9 @@ internal static class ThrottledErrors
 /// <summary>
 /// Hands its codes to the framework's <c>CommonInvariants.Ensure*</c> helpers, which build the
 /// <c>Error.Invariant</c> inside MMCA.Common.Domain: the catalog must still read each code from this
-/// type's IL. One code collides with <see cref="SubjectErrors"/>, and one (through a generic helper)
-/// carries no module prefix.
+/// type's IL. One code collides with <see cref="SubjectErrors"/>, one (through a generic helper)
+/// carries no module prefix, and one unprefixed code is followed by an interpolated message, which
+/// compiles to a string handler between the code and the call.
 /// </summary>
 internal static class TicketInvariants
 {
@@ -80,6 +82,9 @@ internal static class TicketInvariants
 
     internal static Result EnsureId(int id) =>
         CommonInvariants.EnsureIdIsNotDefault(id, "TicketIdMissing", "Id is required", nameof(EnsureId), "Id");
+
+    internal static Result EnsureSubjectWithin(string subject, int limit) =>
+        CommonInvariants.EnsureStringMaxLength(subject, limit, "SubjectOverLimit", string.Create(CultureInfo.InvariantCulture, $"Subject must be at most {limit} characters"), nameof(EnsureSubjectWithin), "Subject");
 }
 
 /// <summary>Builds the same invariant code directly, so it collides with <see cref="TicketInvariants"/>.</summary>
