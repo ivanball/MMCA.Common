@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
+using Amazon.Runtime;
 using Amazon.SimpleNotificationService;
 using Amazon.SimpleNotificationService.Model;
 using AwesomeAssertions;
@@ -271,6 +272,26 @@ public sealed class SnsNativePushSenderTests
         await CreateSut().SendToUsersAsync([1], "Hello", "World", cancellationToken: TestContext.Current.CancellationToken);
 
         _published.Should().ContainSingle().Which.TargetArn.Should().Be(EndpointArn("healthy"));
+    }
+
+    // G28-4: the INativePushSender contract. A credential chain that cannot resolve throws an
+    // AmazonClientException, which is neither a service exception nor a transport failure; it is
+    // counted and returned as the first failure like any other provider-side throw, never thrown.
+    [Fact]
+    public async Task SendToUsersAsync_AnyProviderSideThrow_BecomesTheFirstFailure_NotAnException()
+    {
+        SetupUser("1", Row("a", "1", "a"));
+        var noCredentials = new AmazonClientException("Failed to resolve AWS credentials from the default chain.");
+        _sns.Setup(x => x.PublishAsync(It.IsAny<PublishRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(noCredentials);
+        _dynamoDb.Setup(x => x.QueryAsync(
+                It.Is<QueryRequest>(r => r.ExpressionAttributeValues[":user"].S == "2"), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AmazonClientException("Failed to resolve AWS credentials from the default chain."));
+
+        var outcome = await CreateSut().SendToUsersAsync([1, 2], "Hello", "World", cancellationToken: TestContext.Current.CancellationToken);
+
+        outcome.FirstFailure.Should().BeSameAs(noCredentials);
+        outcome.Android.Should().Be(new NativePushPlatformCounts(Sent: 0, Failed: 1));
     }
 
     [Fact]

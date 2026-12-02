@@ -23,6 +23,9 @@ internal sealed class FakeFcmMessagingClient : IFcmMessagingClient
 
     public Func<string, FcmSendOutcome> OutcomeFor { get; set; } = _ => FcmSendOutcome.Success;
 
+    /// <summary>Gets or sets an exception every send call throws, as the real client does when it cannot build itself.</summary>
+    public Exception? SendException { get; set; }
+
     /// <summary>The message as the FCM HTTP v1 API receives it.</summary>
     /// <param name="message">The message.</param>
     /// <returns>The JSON object.</returns>
@@ -37,6 +40,11 @@ internal sealed class FakeFcmMessagingClient : IFcmMessagingClient
     public Task<IReadOnlyList<FcmSendOutcome>> SendEachAsync(IReadOnlyList<Message> messages, CancellationToken cancellationToken)
     {
         SendEachCalls.Add(messages);
+        if (SendException is not null)
+        {
+            return Task.FromException<IReadOnlyList<FcmSendOutcome>>(SendException);
+        }
+
         return Task.FromResult<IReadOnlyList<FcmSendOutcome>>([.. messages.Select(m => OutcomeFor(TokenOf(m)))]);
     }
 }

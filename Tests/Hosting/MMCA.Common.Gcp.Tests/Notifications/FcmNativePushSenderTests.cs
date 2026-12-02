@@ -145,6 +145,49 @@ public sealed class FcmNativePushSenderTests
         outcome.FirstFailure.Should().BeSameAs(quota);
     }
 
+    // G28-4: the INativePushSender contract. The messaging client resolves Application Default
+    // Credentials on first use, and a host without them gets an InvalidOperationException, which is
+    // not a FirebaseException; it is counted and returned as the first failure, never thrown. A
+    // non-gRPC registry failure is held to the same contract.
+    [Fact]
+    public async Task SendToUsersAsync_AnyProviderSideThrow_BecomesTheFirstFailure_NotAnException()
+    {
+        AddInstallation("a", "1");
+        AddInstallation("b", "1");
+        var noCredentials = new InvalidOperationException("The Application Default Credentials are not available.");
+        _messaging.SendException = noCredentials;
+
+        var outcome = await CreateSut().SendToUsersAsync([1], "Hello", "World", cancellationToken: TestContext.Current.CancellationToken);
+
+        outcome.FirstFailure.Should().BeSameAs(noCredentials);
+        outcome.HasFailures.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SendToUsersAsync_ANonGrpcRegistryFailure_BecomesTheFirstFailure_NotAnException()
+    {
+        var noCredentials = new InvalidOperationException("The Application Default Credentials are not available.");
+        _registry.QueryException = noCredentials;
+
+        var outcome = await CreateSut().SendToUsersAsync([1], "Hello", "World", cancellationToken: TestContext.Current.CancellationToken);
+
+        outcome.FirstFailure.Should().BeSameAs(noCredentials);
+        _messaging.SendEachCalls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SendToUsersAsync_TheCallersOwnCancellation_StillPropagates()
+    {
+        AddInstallation("a", "1");
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        _messaging.SendException = new OperationCanceledException(cts.Token);
+
+        var act = () => CreateSut().SendToUsersAsync([1], "Hello", "World", cancellationToken: cts.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
     [Fact]
     public async Task SendToUsersAsync_AllDelivered_ReportsNoFailure()
     {

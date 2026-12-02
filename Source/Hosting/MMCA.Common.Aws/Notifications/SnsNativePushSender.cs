@@ -1,4 +1,3 @@
-using Amazon.Runtime;
 using Amazon.SimpleNotificationService;
 using Amazon.SimpleNotificationService.Model;
 using Microsoft.Extensions.Logging;
@@ -15,7 +14,10 @@ namespace MMCA.Common.Aws.Notifications;
 /// <para>
 /// Best-effort, like the channel itself: one failing endpoint or user lookup is logged and the rest
 /// still receive. An endpoint SNS reports disabled (the platform rejected its token) or missing is
-/// removed together with its row, so a dead device stops costing a publish on every send.
+/// removed together with its row, so a dead device stops costing a publish on every send. Every
+/// failure but the caller's own cancellation is counted rather than thrown (the
+/// <see cref="INativePushSender"/> contract): a service error, a transport failure and a credential
+/// chain that cannot resolve (an <c>AmazonClientException</c>, which is not a service exception) alike.
 /// </para>
 /// <para>
 /// One publish per ENDPOINT, not per row: two installation ids holding the same device token share
@@ -53,7 +55,7 @@ internal sealed partial class SnsNativePushSender(
             {
                 installations = await registry.QueryByUserAsync(userKey, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is AmazonServiceException || IsTransportFailure(ex, cancellationToken))
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 LogInstallationLookupFailed(logger, ex, userKey);
 
@@ -97,7 +99,7 @@ internal sealed partial class SnsNativePushSender(
             await RemoveStaleAsync(endpoint, cancellationToken).ConfigureAwait(false);
             return ex;
         }
-        catch (Exception ex) when (ex is AmazonServiceException || IsTransportFailure(ex, cancellationToken))
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             LogPublishFailed(logger, ex, endpoint.Key);
             return ex;
@@ -119,7 +121,7 @@ internal sealed partial class SnsNativePushSender(
                 await registry.DeleteIfEndpointAsync(installation.InstallationId, endpoint.Key, cancellationToken).ConfigureAwait(false);
             }
         }
-        catch (Exception ex) when (ex is AmazonServiceException || IsTransportFailure(ex, cancellationToken))
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             LogStaleEndpointRemovalFailed(logger, ex, endpoint.Key);
         }
@@ -139,17 +141,6 @@ internal sealed partial class SnsNativePushSender(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Removing the stale SNS endpoint {EndpointArn} failed")]
     private static partial void LogStaleEndpointRemovalFailed(ILogger logger, Exception exception, string endpointArn);
-
-    /// <summary>
-    /// A failure that never produced a service response: a connect or DNS failure, a dropped
-    /// connection, or a timeout after the client's own retries (surfaced as a <see cref="TimeoutException"/>
-    /// or as an <see cref="OperationCanceledException"/> the caller did not request). The AWS SDK lets these
-    /// escape unwrapped, so they are handled like a service failure; the caller's own cancellation
-    /// is never one: once it is requested, every exception keeps propagating. Same predicate as <c>S3FileStorageService</c>.
-    /// </summary>
-    private static bool IsTransportFailure(Exception exception, CancellationToken cancellationToken) =>
-        !cancellationToken.IsCancellationRequested
-        && exception is HttpRequestException or IOException or TimeoutException or OperationCanceledException;
 
     /// <summary>
     /// The per-platform endpoint counts of one send. An endpoint on a platform this adapter does not
