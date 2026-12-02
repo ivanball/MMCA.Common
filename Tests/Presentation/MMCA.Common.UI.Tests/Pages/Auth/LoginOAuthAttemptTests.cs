@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
@@ -9,8 +8,8 @@ using MMCA.Common.UI.Common.Settings;
 using MMCA.Common.UI.Pages.Auth;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.OAuth;
-using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
 using MMCA.Common.UI.Services.Preferences;
+using MMCA.Common.UI.Tests.Infrastructure;
 using Moq;
 
 namespace MMCA.Common.UI.Tests.Pages.Auth;
@@ -28,7 +27,7 @@ public sealed class LoginOAuthAttemptTests : BunitTestBase
 
     public LoginOAuthAttemptTests()
     {
-        _flowState = new OAuthFlowStateStore(new InMemoryCacheStore(), _clock);
+        _flowState = new OAuthFlowStateStore(new FakeLocalCacheStore(), _clock);
         var settings = new Mock<IOAuthUISettings>();
         settings.SetupGet(s => s.GoogleEnabled).Returns(true);
 
@@ -67,7 +66,7 @@ public sealed class LoginOAuthAttemptTests : BunitTestBase
     [Fact]
     public async Task ProviderButton_ClickedWhenDeviceStorageDropsTheAttempt_StaysOnLoginAndExplains()
     {
-        Services.AddSingleton(new OAuthFlowStateStore(new DroppingCacheStore(), _clock));
+        Services.AddSingleton(new OAuthFlowStateStore(new FakeLocalCacheStore { DropWrites = true }, _clock));
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo("/login");
         var cut = RenderUnderTest<Login>(_ => { });
@@ -104,39 +103,5 @@ public sealed class LoginOAuthAttemptTests : BunitTestBase
             .Where(pair => pair.StartsWith("state=", StringComparison.Ordinal))
             .Select(pair => Uri.UnescapeDataString(pair["state=".Length..]))
             .FirstOrDefault();
-    }
-
-    private sealed class InMemoryCacheStore : ILocalCacheStore
-    {
-        private readonly Dictionary<string, string> _entries = [];
-
-        public bool IsAvailable => true;
-
-        public Task SetAsync<T>(string key, T value, CancellationToken cancellationToken = default)
-        {
-            _entries[key] = JsonSerializer.Serialize(value);
-            return Task.CompletedTask;
-        }
-
-        public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_entries.TryGetValue(key, out var json) ? JsonSerializer.Deserialize<T>(json) : default);
-
-        public Task RemoveAsync(string key, CancellationToken cancellationToken = default)
-        {
-            _entries.Remove(key);
-            return Task.CompletedTask;
-        }
-    }
-
-    // Reports itself available but keeps nothing (storage full, site data blocked, private mode).
-    private sealed class DroppingCacheStore : ILocalCacheStore
-    {
-        public bool IsAvailable => true;
-
-        public Task SetAsync<T>(string key, T value, CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-        public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default) => Task.FromResult<T?>(default);
-
-        public Task RemoveAsync(string key, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

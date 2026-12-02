@@ -1,8 +1,8 @@
-﻿using System.Text.Json;
-using AwesomeAssertions;
+﻿using AwesomeAssertions;
 using MMCA.Common.UI.Pages.Common;
 using MMCA.Common.UI.Services.Capabilities.DeviceStatus;
 using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
+using MMCA.Common.UI.Tests.Infrastructure;
 
 namespace MMCA.Common.UI.Tests.Pages.Common;
 
@@ -53,7 +53,7 @@ public sealed class OfflineFirstPageSnapshotTests
 
         await snapshot.RememberAsync((Page, 7), page: 2, Xunit.TestContext.Current.CancellationToken);
 
-        store.Entries.Should().BeEmpty();
+        store.Keys.Should().BeEmpty();
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class OfflineFirstPageSnapshotTests
 
         await snapshot.RememberAsync((Page, 7), page: 1, Xunit.TestContext.Current.CancellationToken);
 
-        store.Entries.Should().BeEmpty();
+        store.Keys.Should().BeEmpty();
         snapshot.CanServe(1).Should().BeFalse();
         (await snapshot.TryReadAsync(page: 1, Xunit.TestContext.Current.CancellationToken)).Should().BeNull();
     }
@@ -133,38 +133,6 @@ public sealed class OfflineFirstPageSnapshotTests
 
     private static OfflineFirstPageSnapshot<string> Build(ILocalCacheStore store, bool online, string? userScope = null) =>
         new(store, new FakeConnectivity(online), CacheKey, userScope);
-
-    /// <summary>
-    /// In-memory <see cref="ILocalCacheStore"/> that JSON round-trips every value, so the snapshot's
-    /// own cached-page shape is genuinely exercised rather than handed back by reference.
-    /// </summary>
-    private sealed class FakeLocalCacheStore : ILocalCacheStore
-    {
-        public Dictionary<string, string> Entries { get; } = [];
-
-        public bool IsAvailable { get; init; } = true;
-
-        public Task SetAsync<T>(string key, T value, CancellationToken cancellationToken = default)
-        {
-            Entries[key] = JsonSerializer.Serialize(value);
-            return Task.CompletedTask;
-        }
-
-        public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Entries.TryGetValue(key, out var json) ? JsonSerializer.Deserialize<T>(json) : default);
-
-        public Task RemoveAsync(string key, CancellationToken cancellationToken = default)
-        {
-            Entries.Remove(key);
-            return Task.CompletedTask;
-        }
-
-        public Task ClearAsync(CancellationToken cancellationToken = default)
-        {
-            Entries.Clear();
-            return Task.CompletedTask;
-        }
-    }
 
     private sealed class FakeConnectivity(bool isOnline) : IConnectivityStatusService
     {

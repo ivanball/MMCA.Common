@@ -6,6 +6,7 @@ using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.UI.Services.Api;
 using MMCA.Common.UI.Services.Offline;
+using MMCA.Common.UI.Tests.Infrastructure;
 using Moq;
 
 namespace MMCA.Common.UI.Tests.Services.Offline;
@@ -26,7 +27,7 @@ public sealed class OfflineWriteQueueRetryTests : IDisposable
     private static readonly TimeSpan WaitBudget = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan OneTick = TimeSpan.FromTicks(1);
 
-    private readonly InMemoryLocalCacheStore _store = new();
+    private readonly FakeLocalCacheStore _store = new() { YieldOnEachCall = true };
     private readonly ControllableConnectivityService _connectivity = new();
     private readonly SwitchableAuthenticationStateProvider _auth = SwitchableAuthenticationStateProvider.SignedInAs("7");
     private readonly CountingTimeProvider _time = new(new FakeTimeProvider(new DateTimeOffset(2026, 11, 11, 9, 0, 0, TimeSpan.Zero)));
