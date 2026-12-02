@@ -153,13 +153,22 @@ internal sealed class MetadataModule
                 .Select(c => DecodeType(Reader.GetGenericParameterConstraint(c).Type, scope)),
         ];
 
+    /// <summary>True for <c>System.Void</c>, modified or not (an init accessor returns <c>void modreq(IsExternalInit)</c>).</summary>
+    private static bool IsVoid(TypeSig type) =>
+        type.FullName.StartsWith("System.Void", StringComparison.Ordinal)
+        && (type.FullName.Length == "System.Void".Length || type.FullName["System.Void".Length] == ' ');
+
     /// <summary>Resolves the operand of a <c>call</c>, <c>newobj</c>, <c>ldftn</c> or method <c>ldtoken</c>.</summary>
     internal MethodOperand ResolveMethod(EntityHandle handle, GenericScope bodyScope)
     {
         if (handle.Kind == HandleKind.MethodDefinition)
         {
             var method = _methodsByHandle[(MethodDefinitionHandle)handle];
-            return new MethodOperand(method.DeclaringType.Sig, method.Name, method.ParameterTypes, [], method.DeclaringType.Handle);
+            return new MethodOperand(method.DeclaringType.Sig, method.Name, method.ParameterTypes, [], method.DeclaringType.Handle)
+            {
+                HasThis = !method.IsStatic,
+                ReturnsValue = !IsVoid(method.ReturnType),
+            };
         }
 
         if (handle.Kind == HandleKind.MemberReference)
@@ -167,7 +176,11 @@ internal sealed class MetadataModule
             var reference = Reader.GetMemberReference((MemberReferenceHandle)handle);
             var (declaringType, declaringDefinition, scope) = MemberParent(reference.Parent, bodyScope);
             var signature = reference.DecodeMethodSignature(Provider, scope);
-            return new MethodOperand(declaringType, Reader.GetString(reference.Name), signature.ParameterTypes, [], declaringDefinition);
+            return new MethodOperand(declaringType, Reader.GetString(reference.Name), signature.ParameterTypes, [], declaringDefinition)
+            {
+                HasThis = signature.Header.IsInstance,
+                ReturnsValue = !IsVoid(signature.ReturnType),
+            };
         }
 
         if (handle.Kind == HandleKind.MethodSpecification)

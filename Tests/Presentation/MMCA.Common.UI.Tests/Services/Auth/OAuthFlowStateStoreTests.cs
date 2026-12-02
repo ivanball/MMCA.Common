@@ -1,10 +1,9 @@
-using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.UI.Services.Auth.OAuth;
-using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
+using MMCA.Common.UI.Tests.Infrastructure;
 
 namespace MMCA.Common.UI.Tests.Services.Auth;
 
@@ -16,7 +15,7 @@ namespace MMCA.Common.UI.Tests.Services.Auth;
 /// </summary>
 public sealed class OAuthFlowStateStoreTests
 {
-    private readonly FakeCacheStore _store = new();
+    private readonly FakeLocalCacheStore _store = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
 
     [Fact]
@@ -106,7 +105,7 @@ public sealed class OAuthFlowStateStoreTests
     [Fact]
     public async Task OnAHostWithNoDurableStorage_TheCompletionIsRefused()
     {
-        var sut = new OAuthFlowStateStore(new FakeCacheStore { IsAvailable = false }, _time);
+        var sut = new OAuthFlowStateStore(new FakeLocalCacheStore { IsAvailable = false }, _time);
 
         sut.IsEnforced.Should().BeFalse();
         (await sut.BeginAsync(TestContext.Current.CancellationToken)).Should().BeNull();
@@ -119,7 +118,7 @@ public sealed class OAuthFlowStateStoreTests
     [Fact]
     public async Task BeginAsync_WhenTheStoreDropsTheWrite_ThrowsInsteadOfArmingAnUnpersistedAttempt()
     {
-        var sut = new OAuthFlowStateStore(new DroppingCacheStore(), _time);
+        var sut = new OAuthFlowStateStore(new FakeLocalCacheStore { DropWrites = true }, _time);
 
         Func<Task> act = () => sut.BeginAsync(TestContext.Current.CancellationToken);
 
@@ -147,44 +146,5 @@ public sealed class OAuthFlowStateStoreTests
         withStarted.Should().BeFalse("nothing durable binds the completion to this client");
         withAnyValue.Should().BeFalse();
         withNone.Should().BeFalse();
-    }
-
-    private sealed class DroppingCacheStore : ILocalCacheStore
-    {
-        public bool IsAvailable => true;
-
-        public Task SetAsync<T>(string key, T value, CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-        public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default) => Task.FromResult<T?>(default);
-
-        public Task RemoveAsync(string key, CancellationToken cancellationToken = default) => Task.CompletedTask;
-    }
-
-    private sealed class FakeCacheStore : ILocalCacheStore
-    {
-        private readonly Dictionary<string, string> _entries = [];
-
-        public bool IsAvailable { get; init; } = true;
-
-        public Task SetAsync<T>(string key, T value, CancellationToken cancellationToken = default)
-        {
-            _entries[key] = JsonSerializer.Serialize(value);
-            return Task.CompletedTask;
-        }
-
-        public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_entries.TryGetValue(key, out var json) ? JsonSerializer.Deserialize<T>(json) : default);
-
-        public Task RemoveAsync(string key, CancellationToken cancellationToken = default)
-        {
-            _entries.Remove(key);
-            return Task.CompletedTask;
-        }
-
-        public Task ClearAsync(CancellationToken cancellationToken = default)
-        {
-            _entries.Clear();
-            return Task.CompletedTask;
-        }
     }
 }

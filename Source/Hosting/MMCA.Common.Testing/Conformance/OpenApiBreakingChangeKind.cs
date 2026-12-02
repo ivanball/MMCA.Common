@@ -41,4 +41,7 @@ public enum OpenApiBreakingChangeKind
 
     /// <summary>A media type the baseline request body accepted is no longer accepted.</summary>
     RemovedRequestMediaType,
+
+    /// <summary>A value a schema's <c>"enum"</c> listed in the baseline is no longer listed.</summary>
+    RemovedEnumValue,
 }

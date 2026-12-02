@@ -34,4 +34,9 @@
          without recompiling the harness. -->
     <None Update="Evaluation\Golden\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The invisible-character corpus, shared with MMCA.Common.Mcp.Tests: both packages compile the same
+         rule from Source/Build/Text, so both copies run the same cases. -->
+    <Compile Include="..\..\Shared\Text\InvisibleTextCorpus.cs" Link="Shared\Text\InvisibleTextCorpus.cs" />
+  </ItemGroup>
 </Project>

@@ -39,9 +39,15 @@ public sealed class MauiLocalNotificationService : ILocalNotificationService
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentException">
+    /// <see cref="LocalNotificationRequest.DeepLinkRoute"/> is set but is not an app-relative route that
+    /// is safe to publish. Checked here so a caller bug fails when the reminder is scheduled, not when
+    /// the attendee taps it.
+    /// </exception>
     public async Task ScheduleAsync(LocalNotificationRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        NotificationTapRoute.EnsureSchedulable(request.DeepLinkRoute);
 
         if (request.DeliverAt <= DateTimeOffset.Now)
         {

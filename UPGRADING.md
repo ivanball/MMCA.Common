@@ -32,6 +32,20 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [1.328.0] - 2026-12-02
+
+**Breaking (MMCA.Common.UI, MMCA.Common.UI.Web, MMCA.Common.UI.Maui):** `IFormFactor` is removed together with `WasmFormFactor`, `WebFormFactor`, `MauiFormFactor` and their registration helpers `AddWasmFormFactor()`, `AddCommonWebFormFactor()` and `AddMauiFormFactor()`. Nothing in the framework or the consumers read it, and `AddMmcaBlazorWebHost` no longer registers one. Fix: delete the `AddWasmFormFactor()` call in the WASM client `Program.cs` and the `AddMauiFormFactor()` call in `MauiProgram.cs`; there is no replacement.
+
+**Breaking (MMCA.Common.UI):** `IDevicePreferences.IsPersistent` is removed (with `InMemoryDevicePreferences`, `BrowserDevicePreferences` and `MauiDevicePreferences.IsPersistent`). No component gated on it. Fix: delete the member from any custom `IDevicePreferences` implementation or test double.
+
+**Breaking (MMCA.Common.UI):** `ILocalCacheStore.ClearAsync` is no longer a default interface member. The no-op default failed open: a custom store that forgot it kept the previous account's offline snapshots after sign-out. Fix: implement `Task ClearAsync(CancellationToken cancellationToken = default)` on any custom `ILocalCacheStore` (delete every entry the store holds).
+
+**Breaking (MMCA.Common.UI.Maui):** `MauiLocalCacheStore` takes its folder in the constructor, `new MauiLocalCacheStore(string directory)`, and exposes `MauiLocalCacheStore.FolderName` (`mmca-cache`). `UseMauiDeviceCapabilities` / `AddMauiDeviceCapabilities` register it over `Path.Combine(FileSystem.AppDataDirectory, MauiLocalCacheStore.FolderName)`, so a head using those calls changes nothing. Fix (only for a head that constructs the type itself): pass that path.
+
+**Breaking (MMCA.Common.Testing.Architecture):** `ArchitectureRules.PinnedPackageMajorBelow` (both overloads) and the two-argument `ArchitectureRules.ModulesDeclareLayers(map, required)` are removed. The first had no use left after the MassTransit exit; a banned package family uses `ArchitectureRules.NoPackageVersionWithPrefix`. Fix for the second: call `ModulesDeclareLayers(map, required, overrides: null)`; `LayerDependencyTestsBase` already does.
+
+**Breaking (MMCA.Common.Testing, MMCA.Common.Testing.E2E):** `FeatureManagementTestExtensions.ConfigureTestFeatureFlags` is removed (set `FeatureManagement:*` configuration directly), and `ResetPasswordPage.ResetAsync` and `ResetPasswordPage.SuccessAlert` are removed (no caller).
+
 ## [1.327.0] - 2026-12-01
 
 **Breaking (MMCA.Common.Application, MMCA.Common.Domain, identity):** the find-the-account-by-address read is the framework's. `AuthenticationServiceBase<TUser>`, `ForgotPasswordHandlerBase<TUser, TCommand>`, `SendEmailConfirmationHandlerBase<TUser, TCommand>`, `SendSignInLinkHandlerBase<TUser, TCommand>` and `RedeemSignInLinkHandlerBase<TUser, TCommand>` no longer declare the abstract `FindUntrackedByEmailAsync`; `TUser` must implement the new `MMCA.Common.Domain.Auth.Credentials.IEmailIdentifiedUser` (`Email Email { get; }`, met by the aggregate's mapped `Email` property), and every base reads through `UserEmailLookup` (untracked, soft-delete filter on, through `GetReadRepository`). `UserEmailLookup.HasEmail<TUser>(Email?)` is public for an app's own existence check. `RedeemSignInLinkHandlerBase.OnEmailOwnershipProvedAsync` takes a `bool confirmedByThisRedemption` before the cancellation token (true when this redemption ran the aggregate's confirm transition), replacing state an app had to record inside its lookup override. Fix: add `IEmailIdentifiedUser` to the `User` aggregate, delete each `FindUntrackedByEmailAsync` override, add the new parameter to any `OnEmailOwnershipProvedAsync` override, and point mocked unit-of-work tests at `GetReadRepository<User, ...>().FirstOrDefaultAsync(predicate, includes, asTracking: false, ignoreQueryFilters: false, ct)`.

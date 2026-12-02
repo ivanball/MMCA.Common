@@ -109,6 +109,52 @@ public sealed class ErrorCatalogFitnessTests
             "the fixtures compile Tickets.NotFound, Tickets.AlreadyClosed, Tickets.Invalid, SomethingBroke and Error.NotFound as literals");
     }
 
+    [Fact]
+    public void CodeHandedToCommonInvariants_CollidingWithAnotherType_IsFlagged()
+    {
+        var act = () => ArchitectureRules.ErrorCodesAreUnique(_map, SharedCodes);
+
+        var message = act.Should().Throw<XunitException>().Which.Message;
+
+        message.Should().Contain("Tickets.Subject.Empty", "a code passed to CommonInvariants is part of the catalog");
+        message.Should().Contain(nameof(TicketInvariants), "the type calling the helper owns the code");
+        message.Should().Contain(nameof(SubjectErrors));
+    }
+
+    [Fact]
+    public void UnprefixedCodeHandedToAGenericInvariantHelper_IsFlagged()
+    {
+        var act = () => ArchitectureRules.ErrorCodesUseAnAllowedPrefix(_map, IsTicketsCode, SharedCodes);
+
+        var message = act.Should().Throw<XunitException>().Which.Message;
+
+        message.Should().Contain("TicketIdMissing", "a generic Ensure* helper takes its code in the same trailing position");
+        message.Should().NotContain("Tickets.Subject.TooLong", "a correctly prefixed invariant code passes");
+    }
+
+    [Fact]
+    public void CodeFollowedByAnInterpolatedMessage_IsRead()
+    {
+        var act = () => ArchitectureRules.ErrorCodesUseAnAllowedPrefix(_map, IsTicketsCode, SharedCodes);
+
+        var message = act.Should().Throw<XunitException>().Which.Message;
+
+        message.Should().Contain("SubjectOverLimit", "the string handler an interpolated message builds is stepped over, not a blind spot");
+        message.Should().NotContain(
+            $"? {nameof(TicketInvariants)}.{nameof(TicketInvariants.EnsureSubjectWithin)}",
+            "a code the walk can read is not reported as UNVERIFIABLE");
+    }
+
+    [Fact]
+    public void DistinctCodeCount_IncludesInvariantHelperCodes()
+    {
+        var count = ArchitectureRules.DistinctErrorCodeCount(_map);
+
+        count.Should().BeGreaterThanOrEqualTo(
+            9,
+            "the five literal factory codes plus Tickets.Subject.Empty, Tickets.Subject.TooLong, TicketIdMissing and SubjectOverLimit");
+    }
+
     /// <summary>The fixture catalog's prefix convention, standing in for a consumer's module names.</summary>
     private static bool IsTicketsCode(string code) => code.StartsWith("Tickets.", StringComparison.Ordinal);
 

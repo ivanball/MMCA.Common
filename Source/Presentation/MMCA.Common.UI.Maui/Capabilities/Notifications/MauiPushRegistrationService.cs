@@ -106,20 +106,25 @@ public sealed partial class MauiPushRegistrationService(
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Takes the same lock as <see cref="RegisterAsync"/>. A registration still in flight at sign-out
+    /// (a Firebase <c>OnNewToken</c> pass) could otherwise PUT after this DELETE and leave a live
+    /// device row bound to the signed-out user; waiting for it also means the delete names the id
+    /// that registration settled on, including one it minted after a 409.
+    /// </remarks>
     public async Task UnregisterAsync(CancellationToken cancellationToken = default)
     {
         try
         {
-            var installationId = await devicePreferences.GetAsync<string?>(InstallationIdKey, null, cancellationToken).ConfigureAwait(false);
-            if (string.IsNullOrWhiteSpace(installationId))
+            await _registration.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                return;
+                await UnregisterCoreAsync(cancellationToken).ConfigureAwait(false);
             }
-
-            using var client = httpClientFactory.CreateClient("APIClient");
-            using var response = await client.DeleteAsync(
-                new Uri($"Notifications/Devices/{Uri.EscapeDataString(installationId)}", UriKind.Relative),
-                cancellationToken).ConfigureAwait(false);
+            finally
+            {
+                _registration.Release();
+            }
         }
 #pragma warning disable CA1031 // Do not catch general exception types — unregistration is best-effort
         catch (Exception ex)
@@ -127,6 +132,20 @@ public sealed partial class MauiPushRegistrationService(
         {
             LogUnregistrationFailed(logger, ex);
         }
+    }
+
+    private async Task UnregisterCoreAsync(CancellationToken cancellationToken)
+    {
+        var installationId = await devicePreferences.GetAsync<string?>(InstallationIdKey, null, cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(installationId))
+        {
+            return;
+        }
+
+        using var client = httpClientFactory.CreateClient("APIClient");
+        using var response = await client.DeleteAsync(
+            new Uri($"Notifications/Devices/{Uri.EscapeDataString(installationId)}", UriKind.Relative),
+            cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<string> GetOrCreateInstallationIdAsync(CancellationToken cancellationToken)

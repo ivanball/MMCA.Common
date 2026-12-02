@@ -3,6 +3,8 @@ using Google.Api.Gax.ResourceNames;
 using Google.Cloud.SecretManager.V1;
 using Grpc.Core;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MMCA.Common.Gcp.Secrets;
 
@@ -26,11 +28,12 @@ namespace MMCA.Common.Gcp.Secrets;
 /// the services that read them are registered. A secret that cannot be read then fails startup,
 /// naming it. With a reload interval, later loads run on a one-shot timer re-armed after each run (so
 /// two loads never overlap), and a failed one keeps the values already loaded (recorded in
-/// <see cref="LastReloadFailure"/>) rather than blanking settings the host is using, the same posture
-/// as the Key Vault provider.
+/// <see cref="LastReloadFailure"/> and logged as a warning through
+/// <see cref="ReloadLogger"/>) rather than blanking settings the host is using, the same posture as
+/// the Key Vault provider.
 /// </para>
 /// </summary>
-internal sealed class GoogleSecretManagerConfigurationProvider : ConfigurationProvider, IDisposable
+internal sealed partial class GoogleSecretManagerConfigurationProvider : ConfigurationProvider, IDisposable
 {
     private const string KeyDelimiter = "--";
     private const string LatestVersion = "latest";
@@ -63,6 +66,13 @@ internal sealed class GoogleSecretManagerConfigurationProvider : ConfigurationPr
 
     /// <summary>Gets the failure of the most recent timed reload, or <see langword="null"/> when it succeeded.</summary>
     internal Exception? LastReloadFailure { get; private set; }
+
+    /// <summary>
+    /// Gets or sets the logger a failed timed reload is written to. The provider is built while the
+    /// configuration loads, before the host has a logger, so it starts with a null logger and
+    /// <see cref="GoogleSecretManagerReloadLogging"/> attaches the host's own when the host starts.
+    /// </summary>
+    internal ILogger ReloadLogger { get; set; } = NullLogger.Instance;
 
     /// <summary>
     /// Maps a secret id onto its configuration key: the prefix stripped, each <c>--</c> replaced by
@@ -133,6 +143,7 @@ internal sealed class GoogleSecretManagerConfigurationProvider : ConfigurationPr
             // A throttled call, a network blip or a revoked grant must not take down a host that
             // already has its values: keep them and try again on the next tick.
             LastReloadFailure = ex;
+            LogReloadFailed(ReloadLogger, ex, _namePrefix);
         }
         finally
         {
@@ -216,6 +227,9 @@ internal sealed class GoogleSecretManagerConfigurationProvider : ConfigurationPr
                 ex);
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A timed reload of the Secret Manager secrets under {NamePrefix} failed; the values already loaded stay in use and the next tick retries")]
+    private static partial void LogReloadFailed(ILogger logger, Exception exception, string namePrefix);
 
     private bool HasSameData(Dictionary<string, string?> fresh) =>
         fresh.Count == Data.Count

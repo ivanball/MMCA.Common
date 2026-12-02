@@ -53,6 +53,35 @@ public abstract class FileStorageServiceFailureTestsBase
         result.Errors.Should().ContainSingle().Which.Code.Should().Be("FileStorage.UploadFailed");
     }
 
+    // G28-5: one shared transport-failure classification. A timeout after the client's own retries is
+    // a Result failure too.
+    [Fact]
+    public async Task UploadAsync_ATimeout_IsTheUploadFailedResult()
+    {
+        FailUploadWith(new TimeoutException("The operation has timed out"));
+        await using var content = new MemoryStream([1]);
+
+        var result = await CreateSut().UploadAsync("a.png", content, "image/png", TestContext.Current.CancellationToken);
+
+        result.IsFailure.Should().BeTrue();
+        result.Errors.Should().ContainSingle().Which.Code.Should().Be("FileStorage.UploadFailed");
+    }
+
+    // G28-5: once the caller has cancelled, nothing is a transport failure: the aborted call's
+    // exception propagates on every store instead of becoming a failed Result on some of them.
+    [Fact]
+    public async Task UploadAsync_ATransportFailureDuringTheCallersCancellation_Propagates()
+    {
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        FailUploadWith(new IOException("connection aborted"));
+        await using var content = new MemoryStream([1]);
+
+        var act = () => CreateSut().UploadAsync("a.png", content, "image/png", cancellation.Token);
+
+        await act.Should().ThrowAsync<IOException>();
+    }
+
     [Fact]
     public async Task UploadAsync_RejectsNullOptions()
     {

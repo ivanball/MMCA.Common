@@ -8,7 +8,8 @@ namespace MMCA.Common.Architecture.Tests.Governance.Privacy;
 /// The audited-secret rule over the framework's own Domain assembly (inherited fact), plus a
 /// self-test of the rule over the fixtures beside <see cref="AuditedWithUnmarkedSecret"/>: an unmarked
 /// secret on an audited entity fails and is named, while <c>[Sensitive]</c>, <c>[Pii]</c> and a type
-/// that is not audited each pass.
+/// that is not audited each pass. The framework's Domain declares no <c>IAuditedEntity</c>, so the
+/// inherited non-vacuity floor stays at its default of 0 here; consumers raise it to their count.
 /// </summary>
 public sealed class AuditedSecretConventionTests : AuditedSecretConventionTestsBase
 {
@@ -40,4 +41,19 @@ public sealed class AuditedSecretConventionTests : AuditedSecretConventionTestsB
     public void MarkedSecretOrUnauditedType_Passes(Type type) =>
         FluentActions.Invoking(() => ArchitectureRules.AuditedSecretsAreMarked([type]))
             .Should().NotThrow();
+
+    [Fact]
+    public void FloorAboveTheDiscoveredCount_FailsTheNonVacuityGuard()
+    {
+        var act = () => new OverFlooredAuditedSecretTests().AuditedEntities_AreDiscovered_GateIsNotVacuous();
+
+        act.Should().Throw<XunitException>().Which.Message.Should().Contain("audited entities");
+    }
+
+    private sealed class OverFlooredAuditedSecretTests : AuditedSecretConventionTestsBase
+    {
+        protected override IArchitectureMap Map { get; } = new CommonArchitectureMap();
+
+        protected override int MinimumAuditedEntities => int.MaxValue;
+    }
 }

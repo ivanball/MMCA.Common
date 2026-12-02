@@ -27,7 +27,7 @@ public sealed class LayerDependencyOverrideTests
             Full("Conference"),
             Thin("Notification"));
 
-        Action act = () => ArchitectureRules.ModulesDeclareLayers(map, FiveLayers);
+        Action act = () => ArchitectureRules.ModulesDeclareLayers(map, FiveLayers, overrides: null);
 
         act.Should().Throw<Exception>()
             .WithMessage("*module 'Notification' declares no Layer.Domain*");
@@ -92,13 +92,11 @@ public sealed class LayerDependencyOverrideTests
     }
 
     [Fact]
-    public void ModulesDeclareLayers_TwoArgumentOverloadIsUnchanged()
+    public void ModulesDeclareLayers_NullOverrides_PassWhenEveryModuleDeclaresTheFullList()
     {
-        // The existing public overload is what every current consumer calls; it must keep behaving as
-        // the strict default.
         var map = new FakeArchitectureMap(Full("Conference"), Full("Engagement"));
 
-        Action act = () => ArchitectureRules.ModulesDeclareLayers(map, FiveLayers);
+        Action act = () => ArchitectureRules.ModulesDeclareLayers(map, FiveLayers, overrides: null);
 
         act.Should().NotThrow();
     }

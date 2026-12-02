@@ -25,8 +25,9 @@ internal sealed class DirectSavingHandler : IDomainEventHandler<FixtureDomainEve
 
 /// <summary>
 /// The real-world shape: the handler delegates to a service, which delegates to a writer, which
-/// saves. Two hops, both through <see langword="async"/> methods, so the walk must follow the compiler-generated
-/// state machines to see anything at all.
+/// saves. Two hops: hop one (<see cref="PointsAwarder.AwardAsync"/>) is a plain Task-returning call, and
+/// hop two (<see cref="PointsWriter.WriteAsync"/>) is <see langword="async"/>, so the walk must follow
+/// its compiler-generated state machine to see the save at all.
 /// </summary>
 internal sealed class TransitiveSavingHandler : IDomainEventHandler<FixtureDomainEvent>
 {

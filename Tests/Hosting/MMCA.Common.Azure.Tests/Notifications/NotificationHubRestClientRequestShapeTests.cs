@@ -435,6 +435,10 @@ public sealed class NotificationHubRestClientRequestShapeTests
         handler.Requests.Should().HaveCount(attempts);
     }
 
+    // The SDK classification, retry counts unchanged, with one deliberate departure: the SDK let a
+    // timed-out attempt (or a cancellation the caller did not request) escape as the raw
+    // TaskCanceledException, which broke the registrar's Result contract; it now surfaces as a
+    // transient hub failure.
     public static TheoryData<string, string, string, int> TransportTable
     {
         get
@@ -447,7 +451,9 @@ public sealed class NotificationHubRestClientRequestShapeTests
                 ("connection refused", "permanent", 1),
                 ("host not found", "permanent", 1),
                 ("plain http failure", "permanent", 1),
-                ("client timeout", nameof(TaskCanceledException), 4),
+                ("client timeout", "transient", 4),
+                ("bare timeout", "transient", 4),
+                ("unrequested cancellation", "transient", 4),
             ];
             foreach (var operation in new[] { "put", "get", "delete", "list", "send" })
             {
@@ -472,6 +478,8 @@ public sealed class NotificationHubRestClientRequestShapeTests
             "connection refused" => () => new HttpRequestException("x", new SocketException((int)SocketError.ConnectionRefused)),
             "host not found" => () => new HttpRequestException("x", new SocketException((int)SocketError.HostNotFound)),
             "plain http failure" => () => new HttpRequestException("x"),
+            "bare timeout" => () => new TimeoutException("timed out"),
+            "unrequested cancellation" => () => new TaskCanceledException("cancelled by something other than the caller"),
             _ => () => new TaskCanceledException("timed out", new TimeoutException()),
         };
         var handler = new RecordingHandler(_ => Status(HttpStatusCode.OK)) { Throw = make };

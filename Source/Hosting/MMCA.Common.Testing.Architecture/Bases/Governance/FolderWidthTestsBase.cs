@@ -8,8 +8,8 @@ namespace MMCA.Common.Testing.Architecture;
 /// <see cref="RepoRoot"/> and, when it has documented exceptions, its
 /// <see cref="ExemptFolderSuffixes"/>. A <c>.razor</c> component and its code-behind count as one
 /// unit; resource files and generated files do not count at all; build output and tool-owned trees
-/// (<c>bin</c>, <c>obj</c>, <c>Migrations</c>, <c>Platforms</c>, <c>Resources</c>, <c>wwwroot</c>) are
-/// skipped outright.
+/// (<c>bin</c>, <c>obj</c>, <c>Migrations</c>, <c>wwwroot</c>, and <c>Platforms</c> directly beneath a
+/// MAUI head) are skipped outright. Hand-written code under a <c>Resources</c> folder counts.
 /// </summary>
 public abstract class FolderWidthTestsBase
 {

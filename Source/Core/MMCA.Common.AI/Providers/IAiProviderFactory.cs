@@ -28,7 +28,16 @@ public interface IAiProviderFactory
     /// <summary>
     /// Builds the provider client for the given, already validated, settings.
     /// </summary>
-    /// <param name="settings">The bound <c>Ai</c> section, with <see cref="AiSettings.Enabled"/> true.</param>
+    /// <remarks>
+    /// One validation rule serves every adapter: <see cref="AiSettings"/> itself (its data annotations
+    /// and <see cref="AiSettings.Validate"/>, run on start by <c>AddMmcaChatClient</c>) has already
+    /// refused an enabled section with a blank <see cref="AiSettings.Provider"/>,
+    /// <see cref="AiSettings.Model"/> or <see cref="AiSettings.ApiKey"/>, an invalid endpoint or timeout.
+    /// An implementation therefore reads those values as present and repeats none of the checks, so
+    /// every adapter fails the same way, at startup, with the same message. A caller that invokes
+    /// this method directly passes settings that satisfy the same rule.
+    /// </remarks>
+    /// <param name="settings">The bound and validated <c>Ai</c> section, with <see cref="AiSettings.Enabled"/> true.</param>
     /// <param name="serviceProvider">The host's service provider, for adapters that need a logger or an <c>HttpClient</c> factory.</param>
     /// <returns>An ungoverned client, which the caller wraps. Ownership passes to the pipeline.</returns>
     IChatClient Create(AiSettings settings, IServiceProvider serviceProvider);

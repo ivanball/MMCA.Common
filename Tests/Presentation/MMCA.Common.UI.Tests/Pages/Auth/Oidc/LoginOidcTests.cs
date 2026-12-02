@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AwesomeAssertions;
 using Bunit;
 using Bunit.TestDoubles;
@@ -9,9 +8,9 @@ using MMCA.Common.UI.Common.Settings;
 using MMCA.Common.UI.Pages.Auth;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.OAuth;
-using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
 using MMCA.Common.UI.Services.Navigation;
 using MMCA.Common.UI.Services.Preferences;
+using MMCA.Common.UI.Tests.Infrastructure;
 using Moq;
 
 namespace MMCA.Common.UI.Tests.Pages.Auth.Oidc;
@@ -32,7 +31,7 @@ public sealed class LoginOidcTests : BunitTestBase
     public LoginOidcTests()
     {
         Services.AddSingleton(new Mock<IAuthUIService>().Object);
-        Services.AddSingleton(new OAuthFlowStateStore(new InMemoryCacheStore()));
+        Services.AddSingleton(new OAuthFlowStateStore(new FakeLocalCacheStore()));
         Services.AddSingleton(_settings.Object);
         Services.AddSingleton(Options.Create(new ApiSettings { ApiEndpoint = "https://api.example.com/" }));
         Services.AddSingleton(new Mock<IUserPreferenceReader>().Object);
@@ -134,26 +133,4 @@ public sealed class LoginOidcTests : BunitTestBase
 
     private static AngleSharp.Dom.IElement ProviderButton(IRenderedComponent<Login> cut, string label) =>
         cut.FindAll("button").Single(e => e.GetAttribute("aria-label") == label);
-
-    private sealed class InMemoryCacheStore : ILocalCacheStore
-    {
-        private readonly Dictionary<string, string> _entries = [];
-
-        public bool IsAvailable => true;
-
-        public Task SetAsync<T>(string key, T value, CancellationToken cancellationToken = default)
-        {
-            _entries[key] = JsonSerializer.Serialize(value);
-            return Task.CompletedTask;
-        }
-
-        public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_entries.TryGetValue(key, out var json) ? JsonSerializer.Deserialize<T>(json) : default);
-
-        public Task RemoveAsync(string key, CancellationToken cancellationToken = default)
-        {
-            _entries.Remove(key);
-            return Task.CompletedTask;
-        }
-    }
 }

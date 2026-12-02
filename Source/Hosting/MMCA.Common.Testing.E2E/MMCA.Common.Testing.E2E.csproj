@@ -14,7 +14,7 @@
     <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Lets the ui-e2e tier cover AuthOutcomeRules directly: the four-way auth classification is a
+    <!-- Lets the ui-e2e tier cover AuthOutcomeRules directly: the three-way auth classification is a
          pure function, and asserting it needs no browser. -->
     <InternalsVisibleTo Include="MMCA.Common.UI.E2E.Tests" />
     <!-- Lets the package's own unit tests cover InstallableManifest, the installability rules the

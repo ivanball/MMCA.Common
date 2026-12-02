@@ -38,8 +38,7 @@ public static partial class ArchitectureRules
         ArgumentNullException.ThrowIfNull(types);
 
         var violations = types
-            .Where(static t => t.IsClass
-                && t.GetInterfaces().Any(static i => string.Equals(i.FullName, AuditedEntityFullName, StringComparison.Ordinal)))
+            .Where(IsAuditedEntity)
             .SelectMany(static t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .Where(static p => p.GetIndexParameters().Length == 0
                     && (p.PropertyType == typeof(string) || p.PropertyType == typeof(byte[]))
@@ -51,6 +50,29 @@ public static partial class ArchitectureRules
         ArchitectureAssert.NoViolations(violations,
             "a secret on an IAuditedEntity must carry [Sensitive] (or [Pii]) so the audit trail records the redaction placeholder instead of its value");
     }
+
+    /// <summary>
+    /// The number of distinct <c>IAuditedEntity</c> classes in the map's Domain assemblies, the population
+    /// <see cref="AuditedSecretsAreMarked(IArchitectureMap)"/> judges. Used by
+    /// <see cref="AuditedSecretConventionTestsBase"/> as a non-vacuity guard.
+    /// </summary>
+    /// <param name="map">The repo's architecture map.</param>
+    /// <returns>The count of distinct audited entity classes.</returns>
+    internal static int AuditedEntityCount(IArchitectureMap map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+
+        return map.OfLayer(Layer.Domain)
+            .SelectMany(assembly => assembly.LoadableTypes)
+            .Where(IsAuditedEntity)
+            .Distinct()
+            .Count();
+    }
+
+    /// <summary>True for a class implementing the audit-trail opt-in marker.</summary>
+    private static bool IsAuditedEntity(Type type) =>
+        type.IsClass
+        && type.GetInterfaces().Any(static i => string.Equals(i.FullName, AuditedEntityFullName, StringComparison.Ordinal));
 
     // Attribute.GetCustomAttributes walks an override back to the base declaration (the PropertyInfo
     // instance method ignores inherit for properties), matching the lookup of the audit trail itself.

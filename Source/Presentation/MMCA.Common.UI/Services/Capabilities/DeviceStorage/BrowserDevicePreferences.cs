@@ -17,9 +17,6 @@ public sealed class BrowserDevicePreferences : IDevicePreferences
     public BrowserDevicePreferences(CapabilitiesJsModule module) => _module = module;
 
     /// <inheritdoc />
-    public bool IsPersistent => true;
-
-    /// <inheritdoc />
     public async Task<T> GetAsync<T>(string key, T fallback, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);

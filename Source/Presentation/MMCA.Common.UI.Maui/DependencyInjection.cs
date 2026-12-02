@@ -1,4 +1,3 @@
-using MMCA.Common.UI.Maui.Capabilities;
 using MMCA.Common.UI.Maui.Capabilities.Accessibility;
 using MMCA.Common.UI.Maui.Capabilities.Auth;
 using MMCA.Common.UI.Maui.Capabilities.DeviceStatus;
@@ -10,7 +9,6 @@ using MMCA.Common.UI.Maui.Capabilities.Media;
 using MMCA.Common.UI.Maui.Capabilities.Notifications;
 using MMCA.Common.UI.Maui.Services;
 using MMCA.Common.UI.Maui.Theme;
-using MMCA.Common.UI.Services;
 using MMCA.Common.UI.Services.Auth.Devices;
 using MMCA.Common.UI.Services.Auth.Tokens;
 using MMCA.Common.UI.Services.Capabilities.Accessibility;
@@ -75,7 +73,8 @@ public static class DependencyInjection
             services.AddSingleton<ILocalNotificationService, MauiLocalNotificationService>();
             services.AddSingleton<IScreenshotService, MauiScreenshotService>();
             services.AddSingleton<IDevicePreferences, MauiDevicePreferences>();
-            services.AddSingleton<ILocalCacheStore, MauiLocalCacheStore>();
+            services.AddSingleton<ILocalCacheStore>(_ => new MauiLocalCacheStore(
+                Path.Combine(FileSystem.AppDataDirectory, MauiLocalCacheStore.FolderName)));
             services.AddSingleton<IBiometricAuthenticator, MauiBiometricAuthenticator>();
             services.AddSingleton<ISpeechToTextService, MauiSpeechToTextService>();
 
@@ -166,15 +165,6 @@ public static class DependencyInjection
         /// </summary>
         public IServiceCollection AddCommonMauiPublicLinkBuilder() =>
             services.AddScoped<IPublicLinkBuilder, MauiPublicLinkBuilder>();
-
-        /// <summary>
-        /// Registers the native <see cref="IFormFactor"/> (<see cref="MauiFormFactor"/>: DeviceInfo
-        /// idiom plus platform and version). Deliberately separate from
-        /// <see cref="AddMauiDeviceCapabilities"/> so heads that still register their own
-        /// implementation keep last-registration-wins control.
-        /// </summary>
-        public IServiceCollection AddMauiFormFactor() =>
-            services.AddSingleton<IFormFactor, MauiFormFactor>();
 
         /// <summary>
         /// Makes the head identify itself on every <c>"APIClient"</c> call: registers

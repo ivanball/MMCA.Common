@@ -65,6 +65,18 @@ public sealed class BrowserSensitiveFileSaverTests : BunitTestBase
         (await new NullSensitiveFileSaver().SaveAsync("user-data-42.json", "application/json", Payload, "My data"))
             .Should().BeFalse();
 
+    /// <summary>
+    /// G26-14: the default applies the same file-name check as the real heads, so a caller bug is not
+    /// hidden behind a plain "nothing presented" on a head or test that runs on the default.
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("..")]
+    [InlineData("exports/")]
+    public async Task NullSaver_FileNameWithNothingUsable_Throws(string fileName) =>
+        await FluentActions.Invoking(() => new NullSensitiveFileSaver().SaveAsync(fileName, "application/json", Payload, "My data"))
+            .Should().ThrowAsync<ArgumentException>();
+
     [Fact]
     public async Task Defaults_RegisterTheNullSaver_AndBrowserCapabilitiesOverrideIt()
     {

@@ -30,6 +30,12 @@
     <PackageReference Include="Microsoft.Extensions.AI" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The invisible-character rule ContentPolicyGuardrail strips before matching its markers, the
+         one MMCA.Common.Mcp's McpHiddenText applies. A linked source rather than a reference, so
+         this package keeps no MMCA reference. -->
+    <Compile Include="..\..\Build\Text\InvisibleText.cs" Link="Text\InvisibleText.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="..\..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 </Project>

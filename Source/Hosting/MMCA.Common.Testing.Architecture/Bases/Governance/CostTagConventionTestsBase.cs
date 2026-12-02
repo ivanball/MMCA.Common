@@ -77,7 +77,10 @@ public abstract partial class CostTagConventionTestsBase
 
     /// <summary>
     /// Each per-service database carries the same <c>service</c> dimension as the container app that
-    /// owns it, derived from the database name with <see cref="DatabaseNamePrefix"/> removed.
+    /// owns it, derived from the database name with <see cref="DatabaseNamePrefix"/> removed. Two
+    /// checks: every non-<c>existing</c> <c>Microsoft.Sql/servers/databases</c> resource declares a
+    /// <c>tags:</c> line carrying a <c>service:</c> key inside its own body (so a database added outside
+    /// the per-service loop cannot ship untagged), and the per-service loop keeps the union shape.
     /// </summary>
     [Fact]
     public void ServiceDatabases_CarryTheServiceTagOfTheOwningApp()
@@ -86,11 +89,37 @@ public abstract partial class CostTagConventionTestsBase
             because: "the database tag is derived by stripping the repo's database-name prefix, so the prefix must be named");
 
         var bicep = ReadEmbedded(BicepResource);
+
+        var databases = DatabaseDeclaration.Matches(bicep);
+        databases.Count.Should().BeGreaterThanOrEqualTo(
+            1,
+            because: "main.bicep must declare the per-service databases as Microsoft.Sql/servers/databases resources, so the tag check is not vacuous");
+
+        var untagged = databases
+            .Where(m => !ServiceTagLine.IsMatch(ResourceBody(bicep, m)))
+            .Select(static m => m.Groups["name"].Value)
+            .ToArray();
+
+        untagged.Should().BeEmpty(
+            because: "every database resource's own body must carry a tags line with a `service:` key, so its storage cost is attributable per service (untagged: "
+                + string.Join(", ", untagged) + ")");
+
         var expected = $"tags: union(commonTags, {{ service: toLower(replace(dbName, '{DatabaseNamePrefix}', '')) }})";
 
         bicep.Should().Contain(
             expected,
             because: "each per-service database carries the same service dimension as the container app that owns it, so one cost report covers compute and storage per service");
+    }
+
+    /// <summary>
+    /// The text of a top-level resource from the end of its header up to its closing line (the first
+    /// line that starts with <c>}</c> or <c>]</c> at column 0), or to the end of the template.
+    /// </summary>
+    private static string ResourceBody(string bicep, Match header)
+    {
+        var start = header.Index + header.Length;
+        var close = TopLevelClose.Match(bicep, start);
+        return close.Success ? bicep[start..close.Index] : bicep[start..];
     }
 
     private string ReadEmbedded(string logicalName)
@@ -108,4 +137,18 @@ public abstract partial class CostTagConventionTestsBase
     // or both ('= [for x in xs: if (cond) {'), so an optional or per-item app is not skipped.
     [GeneratedRegex(@"^resource (?<name>\w+) 'Microsoft\.App/containerApps@[^']+' = (?:\[for [^\r\n]*?:\s*)?(?:if\s*\([^\r\n]*\)\s*)?\{\r?\n(?:(?:[^\r\n]*\r?\n){0,3}?\s*(?<tags>tags:[^\r\n]*))?", RegexOptions.Multiline | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
     private static partial Regex ContainerAppDeclaration { get; }
+
+    // A database resource header that declares (not references) a database: the 'existing' keyword
+    // marks a lookup of a database the template does not own (the server's master database), and the
+    // '@' right after 'databases' keeps child types (backup policies, auditing settings) out.
+    [GeneratedRegex(@"^resource (?<name>\w+) 'Microsoft\.Sql/servers/databases@[^']+' (?!existing\b)", RegexOptions.Multiline | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex DatabaseDeclaration { get; }
+
+    // A tags: line carrying a service: key, anywhere in a resource body.
+    [GeneratedRegex(@"^\s*tags:[^\r\n]*service:", RegexOptions.Multiline, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex ServiceTagLine { get; }
+
+    // The closing line of a top-level resource: '}' or ']' at column 0.
+    [GeneratedRegex(@"^[\]}]", RegexOptions.Multiline, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex TopLevelClose { get; }
 }

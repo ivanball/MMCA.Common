@@ -5,7 +5,7 @@ using Xunit;
 namespace MMCA.Common.UI.E2E.Tests.Auth;
 
 /// <summary>
-/// The four-way classification behind <c>E2ETestBase.WaitForAuthResultAsync</c>. Browser-free: the
+/// The three-way classification behind <c>E2ETestBase.WaitForAuthResultAsync</c>. Browser-free: the
 /// decision is a pure function precisely so the silent case can be pinned without staging a server
 /// that fails without rendering anything.
 /// </summary>

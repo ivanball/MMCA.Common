@@ -5,7 +5,8 @@ namespace MMCA.Common.UI.Maui.Capabilities.Interop;
 /// <summary>
 /// MAUI <see cref="IExternalLinkService"/>: intercepts external links
 /// (<see cref="InterceptsLinks"/> is <see langword="true"/> because <c>target="_blank"</c>
-/// dead-ends inside a BlazorWebView) and opens them in the system browser.
+/// dead-ends inside a BlazorWebView) and opens them in the system browser. A URI whose scheme is
+/// not on the external-link allow-list (<c>ExternalLinkScheme</c>) reports <see langword="false"/>.
 /// </summary>
 public sealed class MauiExternalLinkService : IExternalLinkService
 {
@@ -17,6 +18,13 @@ public sealed class MauiExternalLinkService : IExternalLinkService
     {
         ArgumentNullException.ThrowIfNull(uri);
 
+        // Only the external-link allow-list reaches the OS: a data-sourced intent:, file: or
+        // third-party app scheme is refused rather than launched.
+        if (!ExternalLinkScheme.IsAllowed(uri))
+        {
+            return false;
+        }
+
         try
         {
             if (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
@@ -26,13 +34,14 @@ public sealed class MauiExternalLinkService : IExternalLinkService
                 return true;
             }
 
-            // Browser.Default only accepts http(s); everything else (mailto:, tel:, sms:) goes
-            // to the OS handler via the launcher so contact links work inside the WebView.
+            // Browser.Default only accepts http(s); the other allowed schemes (mailto:, tel:, sms:,
+            // otpauth:) go to the OS handler via the launcher so contact links work inside the WebView.
             return await Launcher.Default.TryOpenAsync(uri).ConfigureAwait(false);
         }
-        catch (FeatureNotSupportedException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // No handler available — swallow; the link is a convenience, not a workflow.
+            // No handler available or any other platform failure: report false; the link is a
+            // convenience, not a workflow.
             return false;
         }
     }

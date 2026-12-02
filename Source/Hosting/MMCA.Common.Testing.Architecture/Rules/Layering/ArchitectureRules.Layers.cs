@@ -93,16 +93,6 @@ public static partial class ArchitectureRules
 
     /// <summary>
     /// Every module the map declares registers an assembly for each layer in
-    /// <paramref name="required"/>, so no per-module layer rule can pass vacuously because a
-    /// module's assembly was forgotten in the map.
-    /// </summary>
-    /// <param name="map">The repo's architecture map.</param>
-    /// <param name="required">The layers every declared module must register.</param>
-    public static void ModulesDeclareLayers(IArchitectureMap map, IEnumerable<Layer> required) =>
-        ModulesDeclareLayers(map, required, overrides: null);
-
-    /// <summary>
-    /// Every module the map declares registers an assembly for each layer in
     /// <paramref name="required"/>, EXCEPT a module named in <paramref name="overrides"/>, which is
     /// checked against its own list instead.
     /// <para>

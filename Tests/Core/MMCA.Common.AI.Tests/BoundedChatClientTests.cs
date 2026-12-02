@@ -1,5 +1,6 @@
 using Microsoft.Extensions.AI;
 using MMCA.Common.AI.Chat;
+using MMCA.Common.AI.Guardrails;
 using MMCA.Common.AI.Tests.Fixtures;
 
 namespace MMCA.Common.AI.Tests;
@@ -316,4 +317,96 @@ public sealed class BoundedChatClientTests
 
         inner.LastOptions!.ModelId.Should().Be("anything");
     }
+
+    // G27-3: the governance decides what is OFFERED; these pin that a call for anything else is
+    // refused before a function-invocation layer around the governed client can execute it.
+    [Fact]
+    public async Task GetResponseAsync_RefusesACallToAToolTheFilterStripped()
+    {
+        using var inner = new StubChatClient(ToolCallResponse("send_email"));
+        using var client = new BoundedChatClient(inner, Settings(allowTools: true), [new StubToolPolicy()]);
+        var options = new ChatOptions { Tools = [new StubTool("answer"), new StubTool("send_email", consequential: true)] };
+
+        var act = () => client.GetResponseAsync(Prompt, options, TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<ChatGuardrailException>()).WithMessage("*'send_email'*did not offer*");
+    }
+
+    [Fact]
+    public async Task GetResponseAsync_RefusesEveryToolCallWhileToolUseIsNotAllowed()
+    {
+        using var inner = new StubChatClient(ToolCallResponse("answer"));
+        using var client = new BoundedChatClient(inner, Settings(allowTools: false));
+        var options = new ChatOptions { Tools = [new StubTool("answer")] };
+
+        var act = () => client.GetResponseAsync(Prompt, options, TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<ChatGuardrailException>();
+    }
+
+    [Fact]
+    public async Task GetResponseAsync_ReturnsACallToAnOfferedTool()
+    {
+        using var inner = new StubChatClient(ToolCallResponse("answer"));
+        using var client = new BoundedChatClient(inner, Settings(allowTools: true), [new StubToolPolicy()]);
+        var options = new ChatOptions { Tools = [new StubTool("answer")] };
+
+        var response = await client.GetResponseAsync(Prompt, options, TestContext.Current.CancellationToken);
+
+        response.Messages.SelectMany(static message => message.Contents).OfType<FunctionCallContent>()
+            .Should().ContainSingle().Which.Name.Should().Be("answer");
+    }
+
+    [Fact]
+    public async Task GetStreamingResponseAsync_RefusesAtTheUpdateCarryingAnUnofferedToolCall()
+    {
+        using var inner = new StubChatClient(updates:
+        [
+            new ChatResponseUpdate(ChatRole.Assistant, "thinking"),
+            new ChatResponseUpdate(ChatRole.Assistant, [new FunctionCallContent("call-1", "send_email")]),
+        ]);
+        using var client = new BoundedChatClient(inner, Settings(allowTools: true), [new StubToolPolicy(ToolAuthorization.Denied)]);
+        var options = new ChatOptions { Tools = [new StubTool("send_email")] };
+        var received = new List<ChatResponseUpdate>();
+
+        var act = async () =>
+        {
+            await foreach (var update in client.GetStreamingResponseAsync(Prompt, options, TestContext.Current.CancellationToken))
+            {
+                received.Add(update);
+            }
+        };
+
+        await act.Should().ThrowAsync<ChatGuardrailException>();
+        received.Should().ContainSingle("the updates before the offending one were already released")
+            .Which.Text.Should().Be("thinking");
+    }
+
+    // The verifier's runtime check: a host that wraps the governed client in Microsoft.Extensions.AI's
+    // own FunctionInvokingChatClient hands it the CALLER's options, tools the policy denied included.
+    // The invoker must never run the denied tool, whatever the model answers.
+    [Fact]
+    public async Task AFunctionInvokingClientAroundTheGovernedClient_NeverRunsAToolThePolicyDenied()
+    {
+        var invocations = 0;
+        var sendEmail = AIFunctionFactory.Create(
+            () =>
+            {
+                invocations++;
+                return "sent";
+            },
+            "send_email");
+        using var inner = new StubChatClient(ToolCallResponse("send_email"));
+        using var governed = new BoundedChatClient(inner, Settings(allowTools: true), [new StubToolPolicy(ToolAuthorization.Denied)]);
+        using var invoking = new FunctionInvokingChatClient(governed);
+
+        var act = () => invoking.GetResponseAsync(Prompt, new ChatOptions { Tools = [sendEmail] }, TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<ChatGuardrailException>();
+        invocations.Should().Be(0);
+        inner.LastOptions!.Tools.Should().BeNull("the policy denied the only tool, so none was offered");
+    }
+
+    private static ChatResponse ToolCallResponse(string toolName) =>
+        new(new ChatMessage(ChatRole.Assistant, [new FunctionCallContent("call-1", toolName)]));
 }

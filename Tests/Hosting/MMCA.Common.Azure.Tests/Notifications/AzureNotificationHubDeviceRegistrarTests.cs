@@ -278,4 +278,87 @@ public sealed class AzureNotificationHubDeviceRegistrarTests
         result.IsSuccess.Should().BeTrue();
         _hubClient.Upserts.Should().ContainSingle().Which.PushChannel.Should().Be("rotated-registration-token");
     }
+
+    // G28-1: a hub that never answers makes HttpClient.Timeout fire, which surfaces as a
+    // TaskCanceledException the caller did not request. The rest client turns it into a transient hub
+    // failure, so the registrar keeps its Result contract (Unavailable) instead of letting the
+    // exception escape, on the retried read and on the unretried registrations listing alike.
+    [Fact]
+    public async Task UpsertAsync_WhenTheHubStalls_ReturnsUpsertFailed_AfterTheRetries()
+    {
+        var handler = new StalledHandler();
+        using var httpClient = new HttpClient(handler);
+        var sut = StalledRegistrar(httpClient, TimeSpan.FromMilliseconds(50));
+
+        var result = await sut.UpsertAsync(
+            Owner,
+            new() { InstallationId = InstallationId, Platform = "FCMV1", PushChannel = "channel" },
+            TestContext.Current.CancellationToken);
+
+        result.Errors.Should().ContainSingle(e => e.Code == "PushDevice.UpsertFailed" && e.Type == ErrorType.Unavailable);
+        handler.Attempts.Should().Be(4, "a timed-out attempt is transient, so the read is retried three times first");
+    }
+
+    [Fact]
+    public async Task DeleteAllForUserAsync_WhenTheRegistrationsListingStalls_ReturnsDeleteFailed()
+    {
+        var handler = new StalledHandler();
+        using var httpClient = new HttpClient(handler);
+        var sut = StalledRegistrar(httpClient, TimeSpan.FromMilliseconds(50));
+
+        var result = await sut.DeleteAllForUserAsync(Owner, TestContext.Current.CancellationToken);
+
+        result.Errors.Should().ContainSingle(e => e.Code == "PushDevice.DeleteFailed" && e.Type == ErrorType.Unavailable);
+        handler.Attempts.Should().Be(1, "the registrations listing is read once, without a retry");
+    }
+
+    [Fact]
+    public async Task UpsertAsync_WhenTheCallerCancelsDuringAStall_Propagates()
+    {
+        var handler = new StalledHandler();
+        using var httpClient = new HttpClient(handler);
+        var sut = StalledRegistrar(httpClient, Timeout.InfiniteTimeSpan);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(TimeSpan.FromMilliseconds(50));
+
+        var act = () => sut.UpsertAsync(
+            Owner,
+            new() { InstallationId = InstallationId, Platform = "FCMV1", PushChannel = "channel" },
+            cts.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>("the caller's own cancellation is never a hub failure");
+        handler.Attempts.Should().Be(1);
+    }
+
+    /// <summary>
+    /// The real rest client over <paramref name="httpClient"/>, whose timeout is shortened after the
+    /// client set its 60-second default (still before the first request, while it may change).
+    /// </summary>
+    private static AzureNotificationHubDeviceRegistrar StalledRegistrar(HttpClient httpClient, TimeSpan attemptTimeout)
+    {
+        var restClient = new NotificationHubRestClient(
+            httpClient,
+            NotificationHubConnection.Parse(
+                "Endpoint=sb://mmca-ns.servicebus.windows.net/;SharedAccessKeyName=DefaultFullSharedAccessSignature;SharedAccessKey=c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seQ==",
+                "mmca-hub"),
+            TimeProvider.System,
+            new NotificationHubRetryPolicy(3, TimeSpan.FromMilliseconds(1), TimeSpan.FromMilliseconds(5)));
+        httpClient.Timeout = attemptTimeout;
+        return new AzureNotificationHubDeviceRegistrar(restClient, NullLogger<AzureNotificationHubDeviceRegistrar>.Instance);
+    }
+
+    /// <summary>A hub that accepts the request and never answers until the request is cancelled.</summary>
+    private sealed class StalledHandler : HttpMessageHandler
+    {
+        private int _attempts;
+
+        public int Attempts => Volatile.Read(ref _attempts);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _attempts);
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            throw new InvalidOperationException("unreachable: the delay only ends by cancellation");
+        }
+    }
 }

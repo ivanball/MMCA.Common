@@ -74,18 +74,18 @@ public sealed partial class MauiExternalAuthBroker : IExternalAuthBroker
 
         var callbackUrl = new Uri($"{_callbackScheme}://oauth-complete");
 
-        // SECURITY: the completion page refuses a code that does not belong to an attempt started
-        // on this device (a deep link carrying someone else's code would otherwise sign the app in
-        // as them), so the brokered flow starts one too and round-trips its value.
-        var flowState = await _flowState.BeginAsync(cancellationToken).ConfigureAwait(false);
-        var stateQuery = string.IsNullOrEmpty(flowState)
-            ? string.Empty
-            : $"&state={Uri.EscapeDataString(flowState)}";
-        var authorizeUrl = new Uri(
-            $"{apiBase}/auth/oauth/{Uri.EscapeDataString(provider)}?returnUrl={Uri.EscapeDataString(callbackUrl.OriginalString)}{stateQuery}");
-
         try
         {
+            // SECURITY: the completion page refuses a code that does not belong to an attempt started
+            // on this device (a deep link carrying someone else's code would otherwise sign the app in
+            // as them), so the brokered flow starts one too and round-trips its value.
+            var flowState = await _flowState.BeginAsync(cancellationToken).ConfigureAwait(false);
+            var stateQuery = string.IsNullOrEmpty(flowState)
+                ? string.Empty
+                : $"&state={Uri.EscapeDataString(flowState)}";
+            var authorizeUrl = new Uri(
+                $"{apiBase}/auth/oauth/{Uri.EscapeDataString(provider)}?returnUrl={Uri.EscapeDataString(callbackUrl.OriginalString)}{stateQuery}");
+
             var result = await WebAuthenticator.Default.AuthenticateAsync(
                 new WebAuthenticatorOptions
                 {
@@ -108,9 +108,14 @@ public sealed partial class MauiExternalAuthBroker : IExternalAuthBroker
         {
             return Exit(provider, "NotSupported", started, ExternalSignInResult.Failed());
         }
-        catch (Exception ex) when (LogUnexpectedExit(provider, ex, started))
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw; // Unreachable: the filter only records the exit and always declines.
+            // Any other failure (the flow-state store, a redirect the platform could not complete)
+            // is a failed sign-in, not a fault: the only caller is the Login click handler, which
+            // shows the generic retry message for Failed() and has no catch of its own. The exit
+            // carries the exception's type name only: its message can quote the callback URI,
+            // code included.
+            return Exit(provider, ex.GetType().Name, started, ExternalSignInResult.Failed());
         }
     }
 
@@ -159,13 +164,6 @@ public sealed partial class MauiExternalAuthBroker : IExternalAuthBroker
         var elapsedMilliseconds = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         LogExit(_logger, provider, exit, elapsedMilliseconds);
         return result;
-    }
-
-    // The type name only: this exception's message can quote the callback URI, code included.
-    private bool LogUnexpectedExit(string provider, Exception exception, long started)
-    {
-        _ = Exit(provider, exception.GetType().Name, started, ExternalSignInResult.Failed());
-        return false;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "External sign-in started for {Provider}")]

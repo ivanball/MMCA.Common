@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.API.RateLimiting;
 using MMCA.Common.API.Startup;
+using MMCA.Common.RateLimiting;
 using MMCA.Common.Shared.Auth;
 using Moq;
 using StackExchange.Redis;
@@ -140,7 +141,7 @@ public sealed class RateLimitPartitionTests
         first.Should().NotBe(second);
     }
 
-    // ── MCP endpoint policy (RateLimitPolicyMcp): user id, else client IP, else no limiter ──
+    // MCP endpoint policy (RateLimitPolicyMcp): McpCallerKey, the per-tool limit's key too
     [Fact]
     public void McpRateLimitPartition_ForAuthenticatedUser_PartitionsByUserId() =>
         WebApplicationBuilderExtensions.McpRateLimitPartition(
@@ -154,10 +155,39 @@ public sealed class RateLimitPartitionTests
         WebApplicationBuilderExtensions.McpRateLimitPartition(Ctx(path: "/mcp", ip: "203.0.113.9"), new RateLimitingSettings())
             .PartitionKey.Should().Be("203.0.113.9");
 
+    // G27-7: an unattributable caller is limited in one shared bucket, not waved through, so the
+    // endpoint and the per-tool limit agree and neither fails open.
     [Fact]
-    public void McpRateLimitPartition_WhenCallerUnattributable_UsesNoLimiterPartition() =>
-        WebApplicationBuilderExtensions.McpRateLimitPartition(Ctx(path: "/mcp"), new RateLimitingSettings())
-            .PartitionKey.Should().Be("__unknown-mcp-caller");
+    public void McpRateLimitPartition_WhenCallerUnattributable_UsesOneSharedLimitedPartition()
+    {
+        var partition = WebApplicationBuilderExtensions.McpRateLimitPartition(Ctx(path: "/mcp"), new RateLimitingSettings());
+
+        partition.PartitionKey.Should().Be(McpCallerKey.Unattributable);
+        using var limiter = partition.Factory(partition.PartitionKey);
+        limiter.Should().BeOfType<RemainingWindowFixedWindowRateLimiter>();
+    }
+
+    [Fact]
+    public void McpRateLimitPartition_ForAnAuthenticatedUserWithNoSubject_PartitionsByName() =>
+        WebApplicationBuilderExtensions.McpRateLimitPartition(
+                Ctx(path: "/mcp", authenticated: true, name: "alice", ip: "198.51.100.4"),
+                new RateLimitingSettings())
+            .PartitionKey.Should().Be("alice");
+
+    // The per-tool limiter in MMCA.Common.Mcp calls McpCallerKey.For directly; the endpoint must key
+    // every caller shape the same way, or one caller is two partitions.
+    [Theory]
+    [InlineData(true, "Alice Smith", "42", "198.51.100.4")]
+    [InlineData(true, "alice", null, "198.51.100.4")]
+    [InlineData(false, null, null, "203.0.113.9")]
+    [InlineData(false, null, null, null)]
+    public void McpRateLimitPartition_KeysEveryCallerAsMcpCallerKeyDoes(bool authenticated, string? name, string? userId, string? ip)
+    {
+        var context = Ctx(path: "/mcp", authenticated: authenticated, name: name, userId: userId, ip: ip);
+
+        WebApplicationBuilderExtensions.McpRateLimitPartition(context, new RateLimitingSettings())
+            .PartitionKey.Should().Be(McpCallerKey.For(context.User, context.Connection.RemoteIpAddress));
+    }
 
     private static DefaultHttpContext Ctx(
         string path = "/api/events",

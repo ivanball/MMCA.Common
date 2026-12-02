@@ -4,6 +4,7 @@ using Amazon.S3.Model;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Storage;
+using MMCA.Common.Infrastructure.Diagnostics;
 using MMCA.Common.Shared.Abstractions;
 
 namespace MMCA.Common.Aws.Storage;
@@ -84,7 +85,7 @@ public sealed class S3FileStorageService(
                 message: "The file could not be stored.",
                 source: nameof(S3FileStorageService)));
         }
-        catch (Exception ex) when (IsTransportFailure(ex, cancellationToken))
+        catch (Exception ex) when (TransportFailure.IsTransient(ex, cancellationToken))
         {
             logger.LogError(ex, "S3 object upload failed");
             return Result.Failure<Uri>(Error.Unavailable(
@@ -114,7 +115,7 @@ public sealed class S3FileStorageService(
                 message: "The file could not be deleted.",
                 source: nameof(S3FileStorageService)));
         }
-        catch (Exception ex) when (IsTransportFailure(ex, cancellationToken))
+        catch (Exception ex) when (TransportFailure.IsTransient(ex, cancellationToken))
         {
             logger.LogError(ex, "S3 object delete failed");
             return Result.Failure(Error.Unavailable(
@@ -137,14 +138,4 @@ public sealed class S3FileStorageService(
     internal static bool SendsUnsignedPayload(S3FileStorageSettings settings) =>
         settings.ServiceUrl is { IsAbsoluteUri: true } serviceUrl
         && string.Equals(serviceUrl.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// A failure that never produced a service response: a connect or DNS failure, a dropped
-    /// connection, or a timeout after the client's own retries (surfaced as a <see cref="TimeoutException"/>
-    /// or as an <see cref="OperationCanceledException"/> the caller did not request). The caller's own
-    /// cancellation is never one: once it is requested, every exception keeps propagating.
-    /// </summary>
-    private static bool IsTransportFailure(Exception exception, CancellationToken cancellationToken) =>
-        !cancellationToken.IsCancellationRequested
-        && exception is HttpRequestException or IOException or TimeoutException or OperationCanceledException;
 }

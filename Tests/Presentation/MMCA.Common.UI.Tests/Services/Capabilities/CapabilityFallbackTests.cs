@@ -93,11 +93,10 @@ public sealed class CapabilityFallbackTests
     }
 
     [Fact]
-    public async Task InMemoryDevicePreferences_RoundTripsButIsNotPersistent()
+    public async Task InMemoryDevicePreferences_RoundTrips()
     {
         var sut = new InMemoryDevicePreferences();
 
-        sut.IsPersistent.Should().BeFalse();
         (await sut.GetAsync("reminders.leadMinutes", 15)).Should().Be(15);
 
         await sut.SetAsync("reminders.leadMinutes", 30);
@@ -164,6 +163,23 @@ public sealed class CapabilityFallbackTests
             await new NullAccessibilityAnnouncer().AnnounceAsync("announcement");
             await new NullExternalLinkService().OpenAsync(new Uri("https://example.com"));
         };
+        await act.Should().NotThrowAsync();
+    }
+
+    // ADR-044: the push defaults keep the registration pipeline wired but inert on every head that has
+    // no credentialed provider, so neither may yield a token, report support or throw.
+    [Fact]
+    public async Task NullPushDeviceTokenProvider_YieldsNoToken() =>
+        (await new NullPushDeviceTokenProvider().GetTokenAsync()).Should().BeNull();
+
+    [Fact]
+    public async Task NullPushRegistrationService_IsUnsupportedAndNeverRegisters()
+    {
+        var sut = new NullPushRegistrationService();
+
+        sut.IsSupported.Should().BeFalse();
+        (await sut.RegisterAsync()).Should().BeFalse();
+        var act = () => sut.UnregisterAsync();
         await act.Should().NotThrowAsync();
     }
 

@@ -50,8 +50,9 @@ public static partial class WebApplicationBuilderExtensions
 
     /// <summary>
     /// Named rate-limit policy for the MCP endpoint (<c>MMCA.Common.Mcp</c>'s <c>MapCommonMcp</c>
-    /// applies it). Partitioned by user id, else client IP, so an anonymous caller of a public tool is
-    /// metered too, unlike under the global limiter. Permit count:
+    /// applies it). Partitioned by user id, else identity name, else client IP, else one shared
+    /// bucket, so an anonymous caller of a public tool is metered too, unlike under the global
+    /// limiter. Permit count:
     /// <see cref="RateLimitingSettings.McpPermitLimit"/>.
     /// </summary>
     public const string RateLimitPolicyMcp = "mcp";
@@ -197,32 +198,24 @@ public static partial class WebApplicationBuilderExtensions
     }
 
     /// <summary>
-    /// Partition selector for <see cref="RateLimitPolicyMcp"/>: one bucket per authenticated user
-    /// (subject claim, then name), else per client IP, else no limiter.
+    /// Partition selector for <see cref="RateLimitPolicyMcp"/>: one bucket per caller as
+    /// <see cref="McpCallerKey"/> keys it (subject claim, then name, then client IP, then one shared
+    /// unattributable bucket), the key the per-tool limit in <c>MMCA.Common.Mcp</c> uses too.
     /// </summary>
     /// <remarks>
-    /// An unattributable caller (null IP: the in-process TestServer, the integration tier) is not
-    /// limited, the same fail-open choice as <see cref="AuthIpRateLimitPartition(HttpContext, RateLimitingSettings)"/>,
-    /// rather than collapsing every such caller into one shared bucket. Internal so the key selection
-    /// is unit-testable via <c>InternalsVisibleTo</c>.
+    /// An unattributable caller (null IP: an in-process host) is limited in one shared bucket rather
+    /// than waved through, so the endpoint and the per-tool limit agree on who a caller is and
+    /// neither fails open. Internal so the key selection is unit-testable via <c>InternalsVisibleTo</c>.
     /// </remarks>
-    internal static RateLimitPartition<string> McpRateLimitPartition(HttpContext httpContext, RateLimitingSettings settings)
-    {
-        var partitionKey = httpContext.User?.FindUserIdValue()
-            ?? httpContext.User?.Identity?.Name
-            ?? httpContext.Connection.RemoteIpAddress?.ToString();
-
-        return partitionKey is null
-            ? RateLimitPartition.GetNoLimiter("__unknown-mcp-caller")
-            : CreateLimitedPartition(
-                httpContext,
-                partitionKey,
-                redisScope: "mcp",
-                permitLimit: settings.McpPermitLimit,
-                queueLimit: 0,
-                settings,
-                countLocallyOnRedisFault: false);
-    }
+    internal static RateLimitPartition<string> McpRateLimitPartition(HttpContext httpContext, RateLimitingSettings settings) =>
+        CreateLimitedPartition(
+            httpContext,
+            McpCallerKey.For(httpContext.User, httpContext.Connection.RemoteIpAddress),
+            redisScope: "mcp",
+            permitLimit: settings.McpPermitLimit,
+            queueLimit: 0,
+            settings,
+            countLocallyOnRedisFault: false);
 
     /// <summary>
     /// The namespace that qualifies a distributed rate-limit key: the configured

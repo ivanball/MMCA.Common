@@ -45,7 +45,9 @@ public sealed class EventScopeFitnessTests
 
     /// <summary>
     /// A consumer-shaped map: the framework Domain assembly registered as a framework layer plus
-    /// one module layer (this test assembly stands in; it ships no integration events).
+    /// one module layer. This test assembly stands in; it compiles many integration event fixtures, and
+    /// the residency rule passes only because every one of them sits in an <c>*.IntegrationEvents</c>
+    /// namespace.
     /// </summary>
     private sealed class FakeConsumerMap : ArchitectureMapBase
     {

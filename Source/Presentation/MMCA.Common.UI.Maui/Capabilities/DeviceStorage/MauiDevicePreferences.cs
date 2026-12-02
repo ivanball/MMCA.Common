@@ -14,9 +14,6 @@ public sealed class MauiDevicePreferences : IDevicePreferences
     private const string KeyPrefix = "mmca.devicePrefs.";
 
     /// <inheritdoc />
-    public bool IsPersistent => true;
-
-    /// <inheritdoc />
     public Task<T> GetAsync<T>(string key, T fallback, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);

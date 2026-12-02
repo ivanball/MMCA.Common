@@ -34,7 +34,10 @@ namespace MMCA.Common.AI.Chat;
 /// (<see cref="Guardrails.ChatToolPolicy.ConsequentialPropertyKey"/>) only when the request also
 /// names it in <see cref="Guardrails.ChatToolPolicy.ConfirmedToolsPropertyKey"/>. With no policy
 /// registered every tool is stripped: the layer fails closed, so a missing policy costs a capability
-/// rather than granting one.
+/// rather than granting one. A response carrying a function call for a tool the request did not
+/// offer is refused with a <see cref="ChatGuardrailException"/> (on the streaming path, at the
+/// update that carries it), so a function-invocation layer around this client never runs a tool
+/// the governance withheld.
 /// </description></item>
 /// <item><description>
 /// <b>Input size.</b> When <see cref="AiSettings.PerCallInputTokenBudget"/> is set, an ESTIMATED
@@ -110,7 +113,9 @@ public sealed class BoundedChatClient : DelegatingChatClient
 
         using var timeout = CreateLinkedTimeout(cancellationToken);
 
-        return await base.GetResponseAsync(materialized, bounded, timeout.Token).ConfigureAwait(false);
+        var response = await base.GetResponseAsync(materialized, bounded, timeout.Token).ConfigureAwait(false);
+        RefuseUnofferedToolCalls(response.Messages.SelectMany(static message => message.Contents), bounded);
+        return response;
     }
 
     /// <inheritdoc />
@@ -141,6 +146,7 @@ public sealed class BoundedChatClient : DelegatingChatClient
         // response and then stalls is the failure mode a per-call budget exists to bound.
         await foreach (var update in base.GetStreamingResponseAsync(messages, options, timeout.Token).ConfigureAwait(false))
         {
+            RefuseUnofferedToolCalls(update.Contents, options);
             yield return update;
         }
     }
@@ -275,6 +281,29 @@ public sealed class BoundedChatClient : DelegatingChatClient
         }
 
         return offered.Count == 0 ? null : offered;
+    }
+
+    /// <summary>
+    /// Throws when the model answered with a call to a tool this request did not offer: one the
+    /// filter stripped, one no caller ever declared, or any tool at all while
+    /// <see cref="AiSettings.AllowTools"/> is false. The governance decides what is offered, and a
+    /// function-invocation layer a host wraps around this client resolves a returned call against
+    /// the CALLER's tool list, which still holds every tool the filter withheld; refusing the
+    /// response here is what makes "not offered" also mean "not executed".
+    /// </summary>
+    /// <param name="contents">The content items of a response or of one streamed update.</param>
+    /// <param name="bounded">This client's own options, whose <see cref="ChatOptions.Tools"/> is what was offered.</param>
+    /// <exception cref="ChatGuardrailException">A function call names a tool that was not offered.</exception>
+    private static void RefuseUnofferedToolCalls(IEnumerable<AIContent> contents, ChatOptions bounded)
+    {
+        foreach (var name in contents.OfType<FunctionCallContent>().Select(static call => call.Name))
+        {
+            if (bounded.Tools?.Any(tool => string.Equals(tool.Name, name, StringComparison.Ordinal)) != true)
+            {
+                throw new ChatGuardrailException(
+                    $"Refused the response: the model called the tool '{name}', which this request did not offer.");
+            }
+        }
     }
 
     private CancellationTokenSource CreateLinkedTimeout(CancellationToken cancellationToken)

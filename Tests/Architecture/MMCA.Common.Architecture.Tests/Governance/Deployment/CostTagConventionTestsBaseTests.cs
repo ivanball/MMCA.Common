@@ -57,6 +57,26 @@ public sealed class CostTagConventionTestsBaseTests : CostTagConventionTestsBase
             "the database tag must strip the repo's own prefix, so a template deriving it from another prefix fails");
     }
 
+    [Fact]
+    public void DatabaseOutsideTheTaggedLoop_IsFlaggedByName_EvenThoughTheLoopKeepsTheUnionShape()
+    {
+        var assert = new DatabaseOutsideLoopTemplate().ServiceDatabases_CarryTheServiceTagOfTheOwningApp;
+
+        var message = assert.Should().Throw<Exception>().Which.Message;
+        message.Should().Contain("reportingDatabase", "a database declared as its own resource must carry the service tag too");
+        message.Should().NotContain("sqlMasterDatabase", "an existing database is a lookup the template does not own");
+        message.Should().NotContain("sqlDatabaseLtr", "a child resource of a database is not a database");
+    }
+
+    private sealed class DatabaseOutsideLoopTemplate : CostTagConventionTestsBase
+    {
+        protected override int MinimumContainerApps => 1;
+
+        protected override string DatabaseNamePrefix => "Fixture_";
+
+        protected override string BicepResource => "fixtures.costtag-database-outside-loop.bicep";
+    }
+
     private sealed class UntaggedTemplate : CostTagConventionTestsBase
     {
         protected override int MinimumContainerApps => 2;

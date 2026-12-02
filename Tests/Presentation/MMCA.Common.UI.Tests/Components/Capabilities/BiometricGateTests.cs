@@ -364,36 +364,4 @@ public sealed class BiometricGateTests : BunitTestBase
             return PendingPrompt?.Task ?? Task.FromResult(NextResult);
         }
     }
-
-    private sealed class FakeDevicePreferences : IDevicePreferences
-    {
-        private readonly Dictionary<string, object?> _values = new(StringComparer.Ordinal);
-
-        public bool IsPersistent => true;
-
-        /// <summary>When set, every read throws the exception it builds (a failing platform store).</summary>
-        public Func<Exception>? GetThrows { get; set; }
-
-        public Task<T> GetAsync<T>(string key, T fallback, CancellationToken cancellationToken = default)
-        {
-            if (GetThrows is not null)
-            {
-                return Task.FromException<T>(GetThrows());
-            }
-
-            return Task.FromResult(_values.TryGetValue(key, out var value) && value is T typed ? typed : fallback);
-        }
-
-        public Task SetAsync<T>(string key, T value, CancellationToken cancellationToken = default)
-        {
-            _values[key] = value;
-            return Task.CompletedTask;
-        }
-
-        public Task RemoveAsync(string key, CancellationToken cancellationToken = default)
-        {
-            _values.Remove(key);
-            return Task.CompletedTask;
-        }
-    }
 }

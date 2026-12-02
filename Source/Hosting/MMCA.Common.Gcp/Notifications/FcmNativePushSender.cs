@@ -1,5 +1,3 @@
-using FirebaseAdmin;
-using Grpc.Core;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
 
@@ -15,7 +13,10 @@ namespace MMCA.Common.Gcp.Notifications;
 /// Best-effort, like the channel itself: a failing token, chunk or user lookup is logged and the
 /// rest still receive. A token FCM reports dead (unregistered, or rejected as not a registration
 /// token) is pruned from the registry, so a dead device stops costing a send every time; the
-/// document is deleted only while it still holds that token.
+/// document is deleted only while it still holds that token. Every failure but the caller's own
+/// cancellation is counted rather than thrown (the <see cref="INativePushSender"/> contract): an FCM
+/// or Firestore error alike, and the "no credentials" failure of the lazily created messaging client,
+/// which resolves Application Default Credentials on first use.
 /// </para>
 /// <para>
 /// The outcome carries the first failure but no per-platform counts: an installation records
@@ -53,7 +54,7 @@ internal sealed partial class FcmNativePushSender(
             {
                 outcomes = await messaging.SendEachAsync(messages, cancellationToken).ConfigureAwait(false);
             }
-            catch (FirebaseException ex)
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 LogChunkFailed(logger, ex, messages.Count);
                 firstFailure.Offer(ex);
@@ -97,7 +98,7 @@ internal sealed partial class FcmNativePushSender(
             {
                 installations.AddRange(await registry.QueryByUsersAsync(batch, cancellationToken).ConfigureAwait(false));
             }
-            catch (RpcException ex)
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 LogInstallationLookupFailed(logger, ex, batch.Length);
                 firstFailure.Offer(ex);
@@ -116,7 +117,7 @@ internal sealed partial class FcmNativePushSender(
             {
                 await registry.DeleteIfPushChannelAsync(installation.InstallationId, installation.PushChannel, cancellationToken).ConfigureAwait(false);
             }
-            catch (RpcException ex)
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 LogStaleTokenPruneFailed(logger, ex, installation.InstallationId);
             }

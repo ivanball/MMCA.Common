@@ -40,6 +40,12 @@ internal sealed record MethodOperand(
 {
     /// <summary>Gets a value indicating whether the operand instantiates a generic method.</summary>
     internal bool IsGenericInstance { get; init; }
+
+    /// <summary>Gets a value indicating whether the signature takes a <see langword="this"/> (an instance method or constructor).</summary>
+    internal bool HasThis { get; init; }
+
+    /// <summary>Gets a value indicating whether the signature returns a value (its return type is not <see langword="void"/>).</summary>
+    internal bool ReturnsValue { get; init; }
 }
 
 /// <summary>A field an instruction names.</summary>

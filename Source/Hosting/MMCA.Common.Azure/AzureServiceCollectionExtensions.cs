@@ -83,7 +83,9 @@ public static class AzureServiceCollectionExtensions
         /// <para>
         /// The hub is reached through the framework's own Notification Hubs REST client, a typed factory
         /// <see cref="HttpClient"/> authorized with a Shared Access Signature from the connection string
-        /// (parsed on first use, so a malformed one fails the first push, not start-up). The client
+        /// (parsed when the client is first built; in a host, the core <c>CloudAdapterTripwire</c>
+        /// resolves the sender at start-up while <c>NativePush:Enabled</c> is true, so a malformed one
+        /// fails start-up, not the first push). The client
         /// carries its own retry (three retries of a transient failure with exponential backoff, or
         /// the hub's <c>Retry-After</c>) and a 60-second attempt timeout, so the standard resilience
         /// handler <c>AddServiceDefaults()</c> puts on every factory client is taken off it rather than
