@@ -200,7 +200,7 @@
           "AwesomeAssertions": "[9.6.0, )",
           "Deque.AxeCore.Commons": "[4.14.0, )",
           "Deque.AxeCore.Playwright": "[4.14.0, )",
-          "Microsoft.Playwright": "[1.65.1, )",
+          "Microsoft.Playwright": "[1.65.2, )",
           "Microsoft.Testing.Extensions.Retry": "[2.5.3, )",
           "xunit.v3.extensibility.core": "[4.0.3, )"
         }
@@ -227,9 +227,9 @@
       },
       "Microsoft.Playwright": {
         "type": "CentralTransitive",
-        "requested": "[1.65.1, )",
-        "resolved": "1.65.1",
-        "contentHash": "xJ9Imv5+05KULm2wQPS2w4gVAHg5eByo0P8KixryyE7XpVL8xmuQcvzCqQTYPpJoQLLgpRwe7LibfF1mIBHL1g==",
+        "requested": "[1.65.2, )",
+        "resolved": "1.65.2",
+        "contentHash": "kbjxVCf6p+ZBILrCq/mW4crhEQ+fNA0FCg9C6YF2RhqZ3l2CsX3eVSx2xd5WFP3FSXUHRMzlrhGEIYd6hkWyLg==",
         "dependencies": {
           "Microsoft.Bcl.AsyncInterfaces": "6.0.0",
           "System.ComponentModel.Annotations": "5.0.0"
@@ -448,7 +448,7 @@
           "AwesomeAssertions": "[9.6.0, )",
           "Deque.AxeCore.Commons": "[4.14.0, )",
           "Deque.AxeCore.Playwright": "[4.14.0, )",
-          "Microsoft.Playwright": "[1.65.1, )",
+          "Microsoft.Playwright": "[1.65.2, )",
           "Microsoft.Testing.Extensions.Retry": "[2.5.3, )",
           "xunit.v3.extensibility.core": "[4.0.3, )"
         }
@@ -475,9 +475,9 @@
       },
       "Microsoft.Playwright": {
         "type": "CentralTransitive",
-        "requested": "[1.65.1, )",
-        "resolved": "1.65.1",
-        "contentHash": "xJ9Imv5+05KULm2wQPS2w4gVAHg5eByo0P8KixryyE7XpVL8xmuQcvzCqQTYPpJoQLLgpRwe7LibfF1mIBHL1g==",
+        "requested": "[1.65.2, )",
+        "resolved": "1.65.2",
+        "contentHash": "kbjxVCf6p+ZBILrCq/mW4crhEQ+fNA0FCg9C6YF2RhqZ3l2CsX3eVSx2xd5WFP3FSXUHRMzlrhGEIYd6hkWyLg==",
         "dependencies": {
           "Microsoft.Bcl.AsyncInterfaces": "6.0.0"
         }
