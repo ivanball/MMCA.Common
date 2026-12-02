@@ -19,13 +19,17 @@ namespace MMCA.Common.Application.DomainEvents;
 /// after <c>Outbox:MaxRetries</c> attempts.
 /// </para>
 /// <para>
-/// Batch redelivery on the interceptor path is the consequence to design for. The save-changes
-/// interceptor dispatches every local event of one save in a single call, so one rethrowing
-/// handler aborts that call and skips the <c>MarkProcessedAsync</c> step for the WHOLE local
-/// batch: every local event written by that save stays unprocessed and is redelivered by the
-/// outbox processor, not just the event whose handler failed. Delivery is therefore at-least-once
-/// and subclasses must be idempotent, tolerating both a repeat of their own event and a repeat of
-/// every sibling event raised by the same save.
+/// Redelivery is per event. The save-changes interceptor and the in-process event bus dispatch the
+/// events of one save (or one published batch) one at a time and settle each on its own outcome: a
+/// rethrowing handler leaves only its own event unprocessed, together with the later events of the
+/// same batch that share its ordering key (held back unattempted so that key stays in order), and
+/// the outbox processor redelivers exactly those. Every other event of the batch is marked
+/// processed and is not delivered again. The whole batch goes back to the processor only when the
+/// dispatch is cancelled or the step that marks the delivered rows processed itself fails. The
+/// dispatcher runs one event's handlers in sequence, so a redelivered event runs every one of its
+/// handlers again, including those that succeeded the first time. Delivery is therefore
+/// at-least-once and subclasses must be idempotent, tolerating a repeat of their own event (and,
+/// in the rare whole-batch case, a repeat of a sibling event raised by the same save).
 /// </para>
 /// </summary>
 /// <typeparam name="TDomainEvent">The domain event type this handler processes.</typeparam>
@@ -49,7 +53,7 @@ public abstract class SafeDomainEventHandler<TDomainEvent>(ILogger logger) : IDo
     /// <summary>
     /// Implement the domain event handling logic. Exceptions thrown here are logged by the base
     /// class and then propagate to the caller, so the outbox can redeliver the event. Implementations
-    /// must be idempotent (see the class remarks for the batch-redelivery contract).
+    /// must be idempotent (see the class remarks for the per-event redelivery contract).
     /// </summary>
     protected abstract Task HandleSafelyAsync(TDomainEvent domainEvent, CancellationToken cancellationToken);
 

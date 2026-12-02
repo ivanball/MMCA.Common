@@ -23,9 +23,12 @@ namespace MMCA.Common.Domain.Interfaces;
 /// implement this interface keeps the unordered, fully parallel behavior.
 /// </para>
 /// <para>
-/// The poll fetches the oldest <c>BatchSize</c> pending rows with no key awareness, so a key with
-/// <c>BatchSize</c> or more pending rows fills the fetch window: a bursty or blocked key delays
-/// unrelated newer rows until the burst drains or the head row dead-letters.
+/// The blocking stays inside the key. Whenever the oldest <c>BatchSize</c> pending rows include a
+/// keyed row, the poll fetches its window again without the rows an earlier pending row of their
+/// key blocks, so each key occupies at most one slot (its head row): a bursty key, or a key whose
+/// head is backing off or held by another replica, never fills the fetch window, and unkeyed rows
+/// and other keys queued behind it are still reached on the same poll. A host that never declares
+/// a key runs only the plain fetch.
 /// </para>
 /// </summary>
 public interface IHasOrderingKey

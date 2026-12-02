@@ -186,7 +186,8 @@ public sealed class IntegrationEventConsumerInboxTests : IDisposable
         var consumer = new IntegrationEventConsumer<HarnessEvent>(
             handlers,
             scope.ServiceProvider.GetRequiredService<IInboxStore>(),
-            NullLogger<IntegrationEventConsumer<HarnessEvent>>.Instance);
+            NullLogger<IntegrationEventConsumer<HarnessEvent>>.Instance,
+            scope.ServiceProvider);
 
         await consumer.ConsumeAsync(evt, NoHeaders, CancellationToken.None);
     }

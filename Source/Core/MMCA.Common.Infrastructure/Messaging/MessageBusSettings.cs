@@ -125,21 +125,27 @@ public sealed class MessageBusSettings
     /// default is ON rather than the safe-looking OFF.
     /// </para>
     /// <para>
-    /// An explicit value always wins in both directions. A host that must not query the
-    /// <c>InboxMessages</c> table (it has not run the migration yet) sets
+    /// On a broker transport an explicit value wins in both directions. A host that must not query
+    /// the <c>InboxMessages</c> table (it has not run the migration yet) sets
     /// <c>MessageBus:EnableInbox=false</c> and gets one startup Warning
-    /// (<c>InboxDisabledWarningService</c>) recording the opt-out rather than silence.
+    /// (<c>InboxDisabledWarningService</c>) recording the opt-out rather than silence. On
+    /// <see cref="MessageBusProviders.InProcess"/> the setting is ignored: no inbox is ever wired
+    /// there (the store and recorder are registered only by <c>AddBrokerMessaging</c>), so an
+    /// explicit <see langword="true"/> resolves to off rather than letting a reader believe a dedup
+    /// store exists.
     /// </para>
     /// </summary>
     public bool? EnableInbox { get; init; }
 
     /// <summary>
-    /// Gets the RESOLVED inbox posture: the explicit <see cref="EnableInbox"/> value when the host
-    /// set one, otherwise <see langword="true"/> for a broker transport and <see langword="false"/>
-    /// for <see cref="MessageBusProviders.InProcess"/>. Every framework component reads this rather
-    /// than the raw setting.
+    /// Gets the RESOLVED inbox posture: always <see langword="false"/> for
+    /// <see cref="MessageBusProviders.InProcess"/>, whatever <see cref="EnableInbox"/> says (that
+    /// provider wires no inbox); for a broker transport the explicit <see cref="EnableInbox"/> value
+    /// when the host set one, otherwise <see langword="true"/>. Every framework component reads this
+    /// rather than the raw setting (the republish guard, the inbox purge, the receive pipeline's
+    /// horizon check and the broker registration), so they all agree on whether an inbox exists.
     /// </summary>
-    public bool IsInboxEnabled => EnableInbox ?? !MessageBusProviders.IsInProcess(Provider);
+    public bool IsInboxEnabled => !MessageBusProviders.IsInProcess(Provider) && (EnableInbox ?? true);
 
     /// <summary>
     /// Gets the explicit override for the transactional outbox, or <see langword="null"/> (the

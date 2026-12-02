@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Domain.DomainEvents;
@@ -13,6 +14,7 @@ using MMCA.Common.Infrastructure.Messaging;
 using MMCA.Common.Infrastructure.Messaging.Transports;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
+using MMCA.Common.Infrastructure.Persistence.Inbox;
 using MMCA.Common.Infrastructure.Persistence.Interceptors;
 using MMCA.Common.Infrastructure.Persistence.Outbox;
 using MMCA.Common.Infrastructure.Persistence.Outbox.Administration;
@@ -35,6 +37,9 @@ public sealed class OutboxAdministrationTests : IDisposable
     private const int MaxRetries = 3;
 
     private static readonly DateTime Origin = new(2025, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    /// <summary>The clock the republish age bound reads: eight days after <see cref="Origin"/>, inside the 30-day inbox horizon.</summary>
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(Origin.AddDays(8)));
 
     private readonly SqliteConnection _connection;
     private readonly AdminTestContext _context;
@@ -352,6 +357,9 @@ public sealed class OutboxAdministrationTests : IDisposable
         { MessageBusProviders.InProcess, null },
         // A broker host that opted out of the inbox explicitly.
         { MessageBusProviders.RabbitMq, false },
+        // The in-process bus with the inbox forced on: no inbox is ever wired there, so the explicit
+        // value resolves to off (EVT-105) and the guard refuses exactly as it does for the default.
+        { MessageBusProviders.InProcess, true },
     };
 
     [Theory]
@@ -371,27 +379,61 @@ public sealed class OutboxAdministrationTests : IDisposable
         _signal.Verify(s => s.Signal(), Times.Never);
     }
 
+    // -- EVT-105: the window is bounded by age, not only by width: a window starting before the inbox
+    // horizon republishes events every consumer would dead-letter unrun --
     [Fact]
-    public async Task RepublishProcessed_WithTheInboxForcedOnUnderInProcess_Runs()
+    public async Task RepublishProcessed_WindowStartingBeforeTheInboxHorizon_IsRefused_AndTouchesNothing()
     {
-        var sut = CreateSut(new MessageBusSettings { Provider = MessageBusProviders.InProcess, EnableInbox = true });
+        var sut = CreateSut(new MessageBusSettings { Provider = MessageBusProviders.RabbitMq }, new InboxSettings { RetentionDays = 5 });
+        OutboxMessage inside = Processed<RepublishIntegrationEvent>(Origin.AddMinutes(1));
+        await SeedAsync(inside);
+
+        // Now is Origin + 8 days, so a 5-day horizon starts at Origin + 3 days.
+        var result = await sut.RepublishProcessedAsync(Origin, Origin.AddHours(1), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue("the inbox rows that would dedupe this window may already be purged");
+        result.Errors[0].Code.Should().Be("Outbox.RepublishWindowPastInboxHorizon");
+        result.Errors[0].Type.Should().Be(ErrorType.Validation);
+        (await ReloadAsync(inside.Id)).ProcessedOn.Should().NotBeNull("a refused republish resets no row");
+        _signal.Verify(s => s.Signal(), Times.Never);
+    }
+
+    [Fact]
+    public async Task RepublishProcessed_WindowStartingAtTheInboxHorizon_Runs()
+    {
+        var sut = CreateSut(new MessageBusSettings { Provider = MessageBusProviders.RabbitMq }, new InboxSettings { RetentionDays = 8 });
         OutboxMessage inside = Processed<RepublishIntegrationEvent>(Origin.AddMinutes(1));
         await SeedAsync(inside);
 
         var result = await sut.RepublishProcessedAsync(Origin, Origin.AddHours(1), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue("the guard keys on the resolved inbox posture, not on the provider name");
+        result.IsSuccess.Should().BeTrue("a window starting exactly at the horizon is still inside it");
+        result.Value.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task RepublishProcessed_InboxRetentionZero_HasNoAgeBound()
+    {
+        var sut = CreateSut(new MessageBusSettings { Provider = MessageBusProviders.RabbitMq }, new InboxSettings { RetentionDays = 0 });
+        OutboxMessage inside = Processed<RepublishIntegrationEvent>(Origin.AddMinutes(1));
+        await SeedAsync(inside);
+
+        _clock.Advance(TimeSpan.FromDays(400));
+        var result = await sut.RepublishProcessedAsync(Origin, Origin.AddHours(1), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue("an inbox that keeps its rows forever dedupes a window of any age");
         result.Value.Should().Be(1);
     }
 
     // ── Helpers ──
-    private OutboxAdministration CreateSut(MessageBusSettings messageBus) => new(
+    private OutboxAdministration CreateSut(MessageBusSettings messageBus, InboxSettings? inbox = null) => new(
         _scopeServices.GetRequiredService<IServiceScopeFactory>(),
         NullLogger<OutboxAdministration>.Instance,
         Options.Create(new OutboxSettings { MaxRetries = MaxRetries, DataSource = DataSource.Sqlite }),
         _tableTargets,
         _signal.Object,
-        Options.Create(messageBus));
+        new InboxPosture(messageBus, inbox ?? new InboxSettings()),
+        _clock);
 
     /// <summary>
     /// A dead letter as the processor leaves one: out of retries AND explicitly stamped (G4-3). The

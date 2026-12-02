@@ -67,12 +67,22 @@ public interface IOutboxAdministration
     /// old revision may have published to entities nothing consumes any more). Delivery is
     /// at-least-once, so consumers absorb the duplicates through the inbox (ADR-021). Domain-event
     /// rows are never reset: their handlers run in-process with no inbox, and they already ran.
-    /// Without the consumer inbox (the in-process message bus default, or a broker host that set
-    /// <c>MessageBus:EnableInbox=false</c>) a republish would run those handlers again, so the call
-    /// is refused with <c>Outbox.RepublishRequiresInbox</c> and nothing is touched.
+    /// Without the consumer inbox (the in-process message bus, which wires none whatever
+    /// <c>MessageBus:EnableInbox</c> says, or a broker host that set <c>MessageBus:EnableInbox=false</c>)
+    /// a republish would run those handlers again, so the call is refused with
+    /// <c>Outbox.RepublishRequiresInbox</c> and nothing is touched.
+    /// </para>
+    /// <para>
+    /// The window is bounded by age as well as width: one that starts before the inbox horizon
+    /// (<c>Inbox:RetentionDays</c>, default 30 days) is refused with
+    /// <c>Outbox.RepublishWindowPastInboxHorizon</c>, because consumers dead-letter an event older
+    /// than their horizon without running it (its inbox rows may already be purged). The check uses
+    /// this host's horizon; consumer retention must cover the window, which the call cannot prove for
+    /// other hosts, so keep <c>Inbox:RetentionDays</c> equal across the services of one application.
     /// </para>
     /// </summary>
-    /// <param name="fromUtc">Start of the processed-on window, inclusive. Must be UTC.</param>
+    /// <param name="fromUtc">Start of the processed-on window, inclusive. Must be UTC and inside the
+    /// inbox horizon.</param>
     /// <param name="toUtc">End of the processed-on window, exclusive. Must be UTC, after <paramref name="fromUtc"/>,
     /// and at most seven days after it.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

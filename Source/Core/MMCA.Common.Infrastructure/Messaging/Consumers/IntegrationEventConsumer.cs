@@ -34,14 +34,14 @@ namespace MMCA.Common.Infrastructure.Messaging.Consumers;
 /// (see <see cref="ConsumerOriginRestore"/>). Taken as the provider rather than as the three
 /// services themselves because one of them (<c>ScopedUserOverride</c>) is internal, and this
 /// consumer is public: an internal type cannot appear in a public constructor's signature.
-/// Defaulted, so a test constructing the consumer with the first three arguments still compiles
-/// and simply restores nothing.
+/// Required: a consumer built without it would run every handler anonymously, with no origin
+/// restored and nothing logged.
 /// </param>
 public sealed partial class IntegrationEventConsumer<TEvent>(
     IEnumerable<IIntegrationEventHandler<TEvent>> handlers,
     IInboxStore inbox,
     ILogger<IntegrationEventConsumer<TEvent>> logger,
-    IServiceProvider? serviceProvider = null) : IBrokerMessageConsumer
+    IServiceProvider serviceProvider) : IBrokerMessageConsumer
     where TEvent : class, IIntegrationEvent
 {
     /// <summary>
@@ -73,9 +73,7 @@ public sealed partial class IntegrationEventConsumer<TEvent>(
         // keeps the defaults it already had.
         // The handle stays open for the whole consume, so a handler that opens its own scope from the
         // root factory (ScopedIntegrationEventHandlerBase) still runs as the publisher's origin.
-        using var origin = serviceProvider is not null
-            ? ConsumerOriginRestore.Apply(headers, serviceProvider, PrincipalAuthenticationType)
-            : null;
+        using var origin = ConsumerOriginRestore.Apply(headers, serviceProvider, PrincipalAuthenticationType);
 
         // The event half of every row this consume writes: the event's [EventName] identity when it
         // declares one, and its short type name otherwise. Diagnostics only; the key is the pair

@@ -4,10 +4,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Domain.Interfaces;
-using MMCA.Common.Infrastructure.Messaging;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
+using MMCA.Common.Infrastructure.Persistence.Inbox;
 using MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
 using MMCA.Common.Shared.Abstractions;
 
@@ -31,15 +31,18 @@ namespace MMCA.Common.Infrastructure.Persistence.Outbox.Administration;
 /// <param name="outboxOptions">Outbox settings supplying the publish target.</param>
 /// <param name="tableTargets">Decides which databases (and per-tenant copies) hold an outbox table this host owns.</param>
 /// <param name="outboxSignal">Signal that wakes the processor as soon as a replay lands.</param>
-/// <param name="messageBusOptions">Message-bus settings; <see cref="RepublishProcessedAsync"/> refuses
-/// to run unless the consumer inbox is enabled.</param>
+/// <param name="inboxPosture">The resolved inbox posture: <see cref="RepublishProcessedAsync"/> refuses
+/// to run unless the consumer inbox is enabled, and refuses a window that starts before the inbox
+/// horizon (<c>Inbox:RetentionDays</c>).</param>
+/// <param name="timeProvider">Clock the inbox horizon is measured against.</param>
 public sealed partial class OutboxAdministration(
     IServiceScopeFactory scopeFactory,
     ILogger<OutboxAdministration> logger,
     IOptions<OutboxSettings> outboxOptions,
     FrameworkTableTargets tableTargets,
     IOutboxSignal outboxSignal,
-    IOptions<MessageBusSettings> messageBusOptions) : IOutboxAdministration
+    InboxPosture inboxPosture,
+    TimeProvider timeProvider) : IOutboxAdministration
 {
     /// <summary>Upper bound on one page, so an admin call cannot ask for the whole table at once.</summary>
     private const int MaxPageSize = 500;
@@ -74,8 +77,14 @@ public sealed partial class OutboxAdministration(
             "Outbox.RepublishRequiresInbox",
             "Republishing processed integration events needs the consumer inbox (MessageBus:EnableInbox, on by default for a broker transport). Without it every republished event runs its handlers again.");
 
+    private static readonly Error RepublishWindowPastInboxHorizonError =
+        Error.Validation(
+            "Outbox.RepublishWindowPastInboxHorizon",
+            "The republish window must not start before the consumer inbox horizon (Inbox:RetentionDays): consumers dead-letter an event older than it without running its handlers, because its inbox rows may already be purged.");
+
     private readonly OutboxSettings _settings = outboxOptions.Value;
-    private readonly bool _inboxEnabled = messageBusOptions.Value.IsInboxEnabled;
+    private readonly bool _inboxEnabled = inboxPosture.IsEnabled;
+    private readonly TimeSpan? _inboxHorizon = inboxPosture.Horizon;
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<OutboxDeadLetter>>> ListDeadLettersAsync(
@@ -217,12 +226,14 @@ public sealed partial class OutboxAdministration(
         CancellationToken cancellationToken)
     {
         // The inbox is what turns a republish into a harmless duplicate. Without it (the in-process
-        // bus default, or a broker host that set MessageBus:EnableInbox=false) every republished
-        // event would run its handlers again, so the call is refused before anything is touched.
+        // bus, whatever MessageBus:EnableInbox says, or a broker host that set it to false) every
+        // republished event would run its handlers again, so the call is refused before anything is
+        // touched.
         if (!_inboxEnabled)
             return Result.Failure<int>([RepublishRequiresInboxError]);
 
-        var windowError = ValidateRepublishWindow(fromUtc, toUtc);
+        var windowError = ValidateRepublishWindow(fromUtc, toUtc)
+            ?? ValidateRepublishAge(fromUtc);
         if (windowError is not null)
             return Result.Failure<int>([windowError]);
 
@@ -323,6 +334,19 @@ public sealed partial class OutboxAdministration(
 
         return toUtc - fromUtc > MaxRepublishWindow ? RepublishWindowTooWideError : null;
     }
+
+    /// <summary>
+    /// Bounds the window's AGE, where <see cref="ValidateRepublishWindow"/> bounds only its width: a
+    /// window starting before the inbox horizon would republish events that consumers dead-letter
+    /// unrun (their inbox rows may already be purged), so it is refused up front. The horizon is
+    /// this host's own <c>Inbox:RetentionDays</c>; a consumer with a shorter one still refuses the
+    /// older events itself. No horizon (<c>0</c>, rows kept forever) means no age bound.
+    /// </summary>
+    /// <returns>The validation error, or <see langword="null"/> for a window inside the horizon.</returns>
+    private Error? ValidateRepublishAge(DateTime fromUtc) =>
+        _inboxHorizon is { } horizon && fromUtc < timeProvider.GetUtcNow().UtcDateTime - horizon
+            ? RepublishWindowPastInboxHorizonError
+            : null;
 
     private static bool IsIntegrationEvent(string storedName) =>
         OutboxMessage.ResolveStoredEventType(storedName) is { } type

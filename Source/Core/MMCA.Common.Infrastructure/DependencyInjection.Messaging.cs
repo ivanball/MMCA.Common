@@ -106,13 +106,22 @@ public static partial class DependencyInjection
             }
 
             var maxRedeliveryDelay = transport.MaxRedeliveryDelay;
+
+            // The inbox's dedup horizon, read from configuration like the MessageBus section above so
+            // a host that wires the broker without AddInfrastructure still honours it. No inbox, no
+            // horizon: with nothing to dedupe against, age adds nothing.
+            var inboxHorizon = new Persistence.Inbox.InboxPosture(
+                settings,
+                configuration.GetSection(Persistence.Inbox.InboxSettings.SectionName).Get<Persistence.Inbox.InboxSettings>()
+                    ?? new Persistence.Inbox.InboxSettings()).Horizon;
             services.TryAddSingleton<IBrokerReceivePipeline>(sp => new BrokerReceivePipeline(
                 sp.GetRequiredService<BrokerTopology>(),
                 sp.GetRequiredService<IServiceScopeFactory>(),
                 settings,
                 maxRedeliveryDelay,
                 sp.GetService<TimeProvider>() ?? TimeProvider.System,
-                sp.GetRequiredService<ILogger<BrokerReceivePipeline>>()));
+                sp.GetRequiredService<ILogger<BrokerReceivePipeline>>(),
+                inboxHorizon));
 
             // Swap the default in-process bus for the broker-backed one. Use Replace so we
             // overwrite the AddServices() registration rather than appending a second one.
