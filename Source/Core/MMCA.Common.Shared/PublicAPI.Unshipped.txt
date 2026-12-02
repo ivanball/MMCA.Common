@@ -1,1 +1,9 @@
 #nullable enable
+MMCA.Common.Shared.ValueObjects.Financial.Currency.MinorUnits.get -> int
+static readonly MMCA.Common.Shared.ValueObjects.Financial.Money.ExcessScale -> MMCA.Common.Shared.Abstractions.Error!
+*REMOVED*MMCA.Common.Shared.Extensions.DomainHelper
+*REMOVED*MMCA.Common.Shared.Extensions.DomainHelper.extension(string?)
+*REMOVED*MMCA.Common.Shared.Extensions.DomainHelper.extension(string?).Parse<TIdentifier>() -> TIdentifier
+*REMOVED*MMCA.Common.Shared.Extensions.DomainHelper.extension(string?).TryParse<TIdentifier>(out TIdentifier result) -> bool
+*REMOVED*static MMCA.Common.Shared.Extensions.DomainHelper.Parse<TIdentifier>(this string? id) -> TIdentifier
+*REMOVED*static MMCA.Common.Shared.Extensions.DomainHelper.TryParse<TIdentifier>(this string? id, out TIdentifier result) -> bool

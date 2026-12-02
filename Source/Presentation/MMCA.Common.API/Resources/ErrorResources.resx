@@ -88,6 +88,9 @@
   <data name="Money.CurrencyMismatch" xml:space="preserve">
     <value>Currencies have to be equal.</value>
   </data>
+  <data name="Money.ExcessScale" xml:space="preserve">
+    <value>The amount has more decimal places than the currency allows.</value>
+  </data>
   <data name="Address.Line1.Empty" xml:space="preserve">
     <value>Address Line 1 cannot be empty.</value>
   </data>

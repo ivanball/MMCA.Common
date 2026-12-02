@@ -29,8 +29,11 @@ public enum TenantResolutionStrategy
 /// <remarks>
 /// <para>
 /// <see cref="Enabled"/> gates <b>resolution</b>, not isolation. The query filter and the save
-/// interceptor are always present and are inert whenever no tenant is resolved, so a host that
-/// never enables this keeps exactly the behavior it had before tenancy shipped.
+/// interceptor are always present. They are inert for every entity that does not carry
+/// <c>ITenantEntity</c>, so a host that never adopted tenancy keeps exactly the behavior it had
+/// before tenancy shipped. For a tenant-owned entity they fail closed when no tenant is resolved:
+/// the scope reads no tenant-owned rows and an untenanted insert is refused (seeing every tenant
+/// takes an explicit <c>ITenantContext.SetAllTenants</c>).
 /// </para>
 /// <para>
 /// <b>Collection defaults are expressed as "empty means the default".</b>

@@ -52,6 +52,29 @@ public class AuditableBaseEntityTests
         entity.IsDeleted.Should().BeTrue();
     }
 
+    [Fact]
+    public void Delete_WhenAlreadyDeleted_TargetsTheConcreteEntityType()
+    {
+        var entity = new TestEntity { Id = 1, Name = "Test" };
+        entity.Delete();
+
+        var result = entity.Delete();
+
+        result.Errors.Should().ContainSingle()
+            .Which.Target.Should().Be(nameof(TestEntity));
+    }
+
+    [Fact]
+    public void Undelete_WhenNotDeleted_TargetsTheConcreteEntityType()
+    {
+        var entity = new UndeletableEntity { Id = 1, Name = "Test" };
+
+        var result = entity.TryUndelete();
+
+        result.Errors.Should().ContainSingle()
+            .Which.Target.Should().Be(nameof(UndeletableEntity));
+    }
+
     // ── Undelete ──
     [Fact]
     public void Undelete_WhenDeleted_RestoresEntity()
