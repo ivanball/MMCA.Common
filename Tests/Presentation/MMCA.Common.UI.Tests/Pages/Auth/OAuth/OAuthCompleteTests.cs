@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
@@ -8,7 +7,7 @@ using MMCA.Common.Shared.Auth.Responses;
 using MMCA.Common.UI.Pages.Auth;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.OAuth;
-using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
+using MMCA.Common.UI.Tests.Infrastructure;
 using Moq;
 
 namespace MMCA.Common.UI.Tests.Pages.Auth.OAuth;
@@ -23,7 +22,7 @@ public sealed class OAuthCompleteTests : BunitTestBase
     private static readonly AuthenticationResponse Signed = new("access", "refresh", DateTime.UtcNow.AddMinutes(15));
 
     private readonly Mock<IAuthUIService> _auth = new();
-    private readonly OAuthFlowStateStore _flowState = new(new InMemoryCacheStore());
+    private readonly OAuthFlowStateStore _flowState = new(new FakeLocalCacheStore());
 
     public OAuthCompleteTests()
     {
@@ -138,26 +137,4 @@ public sealed class OAuthCompleteTests : BunitTestBase
 
     private void VerifyNoExchange() =>
         _auth.Verify(a => a.ExchangeOAuthCodeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never());
-
-    private sealed class InMemoryCacheStore : ILocalCacheStore
-    {
-        private readonly Dictionary<string, string> _entries = [];
-
-        public bool IsAvailable => true;
-
-        public Task SetAsync<T>(string key, T value, CancellationToken cancellationToken = default)
-        {
-            _entries[key] = JsonSerializer.Serialize(value);
-            return Task.CompletedTask;
-        }
-
-        public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_entries.TryGetValue(key, out var json) ? JsonSerializer.Deserialize<T>(json) : default);
-
-        public Task RemoveAsync(string key, CancellationToken cancellationToken = default)
-        {
-            _entries.Remove(key);
-            return Task.CompletedTask;
-        }
-    }
 }

@@ -28,10 +28,10 @@ public interface ILocalCacheStore
     /// SECURITY: this is what sign-out calls. Snapshots are written in plaintext and survive process
     /// restarts, and their keys identify a surface rather than a user, so leaving them in place
     /// hands the next account on the device the previous account's rows the first time the network
-    /// is unavailable. The default implementation is a no-op so an existing custom store still
-    /// compiles; every store that actually persists anything must override it.
+    /// is unavailable. It has no default body on purpose: a store that forgot it would fail open and
+    /// keep the previous account's snapshots.
     /// </para>
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
-    Task ClearAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    Task ClearAsync(CancellationToken cancellationToken = default);
 }

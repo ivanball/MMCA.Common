@@ -12,7 +12,9 @@ namespace MMCA.Common.UI.Services.Capabilities.Notifications;
 /// <param name="DeliverAt">Absolute delivery time. Requests in the past are ignored.</param>
 /// <param name="DeepLinkRoute">
 /// Optional app-relative route (e.g. <c>/conference/sessions/42</c>) published to
-/// <see cref="IDeepLinkDispatcher"/> when the user taps the notification.
+/// <see cref="IDeepLinkDispatcher"/> when the user taps the notification. The native head refuses a
+/// route that is not app-relative (<see cref="DeepLinkDispatcher.IsAppRelativeRoute"/>) when the
+/// notification is scheduled.
 /// </param>
 public sealed record LocalNotificationRequest(
     int Id,

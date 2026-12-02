@@ -19,23 +19,25 @@ public sealed class MauiPushRegistrationServiceTests : IDisposable
     private const string InstallationIdKey = "mmca.push.installationId";
     private const string TakenId = "0123456789abcdef0123456789abcdef";
 
+    private static readonly PushDeviceToken Token = new("fcmv1", "fcm-registration-token");
+
     private readonly InMemoryDevicePreferences _preferences = new();
     private readonly RecordingHandler _handler = new();
+    private readonly Mock<IPushDeviceTokenProvider> _tokenProvider = new();
     private readonly MauiPushRegistrationService _sut;
 
     public MauiPushRegistrationServiceTests()
     {
-        var tokenProvider = new Mock<IPushDeviceTokenProvider>();
-        tokenProvider
+        _tokenProvider
             .Setup(x => x.GetTokenAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new PushDeviceToken("fcmv1", "fcm-registration-token"));
+            .ReturnsAsync(Token);
         var httpClientFactory = new Mock<IHttpClientFactory>();
         httpClientFactory
             .Setup(x => x.CreateClient("APIClient"))
             .Returns(() => new HttpClient(_handler, disposeHandler: false) { BaseAddress = new Uri("https://api.test/") });
 
         _sut = new MauiPushRegistrationService(
-            tokenProvider.Object,
+            _tokenProvider.Object,
             httpClientFactory.Object,
             _preferences,
             NullLogger<MauiPushRegistrationService>.Instance);
@@ -89,6 +91,32 @@ public sealed class MauiPushRegistrationServiceTests : IDisposable
         stored.Should().Be(TakenId);
     }
 
+    // G26-7: a registration still in flight at sign-out (a Firebase OnNewToken pass) used to PUT
+    // after the logout DELETE, leaving a live device row bound to the signed-out user.
+    [Fact]
+    public async Task UnregisterAsync_WaitsForARegistrationInFlight_SoTheDeleteComesLast()
+    {
+        await _preferences.SetAsync(InstallationIdKey, TakenId, TestContext.Current.CancellationToken);
+        var tokenGate = new TaskCompletionSource<PushDeviceToken?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _tokenProvider.Setup(x => x.GetTokenAsync(It.IsAny<CancellationToken>())).Returns(tokenGate.Task);
+        _handler.Responses.Enqueue(HttpStatusCode.NoContent);
+        _handler.Responses.Enqueue(HttpStatusCode.NoContent);
+
+        var register = _sut.RegisterAsync(TestContext.Current.CancellationToken);
+        var unregister = _sut.UnregisterAsync(TestContext.Current.CancellationToken);
+        await Task.WhenAny(unregister, Task.Delay(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken));
+
+        unregister.IsCompleted.Should().BeFalse("the delete waits for the registration that holds the lock");
+        _handler.Methods.Should().BeEmpty();
+
+        tokenGate.SetResult(Token);
+        (await register).Should().BeTrue();
+        await unregister;
+
+        _handler.Methods.Should().Equal(HttpMethod.Put, HttpMethod.Delete);
+        _handler.DeletedPaths.Should().Equal($"/Notifications/Devices/{TakenId}");
+    }
+
     public void Dispose()
     {
         _sut.Dispose();
@@ -101,11 +129,24 @@ public sealed class MauiPushRegistrationServiceTests : IDisposable
 
         public List<string?> InstallationIds { get; } = [];
 
+        public List<HttpMethod> Methods { get; } = [];
+
+        public List<string> DeletedPaths { get; } = [];
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            var body = await request.Content!.ReadAsStringAsync(cancellationToken);
-            using var document = JsonDocument.Parse(body);
-            InstallationIds.Add(document.RootElement.GetProperty("installationId").GetString());
+            Methods.Add(request.Method);
+            if (request.Method == HttpMethod.Delete)
+            {
+                DeletedPaths.Add(request.RequestUri!.AbsolutePath);
+            }
+            else
+            {
+                var body = await request.Content!.ReadAsStringAsync(cancellationToken);
+                using var document = JsonDocument.Parse(body);
+                InstallationIds.Add(document.RootElement.GetProperty("installationId").GetString());
+            }
+
             return new HttpResponseMessage(Responses.Count > 0 ? Responses.Dequeue() : HttpStatusCode.InternalServerError);
         }
     }

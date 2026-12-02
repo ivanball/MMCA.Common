@@ -9,6 +9,7 @@ using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Http;
 using MMCA.Common.UI.Services.Api;
 using MMCA.Common.UI.Services.Offline;
+using MMCA.Common.UI.Tests.Infrastructure;
 using Moq;
 
 namespace MMCA.Common.UI.Tests.Services.Offline;
@@ -28,7 +29,7 @@ public sealed class OfflineWriteQueueTests : IDisposable
 
     private static readonly TimeSpan WaitBudget = TimeSpan.FromSeconds(5);
 
-    private readonly InMemoryLocalCacheStore _store = new();
+    private readonly FakeLocalCacheStore _store = new() { YieldOnEachCall = true };
     private readonly ControllableConnectivityService _connectivity = new();
     private readonly SwitchableAuthenticationStateProvider _auth = SwitchableAuthenticationStateProvider.SignedInAs("7");
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 11, 11, 9, 0, 0, TimeSpan.Zero));

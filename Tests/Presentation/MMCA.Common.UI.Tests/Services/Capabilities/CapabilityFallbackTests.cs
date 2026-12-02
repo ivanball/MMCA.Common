@@ -167,6 +167,23 @@ public sealed class CapabilityFallbackTests
         await act.Should().NotThrowAsync();
     }
 
+    // ADR-044: the push defaults keep the registration pipeline wired but inert on every head that has
+    // no credentialed provider, so neither may yield a token, report support or throw.
+    [Fact]
+    public async Task NullPushDeviceTokenProvider_YieldsNoToken() =>
+        (await new NullPushDeviceTokenProvider().GetTokenAsync()).Should().BeNull();
+
+    [Fact]
+    public async Task NullPushRegistrationService_IsUnsupportedAndNeverRegisters()
+    {
+        var sut = new NullPushRegistrationService();
+
+        sut.IsSupported.Should().BeFalse();
+        (await sut.RegisterAsync()).Should().BeFalse();
+        var act = () => sut.UnregisterAsync();
+        await act.Should().NotThrowAsync();
+    }
+
     [Fact]
     public void GeoPoint_ComputesGreatCircleDistance()
     {

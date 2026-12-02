@@ -30,9 +30,10 @@ public sealed class MauiExternalLinkService : IExternalLinkService
             // to the OS handler via the launcher so contact links work inside the WebView.
             return await Launcher.Default.TryOpenAsync(uri).ConfigureAwait(false);
         }
-        catch (FeatureNotSupportedException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // No handler available — swallow; the link is a convenience, not a workflow.
+            // No handler available or any other platform failure: report false; the link is a
+            // convenience, not a workflow.
             return false;
         }
     }
