@@ -7,3 +7,11 @@ static readonly MMCA.Common.Shared.ValueObjects.Financial.Money.ExcessScale -> M
 *REMOVED*MMCA.Common.Shared.Extensions.DomainHelper.extension(string?).TryParse<TIdentifier>(out TIdentifier result) -> bool
 *REMOVED*static MMCA.Common.Shared.Extensions.DomainHelper.Parse<TIdentifier>(this string? id) -> TIdentifier
 *REMOVED*static MMCA.Common.Shared.Extensions.DomainHelper.TryParse<TIdentifier>(this string? id, out TIdentifier result) -> bool
+MMCA.Common.Shared.Http.CommitOutcomeUnknown
+const MMCA.Common.Shared.Http.CommitOutcomeUnknown.Code = "Transaction.CommitOutcomeUnknown" -> string!
+const MMCA.Common.Shared.Http.CommitOutcomeUnknown.HeaderName = "X-Commit-Outcome" -> string!
+const MMCA.Common.Shared.Http.CommitOutcomeUnknown.HeaderValue = "unknown" -> string!
+const MMCA.Common.Shared.Http.CommitOutcomeUnknown.Message = "The change may or may not have been saved: the commit failed after it was sent. Check the current state before trying again." -> string!
+static MMCA.Common.Shared.Http.CommitOutcomeUnknown.Is(MMCA.Common.Shared.Abstractions.Error! error) -> bool
+static MMCA.Common.Shared.Http.CommitOutcomeUnknown.Is(MMCA.Common.Shared.Abstractions.Result! result) -> bool
+static MMCA.Common.Shared.Http.CommitOutcomeUnknown.Is(System.Net.Http.HttpResponseMessage! response) -> bool

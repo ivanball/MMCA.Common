@@ -241,17 +241,6 @@ public sealed class StronglyTypedIdPersistenceTests
         converter.ConvertFromProvider(5).Should().Be(OrderId.From(5));
     }
 
-    [Fact]
-    public void NullableConverter_PassesNullThroughBothLegs()
-    {
-        var converter = new NullableStronglyTypedIdValueConverter<OrderId, int>();
-
-        converter.ConvertToProvider(null).Should().BeNull();
-        converter.ConvertFromProvider(null).Should().BeNull();
-        converter.ConvertToProvider(OrderId.From(5)).Should().Be(5);
-        converter.ConvertFromProvider(5).Should().Be(OrderId.From(5));
-    }
-
     private static ApplicationDbContext CreateContext(string engine) => engine switch
     {
         "Sqlite" => WrappedIdSqliteContext.Create(),

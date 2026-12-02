@@ -319,6 +319,19 @@ public sealed class OfflineWriteQueueRetryTests : IDisposable
         _time.ActiveTimers.Should().Be(1);
     }
 
+    // DOM-2: a pass that kept a write after an unexpected error but went on still owes a retry.
+    [Fact]
+    public async Task ManualPass_UnexpectedErrorThePassContinuedPast_SchedulesTheNextAttempt()
+    {
+        Seed(Write("7"));
+        var queue = CreateQueue(ScriptedWriteHandler.Returning(WidgetKind, Result.Failure(Error.Unexpected("Http.502", "Bad gateway."))));
+
+        (await queue.ReplayAsync(Ct)).Should().Be(0);
+
+        _time.DueTimes.Should().Equal(TimeSpan.FromSeconds(10));
+        _time.ActiveTimers.Should().Be(1);
+    }
+
     [Fact]
     public async Task ScheduledPass_ReplaysOnlyTheCurrentUsersWrites()
     {

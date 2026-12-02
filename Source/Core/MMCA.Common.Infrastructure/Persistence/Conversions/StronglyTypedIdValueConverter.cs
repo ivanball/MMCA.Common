@@ -19,6 +19,11 @@ namespace MMCA.Common.Infrastructure.Persistence.Conversions;
 /// takes its client-side generator.
 /// </para>
 /// <para>
+/// The same converter serves an optional identifier (<c>OrderId?</c>): EF lifts a non-nullable struct
+/// converter over <see cref="Nullable{T}"/> itself, so an unset identifier stays a NULL column with
+/// no nullable counterpart.
+/// </para>
+/// <para>
 /// Both legs go through a static helper rather than an inline lambda body, because a static abstract
 /// interface member (<c>TSelf.From</c>) cannot be invoked inside an expression tree.
 /// </para>
@@ -40,34 +45,6 @@ public sealed class StronglyTypedIdValueConverter<TSelf, TValue> : ValueConverte
     private static TValue Unwrap(TSelf identifier) => identifier.Value;
 
     private static TSelf Wrap(TValue value) => TSelf.From(value);
-}
-
-/// <summary>
-/// Nullable counterpart of <see cref="StronglyTypedIdValueConverter{TSelf, TValue}"/>, for a value
-/// type primitive. EF Core already lifts a non-nullable struct converter over
-/// <see cref="Nullable{T}"/> on its own, so this exists for the explicit
-/// <c>HasConversion(new NullableStronglyTypedIdValueConverter&lt;OrderId, int&gt;())</c> call site
-/// rather than because the automatic path is missing. Both legs pass <see langword="null"/>
-/// straight through, so an unset optional identifier stays a NULL column rather than collapsing
-/// onto the wrapper's default.
-/// </summary>
-/// <typeparam name="TSelf">The identifier type.</typeparam>
-/// <typeparam name="TValue">The wrapped primitive, which must itself be a value type.</typeparam>
-public sealed class NullableStronglyTypedIdValueConverter<TSelf, TValue> : ValueConverter<TSelf?, TValue?>
-    where TSelf : struct, IStronglyTypedId<TSelf, TValue>
-    where TValue : struct, IEquatable<TValue>
-{
-    /// <summary>
-    /// Initializes a new instance of the <see cref="NullableStronglyTypedIdValueConverter{TSelf, TValue}"/> class.
-    /// </summary>
-    public NullableStronglyTypedIdValueConverter()
-        : base(id => Unwrap(id), value => Wrap(value))
-    {
-    }
-
-    private static TValue? Unwrap(TSelf? identifier) => identifier?.Value;
-
-    private static TSelf? Wrap(TValue? value) => value is null ? null : TSelf.From(value.Value);
 }
 
 /// <summary>

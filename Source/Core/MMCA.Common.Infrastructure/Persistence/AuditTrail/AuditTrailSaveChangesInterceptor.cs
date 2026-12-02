@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
+using System.Linq.Expressions;
+using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
@@ -103,6 +105,12 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
 
     /// <summary>Separator joining the parts of a composite primary key into one <c>EntityKey</c> value.</summary>
     internal const char KeySeparator = '|';
+    /// <summary>
+    /// The most trail rows one key fix-up statement rewrites. Each row costs two parameters in the
+    /// CASE and one in the IN list, so a full batch stays well under SQL Server's 2100-parameter cap
+    /// on every engine the trail runs on.
+    /// </summary>
+    internal const int KeyFixUpBatchSize = 256;
 
     /// <summary>
     /// Trail rows whose <see cref="AuditTrailEntry.EntityKey"/> could not be known before the save,
@@ -306,8 +314,8 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
 
         // A store-generated key (the framework's identity columns) does not exist yet at this point:
         // EF holds a temporary sentinel that would make the row unfindable by key. Remember it and
-        // rewrite the column once the insert has assigned the real value, inside the same
-        // transaction when one is open.
+        // rewrite the column once the insert has assigned the real value, always inside the save's
+        // transaction (ApplicationDbContext opens one for this case when the caller has none).
         return entry.State == EntityState.Added && HasTemporaryKey(entry)
             ? new PendingEntityKey(row, entry)
             : null;
@@ -524,39 +532,33 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
 
     /// <summary>
     /// Rewrites the <c>EntityKey</c> of rows captured before a store-generated key existed, now that
-    /// the insert has assigned one. One <c>ExecuteUpdate</c> statement per row whose key changed
-    /// (each row gets its own key value, unlike <c>OutboxFinalizer</c>, which stamps all its ids in
-    /// one set-based statement). Like that finalizer, it bypasses the change tracker and the
-    /// interceptor pipeline, and it joins the ambient transaction when the save runs inside one.
+    /// the insert has assigned one. Set-based: one <c>ExecuteUpdate</c> per batch of up to
+    /// <see cref="KeyFixUpBatchSize"/> rows, whose value is a CASE on the row id (each row gets its
+    /// own key value), so a bulk insert of N audited identity-keyed rows costs N / batch statements
+    /// rather than N. Like <c>OutboxFinalizer</c>, it bypasses the change tracker and the interceptor
+    /// pipeline, and it runs inside the save's transaction: the caller's when one is open, otherwise
+    /// the one <see cref="ApplicationDbContext"/> opens for exactly this case
+    /// (<see cref="HasPendingGeneratedKeys"/>), so the trail row and its key commit together.
     /// </summary>
+    /// <remarks>
+    /// The capture marker is removed only once the fix-up succeeded: a fix-up that throws leaves it,
+    /// so the next capture on this context (an execution-strategy retry, or the caller's own) discards
+    /// the staged rows instead of writing them twice.
+    /// </remarks>
     private static async Task ResolveGeneratedKeysAsync(ApplicationDbContext context, CancellationToken cancellationToken)
     {
-        // The save completed, so nothing is abandoned any more.
-        CaptureMarkerTable.Remove(context);
+        var fixes = TakeKeyFixes(context);
 
-        if (!PendingKeyTable.TryGetValue(context, out var pending))
+        foreach (var batch in fixes.Chunk(KeyFixUpBatchSize))
         {
-            return;
-        }
-
-        PendingKeyTable.Remove(context);
-
-        foreach (var item in pending)
-        {
-            var resolvedKey = BuildEntityKey(item.Entry);
-            if (string.Equals(resolvedKey, item.Row.EntityKey, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            var rowId = item.Row.Id;
+            var (ids, value) = BuildKeyFixUp(batch);
             await context.Set<AuditTrailEntry>()
-                .Where(r => r.Id == rowId)
-                .ExecuteUpdateAsync(s => s.SetProperty(r => r.EntityKey, resolvedKey), cancellationToken)
+                .Where(r => ids.Contains(r.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.EntityKey, value), cancellationToken)
                 .ConfigureAwait(false);
-
-            SyncTrackedKey(context, item.Row, resolvedKey);
         }
+
+        CompleteKeyFixUp(context, fixes);
     }
 
     /// <summary>
@@ -565,33 +567,121 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     /// </summary>
     private static void ResolveGeneratedKeys(ApplicationDbContext context)
     {
-        // The save completed, so nothing is abandoned any more.
-        CaptureMarkerTable.Remove(context);
+        var fixes = TakeKeyFixes(context);
 
+        foreach (var batch in fixes.Chunk(KeyFixUpBatchSize))
+        {
+            var (ids, value) = BuildKeyFixUp(batch);
+            context.Set<AuditTrailEntry>()
+                .Where(r => ids.Contains(r.Id))
+                .ExecuteUpdate(s => s.SetProperty(r => r.EntityKey, value));
+        }
+
+        CompleteKeyFixUp(context, fixes);
+    }
+
+    /// <summary>
+    /// Whether a save on <paramref name="context"/> is about to stage trail rows whose key the
+    /// database assigns during the insert, so the fix-up after it must share a transaction with the
+    /// insert. <see cref="ApplicationDbContext"/> asks this before a save that has no transaction of
+    /// its own; the answer mirrors exactly what <c>CaptureChanges</c> will remember as pending.
+    /// </summary>
+    /// <param name="context">The context about to save; change detection has already run.</param>
+    /// <returns><see langword="true"/> when the trail is mapped and an audited insert has a temporary key.</returns>
+    internal static bool HasPendingGeneratedKeys(ApplicationDbContext context) =>
+        context.Model.FindEntityType(typeof(AuditTrailEntry)) is not null
+        && context.ChangeTracker.Entries().Any(entry =>
+            entry.State == EntityState.Added
+            && entry.Entity is IAuditedEntity
+            && !IsFrameworkEntity(entry.Metadata.ClrType)
+            && HasTemporaryKey(entry));
+
+    /// <summary>
+    /// Re-arms the discard of staged trail rows after a save that failed past <c>SavedChanges</c>
+    /// (the commit of the transaction <see cref="ApplicationDbContext"/> opened, or anything after
+    /// the fix-up): the rows are still tracked as Added, so the next capture must detach them rather
+    /// than write them a second time.
+    /// </summary>
+    /// <param name="context">The context whose save failed.</param>
+    internal static void MarkCaptureAbandoned(ApplicationDbContext context)
+    {
+        if (context.ChangeTracker.Entries<AuditTrailEntry>().Any(e => e.State == EntityState.Added))
+        {
+            CaptureMarkerTable.AddOrUpdate(context, CaptureMarker);
+        }
+    }
+
+    /// <summary>
+    /// Takes the rows captured with a temporary key off the context and pairs each with the key the
+    /// insert assigned, skipping any whose key did not change.
+    /// </summary>
+    private static KeyFix[] TakeKeyFixes(ApplicationDbContext context)
+    {
         if (!PendingKeyTable.TryGetValue(context, out var pending))
         {
-            return;
+            return [];
         }
 
         PendingKeyTable.Remove(context);
 
-        foreach (var item in pending)
-        {
-            var resolvedKey = BuildEntityKey(item.Entry);
-            if (string.Equals(resolvedKey, item.Row.EntityKey, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            var rowId = item.Row.Id;
-            context.Set<AuditTrailEntry>()
-                .Where(r => r.Id == rowId)
-                .ExecuteUpdate(s => s.SetProperty(r => r.EntityKey, resolvedKey));
-
-            SyncTrackedKey(context, item.Row, resolvedKey);
-        }
+        return [.. pending
+            .Select(item => new KeyFix(item.Row, BuildEntityKey(item.Entry)))
+            .Where(fix => !string.Equals(fix.Key, fix.Row.EntityKey, StringComparison.Ordinal))];
     }
 
+    /// <summary>
+    /// Builds one batch's statement parts: the ids the update is restricted to, and the value
+    /// <c>CASE WHEN Id = @id1 THEN @key1 WHEN Id = @id2 THEN @key2 ... ELSE EntityKey END</c>.
+    /// </summary>
+    /// <remarks>
+    /// Every id and key reaches SQL as a parameter (a member read off a boxed value, which EF
+    /// parameterizes like a captured local), never as a literal, so the statement text is reused.
+    /// The batch is padded to the next power of two by repeating its last row (a duplicate WHEN arm
+    /// and a duplicate IN value change nothing), which bounds the number of distinct statement
+    /// shapes, and therefore of compiled queries in EF's cache, to a handful. EF flattens the nested
+    /// conditional into one CASE, so the depth of the expression is not a nesting depth in SQL.
+    /// </remarks>
+    private static (Guid[] Ids, Expression<Func<AuditTrailEntry, string>> Value) BuildKeyFixUp(KeyFix[] batch)
+    {
+        var size = (int)Math.Min(BitOperations.RoundUpToPowerOf2((uint)batch.Length), KeyFixUpBatchSize);
+        var padded = new KeyFix[size];
+        for (var index = 0; index < size; index++)
+        {
+            padded[index] = batch[Math.Min(index, batch.Length - 1)];
+        }
+
+        var row = Expression.Parameter(typeof(AuditTrailEntry), "r");
+        var id = Expression.Property(row, nameof(AuditTrailEntry.Id));
+        Expression value = Expression.Property(row, nameof(AuditTrailEntry.EntityKey));
+
+        for (var index = padded.Length - 1; index >= 0; index--)
+        {
+            value = Expression.Condition(
+                Expression.Equal(id, AsSqlParameter(padded[index].Row.Id)),
+                AsSqlParameter(padded[index].Key),
+                value);
+        }
+
+        return ([.. padded.Select(fix => fix.Row.Id)], Expression.Lambda<Func<AuditTrailEntry, string>>(value, row));
+    }
+
+    /// <summary>A member read off a boxed value, which EF turns into a SQL parameter.</summary>
+    private static MemberExpression AsSqlParameter<T>(T value) =>
+        Expression.Field(Expression.Constant(new StrongBox<T>(value)), nameof(StrongBox<>.Value));
+
+    /// <summary>
+    /// Brings every tracked row in line with the key just written, then marks the capture complete:
+    /// only now is nothing staged by it at risk of being written twice.
+    /// </summary>
+    private static void CompleteKeyFixUp(ApplicationDbContext context, KeyFix[] fixes)
+    {
+        foreach (var fix in fixes)
+        {
+            SyncTrackedKey(context, fix.Row, fix.Key);
+        }
+
+        CaptureMarkerTable.Remove(context);
+    }
     /// <summary>
     /// Brings the tracked instance in line with the value just written by <c>ExecuteUpdate</c>, which
     /// bypasses the change tracker. The snapshot write keeps that CLR assignment from being detected
@@ -601,8 +691,17 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     /// </summary>
     private static void SyncTrackedKey(ApplicationDbContext context, AuditTrailEntry row, string resolvedKey)
     {
-        var property = context.Entry(row).Property(nameof(AuditTrailEntry.EntityKey));
+        var entry = context.Entry(row);
         row.EntityKey = resolvedKey;
+
+        // A save that defers acceptance (the transaction ApplicationDbContext opens for the fix-up)
+        // still holds the row as Added here; accepting it after the commit snapshots this value.
+        if (entry.State == EntityState.Added)
+        {
+            return;
+        }
+
+        var property = entry.Property(nameof(AuditTrailEntry.EntityKey));
         property.OriginalValue = resolvedKey;
         property.IsModified = false;
     }
@@ -782,4 +881,9 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     /// <param name="Row">The tracked trail row whose <c>EntityKey</c> must be rewritten.</param>
     /// <param name="Entry">The audited entry whose key the database assigns during the insert.</param>
     private sealed record PendingEntityKey(AuditTrailEntry Row, EntityEntry Entry);
+
+    /// <summary>A trail row and the key the insert assigned to the entity it describes.</summary>
+    /// <param name="Row">The tracked trail row whose <c>EntityKey</c> is rewritten.</param>
+    /// <param name="Key">The resolved key.</param>
+    private sealed record KeyFix(AuditTrailEntry Row, string Key);
 }

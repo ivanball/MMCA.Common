@@ -19,8 +19,10 @@ internal static class BatchedDelete
 
     /// <summary>
     /// Deletes every row matching <paramref name="predicate"/>, a batch at a time, and reports the
-    /// total. Cancellation is observed between batches: a stopped sweep ends normally, and the next
-    /// one carries on.
+    /// total. Cancellation is observed between batches and THROWS
+    /// <see cref="OperationCanceledException"/> after the partial count is reported, so a stopped
+    /// sweep never reads as a completed one: the scheduler records the run as not succeeded and keeps
+    /// it due, and the next sweep carries on from what is left.
     /// </summary>
     /// <typeparam name="TEntity">The row type (see <see cref="DeleteBatchesAsync"/> for what is allowed).</typeparam>
     /// <typeparam name="TOrderKey">The type of the column the sweep orders by.</typeparam>
@@ -31,7 +33,7 @@ internal static class BatchedDelete
     /// Called exactly once with the rows actually removed, including when a batch throws or the
     /// sweep is cancelled mid-batch, so a failed sweep cannot lose the count of what it destroyed.
     /// </param>
-    /// <param name="cancellationToken">Stops the sweep between batches.</param>
+    /// <param name="cancellationToken">Stops the sweep between batches, by throwing.</param>
     /// <param name="batchSize">The batch size; tests pass a small one.</param>
     /// <returns>A task that completes when the sweep has ended and been reported.</returns>
     internal static async Task DeleteAsync<TEntity, TOrderKey>(
@@ -100,8 +102,13 @@ internal static class BatchedDelete
     {
         var keyName = context.Model.FindEntityType(typeof(TEntity))!.FindPrimaryKey()!.Properties.Single().Name;
 
-        while (!cancellationToken.IsCancellationRequested)
+        while (true)
         {
+            // Throws rather than ending the loop: a sweep cut short by shutdown must not report
+            // success to its caller (the scheduled job runner would otherwise stamp the run as
+            // Succeeded and move it to the next day).
+            cancellationToken.ThrowIfCancellationRequested();
+
             var ids = await context.Set<TEntity>().AsNoTracking()
                 .Where(predicate)
                 .OrderBy(orderBy)

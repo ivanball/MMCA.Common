@@ -17,3 +17,9 @@ MMCA.Common.Infrastructure.Persistence.Inbox.InboxPosture.RetentionDays.get -> i
 MMCA.Common.Infrastructure.Persistence.Inbox.InboxSettings.RetentionDays.get -> int
 MMCA.Common.Infrastructure.Persistence.Inbox.InboxSettings.RetentionDays.init -> void
 static readonly MMCA.Common.Infrastructure.Persistence.Inbox.InboxSettings.SectionName -> string!
+const MMCA.Common.Infrastructure.Persistence.Auth.RefreshSessionModelBuilderExtensions.ExpiresAtIndexName = "IX_RefreshSessions_ExpiresAt" -> string!
+const MMCA.Common.Infrastructure.Persistence.Auth.RefreshSessionModelBuilderExtensions.RevokedAtIndexName = "IX_RefreshSessions_RevokedAt" -> string!
+*REMOVED*MMCA.Common.Infrastructure.Persistence.Conversions.NullableEnumerationValueConverter<TEnumeration>
+*REMOVED*MMCA.Common.Infrastructure.Persistence.Conversions.NullableEnumerationValueConverter<TEnumeration>.NullableEnumerationValueConverter() -> void
+*REMOVED*MMCA.Common.Infrastructure.Persistence.Conversions.NullableStronglyTypedIdValueConverter<TSelf, TValue>
+*REMOVED*MMCA.Common.Infrastructure.Persistence.Conversions.NullableStronglyTypedIdValueConverter<TSelf, TValue>.NullableStronglyTypedIdValueConverter() -> void

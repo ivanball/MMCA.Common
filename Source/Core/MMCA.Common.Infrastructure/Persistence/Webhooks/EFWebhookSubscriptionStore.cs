@@ -102,12 +102,7 @@ internal sealed class EFWebhookSubscriptionStore(
         }
     }
 
-    // The configured NAME is used verbatim; only the engine goes through the resolver (the
-    // EFMachineClientStore precedent).
+    // The one resolution every store and sweep over this table shares (FrameworkTableTargets.ResolveHome).
     private DataSourceKey ResolveDataSourceKey() =>
-        registry.TryGetDataSourceKey(typeof(WebhookSubscription).FullName!, out var key)
-            ? key
-            : new DataSourceKey(
-                dataSourceResolver.ResolveLogical(DataSource.SQLServer, DataSourceKey.DefaultName).Engine,
-                settings.Value.DataSourceName);
+        FrameworkTableTargets.ResolveHome<WebhookSubscription>(registry, dataSourceResolver, settings.Value.DataSourceName);
 }

@@ -346,15 +346,9 @@ internal sealed class EFRefreshSessionStore(
             cancellationToken);
     }
 
-    // The configured NAME is used verbatim, as it always was; only the engine goes through the
-    // resolver, so a host that configures no SQL Server connection string gets the engine it does
-    // configure rather than a context over an empty connection string.
+    // The one resolution every store and sweep over this table shares (FrameworkTableTargets.ResolveHome).
     private DataSourceKey ResolveDataSourceKey() =>
-        registry.TryGetDataSourceKey(typeof(RefreshSession).FullName!, out var key)
-            ? key
-            : new DataSourceKey(
-                dataSourceResolver.ResolveLogical(DataSource.SQLServer, DataSourceKey.DefaultName).Engine,
-                settings.Value.DataSourceName);
+        FrameworkTableTargets.ResolveHome<RefreshSession>(registry, dataSourceResolver, settings.Value.DataSourceName);
 
     /// <summary>One row of <see cref="SignInChainsQuery"/>: a sign-in and the span of its rows.</summary>
     internal sealed class SignInChainRow

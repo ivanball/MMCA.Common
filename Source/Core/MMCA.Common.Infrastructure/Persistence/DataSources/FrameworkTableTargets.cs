@@ -81,6 +81,37 @@ public sealed class FrameworkTableTargets(
             : [.. targets.Where(t => string.Equals(t.ToString(), targetName, StringComparison.OrdinalIgnoreCase))];
     }
 
+    /// <summary>
+    /// Resolves the ONE physical source that holds an opt-in framework table with a configured home
+    /// (refresh sessions, permission grants, passkeys, view-as grants, feature-flag overrides, machine
+    /// clients, webhook subscriptions): the source the registry maps <typeparamref name="TEntity"/> to
+    /// when an entity configuration registered it, otherwise the configured
+    /// <paramref name="configuredDataSourceName"/> on the engine the resolver answers for the default
+    /// source. Every store and every sweep over such a table goes through this one method, so a
+    /// sweep can never visit a different database than its store reads.
+    /// </summary>
+    /// <remarks>
+    /// The configured NAME is used verbatim; only the engine goes through the resolver, so a host that
+    /// configures no SQL Server connection string gets the engine it does configure rather than a
+    /// context over an empty connection string. A table with no configured home of its own (the
+    /// notification tables) does not use this method: falling back to a guessed name could aim its
+    /// sweep at a database the table does not live in.
+    /// </remarks>
+    /// <typeparam name="TEntity">The framework entity whose table is being located.</typeparam>
+    /// <param name="registry">The entity-to-source registry.</param>
+    /// <param name="resolver">Resolves the engine of the default logical source.</param>
+    /// <param name="configuredDataSourceName">The data source name the feature's settings name.</param>
+    /// <returns>The physical source holding the table.</returns>
+    internal static DataSourceKey ResolveHome<TEntity>(
+        IEntityDataSourceRegistry registry,
+        IDataSourceResolver resolver,
+        string configuredDataSourceName) =>
+        registry.TryGetDataSourceKey(typeof(TEntity).FullName!, out var key)
+            ? key
+            : new DataSourceKey(
+                resolver.ResolveLogical(DataSource.SQLServer, DataSourceKey.DefaultName).Engine,
+                configuredDataSourceName);
+
     private IEnumerable<DataSourceKey> RelationalSourcesInUse() =>
         entityDataSourceRegistry.GetPhysicalSourcesInUse()
             .Where(static key => DataSourceEngines.For(key.Engine).Capabilities.IsRelational);

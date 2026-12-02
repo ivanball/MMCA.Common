@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using AwesomeAssertions;
 using Microsoft.Extensions.Time.Testing;
+using MMCA.Common.Shared.Http;
 using MMCA.Common.UI.Services.Api;
 
 namespace MMCA.Common.UI.Tests.Services.Api;
@@ -95,6 +96,34 @@ public sealed class AuthenticatedServiceBaseRetryTests
         var (attempts, final) = await RunAsync(new HttpMethod(method), idempotencyKey: null, HttpStatusCode.BadGateway);
 
         attempts.Should().Be(4, "the first attempt plus three retries");
+        final.Dispose();
+    }
+
+    // -- PER-201: a commit with an unknown outcome is never resent, whatever the request --
+    [Theory]
+    [InlineData("POST", "key-1")]
+    [InlineData("PATCH", "key-1")]
+    [InlineData("PUT", null)]
+    [InlineData("DELETE", null)]
+    public async Task RetryPolicy_ACommitOutcomeUnknown500_IsSentOnce(string method, string? idempotencyKey)
+    {
+        var (attempts, final) = await RunAsync(
+            new HttpMethod(method),
+            idempotencyKey,
+            HttpStatusCode.InternalServerError,
+            response => response.Headers.Add(CommitOutcomeUnknown.HeaderName, CommitOutcomeUnknown.HeaderValue));
+
+        attempts.Should().Be(1, "the write may be durable and the server stored no idempotency record for the 500");
+        final.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        final.Dispose();
+    }
+
+    [Fact]
+    public async Task RetryPolicy_AnUnmarked500OnAKeyedPost_KeepsItsRetries()
+    {
+        var (attempts, final) = await RunAsync(HttpMethod.Post, idempotencyKey: "key-1", HttpStatusCode.InternalServerError);
+
+        attempts.Should().Be(4, "only the marked 500 loses its retries");
         final.Dispose();
     }
 
@@ -338,7 +367,8 @@ public sealed class AuthenticatedServiceBaseRetryTests
     private static async Task<(int Attempts, HttpResponseMessage Final)> RunAsync(
         HttpMethod method,
         string? idempotencyKey,
-        HttpStatusCode status)
+        HttpStatusCode status,
+        Action<HttpResponseMessage>? decorate = null)
     {
         var policy = AuthenticatedServiceBase.BuildRetryPolicy(_ => TimeSpan.Zero);
         var attempts = 0;
@@ -353,7 +383,9 @@ public sealed class AuthenticatedServiceBaseRetryTests
             }
 
             // HttpClient attaches the request (default headers included) to every response it returns.
-            return Task.FromResult(new HttpResponseMessage(status) { RequestMessage = request });
+            var response = new HttpResponseMessage(status) { RequestMessage = request };
+            decorate?.Invoke(response);
+            return Task.FromResult(response);
         });
 
         return (attempts, final);

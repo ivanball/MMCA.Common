@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using MMCA.Common.Infrastructure.Persistence.Conversions;
 using MMCA.Common.Shared.ValueObjects.Contact;
 using MMCA.Common.Shared.ValueObjects.Financial;
 
@@ -35,14 +36,16 @@ public static class EntityTypeBuilderExtensions
         /// builder.OwnsMoney(p => p.Total, "TotalAmount", "TotalCurrency", required: false);
         /// </code>
         /// <para>
-        /// <b>Round-trip contract:</b> every value the WRITE leg can produce must materialize back
-        /// into a non-null Currency, including the empty code a zero <see cref="Money"/> persists
-        /// and any code that is no longer in <c>Currency.All</c>. An aggregate can seed a zero total
-        /// (<see cref="Money.Zero()"/>, whose Code is the empty string) and leave it there, so the
-        /// write leg genuinely persists codes that <see cref="Currency.FromCode"/> rejects. A bare
-        /// <c>.Value!</c> turned those rows into a null Currency inside <see cref="Money"/>, which is
-        /// a materialization-time <see cref="NullReferenceException"/> waiting for the first read.
-        /// Falling back to the sentinel keeps them readable.
+        /// <b>Round-trip contract:</b> every value the WRITE leg can produce materializes back into
+        /// a non-null Currency. That includes the EMPTY code a zero <see cref="Money"/> persists: an
+        /// aggregate can seed a zero total (<see cref="Money.Zero()"/>, whose Code is the empty
+        /// string) and leave it there, so the write leg genuinely persists a code that
+        /// <see cref="Currency.FromCode"/> rejects, and the read leg maps it back onto that "no
+        /// currency" sentinel. A NON-EMPTY code outside <c>Currency.All</c> is a value the write leg
+        /// cannot produce (written outside EF, or a currency removed after rows were written): it
+        /// throws <see cref="InvalidOperationException"/> naming the code, the verdict the JSON
+        /// converter already gives, instead of turning a foreign-currency amount into a
+        /// currency-less one.
         /// </para>
         /// <para>
         /// <b>Precision:</b> the amount is <c>decimal(18,2)</c> on every engine. That is the SQL
@@ -81,7 +84,9 @@ public static class EntityTypeBuilderExtensions
                 moneyBuilder.Property(m => m.Currency)
                     .HasConversion(
                         currency => currency.Code,
-                        code => Currency.FromCode(code).Value ?? NoCurrency)
+                        code => string.IsNullOrEmpty(code)
+                            ? NoCurrency
+                            : Currency.FromCode(code).Value ?? UnknownStoredValue.Throw<Currency>(code))
                     .HasMaxLength(3)
                     .IsUnicode(false)
                     .HasColumnName(currencyColumnName)

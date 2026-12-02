@@ -1,8 +1,13 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using MMCA.Common.API.Localization;
+using MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 using MMCA.Common.Infrastructure.Persistence.Interceptors;
+using MMCA.Common.Shared.Abstractions;
+using MMCA.Common.Shared.Http;
 
 namespace MMCA.Common.API.Middleware;
 
@@ -23,6 +28,13 @@ namespace MMCA.Common.API.Middleware;
 /// passed through unchanged (413 for an oversize body, typically 400 otherwise, and any other client
 /// status the server set), titled "Payload Too Large" for a 413 and "Bad Request" for everything
 /// else, and logged at Warning.
+/// </para>
+/// <para>
+/// A <see cref="TransactionCommitAmbiguousException"/> (a commit that failed with an unknown
+/// outcome) stays a 500, logged at Error, but a CODED one: the Problem Details <c>errors</c> array
+/// carries <see cref="CommitOutcomeUnknown.Code"/> and the response carries
+/// <see cref="CommitOutcomeUnknown.HeaderName"/>, so a client can tell it from an ordinary server
+/// fault and must not resend the write automatically (see <see cref="CommitOutcomeUnknown"/>).
 /// </para>
 /// </summary>
 /// <param name="problemDetailsService">The service used to write RFC 9457 problem details.</param>
@@ -97,6 +109,11 @@ public sealed class GlobalExceptionHandler(
             }).ConfigureAwait(false);
         }
 
+        if (exception is TransactionCommitAmbiguousException commitUnknown)
+        {
+            return await WriteCommitOutcomeUnknownAsync(httpContext, commitUnknown).ConfigureAwait(false);
+        }
+
         logger.LogError(exception, "Unhandled exception occurred");
 
         httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
@@ -110,6 +127,37 @@ public sealed class GlobalExceptionHandler(
                 Title = "Internal Server Error",
                 Detail = "An error occurred while processing your request. Please try again"
             }
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Answers a commit with an unknown outcome: a 500 that carries
+    /// <see cref="CommitOutcomeUnknown.Code"/> in its <c>errors</c> array and the
+    /// <see cref="CommitOutcomeUnknown.HeaderName"/> header. The detail never says "try again": a
+    /// blind resend re-executes the handler, because the idempotency record is stored only for a 2xx.
+    /// </summary>
+    private async ValueTask<bool> WriteCommitOutcomeUnknownAsync(HttpContext httpContext, TransactionCommitAmbiguousException exception)
+    {
+        logger.LogError(exception, "Transaction commit failed with an unknown outcome");
+
+        httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        httpContext.Response.Headers[CommitOutcomeUnknown.HeaderName] = CommitOutcomeUnknown.HeaderValue;
+
+        var problemDetails = new ProblemDetails
+        {
+            Status = StatusCodes.Status500InternalServerError,
+            Title = "Commit outcome unknown",
+            Detail = CommitOutcomeUnknown.Message
+        };
+        problemDetails.Extensions["errors"] = ErrorHttpMapping.BuildErrorsExtension(
+            [Error.Unexpected(CommitOutcomeUnknown.Code, CommitOutcomeUnknown.Message)],
+            httpContext.RequestServices?.GetService<IErrorLocalizer>());
+
+        return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = httpContext,
+            Exception = exception,
+            ProblemDetails = problemDetails
         }).ConfigureAwait(false);
     }
 }

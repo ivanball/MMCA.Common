@@ -1,6 +1,8 @@
+using System.Data.Common;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
@@ -173,11 +175,30 @@ public sealed class AuditTrailTestContext : ApplicationDbContext
     public bool FailNextSave { get; set; }
 
     /// <summary>
+    /// When set, the next save fails once AFTER the insert and the trail's key fix-up ran but before
+    /// anything committed, then the flag clears itself (a transient fault the strategy may retry).
+    /// </summary>
+    public bool FailOnceAfterInsert { get; set; }
+
+    /// <summary>Whether a transaction was open when the last save reached <c>SavedChanges</c>.</summary>
+    public bool? TransactionOpenAtSavedChanges { get; private set; }
+
+    /// <summary>The text of every command sent to the database, in order.</summary>
+    public List<string> Commands { get; } = [];
+
+    /// <summary>
     /// Creates the harness context. Omitting the interceptor reproduces a host that never called
     /// <c>AddAuditTrail</c>: <c>ApplicationDbContext</c> resolves it with <c>GetService</c> and must
     /// silently record nothing.
     /// </summary>
-    public static AuditTrailTestContext Create(TimeProvider timeProvider, bool registerInterceptor = true)
+    /// <param name="timeProvider">The capture clock.</param>
+    /// <param name="registerInterceptor">Whether the host called <c>AddAuditTrail</c>.</param>
+    /// <param name="retrying">
+    /// Run under a retrying execution strategy that retries the simulated transient fault, the shape
+    /// SQL Server's <c>EnableRetryOnFailure</c> gives production (it also refuses a user transaction
+    /// opened outside the strategy).
+    /// </param>
+    public static AuditTrailTestContext Create(TimeProvider timeProvider, bool registerInterceptor = true, bool retrying = false)
     {
         var services = new ServiceCollection();
         services.AddSingleton(new AuditSaveChangesInterceptor(timeProvider));
@@ -196,7 +217,13 @@ public sealed class AuditTrailTestContext : ApplicationDbContext
         }
 
         var options = new DbContextOptionsBuilder<AuditTrailTestContext>()
-            .UseSqlite("DataSource=:memory:")
+            .UseSqlite("DataSource=:memory:", sqlite =>
+            {
+                if (retrying)
+                {
+                    sqlite.ExecutionStrategy(dependencies => new SimulatedFaultRetryingStrategy(dependencies));
+                }
+            })
             .Options;
 
         var context = new AuditTrailTestContext(options, services.BuildServiceProvider());
@@ -210,7 +237,7 @@ public sealed class AuditTrailTestContext : ApplicationDbContext
         // base registers the audit, domain-event and trail interceptors; appending after it means
         // this one runs last, so the trail rows are already staged when it throws.
         base.OnConfiguring(optionsBuilder);
-        optionsBuilder.AddInterceptors(new FailingSaveInterceptor(this));
+        optionsBuilder.AddInterceptors(new FailingSaveInterceptor(this), new CommandRecorder(this));
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -298,6 +325,82 @@ public sealed class AuditTrailTestContext : ApplicationDbContext
 
             return base.SavingChangesAsync(eventData, result, cancellationToken);
         }
+
+        public override ValueTask<int> SavedChangesAsync(
+            SaveChangesCompletedEventData eventData,
+            int result,
+            CancellationToken cancellationToken = default)
+        {
+            AfterInsert();
+            return base.SavedChangesAsync(eventData, result, cancellationToken);
+        }
+
+        public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
+        {
+            AfterInsert();
+            return base.SavedChanges(eventData, result);
+        }
+
+        // Runs after the trail interceptor's SavedChanges (registration order), so the fix-up has
+        // already been issued when this throws.
+        private void AfterInsert()
+        {
+            owner.TransactionOpenAtSavedChanges = owner.Database.CurrentTransaction is not null;
+
+            if (owner.FailOnceAfterInsert)
+            {
+                owner.FailOnceAfterInsert = false;
+                throw new DbUpdateException(SimulatedFaultRetryingStrategy.TransientMessage);
+            }
+        }
+    }
+
+    /// <summary>Records the text of every command, so a test can count statements.</summary>
+    private sealed class CommandRecorder(AuditTrailTestContext owner) : DbCommandInterceptor
+    {
+        public override InterceptionResult<int> NonQueryExecuting(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result)
+        {
+            owner.Commands.Add(command.CommandText);
+            return base.NonQueryExecuting(command, eventData, result);
+        }
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            owner.Commands.Add(command.CommandText);
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override InterceptionResult<DbDataReader> ReaderExecuting(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
+        {
+            owner.Commands.Add(command.CommandText);
+            return base.ReaderExecuting(command, eventData, result);
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            owner.Commands.Add(command.CommandText);
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// A retrying strategy (RetriesOnFailure is true, so EF refuses a user transaction opened outside
+    /// it) that retries only the harness's simulated transient fault, with no delay.
+    /// </summary>
+    private sealed class SimulatedFaultRetryingStrategy(ExecutionStrategyDependencies dependencies)
+        : ExecutionStrategy(dependencies, maxRetryCount: 3, maxRetryDelay: TimeSpan.FromMilliseconds(1))
+    {
+        public const string TransientMessage = "Simulated transient fault after the insert.";
+
+        protected override bool ShouldRetryOn(Exception exception) =>
+            exception is DbUpdateException update && string.Equals(update.Message, TransientMessage, StringComparison.Ordinal);
+
+        protected override TimeSpan? GetNextDelay(Exception lastException) =>
+            base.GetNextDelay(lastException) is null ? null : TimeSpan.Zero;
     }
 
     private sealed class NullAssemblyProvider : IEntityConfigurationAssemblyProvider

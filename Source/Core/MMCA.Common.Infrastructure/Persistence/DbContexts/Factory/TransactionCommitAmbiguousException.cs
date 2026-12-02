@@ -13,8 +13,14 @@ namespace MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 /// rows. Reporting the ambiguity is the only safe outcome.
 /// </para>
 /// <para>
-/// Recovery belongs to the caller. An API request marked <c>[Idempotent]</c> replays safely, and
-/// whatever the transaction wrote to the outbox is delivered by the outbox processor if the commit
+/// Recovery belongs to the caller, and a blind resend is NOT it. An <c>[Idempotent]</c> request
+/// does not replay safely: the idempotency filter stores its record only for a 2xx, so a resend
+/// under the same key re-executes the handler, and against a commit that did land that duplicates
+/// the write. The caller verifies first (reads the resource back) or surfaces the error; only a
+/// handler that is idempotent by its own construction (an upsert keyed on the request) may simply
+/// run again. The API answers this exception with a coded 500
+/// (<c>MMCA.Common.Shared.Http.CommitOutcomeUnknown</c>) that Common's own clients never retry.
+/// Whatever the transaction wrote to the outbox is delivered by the outbox processor if the commit
 /// did land. In-process domain event dispatch deferred by the transaction is dropped, so no handler
 /// acts on state that may not exist.
 /// </para>

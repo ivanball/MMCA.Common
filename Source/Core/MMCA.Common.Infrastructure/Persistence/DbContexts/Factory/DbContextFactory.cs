@@ -559,8 +559,10 @@ public sealed class DbContextFactory(
     /// database may have applied the transaction and lost only the acknowledgement), and the
     /// strategy would re-run the operation against a possibly-durable commit, duplicating its
     /// writes. Such a failure surfaces as <see cref="TransactionCommitAmbiguousException"/>
-    /// instead; the caller owns recovery (an <c>[Idempotent]</c> API request replays safely, and
-    /// the outbox delivers whatever the commit did make durable).
+    /// instead; the caller owns recovery (verify before any resend: an <c>[Idempotent]</c> request
+    /// does NOT replay safely, since its record is stored only for a 2xx; the API answers with the
+    /// coded 500 of <c>CommitOutcomeUnknown</c>, and the outbox delivers whatever the commit did make
+    /// durable).
     /// </para>
     /// <para>
     /// <b>Limitation, multiple physical sources:</b> commits are sequential, so a commit failure on
