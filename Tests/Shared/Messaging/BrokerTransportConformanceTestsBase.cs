@@ -9,11 +9,13 @@ using MMCA.Common.Infrastructure.Messaging.Broker;
 namespace MMCA.Common.Tests.Shared.Messaging;
 
 /// <summary>
-/// The behaviour every built-in broker transport owes the receive pipeline, run against a REAL broker by
-/// each transport's Docker tier: a publish reaches the pipeline with its body and headers intact, a topic
-/// fans out to every queue bound to it, a Redeliver disposition comes back after its delay with the new
-/// count, a DeadLetter disposition lands in the dead-letter location with its reason and detail, and
-/// competing receivers on one queue see each message once. Each test uses fresh queue and topic names,
+/// The behaviour every broker transport owes the receive pipeline, run against a REAL broker by each
+/// transport's Docker tier (the built-in RabbitMQ and PostgreSQL transports and the adapter-supplied
+/// Amazon SQS and Azure Service Bus ones, against LocalStack and the emulator): a publish reaches the
+/// pipeline with its body and headers intact, a topic fans out to every queue bound to it, a Redeliver
+/// disposition comes back after its delay with the new count, a DeadLetter disposition lands in the
+/// dead-letter location with its reason and detail, and competing receivers on one queue see each
+/// message once. Each test uses fresh queue and topic names,
 /// so the tests share one broker without seeing each other's messages.
 /// </summary>
 public abstract class BrokerTransportConformanceTestsBase
