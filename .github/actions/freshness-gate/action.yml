@@ -25,6 +25,17 @@ description: >-
   The proof's age is the run's updated_at in whole days (floored); the gate fails when the age is
   greater than window-days.
 
+  Failure key (failure-key-job-prefix, optional, either mode). Empty (the default) changes nothing.
+  When set, the gate ALSO walks the newest max-runs COMPLETED runs, newest first, and reads every
+  job whose name starts with the prefix (latest attempt). A job name that concluded failure (or
+  timed_out) in some run and has NOT concluded success in any NEWER run blocks the gate, and the
+  error names the job and that run's URL. A cancelled or skipped job neither blocks nor clears,
+  and a success in the SAME run as the failure does not clear it. This keys a failure to what
+  failed rather than to the workflow: after a failed DR drill of one database only a green drill
+  of that same database clears the block, so a later green run of another database (or of the
+  dispatch default) cannot. Callers name the job `drill (<database>)` and pass `drill (`.
+  A failure older than the newest max-runs completed runs is out of view and no longer blocks.
+
 inputs:
   gate-name:
     description: The gate's name as it appears in summaries and annotations (for example dr-freshness).
@@ -57,6 +68,13 @@ inputs:
       when required-jobs is set, successful runs otherwise. At most 5 pages are read.
     required: false
     default: '25'
+  failure-key-job-prefix:
+    description: >-
+      Optional job-name prefix (for example "drill ("). When set, a job whose name starts with it
+      and that concluded failure in one of the newest max-runs completed runs, with no success of
+      the same job name in a newer run, fails the gate. Empty disables the check.
+    required: false
+    default: ''
   skip:
     description: Break-glass. 'true' skips the gate, but only together with a non-empty skip-justification.
     required: false
@@ -90,6 +108,7 @@ runs:
         FG_JOBS: ${{ inputs.required-jobs }}
         FG_JOBS_MODE: ${{ inputs.required-jobs-mode }}
         FG_MAX_RUNS: ${{ inputs.max-runs }}
+        FG_FAIL_PREFIX: ${{ inputs.failure-key-job-prefix }}
         FG_SKIP: ${{ inputs.skip }}
         FG_SKIP_JUSTIFICATION: ${{ inputs.skip-justification }}
       run: |
@@ -219,6 +238,49 @@ runs:
           check_age "$label" "${found#* }"
         }
 
+        # Failure key: walks the newest max-runs completed runs newest first. Within one run its
+        # failures are judged first, against the successes seen in NEWER runs only, and then its
+        # own successes are recorded, so they clear the same job name in OLDER runs but never in
+        # their own run. Only success clears; only failure or timed_out blocks; anything else
+        # (cancelled, skipped, neutral) is ignored. Sets fail=1 per blocking job name (reported
+        # once, at its newest failure). An API error on any run fails the function.
+        assert_no_open_failure() {
+          local runs run_id run_updated run_jobs conclusion name run_url cleared="" reported="" seen=0
+          runs=$(list_completed_runs) || return 1
+          while read -r run_id run_updated; do
+            [ -z "$run_id" ] && continue
+            seen=$((seen + 1))
+            run_jobs=$(gh api "repos/${FG_REPO}/actions/runs/${run_id}/jobs?per_page=100" \
+              --jq '.jobs[] | "\(.conclusion // "none")\t\(.name)"') || return 1
+            run_url="${GITHUB_SERVER_URL:-https://github.com}/${FG_REPO}/actions/runs/${run_id}"
+            while IFS=$'\t' read -r conclusion name; do
+              [ -z "$name" ] && continue
+              [[ "$name" == "$FG_FAIL_PREFIX"* ]] || continue
+              case "$conclusion" in
+                failure|timed_out) ;;
+                *) continue ;;
+              esac
+              grep -Fxq -- "$name" <<< "$cleared" && continue
+              grep -Fxq -- "$name" <<< "$reported" && continue
+              reported+="${name}"$'\n'
+              echo "::error::${FG_GATE}: job '${name}' concluded ${conclusion} in ${FG_WORKFLOW} run ${run_id} (${run_updated}, ${run_url}) and has not succeeded in any newer run. Re-run that job green before deploying."
+              echo "FAIL: '${name}' failed in run ${run_id} (${run_url}) with no newer success." >> "$summary"
+              fail=1
+            done <<< "$run_jobs"
+            while IFS=$'\t' read -r conclusion name; do
+              [ -z "$name" ] && continue
+              [[ "$name" == "$FG_FAIL_PREFIX"* ]] || continue
+              if [ "$conclusion" = "success" ]; then
+                cleared+="${name}"$'\n'
+              fi
+            done <<< "$run_jobs"
+          done <<< "$runs"
+          if [ -z "$reported" ]; then
+            echo "Failure key: no open failure among jobs named '${FG_FAIL_PREFIX}*' in the newest ${seen} completed ${FG_WORKFLOW} runs." | tee -a "$summary"
+          fi
+          return 0
+        }
+
         if [ "${#jobs[@]}" -eq 0 ]; then
           runs=$(list_completed_runs success) || {
             echo "::error::${FG_GATE}: the Actions API read failed, so the gate fails closed."; exit 1; }
@@ -240,6 +302,11 @@ runs:
             *)
               echo "::error::${FG_GATE}: required-jobs-mode must be same-run or per-job, got '${FG_JOBS_MODE}'."; exit 1 ;;
           esac
+        fi
+
+        if [ -n "${FG_FAIL_PREFIX:-}" ]; then
+          assert_no_open_failure || {
+            echo "::error::${FG_GATE}: the Actions API read failed, so the gate fails closed."; exit 1; }
         fi
 
         if [ "$fail" -ne 0 ]; then
