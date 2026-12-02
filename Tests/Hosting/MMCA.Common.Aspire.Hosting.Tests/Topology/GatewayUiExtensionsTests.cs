@@ -115,7 +115,7 @@ public sealed class GatewayUiExtensionsTests
     }
 
     [Fact]
-    public async Task WithMmcaUi_ReferencesTheGatewayAndEveryService()
+    public async Task WithMmcaUi_ReferencesOnlyTheGateway_NotTheServicesItWaitsFor()
     {
         var model = Arrange();
 
@@ -123,8 +123,10 @@ public sealed class GatewayUiExtensionsTests
 
         var environment = await EnvironmentOf(model.Builder, model.Ui.Resource);
         environment.Keys.Should().Contain(key => key.StartsWith("services__gateway__", StringComparison.Ordinal));
-        environment.Keys.Should().Contain(key => key.StartsWith("services__identity__", StringComparison.Ordinal));
-        environment.Keys.Should().Contain(key => key.StartsWith("services__catalog__", StringComparison.Ordinal));
+        environment.Keys.Should().NotContain(
+            key => key.StartsWith("services__identity__", StringComparison.Ordinal)
+                || key.StartsWith("services__catalog__", StringComparison.Ordinal),
+            "the UI calls every API through the gateway, so a service-discovery name for a service would resolve nothing");
     }
 
     [Fact]

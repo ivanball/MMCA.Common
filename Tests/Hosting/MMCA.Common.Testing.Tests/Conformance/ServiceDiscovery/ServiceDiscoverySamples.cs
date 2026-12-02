@@ -47,9 +47,6 @@ internal static class ServiceDiscoverySamples
         "gateway->conference",
         "gateway->identity",
         "ui->gateway",
-        "ui->notification",
-        "ui->conference",
-        "ui->identity",
     ];
 
     internal static readonly string[] AdcShapeBicepLines =
@@ -145,9 +142,6 @@ internal static class ServiceDiscoverySamples
         "gateway->identity",
         "gateway->sales",
         "ui->gateway",
-        "ui->catalog",
-        "ui->identity",
-        "ui->sales",
     ];
 
     internal static readonly string[] StoreShapeBicepLines =
@@ -243,9 +237,6 @@ internal static class ServiceDiscoverySamples
     internal static readonly Dictionary<string, string> StoreShapeKnownAppHostOnlyEdges = new(StringComparer.Ordinal)
     {
         ["ui->gateway"] = "the UI reaches the gateway through Api__ApiEndpoint",
-        ["ui->catalog"] = "startup ordering only",
-        ["ui->identity"] = "startup ordering only",
-        ["ui->sales"] = "startup ordering only",
     };
 
     /// <summary>Joins sample lines into one source text.</summary>

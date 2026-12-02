@@ -16,7 +16,8 @@ namespace MMCA.Common.Testing.Conformance.UiHost;
 /// is pinned here is the part every host must answer the same way: every endpoint in the table the
 /// host actually built declares a decision or sits under an exempt prefix, the framework's shared SSR
 /// <c>/Error</c> page is not exempted by path (the page declares <c>[AllowAnonymous]</c> itself), and
-/// an anonymous request to each of the host's public paths is neither refused (401) nor forbidden (403).
+/// an anonymous request to each of the host's public paths is neither refused (401), forbidden (403)
+/// nor bounced to the sign-in page.
 /// </summary>
 /// <remarks>
 /// The registration assertion alone would pass on a host that adopted the policy and locked itself
@@ -54,6 +55,12 @@ public abstract class FallbackAuthorizationTestsBase<TEntryPoint>
     /// behaviour it governs by listing a root-level static file among its public paths.
     /// </summary>
     protected const string StaticAssetFallbackRoute = "/{**path:file}";
+
+    /// <summary>
+    /// The page the session-cookie authentication handler redirects an anonymous caller to when the
+    /// fallback policy challenges it.
+    /// </summary>
+    private const string SignInPath = "/login";
 
     /// <summary>Gets the booted UI host under test, typically the xUnit class fixture's factory.</summary>
     protected abstract WebApplicationFactory<TEntryPoint> Factory { get; }
@@ -112,15 +119,22 @@ public abstract class FallbackAuthorizationTestsBase<TEntryPoint>
     /// <summary>
     /// Endpoints a caller reaches before authenticating, one case per row of the subclass's
     /// <c>PublicPaths</c>. A 401 or 403 on any of these is the site refusing to serve anyone who is
-    /// not already signed in.
+    /// not already signed in, and so is a redirect to <c>/login</c>: the session-cookie scheme every
+    /// MMCA Blazor host authenticates with challenges that way rather than with a 401.
     /// </summary>
+    /// <remarks>
+    /// Redirects are not followed. A followed challenge lands on the anonymous sign-in page and
+    /// answers 200, which is exactly the gated public page this case exists to catch. A public path
+    /// that legitimately redirects elsewhere (the culture endpoint to its <c>redirectUri</c>) still
+    /// passes.
+    /// </remarks>
     /// <param name="path">The anonymous path.</param>
     /// <returns>A task that completes when the assertions have run.</returns>
     [Theory]
     [MemberData(PublicPathsMemberName)]
     public async Task AnonymousRequest_ToAPublicPath_IsNotRefused(string path)
     {
-        using var client = Factory.CreateClient();
+        using var client = Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
         using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken).ConfigureAwait(false);
 
@@ -132,6 +146,32 @@ public abstract class FallbackAuthorizationTestsBase<TEntryPoint>
             HttpStatusCode.Forbidden,
             "{0} is public, so the fallback policy must not gate it",
             path);
+        IsSignInChallenge(response).Should().BeFalse(
+            "{0} is public, so the fallback policy must not gate it, and a redirect to {1} is the session-cookie scheme's challenge (Location: {2})",
+            path,
+            SignInPath,
+            response.Headers.Location);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="response"/> is a redirect to the sign-in page, the shape the
+    /// session-cookie scheme's challenge takes (<c>/login?returnUrl=...</c>).
+    /// </summary>
+    /// <param name="response">The response to an anonymous request, with redirects not followed.</param>
+    /// <returns><see langword="true"/> when the response bounces the caller to <see cref="SignInPath"/>.</returns>
+    internal static bool IsSignInChallenge(HttpResponseMessage response)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+
+        var status = (int)response.StatusCode;
+        if (status is < 300 or > 399 || response.Headers.Location is not { } location)
+        {
+            return false;
+        }
+
+        var target = location.IsAbsoluteUri ? location.AbsolutePath : StripQueryAndFragment(location.OriginalString);
+
+        return string.Equals(target.TrimEnd('/'), SignInPath, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -149,5 +189,11 @@ public abstract class FallbackAuthorizationTestsBase<TEntryPoint>
         return fallback.ExemptPathPrefixes.Any(prefix =>
             string.Equals(path, prefix, StringComparison.OrdinalIgnoreCase)
             || path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string StripQueryAndFragment(string relativeUri)
+    {
+        var end = relativeUri.IndexOfAny(['?', '#']);
+        return end < 0 ? relativeUri : relativeUri[..end];
     }
 }

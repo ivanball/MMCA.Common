@@ -51,12 +51,9 @@ internal static partial class AppHostBicepEdgeParser
             var peerVariables = WithReferencePattern.Matches(statement)
                 .Select(reference => reference.Groups["variable"].Value)
 
-                // WithMmcaGateway(port, services...) and WithMmcaUi(gateway, port, services...)
-                // (MMCA.Common.Aspire.Hosting) call WithReference on every resource they are handed,
-                // so each resource variable in their argument list is an edge; the port literal maps
-                // to no resource and is skipped by the same lookup.
-                .Concat(MmcaFrontDoorPattern.Matches(statement)
-                    .SelectMany(helper => helper.Groups["arguments"].Value.Split(',', StringSplitOptions.TrimEntries)));
+                // The front-door helpers of MMCA.Common.Aspire.Hosting: the port literal maps to no
+                // resource and is skipped by the same lookup.
+                .Concat(MmcaFrontDoorPattern.Matches(statement).SelectMany(ReferencedFrontDoorArguments));
 
             foreach (var peerVariable in peerVariables)
             {
@@ -150,6 +147,24 @@ internal static partial class AppHostBicepEdgeParser
     }
 
     /// <summary>
+    /// The arguments of one front-door helper call that the helper references.
+    /// <c>WithMmcaGateway(port, services...)</c> calls <c>WithReference</c> on every service it is
+    /// handed. <c>WithMmcaUi(gateway, port, services...)</c> references only the gateway and merely
+    /// waits for the services (the UI calls every API through the gateway), so only its first
+    /// argument is an edge.
+    /// </summary>
+    /// <param name="helper">A <see cref="MmcaFrontDoorPattern"/> match.</param>
+    /// <returns>The argument texts that may name a referenced resource.</returns>
+    private static IEnumerable<string> ReferencedFrontDoorArguments(Match helper)
+    {
+        var arguments = helper.Groups["arguments"].Value.Split(',', StringSplitOptions.TrimEntries);
+
+        return string.Equals(helper.Groups["helper"].Value, "Ui", StringComparison.Ordinal)
+            ? arguments.Take(1)
+            : arguments;
+    }
+
+    /// <summary>
     /// Removes <c>//</c> line comments while leaving string literals intact, so prose in the
     /// AppHost's comments cannot be mistaken for a wiring call.
     /// </summary>
@@ -199,10 +214,11 @@ internal static partial class AppHostBicepEdgeParser
     private static partial Regex WithReferencePattern { get; }
 
     /// <summary>
-    /// Matches a <c>WithMmcaGateway(...)</c> or <c>WithMmcaUi(...)</c> call, capturing its argument
-    /// list (every resource argument is referenced by the helper).
+    /// Matches a <c>WithMmcaGateway(...)</c> or <c>WithMmcaUi(...)</c> call, capturing which helper it
+    /// is and its argument list (see <see cref="ReferencedFrontDoorArguments"/> for which arguments
+    /// each helper references).
     /// </summary>
-    [GeneratedRegex(@"WithMmca(Gateway|Ui)\((?<arguments>[^)]*)\)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 5000)]
+    [GeneratedRegex(@"WithMmca(?<helper>Gateway|Ui)\((?<arguments>[^)]*)\)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 5000)]
     private static partial Regex MmcaFrontDoorPattern { get; }
 
     /// <summary>Matches the opening line of a container-app resource declaration in Bicep.</summary>

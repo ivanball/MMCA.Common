@@ -61,11 +61,18 @@ public static class GatewayUiExtensions
     {
         /// <summary>
         /// Wires the UI head over the gateway and the services: external HTTP endpoints, a reference to
-        /// and a wait on the gateway, then a reference to and a wait on each service (in the order
-        /// given), a readiness health check (<c>/health/ready</c>) and the <c>https</c> endpoint pinned
-        /// to <paramref name="httpsPort"/>, so the E2E suite and any client outside Aspire reach the UI
-        /// at a well-known URL. The UI project must be added with its <c>https</c> launch profile so
-        /// that endpoint exists to pin.
+        /// and a wait on the gateway, then a wait on each service (in the order given), a readiness
+        /// health check (<c>/health/ready</c>) and the <c>https</c> endpoint pinned to
+        /// <paramref name="httpsPort"/>, so the E2E suite and any client outside Aspire reach the UI at
+        /// a well-known URL. The UI project must be added with its <c>https</c> launch profile so that
+        /// endpoint exists to pin.
+        /// <para>
+        /// The services are waited for, NOT referenced: the UI calls every API through the gateway, so
+        /// a <c>services__{service}__*</c> variable in the UI process would be a discovery name nothing
+        /// resolves, and a service-discovery edge production does not have (the UI container app is
+        /// given only the gateway). The waits keep the startup order: the UI comes up once the services
+        /// behind the gateway are live.
+        /// </para>
         /// <para>
         /// Unlike every service and the gateway, the UI gates on READINESS: it runs the default
         /// Http1AndHttp2 profile and maps the readiness endpoint itself, and nothing in the AppHost
@@ -76,7 +83,7 @@ public static class GatewayUiExtensions
         /// </summary>
         /// <param name="gateway">The gateway resource the UI calls.</param>
         /// <param name="httpsPort">The fixed host port of the UI's <c>https</c> endpoint.</param>
-        /// <param name="services">The service resources the UI references and waits for.</param>
+        /// <param name="services">The service resources the UI waits for (it does not reference them).</param>
         /// <returns>The same UI resource builder, for chaining.</returns>
         public IResourceBuilder<DotnetProjectResource> WithMmcaUi(
             IResourceBuilder<DotnetProjectResource> gateway,
@@ -94,7 +101,7 @@ public static class GatewayUiExtensions
             foreach (var service in services)
             {
                 ArgumentNullException.ThrowIfNull(service);
-                ui.WithReference(service).WaitFor(service);
+                ui.WaitFor(service);
             }
 
             return ui
