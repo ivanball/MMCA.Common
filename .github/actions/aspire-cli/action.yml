@@ -1,0 +1,80 @@
+name: Aspire CLI (pinned, SHA-512 verified)
+description: >-
+  Installs one exact Aspire CLI release on a linux-x64 runner and puts `aspire` on PATH. Aspire 17
+  C# AppHosts (Microsoft.NET.Sdk + Aspire.Hosting.AppHost) need the matching Aspire CLI bundle to
+  BUILD (ASPIRE013, unsuppressible): the AppHost targets find `aspire` on PATH and run its setup,
+  or fall back to fetching aspire.cli through dnx. The action downloads the versioned release
+  archive (aspire-cli-linux-x64-<version>.tar.gz), refuses it unless its SHA-512 matches the
+  pinned value, extracts it as the official installer does into ~/.aspire/bin and appends that
+  directory to GITHUB_PATH, so no shell profile on the runner is edited and no unverified install
+  script is piped into a shell. Shared by MMCA.Common (ci.yml) and its consumers (ADC, Store and
+  Helpdesk workflows) so the pin lives in one place instead of one drifting copy per workflow
+  (ADR-038). Bump `version` and `sha512` together, with the Aspire packages pinned in
+  Directory.Packages.props; the SHA-512 is the one published beside the release asset
+  (aspire-cli-linux-x64-<version>.tar.gz.sha512). A caller that overrides `version` must pass the
+  matching `sha512` as well: overriding the version alone fails the step before anything is
+  downloaded.
+
+inputs:
+  version:
+    description: Aspire CLI release to install (for example 17.0.0). Overriding it requires `sha512` too.
+    required: false
+    default: '17.0.0'
+  sha512:
+    description: >-
+      Lower-case hex SHA-512 of aspire-cli-linux-x64-<version>.tar.gz. The default is the 17.0.0
+      archive's digest.
+    required: false
+    default: f9208b531cc324a8612d1ef57bca9914901493b4086af8eb4a18282c4a5b6b31246cb1ce5bad51f08a91fb1658d614362875766aaf0311d83e1362f7d44f253b
+
+outputs:
+  path:
+    description: Absolute path of the installed `aspire` executable.
+    value: ${{ steps.install.outputs.path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install Aspire CLI ${{ inputs.version }}
+      id: install
+      shell: bash
+      # Every input reaches the script through env, never spliced into the script text.
+      env:
+        ASPIRE_CLI_VERSION: ${{ inputs.version }}
+        ASPIRE_CLI_SHA512: ${{ inputs.sha512 }}
+        # The pinned pair. Keep it identical to the two input defaults above: it is how the script
+        # tells an overridden version that still carries the default digest.
+        ASPIRE_CLI_PINNED_VERSION: '17.0.0'
+        ASPIRE_CLI_PINNED_SHA512: f9208b531cc324a8612d1ef57bca9914901493b4086af8eb4a18282c4a5b6b31246cb1ce5bad51f08a91fb1658d614362875766aaf0311d83e1362f7d44f253b
+      run: |
+        set -euo pipefail
+
+        if [ "${RUNNER_OS:-}" != "Linux" ] || [ "${RUNNER_ARCH:-}" != "X64" ]; then
+          echo "::error::aspire-cli installs the linux-x64 archive only; this runner is ${RUNNER_OS:-unknown}/${RUNNER_ARCH:-unknown}."
+          exit 1
+        fi
+        if ! [[ "$ASPIRE_CLI_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+          echo "::error::aspire-cli: version must look like 17.0.0, got '${ASPIRE_CLI_VERSION}'."
+          exit 1
+        fi
+        if ! [[ "$ASPIRE_CLI_SHA512" =~ ^[0-9a-f]{128}$ ]]; then
+          echo "::error::aspire-cli: sha512 must be 128 lower-case hex characters."
+          exit 1
+        fi
+        if [ "$ASPIRE_CLI_VERSION" != "$ASPIRE_CLI_PINNED_VERSION" ] && [ "$ASPIRE_CLI_SHA512" = "$ASPIRE_CLI_PINNED_SHA512" ]; then
+          echo "::error::aspire-cli: version ${ASPIRE_CLI_VERSION} was overridden without its sha512. Pass the digest from aspire-cli-linux-x64-${ASPIRE_CLI_VERSION}.tar.gz.sha512 as well."
+          exit 1
+        fi
+
+        archive="$RUNNER_TEMP/aspire-cli-linux-x64-${ASPIRE_CLI_VERSION}.tar.gz"
+        curl -fsSL --retry 3 -o "$archive" \
+          "https://github.com/microsoft/aspire/releases/download/v${ASPIRE_CLI_VERSION}/aspire-cli-linux-x64-${ASPIRE_CLI_VERSION}.tar.gz"
+        echo "${ASPIRE_CLI_SHA512}  ${archive}" | sha512sum -c -
+
+        bin_dir="$HOME/.aspire/bin"
+        mkdir -p "$bin_dir"
+        tar -xzf "$archive" -C "$bin_dir"
+        rm -f "$archive"
+        echo "$bin_dir" >> "$GITHUB_PATH"
+        echo "path=$bin_dir/aspire" >> "$GITHUB_OUTPUT"
+        "$bin_dir/aspire" --version

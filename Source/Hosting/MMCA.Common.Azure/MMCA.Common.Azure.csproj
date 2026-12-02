@@ -13,7 +13,7 @@
          CloudVendorIsolationTestsBase hold that line). A host references this package only when it
          runs on Azure, and opts into each capability with one registration call. Key Vault
          configuration, the Azure Monitor exporter and the DataProtection key ring live in
-         MMCA.Common.Azure.Startup (referenced below and type-forwarded from here), so a host that only
+         MMCA.Common.Azure.Startup (referenced below, same namespace), so a host that only
          needs start-up wiring can take that package alone. -->
     <!-- DefaultAzureCredential for Blob storage. -->
     <PackageReference Include="Azure.Identity" />

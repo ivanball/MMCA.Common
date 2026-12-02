@@ -27,6 +27,22 @@ jobs:
     permissions:
       contents: read
     steps:
+      # The tag is the one value of this workflow that a person types, and the trigger accepts any
+      # v* ref. It reaches the script through env (never ${{ }} spliced into the script text) and
+      # must be exactly vMAJOR.MINOR.PATCH before anything else runs; every later use reads the
+      # validated VERSION output through env as well.
+      - name: Validate the tag and derive the version
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tag '$TAG' is not vMAJOR.MINOR.PATCH (for example v1.329.0); refusing to build or publish."
+            exit 1
+          fi
+          echo "VERSION=${TAG#v}" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -74,15 +90,13 @@ jobs:
         # ships a transitive version nobody reviewed.
         run: dotnet restore MMCA.Common.slnx --locked-mode
 
-      - name: Determine version from tag
-        id: version
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
-
       # Analyzers off: a release tag only ever names a merged main commit, and main requires an
       # up-to-date branch with squash merges, so this exact tree already passed the analyzer-enforcing
       # build-and-test legs of ci.yml. Re-running the five analyzers here would only repeat that work.
       - name: Build
-        run: dotnet build MMCA.Common.slnx -c Release --no-restore -p:Version=${{ steps.version.outputs.VERSION }} -p:RunAnalyzers=false
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: dotnet build MMCA.Common.slnx -c Release --no-restore "-p:Version=$VERSION" -p:RunAnalyzers=false
 
       # The same gate ci.yml build-and-test runs, re-run on the tag build: the graph that gets packed
       # is restored from the lock files here, and an advisory published between the PR run and the
@@ -95,6 +109,14 @@ jobs:
           # Restore above already resolved this solution's graph in locked mode; read it as-is.
           no-restore: 'true'
 
+      # Same raise as the ci.yml framework legs (run 45092597262 there: eight MMCA.Common.Aspire.Tests
+      # failed with "The configured user limit (128) on the number of inotify instances has been
+      # reached"). Every test host that builds configuration from a JSON file takes an inotify
+      # instance for its reload watcher, and this step runs both frameworks with test modules in
+      # parallel, so its exposure is at least that leg's.
+      - name: Raise the inotify instance limit
+        run: sudo sysctl -w fs.inotify.max_user_instances=1024
+
       - name: Test
         # Both frameworks in one run, so twice the per-framework floor ci.yml build-and-test applies
         # to each leg (11250): a discovery/filter regression that silently drops
@@ -102,7 +124,9 @@ jobs:
         run: dotnet test --solution MMCA.Common.slnx -c Release --no-build --minimum-expected-tests 22500
 
       - name: Pack
-        run: dotnet pack MMCA.Common.slnx -c Release --no-build -o ./nupkgs -p:PackageVersion=${{ steps.version.outputs.VERSION }}
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: dotnet pack MMCA.Common.slnx -c Release --no-build -o ./nupkgs "-p:PackageVersion=$VERSION"
 
       # Software Bill of Materials for the released packages (CycloneDX).
       # Hard gate (R29 section 32): every published version must ship a verifiable SBOM. The shared
@@ -212,6 +236,12 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          # The same gate as the pack jobs (which this job needs), repeated so the tag is validated
+          # here before its first use in this job too.
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tag '$TAG' is not vMAJOR.MINOR.PATCH; refusing to create a release."
+            exit 1
+          fi
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "Release $TAG already exists; nothing to do."
             exit 0
@@ -242,6 +272,20 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Same tag gate as the main job, first, so nothing runs on a tag that is not vMAJOR.MINOR.PATCH.
+      - name: Validate the tag and derive the version
+        id: version
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tag '$TAG' is not vMAJOR.MINOR.PATCH (for example v1.329.0); refusing to build or publish."
+            exit 1
+          fi
+          echo "VERSION=${TAG#v}" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -286,11 +330,6 @@ jobs:
       - name: Install MAUI workload
         run: dotnet workload install maui
 
-      - name: Determine version from tag
-        id: version
-        shell: bash
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
-
       # Same rule as the main job's restore (SEC-ADC-34 / SEC-Common-63): the package pushed to
       # nuget.org is built from the committed packages.lock.json of this project (every MAUI TFM),
       # so a feed movement between the PR run and the tag fails here instead of shipping. Runs after
@@ -307,11 +346,16 @@ jobs:
           # Restore above already resolved this project's graph in locked mode; read it as-is.
           no-restore: 'true'
 
+      # The default shell on this runner is pwsh, hence $env:VERSION.
       - name: Build (every MAUI TFM)
-        run: dotnet build Source/Presentation/MMCA.Common.UI.Maui/MMCA.Common.UI.Maui.csproj -c Release --no-restore -p:Version=${{ steps.version.outputs.VERSION }}
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: dotnet build Source/Presentation/MMCA.Common.UI.Maui/MMCA.Common.UI.Maui.csproj -c Release --no-restore "-p:Version=$env:VERSION"
 
       - name: Pack
-        run: dotnet pack Source/Presentation/MMCA.Common.UI.Maui/MMCA.Common.UI.Maui.csproj -c Release --no-build -o ./nupkgs-maui -p:PackageVersion=${{ steps.version.outputs.VERSION }}
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: dotnet pack Source/Presentation/MMCA.Common.UI.Maui/MMCA.Common.UI.Maui.csproj -c Release --no-build -o ./nupkgs-maui "-p:PackageVersion=$env:VERSION"
 
       - name: Generate SBOM (CycloneDX)
         # Shared gate (ADR-038): the composite action fails unless the BOM exists AND lists at least
