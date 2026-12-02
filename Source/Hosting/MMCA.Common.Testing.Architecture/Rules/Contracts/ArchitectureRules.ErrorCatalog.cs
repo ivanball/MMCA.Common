@@ -285,6 +285,8 @@ public static partial class ArchitectureRules
     /// instruction whose stack effect is unknown (<c>calli</c>), or a slot filled by an instruction
     /// pushing more than one value (<c>dup</c>) makes the position unsound, and the site is reported
     /// as UNVERIFIABLE instead of guessed.
+    /// Branch targets are not decoded, so a code picked by a conditional expression whose arms both
+    /// end at the code slot reads as the arm compiled last.
     /// </summary>
     private static IlInstruction? ArgumentPush(IlInstruction call, int distance)
     {
@@ -298,9 +300,7 @@ public static partial class ArchitectureRules
 
             if (depth <= pushes)
             {
-                // A jump target is reached from somewhere else too: unsound unless the instruction
-                // before it falls through (no unconditional transfer lands control only here).
-                return pushes == 1 && !EndsStraightLine(current.Previous) ? current : null;
+                return pushes == 1 ? current : null;
             }
 
             depth += pops - pushes;
