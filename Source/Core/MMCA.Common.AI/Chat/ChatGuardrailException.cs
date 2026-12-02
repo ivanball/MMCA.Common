@@ -2,7 +2,8 @@ namespace MMCA.Common.AI.Chat;
 
 /// <summary>
 /// Thrown by <see cref="GuardrailChatClient"/> when a registered <see cref="IChatGuardrail"/> refuses
-/// a request or a response.
+/// a request or a response, and by <see cref="BoundedChatClient"/> when the model answers with a call
+/// to a tool the request did not offer.
 /// </summary>
 /// <remarks>
 /// A refusal is an exception rather than an empty response so it cannot be mistaken for the model
