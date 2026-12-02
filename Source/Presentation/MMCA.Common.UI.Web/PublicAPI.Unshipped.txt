@@ -1,1 +1,7 @@
 #nullable enable
+*REMOVED*MMCA.Common.UI.Web.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddCommonWebFormFactor() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+*REMOVED*MMCA.Common.UI.Web.Services.WebFormFactor
+*REMOVED*MMCA.Common.UI.Web.Services.WebFormFactor.GetFormFactor() -> string!
+*REMOVED*MMCA.Common.UI.Web.Services.WebFormFactor.GetPlatform() -> string!
+*REMOVED*MMCA.Common.UI.Web.Services.WebFormFactor.WebFormFactor() -> void
+*REMOVED*static MMCA.Common.UI.Web.DependencyInjection.AddCommonWebFormFactor(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

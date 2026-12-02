@@ -7,7 +7,10 @@ namespace MMCA.Common.UI.Services.Capabilities.Interop;
 /// </summary>
 public interface IShareService
 {
-    /// <summary>Shares a link with an accompanying title. Returns whether a share UI was presented.</summary>
+    /// <summary>
+    /// Shares a link with an accompanying title. Returns whether a share UI was presented: a sheet the
+    /// user dismissed counts as presented on every head, so the caller does not fall back to copy-link.
+    /// </summary>
     Task<bool> ShareLinkAsync(string title, Uri uri, CancellationToken cancellationToken = default);
 
     /// <summary>

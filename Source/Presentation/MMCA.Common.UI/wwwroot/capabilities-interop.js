@@ -16,9 +16,12 @@ export async function shareLink(title, url) {
         }
         await navigator.share({ title: title, url: url });
         return true;
-    } catch {
-        // AbortError (user dismissed) or NotAllowedError — treat as "not shared".
-        return false;
+    } catch (error) {
+        // AbortError means the share sheet WAS presented and the user dismissed it: that answers the
+        // contract's "a share UI was presented" with true (as the MAUI head does), so the caller does
+        // not fall back to copy-link right after a cancel. NotAllowedError (no user activation, a
+        // permissions policy) and any other failure presented nothing.
+        return error?.name === 'AbortError';
     }
 }
 

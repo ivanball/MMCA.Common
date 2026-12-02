@@ -97,14 +97,11 @@ internal sealed class FakeLocalCacheStore : ILocalCacheStore
 
 /// <summary>
 /// The one in-memory <see cref="IDevicePreferences"/> double the UI tests share, for the cases the
-/// shipped <see cref="InMemoryDevicePreferences"/> cannot stand in for: it reports itself persistent
-/// (as the MAUI store does) and its reads can be made to fail (<see cref="GetThrows"/>).
+/// shipped <see cref="InMemoryDevicePreferences"/> cannot stand in for: its reads can be made to fail (<see cref="GetThrows"/>).
 /// </summary>
 internal sealed class FakeDevicePreferences : IDevicePreferences
 {
     private readonly Dictionary<string, object?> _values = new(StringComparer.Ordinal);
-
-    public bool IsPersistent => true;
 
     /// <summary>When set, every read throws the exception it builds (a failing platform store).</summary>
     public Func<Exception>? GetThrows { get; set; }

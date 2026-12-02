@@ -93,11 +93,10 @@ public sealed class CapabilityFallbackTests
     }
 
     [Fact]
-    public async Task InMemoryDevicePreferences_RoundTripsButIsNotPersistent()
+    public async Task InMemoryDevicePreferences_RoundTrips()
     {
         var sut = new InMemoryDevicePreferences();
 
-        sut.IsPersistent.Should().BeFalse();
         (await sut.GetAsync("reminders.leadMinutes", 15)).Should().Be(15);
 
         await sut.SetAsync("reminders.leadMinutes", 30);

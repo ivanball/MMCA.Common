@@ -31,4 +31,21 @@ public sealed class BrowserMapNavigationServiceTests
                 It.IsAny<CancellationToken>()),
             Times.Once());
     }
+
+    /// <summary>G26-10: the label the caller passes reaches the opened search instead of being dropped.</summary>
+    [Fact]
+    public async Task OpenAddressAsync_SearchesTheLabelWithTheAddress()
+    {
+        Uri? opened = null;
+        var links = new Mock<IExternalLinkService>();
+        links.Setup(l => l.OpenAsync(It.IsAny<Uri>(), It.IsAny<CancellationToken>()))
+            .Callback<Uri, CancellationToken>((uri, _) => opened = uri)
+            .ReturnsAsync(true);
+        var sut = new BrowserMapNavigationService(links.Object);
+
+        await sut.OpenAddressAsync("1 Main St, Atlanta", "Georgia Tech Hotel", TestContext.Current.CancellationToken);
+
+        opened.Should().NotBeNull();
+        Uri.UnescapeDataString(opened.Query).Should().EndWith("query=Georgia Tech Hotel, 1 Main St, Atlanta");
+    }
 }
