@@ -42,7 +42,12 @@ public sealed partial class MauiTextToSpeechService : ITextToSpeechService, IDis
         }
         catch (OperationCanceledException)
         {
-            // Stopped by StopAsync or the caller's token — expected.
+            // Stopped by StopAsync or the caller's token: expected.
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // No speech engine, an unsupported platform or any other synthesizer failure: reading
+            // aloud is a convenience, so it ends silently rather than faulting the caller's button.
         }
         finally
         {
@@ -100,8 +105,9 @@ public sealed partial class MauiTextToSpeechService : ITextToSpeechService, IDis
             return locales.FirstOrDefault(locale =>
                 string.Equals(locale.Language, culture.TwoLetterISOLanguageName, StringComparison.OrdinalIgnoreCase));
         }
-        catch (FeatureNotSupportedException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // Any failure to list voices falls back to the platform default voice.
             return null;
         }
     }

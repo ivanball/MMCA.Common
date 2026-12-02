@@ -22,8 +22,10 @@ public sealed class MauiMapNavigationService : IMapNavigationService
         {
             return await Launcher.Default.TryOpenAsync(uri).ConfigureAwait(false);
         }
-        catch (FeatureNotSupportedException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // No maps handler, an unsupported platform or any other launcher failure: the contract
+            // reports false so the caller can fall back, as MauiShareService does.
             return false;
         }
     }
