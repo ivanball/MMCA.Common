@@ -1,7 +1,1 @@
 #nullable enable
-static MMCA.Common.API.SessionCookies.ViewAsOverlayCookie.Write(Microsoft.AspNetCore.Http.HttpContext! context, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider! dataProtectionProvider, string! token, System.DateTime expiresAt, Microsoft.AspNetCore.Http.SameSiteMode sameSite, System.DateTimeOffset now) -> void
-MMCA.Common.API.SessionCookies.SessionCookieSettings.RefreshTimeout.get -> System.TimeSpan
-MMCA.Common.API.SessionCookies.SessionCookieSettings.RefreshTimeout.set -> void
-*REMOVED*static MMCA.Common.API.SessionCookies.ViewAsOverlayCookie.Write(Microsoft.AspNetCore.Http.HttpContext! context, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider! dataProtectionProvider, string! token, System.DateTime expiresAt, Microsoft.AspNetCore.Http.SameSiteMode sameSite) -> void
-MMCA.Common.API.SessionCookies.CookieTokenReader.CookieTokenReader(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider! dataProtectionProvider, System.TimeProvider! timeProvider) -> void
-*REMOVED*MMCA.Common.API.SessionCookies.CookieTokenReader.CookieTokenReader(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider! dataProtectionProvider) -> void

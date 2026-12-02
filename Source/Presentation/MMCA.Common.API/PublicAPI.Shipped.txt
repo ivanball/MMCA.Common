@@ -357,7 +357,7 @@ MMCA.Common.API.SessionCookies.CookieSessionRefreshMiddlewareExtensions
 MMCA.Common.API.SessionCookies.CookieSessionRefreshMiddlewareExtensions.extension(Microsoft.AspNetCore.Builder.IApplicationBuilder!)
 MMCA.Common.API.SessionCookies.CookieSessionRefreshMiddlewareExtensions.extension(Microsoft.AspNetCore.Builder.IApplicationBuilder!).UseCookieSessionRefresh() -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 MMCA.Common.API.SessionCookies.CookieTokenReader
-MMCA.Common.API.SessionCookies.CookieTokenReader.CookieTokenReader(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider! dataProtectionProvider) -> void
+MMCA.Common.API.SessionCookies.CookieTokenReader.CookieTokenReader(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider! dataProtectionProvider, System.TimeProvider! timeProvider) -> void
 MMCA.Common.API.SessionCookies.CookieTokenReader.ReadAccessToken() -> string?
 MMCA.Common.API.SessionCookies.CookieTokenReader.ReadRefreshToken() -> string?
 MMCA.Common.API.SessionCookies.ICookieSessionRefresher
@@ -379,6 +379,8 @@ MMCA.Common.API.SessionCookies.SessionCookieEndpoints.extension(Microsoft.AspNet
 MMCA.Common.API.SessionCookies.SessionCookieSettings
 MMCA.Common.API.SessionCookies.SessionCookieSettings.Lifetime.get -> System.TimeSpan?
 MMCA.Common.API.SessionCookies.SessionCookieSettings.Lifetime.set -> void
+MMCA.Common.API.SessionCookies.SessionCookieSettings.RefreshTimeout.get -> System.TimeSpan
+MMCA.Common.API.SessionCookies.SessionCookieSettings.RefreshTimeout.set -> void
 MMCA.Common.API.SessionCookies.SessionCookieSettings.SameSite.get -> Microsoft.AspNetCore.Http.SameSiteMode
 MMCA.Common.API.SessionCookies.SessionCookieSettings.SameSite.set -> void
 MMCA.Common.API.SessionCookies.SessionCookieSettings.SessionCookieSettings() -> void
@@ -659,7 +661,7 @@ static MMCA.Common.API.SessionCookies.SessionTokenResult.operator ==(MMCA.Common
 static MMCA.Common.API.SessionCookies.ViewAsOverlayCookie.Delete(Microsoft.AspNetCore.Http.HttpContext! context, Microsoft.AspNetCore.Http.SameSiteMode sameSite) -> void
 static MMCA.Common.API.SessionCookies.ViewAsOverlayCookie.IsPresent(Microsoft.AspNetCore.Http.HttpRequest! request) -> bool
 static MMCA.Common.API.SessionCookies.ViewAsOverlayCookie.TryRead(Microsoft.AspNetCore.Http.HttpRequest! request, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider! dataProtectionProvider, System.DateTimeOffset now, out string? token, out System.DateTime expiresAt) -> bool
-static MMCA.Common.API.SessionCookies.ViewAsOverlayCookie.Write(Microsoft.AspNetCore.Http.HttpContext! context, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider! dataProtectionProvider, string! token, System.DateTime expiresAt, Microsoft.AspNetCore.Http.SameSiteMode sameSite) -> void
+static MMCA.Common.API.SessionCookies.ViewAsOverlayCookie.Write(Microsoft.AspNetCore.Http.HttpContext! context, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider! dataProtectionProvider, string! token, System.DateTime expiresAt, Microsoft.AspNetCore.Http.SameSiteMode sameSite, System.DateTimeOffset now) -> void
 static MMCA.Common.API.Startup.Auth.JwtAudience.RequireConfigured(string? configuredValue) -> string!
 static MMCA.Common.API.Startup.Auth.JwtAuthorityExtensions.GetRequiredJwtAuthority(this Microsoft.Extensions.Configuration.IConfiguration! configuration) -> string!
 static MMCA.Common.API.Startup.CommonForwardedHeaders.Create(Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders? headers = null) -> Microsoft.AspNetCore.Builder.ForwardedHeadersOptions!

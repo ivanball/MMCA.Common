@@ -1,4 +1,1 @@
 #nullable enable
-MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.QueryUserIdsWithLiveSessions(System.Type! userEntityType, System.DateTime now) -> System.Linq.IQueryable<int>?
-MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.GetUserIdsWithLiveSessionsAsync(System.DateTime now, int limit, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<int>!>!
-*REMOVED*MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.GetUserIdsWithLiveSessionsAsync(System.DateTime now, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<int>!>!

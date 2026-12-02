@@ -149,6 +149,7 @@ MMCA.Common.Testing.Architecture.ErrorCatalogTestsBase.ErrorCodes_ShouldBe_Uniqu
 MMCA.Common.Testing.Architecture.ErrorCatalogTestsBase.ErrorCodes_ShouldCarry_TheOwningModulePrefix() -> void
 MMCA.Common.Testing.Architecture.EventConventionTestsBase
 MMCA.Common.Testing.Architecture.EventConventionTestsBase.EventConventionTestsBase() -> void
+MMCA.Common.Testing.Architecture.EventConventionTestsBase.EventNames_ShouldBe_Unique() -> void
 MMCA.Common.Testing.Architecture.EventConventionTestsBase.EventUpcasters_ShouldHave_UniqueSourceTypes() -> void
 MMCA.Common.Testing.Architecture.EventConventionTestsBase.EventUpcasters_ShouldIncrease_SchemaVersion() -> void
 MMCA.Common.Testing.Architecture.EventConventionTestsBase.IntegrationEvents_ShouldDeclare_EventName() -> void
@@ -396,6 +397,7 @@ MMCA.Common.Testing.Architecture.SliceCohesionTestsBase.SliceCohesionTestsBase()
 MMCA.Common.Testing.Architecture.SliceCohesionTestsBase.Validators_ShouldBeCoLocatedWith_TheirContracts() -> void
 MMCA.Common.Testing.Architecture.SoftDeleteEnforcementTestsBase
 MMCA.Common.Testing.Architecture.SoftDeleteEnforcementTestsBase.HardDeletes_ShouldOnlyOccurIn_AllowedPurgeTypes() -> void
+MMCA.Common.Testing.Architecture.SoftDeleteEnforcementTestsBase.IgnoreQueryFilters_ShouldNameTheFilter_NotDropEveryFilter() -> void
 MMCA.Common.Testing.Architecture.SoftDeleteEnforcementTestsBase.SoftDeleteEnforcementTestsBase() -> void
 MMCA.Common.Testing.Architecture.SortableColumnConventionTestsBase
 MMCA.Common.Testing.Architecture.SortableColumnConventionTestsBase.SortableColumnConventionTestsBase() -> void
@@ -605,6 +607,7 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.EntitiesWithTenantIdIm
 static MMCA.Common.Testing.Architecture.ArchitectureRules.EntityPropertySettersAreNonPublic(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ErrorCodesAreUnique(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<string!>! allowedSharedCodes) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ErrorCodesUseAnAllowedPrefix(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Func<string!, bool>! isCodeAllowed, System.Collections.Generic.IReadOnlyCollection<string!>! allowedSharedCodes) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.EventNamesAreUnique(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.EventUpcastersHaveUniqueSourceTypes(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.EventUpcastersIncreaseSchemaVersion(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.FeatureFlagsDeclareLifetime(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
@@ -657,6 +660,7 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.NamedPermissionsAreGra
 static MMCA.Common.Testing.Architecture.ArchitectureRules.NamespacesHaveNoDependencyCycles(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<string!>? allowedCycleNamespaces = null) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.NoPackageVersionWithPrefix(string! packageIdPrefix, string! reason) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.NoPackageVersionWithPrefix(string! propsPath, string! packageIdPrefix, string! reason) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.NoParameterlessIgnoreQueryFilters(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<string!>! allowedTypesAndNamespaces) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.PageE2EAllowlistHasNoStaleEntries(string! repoRoot, string! sourceRoot, System.Collections.Generic.IReadOnlyCollection<string!>! e2eSourceRoots, System.Collections.Generic.IReadOnlyCollection<string!>! allowedUntestedRoutes) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.PageHeadingViolation(string! relativePath, string! razor, System.Collections.Generic.IReadOnlyCollection<string!>! headingComponents, int? expectedOwnHeadings = null) -> string?
 static MMCA.Common.Testing.Architecture.ArchitectureRules.PageRouteCount(string! repoRoot, string! sourceRoot) -> int
@@ -815,6 +819,7 @@ virtual MMCA.Common.Testing.Architecture.RawSqlConventionTestsBase.ScannedSource
 virtual MMCA.Common.Testing.Architecture.RouteAuthorizationTestsBase.MinimumGovernedPages.get -> int
 virtual MMCA.Common.Testing.Architecture.SharedLayerTestsBase.ModuleSharedSourceDirectories() -> System.Collections.Generic.IEnumerable<string!>!
 virtual MMCA.Common.Testing.Architecture.SoftDeleteEnforcementTestsBase.AllowedHardDeleteTypes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+virtual MMCA.Common.Testing.Architecture.SoftDeleteEnforcementTestsBase.AllowedParameterlessIgnoreQueryFiltersTypes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.SpanishAccentTestsBase.AllowedEntries.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.SpanishAccentTestsBase.MinimumResourceFileCount.get -> int
 virtual MMCA.Common.Testing.Architecture.SpanishAccentTestsBase.UnaccentedWords.get -> System.Collections.Generic.IReadOnlyCollection<string!>!

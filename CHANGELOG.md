@@ -6,6 +6,56 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 ## [Unreleased]
 
+## [1.330.0] - 2026-12-02
+
+Onboarding 01-08 second-pass hardening wave (domain, querying, events and outbox, CQRS, persistence, authentication).
+
+**Breaking (MMCA.Common.Shared, money):** `Money.Create` fails with `Money.ExcessScale` (validation) when the amount needs more decimal places than the new `Currency.MinorUnits` (2 for USD and EUR); trailing zeros do not count. The JSON constructor, EF materialization, `+`, `*` and `Add` are unchanged, so request DTOs carrying `Money` need the same rule in their validators.
+
+**Breaking (MMCA.Common.Shared, MMCA.Common.Application, MMCA.Common.Infrastructure, removed surface):** `DomainHelper` (and the `MMCA.Common.Shared.Extensions` namespace), `UsCityRules<T>`, `IDbSeeder`, `ReadRepositoryExtensions.GetByIdOrFailAsync`, `SoftDeletedUserCache.MarkDeletedAsync`, `NullableEnumerationValueConverter<T>`, `NullableStronglyTypedIdValueConverter<TSelf, TValue>`, the contract-less `QueryFilterService.ApplyFilters` / `ValidateFilters` and `QueryFieldService.ApplySorting` / `Validate(fields, map, allowWriteableFields)` overloads, `IEntityQueryService.CursorPagingNotSupportedErrorCode` / `ChangeFeedNotSupportedErrorCode` and `UserSessionsAdministrationService.GetSignedInUserIdsAsync` are removed. `IFilterStrategy` is internal.
+
+**Breaking (MMCA.Common.Application, abstract members):** `IRepository.TouchConcurrencyToken`, `IEntityQueryService.GetPageByCursorAsync` / `GetChangesSinceAsync`, and the formerly defaulted members of `ITokenService`, `IAuthSessionIssuer` and `IRefreshSessionStore` have no default bodies; `IRefreshSessionStore` gains `QueryUserIdsWithLiveSessions`.
+
+**Breaking (behavior, MMCA.Common.Infrastructure, events and outbox):** `IEventBus.PublishAsync` inside an open unit-of-work transaction runs its in-process handlers after the commit, and not at all on rollback (both `InProcessEventBus` branches); `BrokerEventBus` wakes the processor after the commit. `MessageBusSettings.IsInboxEnabled` is false for the in-process provider even with `MessageBus:EnableInbox=true`. The new `Inbox:RetentionDays` (default 30) replaces the inbox's use of `Outbox:RetentionDays`; the processed, dead-letter and inbox windows are independent and cleanup stops only when all three are 0. The receive pipeline dead-letters, unrun, an event older than the inbox horizon (`past-inbox-horizon`), and a republish window that starts before it is refused (`Outbox.RepublishWindowPastInboxHorizon`).
+
+**Breaking (behavior, MMCA.Common.Infrastructure, persistence):** enumeration and currency columns throw `InvalidOperationException` naming a NON-EMPTY stored value that matches no member (empty name text still reads null, an empty currency code still reads `Currency.None`). A write with no resolved tenant to a row carrying a tenant id throws `CrossTenantWriteException` outside `SetAllTenants`. `BatchedDelete.DeleteAsync` throws `OperationCanceledException` when cancelled between batches. Administration list skips above 10000 are refused with `InvalidSkip`. `TransactionCommitAmbiguousException` answers a coded 500 `Transaction.CommitOutcomeUnknown` with `X-Commit-Outcome: unknown`, and neither the UI client nor the Aspire HTTP retry resends it.
+
+**Breaking (behavior, MMCA.Common.Application, MMCA.Common.API, validation and CQRS):** generated validation codes of `ICommandWithRequest` commands drop the leading `Request.` segment (`Error.Target` keeps the full path); a failure with no code answers `{Property}.Invalid` or `Invalid`. A throwing handler still evicts its cache prefix before the exception propagates. Caller cancellation is recorded as `outcome=cancelled`.
+
+**Breaking (behavior, authentication):** the registration, forgot-password, email-confirmation and sign-in-link throttles answer 429 with `Retry-After` instead of 401. Passkey ceremonies require user verification. Locking a user answers 503 `UserAdministration.LockMarkerNotWritten` when the soft-deleted marker cannot be confirmed in the shared store (the lock and the session revocation still apply). A role's permission replace is serialized per role and answers 409 `PermissionGrant.RoleBusy` when busy. The unknown-account password burn runs at the current work factor. `LoginRequest` caps Email at 100, Password at 1024 and TwoFactorCode at 64 characters. `PermissionRegistryBuilder.Grant` after `Build` throws.
+
+**Breaking (constructors):** `AuthenticationValidators` takes an `ILoggerFactory` (the `AuthenticationServiceBase.Logger` virtual is removed); `CookieTokenReader` and `TotpTwoFactorService` take a `TimeProvider`; `ViewAsOverlayCookie.Write` takes `now`; `OutboxAdministration` and `OutboxCleanupService` take `InboxPosture`; `IntegrationEventConsumer<TEvent>` requires its `serviceProvider`.
+
+Map and fix: UPGRADING.md, [1.330.0].
+
+### Added
+
+- **`Inbox:RetentionDays`** (`InboxSettings`, default 30) and `InboxPosture`, the one resolved answer to whether the inbox is wired and what its horizon is.
+- **`EventConventionTestsBase.EventNames_ShouldBe_Unique`** (MMCA.Common.Testing.Architecture): fails when two event types declare the same `[EventName]`.
+- **`SoftDeleteEnforcementTestsBase`** fact against a parameterless `IgnoreQueryFilters()`; name the filter (`IgnoreQueryFilters(["SoftDelete"])`).
+- **`SessionCookieSettings.RefreshTimeout`** (default 10 seconds) bounds the cookie session refresh call.
+- **`UserSessionsAdministrationService.GetSignedInFilterAsync<TUser>`**: a composed EXISTS query when users and refresh sessions share a data source, otherwise a capped id list.
+- **Refresh-session retention indexes** `IX_RefreshSessions_ExpiresAt` and `IX_RefreshSessions_RevokedAt` (consumers add a migration).
+- **`CommitOutcomeUnknown`** (MMCA.Common.Shared.Http): the wire code, header and classifier for a commit with an unknown outcome.
+
+### Changed
+
+- **Ordering keys never starve the outbox fetch:** when the fetch window holds a keyed row, the processor re-fetches with the per-key guard before the batch cut, so one key takes at most one slot and per-key order still holds across batches and replicas.
+- **Offline write queue** keeps an `Unexpected` failure (500, 502, 504) queued and continues the pass; an unknown commit settles as rejected.
+- **Audit-trail key fix-up** commits atomically with the insert (inside the execution strategy) and runs one set-based update per 256 rows.
+- **Cross-source keys** are sent as SQL parameters; the filter property cache is keyed on the canonical name and capped; int, long and decimal filters share one strategy.
+- **Unique-constraint detection** reads provider error codes before message text.
+- **AuditableBaseEntity** soft-delete errors name the concrete entity type as `Target`.
+- **Dependencies:** Anthropic 13.16.0, Microsoft.Playwright 1.65.2, System.IdentityModel.Tokens.Jwt 8.25.0.
+
+### Security
+
+- **Passkeys** reject an assertion or registration without user verification.
+- **Unknown-account timing** no longer reveals account existence: the dummy hash runs at the current 210000-iteration work factor.
+- **OAuth exchange** is behind the per-IP auth limiter.
+- **Soft-deleted marker writes** are confirmed in the shared store (HybridCache swallows an L2 write failure).
+- **Stored type names** outside `IDomainEvent` / `IInternalCommand` are refused when an outbox or internal-command row is resolved.
+
 ## [1.329.0] - 2026-12-02
 
 Onboarding DevOps hardening wave (shared Aspire CLI and gitleaks installers, per-job DR freshness proof, release tag validation, shim removal).
