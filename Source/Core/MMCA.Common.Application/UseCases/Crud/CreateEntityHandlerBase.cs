@@ -11,7 +11,7 @@ namespace MMCA.Common.Application.UseCases.Crud;
 /// The shared create-an-aggregate workflow: map the request through the entity's factory, add the
 /// new aggregate to its repository, save, and return the mapped DTO. A module's create handler
 /// subclasses this and adds only what is genuinely its own (its <c>[LoggerMessage]</c> partial, any
-/// pre-map validation, any post-commit publish).
+/// pre-map validation, any post-save publish through <see cref="OnCreatedAsync"/>).
 /// </summary>
 /// <remarks>
 /// <para>

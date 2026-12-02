@@ -253,6 +253,9 @@
   <data name="Outbox.RepublishRequiresInbox" xml:space="preserve">
     <value>Republicar eventos de integración ya procesados requiere la bandeja de entrada del consumidor; sin ella, cada evento republicado vuelve a ejecutar sus manejadores.</value>
   </data>
+  <data name="Outbox.RepublishWindowPastInboxHorizon" xml:space="preserve">
+    <value>La ventana de republicación no puede comenzar antes del horizonte de la bandeja de entrada del consumidor (Inbox:RetentionDays): los consumidores envían a la cola de mensajes fallidos, sin ejecutar sus manejadores, un evento más antiguo.</value>
+  </data>
   <data name="PermissionGrant.ManageRolesMustBeCompiled" xml:space="preserve">
     <value>El permiso de administración de roles no se puede conceder mediante una fila almacenada. Concédalo en el código, a través del registro de permisos del host.</value>
   </data>
