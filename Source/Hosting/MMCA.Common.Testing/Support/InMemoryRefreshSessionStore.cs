@@ -144,17 +144,33 @@ public sealed class InMemoryRefreshSessionStore : IRefreshSessionStore
     /// <inheritdoc />
     public Task<IReadOnlyList<UserIdentifierType>> GetUserIdsWithLiveSessionsAsync(
         DateTime now,
+        int limit,
         CancellationToken cancellationToken = default)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
         IReadOnlyList<UserIdentifierType> ids =
         [
             .. _sessions
                 .Where(s => s.IsActiveAt(now))
                 .Select(s => s.UserId)
                 .Distinct()
+                .Order()
+                .Take(limit)
         ];
 
         return Task.FromResult(ids);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Always <see langword="null"/>: the in-memory rows share no context with any user query, so
+    /// callers take their bounded id-list fallback, exactly as against a split database.
+    /// </remarks>
+    public IQueryable<UserIdentifierType>? QueryUserIdsWithLiveSessions(Type userEntityType, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(userEntityType);
+        return null;
     }
 
     /// <inheritdoc />

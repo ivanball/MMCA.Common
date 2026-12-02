@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using FluentValidation.TestHelper;
 using MMCA.Common.Application.Auth.Validation;
 using MMCA.Common.Shared.Auth.Requests;
@@ -41,6 +42,62 @@ public sealed class LoginRequestValidatorTests
 
         result.ShouldHaveValidationErrorFor(x => x.Password)
             .WithErrorMessage("Password is required.");
+    }
+
+    // -- Length bounds (AUTH-203) --
+    [Fact]
+    public void Validate_WhenEmailLongerThanTheRegistrationBound_HasValidationError()
+    {
+        var local = new string('a', LoginRequestValidator.EmailMaxLength);
+        var request = new LoginRequest($"{local}@example.com", "password123");
+
+        TestValidationResult<LoginRequest> result = _validator.TestValidate(request);
+
+        result.ShouldHaveValidationErrorFor(x => x.Email)
+            .WithErrorMessage($"Email cannot be longer than {LoginRequestValidator.EmailMaxLength} characters.");
+    }
+
+    [Fact]
+    public void Validate_WhenPasswordLongerThanTheBound_HasValidationError()
+    {
+        var request = new LoginRequest("test@example.com", new string('p', LoginRequestValidator.PasswordMaxLength + 1));
+
+        TestValidationResult<LoginRequest> result = _validator.TestValidate(request);
+
+        result.ShouldHaveValidationErrorFor(x => x.Password)
+            .WithErrorMessage($"Password cannot be longer than {LoginRequestValidator.PasswordMaxLength} characters.");
+    }
+
+    [Fact]
+    public void Validate_APasswordAtTheLongestSettableLength_IsNotRefused()
+    {
+        var request = new LoginRequest("test@example.com", new string('p', MMCA.Common.Shared.Auth.PasswordComplexity.MaximumLength));
+
+        _validator.TestValidate(request).ShouldNotHaveValidationErrorFor(x => x.Password);
+        LoginRequestValidator.PasswordMaxLength.Should().BeGreaterThan(MMCA.Common.Shared.Auth.PasswordComplexity.MaximumLength);
+    }
+
+    [Fact]
+    public void Validate_WhenTwoFactorCodeLongerThanTheBound_HasValidationError()
+    {
+        var request = new LoginRequest("test@example.com", "password123")
+        {
+            TwoFactorCode = new string('1', TwoFactorCodeRequestValidator.MaxCodeLength + 1),
+        };
+
+        TestValidationResult<LoginRequest> result = _validator.TestValidate(request);
+
+        result.ShouldHaveValidationErrorFor(x => x.TwoFactorCode)
+            .WithErrorMessage("The two-factor code is not valid.");
+    }
+
+    [Fact]
+    public void Validate_WhenTwoFactorCodeAbsentOrWithinTheBound_NoCodeError()
+    {
+        _validator.TestValidate(new LoginRequest("test@example.com", "password123"))
+            .ShouldNotHaveValidationErrorFor(x => x.TwoFactorCode);
+        _validator.TestValidate(new LoginRequest("test@example.com", "password123") { TwoFactorCode = "123456" })
+            .ShouldNotHaveValidationErrorFor(x => x.TwoFactorCode);
     }
 
     // ── Valid request ──

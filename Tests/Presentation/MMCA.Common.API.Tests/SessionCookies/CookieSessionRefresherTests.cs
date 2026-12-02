@@ -531,6 +531,46 @@ public sealed class CookieSessionRefresherTests
         outcome.Status.Should().Be(SessionRefreshStatus.Unavailable);
     }
 
+    // AUTH-109: the call holds a lock stripe shared with other users' refreshes, so a hung identity
+    // call is abandoned at SessionCookieSettings.RefreshTimeout instead of holding the stripe.
+    [Fact]
+    public async Task RefreshAsync_WhenTheIdentityCallHangs_IsAbandonedAtTheRefreshTimeout_AsUnavailable()
+    {
+        using var handler = new HangingHttpMessageHandler();
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var environment = new Mock<IWebHostEnvironment>();
+        environment.SetupGet(x => x.EnvironmentName).Returns(Environments.Production);
+        var sut = new CookieSessionRefresher(
+            new StubHttpClientFactory(handler),
+            cache,
+            environment.Object,
+            NullLogger<CookieSessionRefresher>.Instance,
+            TimeProvider.System,
+            Microsoft.Extensions.Options.Options.Create(new SessionCookieSettings { RefreshTimeout = TimeSpan.FromMilliseconds(100) }),
+            TestCookieProtection.Provider);
+
+        var refresh = sut.RefreshAsync(CreateContext(accessToken: null, refreshToken: "old-refresh"), TestContext.Current.CancellationToken);
+        var finished = await Task.WhenAny(refresh, Task.Delay(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+
+        finished.Should().BeSameAs(refresh, "the refresh must not wait on a hung identity call past its own timeout");
+        (await refresh).Status.Should().Be(SessionRefreshStatus.Unavailable);
+        handler.SawCancellation.Should().BeTrue("the timeout cancels the outbound call");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void SessionCookieSettings_RefreshTimeout_RejectsANonPositiveValue(int seconds)
+    {
+        var act = () => new SessionCookieSettings { RefreshTimeout = TimeSpan.FromSeconds(seconds) };
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void SessionCookieSettings_RefreshTimeout_DefaultsToTenSeconds() =>
+        new SessionCookieSettings().RefreshTimeout.Should().Be(TimeSpan.FromSeconds(10));
+
     [Fact]
     public async Task ValidateOrRefreshAsync_Timeout_IsUnavailable()
     {
@@ -810,6 +850,27 @@ public sealed class CookieSessionRefresherTests
     {
         public HttpClient CreateClient(string name) =>
             new(handler, disposeHandler: false) { BaseAddress = new Uri("http://localhost/") };
+    }
+
+    /// <summary>Never answers; completes only when the call's token is cancelled.</summary>
+    private sealed class HangingHttpMessageHandler : HttpMessageHandler
+    {
+        public bool SawCancellation { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                SawCancellation = true;
+                throw;
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
     }
 
     private sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder)

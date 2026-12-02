@@ -60,8 +60,7 @@ public sealed class SignInAuthenticationService<TUser>(
     AuthenticationValidators validators,
     IAuthSessionIssuer sessionIssuer,
     ITwoFactorAuthenticator? twoFactor,
-    IOptions<EmailConfirmationSettings>? emailConfirmationSettings,
-    ILogger logger)
+    IOptions<EmailConfirmationSettings>? emailConfirmationSettings)
     : AuthenticationServiceBase<TUser>(unitOfWork, passwordHasher, loginProtection, validators, sessionIssuer, twoFactor, emailConfirmationSettings)
     where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailIdentifiedUser
 {
@@ -72,8 +71,6 @@ public sealed class SignInAuthenticationService<TUser>(
     }
 
     public Result LoginCandidateResult { get; set; } = Result.Success();
-
-    protected override ILogger Logger => logger;
 
     public Task<Result<AuthenticationResponse>> SignInExternallyAsync(TUser user) =>
         IssueTokensAsync(user, "10.0.0.9", "external-agent");
@@ -126,7 +123,8 @@ public sealed class SignInHarness<TUser>
         var validators = new AuthenticationValidators(
             ValidValidator<LoginRequest>(),
             ValidValidator<RegisterRequest>(),
-            ValidValidator<RefreshTokenRequest>());
+            ValidValidator<RefreshTokenRequest>(),
+            new SingleLoggerFactory(Logger));
 
         Sut = new SignInAuthenticationService<TUser>(
             UnitOfWork.Object,
@@ -139,8 +137,7 @@ public sealed class SignInHarness<TUser>
                 Options.Create(new RefreshSessionSettings()),
                 new FixedClock(new DateTimeOffset(2026, 11, 21, 12, 0, 0, TimeSpan.Zero))),
             twoFactor,
-            requireConfirmedEmail ? Options.Create(new EmailConfirmationSettings { RequireConfirmedEmail = true }) : null,
-            Logger);
+            requireConfirmedEmail ? Options.Create(new EmailConfirmationSettings { RequireConfirmedEmail = true }) : null);
     }
 
     public SignInAuthenticationService<TUser> Sut { get; }

@@ -17,10 +17,10 @@ namespace MMCA.Common.Application.Users.UseCases.ChangePassword;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The command record stays app-side (<typeparamref name="TCommand"/>): ADC marks it
-/// <c>ICacheInvalidating</c> with a cache prefix built from its own <c>User</c> type and Store does
-/// not, so a single shared record could not preserve both behaviors. The base reads the command only
-/// through <see cref="IUserScopedCommand{TRequest}"/>.
+/// The command record is app-side (<typeparamref name="TCommand"/>): each app declares its own, and
+/// the same type parameter flows through its auth controller base and command validator. The base
+/// reads the command only through <see cref="IUserScopedCommand{TRequest}"/>, so it holds no
+/// assumption about anything else the app's record implements.
 /// </para>
 /// <para>
 /// <b>Session revocation is atomic with the password only on a single data source.</b> Sessions

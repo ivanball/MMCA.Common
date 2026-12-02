@@ -98,12 +98,10 @@ public interface IAuthSessionIssuer
     /// <param name="mintAccessToken">Mints the token through <see cref="TokenService"/>.</param>
     /// <returns>The signed access token.</returns>
     /// <remarks>
-    /// The default ignores <paramref name="authenticatedAt"/> and delegates to the three-argument member,
-    /// so an implementation written before <c>auth_time</c> shipped keeps compiling; it then mints no
-    /// <c>auth_time</c>, and passkey registration (which requires one) stays refused on that host.
+    /// An implementation that mints no <c>auth_time</c> leaves passkey registration (which requires
+    /// one) refused on its host, so every implementation stamps it.
     /// </remarks>
-    string MintForSession(Guid sessionId, string? multiFactorMethod, DateTimeOffset? authenticatedAt, Func<string> mintAccessToken) =>
-        MintForSession(sessionId, multiFactorMethod, mintAccessToken);
+    string MintForSession(Guid sessionId, string? multiFactorMethod, DateTimeOffset? authenticatedAt, Func<string> mintAccessToken);
 
     /// <summary>
     /// Signs one device out: revokes the live session behind <paramref name="refreshToken"/> when it

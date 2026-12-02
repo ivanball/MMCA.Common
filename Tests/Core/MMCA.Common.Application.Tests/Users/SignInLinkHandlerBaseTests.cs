@@ -102,7 +102,7 @@ public sealed class SignInLinkHandlerBaseTests
         sut.Found = new ConfirmableUser { Id = TestUserId };
         mocks.TokenService
             .Setup(x => x.IssueAsync(It.IsAny<string>(), It.IsAny<SignInLinkPurpose>(), It.IsAny<SignInLinkProfile?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<string>(Error.Unauthorized("Auth.SignInLinkThrottled", "Too many.")));
+            .ReturnsAsync(Result.Failure<string>(Error.TooManyRequests("Authentication.SignInLinkThrottled", "Too many.")));
 
         Result result = await sut.HandleDurablyAsync(new TestSendSignInLinkCommand(new SendSignInLinkRequest(KnownEmail)));
 
@@ -356,6 +356,50 @@ public sealed class SignInLinkHandlerBaseTests
         sut.ProvisionedHookCount.Should().Be(1);
         sut.OwnershipProvedCount.Should().Be(1);
         sut.LastConfirmedByThisRedemption.Should().BeTrue("the provisioned account was created unconfirmed and confirmed by this redemption");
+    }
+
+    [Fact]
+    public async Task Redeem_AnInviteWhoseInsertLosesARace_ReturnsTheEmailConflict_AndSavesNothingMore()
+    {
+        var (sut, mocks) = CreateRedeemSut(
+            user: null,
+            new SignInLinkGrant(SignInLinkPurpose.Invite, new SignInLinkProfile("Ada", "Lovelace")));
+
+        // The unique email index refuses this insert because a concurrent redemption (or a
+        // registration) created the account between the lookup and the save.
+        mocks.UnitOfWork
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => sut.Found = new ConfirmableUser { Id = 7, Confirmed = true })
+            .ThrowsAsync(new InvalidOperationException("unique index violation"));
+
+        Result<AuthenticationResponse> result = await sut.HandleAsync(RedeemCommand(acceptedTerms: true));
+
+        result.IsFailure.Should().BeTrue();
+        var error = result.Errors.Should().ContainSingle().Subject;
+        error.Code.Should().Be(AuthErrorCodes.EmailAlreadyExists);
+        error.Type.Should().Be(ErrorType.Conflict);
+        mocks.UnitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        sut.ProvisionedHookCount.Should().Be(0, "the account this redemption tried to create was never saved");
+        mocks.Auth.Verify(
+            x => x.SignInVerifiedEmailOwnerAsync(It.IsAny<UserIdentifierType>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            Times.Never,
+            "continuing would re-issue the failed insert on the session save");
+    }
+
+    [Fact]
+    public async Task Redeem_AnInviteWhoseSaveFailsForAnotherReason_Rethrows()
+    {
+        var (sut, mocks) = CreateRedeemSut(
+            user: null,
+            new SignInLinkGrant(SignInLinkPurpose.Invite, new SignInLinkProfile("Ada", "Lovelace")));
+        mocks.UnitOfWork
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("database unavailable"));
+
+        var act = () => sut.HandleAsync(RedeemCommand(acceptedTerms: true));
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("database unavailable");
+        sut.ProvisionedHookCount.Should().Be(0);
     }
 
     [Fact]

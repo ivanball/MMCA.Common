@@ -150,7 +150,9 @@ public sealed class SignInLinkTokenServiceTests
         Result<string> third = await sut.IssueAsync(TestEmail, SignInLinkPurpose.SignIn);
 
         third.IsFailure.Should().BeTrue();
-        third.Errors.Should().ContainSingle(e => e.Code == "Authentication.SignInLinkThrottled");
+        third.Errors.Should().ContainSingle(e =>
+            e.Code == "Authentication.SignInLinkThrottled" && e.Type == ErrorType.TooManyRequests
+            && e.RetryAfter == TimeSpan.FromMinutes(60));
     }
 
     [Fact]

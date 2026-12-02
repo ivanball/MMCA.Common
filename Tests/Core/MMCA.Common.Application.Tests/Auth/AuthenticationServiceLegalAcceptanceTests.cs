@@ -2,6 +2,7 @@ using System.Globalization;
 using AwesomeAssertions;
 using FluentValidation;
 using FluentValidation.Results;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.Legal;
@@ -94,7 +95,7 @@ public sealed class AuthenticationServiceLegalAcceptanceTests
     // ── AuthenticationValidators carries the option ──
     [Fact]
     public void AuthenticationValidators_BuiltWithoutTheOptions_ReportsNoTermsVersion() =>
-        new AuthenticationValidators(AlwaysValid<LoginRequest>(), AlwaysValid<RegisterRequest>(), AlwaysValid<RefreshTokenRequest>())
+        new AuthenticationValidators(AlwaysValid<LoginRequest>(), AlwaysValid<RegisterRequest>(), AlwaysValid<RefreshTokenRequest>(), NullLoggerFactory.Instance)
             .CurrentTermsVersion.Should().BeNull();
 
     [Fact]
@@ -102,7 +103,7 @@ public sealed class AuthenticationServiceLegalAcceptanceTests
         new AuthenticationValidators(
                 AlwaysValid<LoginRequest>(),
                 AlwaysValid<RegisterRequest>(),
-                AlwaysValid<RefreshTokenRequest>(),
+                AlwaysValid<RefreshTokenRequest>(), NullLoggerFactory.Instance,
                 Options.Create(new LegalAcceptanceOptions { CurrentTermsVersion = " " + ConfiguredVersion + " " }))
             .CurrentTermsVersion.Should().Be(ConfiguredVersion);
 
@@ -142,7 +143,7 @@ public sealed class AuthenticationServiceLegalAcceptanceTests
             var validators = new AuthenticationValidators(
                 AlwaysValid<LoginRequest>(),
                 AlwaysValid<RegisterRequest>(),
-                AlwaysValid<RefreshTokenRequest>(),
+                AlwaysValid<RefreshTokenRequest>(), NullLoggerFactory.Instance,
                 legalAcceptance);
 
             Sut = new TermsAwareAuthenticationService(

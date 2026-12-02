@@ -212,6 +212,7 @@ public sealed class SessionCookieEndpointsTests
                     services.AddRouting();
                     services.AddSingleton(refresher);
                     services.AddSingleton(TestCookieProtection.Provider);
+                    services.AddSingleton(TimeProvider.System);
                 })
                 .Configure(app =>
                 {

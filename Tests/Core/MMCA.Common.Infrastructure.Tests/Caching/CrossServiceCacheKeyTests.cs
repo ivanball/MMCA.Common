@@ -27,7 +27,7 @@ public sealed class CrossServiceCacheKeyTests
         await using var identity = BuildService("store-identity", Audience);
         await using var sales = BuildService("store-sales", Audience);
 
-        await SoftDeletedUserCache.MarkDeletedAsync(identity.GetRequiredService<ICacheService>(), 42, TestContext.Current.CancellationToken);
+        await SoftDeletedUserCache.MarkDeletedForAsync(identity.GetRequiredService<ICacheService>(), 42, SoftDeletedUserCache.MarkerDuration, TestContext.Current.CancellationToken);
 
         var marker = await sales.GetRequiredService<ICacheService>()
             .GetFromSharedStoreAsync<bool?>(SoftDeletedUserCache.KeyFor(42), TestContext.Current.CancellationToken);
@@ -40,7 +40,7 @@ public sealed class CrossServiceCacheKeyTests
         await using var identity = BuildService("store-identity", Audience);
         await using var sales = BuildService("store-sales", Audience);
         var identityCache = identity.GetRequiredService<ICacheService>();
-        await SoftDeletedUserCache.MarkDeletedAsync(identityCache, 42, TestContext.Current.CancellationToken);
+        await SoftDeletedUserCache.MarkDeletedForAsync(identityCache, 42, SoftDeletedUserCache.MarkerDuration, TestContext.Current.CancellationToken);
 
         await SoftDeletedUserCache.ClearMarkerAsync(identityCache, 42, TestContext.Current.CancellationToken);
 
@@ -55,7 +55,7 @@ public sealed class CrossServiceCacheKeyTests
         await using var identity = BuildService("store-identity", Audience);
         await using var sales = BuildService("store-sales", Audience);
         var salesCache = sales.GetRequiredService<ICacheService>();
-        await SoftDeletedUserCache.MarkDeletedAsync(identity.GetRequiredService<ICacheService>(), 42, TestContext.Current.CancellationToken);
+        await SoftDeletedUserCache.MarkDeletedForAsync(identity.GetRequiredService<ICacheService>(), 42, SoftDeletedUserCache.MarkerDuration, TestContext.Current.CancellationToken);
 
         await salesCache.RemoveByPrefixAsync(string.Empty, TestContext.Current.CancellationToken);
 
@@ -81,7 +81,7 @@ public sealed class CrossServiceCacheKeyTests
         await using var store = BuildService("store-identity", Audience);
         await using var other = BuildService("adc", "ADCapi");
 
-        await SoftDeletedUserCache.MarkDeletedAsync(store.GetRequiredService<ICacheService>(), 42, TestContext.Current.CancellationToken);
+        await SoftDeletedUserCache.MarkDeletedForAsync(store.GetRequiredService<ICacheService>(), 42, SoftDeletedUserCache.MarkerDuration, TestContext.Current.CancellationToken);
 
         (await other.GetRequiredService<ICacheService>().GetFromSharedStoreAsync<bool?>(SoftDeletedUserCache.KeyFor(42), TestContext.Current.CancellationToken))
             .Should().BeNull("user 42 of another application is a different user (SEC-Common-53)");
@@ -93,7 +93,7 @@ public sealed class CrossServiceCacheKeyTests
         await using var identity = BuildService("store-identity", audience: null, crossServicePrefix: "store-shared:");
         await using var sales = BuildService("store-sales", audience: null, crossServicePrefix: "store-shared:");
 
-        await SoftDeletedUserCache.MarkDeletedAsync(identity.GetRequiredService<ICacheService>(), 42, TestContext.Current.CancellationToken);
+        await SoftDeletedUserCache.MarkDeletedForAsync(identity.GetRequiredService<ICacheService>(), 42, SoftDeletedUserCache.MarkerDuration, TestContext.Current.CancellationToken);
 
         (await sales.GetRequiredService<ICacheService>().GetFromSharedStoreAsync<bool?>(SoftDeletedUserCache.KeyFor(42), TestContext.Current.CancellationToken))
             .Should().BeTrue();

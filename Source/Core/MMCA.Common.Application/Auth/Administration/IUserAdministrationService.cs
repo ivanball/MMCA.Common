@@ -51,7 +51,9 @@ public interface IUserAdministrationService<TUserDto>
     /// user marker, written through <see cref="SoftDeletedUsers.ISoftDeletedUserMarkerWriter"/>) and
     /// revoke its live refresh sessions (<see cref="RefreshSessionRevocation.RevokeAllAsync"/> over
     /// <see cref="IRefreshSessionStore"/>), or the lock only takes effect when the current access token
-    /// expires; an unlock clears the marker. The base does all three.
+    /// expires; an unlock clears the marker. The base does all three, and answers a lock whose marker
+    /// did not reach the shared store with an <see cref="ErrorType.Unavailable"/> failure (the lock
+    /// itself is saved) so the administrator retries it.
     /// </remarks>
     /// <param name="userId">The account.</param>
     /// <param name="locked"><see langword="true"/> to lock, <see langword="false"/> to unlock.</param>

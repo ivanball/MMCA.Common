@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth.Administration;
 using MMCA.Common.Application.Auth.Permissions;
@@ -35,6 +36,14 @@ namespace MMCA.Common.Infrastructure.Auth.Administration;
 /// The snapshot is invalidated once, after the writes, so the edit is live on the next request in this
 /// process.
 /// </para>
+/// <para>
+/// <b>One edit per role at a time.</b> The diff is computed from a read, so two administrators
+/// editing the same role at once would each diff against the rows before the other's writes, and one
+/// set of revokes would be lost. A set therefore runs through <see cref="PermissionRoleEditUnit"/>:
+/// under a per-role lock, with the read and every write inside one transaction, so a refusal or a
+/// failure part-way through leaves no row written. A set that cannot take the lock within its wait
+/// answers <c>PermissionGrant.RoleBusy</c> (409).
+/// </para>
 /// </remarks>
 /// <param name="registry">The effective registry, whose answer includes the stored layer.</param>
 /// <param name="catalog">The compiled universe: the roles listed and the permissions a set may name.</param>
@@ -42,13 +51,15 @@ namespace MMCA.Common.Infrastructure.Auth.Administration;
 /// <param name="cache">The cached stored grants, subtracted to report the compiled half alone.</param>
 /// <param name="invalidator">Reloads the cached snapshot after an edit.</param>
 /// <param name="settings">Bound settings, supplying the configured role list.</param>
+/// <param name="editUnit">Runs each set exclusively per role and as one transaction.</param>
 internal sealed class StoredPermissionRoleAdministrationService(
     IPermissionRegistry registry,
     IPermissionCatalog catalog,
     IPermissionGrantStore store,
     IPermissionGrantCache cache,
     IPermissionGrantCacheInvalidator invalidator,
-    IOptions<PermissionGrantSettings> settings) : IRoleAdministrationService
+    IOptions<PermissionGrantSettings> settings,
+    PermissionRoleEditUnit editUnit) : IRoleAdministrationService
 {
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<RolePermissionsResponse>>> ListRolesAsync(
@@ -125,13 +136,52 @@ internal sealed class StoredPermissionRoleAdministrationService(
             return Result.Failure<RolePermissionsResponse>(RoleNotFound(role));
         }
 
+        // Every read, write, lock and invalidation below uses the one canonical spelling, so a route
+        // value cased differently from the stored rows cannot write a second casing beside them,
+        // revoke nothing on a case-sensitive collation, or take a second lock beside the first.
+        var canonicalRole = CanonicalRole(role);
+
+        // Once the set has passed its checks, the invalidation runs on every exit, after the unit has
+        // committed or rolled back, so this process never keeps serving a snapshot the database no
+        // longer matches. A refused or busy set wrote nothing and invalidates nothing.
+        var reachedWrites = new StrongBox<bool>();
+        try
+        {
+            return await editUnit
+                .RunAsync(canonicalRole, role, ct => ApplySetAsync(role, canonicalRole, permissions, changedBy, reachedWrites, ct), cancellationToken)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            if (reachedWrites.Value)
+            {
+                await invalidator.InvalidateAsync(canonicalRole, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The body of a set, run under the role's lock inside one transaction: the existence check, the
+    /// two refusals, then the diff's grants and revokes. A failure result rolls the unit back.
+    /// </summary>
+    /// <param name="role">The role as the caller named it, for the error target.</param>
+    /// <param name="canonicalRole">The role's canonical spelling.</param>
+    /// <param name="permissions">The desired stored permissions.</param>
+    /// <param name="changedBy">The audit label for granted rows.</param>
+    /// <param name="reachedWrites">Set once the checks have passed and the writes begin.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The role's permissions after the set, or the refusal.</returns>
+    private async Task<Result<RolePermissionsResponse>> ApplySetAsync(
+        string role,
+        string canonicalRole,
+        IReadOnlyList<string> permissions,
+        string? changedBy,
+        StrongBox<bool> reachedWrites,
+        CancellationToken cancellationToken)
+    {
         // The same existence rule GetRoleAsync applies, checked before anything is validated or
         // written: a set must not be the route by which a typo becomes a role, with an empty list
         // (answering success for a role that does not exist) or with a non-empty one (creating it).
-        // Every read, write and invalidation below uses the one canonical spelling, so a route value
-        // cased differently from the stored rows cannot write a second casing beside them or revoke
-        // nothing on a case-sensitive collation.
-        var canonicalRole = CanonicalRole(role);
         var current = await store.GetPermissionsAsync(canonicalRole, cancellationToken).ConfigureAwait(false);
         if (!IsKnownRole(canonicalRole, current, CompiledPermissions(canonicalRole)))
         {
@@ -169,35 +219,27 @@ internal sealed class StoredPermissionRoleAdministrationService(
 
         var existing = new HashSet<string>(current, StringComparer.Ordinal);
 
-        // Each grant and revoke commits on its own, so a failure or a throw part-way through leaves
-        // earlier rows already written. The invalidation therefore runs on every exit, not only on
-        // success, or this process would keep serving the pre-edit snapshot until the next refresh.
-        try
+        // The writes share the unit's transaction, so a failure here rolls the earlier ones back.
+        reachedWrites.Value = true;
+        foreach (var permission in desired.Except(existing, StringComparer.Ordinal))
         {
-            foreach (var permission in desired.Except(existing, StringComparer.Ordinal))
-            {
-                var granted = await store
-                    .GrantAsync(canonicalRole, permission, changedBy, cancellationToken)
-                    .ConfigureAwait(false);
+            var granted = await store
+                .GrantAsync(canonicalRole, permission, changedBy, cancellationToken)
+                .ConfigureAwait(false);
 
-                if (granted.IsFailure)
-                {
-                    return Result.Failure<RolePermissionsResponse>(granted.Errors);
-                }
-            }
-
-            foreach (var permission in existing.Except(desired, StringComparer.Ordinal))
+            if (granted.IsFailure)
             {
-                var revoked = await store.RevokeAsync(canonicalRole, permission, cancellationToken).ConfigureAwait(false);
-                if (revoked.IsFailure)
-                {
-                    return Result.Failure<RolePermissionsResponse>(revoked.Errors);
-                }
+                return Result.Failure<RolePermissionsResponse>(granted.Errors);
             }
         }
-        finally
+
+        foreach (var permission in existing.Except(desired, StringComparer.Ordinal))
         {
-            await invalidator.InvalidateAsync(canonicalRole, cancellationToken).ConfigureAwait(false);
+            var revoked = await store.RevokeAsync(canonicalRole, permission, cancellationToken).ConfigureAwait(false);
+            if (revoked.IsFailure)
+            {
+                return Result.Failure<RolePermissionsResponse>(revoked.Errors);
+            }
         }
 
         IReadOnlyList<string> stored = [.. desired.Order(StringComparer.Ordinal)];

@@ -17,7 +17,8 @@ namespace MMCA.Common.Application.Tests.Auth.Administration;
 /// Pins the shared administration workflow in <see cref="UserAdministrationServiceBase{TUser, TUserDto}"/>
 /// against its contract: a lock is saved, marks the account in the soft-deleted user cache and revokes its
 /// live refresh sessions; an unlock lifts the marker only when it lifted a lock (the same marker carries a
-/// revoked machine client's block on its service account); the marker write and clear are best effort; a
+/// revoked machine client's block on its service account); a failed marker write keeps the lock but answers
+/// 503, a failed clear is best effort; a
 /// role change takes exactly one role, validates before loading, is a no-op when the role is unchanged, and
 /// leaves the live refresh sessions alone when it does change (the refresh path mints from the stored role).
 /// </summary>
@@ -182,9 +183,9 @@ public sealed class UserAdministrationServiceBaseTests
         VerifyNoMarkerWritten();
     }
 
-    // ---- Marker best effort ----
+    // ---- Marker write surfaced (AUTH-104/206), marker clear best effort ----
     [Fact]
-    public async Task SetLockedAsync_Lock_WhenTheMarkerWriteThrows_StillSucceedsAndLogsAWarning()
+    public async Task SetLockedAsync_Lock_WhenTheMarkerWriteThrows_KeepsTheLockRevokesTheSessionsAndAnswersUnavailable()
     {
         ArrangeUser();
         _markerWriter
@@ -193,7 +194,12 @@ public sealed class UserAdministrationServiceBaseTests
 
         var result = await CreateSut().SetLockedAsync(KnownUserId, locked: true, Ct);
 
-        result.IsSuccess.Should().BeTrue();
+        result.IsFailure.Should().BeTrue("the administrator must learn the issued access tokens still work");
+        var error = result.Errors.Should().ContainSingle().Subject;
+        error.Type.Should().Be(ErrorType.Unavailable);
+        error.Code.Should().Be(TestUserAdministrationService.LockMarkerNotWrittenCode);
+        _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _userSession.IsRevoked.Should().BeTrue("the sessions are revoked even when the marker is not written");
         VerifyWarningLogged<InvalidOperationException>();
     }
 

@@ -262,7 +262,7 @@ public sealed class TwoFactorAuthenticatorTests
         IDistributedLock? distributedLock = null)
     {
         var settings = Options.Create(new TwoFactorSettings { RecoveryCodeCount = Math.Max(recoveryCodeCount, 1) });
-        var service = new TotpTwoFactorService(settings);
+        var service = new TotpTwoFactorService(settings, TimeProvider.System);
         string secret = service.GenerateSecret();
 
         // The store holds the protected form, as the enrollment workflow hands it over.

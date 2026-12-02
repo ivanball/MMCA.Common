@@ -73,10 +73,14 @@ public sealed class PasswordResetTokenService(
 
         if (requests > _settings.MaxRequestsPerEmail)
         {
-            return Result.Failure<string>(Error.Unauthorized(
+            // A 429 with the window as the Retry-After bound (the counter exposes no remaining lifetime).
+            return Result.Failure<string>(Error.TooManyRequests(
                 "Auth.ResetThrottled",
                 "Too many password reset requests. Please try again later.",
-                nameof(IssueAsync)));
+                nameof(IssueAsync)) with
+            {
+                RetryAfter = TimeSpan.FromMinutes(_settings.RequestWindowMinutes),
+            });
         }
 
         string token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(TokenByteLength));

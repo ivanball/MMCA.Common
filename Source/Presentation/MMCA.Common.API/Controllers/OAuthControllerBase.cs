@@ -263,12 +263,18 @@ public abstract class OAuthControllerBase(
     /// <c>lock:oauth-exchange:{code}</c>, so a code is redeemed once across every replica; a redeem
     /// that cannot take the lock within five seconds also yields the HTTP 400 invalid-code answer.
     /// </para>
+    /// <para>
+    /// Throttled per client IP by the <c>auth-ip</c> policy, like login: each request reads the shared
+    /// store and takes a lock keyed by the caller-chosen code, so junk codes are an amplification path.
+    /// The UI host calls it on the same path as login, so it shares login's UI-host-IP bucket trade-off.
+    /// </para>
     /// </summary>
     /// <param name="request">The exchange request carrying the single-use code.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpPost("exchange")]
     [NonIdempotent("The exchange burns a single-use code and hands back a token pair. Replaying the stored response would defeat the burn, letting a leaked code mint the same tokens again for the whole retention window.")]
     [AllowAnonymous]
+    [EnableRateLimiting(WebApplicationBuilderExtensions.RateLimitPolicyAuthIp)]
     [ApiExplorerSettings(IgnoreApi = true)]
     public async Task<IActionResult> ExchangeAsync(
         [FromBody] OAuthCodeExchangeRequest request,

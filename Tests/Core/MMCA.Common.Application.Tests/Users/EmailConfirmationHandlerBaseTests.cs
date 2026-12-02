@@ -170,7 +170,7 @@ public sealed class EmailConfirmationHandlerBaseTests
         sut.Found = new ConfirmableUser { Id = TestUserId, Confirmed = false };
         mocks.TokenService
             .Setup(x => x.IssueAsync(It.IsAny<string>(), It.IsAny<UserIdentifierType>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<string>(Error.Unauthorized("Authentication.ConfirmationThrottled", "Too many.")));
+            .ReturnsAsync(Result.Failure<string>(Error.TooManyRequests("Authentication.ConfirmationThrottled", "Too many.")));
 
         Result result;
         using (InternalCommandExecution.Begin())

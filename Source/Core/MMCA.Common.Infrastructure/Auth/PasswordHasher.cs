@@ -58,10 +58,13 @@ public sealed class PasswordHasher : IPasswordHasher
     private const int MaxIterations = 2_000_000;
 
     /// <summary>
-    /// The work factor a throwaway verification burns at: the highest one a record this hasher wrote
-    /// can carry, which is the larger of <see cref="Iterations"/> and <see cref="LegacyIterations"/>.
+    /// The work factor a throwaway verification burns at: the CURRENT one, <see cref="Iterations"/>.
+    /// Every new, changed, reset and rehashed record verifies at it, so an unknown address costs what
+    /// a real account costs. Burning at the legacy factor instead made an unknown address about three
+    /// times slower than every current account, the very membership oracle the burn exists to close.
+    /// A record still on the legacy shape answers slower until its first sign-in re-derives it.
     /// </summary>
-    internal const int BurnIterations = Iterations > LegacyIterations ? Iterations : LegacyIterations;
+    internal const int BurnIterations = Iterations;
 
     /// <inheritdoc />
     public (byte[] Hash, byte[] Salt) HashPassword(string password)
@@ -108,8 +111,8 @@ public sealed class PasswordHasher : IPasswordHasher
 
     /// <inheritdoc />
     /// <remarks>
-    /// Derives at <see cref="BurnIterations"/> over a fresh salt, so the cost equals verifying a legacy
-    /// record, the most expensive shape this hasher accepts from its own writes.
+    /// Derives at <see cref="BurnIterations"/> over a fresh salt, so the cost equals verifying a
+    /// current-format record, the shape every account moves to on its first sign-in.
     /// </remarks>
     void IPasswordHasher.BurnVerificationCost(string password)
     {

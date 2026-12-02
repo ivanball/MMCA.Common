@@ -3,6 +3,7 @@ using System.Security.Claims;
 using AwesomeAssertions;
 using FluentValidation;
 using FluentValidation.Results;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.EmailConfirmation;
@@ -138,7 +139,7 @@ public sealed class AuthenticationServicePasskeyTests
                 passwordHasher.Object,
                 loginProtection.Object,
                 new FixedClock(FixedNow),
-                new AuthenticationValidators(Valid<LoginRequest>(), Valid<RegisterRequest>(), Valid<RefreshTokenRequest>()),
+                new AuthenticationValidators(Valid<LoginRequest>(), Valid<RegisterRequest>(), Valid<RefreshTokenRequest>(), NullLoggerFactory.Instance),
                 Sessions,
                 Options.Create(new RefreshSessionSettings()),
                 twoFactor: null,

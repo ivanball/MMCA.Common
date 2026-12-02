@@ -253,6 +253,9 @@
   <data name="PermissionGrant.ManageRolesMustBeCompiled" xml:space="preserve">
     <value>The role-administration permission cannot be granted by a stored row. Grant it in code, through the host's permission registry.</value>
   </data>
+  <data name="PermissionGrant.RoleBusy" xml:space="preserve">
+    <value>Another change to this role's permissions is in progress. Try again.</value>
+  </data>
   <data name="PermissionGrant.PermissionInvalid" xml:space="preserve">
     <value>A permission grant requires a permission name of at most 128 characters.</value>
   </data>
@@ -318,6 +321,12 @@
   </data>
   <data name="User.PreferredTheme.Invalid" xml:space="preserve">
     <value>Theme must be 'light' or 'dark'.</value>
+  </data>
+  <data name="UserAdministration.LockMarkerNotWritten" xml:space="preserve">
+    <value>The account is locked and signed out, but its current access tokens could not be revoked. Try locking it again.</value>
+  </data>
+  <data name="UserSessions.SignedInFilterTooLarge" xml:space="preserve">
+    <value>Too many accounts are signed in to filter by sign-in state here.</value>
   </data>
   <data name="UserAdministration.PrivilegeCeiling" xml:space="preserve">
     <value>You cannot assign this role, or administer this account, because it carries permissions you do not hold.</value>

@@ -82,6 +82,7 @@ public sealed class ClaimsOnlySessionCookieEndpointsTests
                     services.AddRouting();
                     services.AddSingleton<ICookieSessionRefresher>(new StubRefresher(result));
                     services.AddSingleton(TestCookieProtection.Provider);
+                    services.AddSingleton(TimeProvider.System);
                     services.Configure<SessionCookieSettings>(settings => settings.SameSite = SameSiteMode.Strict);
                 })
                 .Configure(app =>

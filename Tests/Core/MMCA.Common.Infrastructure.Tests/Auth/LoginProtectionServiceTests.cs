@@ -356,7 +356,7 @@ public sealed class LoginProtectionServiceTests
     }
 
     [Fact]
-    public async Task CheckRegistrationRateLimitAsync_AtLimit_ReturnsUnauthorizedFailure()
+    public async Task CheckRegistrationRateLimitAsync_AtLimit_ReturnsTooManyRequestsWithTheWindowAsRetryAfter()
     {
         var (sut, cache) = CreateSut(maxRegistrationsPerIpPerHour: 10);
         cache.Seed(RegistrationKey, 10L);
@@ -365,7 +365,8 @@ public sealed class LoginProtectionServiceTests
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle(e =>
-            e.Code == "Auth.RegistrationRateLimitExceeded" && e.Type == ErrorType.Unauthorized);
+            e.Code == "Auth.RegistrationRateLimitExceeded" && e.Type == ErrorType.TooManyRequests
+            && e.RetryAfter == TimeSpan.FromMinutes(60));
     }
 
     // ── Registration counting ──

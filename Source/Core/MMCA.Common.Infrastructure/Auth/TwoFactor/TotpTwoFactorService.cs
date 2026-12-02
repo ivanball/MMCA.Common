@@ -30,7 +30,8 @@ namespace MMCA.Common.Infrastructure.Auth.TwoFactor;
 /// </para>
 /// </remarks>
 /// <param name="settings">The bound two-factor settings.</param>
-internal sealed class TotpTwoFactorService(IOptions<TwoFactorSettings> settings) : ITwoFactorService
+/// <param name="timeProvider">The clock a code's time step is judged against.</param>
+internal sealed class TotpTwoFactorService(IOptions<TwoFactorSettings> settings, TimeProvider timeProvider) : ITwoFactorService
 {
     private readonly TwoFactorSettings _settings = settings.Value;
 
@@ -87,7 +88,7 @@ internal sealed class TotpTwoFactorService(IOptions<TwoFactorSettings> settings)
         return Totp.Verify(
             key,
             NormalizeCode(code),
-            DateTime.UtcNow,
+            timeProvider.GetUtcNow().UtcDateTime,
             _settings.PeriodSeconds,
             _settings.Digits,
             _settings.VerificationWindowSteps,

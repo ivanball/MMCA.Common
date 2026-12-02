@@ -13,8 +13,9 @@ namespace MMCA.Common.Application.Users.UseCases.ChangePreferences;
 /// to the stored value when <see langword="null"/>, so updating one preference never clears the other.
 /// </summary>
 /// <remarks>
-/// The command record stays app-side (<typeparamref name="TCommand"/>) because ADC marks it
-/// <c>ICacheInvalidating</c> and Store does not; the payload record
+/// The command record is app-side (<typeparamref name="TCommand"/>): each app declares its own, and
+/// the same type parameter flows through its auth controller base and command validator. The base
+/// reads it only through <see cref="IUserScopedCommand{TRequest}"/>; the payload record
 /// (<see cref="ChangePreferencesRequest"/>) is shared.
 /// </remarks>
 /// <typeparam name="TUser">The app's <c>User</c> aggregate.</typeparam>

@@ -257,6 +257,8 @@ public sealed class ViewAsServiceTests
 
         public TimeSpan AccessTokenLifetime => Lifetime;
 
+        public TimeSpan RefreshTokenLifetime => TimeSpan.FromDays(7);
+
         public string GenerateAccessToken(UserIdentifierType userId, string email, string role, string fullName, IEnumerable<Claim>? additionalClaims = null)
         {
             Minted.Add((userId, role, [.. additionalClaims ?? []], null));

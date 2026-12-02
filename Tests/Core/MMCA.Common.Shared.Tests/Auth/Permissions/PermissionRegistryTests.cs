@@ -13,6 +13,32 @@ public sealed class PermissionRegistryTests
     private const string Member = "Member";
     private const string Guest = "Guest";
 
+    // AUTH-401: the built registry shares the builder's sets, so a late grant would mutate it.
+    [Fact]
+    public void Grant_AfterBuild_Throws_AndLeavesTheBuiltRegistryUnchanged()
+    {
+        var builder = new PermissionRegistryBuilder().Grant(Manager, Read);
+        var registry = builder.Build();
+
+        var act = () => builder.Grant(Manager, Manage);
+
+        act.Should().Throw<InvalidOperationException>();
+        registry.HasPermission([Manager], Manage).Should().BeFalse();
+        registry.HasPermission([Manager], Read).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Build_Twice_AnswersTheSame()
+    {
+        var builder = new PermissionRegistryBuilder().Grant(Manager, Read);
+
+        var first = builder.Build();
+        var second = builder.Build();
+
+        second.HasPermission([Manager], Read).Should().BeTrue();
+        first.HasPermission([Manager], Read).Should().BeTrue();
+    }
+
     [Fact]
     public void HasPermission_WhenRoleGrantsPermission_ReturnsTrue()
     {

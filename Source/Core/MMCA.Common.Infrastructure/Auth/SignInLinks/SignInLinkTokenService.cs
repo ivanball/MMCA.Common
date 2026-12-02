@@ -31,7 +31,11 @@ namespace MMCA.Common.Infrastructure.Auth.SignInLinks;
 /// Redemption takes no <see cref="IDistributedLock"/>. The read, compare and remove can race, and two
 /// concurrent redemptions of one token would then both open a session for the same account the link
 /// already proved. That is the outcome a double tap on the link asks for, so the lock would buy
-/// nothing a second session does not already give the same owner.
+/// nothing a second session does not already give the same owner. For an invitation to an address
+/// with no account, both racing redemptions reach account provisioning; the redeem workflow
+/// (<c>RedeemSignInLinkHandlerBase</c>) catches the losing insert, re-checks the address and returns the
+/// email conflict, so the race needs no lock here either. The failed-attempt counter is a
+/// read-modify-write with the same race, an accepted undercount at a 256-bit token.
 /// </para>
 /// </remarks>
 /// <param name="cacheService">The cache the token records live in.</param>
@@ -65,10 +69,14 @@ public sealed class SignInLinkTokenService(
 
         if (requests > _settings.MaxRequestsPerEmail)
         {
-            return Result.Failure<string>(Error.Unauthorized(
+            // A 429 with the window as the Retry-After bound (the counter exposes no remaining lifetime).
+            return Result.Failure<string>(Error.TooManyRequests(
                 "Authentication.SignInLinkThrottled",
                 "Too many sign-in link requests. Please try again later.",
-                nameof(IssueAsync)));
+                nameof(IssueAsync)) with
+            {
+                RetryAfter = TimeSpan.FromMinutes(_settings.RequestWindowMinutes),
+            });
         }
 
         string token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(TokenByteLength));

@@ -190,6 +190,7 @@ MMCA.Common.Application.Auth.Permissions.IPermissionGrantStore [Scoped] type MMC
 MMCA.Common.Infrastructure.Persistence.Auth.PermissionGrantCache [Singleton] type MMCA.Common.Infrastructure.Persistence.Auth.PermissionGrantCache
 MMCA.Common.Application.Auth.Permissions.IPermissionGrantCache [Singleton] factory
 MMCA.Common.Application.Auth.Permissions.IPermissionGrantCacheInvalidator [Singleton] factory
+MMCA.Common.Infrastructure.Auth.Administration.PermissionRoleEditUnit [Scoped] type MMCA.Common.Infrastructure.Auth.Administration.PermissionRoleEditUnit
 MMCA.Common.Application.Auth.Administration.IRoleAdministrationService [Scoped] type MMCA.Common.Infrastructure.Auth.Administration.StoredPermissionRoleAdministrationService
 Microsoft.Extensions.Hosting.IHostedService [Singleton] type MMCA.Common.Infrastructure.Persistence.Auth.PermissionGrantRefreshService
 MMCA.Common.Infrastructure.FeatureFlags.FeatureFlagAssembly [Singleton] instance MMCA.Common.Infrastructure.FeatureFlags.FeatureFlagAssembly

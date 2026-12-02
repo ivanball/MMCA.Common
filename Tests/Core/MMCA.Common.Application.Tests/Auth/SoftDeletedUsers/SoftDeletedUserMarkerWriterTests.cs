@@ -17,6 +17,11 @@ public sealed class SoftDeletedUserMarkerWriterTests
     private readonly Mock<ICacheService> _cache = new();
     private readonly Mock<ITokenService> _tokens = new();
 
+    // The writer confirms each marker in the shared store (SoftDeletedUserCache.MarkDeletedForAsync).
+    public SoftDeletedUserMarkerWriterTests() =>
+        _cache.Setup(c => c.GetFromSharedStoreAsync<bool?>(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
     [Fact]
     public async Task MarkDeletedAsync_WithARaisedLifetime_WritesAMarkerCoveringItAndForwardsTheToken()
     {
