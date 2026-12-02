@@ -1,1 +1,17 @@
 #nullable enable
+MMCA.Common.Testing.Architecture.AuditedSecretConventionTestsBase.AuditedEntities_AreDiscovered_GateIsNotVacuous() -> void
+MMCA.Common.Testing.Architecture.CqrsContractTestsBase.CqrsContracts_AreDiscovered_GateIsNotVacuous() -> void
+MMCA.Common.Testing.Architecture.PiiConventionTestsBase.PersonalDataMembers_AreDiscovered_GateIsNotVacuous() -> void
+MMCA.Common.Testing.Architecture.PiiConventionTestsBase.PersonalDataMembers_ShouldCarry_PiiAttribute() -> void
+MMCA.Common.Testing.Architecture.ProtoContractTestsBase.ProtoFiles_ShouldList_EveryContractsProto() -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.ContractsProtosAreAllPinned(string! repoRoot, System.Collections.Generic.IReadOnlyCollection<string!>! protoRelativePaths) -> void
+virtual MMCA.Common.Testing.Architecture.AuditedSecretConventionTestsBase.MinimumAuditedEntities.get -> int
+virtual MMCA.Common.Testing.Architecture.CqrsContractTestsBase.MinimumContracts.get -> int
+virtual MMCA.Common.Testing.Architecture.PiiConventionTestsBase.MinimumPersonalDataMembers.get -> int
+virtual MMCA.Common.Testing.Architecture.PiiConventionTestsBase.PersonalDataContactFragments.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+virtual MMCA.Common.Testing.Architecture.PiiConventionTestsBase.PersonalDataNameSuffixes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+virtual MMCA.Common.Testing.Architecture.PiiConventionTestsBase.PersonalDataTypes.get -> System.Collections.Generic.IEnumerable<System.Type!>!
+virtual MMCA.Common.Testing.Architecture.PiiConventionTestsBase.UnmarkedPersonalDataAllowList.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+*REMOVED*static MMCA.Common.Testing.Architecture.ArchitectureRules.ModulesDeclareLayers(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IEnumerable<MMCA.Common.Testing.Architecture.Layer>! required) -> void
+*REMOVED*static MMCA.Common.Testing.Architecture.ArchitectureRules.PinnedPackageMajorBelow(string! packageId, int exclusiveMajorCeiling, string! reason) -> void
+*REMOVED*static MMCA.Common.Testing.Architecture.ArchitectureRules.PinnedPackageMajorBelow(string! propsPath, string! packageId, int exclusiveMajorCeiling, string! reason) -> void

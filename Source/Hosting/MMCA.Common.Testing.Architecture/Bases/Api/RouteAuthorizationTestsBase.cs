@@ -14,7 +14,12 @@ namespace MMCA.Common.Testing.Architecture;
 /// protected helpers let subclasses add their own guards for those sets (e.g. "public pages stay
 /// anonymous at the page level").
 /// <para>
-/// Blazor's <c>RouteAttribute</c> and ASP.NET Core's <c>AuthorizeAttribute</c> are detected by
+/// A governed page that also carries <c>[AllowAnonymous]</c> fails too: that attribute wins over every
+/// <c>[Authorize]</c>, so the role gate would be dead.
+/// </para>
+/// <para>
+/// Blazor's <c>RouteAttribute</c> and ASP.NET Core's <c>AuthorizeAttribute</c> and
+/// <c>AllowAnonymousAttribute</c> are detected by
 /// full-name reflection over the attribute instances, keeping this package free of ASP.NET
 /// references (see the csproj note).
 /// </para>
@@ -23,6 +28,7 @@ public abstract class RouteAuthorizationTestsBase
 {
     private const string RouteAttributeFullName = "Microsoft.AspNetCore.Components.RouteAttribute";
     private const string AuthorizeAttributeFullName = "Microsoft.AspNetCore.Authorization.AuthorizeAttribute";
+    private const string AllowAnonymousAttributeFullName = "Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute";
 
     /// <summary>The module UI assembly whose routable pages are scanned.</summary>
     protected abstract Assembly TargetAssembly { get; }
@@ -50,12 +56,12 @@ public abstract class RouteAuthorizationTestsBase
     public void GovernedPages_RequireDeclaredRole()
     {
         var offenders = TargetAssembly.LoadableTypes
-            .Where(t => IsRoutablePage(t) && IsGovernedPage(t) && !RequiresRole(t, RequiredRole))
-            .Select(t => $"{t.FullName} [{Routes(t)}]")
+            .Where(t => IsRoutablePage(t) && IsGovernedPage(t) && (!RequiresRole(t, RequiredRole) || AllowsAnonymous(t)))
+            .Select(t => AllowsAnonymous(t) ? $"{t.FullName} [{Routes(t)}] carries [AllowAnonymous]" : $"{t.FullName} [{Routes(t)}]")
             .ToList();
 
         offenders.Should().BeEmpty(
-            "every governed page must keep [Authorize(Roles = \"{0}\")] (§25) so it cannot regress to a route any authenticated user can reach; regressed: {1}",
+            "every governed page must keep [Authorize(Roles = \"{0}\")] (rubric section 25) and carry no [AllowAnonymous], which overrides every [Authorize], so it cannot regress to a route any authenticated or anonymous user can reach; regressed: {1}",
             RequiredRole,
             string.Join("; ", offenders));
     }
@@ -95,6 +101,13 @@ public abstract class RouteAuthorizationTestsBase
     /// deliberately-public page set stays anonymous at the page level.
     /// </summary>
     protected static bool HasAuthorizeAttribute(Type type) => AttributesOf(type, AuthorizeAttributeFullName).Any();
+
+    /// <summary>
+    /// Whether the page carries ASP.NET Core's <c>AllowAnonymousAttribute</c> (own or inherited). Both
+    /// Blazor's <c>AuthorizeRouteView</c> and endpoint authorization honor it over every
+    /// <c>[Authorize]</c>, so a governed page carrying it is anonymous whatever its role gate says.
+    /// </summary>
+    private static bool AllowsAnonymous(Type type) => AttributesOf(type, AllowAnonymousAttributeFullName).Any();
 
     /// <summary>The page's route templates, for offender messages.</summary>
     protected static string Routes(Type type) =>

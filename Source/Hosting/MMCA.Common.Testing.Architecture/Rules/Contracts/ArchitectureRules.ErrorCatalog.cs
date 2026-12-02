@@ -9,6 +9,19 @@ public static partial class ArchitectureRules
     private const string ErrorTypeFullName = "MMCA.Common.Shared.Abstractions.Error";
 
     /// <summary>
+    /// The framework's invariant helpers. Each <c>Ensure*</c> method takes the code a module owns and
+    /// builds the <c>Error.Invariant</c> inside MMCA.Common.Domain, so the module's IL holds only the
+    /// literal and a call to this type.
+    /// </summary>
+    private const string CommonInvariantsTypeFullName = "MMCA.Common.Domain.Invariants.CommonInvariants";
+
+    /// <summary>
+    /// Every <c>CommonInvariants.Ensure*</c> helper ends with the same four string parameters,
+    /// <c>(code, message, source, target)</c>, so the code is this many arguments back from the call.
+    /// </summary>
+    private const int InvariantHelperTrailingStrings = 4;
+
+    /// <summary>
     /// The <c>Error</c> members whose first argument is the machine-readable code: the static
     /// factories listed below, plus the primary constructor for the rare <c>new Error(...)</c>.
     /// The record's copy constructor is excluded by the first-parameter-is-string check in
@@ -42,6 +55,11 @@ public static partial class ArchitectureRules
     /// (<see cref="IArchitectureMap.ModuleDomain"/> plus
     /// <see cref="IArchitectureMap.ModuleApplication"/>); framework layers are not the consumer's
     /// catalog.
+    /// </para>
+    /// <para>
+    /// <b>Code sites.</b> A call to an <c>Error</c> factory or constructor, and a call to a
+    /// <c>CommonInvariants.Ensure*</c> helper, which receives the module's code and builds the
+    /// <c>Error.Invariant</c> inside the framework. Both are read from the caller's IL.
     /// </para>
     /// <para>
     /// <b>Uniqueness is measured per declaring TYPE.</b> Reusing one code across two branches of the
@@ -189,7 +207,10 @@ public static partial class ArchitectureRules
             .Where(location => !string.IsNullOrEmpty(location) && File.Exists(location))
             .Distinct(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Reads every <c>Error</c> construction inside one method body.</summary>
+    /// <summary>
+    /// Reads every code site inside one method body: an <c>Error</c> construction, or a call into a
+    /// <c>CommonInvariants.Ensure*</c> helper that constructs the <c>Error</c> on the caller's behalf.
+    /// </summary>
     private static void CollectErrorCodesIn(
         MetadataType type,
         MetadataMethod method,
@@ -198,12 +219,18 @@ public static partial class ArchitectureRules
     {
         foreach (var instruction in method.Instructions)
         {
-            if (instruction.Operand is not MethodOperand callee || !IsErrorFactory(callee))
+            if (instruction.Operand is not MethodOperand callee)
             {
                 continue;
             }
 
-            var codeArgument = PurePushArgument(instruction, callee.ParameterTypes.Length);
+            var codeArgumentDistance = CodeArgumentDistance(callee);
+            if (codeArgumentDistance == 0)
+            {
+                continue;
+            }
+
+            var codeArgument = PurePushArgument(instruction, codeArgumentDistance);
             if (codeArgument is not null && codeArgument.OpCode == OpCodes.Ldstr && codeArgument.Operand is string code)
             {
                 sites.Add((code, OwnerName(type)));
@@ -214,6 +241,33 @@ public static partial class ArchitectureRules
             }
         }
     }
+
+    /// <summary>
+    /// How many arguments back from the call the code argument sits: every argument for an
+    /// <c>Error</c> factory (the code is its first), four for a <c>CommonInvariants.Ensure*</c> helper
+    /// (the code leads its trailing <c>code, message, source, target</c>), or 0 when the callee builds
+    /// no error code.
+    /// </summary>
+    private static int CodeArgumentDistance(MethodOperand callee)
+    {
+        if (IsErrorFactory(callee))
+        {
+            return callee.ParameterTypes.Length;
+        }
+
+        return IsInvariantHelper(callee) ? InvariantHelperTrailingStrings : 0;
+    }
+
+    /// <summary>
+    /// True when the callee is a <c>CommonInvariants.Ensure*</c> helper whose last four parameters are
+    /// strings, the shape every helper that takes a code shares.
+    /// </summary>
+    private static bool IsInvariantHelper(MethodOperand callee) =>
+        string.Equals(callee.DeclaringType?.FullName, CommonInvariantsTypeFullName, StringComparison.Ordinal)
+        && callee.Name.StartsWith("Ensure", StringComparison.Ordinal)
+        && callee.ParameterTypes.Length >= InvariantHelperTrailingStrings
+        && callee.ParameterTypes.Skip(callee.ParameterTypes.Length - InvariantHelperTrailingStrings)
+            .All(static parameter => string.Equals(parameter.FullName, "System.String", StringComparison.Ordinal));
 
     /// <summary>True when the callee is an <c>Error</c> factory (or constructor) taking a code first.</summary>
     private static bool IsErrorFactory(MethodOperand callee) =>

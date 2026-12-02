@@ -5,8 +5,9 @@ namespace MMCA.Common.Architecture.Tests.Engine;
 
 /// <summary>
 /// Pins what <see cref="ArchitectureTypes"/> counts as a dependency, against fixtures whose only
-/// reference to the target namespace is known: a lambda body, an async body, an attribute and a
-/// generic argument. Every layer rule in the package rests on this scan, so a fixture that stops
+/// reference to the target namespace is known: a lambda body, an async body, an attribute, a generic
+/// argument, a multi-dimensional array, a vector, a by-reference parameter and a nested generic array.
+/// Every layer rule in the package rests on this scan, so a fixture that stops
 /// failing means the rules have started passing vacuously.
 /// </summary>
 public sealed class ArchitectureTypesTests

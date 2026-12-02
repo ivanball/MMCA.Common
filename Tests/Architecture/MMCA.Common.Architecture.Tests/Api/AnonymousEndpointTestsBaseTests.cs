@@ -303,6 +303,9 @@ public sealed class AnonymousEndpointTestsBaseTests
             // ControllerConventionFixtures carrying [AllowAnonymous] (ControllerReadOverrideRuleTests).
             $"{typeof(AllowAnonymousReadOverrideFixtureController).FullName}.{nameof(AllowAnonymousReadOverrideFixtureController.GetByIdAsync)}",
             $"{typeof(AppActionMarkersFixtureController).FullName}.{nameof(AppActionMarkersFixtureController.Search)}",
+
+            // RouteAuthorizationTestsBaseTests fixture page: a role-gated page that also carries [AllowAnonymous].
+            typeof(RouteAuthorizationTestsBaseTests.RoleGatedButAnonymousPage).FullName!,
         ];
 
         internal IReadOnlyCollection<string> AnonymousEndpointsForTest() => [.. AnonymousEndpoints()];

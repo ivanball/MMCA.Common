@@ -20,9 +20,12 @@ public static partial class ArchitectureRules
     /// </para>
     /// <para>
     /// <b>What is skipped.</b> Any directory with a path segment named <c>bin</c>, <c>obj</c>,
-    /// <c>Migrations</c>, <c>Platforms</c>, <c>Resources</c>, <c>node_modules</c>, <c>wwwroot</c> or
-    /// <c>.git</c>: build output and tool-owned or platform-owned trees whose shape is not the
-    /// author's decision. On top of that, <paramref name="exemptFolderSuffixes"/> lets a repo carry
+    /// <c>Migrations</c>, <c>node_modules</c>, <c>wwwroot</c> or <c>.git</c>, plus a <c>Platforms</c>
+    /// tree directly beneath a MAUI head (a project folder whose <c>.csproj</c> sets
+    /// <c>&lt;UseMaui&gt;true&lt;/UseMaui&gt;</c>): build output and tool-owned or platform-owned trees
+    /// whose shape is not the author's decision. A <c>Resources</c> folder is walked like any other,
+    /// since its <c>.resx</c> files never count and the hand-written code beside them does; a
+    /// <c>Platforms</c> folder outside a MAUI head is walked too. On top of that, <paramref name="exemptFolderSuffixes"/> lets a repo carry
     /// its own documented exemptions, matched against the directory's repo-relative path written with
     /// forward slashes (for example <c>Testing.Architecture/Bases</c>), so an exemption can name a
     /// specific folder rather than every folder that happens to share a leaf name.
@@ -50,7 +53,7 @@ public static partial class ArchitectureRules
             foreach (var directory in Directory.EnumerateDirectories(tree, "*", SearchOption.AllDirectories).Prepend(tree))
             {
                 var relative = RepoRelativeFolder(repoRoot, directory);
-                if (IsSkippedFolder(relative) || IsExemptFolder(relative, exemptFolderSuffixes))
+                if (IsSkippedFolder(relative) || IsMauiPlatformsTree(repoRoot, relative) || IsExemptFolder(relative, exemptFolderSuffixes))
                 {
                     continue;
                 }
@@ -79,7 +82,26 @@ public static partial class ArchitectureRules
         relativeFolder
             .Split('/')
             .Any(static segment =>
-                segment is "bin" or "obj" or "Migrations" or "Platforms" or "Resources" or "node_modules" or "wwwroot" or ".git");
+                segment is "bin" or "obj" or "Migrations" or "node_modules" or "wwwroot" or ".git");
+
+    /// <summary>
+    /// True for a <c>Platforms</c> tree whose parent folder is a MAUI head, i.e. holds a <c>.csproj</c>
+    /// that sets <c>&lt;UseMaui&gt;true&lt;/UseMaui&gt;</c>. The platform folders there are laid out by the
+    /// MAUI tooling, not by the author; a <c>Platforms</c> folder anywhere else is ordinary code.
+    /// </summary>
+    private static bool IsMauiPlatformsTree(string repoRoot, string relativeFolder)
+    {
+        var segments = relativeFolder.Split('/');
+        var platformsIndex = Array.IndexOf(segments, "Platforms");
+        if (platformsIndex <= 0)
+        {
+            return false;
+        }
+
+        var projectFolder = Path.Combine(repoRoot, string.Join(Path.DirectorySeparatorChar, segments[..platformsIndex]));
+        return Directory.EnumerateFiles(projectFolder, "*.csproj", SearchOption.TopDirectoryOnly)
+            .Any(static csproj => File.ReadAllText(csproj).Contains("<UseMaui>true</UseMaui>", StringComparison.OrdinalIgnoreCase));
+    }
 
     /// <summary>True when the folder matches one of the repo's documented exemptions.</summary>
     private static bool IsExemptFolder(string relativeFolder, IReadOnlyCollection<string> exemptFolderSuffixes) =>

@@ -50,6 +50,64 @@ public static partial class ArchitectureRules
     }
 
     /// <summary>
+    /// Completeness guard for <see cref="ProtoContractsMatchFrozenList"/>: every <c>.proto</c> file a
+    /// <c>*.Contracts</c> project compiles (the repo <c>.Contracts</c> convention compiles
+    /// <c>Protos/**/*.proto</c>) must appear in the pinned list, so a new contract file cannot ship
+    /// unfrozen. Walks <c>Source/</c> for any folder whose name ends in <c>.Contracts</c> and collects
+    /// every <c>.proto</c> beneath its <c>Protos</c> folder (<c>bin</c> and <c>obj</c> excluded).
+    /// </summary>
+    /// <param name="repoRoot">The repository root, typically from <see cref="ArchitectureMapBase.FindRepoRoot(string)"/>.</param>
+    /// <param name="protoRelativePaths">The pinned <c>.proto</c> files, relative to the repo root.</param>
+    /// <remarks>
+    /// One direction only: a listed file that is missing from disk is already reported by the frozen
+    /// comparison, and a repo may deliberately pin a proto that lives outside a <c>*.Contracts</c> project.
+    /// </remarks>
+    public static void ContractsProtosAreAllPinned(string repoRoot, IReadOnlyCollection<string> protoRelativePaths)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(repoRoot);
+        ArgumentNullException.ThrowIfNull(protoRelativePaths);
+
+        var pinned = protoRelativePaths
+            .Select(static p => p.Replace('\\', '/'))
+            .ToHashSet(StringComparer.Ordinal);
+
+        var source = Path.Combine(repoRoot, "Source");
+        IEnumerable<string> onDisk = Directory.Exists(source)
+            ? Directory.EnumerateFiles(source, "*.proto", SearchOption.AllDirectories)
+                .Select(file => Path.GetRelativePath(repoRoot, file).Replace('\\', '/'))
+                .Where(IsContractsProto)
+            : [];
+
+        var unpinned = onDisk
+            .Where(file => !pinned.Contains(file))
+            .Order(StringComparer.Ordinal)
+            .Select(file => $"  - {file}");
+
+        ArchitectureAssert.NoViolations(
+            unpinned,
+            "every .proto a *.Contracts project compiles must be listed in ProtoFiles, so its wire "
+            + "contract is frozen; add each file and its BuildProtoContract lines in this commit");
+    }
+
+    /// <summary>
+    /// True for a repo-relative <c>.proto</c> path that sits beneath a <c>Protos</c> folder of a
+    /// <c>*.Contracts</c> project folder, outside build output.
+    /// </summary>
+    private static bool IsContractsProto(string relativePath)
+    {
+        var segments = relativePath.Split('/');
+        if (segments.Any(static s => s is "bin" or "obj"))
+        {
+            return false;
+        }
+
+        var contractsIndex = Array.FindIndex(segments, static s => s.EndsWith(".Contracts", StringComparison.Ordinal));
+        return contractsIndex >= 0
+            && contractsIndex + 1 < segments.Length - 1
+            && string.Equals(segments[contractsIndex + 1], "Protos", StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The frozen-list comparison itself, over already-resolved absolute paths. Public so a repo can
     /// regenerate its snapshot (print the return of <see cref="BuildProtoContract"/>) and so the
     /// framework's own fitness self-tests can drive the rule from fixture files.

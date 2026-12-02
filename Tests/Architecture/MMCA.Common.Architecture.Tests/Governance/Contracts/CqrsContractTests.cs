@@ -11,4 +11,7 @@ namespace MMCA.Common.Architecture.Tests.Governance.Contracts;
 public sealed class CqrsContractTests : CqrsContractTestsBase
 {
     protected override IArchitectureMap Map { get; } = new CommonArchitectureMap();
+
+    /// <summary>The framework's measured count of marked requests (its internal commands), so the scan stays non-vacuous.</summary>
+    protected override int MinimumContracts => 3;
 }

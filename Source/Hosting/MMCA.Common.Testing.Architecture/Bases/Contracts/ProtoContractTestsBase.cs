@@ -21,7 +21,10 @@ public abstract class ProtoContractTestsBase
     /// <summary>The solution file marking the repo root, e.g. <c>MMCA.Store.slnx</c>.</summary>
     protected abstract string SolutionFileName { get; }
 
-    /// <summary>The <c>.proto</c> files to pin, as repo-root-relative paths.</summary>
+    /// <summary>
+    /// The <c>.proto</c> files to pin, as repo-root-relative paths. Must name every <c>.proto</c>
+    /// beneath a <c>*.Contracts</c> project's <c>Protos</c> folder (checked against the disk).
+    /// </summary>
     protected abstract IReadOnlyList<string> ProtoFiles { get; }
 
     /// <summary>
@@ -32,4 +35,12 @@ public abstract class ProtoContractTestsBase
     [Fact]
     public void ProtoContracts_ShouldMatch_TheFrozenSnapshot() =>
         ArchitectureRules.ProtoContractsMatchFrozenList(ProtoFiles, FrozenProtoContracts, SolutionFileName);
+
+    /// <summary>
+    /// Every <c>.proto</c> a <c>*.Contracts</c> project compiles is in <see cref="ProtoFiles"/>, so a
+    /// newly added contract file cannot escape the frozen snapshot above.
+    /// </summary>
+    [Fact]
+    public void ProtoFiles_ShouldList_EveryContractsProto() =>
+        ArchitectureRules.ContractsProtosAreAllPinned(ArchitectureMapBase.FindRepoRoot(SolutionFileName), ProtoFiles);
 }

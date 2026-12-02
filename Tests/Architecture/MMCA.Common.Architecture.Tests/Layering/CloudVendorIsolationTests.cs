@@ -4,8 +4,10 @@ namespace MMCA.Common.Architecture.Tests.Layering;
 
 /// <summary>
 /// The cloud-vendor boundary, asserted against the framework's own core packages: every layer in
-/// <see cref="CommonArchitectureMap"/> plus the service defaults (<c>MMCA.Common.Aspire</c>) and the
-/// test infrastructure packages, which are the four places the Azure dependencies used to live. The
+/// <see cref="CommonArchitectureMap"/> plus five assemblies outside the map: the service defaults
+/// (<c>MMCA.Common.Aspire</c>), the service host (<c>MMCA.Common.ServiceHost</c>) and the three test
+/// infrastructure packages (<c>MMCA.Common.Testing</c>, <c>MMCA.Common.Testing.Aspire</c> and
+/// <c>MMCA.Common.Testing.Architecture</c>). The
 /// compile-time half, covering every core project's package references, is
 /// <c>EnforceCloudVendorBoundary</c>.
 /// <para>
