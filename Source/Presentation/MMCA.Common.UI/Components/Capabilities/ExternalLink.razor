@@ -6,14 +6,24 @@
    a BlazorWebView, target="_blank" silently dead-ends (WKWebView returns null from
    window.open; Android WebView needs multi-window support), so the MAUI head's
    IExternalLinkService intercepts the click and launches the system browser instead. Shared
-   components must use this instead of raw MudLink Target="_blank" for any external URL. *@
+   components must use this instead of raw MudLink Target="_blank" for any external URL.
+   An Href whose scheme is not on the allow-list (http, https, mailto, tel, sms, otpauth; see
+   ExternalLinkScheme), such as a stored javascript: or app-scheme value, renders the content as
+   plain text instead of a link. *@
 
-<MudLink Href="@Href"
-         Target="_blank"
-         Class="@Class"
-         Underline="@Underline"
-         rel="noopener noreferrer"
-         OnClick="@ClickHandler">@ChildContent</MudLink>
+@if (ExternalLinkScheme.IsSafeHref(Href))
+{
+    <MudLink Href="@Href"
+             Target="_blank"
+             Class="@Class"
+             Underline="@Underline"
+             rel="noopener noreferrer"
+             OnClick="@ClickHandler">@ChildContent</MudLink>
+}
+else
+{
+    <span class="@Class">@ChildContent</span>
+}
 
 @code {
     [Parameter]
