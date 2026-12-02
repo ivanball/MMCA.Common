@@ -33,6 +33,9 @@
     <EmbeddedResource Include="Fixtures\costtag-conditional.bicep">
       <LogicalName>fixtures.costtag-conditional.bicep</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="Fixtures\costtag-database-outside-loop.bicep">
+      <LogicalName>fixtures.costtag-database-outside-loop.bicep</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="Fixtures\backpressure-appsettings.json">
       <LogicalName>services.Fixture.appsettings.json</LogicalName>
     </EmbeddedResource>

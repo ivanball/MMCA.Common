@@ -9,11 +9,24 @@ namespace MMCA.Common.Testing.Architecture;
 /// <remarks>
 /// The name rule is a convention, not a proof: a secret named otherwise is not found, and a
 /// non-secret with such a name needs <c>[Sensitive]</c> anyway to pass. A repo with no audited entity
-/// passes vacuously.
+/// passes vacuously unless it raises <see cref="MinimumAuditedEntities"/>.
 /// </remarks>
 public abstract class AuditedSecretConventionTestsBase
 {
     protected abstract IArchitectureMap Map { get; }
+
+    /// <summary>
+    /// Minimum number of <c>IAuditedEntity</c> classes the scan must find in the map's Domain
+    /// assemblies, so a map that drops a module's Domain assembly cannot let the rule pass without
+    /// reading anything. Defaults to 0 (no floor); raise it to the repo's known count.
+    /// </summary>
+    protected virtual int MinimumAuditedEntities => 0;
+
+    [Fact]
+    public void AuditedEntities_AreDiscovered_GateIsNotVacuous() =>
+        ArchitectureRules.AuditedEntityCount(Map).Should().BeGreaterThanOrEqualTo(
+            MinimumAuditedEntities,
+            because: "the audited-secret rule must actually read the repo's audited entities; finding fewer means the map omits a module Domain assembly and the rule passes without reading anything");
 
     [Fact]
     public void AuditedEntitySecrets_ShouldCarry_SensitiveOrPii() => ArchitectureRules.AuditedSecretsAreMarked(Map);

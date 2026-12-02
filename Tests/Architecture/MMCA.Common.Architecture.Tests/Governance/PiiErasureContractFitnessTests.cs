@@ -23,7 +23,7 @@ public sealed class PiiErasureContractFitnessTests
             "a representative data subject must declare [Pii] members, or the redaction guard would assert nothing");
 
     [Fact]
-    public void DataSubject_ImplementsErasureSeam_AndAnonymizeErasesPii_Idempotently()
+    public void DataSubject_ImplementsErasurePath_AndAnonymizeErasesPii_Idempotently()
     {
         var sample = new DataSubjectSample();
         sample.Should().BeAssignableTo<IAnonymizable>(

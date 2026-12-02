@@ -12,6 +12,12 @@ public static partial class ArchitectureRules
     private const string CqrsContractInspectorTypeName =
         "MMCA.Common.Application.UseCases.CqrsContractInspector, MMCA.Common.Application";
 
+    /// <summary>The open command contract marker, matched by full name.</summary>
+    private const string CommandContractMarkerFullName = "MMCA.Common.Application.UseCases.Contracts.ICommand`1";
+
+    /// <summary>The open query contract marker, matched by full name.</summary>
+    private const string QueryContractMarkerFullName = "MMCA.Common.Application.UseCases.Contracts.IQuery`1";
+
     /// <summary>
     /// Every request carrying a CQRS contract marker (<c>ICommand&lt;TResult&gt;</c> or
     /// <c>IQuery&lt;TResult&gt;</c>, including every <c>IInternalCommand</c>, which declares
@@ -48,4 +54,31 @@ public static partial class ArchitectureRules
             "a request's CQRS contract marker must agree with its handler: an IInternalCommand (ICommand<Result>) "
                 + "needs an ICommandHandler<TCommand, Result>, or the dispatcher finds no handler at run time");
     }
+
+    /// <summary>
+    /// The number of distinct concrete requests across the map's assemblies that carry a CQRS contract
+    /// marker (<c>ICommand&lt;TResult&gt;</c> or <c>IQuery&lt;TResult&gt;</c>, matched by full name),
+    /// the population <see cref="CqrsContractsMatchHandlers"/> judges. Used by
+    /// <see cref="CqrsContractTestsBase"/> as a non-vacuity guard.
+    /// </summary>
+    /// <param name="map">The repo's architecture map.</param>
+    /// <returns>The count of distinct concrete marked request types.</returns>
+    internal static int CqrsContractCount(IArchitectureMap map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+
+        return map.Layers
+            .Select(layer => layer.Assembly)
+            .Distinct()
+            .SelectMany(assembly => assembly.LoadableTypes)
+            .Where(type => type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false }
+                && type.GetInterfaces().Any(IsCqrsContractMarker))
+            .Distinct()
+            .Count();
+    }
+
+    /// <summary>True for a closed <c>ICommand&lt;TResult&gt;</c> or <c>IQuery&lt;TResult&gt;</c> marker.</summary>
+    private static bool IsCqrsContractMarker(Type contract) =>
+        contract.IsGenericType
+        && contract.GetGenericTypeDefinition().FullName is CommandContractMarkerFullName or QueryContractMarkerFullName;
 }

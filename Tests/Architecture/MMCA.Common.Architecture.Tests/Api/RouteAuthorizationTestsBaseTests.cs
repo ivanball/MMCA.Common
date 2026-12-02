@@ -43,6 +43,26 @@ public sealed class RouteAuthorizationTestsBaseTests
             .Which.Message.Should().Contain(nameof(OtherRolePlusBarePage));
     }
 
+    [Fact]
+    public void GovernedPages_CarryingAllowAnonymous_Fail_EvenWithTheRoleGate()
+    {
+        // [AllowAnonymous] wins over every [Authorize] in both AuthorizeRouteView and endpoint
+        // authorization, so a role-gated page that also carries it is anonymous in production.
+        var assert = new AllowAnonymousTests().GovernedPages_RequireDeclaredRole;
+
+        assert.Should().Throw<Exception>()
+            .Which.Message.Should().Contain(nameof(RoleGatedButAnonymousPage)).And.Contain("[AllowAnonymous]");
+    }
+
+    [Fact]
+    public void GovernedPages_InheritingAllowAnonymous_Fail()
+    {
+        var assert = new InheritedAllowAnonymousTests().GovernedPages_RequireDeclaredRole;
+
+        assert.Should().Throw<Exception>()
+            .Which.Message.Should().Contain(nameof(DerivedFromAnonymousPage));
+    }
+
     [Route("/fixture/role-gated")]
     [Authorize(Roles = AdminRole)]
     public class RoleGatedPage;
@@ -72,6 +92,33 @@ public sealed class RouteAuthorizationTestsBaseTests
 
     [Route("/fixture/anonymous")]
     public sealed class AnonymousPage;
+
+    [Route("/fixture/role-gated-but-anonymous")]
+    [Authorize(Roles = AdminRole)]
+    [AllowAnonymous]
+    public class RoleGatedButAnonymousPage;
+
+    [Route("/fixture/derived-from-anonymous")]
+    [Authorize(Roles = AdminRole)]
+    public sealed class DerivedFromAnonymousPage : RoleGatedButAnonymousPage;
+
+    private sealed class AllowAnonymousTests : RouteAuthorizationTestsBase
+    {
+        protected override Assembly TargetAssembly => typeof(AllowAnonymousTests).Assembly;
+
+        protected override string RequiredRole => AdminRole;
+
+        protected override bool IsGovernedPage(Type pageType) => pageType == typeof(RoleGatedButAnonymousPage);
+    }
+
+    private sealed class InheritedAllowAnonymousTests : RouteAuthorizationTestsBase
+    {
+        protected override Assembly TargetAssembly => typeof(InheritedAllowAnonymousTests).Assembly;
+
+        protected override string RequiredRole => AdminRole;
+
+        protected override bool IsGovernedPage(Type pageType) => pageType == typeof(DerivedFromAnonymousPage);
+    }
 
     private sealed class RoleProbe : RouteAuthorizationTestsBase
     {

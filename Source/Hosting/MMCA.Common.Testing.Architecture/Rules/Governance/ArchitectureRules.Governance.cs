@@ -20,10 +20,18 @@ public static partial class ArchitectureRules
             "entities with [Pii]-marked properties must implement IAnonymizable to satisfy the GDPR/CCPA erasure path (ADR-005)");
     }
 
-    /// <summary>Update requests carry no optimistic-concurrency token: the token travels in the <c>If-Match</c> header.</summary>
+    /// <summary>
+    /// Update requests carry no optimistic-concurrency token: the token travels in the <c>If-Match</c>
+    /// header. Scans every per-module Shared, Application and API assembly, since an update request
+    /// lives wherever the module declares its write DTOs (a Shared request, an Application request, or a
+    /// request record nested in a controller).
+    /// </summary>
+    /// <param name="map">The repo's architecture map.</param>
     public static void UpdateRequestsAreNotConcurrencyAware(IArchitectureMap map)
     {
-        var violations = map.ModuleApplication()
+        ArgumentNullException.ThrowIfNull(map);
+
+        var violations = UpdateRequestScanAssemblies(map)
             .SelectMany(a => a.LoadableTypes)
             .Where(t => t is { IsClass: true } or { IsValueType: true }
                 && t.SimpleName.EndsWith("UpdateRequest", StringComparison.Ordinal))
@@ -32,29 +40,6 @@ public static partial class ArchitectureRules
 
         ArchitectureAssert.NoViolations(violations,
             "*UpdateRequest types must not implement IConcurrencyAware: the concurrency token is read from the If-Match request header, and a token in the body would give the same check a second, competing source");
-    }
-
-    /// <summary>The pinned major version of a package in Directory.Packages.props is below a ceiling.</summary>
-    public static void PinnedPackageMajorBelow(string packageId, int exclusiveMajorCeiling, string reason) =>
-        PinnedPackageMajorBelow(FindUpwards("Directory.Packages.props"), packageId, exclusiveMajorCeiling, reason);
-
-    /// <summary>
-    /// The pinned major version of a package in the given central package file is below a ceiling.
-    /// </summary>
-    /// <param name="propsPath">Path of the <c>Directory.Packages.props</c> file to read.</param>
-    /// <param name="packageId">The package id, matched ordinally.</param>
-    /// <param name="exclusiveMajorCeiling">The first major version that fails the rule.</param>
-    /// <param name="reason">Why the ceiling exists, shown on failure.</param>
-    public static void PinnedPackageMajorBelow(string propsPath, string packageId, int exclusiveMajorCeiling, string reason)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(propsPath);
-
-        // Assert on the nullable major directly (no null-forgiving access after NotBeNull — that trips
-        // IDE0370 only in CI; see the same pattern in EventVersioningConventionTests).
-        var major = ReadPinnedPackageVersion(propsPath, packageId)?.Major;
-
-        major.Should().NotBeNull(because: $"{packageId} must remain pinned in Directory.Packages.props");
-        major.Should().BeLessThan(exclusiveMajorCeiling, because: reason);
     }
 
     /// <summary>
@@ -87,19 +72,16 @@ public static partial class ArchitectureRules
         offending.Should().BeEmpty(because: reason);
     }
 
+    /// <summary>The per-module Shared, Application and API assemblies, where a module declares its update requests.</summary>
+    private static IEnumerable<Assembly> UpdateRequestScanAssemblies(IArchitectureMap map) =>
+        map.Layers
+            .Where(static l => l.Module.Length > 0 && l.Layer is Layer.Shared or Layer.Application or Layer.Api)
+            .Select(static l => l.Assembly)
+            .Distinct();
+
     private static bool HasPiiProperty(Type type) =>
         type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Any(p => p.GetCustomAttributes(inherit: true).Any(a => string.Equals(a.GetType().Name, "PiiAttribute", StringComparison.Ordinal)));
-
-    private static Version? ReadPinnedPackageVersion(string propsPath, string packageId)
-    {
-        var raw = XDocument.Load(propsPath)
-            .Descendants("PackageVersion")
-            .FirstOrDefault(e => string.Equals((string?)e.Attribute("Include"), packageId, StringComparison.Ordinal))
-            ?.Attribute("Version")?.Value;
-
-        return raw is null ? null : Version.Parse(raw);
-    }
 
     private static string FindUpwards(string fileName)
     {

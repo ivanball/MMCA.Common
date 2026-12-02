@@ -1,3 +1,4 @@
+using MMCA.Common.Architecture.Tests.Governance.TestGaps;
 using MMCA.Common.Testing.Architecture;
 
 namespace MMCA.Common.Architecture.Tests.Contracts;
@@ -125,5 +126,35 @@ public sealed class ProtoContractFitnessTests
             "message mmca.shapes.Req.id = 1 : string",
             "service mmca.shapes.ShapeService.First(Req) returns (Reply)",
             "service mmca.shapes.ShapeService.Second(Req) returns (Reply)");
+    }
+
+    [Fact]
+    public void PinnedList_FlagsAContractsProtoMissingFromTheList()
+    {
+        using var repo = new TempRepo()
+            .Write("Source/Services/App.Orders.Contracts/Protos/orders.proto", "syntax = \"proto3\";")
+            .Write("Source/Services/App.Orders.Contracts/Protos/v2/refunds.proto", "syntax = \"proto3\";");
+
+        var act = () => ArchitectureRules.ContractsProtosAreAllPinned(
+            repo.Root, ["Source/Services/App.Orders.Contracts/Protos/orders.proto"]);
+
+        var message = act.Should().Throw<Exception>().Which.Message;
+        message.Should().Contain("Source/Services/App.Orders.Contracts/Protos/v2/refunds.proto", "a nested proto is compiled too");
+        message.Should().NotContain("Protos/orders.proto", "the listed file is pinned");
+    }
+
+    [Fact]
+    public void PinnedList_IgnoresProtosOutsideContractsProtosAndBuildOutput()
+    {
+        using var repo = new TempRepo()
+            .Write("Source/Services/App.Orders.Contracts/Protos/orders.proto", "syntax = \"proto3\";")
+            .Write("Source/Services/App.Orders.Contracts/obj/Protos/copy.proto", "syntax = \"proto3\";")
+            .Write("Source/Services/App.Orders.Contracts/Other/notes.proto", "syntax = \"proto3\";")
+            .Write("Source/Modules/App.Orders.Api/Protos/local.proto", "syntax = \"proto3\";");
+
+        var act = () => ArchitectureRules.ContractsProtosAreAllPinned(
+            repo.Root, [@"Source\Services\App.Orders.Contracts\Protos\orders.proto"]);
+
+        act.Should().NotThrow("only Protos/ beneath a *.Contracts project is compiled by the convention, and a listed path may use either separator");
     }
 }

@@ -1,3 +1,4 @@
+using MMCA.Common.Domain.Invariants;
 using MMCA.Common.Shared.Abstractions;
 
 namespace MMCA.Common.Architecture.Tests.ErrorCodeFixtures;
@@ -61,4 +62,28 @@ internal static class SharedCodeErrors
 internal static class ThrottledErrors
 {
     internal static Error TooFast() => Error.TooManyRequests("TooFast", "Slow down");
+}
+
+/// <summary>
+/// Hands its codes to the framework's <c>CommonInvariants.Ensure*</c> helpers, which build the
+/// <c>Error.Invariant</c> inside MMCA.Common.Domain: the catalog must still read each code from this
+/// type's IL. One code collides with <see cref="SubjectErrors"/>, and one (through a generic helper)
+/// carries no module prefix.
+/// </summary>
+internal static class TicketInvariants
+{
+    internal static Result EnsureSubject(string subject) =>
+        CommonInvariants.EnsureStringIsNotEmpty(subject, "Tickets.Subject.Empty", "Subject is required", nameof(EnsureSubject), "Subject");
+
+    internal static Result EnsureSubjectLength(string subject) =>
+        CommonInvariants.EnsureStringMaxLength(subject, 200, "Tickets.Subject.TooLong", "Subject is too long", nameof(EnsureSubjectLength), "Subject");
+
+    internal static Result EnsureId(int id) =>
+        CommonInvariants.EnsureIdIsNotDefault(id, "TicketIdMissing", "Id is required", nameof(EnsureId), "Id");
+}
+
+/// <summary>Builds the same invariant code directly, so it collides with <see cref="TicketInvariants"/>.</summary>
+internal static class SubjectErrors
+{
+    internal static Error Empty() => Error.Invariant("Tickets.Subject.Empty", "Subject must not be blank");
 }
