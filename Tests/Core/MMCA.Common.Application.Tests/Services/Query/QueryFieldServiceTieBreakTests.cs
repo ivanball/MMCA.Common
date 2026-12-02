@@ -32,7 +32,7 @@ public sealed class QueryFieldServiceTieBreakTests
     [Fact]
     public void ApplySorting_WithATieBreakAndNoSortColumn_OrdersByTheTieBreak()
     {
-        var sorted = QueryFieldService.ApplySorting(Rows, null, null, NoMap, tieBreakProperty: "Id");
+        var sorted = QueryFieldService.ApplySorting(Rows, null, null, NoMap, fieldContract: null, tieBreakProperty: "Id");
 
         sorted.Select(e => e.Id).Should().Equal(1, 2, 3, 4);
     }
@@ -40,7 +40,7 @@ public sealed class QueryFieldServiceTieBreakTests
     [Fact]
     public void ApplySorting_WithATieBreak_AppendsItAfterTheRequestedSort()
     {
-        var sorted = QueryFieldService.ApplySorting(Rows, "Name", "asc", NoMap, tieBreakProperty: "Id");
+        var sorted = QueryFieldService.ApplySorting(Rows, "Name", "asc", NoMap, fieldContract: null, tieBreakProperty: "Id");
 
         sorted.Select(e => e.Id).Should().Equal(2, 4, 1, 3);
     }
@@ -48,7 +48,7 @@ public sealed class QueryFieldServiceTieBreakTests
     [Fact]
     public void ApplySorting_WithATieBreakAndADescendingSort_KeepsTheTieBreakAscending()
     {
-        var sorted = QueryFieldService.ApplySorting(Rows, "Name", "desc", NoMap, tieBreakProperty: "Id");
+        var sorted = QueryFieldService.ApplySorting(Rows, "Name", "desc", NoMap, fieldContract: null, tieBreakProperty: "Id");
 
         sorted.Select(e => e.Id).Should().Equal(1, 3, 2, 4);
     }
@@ -56,7 +56,7 @@ public sealed class QueryFieldServiceTieBreakTests
     [Fact]
     public void ApplySorting_WhenTheSortColumnIsTheTieBreak_DoesNotRepeatTheKey()
     {
-        var sorted = QueryFieldService.ApplySorting(Rows, "Id", "desc", NoMap, tieBreakProperty: "Id");
+        var sorted = QueryFieldService.ApplySorting(Rows, "Id", "desc", NoMap, fieldContract: null, tieBreakProperty: "Id");
 
         sorted.Select(e => e.Id).Should().Equal(4, 3, 2, 1);
     }
@@ -68,7 +68,7 @@ public sealed class QueryFieldServiceTieBreakTests
             Rows,
             "NotAColumn",
             "asc",
-            NoMap,
+            NoMap, fieldContract: null,
             defaultSort: e => e.Name,
             tieBreakProperty: "Id");
 
@@ -78,7 +78,7 @@ public sealed class QueryFieldServiceTieBreakTests
     [Fact]
     public void ApplySorting_WithoutATieBreak_LeavesAnUnsortedQueryUnsorted()
     {
-        var sorted = QueryFieldService.ApplySorting(Rows, null, null, NoMap);
+        var sorted = QueryFieldService.ApplySorting(Rows, null, null, NoMap, fieldContract: null);
 
         sorted.Select(e => e.Id).Should().Equal(3, 1, 4, 2);
     }
@@ -86,7 +86,7 @@ public sealed class QueryFieldServiceTieBreakTests
     [Fact]
     public void ApplySorting_WithoutATieBreak_SortsByTheRequestedColumnAlone()
     {
-        var sorted = QueryFieldService.ApplySorting(Rows, "Name", "asc", NoMap);
+        var sorted = QueryFieldService.ApplySorting(Rows, "Name", "asc", NoMap, fieldContract: null);
 
         sorted.Select(e => e.Id).Should().Equal(4, 2, 3, 1);
     }
@@ -94,7 +94,7 @@ public sealed class QueryFieldServiceTieBreakTests
     [Fact]
     public void ApplySorting_IgnoresABlankTieBreak()
     {
-        var sorted = QueryFieldService.ApplySorting(Rows, null, null, NoMap, tieBreakProperty: "   ");
+        var sorted = QueryFieldService.ApplySorting(Rows, null, null, NoMap, fieldContract: null, tieBreakProperty: "   ");
 
         sorted.Select(e => e.Id).Should().Equal(3, 1, 4, 2);
     }

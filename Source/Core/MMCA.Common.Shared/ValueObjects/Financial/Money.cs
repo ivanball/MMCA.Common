@@ -27,6 +27,12 @@ public sealed record Money : ValueObject, IJsonOnDeserialized
     /// <summary>Validation error returned when an arithmetic operation combines two different real currencies.</summary>
     public static readonly Error CurrencyMismatch = Error.Validation("Money.CurrencyMismatch", "Currencies have to be equal.");
 
+    /// <summary>
+    /// Validation error returned when <see cref="Create"/> is called with an amount carrying more
+    /// decimal places than <see cref="Financial.Currency.MinorUnits"/> allows.
+    /// </summary>
+    public static readonly Error ExcessScale = Error.Validation("Money.ExcessScale", "The amount has more decimal places than the currency allows.");
+
     /// <summary>Gets the monetary amount. May be negative (e.g. for refunds or adjustments).</summary>
     [DataMember(Order = 1)]
     public decimal Amount { get; init; }
@@ -83,17 +89,31 @@ public sealed record Money : ValueObject, IJsonOnDeserialized
 
     /// <summary>
     /// Creates a <see cref="Money"/> instance with the specified amount and currency.
-    /// Rejects <see cref="Currency.None"/> since external callers must always specify a real currency.
+    /// Rejects <see cref="Currency.None"/> since external callers must always specify a real currency,
+    /// and rejects an amount whose VALUE needs more decimal places than the currency's
+    /// <see cref="Financial.Currency.MinorUnits"/>, so the in-memory value equals what the
+    /// <c>decimal(18,2)</c> column stores. Trailing zeros do not count: 10.500 USD is accepted
+    /// (it equals 10.50), 10.005 USD is refused.
     /// </summary>
     /// <param name="amount">The monetary amount.</param>
     /// <param name="currency">The currency (must not be <see cref="Currency.None"/>).</param>
-    /// <returns>A success result with the money value, or a validation error if currency is missing.</returns>
+    /// <returns>
+    /// A success result with the money value, or a validation error if the currency is missing
+    /// (<see cref="NoCurrency"/>) or the amount carries excess decimal places (<see cref="ExcessScale"/>).
+    /// </returns>
     public static Result<Money> Create(decimal amount, Currency currency)
     {
         ArgumentNullException.ThrowIfNull(currency);
 
         if (currency == Currency.None)
             return Result.Failure<Money>(NoCurrency);
+
+        if (amount != Math.Round(amount, currency.MinorUnits, MidpointRounding.ToZero))
+        {
+            return Result.Failure<Money>(ExcessScale
+                .WithSource(nameof(Create))
+                .WithTarget(currency.Code));
+        }
 
         return Result.Success(new Money(amount, currency));
     }

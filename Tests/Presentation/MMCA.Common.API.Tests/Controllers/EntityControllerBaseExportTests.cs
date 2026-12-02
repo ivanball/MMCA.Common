@@ -788,6 +788,18 @@ public sealed class SpecificationHonoringQueryService(IEnumerable<int> ids)
         Expression<Func<ExportTestEntity, bool>> where,
         bool ignoreQueryFilters = false,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    public Task<Result<KeysetCollectionResult<ExportTestDTO>>> GetPageByCursorAsync(
+        KeysetPageRequest request,
+        ISpecification<ExportTestEntity, int>? specification = null,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    public Task<Result<KeysetCollectionResult<EntityChange<ExportTestDTO, int>>>> GetChangesSinceAsync(
+        DateTime? since,
+        string? cursor,
+        int pageSize,
+        ISpecification<ExportTestEntity, int>? specification = null,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
 }
 
 public sealed class ExportShapeTestController(

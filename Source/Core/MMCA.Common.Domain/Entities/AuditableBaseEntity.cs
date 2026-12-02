@@ -73,7 +73,7 @@ public abstract class AuditableBaseEntity<TIdentifierType> : BaseEntity<TIdentif
             return Result.Failure(
                 Error.AlreadyDeleted
                     .WithSource(nameof(Delete))
-                    .WithTarget(nameof(AuditableBaseEntity<>)));
+                    .WithTarget(GetType().Name));
         }
 
         IsDeleted = true;
@@ -97,7 +97,7 @@ public abstract class AuditableBaseEntity<TIdentifierType> : BaseEntity<TIdentif
                     code: "Entity.NotDeleted",
                     message: "Cannot undelete an entity that is not deleted.")
                     .WithSource(nameof(Undelete))
-                    .WithTarget(nameof(AuditableBaseEntity<>)));
+                    .WithTarget(GetType().Name));
         }
 
         IsDeleted = false;

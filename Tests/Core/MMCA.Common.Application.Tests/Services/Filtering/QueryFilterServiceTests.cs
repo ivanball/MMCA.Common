@@ -48,7 +48,7 @@ public class QueryFilterServiceTests
     private static readonly Dictionary<string, string> EmptyMap = [];
 
     private static IQueryable<Product> Filter(string property, string op, string value) =>
-        QueryFilterService.ApplyFilters(Products(), new Dictionary<string, (string, string)> { [property] = (op, value) }, EmptyMap);
+        QueryFilterService.ApplyFilters(Products(), new Dictionary<string, (string, string)> { [property] = (op, value) }, EmptyMap, fieldContract: null);
 
     // ── String strategy via ApplyFilters ──
     [Fact]
@@ -191,7 +191,7 @@ public class QueryFilterServiceTests
             ["IsActive"] = ("IS", "true")
         };
 
-        QueryFilterService.ApplyFilters(Products(), filters, EmptyMap).Should().HaveCount(2);
+        QueryFilterService.ApplyFilters(Products(), filters, EmptyMap, fieldContract: null).Should().HaveCount(2);
     }
 
     // ── Unknown property ──
@@ -208,8 +208,8 @@ public class QueryFilterServiceTests
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Title"] = "Name.Missing" };
         var filters = new Dictionary<string, (string, string)> { ["Title"] = ("CONTAINS", "Widget") };
 
-        QueryFilterService.ApplyFilters(Products(), filters, map).Should().HaveCount(4);
-        QueryFilterService.ValidateFilters<Product>(filters, map).IsFailure.Should().BeTrue();
+        QueryFilterService.ApplyFilters(Products(), filters, map, fieldContract: null).Should().HaveCount(4);
+        QueryFilterService.ValidateFilters<Product>(filters, map, fieldContract: null).IsFailure.Should().BeTrue();
     }
 
     // ── Empty filters ──
@@ -217,7 +217,7 @@ public class QueryFilterServiceTests
     public void ApplyFilters_EmptyFilters_ReturnsAll()
     {
         Dictionary<string, (string, string)> filters = [];
-        QueryFilterService.ApplyFilters(Products(), filters, EmptyMap).Should().HaveCount(4);
+        QueryFilterService.ApplyFilters(Products(), filters, EmptyMap, fieldContract: null).Should().HaveCount(4);
     }
 
     // ── Property map ──
@@ -227,7 +227,7 @@ public class QueryFilterServiceTests
         var map = new Dictionary<string, string> { ["Name"] = "Name" };
         var filters = new Dictionary<string, (string, string)> { ["Name"] = ("EQUALS", "Widget") };
 
-        QueryFilterService.ApplyFilters(Products(), filters, map).Should().ContainSingle();
+        QueryFilterService.ApplyFilters(Products(), filters, map, fieldContract: null).Should().ContainSingle();
     }
 
     // ── A mapped property must actually be applied, not silently dropped ──
@@ -241,7 +241,7 @@ public class QueryFilterServiceTests
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Title"] = "Name" };
         var filters = new Dictionary<string, (string, string)> { ["Title"] = ("EQUALS", "Widget") };
 
-        var result = QueryFilterService.ApplyFilters(Products(), filters, map).ToList();
+        var result = QueryFilterService.ApplyFilters(Products(), filters, map, fieldContract: null).ToList();
 
         result.Should().ContainSingle().Which.Name.Should().Be("Widget");
     }
@@ -256,7 +256,7 @@ public class QueryFilterServiceTests
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Name"] = "(Name + \" Deluxe\")" };
         var filters = new Dictionary<string, (string, string)> { ["Name"] = ("EQUALS", "Gadget Deluxe") };
 
-        var result = QueryFilterService.ApplyFilters(Products(), filters, map).ToList();
+        var result = QueryFilterService.ApplyFilters(Products(), filters, map, fieldContract: null).ToList();
 
         result.Should().ContainSingle().Which.Name.Should().Be("Gadget");
     }
@@ -268,7 +268,7 @@ public class QueryFilterServiceTests
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Title"] = "Name" };
         var filters = new Dictionary<string, (string, string)> { ["Title"] = ("CONTAINS", "adget") };
 
-        QueryFilterService.ValidateFilters<Product>(filters, map).IsSuccess.Should().BeTrue();
-        QueryFilterService.ApplyFilters(Products(), filters, map).Should().ContainSingle();
+        QueryFilterService.ValidateFilters<Product>(filters, map, fieldContract: null).IsSuccess.Should().BeTrue();
+        QueryFilterService.ApplyFilters(Products(), filters, map, fieldContract: null).Should().ContainSingle();
     }
 }

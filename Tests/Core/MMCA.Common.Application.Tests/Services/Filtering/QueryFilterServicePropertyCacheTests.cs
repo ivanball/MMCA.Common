@@ -42,7 +42,7 @@ public class QueryFilterServicePropertyCacheTests
         // Warm any entry the type legitimately caches, so the delta below measures only the misses.
         QueryFilterService.ValidateFilters<Widget>(
             new Dictionary<string, (string, string)> { ["Name"] = ("EQUALS", "x") },
-            EmptyMap);
+            EmptyMap, fieldContract: null);
 
         var before = CacheEntryCount();
 
@@ -51,7 +51,7 @@ public class QueryFilterServicePropertyCacheTests
             var bogus = string.Create(CultureInfo.InvariantCulture, $"NotAProperty{i}");
             var result = QueryFilterService.ValidateFilters<Widget>(
                 new Dictionary<string, (string, string)> { [bogus] = ("EQUALS", "x") },
-                EmptyMap);
+                EmptyMap, fieldContract: null);
 
             result.IsFailure.Should().BeTrue("an unknown filter property must still fail closed");
         }
@@ -70,12 +70,36 @@ public class QueryFilterServicePropertyCacheTests
         {
             var result = QueryFilterService.ValidateFilters<Widget>(
                 new Dictionary<string, (string, string)> { ["Name"] = ("CONTAINS", "abc") },
-                EmptyMap);
+                EmptyMap, fieldContract: null);
 
             result.IsSuccess.Should().BeTrue();
         }
 
         CacheEntryCount().Should().BeGreaterThan(0, "resolved lookups are still memoized");
+    }
+
+    [Fact]
+    public void ValidateFilters_WithEveryCasingOfARealProperty_KeepsOneCacheEntry()
+    {
+        // Reflection resolves the name case-insensitively, so each casing is a successful lookup. Keyed
+        // by the probed spelling, every one of them minted its own never-evicted entry (2^N for an
+        // N-letter name); keyed by the canonical name they all land on one.
+        string[] casings = ["Id", "id", "ID", "iD"];
+
+        foreach (var casing in casings)
+        {
+            QueryFilterService.ValidateFilters<Widget>(
+                new Dictionary<string, (string, string)> { [casing] = ("EQUALS", "1") },
+                EmptyMap,
+                fieldContract: null).IsSuccess.Should().BeTrue();
+        }
+
+        var field = typeof(QueryFilterService).GetField("PropertyCache", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var cache = (IEnumerable<KeyValuePair<(Type EntityType, string PropertyName), PropertyInfo>>)field.GetValue(null)!;
+        cache.Where(entry => entry.Key.EntityType == typeof(Widget)
+                && string.Equals(entry.Key.PropertyName, "Id", StringComparison.OrdinalIgnoreCase))
+            .Should().ContainSingle("every casing resolves to the same property and must share one entry")
+            .Which.Key.PropertyName.Should().Be(nameof(Widget.Id), "the entry is keyed by the canonical name");
     }
 
     [Fact]
@@ -87,7 +111,7 @@ public class QueryFilterServicePropertyCacheTests
         var filtered = QueryFilterService.ApplyFilters(
             widgets,
             new Dictionary<string, (string Operator, string Value)> { ["Nope"] = ("EQUALS", "a") },
-            EmptyMap);
+            EmptyMap, fieldContract: null);
 
         filtered.Count().Should().Be(2);
         CacheEntryCount().Should().Be(before);

@@ -509,6 +509,20 @@ public sealed class RecordingQueryService(params int[] ids)
         bool ignoreQueryFilters = false,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
+    /// <inheritdoc />
+    public Task<Result<KeysetCollectionResult<ReadScopeDTO>>> GetPageByCursorAsync(
+        KeysetPageRequest request,
+        ISpecification<ReadScopeEntity, int>? specification = null,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    /// <inheritdoc />
+    public Task<Result<KeysetCollectionResult<EntityChange<ReadScopeDTO, int>>>> GetChangesSinceAsync(
+        DateTime? since,
+        string? cursor,
+        int pageSize,
+        ISpecification<ReadScopeEntity, int>? specification = null,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     private List<ReadScopeEntity> Matching(ISpecification<ReadScopeEntity, int>? specification) =>
         [.. _rows.Where(row => specification is null || specification.IsSatisfiedBy(row))];
 

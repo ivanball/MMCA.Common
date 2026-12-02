@@ -88,7 +88,7 @@ public sealed class QueryFilterServiceGridOperatorTests
     [MemberData(nameof(NumericPropertyBySymbol))]
     public void ValidateFilters_MudBlazorNumberSymbol_IsAccepted(string property, string symbol, string word)
     {
-        var result = QueryFilterService.ValidateFilters<Product>(One(property, symbol, "25"), EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(One(property, symbol, "25"), EmptyMap, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue(
             $"the grid sends '{symbol}' for {word} on a number column, and refusing it makes every number filter a 400");
@@ -98,8 +98,8 @@ public sealed class QueryFilterServiceGridOperatorTests
     [MemberData(nameof(NumericPropertyBySymbol))]
     public void ApplyFilters_MudBlazorNumberSymbol_MatchesItsWordForm(string property, string symbol, string word)
     {
-        var bySymbol = QueryFilterService.ApplyFilters(Products(), One(property, symbol, "25"), EmptyMap).ToList();
-        var byWord = QueryFilterService.ApplyFilters(Products(), One(property, word, "25"), EmptyMap).ToList();
+        var bySymbol = QueryFilterService.ApplyFilters(Products(), One(property, symbol, "25"), EmptyMap, fieldContract: null).ToList();
+        var byWord = QueryFilterService.ApplyFilters(Products(), One(property, word, "25"), EmptyMap, fieldContract: null).ToList();
 
         bySymbol.Should().BeEquivalentTo(byWord, o => o.WithStrictOrdering(), $"'{symbol}' must mean exactly what '{word}' means");
         bySymbol.Count.Should().BeLessThan(Products().Count(), $"'{symbol}' 25 must narrow the set, not be ignored");
@@ -107,19 +107,19 @@ public sealed class QueryFilterServiceGridOperatorTests
 
     [Fact]
     public void ApplyFilters_GreaterThanOrEqualSymbolOnAnInt_ReturnsTheExpectedRows() =>
-        QueryFilterService.ApplyFilters(Products(), One(nameof(Product.Price), ">=", "25"), EmptyMap)
+        QueryFilterService.ApplyFilters(Products(), One(nameof(Product.Price), ">=", "25"), EmptyMap, fieldContract: null)
             .Select(p => p.Price)
             .Should().Equal(25, 50, 75);
 
     [Fact]
     public void ApplyFilters_NotEqualSymbolOnALong_ExcludesTheValue() =>
-        QueryFilterService.ApplyFilters(Products(), One(nameof(Product.Quantity), "!=", "25"), EmptyMap)
+        QueryFilterService.ApplyFilters(Products(), One(nameof(Product.Quantity), "!=", "25"), EmptyMap, fieldContract: null)
             .Select(p => p.Quantity)
             .Should().Equal(10L, 50L, 75L);
 
     [Fact]
     public void ApplyFilters_LessThanSymbolOnADecimal_ReturnsTheExpectedRows() =>
-        QueryFilterService.ApplyFilters(Products(), One(nameof(Product.Amount), "<", "25"), EmptyMap)
+        QueryFilterService.ApplyFilters(Products(), One(nameof(Product.Amount), "<", "25"), EmptyMap, fieldContract: null)
             .Select(p => p.Amount)
             .Should().Equal(10m);
 
@@ -130,7 +130,7 @@ public sealed class QueryFilterServiceGridOperatorTests
     {
         _ = symbol;
 
-        QueryFilterService.ValidateFilters<Product>(One(property, word, "25"), EmptyMap)
+        QueryFilterService.ValidateFilters<Product>(One(property, word, "25"), EmptyMap, fieldContract: null)
             .IsSuccess.Should().BeTrue();
     }
 
@@ -139,7 +139,7 @@ public sealed class QueryFilterServiceGridOperatorTests
     public void ValidateFilters_MudBlazorIsEmptyOnANumber_StillAccepted(string property)
     {
         // FilterOperator.Number.Empty is "is empty", which already upper-cases onto IS EMPTY.
-        var result = QueryFilterService.ValidateFilters<Product>(One(property, "is empty", string.Empty), EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(One(property, "is empty", string.Empty), EmptyMap, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -148,7 +148,7 @@ public sealed class QueryFilterServiceGridOperatorTests
     [Fact]
     public void ValidateFilters_ContainsOnAnEmailValueObject_IsAccepted()
     {
-        var result = QueryFilterService.ValidateFilters<Customer>(One(nameof(Customer.Email), "contains", "example.org"), EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Customer>(One(nameof(Customer.Email), "contains", "example.org"), EmptyMap, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue(
             "the grid's Email column sends CONTAINS, and an Email value-object property must accept it like a string");
@@ -156,18 +156,18 @@ public sealed class QueryFilterServiceGridOperatorTests
 
     [Fact]
     public void ValidateFilters_EqualsOnAnEmailValueObject_IsAccepted() =>
-        QueryFilterService.ValidateFilters<Customer>(One(nameof(Customer.Email), "EQUALS", "ada@example.com"), EmptyMap)
+        QueryFilterService.ValidateFilters<Customer>(One(nameof(Customer.Email), "EQUALS", "ada@example.com"), EmptyMap, fieldContract: null)
             .IsSuccess.Should().BeTrue();
 
     [Fact]
     public void ApplyFilters_ContainsOnAnEmailValueObject_MatchesTheAddressText() =>
-        QueryFilterService.ApplyFilters(Customers(), One(nameof(Customer.Email), "CONTAINS", "example.org"), EmptyMap)
+        QueryFilterService.ApplyFilters(Customers(), One(nameof(Customer.Email), "CONTAINS", "example.org"), EmptyMap, fieldContract: null)
             .Select(c => c.Name)
             .Should().Equal("Grace", "Alan");
 
     [Fact]
     public void ApplyFilters_EqualsOnAnEmailValueObject_MatchesTheWholeAddress() =>
-        QueryFilterService.ApplyFilters(Customers(), One(nameof(Customer.Email), "EQUALS", "ada@example.com"), EmptyMap)
+        QueryFilterService.ApplyFilters(Customers(), One(nameof(Customer.Email), "EQUALS", "ada@example.com"), EmptyMap, fieldContract: null)
             .Select(c => c.Name)
             .Should().Equal("Ada");
 }

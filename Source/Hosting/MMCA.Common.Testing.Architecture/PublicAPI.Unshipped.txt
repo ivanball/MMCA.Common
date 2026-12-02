@@ -1,1 +1,3 @@
 #nullable enable
+MMCA.Common.Testing.Architecture.EventConventionTestsBase.EventNames_ShouldBe_Unique() -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.EventNamesAreUnique(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void

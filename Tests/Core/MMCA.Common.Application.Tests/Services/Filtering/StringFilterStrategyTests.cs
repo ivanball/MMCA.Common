@@ -26,7 +26,7 @@ public sealed class StringFilterStrategyTests
         QueryFilterService.ApplyFilters(
             Items(),
             new Dictionary<string, (string, string)> { ["Name"] = (op, value) },
-            EmptyMap);
+            EmptyMap, fieldContract: null);
 
     // -- CanParseValue (L44) --
     [Theory]
@@ -92,7 +92,7 @@ public sealed class StringFilterStrategyTests
         [.. QueryFilterService.ApplyFilters(
                 PresenceValues.Select(v => new LabelledItem { Label = v }).AsQueryable(),
                 new Dictionary<string, (string, string)> { ["Label"] = (op, string.Empty) },
-                EmptyMap)
+                EmptyMap, fieldContract: null)
             .Select(i => i.Label)
         ];
 

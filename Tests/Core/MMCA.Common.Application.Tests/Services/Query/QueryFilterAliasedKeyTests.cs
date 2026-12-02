@@ -53,8 +53,8 @@ public sealed class QueryFilterAliasedKeyTests
             [SearchKey] = ("contains", "Blue"),
         };
 
-        QueryFilterService.ValidateFilters<Product>(filters, EmptyMap).IsSuccess.Should().BeTrue();
-        QueryFilterService.ApplyFilters(Products(), filters, EmptyMap)
+        QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null).IsSuccess.Should().BeTrue();
+        QueryFilterService.ApplyFilters(Products(), filters, EmptyMap, fieldContract: null)
             .Select(p => p.Id)
             .Should().Equal([1], "only Blue Shirt both ends with 'Shirt' (the column) and contains 'Blue' (the search)");
     }
@@ -65,8 +65,8 @@ public sealed class QueryFilterAliasedKeyTests
         var aliased = new Dictionary<string, (string Operator, string Value)> { [SearchKey] = ("contains", "Shirt") };
         var bare = new Dictionary<string, (string Operator, string Value)> { ["Name"] = ("contains", "Shirt") };
 
-        QueryFilterService.ApplyFilters(Products(), aliased, EmptyMap).Select(p => p.Id)
-            .Should().Equal(QueryFilterService.ApplyFilters(Products(), bare, EmptyMap).Select(p => p.Id));
+        QueryFilterService.ApplyFilters(Products(), aliased, EmptyMap, fieldContract: null).Select(p => p.Id)
+            .Should().Equal(QueryFilterService.ApplyFilters(Products(), bare, EmptyMap, fieldContract: null).Select(p => p.Id));
     }
 
     [Fact]
@@ -81,8 +81,8 @@ public sealed class QueryFilterAliasedKeyTests
             [SearchKey] = ("contains", "Hat"),
         };
 
-        QueryFilterService.ValidateFilters<Product>(filters, map).IsSuccess.Should().BeTrue();
-        QueryFilterService.ApplyFilters(Products(), filters, map).Select(p => p.Id).Should().Equal(2);
+        QueryFilterService.ValidateFilters<Product>(filters, map, fieldContract: null).IsSuccess.Should().BeTrue();
+        QueryFilterService.ApplyFilters(Products(), filters, map, fieldContract: null).Select(p => p.Id).Should().Equal(2);
     }
 
     [Fact]

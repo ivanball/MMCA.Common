@@ -88,7 +88,7 @@ public class QueryFieldServiceTests
             new() { Id = 2, Name = "Alice" },
         }.AsQueryable();
 
-        var sorted = QueryFieldService.ApplySorting(query, " Name", "asc", new Dictionary<string, string>());
+        var sorted = QueryFieldService.ApplySorting(query, " Name", "asc", new Dictionary<string, string>(), fieldContract: null);
 
         sorted.First().Name.Should().Be("Alice");
     }
@@ -115,7 +115,7 @@ public class QueryFieldServiceTests
             new() { Id = 3, Name = "C" },
         }.AsQueryable();
 
-        var sorted = QueryFieldService.ApplySorting(query, "Name", "asc", new Dictionary<string, string>());
+        var sorted = QueryFieldService.ApplySorting(query, "Name", "asc", new Dictionary<string, string>(), fieldContract: null);
 
         sorted.First().Name.Should().Be("A");
         sorted.Last().Name.Should().Be("C");
@@ -131,7 +131,7 @@ public class QueryFieldServiceTests
             new() { Id = 3, Name = "C" },
         }.AsQueryable();
 
-        var sorted = QueryFieldService.ApplySorting(query, "Name", "desc", new Dictionary<string, string>());
+        var sorted = QueryFieldService.ApplySorting(query, "Name", "desc", new Dictionary<string, string>(), fieldContract: null);
 
         sorted.First().Name.Should().Be("C");
         sorted.Last().Name.Should().Be("A");
@@ -148,7 +148,7 @@ public class QueryFieldServiceTests
 
         var map = new Dictionary<string, string> { ["DisplayName"] = "Name" };
 
-        var sorted = QueryFieldService.ApplySorting(query, "DisplayName", "asc", map);
+        var sorted = QueryFieldService.ApplySorting(query, "DisplayName", "asc", map, fieldContract: null);
 
         sorted.First().Name.Should().Be("A");
     }
@@ -162,7 +162,7 @@ public class QueryFieldServiceTests
             new() { Id = 1, Name = "A" },
         }.AsQueryable();
 
-        var sorted = QueryFieldService.ApplySorting(query, null, null, new Dictionary<string, string>());
+        var sorted = QueryFieldService.ApplySorting(query, null, null, new Dictionary<string, string>(), fieldContract: null);
 
         sorted.First().Id.Should().Be(2);
     }
@@ -177,7 +177,7 @@ public class QueryFieldServiceTests
             new() { Id = 1, Name = "A" },
         }.AsQueryable();
 
-        var sorted = QueryFieldService.ApplySorting(query, "name", "asc", new Dictionary<string, string>());
+        var sorted = QueryFieldService.ApplySorting(query, "name", "asc", new Dictionary<string, string>(), fieldContract: null);
 
         sorted.First().Name.Should().Be("A");
     }
@@ -194,7 +194,7 @@ public class QueryFieldServiceTests
         // "Category.Name" is a navigation path the DTO does not expose: it must never reach
         // Dynamic LINQ; the default sort applies instead.
         var sorted = QueryFieldService.ApplySorting(
-            query, "Category.Name", "asc", new Dictionary<string, string>(), defaultSort: p => p.Id);
+            query, "Category.Name", "asc", new Dictionary<string, string>(), fieldContract: null, defaultSort: p => p.Id);
 
         sorted.Select(p => p.Id).Should().Equal(1, 2);
     }
@@ -210,7 +210,7 @@ public class QueryFieldServiceTests
 
         // A client-supplied expression must not reach Dynamic LINQ (no parse-error 500s).
         var act = () => QueryFieldService.ApplySorting(
-            query, "(Id + Price)", "asc", new Dictionary<string, string>()).ToList();
+            query, "(Id + Price)", "asc", new Dictionary<string, string>(), fieldContract: null).ToList();
 
         act.Should().NotThrow().Which.Select(p => p.Id).Should().Equal(2, 1);
     }
@@ -228,7 +228,7 @@ public class QueryFieldServiceTests
         // used even though "Name" also names a real property.
         var map = new Dictionary<string, string> { ["Name"] = "Price" };
 
-        var sorted = QueryFieldService.ApplySorting(query, "Name", "desc", map);
+        var sorted = QueryFieldService.ApplySorting(query, "Name", "desc", map, fieldContract: null);
 
         sorted.First().Price.Should().Be(3m);
     }
@@ -284,7 +284,7 @@ public class QueryFieldServiceTests
         var result = QueryFieldService.Validate<MappedDto>(
             "CategoryName",
             Map(("CategoryName", "Category.Name")),
-            allowWriteableFields: true);
+            allowWriteableFields: true, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -297,7 +297,7 @@ public class QueryFieldServiceTests
         var result = QueryFieldService.Validate<MappedDto>(
             "Label",
             Map(("Label", "Id.ToString() + Name")),
-            allowWriteableFields: true);
+            allowWriteableFields: true, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -310,7 +310,7 @@ public class QueryFieldServiceTests
         var result = QueryFieldService.Validate<MappedDto>(
             "Caption",
             Map(("Caption", "Display")),
-            allowWriteableFields: false);
+            allowWriteableFields: false, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -321,7 +321,7 @@ public class QueryFieldServiceTests
         var result = QueryFieldService.Validate<MappedDto>(
             "CategoryName,NotAField",
             Map(("CategoryName", "Category.Name")),
-            allowWriteableFields: true);
+            allowWriteableFields: true, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle()
@@ -331,7 +331,7 @@ public class QueryFieldServiceTests
     [Fact]
     public void Validate_WithMap_UnmappedReadOnlyProperty_StillRejectedForShaping()
     {
-        var result = QueryFieldService.Validate<MappedDto>("Display", Map(), allowWriteableFields: false);
+        var result = QueryFieldService.Validate<MappedDto>("Display", Map(), allowWriteableFields: false, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle()
@@ -341,8 +341,8 @@ public class QueryFieldServiceTests
     [Fact]
     public void Validate_WithEmptyMap_BehavesLikeTheMaplessOverload()
     {
-        QueryFieldService.Validate<MappedDto>("Id,Name", Map()).IsSuccess.Should().BeTrue();
-        QueryFieldService.Validate<MappedDto>("NonExistent", Map()).IsFailure.Should().BeTrue();
+        QueryFieldService.Validate<MappedDto>("Id,Name", Map(), allowWriteableFields: false, fieldContract: null).IsSuccess.Should().BeTrue();
+        QueryFieldService.Validate<MappedDto>("NonExistent", Map(), allowWriteableFields: false, fieldContract: null).IsFailure.Should().BeTrue();
     }
 
     [Fact]
@@ -351,7 +351,7 @@ public class QueryFieldServiceTests
         var result = QueryFieldService.Validate<MappedDto>(
             "categoryname",
             Map(("CategoryName", "Category.Name")),
-            allowWriteableFields: true);
+            allowWriteableFields: true, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue();
     }

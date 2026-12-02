@@ -257,7 +257,7 @@ public sealed class SQLServerPersistenceTests : IAsyncLifetime
         QueryFilterService.ApplyFilters(
                 context.Set<SqlThing>().Where(t => t.Code.StartsWith(batch)),
                 new Dictionary<string, (string, string)> { [nameof(SqlThing.Label)] = (op, string.Empty) },
-                new Dictionary<string, string>())
+                new Dictionary<string, string>(), fieldContract: null)
             .Select(t => t.Code)
             .ToListAsync(TestContext.Current.CancellationToken);
 

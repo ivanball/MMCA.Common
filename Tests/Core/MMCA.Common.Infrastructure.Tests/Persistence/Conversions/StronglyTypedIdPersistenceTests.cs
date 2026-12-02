@@ -176,7 +176,7 @@ public sealed class StronglyTypedIdPersistenceTests
             {
                 ["CustomerId"] = ("equals", "1"),
             },
-            new Dictionary<string, string>(StringComparer.Ordinal));
+            new Dictionary<string, string>(StringComparer.Ordinal), fieldContract: null);
 
         var matches = await filtered
             .OrderByDescending(o => o.Code)
@@ -211,7 +211,7 @@ public sealed class StronglyTypedIdPersistenceTests
             {
                 ["CustomerId"] = ("in", "5,7"),
             },
-            new Dictionary<string, string>(StringComparer.Ordinal));
+            new Dictionary<string, string>(StringComparer.Ordinal), fieldContract: null);
 
         var codes = await filtered
             .OrderBy(o => o.Code)

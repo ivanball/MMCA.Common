@@ -55,7 +55,7 @@ public class QueryPipelineBenchmarks
         QueryFilterService.ApplyFilters(
             _rows,
             new Dictionary<string, (string, string)> { ["Name"] = ("CONTAINS", "Product 4") },
-            NoMap).Expression;
+            NoMap, fieldContract: null).Expression;
 
     /// <summary>Three filters across three strategies: a realistic filtered grid request.</summary>
     [Benchmark]
@@ -68,12 +68,12 @@ public class QueryPipelineBenchmarks
                 ["Price"] = ("GREATER THAN", "50"),
                 ["IsActive"] = ("IS", "true"),
             },
-            NoMap).Expression;
+            NoMap, fieldContract: null).Expression;
 
     /// <summary>Dynamic sort application, run once per paged read.</summary>
     [Benchmark]
     public Expression ApplySorting_Descending() =>
-        QueryFieldService.ApplySorting(_rows, "Name", "desc", NoMap).Expression;
+        QueryFieldService.ApplySorting(_rows, "Name", "desc", NoMap, fieldContract: null).Expression;
 
     /// <summary>Full-field shaping of one page: no field list, so every property is projected.</summary>
     [Benchmark]

@@ -30,13 +30,13 @@ public sealed class GuidFilterStrategyTests
         QueryFilterService.ApplyFilters(
             Items(),
             new Dictionary<string, (string, string)> { ["Tag"] = (op, value) },
-            EmptyMap);
+            EmptyMap, fieldContract: null);
 
     private static IQueryable<Item> FilterOptional(string op, string value) =>
         QueryFilterService.ApplyFilters(
             Items(),
             new Dictionary<string, (string, string)> { ["OptionalTag"] = (op, value) },
-            EmptyMap);
+            EmptyMap, fieldContract: null);
 
     // ── EQUALS ──
     [Fact]

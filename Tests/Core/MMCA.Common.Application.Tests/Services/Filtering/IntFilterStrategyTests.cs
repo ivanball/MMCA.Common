@@ -43,6 +43,11 @@ public sealed class IntFilterStrategyTests : NumericFilterStrategyTestsBase<int>
     public void Between_WithUnparseableBound_ReturnsAll() =>
         Filter("BETWEEN", "10,not-a-number").Should().HaveCount(4);
 
+    // -- Number style: the shared numeric strategy keeps int's NumberStyles.Integer --
+    [Fact]
+    public void FractionalValue_IsNotAnInt() =>
+        Filter("EQUALS", "10.5").Should().HaveCount(4, "a fractional value does not parse as an int, so the query stays unfiltered");
+
     // ── Culture independence: the filter DSL is a wire format, not user input (L10) ──
     private static IQueryable<Item> SignedItems() =>
         new List<Item>
@@ -55,7 +60,7 @@ public sealed class IntFilterStrategyTests : NumericFilterStrategyTestsBase<int>
         QueryFilterService.ApplyFilters(
             SignedItems(),
             new Dictionary<string, (string, string)> { ["Count"] = (op, value) },
-            EmptyMap);
+            EmptyMap, fieldContract: null);
 
     /// <summary>
     /// Runs <paramref name="assert"/> under a culture whose negative sign is not "-". API hosts call

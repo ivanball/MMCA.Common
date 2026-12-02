@@ -125,18 +125,24 @@ public sealed class QueryFieldService
 
     /// <summary>
     /// Applies dynamic sorting via LINQ Dynamic. Resolves DTO property names through
-    /// <paramref name="dtoToEntityPropertyMap"/> before building the sort expression.
-    /// A sort column with no map entry is accepted only when it names a real public property
-    /// of <typeparamref name="TEntity"/> (the same contract filter validation applies);
-    /// anything else falls back to <paramref name="defaultSort"/> instead of reaching Dynamic
-    /// LINQ, so a client-supplied string can never order by nested paths or expressions the
-    /// DTO does not expose (hidden-column data inference, unindexed-sort load, parse-error 500s).
+    /// <paramref name="dtoToEntityPropertyMap"/> before building the sort expression, and resolves a
+    /// client-supplied column the map does not cover against <paramref name="fieldContract"/>
+    /// (SEC-ADC-09). A column the contract does not declare, a nested path or an expression the map
+    /// did not author falls back to <paramref name="defaultSort"/> instead of reaching Dynamic LINQ,
+    /// so a client-supplied string can never order by a column the response never carries
+    /// (hidden-column data inference, unindexed-sort load, parse-error 500s).
     /// </summary>
     /// <typeparam name="TEntity">The entity type.</typeparam>
     /// <param name="query">The queryable to sort.</param>
     /// <param name="sortColumn">The property name to sort by.</param>
     /// <param name="sortDirection">"asc" or "desc".</param>
     /// <param name="dtoToEntityPropertyMap">DTO-to-entity property name mapping (server-authored; entries may be navigation paths or expressions).</param>
+    /// <param name="fieldContract">
+    /// The response contract. Passing <see langword="null"/> is an explicit opt-out to entity-wide
+    /// reflection (any real public property of <typeparamref name="TEntity"/>), which is only correct
+    /// for a caller whose sort columns are server-authored; there is deliberately no overload that
+    /// omits the argument, so the choice is always visible at the call.
+    /// </param>
     /// <param name="defaultSort">Fallback sort expression when no valid sort column is specified.</param>
     /// <param name="tieBreakProperty">
     /// Optional server-supplied property name appended as a final ascending key, making the order
@@ -159,35 +165,6 @@ public sealed class QueryFieldService
     /// widen what a caller can order by.
     /// </para>
     /// </remarks>
-    public static IQueryable<TEntity> ApplySorting<TEntity>(
-        IQueryable<TEntity> query,
-        string? sortColumn,
-        string? sortDirection,
-        IReadOnlyDictionary<string, string> dtoToEntityPropertyMap,
-        Expression<Func<TEntity, object>>? defaultSort = null,
-        string? tieBreakProperty = null)
-        => ApplySorting(query, sortColumn, sortDirection, dtoToEntityPropertyMap, fieldContract: null, defaultSort, tieBreakProperty);
-
-    /// <summary>
-    /// Applies dynamic sorting, resolving a client-supplied column against
-    /// <paramref name="fieldContract"/> when the server-authored map does not cover it
-    /// (SEC-ADC-09). A column the contract does not declare falls back to
-    /// <paramref name="defaultSort"/> instead of ordering the page by a column the response never
-    /// carries.
-    /// </summary>
-    /// <typeparam name="TEntity">The entity type.</typeparam>
-    /// <param name="query">The queryable to sort.</param>
-    /// <param name="sortColumn">The property name to sort by.</param>
-    /// <param name="sortDirection">"asc" or "desc".</param>
-    /// <param name="dtoToEntityPropertyMap">DTO-to-entity property name mapping (server-authored; entries may be navigation paths or expressions).</param>
-    /// <param name="fieldContract">
-    /// The response contract; <see langword="null"/> keeps the historical entity-reflection
-    /// behaviour, which is only correct for a caller whose sort columns are server-authored.
-    /// </param>
-    /// <param name="defaultSort">Fallback sort expression when no valid sort column is specified.</param>
-    /// <param name="tieBreakProperty">Server-supplied final ascending key; see the other overload.</param>
-    /// <returns>The sorted queryable.</returns>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0026:Do not add multiple public overloads with optional parameters", Justification = "Grandfathered public overload released after the v1.152 baseline while RS0026/RS0027 were off; changing its signature is a breaking change (RS0026/RS0027 baseline)")]
     public static IQueryable<TEntity> ApplySorting<TEntity>(
         IQueryable<TEntity> query,
         string? sortColumn,
@@ -473,8 +450,8 @@ public sealed class QueryFieldService
     /// Validates that all requested field names exist on the entity type.
     /// When <paramref name="allowWriteableFields"/> is false, read-only properties are rejected
     /// (they cannot be used for data shaping since the projection MemberInit requires setters).
-    /// Consults no DTO-to-entity mapping: use the overload that takes one when the same name is
-    /// later resolved through a map.
+    /// Consults no DTO-to-entity mapping and no response contract: use the overload that takes them
+    /// whenever the name is client input that is later resolved through a map.
     /// </summary>
     /// <typeparam name="TEntity">The entity type to validate fields against.</typeparam>
     /// <param name="fields">Comma-separated field names to validate.</param>
@@ -485,10 +462,9 @@ public sealed class QueryFieldService
         => ValidateFields<TEntity>(fields, dtoToEntityPropertyMap: null, allowWriteableFields);
 
     /// <summary>
-    /// Validates requested field names against <typeparamref name="TEntity"/>, resolving DTO-facing
-    /// names through <paramref name="dtoToEntityPropertyMap"/> first. Use this overload wherever the
-    /// name is later resolved through the same map (sorting and filtering both do), so validation
-    /// accepts exactly what resolution accepts.
+    /// Validates requested field names against the RESPONSE CONTRACT first and
+    /// <typeparamref name="TEntity"/> second, resolving DTO-facing names through
+    /// <paramref name="dtoToEntityPropertyMap"/> before either (SEC-ADC-09).
     /// </summary>
     /// <remarks>
     /// <para>
@@ -501,9 +477,10 @@ public sealed class QueryFieldService
     /// <c>ApplySorting</c> sorts by happily.
     /// </para>
     /// <para>
-    /// A name with NO map entry falls back to the entity-property check below unchanged (existence,
-    /// plus the read-only rule when <paramref name="allowWriteableFields"/> is false), so a
-    /// client-supplied name the server never mapped is still rejected.
+    /// A name with NO map entry must belong to <paramref name="fieldContract"/> (when one is given)
+    /// and then passes the entity-property check (existence, plus the read-only rule when
+    /// <paramref name="allowWriteableFields"/> is false), so a client-supplied name the server never
+    /// mapped is still rejected.
     /// </para>
     /// <para>
     /// A <see langword="null"/> map is treated as an empty one, matching how the other map-aware
@@ -513,30 +490,14 @@ public sealed class QueryFieldService
     /// </remarks>
     /// <typeparam name="TEntity">The entity type to validate fields against.</typeparam>
     /// <param name="fields">Comma-separated field names to validate.</param>
-    /// <param name="dtoToEntityPropertyMap">DTO-to-entity property name mapping (server-authored; entries may be navigation paths or expressions).</param>
-    /// <param name="allowWriteableFields">If false, rejects read-only properties.</param>
-    /// <returns>A success result, or a failure with validation errors.</returns>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0027:API with optional parameter(s) should have the most parameters amongst its public overloads", Justification = "Grandfathered public overload shipped before v1.152 (RS0026/RS0027 baseline)")]
-    public static Result Validate<TEntity>(
-        string? fields,
-        IReadOnlyDictionary<string, string> dtoToEntityPropertyMap,
-        bool allowWriteableFields = false)
-        => ValidateFields<TEntity>(fields, dtoToEntityPropertyMap, allowWriteableFields, fieldContract: null);
-
-    /// <summary>
-    /// Validates requested field names against the RESPONSE CONTRACT first and
-    /// <typeparamref name="TEntity"/> second, resolving DTO-facing names through
-    /// <paramref name="dtoToEntityPropertyMap"/> before either (SEC-ADC-09).
-    /// </summary>
-    /// <typeparam name="TEntity">The entity type to validate fields against.</typeparam>
-    /// <param name="fields">Comma-separated field names to validate.</param>
     /// <param name="dtoToEntityPropertyMap">DTO-to-entity property name mapping (server-authored).</param>
     /// <param name="allowWriteableFields">If false, rejects read-only properties.</param>
     /// <param name="fieldContract">
     /// The response contract an unmapped name must belong to. A name the contract does not declare
     /// is rejected before the entity is reflected over, so validation refuses exactly what
     /// <see cref="ApplySorting{TEntity}(IQueryable{TEntity}, string, string, IReadOnlyDictionary{string, string}, Query.QueryFieldContract, Expression{Func{TEntity, object}}, string)"/>
-    /// refuses. <see langword="null"/> keeps the historical entity-only check.
+    /// refuses. <see langword="null"/> is an explicit opt-out to the entity-only check, correct
+    /// only for server-authored names.
     /// </param>
     /// <returns>A success result, or a failure with validation errors.</returns>
     public static Result Validate<TEntity>(

@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using AwesomeAssertions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Interfaces.Mapping;
@@ -16,8 +15,7 @@ namespace MMCA.Common.Application.Tests.Services.Query.EntityQuery;
 
 /// <summary>
 /// The query service's keyset read: the sort column is validated against the response contract and
-/// mapped before the repository sees it, the repository's page is mapped in order with its cursor,
-/// and an implementation that predates the member answers a not-supported failure.
+/// mapped before the repository sees it, and the repository's page is mapped in order with its cursor.
 /// </summary>
 public sealed class EntityQueryServiceCursorTests
 {
@@ -253,83 +251,5 @@ public sealed class EntityQueryServiceCursorTests
         _navigationMetadataProvider.VerifyNoOtherCalls();
         _pipeline.VerifyNoOtherCalls();
         _repositoryCalls.Should().ContainSingle();
-    }
-
-    // -- Rule 13: the default interface member --
-    [Fact]
-    public async Task DefaultInterfaceMember_ReturnsNotSupportedFailure()
-    {
-        IEntityQueryService<CursorEntity, CursorEntityDTO, int> legacy = new LegacyQueryService();
-
-        var result = await legacy.GetPageByCursorAsync(new KeysetPageRequest(10));
-
-        IEntityQueryService<CursorEntity, CursorEntityDTO, int>.CursorPagingNotSupportedErrorCode
-            .Should().Be("Query.CursorPagingNotSupported");
-        result.IsFailure.Should().BeTrue();
-        Error error = result.Errors.Should().ContainSingle().Subject;
-        error.Code.Should().Be(IEntityQueryService<CursorEntity, CursorEntityDTO, int>.CursorPagingNotSupportedErrorCode);
-        error.Type.Should().Be(ErrorType.Unexpected, "an implementation that cannot page by cursor is a server-side gap: 500");
-        error.Source.Should().Be(nameof(IEntityQueryService<,,>.GetPageByCursorAsync));
-        error.Target.Should().Be(nameof(CursorEntity));
-    }
-
-    /// <summary>
-    /// An implementation written before the keyset member existed: it compiles unchanged and inherits
-    /// the default body.
-    /// </summary>
-    private sealed class LegacyQueryService : IEntityQueryService<CursorEntity, CursorEntityDTO, int>
-    {
-        public IEntityDTOMapper<CursorEntity, CursorEntityDTO, int> DTOMapper => throw new NotSupportedException();
-
-        public Task<Result<PagedCollectionResult<object>>> GetAllAsync(
-            bool includeFKs = false,
-            bool includeChildren = false,
-            ISpecification<CursorEntity, int>? specification = null,
-            string? fields = null,
-            bool asTracking = false,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<Result<PagedCollectionResult<object>>> GetAllAsync(
-            bool includeFKs = false,
-            bool includeChildren = false,
-            ISpecification<CursorEntity, int>? specification = null,
-            Dictionary<string, (string Operator, string Value)>? filters = null,
-            string? sortColumn = null,
-            string? sortDirection = null,
-            string? fields = null,
-            int? pageNumber = null,
-            int? pageSize = null,
-            bool asTracking = false,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<Result<IReadOnlyCollection<BaseLookup<int>>>> GetAllForLookupAsync(
-            string nameProperty,
-            Expression<Func<CursorEntity, bool>>? where = null,
-            bool asTracking = false,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<Result<CursorEntity>> GetEntityByIdAsync(
-            string idValue,
-            string? idField = null,
-            bool includeFKs = false,
-            bool includeChildren = false,
-            ISpecification<CursorEntity, int>? specification = null,
-            string? fields = null,
-            bool asTracking = false,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<Result<object>> GetByIdAsync(
-            int id,
-            bool includeFKs = false,
-            bool includeChildren = false,
-            ISpecification<CursorEntity, int>? specification = null,
-            string? fields = null,
-            bool asTracking = false,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<bool> ExistsAsync(
-            Expression<Func<CursorEntity, bool>> where,
-            bool ignoreQueryFilters = false,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 }

@@ -47,7 +47,7 @@ public sealed class StronglyTypedIdFilterStrategyTests
         QueryFilterService.ApplyFilters(
             Items(),
             new Dictionary<string, (string, string)>(StringComparer.Ordinal) { [property] = (op, value) },
-            EmptyMap);
+            EmptyMap, fieldContract: null);
 
     [Fact]
     public void Equals_MatchesOnThePrimitiveTheClientSends() =>
@@ -77,7 +77,7 @@ public sealed class StronglyTypedIdFilterStrategyTests
     public void Validate_AcceptsTheEqualityFamily() =>
         QueryFilterService.ValidateFilters<Item>(
             new Dictionary<string, (string, string)>(StringComparer.Ordinal) { ["Id"] = ("equals", "2") },
-            EmptyMap)
+            EmptyMap, fieldContract: null)
             .IsSuccess.Should().BeTrue();
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class StronglyTypedIdFilterStrategyTests
         // predicate from. Refusing it is what stops a malformed range from widening the response.
         var result = QueryFilterService.ValidateFilters<Item>(
             new Dictionary<string, (string, string)>(StringComparer.Ordinal) { ["Id"] = ("greater than", "2") },
-            EmptyMap);
+            EmptyMap, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors[0].Code.Should().Be("Filter.Operator.NotSupported");
@@ -98,7 +98,7 @@ public sealed class StronglyTypedIdFilterStrategyTests
     {
         var result = QueryFilterService.ValidateFilters<Item>(
             new Dictionary<string, (string, string)>(StringComparer.Ordinal) { ["Id"] = ("equals", "abc") },
-            EmptyMap);
+            EmptyMap, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
     }
@@ -109,6 +109,6 @@ public sealed class StronglyTypedIdFilterStrategyTests
     public void Strategy_IsResolvedWithoutARegisterStrategyCall() =>
         QueryFilterService.ValidateFilters<Item>(
             new Dictionary<string, (string, string)>(StringComparer.Ordinal) { ["Sku"] = ("in", "A,B") },
-            EmptyMap)
+            EmptyMap, fieldContract: null)
             .IsSuccess.Should().BeTrue();
 }

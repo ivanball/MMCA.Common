@@ -30,7 +30,7 @@ public sealed class QueryFilterServiceValidateTests
     [Fact]
     public void ValidateFilters_NullFilters_ReturnsSuccess()
     {
-        var result = QueryFilterService.ValidateFilters<Product>(null, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(null, EmptyMap, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -40,7 +40,7 @@ public sealed class QueryFilterServiceValidateTests
     {
         Dictionary<string, (string, string)> filters = [];
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -56,7 +56,7 @@ public sealed class QueryFilterServiceValidateTests
             ["Name"] = ("IN", ","),
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.Errors.Should().ContainSingle(e => e.Code == "Filter.Value.Invalid");
     }
@@ -70,7 +70,7 @@ public sealed class QueryFilterServiceValidateTests
             ["name"] = ("EQUALS", "x"),
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -84,7 +84,7 @@ public sealed class QueryFilterServiceValidateTests
             ["Name"] = ("CONTAINS", "Widget")
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -97,7 +97,7 @@ public sealed class QueryFilterServiceValidateTests
             ["Price"] = ("EQUALS", "10")
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -110,7 +110,7 @@ public sealed class QueryFilterServiceValidateTests
             ["Amount"] = ("GREATER THAN", "9.99")
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -124,7 +124,7 @@ public sealed class QueryFilterServiceValidateTests
             ["NonExistent"] = ("EQUALS", "value")
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle(e => e.Code == "Filter.Property.NotFound");
@@ -139,7 +139,7 @@ public sealed class QueryFilterServiceValidateTests
             ["Price"] = ("CONTAINS", "10")
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle(e => e.Code == "Filter.Operator.NotSupported");
@@ -153,7 +153,7 @@ public sealed class QueryFilterServiceValidateTests
             ["Amount"] = ("CONTAINS", "9.99")
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle(e => e.Code == "Filter.Operator.NotSupported");
@@ -167,7 +167,7 @@ public sealed class QueryFilterServiceValidateTests
             ["Name"] = ("GREATER THAN", "Widget")
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle(e => e.Code == "Filter.Operator.NotSupported");
@@ -183,7 +183,7 @@ public sealed class QueryFilterServiceValidateTests
             ["Price"] = ("CONTAINS", "10")
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().HaveCount(2);
@@ -199,7 +199,7 @@ public sealed class QueryFilterServiceValidateTests
             ["Name"] = ("EQUALS", "Widget")
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, map);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, map, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -214,7 +214,7 @@ public sealed class QueryFilterServiceValidateTests
             ["CategoryName"] = ("CONTAINS", "Electronics")
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, map);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, map, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -228,7 +228,7 @@ public sealed class QueryFilterServiceValidateTests
             ["CategoryName"] = ("GREATER THAN", "Electronics")
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, map);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, map, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle(e => e.Code == "Filter.Operator.NotSupported");
@@ -245,7 +245,7 @@ public sealed class QueryFilterServiceValidateTests
             ["CategoryId"] = ("CONTAINS", "Electronics")
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, map);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, map, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle(e => e.Code == "Filter.Operator.NotSupported");
@@ -261,7 +261,7 @@ public sealed class QueryFilterServiceValidateTests
             ["CategoryTitle"] = ("CONTAINS", "Electronics")
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, map);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, map, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle(e => e.Code == "Filter.Property.NotFound");
@@ -278,7 +278,7 @@ public sealed class QueryFilterServiceValidateTests
             ["CreatedOn"] = ("CONTAINS", "Acme")
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, map);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, map, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle(e => e.Code == "Filter.Property.NotFound");
@@ -294,7 +294,7 @@ public sealed class QueryFilterServiceValidateTests
             ["PriceAmount"] = ("EQUALS", "10")
         };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, map);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, map, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle(e => e.Code == "Filter.Property.NotFound");
@@ -316,7 +316,7 @@ public sealed class QueryFilterServiceValidateTests
     {
         var filters = new Dictionary<string, (string, string)> { [property] = (op, value) };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle(e => e.Code == "Filter.Value.Invalid");
@@ -334,7 +334,7 @@ public sealed class QueryFilterServiceValidateTests
     {
         var filters = new Dictionary<string, (string, string)> { [property] = (op, value) };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -347,7 +347,7 @@ public sealed class QueryFilterServiceValidateTests
         // Presence checks never read the value, so an arbitrary one must not be rejected.
         var filters = new Dictionary<string, (string, string)> { ["Price"] = (op, "ignored") };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -359,7 +359,7 @@ public sealed class QueryFilterServiceValidateTests
         var filters = Enumerable.Range(0, 51)
             .ToDictionary(i => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Field{i}"), i => ("EQUALS", i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.Errors.Should().ContainSingle().Which.Should().Match<MMCA.Common.Shared.Abstractions.Error>(e =>
             e.Type == MMCA.Common.Shared.Abstractions.ErrorType.Validation && e.Code == "Filter.TooMany");
@@ -371,7 +371,7 @@ public sealed class QueryFilterServiceValidateTests
         var filters = Enumerable.Range(0, 50)
             .ToDictionary(i => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Field{i}"), i => ("EQUALS", i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.Errors.Should().NotContain(e => e.Code == "Filter.TooMany");
     }
@@ -391,7 +391,7 @@ public sealed class QueryFilterServiceValidateTests
 
         var result = QueryFilterService.ValidateFilters<Product>(
             filters,
-            new Dictionary<string, string> { ["Category.Id"] = "Category.Id" });
+            new Dictionary<string, string> { ["Category.Id"] = "Category.Id" }, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle(e =>
@@ -418,7 +418,7 @@ public sealed class QueryFilterServiceValidateTests
     {
         var filters = new Dictionary<string, (string, string)> { [property] = ("BETWEEN", value) };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle(e => e.Code == "Filter.Value.Invalid");
@@ -434,7 +434,7 @@ public sealed class QueryFilterServiceValidateTests
     {
         var filters = new Dictionary<string, (string, string)> { [property] = ("BETWEEN", value) };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -445,7 +445,7 @@ public sealed class QueryFilterServiceValidateTests
         // One mistake should not produce two errors describing it.
         var filters = new Dictionary<string, (string, string)> { ["Price"] = ("CONTAINS", "abc") };
 
-        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap);
+        var result = QueryFilterService.ValidateFilters<Product>(filters, EmptyMap, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle().Which.Code.Should().Be("Filter.Operator.NotSupported");

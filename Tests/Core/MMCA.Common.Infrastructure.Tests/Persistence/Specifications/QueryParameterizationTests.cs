@@ -33,7 +33,7 @@ public sealed class QueryParameterizationTests : IDisposable
 
     private string FilteredSql(string property, string op, string value) =>
         QueryBody(QueryFilterService
-            .ApplyFilters(_dbContext.Products.AsNoTracking(), new Dictionary<string, (string, string)> { [property] = (op, value) }, EmptyMap)
+            .ApplyFilters(_dbContext.Products.AsNoTracking(), new Dictionary<string, (string, string)> { [property] = (op, value) }, EmptyMap, fieldContract: null)
             .ToQueryString());
 
     /// <summary>
@@ -88,7 +88,7 @@ public sealed class QueryParameterizationTests : IDisposable
     public void Sorting_DoesNotInlineTheSortColumnAsAValue()
     {
         var sql = QueryBody(QueryFieldService
-            .ApplySorting(_dbContext.Products.AsNoTracking(), "Name", "desc", EmptyMap)
+            .ApplySorting(_dbContext.Products.AsNoTracking(), "Name", "desc", EmptyMap, fieldContract: null)
             .ToQueryString());
 
         sql.Should().Contain("ORDER BY", "the sort must be pushed to the database");

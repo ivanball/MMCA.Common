@@ -1,1 +1,11 @@
 #nullable enable
+*REMOVED*MMCA.Common.Application.Services.Filtering.IFilterStrategy
+*REMOVED*MMCA.Common.Application.Services.Filtering.IFilterStrategy.Apply<T>(System.Linq.IQueryable<T>! query, string! property, string! op, string! value) -> System.Linq.IQueryable<T>!
+*REMOVED*MMCA.Common.Application.Services.Filtering.IFilterStrategy.CanParseValue(string! op, string! value) -> bool
+*REMOVED*MMCA.Common.Application.Services.Filtering.IFilterStrategy.SupportedOperators.get -> System.Collections.Generic.IReadOnlySet<string!>?
+*REMOVED*const MMCA.Common.Application.Interfaces.Mapping.IEntityQueryService<TEntity, TEntityDTO, TIdentifierType>.ChangeFeedNotSupportedErrorCode = "Query.ChangeFeedNotSupported" -> string!
+*REMOVED*const MMCA.Common.Application.Interfaces.Mapping.IEntityQueryService<TEntity, TEntityDTO, TIdentifierType>.CursorPagingNotSupportedErrorCode = "Query.CursorPagingNotSupported" -> string!
+*REMOVED*static MMCA.Common.Application.Services.Filtering.QueryFilterService.ApplyFilters<TEntity>(System.Linq.IQueryable<TEntity>! query, System.Collections.Generic.Dictionary<string!, (string! Operator, string! Value)>! filters, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! dtoToEntityPropertyMap) -> System.Linq.IQueryable<TEntity>!
+*REMOVED*static MMCA.Common.Application.Services.Filtering.QueryFilterService.ValidateFilters<TEntity>(System.Collections.Generic.Dictionary<string!, (string! Operator, string! Value)>? filters, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! dtoToEntityPropertyMap) -> MMCA.Common.Shared.Abstractions.Result!
+*REMOVED*static MMCA.Common.Application.Services.Query.QueryFieldService.ApplySorting<TEntity>(System.Linq.IQueryable<TEntity>! query, string? sortColumn, string? sortDirection, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! dtoToEntityPropertyMap, System.Linq.Expressions.Expression<System.Func<TEntity, object!>!>? defaultSort = null, string? tieBreakProperty = null) -> System.Linq.IQueryable<TEntity>!
+*REMOVED*static MMCA.Common.Application.Services.Query.QueryFieldService.Validate<TEntity>(string? fields, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! dtoToEntityPropertyMap, bool allowWriteableFields = false) -> MMCA.Common.Shared.Abstractions.Result!
