@@ -78,11 +78,12 @@ public sealed partial class DomainEventSaveChangesInterceptor(
     private static readonly ConditionalWeakTable<DbContext, CapturedState> StateTable = [];
 
     /// <summary>
-    /// Post-save work deferred until the surrounding transaction commits, keyed by context.
-    /// Entries carry the owning interceptor instance so the factory can flush through a
-    /// static entry point without a DI edge back to this type.
+    /// Post-save work deferred until the surrounding transaction commits, keyed by context, run in
+    /// the order it was deferred. Each entry closes over whatever owns it (this interceptor's captured
+    /// state, or a batch <c>InProcessEventBus</c> published), so the factory can flush through a
+    /// static entry point without a DI edge back to either type.
     /// </summary>
-    private static readonly ConditionalWeakTable<DbContext, List<DeferredDispatch>> DeferredTable = [];
+    private static readonly ConditionalWeakTable<DbContext, List<Func<CancellationToken, Task>>> DeferredTable = [];
 
     /// <summary>
     /// Aggregate instances whose events must not be captured on the current save, keyed by context.
@@ -169,9 +170,23 @@ public sealed partial class DomainEventSaveChangesInterceptor(
 
         DeferredTable.Remove(context);
 
-        foreach (var dispatch in deferred)
-            await dispatch.Owner.FlushStateAsync(context, dispatch.State, cancellationToken).ConfigureAwait(false);
+        foreach (var work in deferred)
+            await work(cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Defers <paramref name="work"/> until the transaction open on <paramref name="context"/>
+    /// commits: <see cref="FlushDeferredAsync"/> runs it after a successful commit, in the order it
+    /// was deferred, and <see cref="DropDeferred"/> discards it on rollback or an execution-strategy
+    /// retry. This is the one post-commit hook for in-process delivery, shared by the save
+    /// interceptor and <c>InProcessEventBus</c>, so the two cannot disagree on when a transactional
+    /// unit's events reach their handlers. The work must not throw: it runs after the commit, where a
+    /// failure can no longer roll anything back.
+    /// </summary>
+    /// <param name="context">The context whose open transaction the work waits for.</param>
+    /// <param name="work">The post-commit work.</param>
+    internal static void DeferUntilCommit(DbContext context, Func<CancellationToken, Task> work) =>
+        DeferredTable.GetOrCreateValue(context).Add(work);
 
     /// <summary>
     /// Discards post-save work deferred for <paramref name="context"/>. Called by
@@ -373,7 +388,7 @@ public sealed partial class DomainEventSaveChangesInterceptor(
             // Events are cleared NOW so a second save inside the same transaction cannot
             // re-capture them; the captured copies carry everything the flush needs.
             RemoveCapturedEvents(state);
-            DeferredTable.GetOrCreateValue(context).Add(new DeferredDispatch(this, state));
+            DeferUntilCommit(context, ct => FlushStateAsync(context, state, ct));
             return Task.CompletedTask;
         }
 
@@ -485,7 +500,4 @@ public sealed partial class DomainEventSaveChangesInterceptor(
     /// <param name="Until">When the lease expires and pollers may take the rows.</param>
     /// <param name="Token">The token the release on a failed dispatch is guarded by.</param>
     private readonly record struct LocalLease(DateTime Until, Guid Token);
-
-    /// <summary>A unit of post-commit work: the interceptor that captured it plus its state.</summary>
-    private sealed record DeferredDispatch(DomainEventSaveChangesInterceptor Owner, CapturedState State);
 }

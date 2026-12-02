@@ -4,6 +4,7 @@ using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Domain.Interfaces;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
+using MMCA.Common.Infrastructure.Persistence.Interceptors;
 using MMCA.Common.Infrastructure.Persistence.Outbox;
 using MMCA.Common.Infrastructure.Persistence.Outbox.Administration;
 using MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
@@ -14,7 +15,9 @@ namespace MMCA.Common.Infrastructure.Messaging;
 /// <summary>
 /// In-process event bus that dispatches integration events via <see cref="IDomainEventDispatcher"/>.
 /// This is the default implementation: all modules run in the same process, so events are
-/// dispatched synchronously. When the outbox is enabled (<c>MessageBus:EnableOutbox=true</c>; it
+/// dispatched synchronously, or, when the call runs inside an open transaction (an
+/// <c>ITransactional</c> command), right after that transaction commits and never if it rolls back.
+/// When the outbox is enabled (<c>MessageBus:EnableOutbox=true</c>; it
 /// resolves to off by default for the in-process provider) the events are persisted to the outbox
 /// first, under a lease, and the <see cref="OutboxProcessor"/> provides at-least-once retry for events
 /// that fail during in-process dispatch; with it off they are dispatched directly, with no retry.
@@ -92,14 +95,34 @@ public sealed partial class InProcessEventBus(
     /// instead: no rows, no save, no processor to retry. That is the same path a context without
     /// outbox support already takes.
     /// </para>
+    /// <para>
+    /// When the outbox target's context has an open transaction, both branches defer the dispatch
+    /// until that transaction commits (the outbox branch still writes its rows now, inside the
+    /// transaction), exactly as the save interceptor defers a transactional save's events: handlers
+    /// only ever see committed state, and a rollback runs none of them.
+    /// </para>
     /// </summary>
     private async Task PublishBatchAsync(IIntegrationEvent[] events, CancellationToken cancellationToken)
     {
         var target = dataSourceResolver.ResolveLogical(outboxOptions.Value.DataSource, outboxOptions.Value.DatabaseName);
         var context = dbContextFactory.GetDbContext(target);
 
+        // Inside an open transaction (an ITransactional command) the handlers must not run yet: a
+        // rollback would leave their side effects behind for state that never committed, and a
+        // handler that opens its own scope could not even see the uncommitted rows. The dispatch is
+        // queued on the same post-commit hook the save interceptor uses, so the factory runs it after
+        // a successful commit and drops it on rollback, on both branches below.
+        var deferToCommit = context.Database.CurrentTransaction is not null;
+
         if (!context.Engine.Capabilities.IsRelational || !_outboxEnabled)
         {
+            if (deferToCommit)
+            {
+                DomainEventSaveChangesInterceptor.DeferUntilCommit(
+                    context, ct => InProcessDispatch.DispatchUnbackedAsync(domainEventDispatcher, logger, events, ct));
+                return;
+            }
+
             await InProcessDispatch.DispatchUnbackedAsync(domainEventDispatcher, logger, events, cancellationToken).ConfigureAwait(false);
             return;
         }
@@ -122,6 +145,16 @@ public sealed partial class InProcessEventBus(
         // EF DbSet.AddRange is intentionally synchronous (in-memory); AddRangeAsync is only for special value generators (EF guidance).
         context.Set<OutboxMessage>().AddRange(outboxEntries);
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        if (deferToCommit)
+        {
+            // The rows are written inside the transaction and commit (or roll back) with the caller's
+            // change; their lease keeps every processor off them until this deferred dispatch settles
+            // them, or until it expires if the flush never runs.
+            DomainEventSaveChangesInterceptor.DeferUntilCommit(
+                context, ct => DispatchAndSettleAsync(context, events, outboxEntries, leaseToken, ct));
+            return;
+        }
 
         await DispatchAndSettleAsync(context, events, outboxEntries, leaseToken, cancellationToken).ConfigureAwait(false);
     }
