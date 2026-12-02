@@ -70,6 +70,12 @@ public sealed class OutboxProcessorOrderingTests : IDisposable
         services.AddSingleton(Mock.Of<IMessageBus>());
         _rootProvider = services.BuildServiceProvider();
 
+        _sut = CreateProcessor(new OutboxSettings { MaxRetries = 3 });
+    }
+
+    /// <summary>A processor over this harness's database with the given settings.</summary>
+    private OutboxProcessor CreateProcessor(OutboxSettings settings)
+    {
         var registry = new Mock<IEntityDataSourceRegistry>();
         registry.Setup(r => r.GetPhysicalSourcesInUse()).Returns([]);
 
@@ -78,10 +84,10 @@ public sealed class OutboxProcessorOrderingTests : IDisposable
             .Setup(r => r.ResolveLogical(It.IsAny<DataSource>(), It.IsAny<string>()))
             .Returns((DataSource engine, string _) => DataSourceKey.Default(engine));
 
-        _sut = new OutboxProcessor(
+        return new OutboxProcessor(
             _rootProvider.GetRequiredService<IServiceScopeFactory>(),
             NullLogger<OutboxProcessor>.Instance,
-            Options.Create(new OutboxSettings { MaxRetries = 3 }),
+            Options.Create(settings),
             Mock.Of<IOutboxSignal>(),
             new FrameworkTableTargets(registry.Object, resolver.Object),
             _timeProvider);
@@ -236,6 +242,64 @@ public sealed class OutboxProcessorOrderingTests : IDisposable
         cycle.HasMoreEligibleWork.Should().BeFalse("no row was delivered, so an immediate re-poll would hot-spin");
     }
 
+    // -- EVT-102: a blocked or bursty key must not fill the BatchSize fetch window. Before the fix the
+    // fetch took the oldest BatchSize pending rows with no key awareness, the claim refused every one
+    // of them, and the cycle ended with nothing delivered and no re-poll: unrelated rows behind the
+    // key were unreachable until its backlog drained below BatchSize. --
+    [Fact]
+    public async Task LeasedHead_WithMoreKeyMatesThanTheBatch_DoesNotStarveANewerUnkeyedRow()
+    {
+        using var processor = CreateProcessor(new OutboxSettings { MaxRetries = 3, BatchSize = 3 });
+        OutboxMessage head = Row("busy-1", minutesAgo: 60);
+        head.LockedUntil = Now.UtcDateTime.AddMinutes(5);
+        head.LockToken = Guid.NewGuid();
+        OutboxMessage[] keyMates = [.. Enumerable.Range(0, 5).Select(i => Row("busy-1", minutesAgo: 50 - i))];
+        OutboxMessage unkeyed = Row(orderingKey: null, minutesAgo: 10);
+        await SeedAsync([head, .. keyMates, unkeyed]);
+
+        await processor.ProcessPendingMessagesAsync(CancellationToken.None);
+
+        (await ProcessedIdsAsync()).Should().BeEquivalentTo(
+            [unkeyed.Id],
+            "the key-mates queued behind a leased head can never be claimed this cycle, so they must not take the fetch window from the unkeyed row");
+    }
+
+    [Fact]
+    public async Task BurstyKey_FillingTheBatch_StillLetsOtherKeysAndUnkeyedRowsThroughOnTheSamePoll()
+    {
+        using var processor = CreateProcessor(new OutboxSettings { MaxRetries = 3, BatchSize = 3 });
+        OutboxMessage[] burst = [.. Enumerable.Range(0, 6).Select(i => Row("burst-1", minutesAgo: 60 - i))];
+        OutboxMessage otherKey = Row("calm-2", minutesAgo: 20);
+        OutboxMessage unkeyed = Row(orderingKey: null, minutesAgo: 10);
+        await SeedAsync([.. burst, otherKey, unkeyed]);
+
+        var cycle = await processor.ProcessPendingMessagesAsync(CancellationToken.None);
+
+        (await ProcessedIdsAsync()).Should().BeEquivalentTo(
+            [burst[0].Id, otherKey.Id, unkeyed.Id],
+            "the burst occupies one slot (its head) and the rest of the window reaches the rows behind it");
+        cycle.HasMoreEligibleWork.Should().BeTrue("the burst's next row became claimable when its head was delivered");
+    }
+
+    [Fact]
+    public async Task BurstyKey_LargerThanTheBatch_DrainsInOccurredOnOrderAcrossCycles()
+    {
+        using var processor = CreateProcessor(new OutboxSettings { MaxRetries = 3, BatchSize = 2 });
+        OutboxMessage[] burst = [.. Enumerable.Range(0, 4).Select(i => Row("seq-1", minutesAgo: 60 - i))];
+        await SeedAsync(burst);
+        List<Guid> deliveryOrder = [];
+
+        for (var cycle = 0; cycle < burst.Length; cycle++)
+        {
+            var before = await ProcessedIdsAsync();
+            await processor.ProcessPendingMessagesAsync(CancellationToken.None);
+            var delivered = (await ProcessedIdsAsync()).Except(before).ToList();
+            delivered.Should().ContainSingle("one cycle delivers at most one row of a key");
+            deliveryOrder.Add(delivered[0]);
+        }
+
+        deliveryOrder.Should().Equal(burst.Select(m => m.Id), "per-key order holds across batches");
+    }
     // ── Helpers ──
     private static OutboxMessage Row(string? orderingKey, int minutesAgo, string marker = "ok") => new()
     {
