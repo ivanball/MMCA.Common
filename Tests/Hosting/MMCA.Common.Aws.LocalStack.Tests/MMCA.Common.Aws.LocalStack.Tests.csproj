@@ -32,4 +32,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\Source\Hosting\MMCA.Common.Aws\MMCA.Common.Aws.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The broker transport conformance scenarios shared with the built-in RabbitMQ and PostgreSQL tiers. -->
+    <Compile Include="..\..\Shared\Messaging\BrokerTransportConformanceTestsBase.cs" Link="Shared\Messaging\BrokerTransportConformanceTestsBase.cs" />
+    <Compile Include="..\..\Shared\Messaging\ScriptedReceivePipeline.cs" Link="Shared\Messaging\ScriptedReceivePipeline.cs" />
+  </ItemGroup>
 </Project>

@@ -18,10 +18,24 @@ using MudBlazor.Services;
 namespace MMCA.Common.UI.Gallery;
 
 /// <summary>
-/// Builds the backend-less Blazor gallery host. It renders the real <c>MMCA.Common.UI</c> auth pages
-/// (<c>/login</c>, <c>/register</c>) and a primitives showcase (<c>/components</c>) with stub
-/// implementations of the consumer extension points (no-op auth, anonymous auth state, null token storage), so a
-/// real-browser axe accessibility scan can run against the shared UI inside <c>MMCA.Common</c>'s own CI.
+/// Builds the backend-less Blazor gallery host, so a real-browser axe accessibility scan can run
+/// against the shared UI inside <c>MMCA.Common</c>'s own CI.
+/// <para>
+/// It serves every routable page of the <c>MMCA.Common.UI</c> assembly (added as an extra assembly):
+/// the auth pages (<c>/login</c>, <c>/register</c>, <c>/forgot-password</c>, <c>/reset-password</c> and
+/// the rest), <c>/profile/sessions</c>, the guarded notification pages (<c>/notifications</c>,
+/// <c>/notifications/inbox</c>, <c>/notifications/send</c>, behind <c>Gallery:NotificationUI</c>) and
+/// the two-factor account page (<c>/profile/two-factor</c>, behind <c>Gallery:TwoFactorUI</c>). Its own
+/// pages add the primitives showcase (<c>/components</c>), the grid galleries (<c>/grid</c>,
+/// <c>/grid/paged</c>) and the role administration hosts (<c>/admin/roles</c>,
+/// <c>/admin/roles/{role}</c>).
+/// </para>
+/// <para>
+/// The consumer extension points are stubs (no-op auth, canned notification, two-factor, role and
+/// email-confirmation services, null token storage). Authentication is a fake scheme that signs a
+/// request in only when it carries the <c>gallery_auth=1</c> cookie, and the authentication state
+/// provider mirrors that request user, so a scan is anonymous unless it sets the cookie.
+/// </para>
 /// </summary>
 public static class GalleryHost
 {

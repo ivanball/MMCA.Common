@@ -1,1 +1,3 @@
 #nullable enable
+*REMOVED*MMCA.Common.Testing.E2E.PageObjects.ResetPasswordPage.ResetAsync(string! email, string! token, string! newPassword) -> System.Threading.Tasks.Task!
+*REMOVED*MMCA.Common.Testing.E2E.PageObjects.ResetPasswordPage.SuccessAlert.get -> Microsoft.Playwright.ILocator!

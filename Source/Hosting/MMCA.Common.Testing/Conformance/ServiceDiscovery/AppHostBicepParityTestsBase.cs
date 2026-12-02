@@ -18,8 +18,9 @@ namespace MMCA.Common.Testing.Conformance.ServiceDiscovery;
 /// Both files are read as text (see <c>AppHostBicepEdgeParser</c>), never by booting the AppHost.
 /// An edge is <c>"consumer-&gt;peer"</c> in Aspire resource names: an AppHost edge comes from
 /// <c>WithReference</c> between two <c>AddDotnetProject</c> resources (chained onto the declaration or on
-/// a later statement) and from every resource argument of <c>WithMmcaGateway</c> and
-/// <c>WithMmcaUi</c>; <c>WithJwksDiscovery</c> is not an edge. A Bicep edge is a
+/// a later statement), from every service argument of <c>WithMmcaGateway</c> and from the gateway
+/// argument of <c>WithMmcaUi</c> (the UI only waits for the services it is handed);
+/// <c>WithJwksDiscovery</c> is not an edge. A Bicep edge is a
 /// <c>services__{peer}__...</c> entry inside the container app named <c>'${prefix}-{consumer}'</c>.
 /// </para>
 /// <para>

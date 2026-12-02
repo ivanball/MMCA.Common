@@ -15,7 +15,7 @@ internal enum AuthOutcome
 
 /// <summary>
 /// The decision behind <c>E2ETestBase.WaitForAuthResultAsync</c>, pulled out as a pure function so
-/// the four-way classification is directly testable without a browser.
+/// the three-way classification is directly testable without a browser.
 /// <para>
 /// The case that matters is <see cref="AuthOutcome.Silent"/>. A submit that fails with NEITHER a
 /// navigation NOR a rendered error alert (a 500 that renders nothing, a dropped request, a JS

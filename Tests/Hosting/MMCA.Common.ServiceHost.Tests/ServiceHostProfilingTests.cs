@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MMCA.Common.API.Startup.Pipeline;
 using MMCA.Common.Application;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.UseCases.Decorators;
@@ -82,6 +83,32 @@ public sealed class ServiceHostProfilingTests
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         await app.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public void InsertMiddleware_PlacesTheProfilerRightAfterTenantResolution_AndKeepsEveryOtherStepInOrder()
+    {
+        // Pins the profiled pipeline a host gets with the flag on: the consumers' own
+        // MiddlewarePipelineOrderTests freeze only the default (unprofiled) order.
+        var defaultOrder = MiddlewarePipelineBuilder.CreateDefault().StepNames;
+        var pipeline = MiddlewarePipelineBuilder.CreateDefault();
+
+        ServiceHostProfiling.InsertMiddleware(pipeline);
+
+        var tenantResolution = defaultOrder.ToList().IndexOf(MiddlewarePipelineStepNames.TenantResolution);
+        List<string> expected = [.. defaultOrder];
+        expected.Insert(tenantResolution + 1, ServiceHostProfiling.StepName);
+        pipeline.StepNames.Should().Equal(
+            expected,
+            "the profiler runs after authentication and tenant resolution, so HttpContext.User is set on its result routes, and ahead of rate limiting, authorization and the controllers it profiles");
+        pipeline.StepNames.Should().ContainInOrder(
+            MiddlewarePipelineStepNames.Authentication,
+            MiddlewarePipelineStepNames.TenantResolution,
+            ServiceHostProfiling.StepName,
+            MiddlewarePipelineStepNames.RateLimiting,
+            MiddlewarePipelineStepNames.Authorization,
+            MiddlewarePipelineStepNames.Controllers);
+        pipeline.Invoking(p => p.Build()).Should().NotThrow("the inserted step leaves the pipeline's required adjacencies intact");
     }
 
     private static Dictionary<string, string?> Flag(bool on) =>

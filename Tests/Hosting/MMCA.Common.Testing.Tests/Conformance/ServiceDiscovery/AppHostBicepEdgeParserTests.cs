@@ -17,8 +17,8 @@ public sealed class AppHostBicepEdgeParserTests
 
         edges.Should().BeEquivalentTo(
             ServiceDiscoverySamples.AdcShapeAppHostEdges,
-            "a later-statement WithReference and every resource argument of WithMmcaGateway / WithMmcaUi are edges; "
-            + "a commented-out call, a non-project reference (Redis) and WithJwksDiscovery are not");
+            "a later-statement WithReference, every service argument of WithMmcaGateway and the gateway argument of WithMmcaUi are edges; "
+            + "a commented-out call, a non-project reference (Redis), the services WithMmcaUi only waits for and WithJwksDiscovery are not");
     }
 
     [Fact]
@@ -45,6 +45,26 @@ public sealed class AppHostBicepEdgeParserTests
         var edges = AppHostBicepEdgeParser.ParseAppHostEdges(source);
 
         edges.Should().BeEmpty("the JWKS wiring sets a token-validation address, not a service-discovery name");
+    }
+
+    [Fact]
+    public void WithMmcaUi_IsAnEdgeToItsGatewayOnly_NotToTheServicesItWaitsFor()
+    {
+        var source = ServiceDiscoverySamples.Source(
+        [
+            "var identityService = builder.AddDotnetProject(\"identity\", \"../Identity/Identity.csproj\");",
+            "var salesService = builder.AddDotnetProject(\"sales\", \"../Sales/Sales.csproj\");",
+            "var gateway = builder.AddDotnetProject(\"gateway\", \"../Gateway/Gateway.csproj\")",
+            "    .WithMmcaGateway(6001, identityService, salesService);",
+            "var ui = builder.AddDotnetProject(\"ui\", \"../UI/UI.csproj\")",
+            "    .WithMmcaUi(gateway, 6002, identityService, salesService);",
+        ]);
+
+        var edges = AppHostBicepEdgeParser.ParseAppHostEdges(source);
+
+        edges.Should().BeEquivalentTo(
+            ["gateway->identity", "gateway->sales", "ui->gateway"],
+            "WithMmcaGateway references every service it fronts, while WithMmcaUi references only the gateway and waits for the services");
     }
 
     [Fact]

@@ -19,7 +19,6 @@ public sealed class ResetPasswordPage
 
     public ILocator SubmitButton => _page.GetByRole(AriaRole.Button, new() { Name = "Reset Password" });
     public ILocator ErrorAlert => _page.Locator(".mud-alert-text-error");
-    public ILocator SuccessAlert => _page.Locator(".mud-alert-text-success");
 
     // "Go to Sign In" is a MudButton with Href, so it renders as <a>, not <button>
     public ILocator GoToLoginLink => _page.GetByRole(AriaRole.Link, new() { Name = "Go to Sign In" });
@@ -34,13 +33,4 @@ public sealed class ResetPasswordPage
     public Task GotoWithLinkAsync(string email, string token) =>
         _page.GotoAndWaitForBlazorAsync(
             $"/reset-password?email={Uri.EscapeDataString(email)}&token={Uri.EscapeDataString(token)}");
-
-    public async Task ResetAsync(string email, string token, string newPassword)
-    {
-        await EmailField.FillAndVerifyAsync(email).ConfigureAwait(false);
-        await TokenField.FillAndVerifyAsync(token).ConfigureAwait(false);
-        await NewPasswordField.FillAndVerifyAsync(newPassword).ConfigureAwait(false);
-        await ConfirmPasswordField.FillAndVerifyAsync(newPassword).ConfigureAwait(false);
-        await SubmitButton.ClickAsync().ConfigureAwait(false);
-    }
 }
