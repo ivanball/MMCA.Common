@@ -79,7 +79,8 @@ public sealed class QueryFieldContractSecurityTests
             Rows(),
             sortColumn: "Email",
             sortDirection: "asc",
-            NoMap);
+            NoMap,
+            fieldContract: null);
 
         sorted.Select(s => s.Id).Should().Equal(2, 1);
     }
@@ -156,7 +157,7 @@ public sealed class QueryFieldContractSecurityTests
             ["Email"] = ("STARTS WITH", "a")
         };
 
-        var filtered = QueryFilterService.ApplyFilters(Rows(), filters, NoMap);
+        var filtered = QueryFilterService.ApplyFilters(Rows(), filters, NoMap, fieldContract: null);
 
         filtered.Should().HaveCount(1);
     }
@@ -172,7 +173,7 @@ public sealed class QueryFieldContractSecurityTests
             [deep] = ("STARTS WITH", "a")
         };
 
-        var result = QueryFilterService.ValidateFilters<Speaker>(filters, NoMap);
+        var result = QueryFilterService.ValidateFilters<Speaker>(filters, NoMap, fieldContract: null);
 
         result.IsFailure.Should().BeTrue();
     }
@@ -187,7 +188,7 @@ public sealed class QueryFieldContractSecurityTests
             [deep] = ("STARTS WITH", "a")
         };
 
-        var filtered = QueryFilterService.ApplyFilters(Rows(), filters, NoMap);
+        var filtered = QueryFilterService.ApplyFilters(Rows(), filters, NoMap, fieldContract: null);
 
         // No join chain is built at all, so the query is the untouched source.
         filtered.Should().HaveCount(2);

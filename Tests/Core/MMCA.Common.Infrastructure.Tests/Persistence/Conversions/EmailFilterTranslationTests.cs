@@ -36,7 +36,7 @@ public sealed class EmailFilterTranslationTests : IDisposable
         new() { [property] = (op, value) };
 
     private List<string> NamesMatching(string property, string op, string value) =>
-        [.. QueryFilterService.ApplyFilters(_sqlite.Customers.OrderBy(c => c.Id), One(property, op, value), EmptyMap).Select(c => c.Name)];
+        [.. QueryFilterService.ApplyFilters(_sqlite.Customers.OrderBy(c => c.Id), One(property, op, value), EmptyMap, fieldContract: null).Select(c => c.Name)];
 
     [Theory]
     [InlineData("contains", "example.org", new[] { "Grace", "Alan" })]
@@ -49,7 +49,7 @@ public sealed class EmailFilterTranslationTests : IDisposable
     [InlineData("ends with", ".com", new[] { "Ada" })]
     public void Sqlite_FiltersTheRequiredEmailColumnLikeAString(string op, string value, string[] expected)
     {
-        QueryFilterService.ValidateFilters<Customer>(One(nameof(Customer.Email), op, value), EmptyMap).IsSuccess.Should().BeTrue();
+        QueryFilterService.ValidateFilters<Customer>(One(nameof(Customer.Email), op, value), EmptyMap, fieldContract: null).IsSuccess.Should().BeTrue();
 
         NamesMatching(nameof(Customer.Email), op, value).Should().Equal(expected);
     }
@@ -66,7 +66,7 @@ public sealed class EmailFilterTranslationTests : IDisposable
     {
         using var context = CustomerContext.CreateSqlServer();
 
-        var sql = QueryFilterService.ApplyFilters(context.Customers, One(nameof(Customer.Email), "contains", "example.org"), EmptyMap)
+        var sql = QueryFilterService.ApplyFilters(context.Customers, One(nameof(Customer.Email), "contains", "example.org"), EmptyMap, fieldContract: null)
             .ToQueryString();
 
         sql.Should().Contain("[Email]").And.Contain("LIKE");

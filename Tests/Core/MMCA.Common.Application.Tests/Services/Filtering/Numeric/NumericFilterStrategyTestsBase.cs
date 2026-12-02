@@ -87,14 +87,14 @@ public abstract class NumericFilterStrategyTestsBase<T>
         QueryFilterService.ApplyFilters(
             Items(),
             new Dictionary<string, (string, string)> { ["Count"] = (op, value) },
-            new Dictionary<string, string>());
+            new Dictionary<string, string>(), fieldContract: null);
 
     /// <summary>Filters the four-row set on the nullable <see cref="Item.Score"/>.</summary>
     protected IQueryable<Item> FilterScore(string op, string value) =>
         QueryFilterService.ApplyFilters(
             Items(),
             new Dictionary<string, (string, string)> { ["Score"] = (op, value) },
-            new Dictionary<string, string>());
+            new Dictionary<string, string>(), fieldContract: null);
 
     /// <summary>The invariant wire form of <see cref="Values"/>[<paramref name="index"/>].</summary>
     protected string Text(int index) => Values[index].ToString(null, CultureInfo.InvariantCulture);

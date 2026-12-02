@@ -170,7 +170,7 @@ public sealed class EntityControllerBaseChangeFeedTests
     {
         Error error = kind == "validation"
             ? Error.Validation("Error.InvalidCursor", "The supplied pagination cursor isn't valid.")
-            : Error.Unexpected(IEntityQueryService<PagingEntity, PagingDTO, int>.ChangeFeedNotSupportedErrorCode, "Not supported.");
+            : Error.Unexpected("Query.Unexpected", "Not supported.");
         _queryService.ChangeFeedResult = Result.Failure<KeysetCollectionResult<EntityChange<PagingDTO, int>>>(error);
         ChangeFeedOptInController sut = Create((q, l) => new ChangeFeedOptInController(q, l));
 

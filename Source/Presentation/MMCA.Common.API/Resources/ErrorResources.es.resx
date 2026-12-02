@@ -481,12 +481,6 @@
   <data name="AuditHistory.KeyRequired" xml:space="preserve">
     <value>La clave de la entidad es obligatoria.</value>
   </data>
-  <data name="Query.CursorPagingNotSupported" xml:space="preserve">
-    <value>La paginación por cursor no está disponible para este recurso.</value>
-  </data>
-  <data name="Query.ChangeFeedNotSupported" xml:space="preserve">
-    <value>El flujo de cambios no está disponible para este recurso.</value>
-  </data>
   <data name="Webhooks.NotFound" xml:space="preserve">
     <value>No existe ninguna suscripción de webhook con ese identificador.</value>
   </data>

@@ -27,13 +27,13 @@ public sealed class BoolFilterStrategyTests
         QueryFilterService.ApplyFilters(
             Items(),
             new Dictionary<string, (string, string)> { ["IsActive"] = (op, value) },
-            EmptyMap);
+            EmptyMap, fieldContract: null);
 
     private static IQueryable<Item> FilterFlag(string op, string value) =>
         QueryFilterService.ApplyFilters(
             Items(),
             new Dictionary<string, (string, string)> { ["Flag"] = (op, value) },
-            EmptyMap);
+            EmptyMap, fieldContract: null);
 
     // ── IS true ──
     [Fact]

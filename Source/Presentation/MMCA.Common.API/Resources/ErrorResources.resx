@@ -481,12 +481,6 @@
   <data name="AuditHistory.KeyRequired" xml:space="preserve">
     <value>The entity key is required.</value>
   </data>
-  <data name="Query.CursorPagingNotSupported" xml:space="preserve">
-    <value>Cursor paging is not available for this resource.</value>
-  </data>
-  <data name="Query.ChangeFeedNotSupported" xml:space="preserve">
-    <value>The change feed is not available for this resource.</value>
-  </data>
   <data name="Webhooks.NotFound" xml:space="preserve">
     <value>No webhook subscription with that id exists.</value>
   </data>

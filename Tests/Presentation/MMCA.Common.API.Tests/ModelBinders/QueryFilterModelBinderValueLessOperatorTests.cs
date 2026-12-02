@@ -113,8 +113,8 @@ public sealed class QueryFilterModelBinderValueLessOperatorTests
     {
         var filters = await BindAsync("?filters[Name].operator=IS%20EMPTY");
 
-        QueryFilterService.ValidateFilters<Row>(filters, EmptyMap).IsSuccess.Should().BeTrue();
-        QueryFilterService.ApplyFilters(Rows(), filters, EmptyMap)
+        QueryFilterService.ValidateFilters<Row>(filters, EmptyMap, fieldContract: null).IsSuccess.Should().BeTrue();
+        QueryFilterService.ApplyFilters(Rows(), filters, EmptyMap, fieldContract: null)
             .Select(r => r.Id)
             .Should().Equal(2, 3);
     }
@@ -124,8 +124,8 @@ public sealed class QueryFilterModelBinderValueLessOperatorTests
     {
         var filters = await BindAsync("?filters[Name].operator=is%20not%20empty");
 
-        QueryFilterService.ValidateFilters<Row>(filters, EmptyMap).IsSuccess.Should().BeTrue();
-        QueryFilterService.ApplyFilters(Rows(), filters, EmptyMap)
+        QueryFilterService.ValidateFilters<Row>(filters, EmptyMap, fieldContract: null).IsSuccess.Should().BeTrue();
+        QueryFilterService.ApplyFilters(Rows(), filters, EmptyMap, fieldContract: null)
             .Select(r => r.Id)
             .Should().Equal(1, 4);
     }
@@ -135,8 +135,8 @@ public sealed class QueryFilterModelBinderValueLessOperatorTests
     {
         var filters = await BindAsync("?filters[Score].operator=IS%20EMPTY");
 
-        QueryFilterService.ValidateFilters<Row>(filters, EmptyMap).IsSuccess.Should().BeTrue();
-        QueryFilterService.ApplyFilters(Rows(), filters, EmptyMap)
+        QueryFilterService.ValidateFilters<Row>(filters, EmptyMap, fieldContract: null).IsSuccess.Should().BeTrue();
+        QueryFilterService.ApplyFilters(Rows(), filters, EmptyMap, fieldContract: null)
             .Select(r => r.Id)
             .Should().Equal(2, 4);
     }
