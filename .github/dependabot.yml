@@ -46,7 +46,7 @@ updates:
           - "Respawn"
       # Catch-all for everything the groups above do not match, so ungrouped minor/patch
       # updates arrive as ONE weekly pull request rather than one per package. This repo's
-      # CI is expensive (13 required checks including a MAUI windows build, three browser
+      # CI is expensive (9 required checks including a MAUI windows build, three browser
       # a11y legs, a BenchmarkDotNet gate and a Testcontainers Redis tier), and "require
       # branches to be up to date" means every merge re-BEHINDs the rest, so N separate
       # dependency PRs cost N full re-runs. Majors stay ungrouped: those deserve their own

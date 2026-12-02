@@ -40,7 +40,7 @@ concurrency:
 jobs:
   # Docs-only short-circuit (ported from MMCA.Store / MMCA.ADC deploy.yml). Classifies the diff and
   # exposes `code`; every heavy STEP below is guarded on it. Guarding steps rather than jobs is
-  # deliberate: all 8 required contexts must still post green on a docs-only PR, or branch
+  # deliberate: all 9 required contexts must still post green on a docs-only PR, or branch
   # protection blocks the merge forever. Fail-safe: anything unexpected sets code=true.
   changes:
     runs-on: ubuntu-latest
@@ -1009,6 +1009,10 @@ jobs:
     # a fake and fails against a server, and a prefix invalidation only shows its reach when a second
     # independent cache instance reads the same server. This tier runs the shipped cache against a
     # real Redis. Ubuntu runners ship a Docker daemon, so Testcontainers works with no extra setup.
+    # A REQUIRED merge gate (owner decision 2026-12-02, TST-8): the two-level cache is
+    # production-relevant to ADC and Store. Keep the job-level shape that makes that safe: no
+    # job-level `if:`, a fixed name (no matrix), and only the steps code-guarded, so the context
+    # posts on every PR, docs-only included.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
