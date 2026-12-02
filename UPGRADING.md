@@ -34,6 +34,8 @@ The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the
 
 ## [Unreleased]
 
+## [1.329.0] - 2026-12-02
+
 **Breaking (binary only, MMCA.Common.Azure):** the type forwards for `AzureKeyVaultConfigurationExtensions`, `AzureMonitorExporterExtensions` and `AzureDataProtectionExtensions` are removed from `MMCA.Common.Azure` (13 forwarded PublicAPI entries). The three classes live in `MMCA.Common.Azure.Startup` under the same namespace `MMCA.Common.Azure`, and `MMCA.Common.Azure` still references that package, so source is unchanged. Only an assembly compiled against an `MMCA.Common.Azure` older than the move and run against this one without a rebuild loses them. Fix: rebuild the host against this version (every MMCA.Common package is upgraded in lockstep anyway).
 
 | Type (namespace `MMCA.Common.Azure`) | Old assembly (forwarded) | Assembly now (only) |

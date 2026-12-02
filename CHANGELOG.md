@@ -6,9 +6,13 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 ## [Unreleased]
 
+## [1.329.0] - 2026-12-02
+
+Onboarding DevOps hardening wave (shared Aspire CLI and gitleaks installers, per-job DR freshness proof, release tag validation, shim removal).
+
 **Breaking (binary only, MMCA.Common.Azure):** the type forwards for `AzureKeyVaultConfigurationExtensions`, `AzureMonitorExporterExtensions` and `AzureDataProtectionExtensions` are removed from `MMCA.Common.Azure` (13 forwarded PublicAPI entries). The three classes live in `MMCA.Common.Azure.Startup` under the same namespace `MMCA.Common.Azure`, and `MMCA.Common.Azure` still references that package, so source is unchanged. Only an assembly compiled against an `MMCA.Common.Azure` older than the move and run against this one without a rebuild loses them. Fix: rebuild the host against this version (every MMCA.Common package is upgraded in lockstep anyway).
 
-Map and fix: UPGRADING.md, [Unreleased].
+Map and fix: UPGRADING.md, [1.329.0].
 
 ### Added
 
