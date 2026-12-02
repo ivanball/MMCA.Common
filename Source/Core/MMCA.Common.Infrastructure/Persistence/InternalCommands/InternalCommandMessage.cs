@@ -214,7 +214,7 @@ public sealed class InternalCommandMessage
     /// stored name; a failure does not (the row it belongs to is dead-lettered on that attempt, so
     /// another row carrying the same name scans again).
     /// </summary>
-    /// <returns>The resolved type, or <see langword="null"/> when the stored name matches nothing.</returns>
+    /// <returns>The resolved type, or <see langword="null"/> when the stored name matches nothing or names a type that is not an internal command type.</returns>
     private Type? ResolveCommandType()
     {
         if (CommandTypeCache.TryGetValue(CommandType, out var cached))
@@ -226,11 +226,16 @@ public sealed class InternalCommandMessage
         // storing an assembly-qualified name resolves by a direct lookup, and the attribute scan
         // only runs for a stored name that is not a CLR name.
         var resolved = Type.GetType(CommandType) ?? InternalCommandNameResolver.FindTypeByDeclaredName(CommandType);
-        if (resolved is not null)
+
+        // Only an internal command type is a valid resolution, exactly as OutboxMessage accepts only
+        // an event type: a stored name naming any other type is unresolvable, so the payload is never
+        // materialized into it and nothing is cached.
+        if (resolved is null || !typeof(IInternalCommand).IsAssignableFrom(resolved))
         {
-            CommandTypeCache[CommandType] = resolved;
+            return null;
         }
 
+        CommandTypeCache[CommandType] = resolved;
         return resolved;
     }
 }

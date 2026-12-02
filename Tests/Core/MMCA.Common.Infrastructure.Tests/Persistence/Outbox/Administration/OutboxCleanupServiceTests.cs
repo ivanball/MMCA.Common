@@ -9,6 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Infrastructure.Messaging;
+using MMCA.Common.Infrastructure.Messaging.Transports;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.Inbox;
@@ -53,7 +54,8 @@ public sealed class OutboxCleanupServiceTests
     // ── Factory ──
     private static (OutboxCleanupService Sut, Mocks Mocks) CreateSut(
         OutboxSettings outboxSettings,
-        MessageBusSettings? messageBusSettings = null)
+        MessageBusSettings? messageBusSettings = null,
+        InboxSettings? inboxSettings = null)
     {
         var scopeFactory = new Mock<IServiceScopeFactory>();
 
@@ -72,7 +74,7 @@ public sealed class OutboxCleanupServiceTests
             scopeFactory.Object,
             logger.Object,
             Options.Create(outboxSettings),
-            Options.Create(messageBusSettings ?? new MessageBusSettings()),
+            new InboxPosture(messageBusSettings ?? new MessageBusSettings(), inboxSettings ?? new InboxSettings()),
             new FrameworkTableTargets(registry.Object, resolver.Object), timeProvider: TimeProvider.System);
 
         return (sut, new Mocks(scopeFactory, logger, registry, resolver));
@@ -404,7 +406,7 @@ public sealed class OutboxCleanupServiceTests
             "the unreachable source is reported per-source instead of aborting the sweep");
     }
 
-    // ── Purge sweep: inbox purge is gated on MessageBus:EnableInbox (off by default) ──
+    // -- Purge sweep: inbox purge is gated on the resolved inbox posture (off for the in-process default) --
     [Fact]
     public async Task PurgeSweep_InboxDisabled_LeavesOldInboxRowsUntouched()
     {
@@ -433,7 +435,7 @@ public sealed class OutboxCleanupServiceTests
 
         (await context.Set<OutboxMessage>().AsNoTracking().CountAsync(CancellationToken.None)).Should().Be(0);
         (await context.Set<InboxMessage>().AsNoTracking().CountAsync(CancellationToken.None)).Should().Be(
-            1, "inbox purging must not run while MessageBus:EnableInbox is false");
+            1, "inbox purging must not run while the host has no inbox");
         logger.Verify(
             l => l.Log(
                 LogLevel.Information,
@@ -464,7 +466,8 @@ public sealed class OutboxCleanupServiceTests
             [DataSourceKey.Default(DataSource.Sqlite)],
             new OutboxSettings { RetentionDays = 7, CleanupIntervalHours = 1, DataSource = DataSource.Sqlite },
             observedLogEvent: InboxPurgedEvent,
-            new MessageBusSettings { EnableInbox = true });
+            new MessageBusSettings { Provider = MessageBusProviders.RabbitMq },
+            new InboxSettings { RetentionDays = 7 });
         await using var scope = scopeServices;
         using var service = sut;
 
@@ -478,6 +481,139 @@ public sealed class OutboxCleanupServiceTests
         remaining.Should().BeEquivalentTo(
             [recentInbox.Id],
             "inbox rows processed before the retention cutoff are purged; newer rows survive");
+    }
+
+    // -- M7 (EVT-5): the inbox keeps its own window (Inbox:RetentionDays, default 30), so the dedup
+    // horizon is no longer the outbox's 7 days --
+    [Fact]
+    public async Task PurgeSweep_InboxWindowIsIndependentOfTheOutboxWindow()
+    {
+        var timeProvider = new FakeTimeProvider(SweepStart);
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync(CancellationToken.None);
+        await using var context = CleanupTestContext.Create(connection);
+
+        var processedPastOutboxWindow = ProcessedOutboxMessage(SweepStart.UtcDateTime.AddDays(-8));
+        var inboxInsideInboxWindow = InboxMessageProcessedOn(SweepStart.UtcDateTime.AddDays(-8));
+        var inboxPastInboxWindow = InboxMessageProcessedOn(SweepStart.UtcDateTime.AddDays(-31));
+        context.AddRange(processedPastOutboxWindow, inboxInsideInboxWindow, inboxPastInboxWindow);
+        await context.SaveChangesAsync(CancellationToken.None);
+
+        var (sut, sweepObserved, _, scopeServices) = CreateSweepSut(
+            timeProvider,
+            _ => context,
+            [DataSourceKey.Default(DataSource.Sqlite)],
+            new OutboxSettings { RetentionDays = 7, CleanupIntervalHours = 1, DataSource = DataSource.Sqlite },
+            observedLogEvent: InboxPurgedEvent,
+            new MessageBusSettings { Provider = MessageBusProviders.RabbitMq });
+        await using var scope = scopeServices;
+        using var service = sut;
+
+        await service.StartAsync(CancellationToken.None);
+        await FakeClockLoop.AdvanceUntilAsync(timeProvider, TimeSpan.FromHours(1), sweepObserved);
+        await service.StopAsync(CancellationToken.None);
+
+        (await context.Set<OutboxMessage>().AsNoTracking().CountAsync(CancellationToken.None))
+            .Should().Be(0, "the processed row is past the 7-day outbox window");
+        (await context.Set<InboxMessage>().AsNoTracking().Select(m => m.Id).ToListAsync(CancellationToken.None))
+            .Should().BeEquivalentTo(
+                [inboxInsideInboxWindow.Id],
+                "the inbox keeps its rows for its own 30-day default, not for the outbox's 7 days");
+    }
+
+    // -- M7 (EVT-109): RetentionDays = 0 keeps processed rows forever but no longer switches the
+    // dead-letter sweep off with it --
+    [Fact]
+    public async Task PurgeSweep_RetentionDaysZero_StillSweepsDeadLettersOnTheirOwnWindow()
+    {
+        var timeProvider = new FakeTimeProvider(SweepStart);
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync(CancellationToken.None);
+        await using var context = CleanupTestContext.Create(connection);
+
+        var oldProcessed = ProcessedOutboxMessage(SweepStart.UtcDateTime.AddDays(-100));
+        var oldDeadLetter = DeadLetteredOutboxMessage(SweepStart.UtcDateTime.AddDays(-31), retryCount: 3);
+        var recentDeadLetter = DeadLetteredOutboxMessage(SweepStart.UtcDateTime.AddDays(-1), retryCount: 3);
+        context.AddRange(oldProcessed, oldDeadLetter, recentDeadLetter);
+        await context.SaveChangesAsync(CancellationToken.None);
+
+        var (sut, sweepObserved, _, scopeServices) = CreateSweepSut(
+            timeProvider,
+            _ => context,
+            [DataSourceKey.Default(DataSource.Sqlite)],
+            new OutboxSettings { RetentionDays = 0, DeadLetterRetentionDays = 30, CleanupIntervalHours = 1, DataSource = DataSource.Sqlite },
+            observedLogEvent: DeadLetterPurgedEvent);
+        await using var scope = scopeServices;
+        using var service = sut;
+
+        await service.StartAsync(CancellationToken.None);
+        await FakeClockLoop.AdvanceUntilAsync(timeProvider, TimeSpan.FromHours(1), sweepObserved);
+        await service.StopAsync(CancellationToken.None);
+
+        (await context.Set<OutboxMessage>().AsNoTracking().Select(m => m.Id).ToListAsync(CancellationToken.None))
+            .Should().BeEquivalentTo(
+                [oldProcessed.Id, recentDeadLetter.Id],
+                "processed rows are kept forever at RetentionDays 0, while dead letters still expire after 30 days");
+    }
+
+    // -- M7 (EVT-109): with both outbox windows off the inbox window alone keeps the service running --
+    [Fact]
+    public async Task PurgeSweep_BothOutboxWindowsZero_StillPurgesTheInbox()
+    {
+        var timeProvider = new FakeTimeProvider(SweepStart);
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync(CancellationToken.None);
+        await using var context = CleanupTestContext.Create(connection);
+
+        var oldProcessed = ProcessedOutboxMessage(SweepStart.UtcDateTime.AddDays(-100));
+        var oldDeadLetter = DeadLetteredOutboxMessage(SweepStart.UtcDateTime.AddDays(-100), retryCount: 3);
+        var oldInbox = InboxMessageProcessedOn(SweepStart.UtcDateTime.AddDays(-31));
+        context.AddRange(oldProcessed, oldDeadLetter, oldInbox);
+        await context.SaveChangesAsync(CancellationToken.None);
+
+        var (sut, sweepObserved, _, scopeServices) = CreateSweepSut(
+            timeProvider,
+            _ => context,
+            [DataSourceKey.Default(DataSource.Sqlite)],
+            new OutboxSettings { RetentionDays = 0, CleanupIntervalHours = 1, DataSource = DataSource.Sqlite },
+            observedLogEvent: InboxPurgedEvent,
+            new MessageBusSettings { Provider = MessageBusProviders.RabbitMq });
+        await using var scope = scopeServices;
+        using var service = sut;
+
+        await service.StartAsync(CancellationToken.None);
+        await FakeClockLoop.AdvanceUntilAsync(timeProvider, TimeSpan.FromHours(1), sweepObserved);
+        await service.StopAsync(CancellationToken.None);
+
+        (await context.Set<OutboxMessage>().AsNoTracking().CountAsync(CancellationToken.None))
+            .Should().Be(2, "both outbox windows are off, so neither outbox row is touched");
+        (await context.Set<InboxMessage>().AsNoTracking().CountAsync(CancellationToken.None))
+            .Should().Be(0, "the inbox window runs on its own");
+    }
+
+    // -- M7 (EVT-105): an explicit EnableInbox=true on the in-process provider resolves to no inbox,
+    // so it cannot keep the cleanup service alive on its own --
+    [Fact]
+    public async Task ExecuteAsync_InProcessWithEnableInboxTrueAndOutboxWindowsZero_IsDisabled()
+    {
+        var (sut, mocks) = CreateSut(
+            new OutboxSettings { RetentionDays = 0 },
+            new MessageBusSettings { Provider = MessageBusProviders.InProcess, EnableInbox = true });
+        using var service = sut;
+
+        await service.StartAsync(CancellationToken.None);
+        await service.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(30));
+        await service.StopAsync(CancellationToken.None);
+
+        mocks.ScopeFactory.Verify(f => f.CreateScope(), Times.Never);
+        mocks.Logger.Verify(
+            l => l.Log(
+                LogLevel.Information,
+                It.Is<EventId>(e => e.Name == "LogCleanupDisabled"),
+                It.IsAny<It.IsAnyType>(),
+                null,
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Once);
     }
 
     // ── Helpers ──
@@ -508,7 +644,8 @@ public sealed class OutboxCleanupServiceTests
             IReadOnlyCollection<DataSourceKey> registrySources,
             OutboxSettings settings,
             string observedLogEvent,
-            MessageBusSettings? messageBusSettings = null)
+            MessageBusSettings? messageBusSettings = null,
+            InboxSettings? inboxSettings = null)
     {
         var dbContextFactory = new Mock<IDbContextFactory>();
         dbContextFactory
@@ -549,7 +686,7 @@ public sealed class OutboxCleanupServiceTests
             scopeServices.GetRequiredService<IServiceScopeFactory>(),
             logger.Object,
             Options.Create(settings),
-            Options.Create(messageBusSettings ?? new MessageBusSettings()),
+            new InboxPosture(messageBusSettings ?? new MessageBusSettings(), inboxSettings ?? new InboxSettings()),
             new FrameworkTableTargets(registry.Object, resolver.Object),
             timeProvider);
 

@@ -45,6 +45,70 @@ public sealed class BrokerReceivePipelineTests
         harness.Inbox.Completed.Should().ContainSingle();
     }
 
+    // -- EVT-5 (M7): the consumer-side inbox horizon. An event older than Inbox:RetentionDays may have
+    // had its inbox rows purged, so running it again could repeat its side effects: it is
+    // dead-lettered unrun. A resubmit from a broker dead-letter queue (kept forever by default) is
+    // the route that reaches this. --
+    private static readonly DateTimeOffset HorizonNow = new(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task AnEventOlderThanTheInboxHorizon_IsDeadLetteredWithoutRunningItsHandlers()
+    {
+        var harness = Harness.Create(timeProvider: new FakeTimeProvider(HorizonNow));
+        var message = await harness.PublishAsync(new PipelineEvent("stale") { DateOccurred = HorizonNow.UtcDateTime.AddDays(-31) });
+
+        var dispositions = await InMemoryBroker.DeliverAsync(harness.Pipeline, message, TestContext.Current.CancellationToken);
+
+        dispositions.Should().ContainSingle().Which.Should().BeOfType<BrokerDisposition.DeadLetter>()
+            .Which.Reason.Should().Be(BrokerReceivePipeline.PastInboxHorizonReason);
+        harness.Handler.Calls.Should().Be(0, "its inbox rows may be gone, so the handlers cannot be proven not to have run");
+        harness.ScopeCount.Should().Be(0, "the check runs before any consume attempt opens a scope");
+        harness.PipelineLog.Entries.Should().ContainSingle(e => e.Level == LogLevel.Warning && e.Message.Contains("Inbox:RetentionDays"));
+    }
+
+    [Fact]
+    public async Task AnEventInsideTheInboxHorizon_RunsItsHandlers()
+    {
+        var harness = Harness.Create(timeProvider: new FakeTimeProvider(HorizonNow));
+        var message = await harness.PublishAsync(new PipelineEvent("fresh") { DateOccurred = HorizonNow.UtcDateTime.AddDays(-29) });
+
+        var dispositions = await InMemoryBroker.DeliverAsync(harness.Pipeline, message, TestContext.Current.CancellationToken);
+
+        dispositions.Should().ContainSingle().Which.Should().Be(BrokerDisposition.Complete);
+        harness.Handler.Calls.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task TheInboxHorizon_FollowsInboxRetentionDays()
+    {
+        var harness = Harness.Create(
+            timeProvider: new FakeTimeProvider(HorizonNow),
+            extraSettings: new Dictionary<string, string?> { ["Inbox:RetentionDays"] = "3" });
+        var message = await harness.PublishAsync(new PipelineEvent("four-days") { DateOccurred = HorizonNow.UtcDateTime.AddDays(-4) });
+
+        var dispositions = await InMemoryBroker.DeliverAsync(harness.Pipeline, message, TestContext.Current.CancellationToken);
+
+        dispositions.Should().ContainSingle().Which.Should().BeOfType<BrokerDisposition.DeadLetter>()
+            .Which.Reason.Should().Be(BrokerReceivePipeline.PastInboxHorizonReason);
+    }
+
+    [Theory]
+    [InlineData("Inbox:RetentionDays", "0")]
+    [InlineData("MessageBus:EnableInbox", "false")]
+    public async Task WithNoInboxHorizon_AnOldEventStillRuns(string key, string value)
+    {
+        // RetentionDays 0 keeps inbox rows forever, and a host with no inbox has nothing to dedupe
+        // against: either way age proves nothing, so the event runs.
+        var harness = Harness.Create(
+            timeProvider: new FakeTimeProvider(HorizonNow),
+            extraSettings: new Dictionary<string, string?> { [key] = value });
+        var message = await harness.PublishAsync(new PipelineEvent("ancient") { DateOccurred = HorizonNow.UtcDateTime.AddDays(-400) });
+
+        var dispositions = await InMemoryBroker.DeliverAsync(harness.Pipeline, message, TestContext.Current.CancellationToken);
+
+        dispositions.Should().ContainSingle().Which.Should().Be(BrokerDisposition.Complete);
+        harness.Handler.Calls.Should().Be(1);
+    }
     [Fact]
     public async Task AMessageTheInboxAlreadyRecorded_IsCompletedWithoutRunningTheHandlers()
     {
@@ -368,7 +432,8 @@ public sealed class BrokerReceivePipelineTests
             string[]? redeliveryIntervals = null,
             TimeSpan? maxRedeliveryDelay = null,
             TimeProvider? timeProvider = null,
-            Action? onHandle = null)
+            Action? onHandle = null,
+            IReadOnlyDictionary<string, string?>? extraSettings = null)
         {
             var queueName = "q-" + Guid.NewGuid().ToString("N")[..12];
             var settings = new Dictionary<string, string?>
@@ -380,6 +445,11 @@ public sealed class BrokerReceivePipelineTests
                 ["MessageBus:RetryMaxIntervalSeconds"] = "30",
                 ["Application:Namespace"] = "pipeline-tests",
             };
+            foreach (var (key, value) in extraSettings ?? new Dictionary<string, string?>())
+            {
+                settings[key] = value;
+            }
+
             for (var i = 0; i < (redeliveryIntervals?.Length ?? 0); i++)
             {
                 settings[string.Create(System.Globalization.CultureInfo.InvariantCulture, $"MessageBus:RedeliveryIntervalsSeconds:{i}")] = redeliveryIntervals![i];

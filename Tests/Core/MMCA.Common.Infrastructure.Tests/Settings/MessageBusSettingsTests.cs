@@ -37,15 +37,25 @@ public class MessageBusSettingsTests
     public void IsInboxEnabled_Unset_ResolvesFromTheTransport(string provider, bool expected) =>
         new MessageBusSettings { Provider = provider }.IsInboxEnabled.Should().Be(expected);
 
-    // An explicit value wins in BOTH directions: a host that has not migrated InboxMessages can turn
-    // it off under a broker, and a monolith can turn it on.
+    // On a broker an explicit value wins in BOTH directions: a host that has not migrated
+    // InboxMessages can turn it off, and an explicit true matches the default.
     [Theory]
     [InlineData("RabbitMq", false)]
     [InlineData("AzureServiceBus", false)]
-    [InlineData("InProcess", true)]
+    [InlineData("RabbitMq", true)]
     public void IsInboxEnabled_Explicit_OverridesTheTransportDefault(string provider, bool configured) =>
         new MessageBusSettings { Provider = provider, EnableInbox = configured }
             .IsInboxEnabled.Should().Be(configured);
+
+    // EVT-105: the in-process provider never wires an inbox (AddBrokerMessaging registers it only for a
+    // broker), so an explicit true resolves to off and every reader agrees there is no dedup store.
+    [Theory]
+    [InlineData("InProcess", true)]
+    [InlineData("InProcess", false)]
+    [InlineData("", true)]
+    public void IsInboxEnabled_InProcess_IsOffWhateverEnableInboxSays(string provider, bool configured) =>
+        new MessageBusSettings { Provider = provider, EnableInbox = configured }
+            .IsInboxEnabled.Should().BeFalse();
 
     // Unset resolves from the transport, same shape as the inbox: a broker deployment publishes
     // exclusively through the outbox, while an in-process host dispatches inside the process that

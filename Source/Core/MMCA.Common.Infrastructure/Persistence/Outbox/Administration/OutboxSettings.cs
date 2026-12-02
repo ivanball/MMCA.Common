@@ -68,15 +68,19 @@ public sealed class OutboxSettings
 
     /// <summary>
     /// Gets the number of days a <b>processed</b> outbox message is retained before
-    /// <c>OutboxCleanupService</c> purges it. Set to <c>0</c> to disable purging (rows are kept
-    /// indefinitely — the pre-1.x behavior). Defaults to <c>7</c>.
+    /// <c>OutboxCleanupService</c> purges it. Set to <c>0</c> to keep processed rows indefinitely;
+    /// that switches off only this sweep, not the dead-letter or inbox sweeps, which run on their
+    /// own windows (<see cref="DeadLetterRetentionDays"/>, <c>Inbox:RetentionDays</c>). Defaults to
+    /// <c>7</c>.
     /// </summary>
     [Range(0, 3650)]
     public int RetentionDays { get; init; } = 7;
 
     /// <summary>
     /// Gets how often, in hours, <c>OutboxCleanupService</c> runs its purge sweep across every
-    /// relational data source in use. Ignored when <see cref="RetentionDays"/> is <c>0</c>.
+    /// relational data source in use. Ignored when every retention window is off
+    /// (<see cref="RetentionDays"/>, the dead-letter window and, where the host has an inbox,
+    /// <c>Inbox:RetentionDays</c>), because the service then does not run.
     /// Defaults to <c>6</c>.
     /// </summary>
     [Range(1, 168)]
@@ -113,12 +117,14 @@ public sealed class OutboxSettings
     public int RetryBackoffBaseSeconds { get; init; } = 10;
 
     /// <summary>
-    /// Gets the number of days a <b>dead-lettered</b> outbox message (retries exhausted, never
-    /// delivered) is retained before <c>OutboxCleanupService</c> purges it. <c>0</c> (the default)
-    /// falls back to <see cref="RetentionDays"/>. Set it higher than <see cref="RetentionDays"/>
-    /// to keep failed payloads around longer for diagnosis and manual replay. The window runs from
-    /// the last failed attempt (the row's <c>LockedUntil</c> stamp, falling back to
-    /// <c>OccurredOn</c>), which a replay resets.
+    /// Gets the number of days a <b>dead-lettered</b> outbox message (retries exhausted or event type
+    /// unresolvable, never delivered) is retained before <c>OutboxCleanupService</c> purges it.
+    /// <c>0</c> (the default) falls back to <see cref="RetentionDays"/>, so dead letters are kept
+    /// forever only when both are 0. Set it higher than <see cref="RetentionDays"/> to keep failed
+    /// payloads around longer for diagnosis and manual replay; it is honoured even when
+    /// <see cref="RetentionDays"/> is 0. The window runs from the moment the row was dead-lettered
+    /// (its <c>DeadLetteredOn</c> stamp), which a replay clears and the next dead-lettering stamps
+    /// again.
     /// </summary>
     [Range(0, 3650)]
     public int DeadLetterRetentionDays { get; init; }

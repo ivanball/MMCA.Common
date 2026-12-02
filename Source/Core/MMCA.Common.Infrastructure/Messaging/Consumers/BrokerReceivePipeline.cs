@@ -16,7 +16,8 @@ namespace MMCA.Common.Infrastructure.Messaging.Consumers;
 /// subscription's consumer (inbox, origin restore, handlers) with in-process exponential retry, each
 /// attempt in a FRESH DI scope. When every retry fails it asks the transport for a second-level
 /// redelivery on the host's queue, and once those are spent too it dead-letters the message, logging
-/// one Error and counting <c>broker.fault.count</c>.
+/// one Error and counting <c>broker.fault.count</c>. An event older than the host's inbox horizon
+/// (<c>Inbox:RetentionDays</c>) is dead-lettered with one Warning before any handler runs.
 /// <para>
 /// It never throws for a handler or payload failure. The only exception it lets out is the
 /// <see cref="OperationCanceledException"/> of the host's own token, and the transport then leaves the
@@ -34,6 +35,13 @@ internal sealed partial class BrokerReceivePipeline : IBrokerReceivePipeline
     /// <summary>The dead-letter reason for a message whose handlers failed every retry and redelivery.</summary>
     internal const string HandlerFailedReason = "handler-failed";
 
+    /// <summary>
+    /// The dead-letter reason for an event older than this host's inbox horizon
+    /// (<c>Inbox:RetentionDays</c>): its inbox rows may already be purged, so running its handlers
+    /// could repeat work the inbox can no longer prove was done.
+    /// </summary>
+    internal const string PastInboxHorizonReason = "past-inbox-horizon";
+
     /// <summary>The longest dead-letter detail written; brokers cap the description they store.</summary>
     private const int MaxDetailLength = 1024;
 
@@ -44,21 +52,28 @@ internal sealed partial class BrokerReceivePipeline : IBrokerReceivePipeline
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<BrokerReceivePipeline> _logger;
     private readonly Dictionary<string, Type> _consumerTypes;
+    private readonly TimeSpan? _inboxHorizon;
 
     /// <summary>Initializes a new instance of the <see cref="BrokerReceivePipeline"/> class.</summary>
     /// <param name="topology">The host's topology.</param>
     /// <param name="scopeFactory">Creates the fresh scope of each attempt.</param>
     /// <param name="settings">The bound <c>MessageBus</c> section (retry and redelivery policy).</param>
     /// <param name="maxRedeliveryDelay">The selected transport's redelivery delay cap, or <see langword="null"/>.</param>
-    /// <param name="timeProvider">The clock retry delays wait on.</param>
+    /// <param name="timeProvider">The clock retry delays wait on, and the inbox horizon is measured against.</param>
     /// <param name="logger">The pipeline's logger.</param>
+    /// <param name="inboxHorizon">
+    /// How long this host's inbox keeps its rows (<c>Inbox:RetentionDays</c>), or <see langword="null"/>
+    /// when the host has no inbox or keeps its rows forever. An event that occurred longer ago than this
+    /// is dead-lettered without running any handler.
+    /// </param>
     public BrokerReceivePipeline(
         BrokerTopology topology,
         IServiceScopeFactory scopeFactory,
         MessageBusSettings settings,
         TimeSpan? maxRedeliveryDelay,
         TimeProvider timeProvider,
-        ILogger<BrokerReceivePipeline> logger)
+        ILogger<BrokerReceivePipeline> logger,
+        TimeSpan? inboxHorizon)
     {
         ArgumentNullException.ThrowIfNull(topology);
         ArgumentNullException.ThrowIfNull(scopeFactory);
@@ -72,6 +87,7 @@ internal sealed partial class BrokerReceivePipeline : IBrokerReceivePipeline
         _redeliveryIntervals = BrokerTransportPolicies.BuildRedeliveryIntervals(settings, maxRedeliveryDelay);
         _timeProvider = timeProvider;
         _logger = logger;
+        _inboxHorizon = inboxHorizon;
         _consumerTypes = topology.Subscriptions.ToDictionary(
             s => s.EventName,
             BrokerConsumerBuilder.ConsumerTypeFor,
@@ -92,6 +108,15 @@ internal sealed partial class BrokerReceivePipeline : IBrokerReceivePipeline
         }
 
         activity?.SetTag("mmca.event.name", subscription.EventName);
+
+        if (IsPastInboxHorizon(integrationEvent, out var age))
+        {
+            LogPastInboxHorizon(_logger, subscription.EventType.Name, integrationEvent.MessageId, _topology.QueueName, age, _inboxHorizon!.Value);
+            activity?.SetStatus(ActivityStatusCode.Error, PastInboxHorizonReason);
+            return new BrokerDisposition.DeadLetter(
+                PastInboxHorizonReason,
+                $"The event occurred {age} ago, beyond this host's inbox horizon of {_inboxHorizon.Value} (Inbox:RetentionDays): its inbox rows may be purged, so its handlers were not run.");
+        }
 
         var failure = await ConsumeWithRetryAsync(_consumerTypes[subscription.EventName], integrationEvent, message.Headers, cancellationToken)
             .ConfigureAwait(false);
@@ -269,6 +294,26 @@ internal sealed partial class BrokerReceivePipeline : IBrokerReceivePipeline
         return activity;
     }
 
+    /// <summary>
+    /// Whether <paramref name="integrationEvent"/> occurred longer ago than the inbox keeps its rows.
+    /// The inbox purge deletes a row once its <c>ProcessedOn</c> passes the horizon, and a row is
+    /// never processed before its event occurred, so an event still inside the horizon always finds
+    /// the rows of any earlier delivery; one outside it may not, and would then run its handlers
+    /// again. An event with no occurrence stamp (the default value) has no provable age and is let
+    /// through.
+    /// </summary>
+    private bool IsPastInboxHorizon(IIntegrationEvent integrationEvent, out TimeSpan age)
+    {
+        age = TimeSpan.Zero;
+        if (_inboxHorizon is not { } horizon || integrationEvent.DateOccurred == default)
+        {
+            return false;
+        }
+
+        age = _timeProvider.GetUtcNow().UtcDateTime - integrationEvent.DateOccurred;
+        return age > horizon;
+    }
+
     /// <summary>Every exception message in the chain, innermost cause included, on one line.</summary>
     private static string Describe(Exception failure)
     {
@@ -289,6 +334,9 @@ internal sealed partial class BrokerReceivePipeline : IBrokerReceivePipeline
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Broker message {BrokerMessageId} on queue {Queue} does not deserialize to {EventType}; dead-lettered as poison")]
     private static partial void LogPoison(ILogger logger, Exception? ex, string eventType, string queue, string brokerMessageId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Integration event {EventType} (message {MessageId}) on queue {Queue} occurred {Age} ago, beyond the inbox horizon of {Horizon} (Inbox:RetentionDays); dead-lettered without running its handlers")]
+    private static partial void LogPastInboxHorizon(ILogger logger, string eventType, Guid messageId, string queue, TimeSpan age, TimeSpan horizon);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Integration event {EventType} (message {MessageId}) failed attempt {Attempt} of {Attempts}; retrying in a fresh scope")]
     private static partial void LogAttemptFailed(ILogger logger, Exception ex, string eventType, Guid messageId, int attempt, int attempts);

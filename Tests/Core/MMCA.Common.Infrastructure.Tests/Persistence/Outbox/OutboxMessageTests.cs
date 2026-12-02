@@ -129,6 +129,22 @@ public sealed class OutboxMessageTests
             "a cached null would make the retry for a late-loading assembly a guaranteed dead letter");
     }
 
+    // -- EVT-101: a stored name naming a type that is not an event is unresolvable, so a tampered or
+    // foreign row dead-letters as type_unresolvable instead of materializing its payload --
+    [Fact]
+    public void DeserializeEvent_NameOfANonEventType_ReturnsNullAndIsNotCached()
+    {
+        var foreignType = typeof(UriBuilder).AssemblyQualifiedName!;
+
+        new OutboxMessage { EventType = foreignType, Payload = """{"Host":"example.invalid"}""" }
+            .DeserializeEvent().Should().BeNull("the payload must never be materialized into a type outside the contract");
+
+        OutboxMessage.IsEventTypeCached(foreignType).Should().BeFalse(
+            "an out-of-contract resolution is a failure, and a failure is never cached");
+        OutboxMessage.ResolveStoredEventType(foreignType).Should().BeNull(
+            "the republish path resolves through the same rule");
+    }
+
     // ── Ordering key ──
     [Fact]
     public void FromDomainEvent_CopiesTheOrderingKey_WhenTheEventDeclaresOne()
