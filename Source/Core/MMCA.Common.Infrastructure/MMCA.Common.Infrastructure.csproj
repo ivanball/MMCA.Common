@@ -27,6 +27,13 @@
     <!-- Docker-gated RabbitMQ tier (outside the .slnx): drives the built-in RabbitMQ transport against
          a real broker (exchanges, delay queues, the error queue, competing consumers). -->
     <InternalsVisibleTo Include="MMCA.Common.Infrastructure.RabbitMq.Tests" />
+    <!-- The cloud adapter packages share one transport-failure classification (TransportFailure),
+         so every adapter maps the same SDK exception to the same outcome. Sharing the internal
+         predicate keeps one implementation without widening the framework's public surface (the
+         same reasoning as Domain's grant to Application); the packages ship in lockstep (ADR-016). -->
+    <InternalsVisibleTo Include="MMCA.Common.Aws" />
+    <InternalsVisibleTo Include="MMCA.Common.Azure" />
+    <InternalsVisibleTo Include="MMCA.Common.Gcp" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

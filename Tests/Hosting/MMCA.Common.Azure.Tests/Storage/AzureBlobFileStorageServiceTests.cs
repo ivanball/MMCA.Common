@@ -40,6 +40,36 @@ public sealed class AzureBlobFileStorageServiceTests
         result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
     }
 
+    // G28-5: the shared transport-failure classification. A timeout after the client's own retries is
+    // a Result failure, as on S3 and Cloud Storage.
+    [Fact]
+    public async Task UploadAsync_ATimeout_IsTheUploadFailedResult()
+    {
+        _blob.Setup(b => b.UploadAsync(It.IsAny<Stream>(), It.IsAny<BlobUploadOptions>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TimeoutException("The operation has timed out"));
+        await using var content = new MemoryStream([1]);
+
+        var result = await CreateSut().UploadAsync("a.png", content, "image/png", FileUploadOptions.None, TestContext.Current.CancellationToken);
+
+        result.Errors.Should().ContainSingle().Which.Code.Should().Be("FileStorage.UploadFailed");
+    }
+
+    // G28-5: once the caller has cancelled, nothing is a transport failure, so an aborted call's
+    // IOException propagates instead of becoming a failed Result.
+    [Fact]
+    public async Task UploadAsync_ATransportFailureDuringTheCallersCancellation_Propagates()
+    {
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        _blob.Setup(b => b.UploadAsync(It.IsAny<Stream>(), It.IsAny<BlobUploadOptions>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("connection aborted"));
+        await using var content = new MemoryStream([1]);
+
+        var act = () => CreateSut().UploadAsync("a.png", content, "image/png", FileUploadOptions.None, cancellation.Token);
+
+        await act.Should().ThrowAsync<IOException>();
+    }
+
     [Fact]
     public async Task UploadAsync_TheCallersOwnCancellation_StillPropagates()
     {

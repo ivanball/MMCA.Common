@@ -4,6 +4,7 @@ using Google.Cloud.Storage.V1;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Storage;
+using MMCA.Common.Infrastructure.Diagnostics;
 using MMCA.Common.Shared.Abstractions;
 using StorageObject = Google.Apis.Storage.v1.Data.Object;
 
@@ -73,7 +74,7 @@ public sealed class GcsFileStorageService(
                 message: "The file could not be stored.",
                 source: nameof(GcsFileStorageService)));
         }
-        catch (Exception ex) when (IsTransportFailure(ex, cancellationToken))
+        catch (Exception ex) when (TransportFailure.IsTransient(ex, cancellationToken))
         {
             logger.LogError(ex, "Cloud Storage object upload failed");
             return Result.Failure<Uri>(Error.Unavailable(
@@ -105,7 +106,7 @@ public sealed class GcsFileStorageService(
                 message: "The file could not be deleted.",
                 source: nameof(GcsFileStorageService)));
         }
-        catch (Exception ex) when (IsTransportFailure(ex, cancellationToken))
+        catch (Exception ex) when (TransportFailure.IsTransient(ex, cancellationToken))
         {
             logger.LogError(ex, "Cloud Storage object delete failed");
             return Result.Failure(Error.Unavailable(
@@ -114,14 +115,4 @@ public sealed class GcsFileStorageService(
                 source: nameof(GcsFileStorageService)));
         }
     }
-
-    /// <summary>
-    /// A failure that never produced a service response: a connect or DNS failure, a dropped
-    /// connection, or a timeout after the client's own retries (surfaced as an
-    /// <see cref="OperationCanceledException"/> the caller did not request). The caller's own
-    /// cancellation is not one and keeps propagating.
-    /// </summary>
-    private static bool IsTransportFailure(Exception exception, CancellationToken cancellationToken) =>
-        exception is HttpRequestException or IOException
-        || exception is OperationCanceledException && !cancellationToken.IsCancellationRequested;
 }
