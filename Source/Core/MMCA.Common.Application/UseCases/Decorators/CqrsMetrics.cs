@@ -9,6 +9,11 @@ namespace MMCA.Common.Application.UseCases.Decorators;
 /// service defaults, <c>ConfigureOpenTelemetry</c>, do this). The meter name is duplicated as a
 /// literal in MMCA.Common.Aspire because that package has no reference to Application.
 /// <para>
+/// The <c>outcome</c> tag takes one of four values: <c>completed</c>, <c>failed</c> (a failure
+/// result), <c>exception</c> (a thrown exception) and <c>cancelled</c> (the caller's own token was
+/// cancelled, a client disconnect or a host shutdown, which is not counted as an exception).
+/// </para>
+/// <para>
 /// The caching query decorator adds the cache hit/miss counters below, so a host can chart the
 /// hit ratio per query and spot a cache that has stopped serving reads.
 /// </para>

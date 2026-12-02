@@ -154,6 +154,73 @@ public sealed class CqrsMetricsTests
             .Which.Tags.Should().Contain("outcome", "exception");
     }
 
+    // ── CQ-5: caller cancellation is its own outcome, not an exception ──
+    [Fact]
+    public async Task CommandDuration_OnCallerCancellation_RecordsCancelledOutcomeAndRethrows()
+    {
+        var (sut, inner) = CreateCommandSut();
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        inner.Setup(x => x.HandleAsync(It.IsAny<CqrsMetricsProbeCommand>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException(cts.Token));
+
+        var measurements = await CaptureAsync(
+            async () =>
+            {
+                var invoke = () => sut.HandleAsync(new CqrsMetricsProbeCommand(), cts.Token);
+                await invoke.Should().ThrowAsync<OperationCanceledException>();
+            },
+            "command",
+            nameof(CqrsMetricsProbeCommand));
+
+        measurements.Should().ContainSingle()
+            .Which.Tags.Should().Contain("outcome", "cancelled");
+    }
+
+    [Fact]
+    public async Task CommandDuration_OnACancellationThatIsNotTheCallers_StillRecordsException()
+    {
+        // A timeout budget's own expiry (or any token other than the caller's) is a failure of the
+        // command, so it keeps the exception outcome.
+        var (sut, inner) = CreateCommandSut();
+        inner.Setup(x => x.HandleAsync(It.IsAny<CqrsMetricsProbeCommand>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException("budget expired"));
+
+        var measurements = await CaptureAsync(
+            async () =>
+            {
+                var invoke = () => sut.HandleAsync(new CqrsMetricsProbeCommand(), CancellationToken.None);
+                await invoke.Should().ThrowAsync<OperationCanceledException>();
+            },
+            "command",
+            nameof(CqrsMetricsProbeCommand));
+
+        measurements.Should().ContainSingle()
+            .Which.Tags.Should().Contain("outcome", "exception");
+    }
+
+    [Fact]
+    public async Task QueryDuration_OnCallerCancellation_RecordsCancelledOutcomeAndRethrows()
+    {
+        var (sut, inner) = CreateQuerySut();
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        inner.Setup(x => x.HandleAsync(It.IsAny<CqrsMetricsProbeQuery>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException(cts.Token));
+
+        var measurements = await CaptureAsync(
+            async () =>
+            {
+                var invoke = () => sut.HandleAsync(new CqrsMetricsProbeQuery(), cts.Token);
+                await invoke.Should().ThrowAsync<OperationCanceledException>();
+            },
+            "query",
+            nameof(CqrsMetricsProbeQuery));
+
+        measurements.Should().ContainSingle()
+            .Which.Tags.Should().Contain("outcome", "cancelled");
+    }
+
     // ── Query duration: success ──
     [Fact]
     public async Task QueryDuration_OnSuccess_RecordsCompletedOutcomeWithQueryTag()

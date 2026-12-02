@@ -1,1 +1,3 @@
 #nullable enable
+*REMOVED*MMCA.Common.Application.Validation.UsCityRules<T>
+*REMOVED*MMCA.Common.Application.Validation.UsCityRules<T>.UsCityRules(System.Linq.Expressions.Expression<System.Func<T, string?>!>! selector, string? codePrefix = null) -> void

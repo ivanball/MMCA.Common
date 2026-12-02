@@ -57,6 +57,17 @@ public sealed partial class LoggingCommandDecorator<TCommand, TResult>(
 
                 return result;
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // The caller cancelled (a client disconnect, a host shutdown): not a failure of the
+                // command, so it is recorded under its own outcome and logged at Debug rather than
+                // inflating the exception outcome. A timeout budget's own expiry is not the caller's
+                // token, so it still falls through to the exception branch below.
+                var elapsed = Stopwatch.GetElapsedTime(startTimestamp);
+                LogCommandCancelled(logger, commandName, (long)elapsed.TotalMilliseconds, correlationId);
+                RecordDuration(commandName, elapsed, "cancelled");
+                throw;
+            }
             catch (Exception ex)
             {
                 var elapsed = Stopwatch.GetElapsedTime(startTimestamp);
@@ -117,4 +128,8 @@ public sealed partial class LoggingCommandDecorator<TCommand, TResult>(
     // correlation id the boundary's row carries too, so the two join.
     [LoggerMessage(Level = LogLevel.Warning, Message = "Command {CommandName} threw {ExceptionType} after {ElapsedMs}ms [CorrelationId: {CorrelationId}]; the exception propagates to the boundary, which logs it with its stack")]
     private static partial void LogCommandException(ILogger logger, string commandName, long elapsedMs, string correlationId, string exceptionType);
+
+    // Debug: a caller that walked away is routine traffic, not an outcome an operator acts on.
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Command {CommandName} cancelled by the caller after {ElapsedMs}ms [CorrelationId: {CorrelationId}]")]
+    private static partial void LogCommandCancelled(ILogger logger, string commandName, long elapsedMs, string correlationId);
 }

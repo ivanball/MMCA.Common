@@ -6,9 +6,9 @@ using MMCA.Common.Shared.ValueObjects.Contact;
 namespace MMCA.Common.Application.Tests.Validation;
 
 /// <summary>
-/// The US address rule classes (<see cref="UsCityRules{T}"/>, <see cref="UsStateRules{T}"/>,
-/// <see cref="UsZipCodeRules{T}"/>) composed over an <see cref="Address"/> the way an app composes
-/// them: a US address needs a city, state and ZIP code; the state must be a USPS region code and the
+/// The US address rule classes (<see cref="UsStateRules{T}"/>, <see cref="UsZipCodeRules{T}"/>)
+/// composed over an <see cref="Address"/> the way an app composes them (a required city comes from
+/// <c>RequiredStringRules</c>, not a US rule): a US address needs a state and ZIP code; the state must be a USPS region code and the
 /// ZIP code 5 digits or ZIP+4; an empty field reports only that it is required; a code prefix gives
 /// each rule its own code; and the plain <see cref="AddressValidator"/> is unchanged.
 /// </summary>
@@ -28,11 +28,11 @@ public sealed class UsAddressValidationRulesTests
         _validator.Validate(Address("1 Main St", "Anytown", state, zip)).IsValid.Should().BeTrue();
 
     [Fact]
-    public void MissingCityStateAndZip_AreEachRequired()
+    public void MissingStateAndZip_AreEachRequired()
     {
         var result = _validator.Validate(Address("1 Main St", city: null, state: null, zip: null));
 
-        result.Errors.Select(e => e.PropertyName).Should().BeEquivalentTo("City", "State", "ZipCode");
+        result.Errors.Select(e => e.PropertyName).Should().BeEquivalentTo("State", "ZipCode");
         result.Errors.Should().OnlyContain(e => e.ErrorMessage.StartsWith("You must enter", StringComparison.Ordinal),
             "an empty field reports only that it is required, not also that its format is wrong");
     }
@@ -81,7 +81,7 @@ public sealed class UsAddressValidationRulesTests
         var result = validator.Validate(Address("1 Main St", city: null, state: null, zip: null));
 
         result.Errors.Select(e => e.ErrorCode).Should().BeEquivalentTo(
-            "Checkout.Shipping.City.Required", "Checkout.Shipping.State.Required", "Checkout.Shipping.ZipCode.Required");
+            "Checkout.Shipping.State.Required", "Checkout.Shipping.ZipCode.Required");
     }
 
     private static Address Address(string line1, string? city, string? state, string? zip) =>
@@ -92,7 +92,6 @@ public sealed class UsAddressValidationRulesTests
     {
         public UsAddressProbeValidator(string? codePrefix)
         {
-            Include(new UsCityRules<Address>(p => p.City, codePrefix is null ? null : $"{codePrefix}.City"));
             Include(new UsStateRules<Address>(p => p.State, codePrefix is null ? null : $"{codePrefix}.State"));
             Include(new UsZipCodeRules<Address>(p => p.ZipCode, codePrefix is null ? null : $"{codePrefix}.ZipCode"));
         }
