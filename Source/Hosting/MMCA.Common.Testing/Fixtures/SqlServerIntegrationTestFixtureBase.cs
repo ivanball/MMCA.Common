@@ -16,17 +16,33 @@ namespace MMCA.Common.Testing.Fixtures;
 /// <para>
 /// Overrides are pushed through <b>process environment variables</b> set before the host is built,
 /// because the host reads its connection string / settings at configure-time. The environment is
-/// forced to <c>Testing</c> so <c>appsettings.Development.json</c> (which points the module's
-/// <c>DataSources</c> entry at <c>localhost</c>) does not load; with only <c>appsettings.json</c> (no
-/// <c>DataSources</c> section) the resolver collapses onto the overridden top-level connection string.
+/// forced to <c>Testing</c> so <c>appsettings.Development.json</c> does not load, and the top-level
+/// <c>ConnectionStrings:SQLServerConnectionString</c> points at the throwaway database.
+/// </para>
+/// <para>
+/// A host's <c>appsettings.json</c> normally names its own database under a <c>DataSources</c> entry
+/// too (<c>DataSources:Identity:SQLServerConnectionString</c> pointing at a <c>localhost</c> database
+/// for standalone runs), and a named entry wins over the top-level string for that module. So the base
+/// also reads the host's <c>appsettings.json</c> and <c>appsettings.Testing.json</c> (from the content
+/// root <c>WebApplicationFactory</c> uses: the project directory in the Mvc.Testing manifest next to
+/// the test assembly, otherwise the test output folder) and re-points every <c>DataSources</c> entry
+/// that declares a <c>SQLServerConnectionString</c> at the same throwaway database. Identical strings
+/// collapse onto one physical source, so migrations, Respawn and the raw-SQL reads through
+/// <see cref="ConnectionString"/> all see one database. A host with no <c>DataSources</c> section gets
+/// nothing extra and the resolver collapses onto the top-level string.
+/// </para>
+/// <para>
 /// Subclasses push their host-specific settings (test JWT keys, throttle lifts, faked gRPC edges) via
-/// <see cref="ConfigureTestEnvironment"/>; every pushed variable is restored on disposal.
+/// <see cref="ConfigureTestEnvironment"/>, which runs after the base's own variables and so can
+/// replace any of them; every pushed variable is restored on disposal.
 /// </para>
 /// </summary>
 /// <typeparam name="TEntryPoint">The service host's entry-point type (its <c>Program</c> class).</typeparam>
 public abstract class SqlServerIntegrationTestFixtureBase<TEntryPoint> : IAsyncLifetime, IIntegrationTestFixture
     where TEntryPoint : class
 {
+    private const string TestEnvironmentName = "Testing";
+
     private readonly Dictionary<string, string?> _originalEnvironment = [];
 
     private string _serverBase = string.Empty;
@@ -72,8 +88,9 @@ public abstract class SqlServerIntegrationTestFixtureBase<TEntryPoint> : IAsyncL
         ConnectionString = CrossServiceFixtureBase.ComposeConnectionString(_serverBase, _databaseName);
 
         // ASPNETCORE_ENVIRONMENT=Testing so appsettings.Development.json (localhost DataSources) is skipped.
-        SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Testing");
+        SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", TestEnvironmentName);
         SetEnvironmentVariable("ConnectionStrings__SQLServerConnectionString", ConnectionString);
+        PushDataSourceOverrides(SetEnvironmentVariable, ConnectionString, AppContext.BaseDirectory);
         ConfigureTestEnvironment(SetEnvironmentVariable);
 
         _factory = CreateFactory();
@@ -141,11 +158,32 @@ public abstract class SqlServerIntegrationTestFixtureBase<TEntryPoint> : IAsyncL
     /// <summary>
     /// Pushes additional host settings as process environment variables before the host is built
     /// (test JWT key material, rate-limit lifts, faked cross-service edges, ...). The base has already
-    /// set <c>ASPNETCORE_ENVIRONMENT=Testing</c> and the top-level SQL connection string; every
-    /// variable pushed through <paramref name="setEnvironmentVariable"/> is restored on disposal.
+    /// set <c>ASPNETCORE_ENVIRONMENT=Testing</c>, the top-level SQL connection string and the host's
+    /// named SQL Server <c>DataSources</c> entries, so a subclass no longer re-points its own entry;
+    /// every variable pushed through <paramref name="setEnvironmentVariable"/> is restored on disposal.
     /// </summary>
     protected virtual void ConfigureTestEnvironment(Action<string, string?> setEnvironmentVariable)
     {
+    }
+
+    /// <summary>
+    /// Points every SQL Server <c>DataSources</c> entry the host declares at
+    /// <paramref name="connectionString"/> (see the class remarks). Internal so the discovery can be
+    /// exercised against a scratch content root without booting a host.
+    /// </summary>
+    internal static void PushDataSourceOverrides(
+        Action<string, string?> setEnvironmentVariable,
+        string connectionString,
+        string baseDirectory)
+    {
+        var contentRoot = HostDataSourceDiscovery.ResolveContentRoot(
+            typeof(TEntryPoint).Assembly.FullName ?? string.Empty,
+            baseDirectory);
+
+        foreach (var name in HostDataSourceDiscovery.ReadSqlServerDataSourceNames(contentRoot, TestEnvironmentName))
+        {
+            setEnvironmentVariable($"DataSources__{name}__SQLServerConnectionString", connectionString);
+        }
     }
 
     private void SetEnvironmentVariable(string key, string? value)
