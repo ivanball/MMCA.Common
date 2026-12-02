@@ -5,7 +5,8 @@ namespace MMCA.Common.UI.Maui.Capabilities.Geo;
 /// <summary>
 /// MAUI <see cref="IMapNavigationService"/>: launches the platform maps app with an
 /// address query via <c>Launcher</c> URIs (<c>geo:</c> on Android, Apple Maps on iOS/Mac,
-/// Bing Maps on Windows). Address-only by design — no geocoding, no location permission.
+/// Bing Maps on Windows), labeled where the platform supports it (see <c>MapLaunchUris</c>).
+/// Address-only by design: no geocoding, no location permission.
 /// Android hosts need a <c>geo</c> intent entry in the manifest <c>&lt;queries&gt;</c> block.
 /// </summary>
 public sealed class MauiMapNavigationService : IMapNavigationService
@@ -15,8 +16,7 @@ public sealed class MauiMapNavigationService : IMapNavigationService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(address);
 
-        var query = Uri.EscapeDataString(address);
-        var uri = BuildPlatformUri(query);
+        var uri = BuildPlatformUri(address, label);
 
         try
         {
@@ -28,22 +28,18 @@ public sealed class MauiMapNavigationService : IMapNavigationService
         }
     }
 
-    private static Uri BuildPlatformUri(string escapedQuery)
+    private static Uri BuildPlatformUri(string address, string? label)
     {
-        // These launcher URIs ARE the per-platform maps integration point — fixed by the OS,
-        // not environment-dependent (S1075 targets configurable paths).
-#pragma warning disable S1075
         if (OperatingSystem.IsAndroid())
         {
-            return new Uri("geo:0,0?q=" + escapedQuery);
+            return MapLaunchUris.ForAndroid(address, label);
         }
 
         if (OperatingSystem.IsIOS() || OperatingSystem.IsMacCatalyst())
         {
-            return new Uri("https://maps.apple.com/?q=" + escapedQuery);
+            return MapLaunchUris.ForApple(address, label);
         }
 
-        return new Uri("bingmaps:?q=" + escapedQuery);
-#pragma warning restore S1075
+        return MapLaunchUris.ForWindows(address);
     }
 }

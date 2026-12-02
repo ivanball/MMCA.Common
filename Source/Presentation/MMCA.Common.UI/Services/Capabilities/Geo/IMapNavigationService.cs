@@ -9,7 +9,9 @@ public interface IMapNavigationService
 {
     /// <summary>
     /// Opens maps pointed at <paramref name="address"/>, labeled <paramref name="label"/>
-    /// where the platform supports it. Returns whether a maps UI was opened.
+    /// where the platform supports it: the pin name on Android and Apple Maps, searched together
+    /// with the address on the web, not applied by Windows' address search. A blank label, or one
+    /// the address already contains, is ignored. Returns whether a maps UI was opened.
     /// </summary>
     Task<bool> OpenAddressAsync(string address, string? label, CancellationToken cancellationToken = default);
 }
