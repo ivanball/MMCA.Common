@@ -42,8 +42,15 @@ public sealed partial class InternalCommandAdministration(
     /// <summary>Upper bound on one page, so an admin call cannot ask for the whole table at once.</summary>
     private const int MaxPageSize = 500;
 
+    /// <summary>
+    /// Upper bound on the paging offset. Paging is merged across every source, so each source returns
+    /// up to <c>skip + take</c> rows into memory; an unbounded skip would let one call materialize a
+    /// whole dead-letter table (kept forever when retention is off) per source.
+    /// </summary>
+    private const int MaxSkip = 10_000;
+
     private static readonly Error SkipError =
-        Error.Validation("InternalCommands.InvalidSkip", "Skip must be zero or greater.");
+        Error.Validation("InternalCommands.InvalidSkip", $"Skip must be between 0 and {MaxSkip}.");
 
     private static readonly Error TakeError =
         Error.Validation("InternalCommands.InvalidTake", $"Take must be between 1 and {MaxPageSize}.");
@@ -84,7 +91,7 @@ public sealed partial class InternalCommandAdministration(
         int take,
         CancellationToken cancellationToken)
     {
-        if (skip < 0)
+        if (skip is < 0 or > MaxSkip)
             return Result.Failure<IReadOnlyList<InternalCommandDeadLetter>>(SkipError);
 
         if (take is <= 0 or > MaxPageSize)
@@ -94,10 +101,8 @@ public sealed partial class InternalCommandAdministration(
         if (targets.Count == 0)
             return Result.Failure<IReadOnlyList<InternalCommandDeadLetter>>(UnknownSourceError(dataSource));
 
-        // Widened then clamped: skip + take in int arithmetic wraps negative for a skip near
-        // int.MaxValue, and the database then rejects the negative FETCH/LIMIT. Clamped, a deep page
-        // simply comes back empty.
-        var perTarget = (int)Math.Min((long)skip + take, int.MaxValue);
+        // Both bounds are capped above, so the sum is small and cannot wrap.
+        var perTarget = skip + take;
 
         List<InternalCommandDeadLetter> collected = [];
 

@@ -342,6 +342,78 @@ public sealed class CachingCommandDecoratorTests
             Times.Exactly(2),
             "a failed immediate eviction (a lost generation write) must not leave the prefix un-invalidated");
     }
+
+    // ── CQ-2: a handler that throws may already have committed, so it still evicts, then rethrows ──
+    [Fact]
+    public async Task HandleAsync_WhenTheHandlerThrows_EvictsTwiceThenRethrowsTheSameException()
+    {
+        var thrown = new InvalidOperationException("post-save hook failed");
+        var inner = new Mock<ICommandHandler<CacheInvalidatingTestCommand, Result>>();
+        var cacheService = new Mock<ICacheService>();
+        inner.Setup(x => x.HandleAsync(It.IsAny<CacheInvalidatingTestCommand>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(thrown);
+
+        var sut = new CachingCommandDecorator<CacheInvalidatingTestCommand, Result>(
+            inner.Object,
+            cacheService.Object,
+            NullLogger<CachingCommandDecorator<CacheInvalidatingTestCommand, Result>>.Instance)
+        {
+            ReInvalidationDelay = TimeSpan.FromMilliseconds(10),
+        };
+
+        var act = () => sut.HandleAsync(new CacheInvalidatingTestCommand());
+
+        (await act.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(thrown);
+        await sut.InvalidationFollowUp;
+        cacheService.Verify(
+            x => x.RemoveByPrefixAsync("test-prefix:", CancellationToken.None),
+            Times.Exactly(2),
+            "the eviction and its delayed follow-up both run for a write that may have committed");
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenTheHandlerThrowsAndTheCacheFails_RethrowsTheHandlersException()
+    {
+        var inner = new Mock<ICommandHandler<CacheInvalidatingTestCommand, Result>>();
+        var cacheService = new Mock<ICacheService>();
+        inner.Setup(x => x.HandleAsync(It.IsAny<CacheInvalidatingTestCommand>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("handler"));
+        cacheService.Setup(x => x.RemoveByPrefixAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TimeoutException("cache down"));
+
+        var sut = new CachingCommandDecorator<CacheInvalidatingTestCommand, Result>(
+            inner.Object,
+            cacheService.Object,
+            NullLogger<CachingCommandDecorator<CacheInvalidatingTestCommand, Result>>.Instance)
+        {
+            ReInvalidationDelay = TimeSpan.FromMilliseconds(10),
+        };
+
+        var act = () => sut.HandleAsync(new CacheInvalidatingTestCommand());
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("handler",
+            "a cache outage must never mask the handler's own failure");
+        await sut.InvalidationFollowUp;
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenAHandlerOfANonInvalidatingCommandThrows_DoesNotTouchTheCache()
+    {
+        var inner = new Mock<ICommandHandler<PlainTestCommand, Result>>();
+        var cacheService = new Mock<ICacheService>();
+        inner.Setup(x => x.HandleAsync(It.IsAny<PlainTestCommand>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("boom"));
+
+        var sut = new CachingCommandDecorator<PlainTestCommand, Result>(
+            inner.Object,
+            cacheService.Object,
+            NullLogger<CachingCommandDecorator<PlainTestCommand, Result>>.Instance);
+
+        var act = () => sut.HandleAsync(new PlainTestCommand());
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        cacheService.VerifyNoOtherCalls();
+    }
 }
 
 // ── Test types (must be public for Moq DynamicProxy) ──

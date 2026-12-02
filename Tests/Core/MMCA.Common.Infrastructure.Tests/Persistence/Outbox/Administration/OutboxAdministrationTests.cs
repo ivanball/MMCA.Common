@@ -225,19 +225,33 @@ public sealed class OutboxAdministrationTests : IDisposable
         count.Value.Should().Be(2, "dead letters are not pending work, and processed rows are done");
     }
 
-    // L180: skip + take in int arithmetic wraps negative near int.MaxValue; SQLite would read the
-    // wrapped LIMIT as "no limit", while SQL Server and PostgreSQL reject it and fail the call.
+    // PER-202 (supersedes L180's clamp): each source returns up to skip + take rows into memory, so
+    // the offset is capped. A skip near int.MaxValue is now refused before any query runs, so no
+    // wrapped negative LIMIT can reach SQL Server or PostgreSQL either.
     [Fact]
-    public async Task ListDeadLetters_WithASkipNearIntMax_SendsNoNegativeLimitAndReturnsAnEmptyPage()
+    public async Task ListDeadLetters_WithASkipBeyondTheCap_IsRefusedWithoutQuerying()
     {
         await SeedAsync(DeadLetter(Origin.AddHours(-1), orderingKey: null));
 
-        var result = await _sut.ListDeadLettersAsync(null, skip: int.MaxValue - 5, take: 10, CancellationToken.None);
+        var nearMax = await _sut.ListDeadLettersAsync(null, skip: int.MaxValue - 5, take: 10, CancellationToken.None);
+        var justPast = await _sut.ListDeadLettersAsync(null, skip: 10_001, take: 10, CancellationToken.None);
+
+        nearMax.IsFailure.Should().BeTrue();
+        nearMax.Errors.Should().ContainSingle().Which.Code.Should().Be("Outbox.InvalidSkip");
+        justPast.IsFailure.Should().BeTrue();
+        _context.NegativeParameters.Negatives.Should().BeEmpty(
+            "a wrapped negative page size is rejected by SQL Server and PostgreSQL");
+    }
+
+    [Fact]
+    public async Task ListDeadLetters_AtTheSkipCap_ReturnsAnEmptyPage()
+    {
+        await SeedAsync(DeadLetter(Origin.AddHours(-1), orderingKey: null));
+
+        var result = await _sut.ListDeadLettersAsync(null, skip: 10_000, take: 10, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeEmpty("a page past the end is empty, not an error");
-        _context.NegativeParameters.Negatives.Should().BeEmpty(
-            "a wrapped negative page size is rejected by SQL Server and PostgreSQL");
     }
 
     // -- Republish window: integration rows processed inside [from, to) go back to pending --

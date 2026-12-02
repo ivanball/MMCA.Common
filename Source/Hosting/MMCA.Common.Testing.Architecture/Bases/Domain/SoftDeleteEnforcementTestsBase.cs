@@ -79,9 +79,24 @@ public abstract class SoftDeleteEnforcementTestsBase
     /// </summary>
     protected virtual IReadOnlyCollection<string> AllowedHardDeleteTypes => [];
 
+    /// <summary>
+    /// The repo's own type full names or namespace prefixes where dropping EVERY global query filter
+    /// with EF's parameterless <c>IgnoreQueryFilters()</c> is the deliberate choice. Empty by default,
+    /// which requires every call to name the filter it drops (<c>IgnoreQueryFilters(["SoftDelete"])</c>).
+    /// </summary>
+    protected virtual IReadOnlyCollection<string> AllowedParameterlessIgnoreQueryFiltersTypes => [];
+
     [Fact]
     public void HardDeletes_ShouldOnlyOccurIn_AllowedPurgeTypes() =>
         ArchitectureRules.HardDeletesOnlyInAllowedTypes(
             Map,
             [.. FrameworkHardDeleteTypes, .. AllowedHardDeleteTypes]);
+
+    /// <summary>
+    /// Reading soft-deleted rows names the <c>SoftDelete</c> filter: the parameterless
+    /// <c>IgnoreQueryFilters()</c> also drops the <c>Tenant</c> filter.
+    /// </summary>
+    [Fact]
+    public void IgnoreQueryFilters_ShouldNameTheFilter_NotDropEveryFilter() =>
+        ArchitectureRules.NoParameterlessIgnoreQueryFilters(Map, AllowedParameterlessIgnoreQueryFiltersTypes);
 }

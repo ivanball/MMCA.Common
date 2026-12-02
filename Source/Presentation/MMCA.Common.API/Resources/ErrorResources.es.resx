@@ -215,7 +215,7 @@
     <value>OlderThan debe ser cero o mayor.</value>
   </data>
   <data name="InternalCommands.InvalidSkip" xml:space="preserve">
-    <value>Skip debe ser cero o mayor.</value>
+    <value>Skip debe estar entre 0 y 10000.</value>
   </data>
   <data name="InternalCommands.InvalidTake" xml:space="preserve">
     <value>Take debe estar entre 1 y 500.</value>
@@ -236,7 +236,7 @@
     <value>El usuario no está autenticado.</value>
   </data>
   <data name="Outbox.InvalidSkip" xml:space="preserve">
-    <value>Skip debe ser cero o mayor.</value>
+    <value>Skip debe estar entre 0 y 10000.</value>
   </data>
   <data name="Outbox.InvalidTake" xml:space="preserve">
     <value>Take debe estar entre 1 y 500.</value>

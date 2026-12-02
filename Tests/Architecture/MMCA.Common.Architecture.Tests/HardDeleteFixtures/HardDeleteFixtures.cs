@@ -40,3 +40,25 @@ internal static class SoftDeletingFixture
 
     public static void Forget(List<FixtureEntity> cache, FixtureEntity entity) => _ = cache.Remove(entity);
 }
+
+/// <summary>
+/// Drops every global query filter, the Tenant filter included. The query-filter rule must flag it
+/// (both the direct call and the one inside an async body).
+/// </summary>
+internal static class DropEveryFilterFixture
+{
+    public static IQueryable<FixtureEntity> All(IQueryable<FixtureEntity> query) => query.IgnoreQueryFilters();
+
+    public static async Task<int> CountIncludingDeletedAsync(IQueryable<FixtureEntity> query, CancellationToken cancellationToken)
+    {
+        var rows = await query.IgnoreQueryFilters().ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows.Count;
+    }
+}
+
+/// <summary>Names the one filter it drops. The query-filter rule must stay silent about this type.</summary>
+internal static class NamedFilterFixture
+{
+    public static IQueryable<FixtureEntity> WithDeleted(IQueryable<FixtureEntity> query) =>
+        query.IgnoreQueryFilters(["SoftDelete"]);
+}

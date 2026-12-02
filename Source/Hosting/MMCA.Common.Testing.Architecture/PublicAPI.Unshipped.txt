@@ -1,3 +1,6 @@
 #nullable enable
 MMCA.Common.Testing.Architecture.EventConventionTestsBase.EventNames_ShouldBe_Unique() -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.EventNamesAreUnique(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
+MMCA.Common.Testing.Architecture.SoftDeleteEnforcementTestsBase.IgnoreQueryFilters_ShouldNameTheFilter_NotDropEveryFilter() -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.NoParameterlessIgnoreQueryFilters(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<string!>! allowedTypesAndNamespaces) -> void
+virtual MMCA.Common.Testing.Architecture.SoftDeleteEnforcementTestsBase.AllowedParameterlessIgnoreQueryFiltersTypes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!

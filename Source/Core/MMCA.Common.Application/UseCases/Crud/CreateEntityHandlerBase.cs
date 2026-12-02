@@ -148,13 +148,19 @@ public abstract class CreateEntityHandlerBase<TCreateRequest, TEntity, TIdentifi
     }
 
     /// <summary>
-    /// Post-commit hook, called after <see cref="LogCreated"/> and before the DTO is mapped. The
+    /// Post-save hook, called after <see cref="LogCreated"/> and before the DTO is mapped. The
     /// default does nothing. Override it to publish an integration event carrying the now-known
     /// database-generated id.
     /// <para>
-    /// Runs after the save has committed. The base has no logger and does not guard the call, so an
-    /// override that does I/O must catch and log its own failures: an exception here reports an
-    /// already-committed write as failed, and the client's retry re-runs a write that landed.
+    /// Runs after the save. For a command that is not <c>ITransactional</c> that save is the commit,
+    /// so an exception here reports an already-committed write as failed and the client's retry re-runs
+    /// a write that landed. For an <c>ITransactional</c> command the transaction decorator commits only
+    /// after the handler returns, so the hook runs BEFORE the commit: an exception rolls the write back,
+    /// and any side effect the hook already performed (a blob delete, a broadcast) stands for a write
+    /// that never committed; defer such work past the commit (an internal command or an integration
+    /// event) instead. Either way the base has no logger and does not guard the call, so an override
+    /// that does I/O must catch and log its own failures. The caching decorator still evicts the
+    /// command's cache prefix when the handler throws.
     /// </para>
     /// </summary>
     /// <param name="entity">The persisted entity.</param>

@@ -60,9 +60,9 @@ public sealed class CommandDecoratorPipelineTests
         inner.Verify(x => x.HandleAsync(It.IsAny<PipelineTestCommand>(), token), Times.Once);
     }
 
-    // ── CachingCommandDecorator — exception propagation ──
+    // ── CachingCommandDecorator — exception propagation (CQ-2: evict, then rethrow) ──
     [Fact]
-    public async Task Caching_WhenInnerThrows_PropagatesExceptionWithoutInvalidating()
+    public async Task Caching_WhenInnerThrows_EvictsThenPropagatesTheException()
     {
         var inner = new Mock<ICommandHandler<CachePipelineTestCommand, Result>>();
         var cacheService = new Mock<ICacheService>();
@@ -78,9 +78,12 @@ public sealed class CommandDecoratorPipelineTests
         Func<Task> act = () => sut.HandleAsync(new CachePipelineTestCommand());
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("db failure");
+
+        // A throw can follow a committed save (a post-save hook on a non-ITransactional command), so
+        // the decorator evicts before rethrowing; after a rollback that costs one cache miss.
         cacheService.Verify(
-            x => x.RemoveByPrefixAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+            x => x.RemoveByPrefixAsync(It.IsAny<string>(), CancellationToken.None),
+            Times.Once);
     }
 
     // ── TransactionalCommandDecorator — failure Result still commits ──
@@ -176,7 +179,7 @@ public sealed class CommandDecoratorPipelineTests
     }
 
     [Fact]
-    public async Task Pipeline_WhenHandlerThrows_RollsBackAndSkipsCacheInvalidation()
+    public async Task Pipeline_WhenHandlerThrows_RollsBackThenStillInvalidatesTheCache()
     {
         var callOrder = new List<string>();
 
@@ -216,11 +219,13 @@ public sealed class CommandDecoratorPipelineTests
 
         await act.Should().ThrowAsync<InvalidOperationException>();
 
-        // Rollback happens; no commit; no cache invalidation
+        // Rollback happens and nothing commits; the caching decorator still evicts on the way out
+        // (CQ-2), because it cannot tell a rolled-back throw from one that followed a commit.
         callOrder.Should().Equal(
             "BeginTransaction",
             "Handler",
-            "RollbackTransaction");
+            "RollbackTransaction",
+            "CacheInvalidation");
     }
 
     [Fact]

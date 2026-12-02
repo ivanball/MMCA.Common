@@ -53,6 +53,17 @@ public sealed partial class LoggingQueryDecorator<TQuery, TResult>(
 
                 return result;
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // The caller cancelled (a client disconnect, a host shutdown): not a failure of the
+                // query, so it is recorded under its own outcome and logged at Debug rather than
+                // inflating the exception outcome. A timeout budget's own expiry is not the caller's
+                // token, so it still falls through to the exception branch below.
+                var elapsed = Stopwatch.GetElapsedTime(startTimestamp);
+                LogQueryCancelled(logger, queryName, (long)elapsed.TotalMilliseconds, correlationId);
+                RecordDuration(queryName, elapsed, "cancelled");
+                throw;
+            }
             catch (Exception ex)
             {
                 var elapsed = Stopwatch.GetElapsedTime(startTimestamp);
@@ -105,4 +116,8 @@ public sealed partial class LoggingQueryDecorator<TQuery, TResult>(
     // correlation id the boundary's row carries too, so the two join.
     [LoggerMessage(Level = LogLevel.Warning, Message = "Query {QueryName} threw {ExceptionType} after {ElapsedMs}ms [CorrelationId: {CorrelationId}]; the exception propagates to the boundary, which logs it with its stack")]
     private static partial void LogQueryException(ILogger logger, string queryName, long elapsedMs, string correlationId, string exceptionType);
+
+    // Debug: a caller that walked away is routine traffic, not an outcome an operator acts on.
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Query {QueryName} cancelled by the caller after {ElapsedMs}ms [CorrelationId: {CorrelationId}]")]
+    private static partial void LogQueryCancelled(ILogger logger, string queryName, long elapsedMs, string correlationId);
 }

@@ -1,1 +1,3 @@
 #nullable enable
+*REMOVED*MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.IDbSeeder
+*REMOVED*MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.IDbSeeder.SeedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!

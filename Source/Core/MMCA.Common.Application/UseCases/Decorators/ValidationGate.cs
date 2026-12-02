@@ -1,5 +1,6 @@
 using FluentValidation;
 using MMCA.Common.Application.Extensions;
+using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Shared.Abstractions;
 
 namespace MMCA.Common.Application.UseCases.Decorators;
@@ -36,9 +37,27 @@ internal static class ValidationGate
             }
 
             errors ??= [];
-            errors.AddRange(validationResult.ToErrors(typeof(TRequest).Name));
+            errors.AddRange(ValidationFailureExtensions.ToGateErrors(
+                validationResult,
+                typeof(TRequest).Name,
+                RequestShape<TRequest>.WrapsRequest));
         }
 
         return errors;
+    }
+
+    /// <summary>
+    /// Whether <typeparamref name="T"/> embeds a request DTO through
+    /// <see cref="ICommandWithRequest{TRequest}"/>. Every validator over such a command (the
+    /// framework bridge and an explicit command validator that nests the request validator alike)
+    /// reports request properties under a <c>Request.</c> path, which the synthesized wire code drops
+    /// so a rule answers under one code whichever validator ran it. Computed once per type.
+    /// </summary>
+    /// <typeparam name="T">The command or query type.</typeparam>
+    private static class RequestShape<T>
+    {
+        internal static readonly bool WrapsRequest = Array.Exists(
+            typeof(T).GetInterfaces(),
+            i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommandWithRequest<>));
     }
 }

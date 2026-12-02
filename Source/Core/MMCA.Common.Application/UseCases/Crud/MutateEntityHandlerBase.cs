@@ -201,14 +201,20 @@ public abstract class MutateEntityHandlerCore<TCommand, TEntity, TIdentifierType
         LogMutated(entity, command);
 
     /// <summary>
-    /// Post-commit hook, called after <see cref="LogMutated(TEntity, TCommand, MutationContext)"/>.
+    /// Post-save hook, called after <see cref="LogMutated(TEntity, TCommand, MutationContext)"/>.
     /// The default does nothing. Override it for follow-up work such as enqueuing a broadcast or
     /// deleting the blob the write just orphaned. Not called when the mutation short-circuited
     /// through <see cref="MutationContext.SkipSave"/>.
     /// <para>
-    /// Runs after the save has committed. The base has no logger and does not guard the call, so an
-    /// override that does I/O must catch and log its own failures: an exception here reports an
-    /// already-committed write as failed, and the client's retry re-runs a write that landed.
+    /// Runs after the save. For a command that is not <c>ITransactional</c> that save is the commit,
+    /// so an exception here reports an already-committed write as failed and the client's retry re-runs
+    /// a write that landed. For an <c>ITransactional</c> command the transaction decorator commits only
+    /// after the handler returns, so the hook runs BEFORE the commit: an exception rolls the write back,
+    /// and any side effect the hook already performed (a blob delete, a broadcast) stands for a write
+    /// that never committed; defer such work past the commit (an internal command or an integration
+    /// event) instead. Either way the base has no logger and does not guard the call, so an override
+    /// that does I/O must catch and log its own failures. The caching decorator still evicts the
+    /// command's cache prefix when the handler throws.
     /// </para>
     /// </summary>
     /// <param name="entity">The mutated aggregate.</param>
@@ -219,11 +225,13 @@ public abstract class MutateEntityHandlerCore<TCommand, TEntity, TIdentifierType
         Task.CompletedTask;
 
     /// <summary>
-    /// The context-aware post-commit hook, called by the workflow. Forwards to
+    /// The context-aware post-save hook, called by the workflow. Forwards to
     /// <see cref="OnMutatedAsync(TEntity, TCommand, CancellationToken)"/> by default; override this
     /// overload instead to act on a value the mutation derived before it wrote, which is the shape of
-    /// every "clean up what the write replaced" step. The same exception-safety contract applies:
-    /// it runs unguarded after the commit, so an override must catch and log its own failures.
+    /// every "clean up what the write replaced" step. The same contract applies: it runs unguarded
+    /// after the save, which is the commit only for a command that is not <c>ITransactional</c> (an
+    /// <c>ITransactional</c> command commits after the handler returns), so an override must catch and
+    /// log its own failures.
     /// </summary>
     /// <param name="entity">The mutated aggregate.</param>
     /// <param name="command">The command that was handled.</param>

@@ -50,9 +50,10 @@ public interface ITenantContext
     void SetTenant(string tenantId);
 
     /// <summary>
-    /// Declares the current scope a system scope that reads every tenant's rows. Idempotent.
-    /// Inserts still need an explicit tenant on each row; the tenant save interceptor refuses an
-    /// untenanted one.
+    /// Declares the current scope a system scope that reads and writes every tenant's rows.
+    /// Idempotent. Inserts still need an explicit tenant on each row; the tenant save interceptor
+    /// refuses an untenanted one. A scope that resolved no tenant WITHOUT this declaration may not
+    /// write a tenanted row at all.
     /// </summary>
     /// <exception cref="InvalidOperationException">A tenant was already resolved for this scope.</exception>
     void SetAllTenants();

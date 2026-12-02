@@ -64,8 +64,10 @@ internal sealed class EFFeatureFlagOverrideStore(
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(request);
 
+        // Only the soft-delete filter is dropped (to revive a cleared row), never the Tenant filter:
+        // EF's parameterless IgnoreQueryFilters() would drop both.
         var existing = await Overrides
-            .IgnoreQueryFilters()
+            .IgnoreQueryFilters([ApplicationDbContext.SoftDeleteFilterName])
             .FirstOrDefaultAsync(o => o.Id == name, cancellationToken)
             .ConfigureAwait(false);
 
