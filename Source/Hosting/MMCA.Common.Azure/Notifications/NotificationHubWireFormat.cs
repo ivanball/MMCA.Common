@@ -212,6 +212,18 @@ internal static partial class NotificationHubWireFormat
     }
 
     /// <summary>
+    /// Maps an attempt that timed out without the caller cancelling (the client's own timeout, or a
+    /// cancellation the caller did not request) to a transient failure, so it is retried like a
+    /// timed-out socket and reaches the registrar and sender as a <see cref="NotificationHubException"/>.
+    /// </summary>
+    internal static NotificationHubException TranslateTimeout(Exception exception, string trackingId) =>
+        new(
+            $"The notification hub did not answer in time. TrackingId:{trackingId}",
+            statusCode: null,
+            isTransient: true,
+            innerException: exception);
+
+    /// <summary>
     /// Writes a JSON string the way the SDK's serializer did: <c>"</c>, <c>\</c> and the control
     /// characters escaped (the common ones by letter, the rest as lower-case <c>\u00xx</c>), plus
     /// U+0085, U+2028 and U+2029; every other character, non-ASCII included, written as is.

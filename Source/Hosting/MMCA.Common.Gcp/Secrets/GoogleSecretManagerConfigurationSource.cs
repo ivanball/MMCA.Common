@@ -27,7 +27,13 @@ internal sealed class GoogleSecretManagerConfigurationSource(
     /// <summary>Gets the reload interval, or <see langword="null"/> when the secrets are read once.</summary>
     internal TimeSpan? ReloadInterval { get; } = reloadInterval;
 
+    /// <summary>
+    /// Gets the provider this source built last, or <see langword="null"/> before it is built. The
+    /// host attaches its logger to it at start-up (<see cref="GoogleSecretManagerReloadLogging"/>).
+    /// </summary>
+    internal GoogleSecretManagerConfigurationProvider? Provider { get; private set; }
+
     /// <inheritdoc />
     public IConfigurationProvider Build(IConfigurationBuilder builder) =>
-        new GoogleSecretManagerConfigurationProvider(clientFactory(), ProjectId, NamePrefix, ReloadInterval);
+        Provider = new GoogleSecretManagerConfigurationProvider(clientFactory(), ProjectId, NamePrefix, ReloadInterval);
 }

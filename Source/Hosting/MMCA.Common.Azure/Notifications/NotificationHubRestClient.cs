@@ -219,6 +219,14 @@ internal sealed class NotificationHubRestClient : INotificationHubRestClient
         {
             throw NotificationHubWireFormat.TranslateTransportFailure(ex, trackingId);
         }
+        catch (Exception ex) when (ex is OperationCanceledException or TimeoutException && !cancellationToken.IsCancellationRequested)
+        {
+            // The attempt timed out (HttpClient.Timeout surfaces as a TaskCanceledException carrying a
+            // TimeoutException), not the caller's cancellation: a transient hub failure, retried by the
+            // policy and mapped by the registrar like any other, instead of an exception that escapes
+            // its Result contract. The caller's own cancellation still propagates unchanged.
+            throw NotificationHubWireFormat.TranslateTimeout(ex, trackingId);
+        }
 
         if (Array.IndexOf(successStatuses, response.StatusCode) >= 0)
         {

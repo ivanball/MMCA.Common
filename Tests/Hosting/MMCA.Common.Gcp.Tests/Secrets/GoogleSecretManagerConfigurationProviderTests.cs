@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using AwesomeAssertions;
 using Google.Api.Gax;
 using Google.Api.Gax.Grpc;
@@ -5,7 +6,9 @@ using Google.Cloud.SecretManager.V1;
 using Google.Protobuf;
 using Grpc.Core;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using MMCA.Common.Gcp.Secrets;
+using Moq;
 
 namespace MMCA.Common.Gcp.Tests.Secrets;
 
@@ -179,6 +182,53 @@ public sealed class GoogleSecretManagerConfigurationProviderTests
         current.Should().Be("first", "a transient read failure on a reload must not blank a setting the host is already using");
     }
 
+    // G28-7: a failed reload keeps the old values, so without a log line a revoked grant would leave
+    // the host on stale secrets unnoticed.
+    [Fact]
+    public async Task ReloadInterval_AFailedReload_IsLoggedAsAWarning_NamingThePrefix()
+    {
+        var store = new FakeSecretManager();
+        store.Set("adc-prod-Jwt--SigningKey", "first");
+        var logger = new RecordingLogger();
+        using var provider = new GoogleSecretManagerConfigurationProvider(store, ProjectId, Prefix, TimeSpan.FromMilliseconds(50))
+        {
+            ReloadLogger = logger,
+        };
+        provider.Load();
+
+        store.FailSecret = "adc-prod-Jwt--SigningKey";
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (logger.Entries.IsEmpty && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        logger.Entries.Should().NotBeEmpty("the timed reload ran, failed and logged it");
+        var entry = logger.Entries.First();
+        entry.Level.Should().Be(LogLevel.Warning);
+        entry.Exception.Should().NotBeNull();
+        entry.Message.Should().Contain(Prefix);
+    }
+
+    [Fact]
+    public async Task ReloadLogging_AttachesTheHostLogger_ToTheProviderTheSourceBuilt()
+    {
+        var store = new FakeSecretManager();
+        store.Set("adc-prod-Jwt--SigningKey", "first");
+        var source = new GoogleSecretManagerConfigurationSource(() => store, ProjectId, Prefix, reloadInterval: null);
+        _ = new ConfigurationBuilder().Add(source).Build();
+        var hostLogger = new RecordingLogger();
+        var loggerFactory = new Mock<ILoggerFactory>();
+        loggerFactory.Setup(x => x.CreateLogger(It.IsAny<string>())).Returns(hostLogger);
+
+        await new GoogleSecretManagerReloadLogging(source, loggerFactory.Object).StartAsync(TestContext.Current.CancellationToken);
+
+        source.Provider.Should().NotBeNull();
+        source.Provider!.ReloadLogger.LogWarning("probe");
+        hostLogger.Entries.Should().ContainSingle().Which.Message.Should().Be("probe");
+        loggerFactory.Verify(x => x.CreateLogger(typeof(GoogleSecretManagerConfigurationProvider).FullName!), Times.Once, "the reload failure logs under the provider's own category");
+    }
+
     private static IConfigurationRoot BuildConfiguration(FakeSecretManager store) =>
         new ConfigurationBuilder()
             .Add(new GoogleSecretManagerConfigurationSource(() => store, ProjectId, Prefix, reloadInterval: null))
@@ -308,5 +358,19 @@ public sealed class GoogleSecretManagerConfigurationProviderTests
     private sealed class StaticPagedEnumerable(List<Secret> secrets) : PagedEnumerable<ListSecretsResponse, Secret>
     {
         public override IEnumerator<Secret> GetEnumerator() => secrets.GetEnumerator();
+    }
+
+    /// <summary>Records every log entry; thread-safe, since a timed reload logs from a timer thread.</summary>
+    private sealed class RecordingLogger : ILogger
+    {
+        public ConcurrentQueue<(LogLevel Level, string Message, Exception? Exception)> Entries { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Entries.Enqueue((logLevel, formatter(state, exception), exception));
     }
 }
