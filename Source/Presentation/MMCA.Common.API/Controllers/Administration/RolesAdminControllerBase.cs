@@ -140,6 +140,7 @@ public abstract class RolesAdminControllerBase(
     [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     public virtual async Task<ActionResult<RolePermissionsResponse>> SetPermissionsAsync(
         string role,
         [FromBody] SetRolePermissionsRequest request,
