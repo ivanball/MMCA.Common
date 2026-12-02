@@ -6,10 +6,10 @@ namespace MMCA.Common.Testing.Conformance;
 /// <summary>
 /// Compares a committed baseline OpenAPI document with the live one and reports only the changes that
 /// break an existing client: a removed path or operation, a removed response status code, a request
-/// property newly required, a removed response property, a changed property type, a removed parameter,
-/// a parameter newly required, a new required parameter, a changed parameter type, a removed request
-/// body, a new required request body, or a removed request media type. Everything else passes,
-/// additive changes included.
+/// property newly required, a removed response property, a changed property type, a removed enum
+/// value, a removed parameter, a parameter newly required, a new required parameter, a changed parameter
+/// type, a removed request body, a new required request body, or a removed request media type.
+/// Everything else passes, additive changes included.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -17,8 +17,9 @@ namespace MMCA.Common.Testing.Conformance;
 /// status codes and properties are matched by name, so property order never shows up as a change, and
 /// only the contract-bearing members are read
 /// (<c>paths, parameters, in, name, responses, requestBody, content, schema, $ref,</c>
-/// <c>type, properties, required, items</c>), so descriptions, summaries, examples, titles, tags and
-/// every other documentation-only field are ignored by construction.
+/// <c>type, properties, required, items, additionalProperties, enum, oneOf, anyOf, allOf</c>), so
+/// descriptions, summaries, examples, titles, tags and every other documentation-only field are ignored
+/// by construction.
 /// </para>
 /// <para>
 /// A parameter is identified by its location and its name, the name compared case-insensitively, and
@@ -32,7 +33,15 @@ namespace MMCA.Common.Testing.Conformance;
 /// Schemas are followed through local <c>$ref</c>s, and a component reached from several operations is
 /// reported once. Request bodies are compared in the request direction (a newly required property
 /// breaks a caller) and responses in the response direction (a removed property breaks a reader);
-/// a type change breaks either way.
+/// a type change and a removed enum value break either way (a value a client read from a response is
+/// one it may send back).
+/// </para>
+/// <para>
+/// The composition shapes an OpenAPI 3.1 generator emits are compared too. A <c>oneOf</c>,
+/// <c>anyOf</c> or <c>allOf</c> with a single arm besides <c>{ "type": "null" }</c> (the wrapper a
+/// nullable reference property is emitted as) stands for that arm, so whatever it reaches is compared
+/// like a plain <c>$ref</c>. A multi-arm <c>allOf</c> is compared arm by arm, by position, and an
+/// <c>additionalProperties</c> schema (a dictionary's values) like <c>items</c>.
 /// </para>
 /// </remarks>
 public static class OpenApiBreakingChangeDetector
@@ -61,6 +70,8 @@ public static class OpenApiBreakingChangeDetector
     private sealed class Comparison(JsonElement baselineRoot, JsonElement liveRoot)
     {
         private static readonly string[] OperationNames = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
+
+        private static readonly string[] CompositionKeywords = ["oneOf", "anyOf", "allOf"];
 
         private readonly HashSet<string> _visited = [];
 
@@ -186,6 +197,81 @@ public static class OpenApiBreakingChangeDetector
             return (schema, pointer);
         }
 
+        /// <summary>
+        /// <see cref="Resolve"/>, then replaces a composition that stands for one schema by that schema,
+        /// repeatedly: a <c>oneOf</c>, <c>anyOf</c> or <c>allOf</c> with exactly one arm besides
+        /// <c>{ "type": "null" }</c>, on a schema that declares no <c>properties</c> or <c>items</c> of
+        /// its own. That is the shape a nullable reference property takes in an OpenAPI 3.1 document.
+        /// </summary>
+        private static (JsonElement Schema, string Pointer) Normalize(JsonElement root, JsonElement schema, string pointer)
+        {
+            for (var hops = 0; hops < 32; hops++)
+            {
+                (schema, pointer) = Resolve(root, schema, pointer);
+                if (!TryGetSingleArm(schema, pointer, out var arm, out var armPointer))
+                {
+                    break;
+                }
+
+                (schema, pointer) = (arm, armPointer);
+            }
+
+            return (schema, pointer);
+        }
+
+        private static bool TryGetSingleArm(JsonElement schema, string pointer, out JsonElement arm, out string armPointer)
+        {
+            arm = default;
+            armPointer = pointer;
+            if (schema.ValueKind != JsonValueKind.Object
+                || schema.TryGetProperty("properties", out _)
+                || schema.TryGetProperty("items", out _))
+            {
+                return false;
+            }
+
+            foreach (var keyword in CompositionKeywords)
+            {
+                if (!TryGetArray(schema, keyword, out var arms))
+                {
+                    continue;
+                }
+
+                var candidates = arms.EnumerateArray()
+                    .Select((candidate, index) => (Schema: candidate, Index: index))
+                    .Where(candidate => !IsNullSchema(candidate.Schema))
+                    .ToList();
+                if (candidates.Count == 1)
+                {
+                    arm = candidates[0].Schema;
+                    armPointer = pointer + "/" + keyword + "/" + candidates[0].Index.ToString(CultureInfo.InvariantCulture);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Whether <paramref name="schema"/> admits only <see langword="null"/> (<c>{ "type": "null" }</c>).</summary>
+        private static bool IsNullSchema(JsonElement schema) =>
+            schema.ValueKind == JsonValueKind.Object
+            && schema.TryGetProperty("type", out var type)
+            && type.ValueKind == JsonValueKind.String
+            && string.Equals(type.GetString(), "null", StringComparison.Ordinal);
+
+        private static bool TryGetArray(JsonElement element, string name, out JsonElement value)
+        {
+            if (element.ValueKind == JsonValueKind.Object
+                && element.TryGetProperty(name, out value)
+                && value.ValueKind == JsonValueKind.Array)
+            {
+                return true;
+            }
+
+            value = default;
+            return false;
+        }
+
         private static bool TryNavigate(JsonElement root, string pointer, out JsonElement element)
         {
             element = root;
@@ -306,8 +392,8 @@ public static class OpenApiBreakingChangeDetector
                 return;
             }
 
-            var baselineTypes = DeclaredTypes(Resolve(baselineRoot, baselineSchema, baseline.Pointer).Schema);
-            var liveTypes = DeclaredTypes(Resolve(liveRoot, liveSchema, live.Pointer).Schema);
+            var baselineTypes = DeclaredTypes(Normalize(baselineRoot, baselineSchema, baseline.Pointer).Schema);
+            var liveTypes = DeclaredTypes(Normalize(liveRoot, liveSchema, live.Pointer).Schema);
             if (baselineTypes.Count > 0 && liveTypes.Count > 0 && !baselineTypes.SetEquals(liveTypes))
             {
                 Changes.Add(new OpenApiBreakingChange(OpenApiBreakingChangeKind.ChangedParameterType, baseline.Pointer + "/schema")
@@ -427,8 +513,8 @@ public static class OpenApiBreakingChangeDetector
             string livePointer,
             Direction direction)
         {
-            (baseline, baselinePointer) = Resolve(baselineRoot, baseline, baselinePointer);
-            (live, livePointer) = Resolve(liveRoot, live, livePointer);
+            (baseline, baselinePointer) = Normalize(baselineRoot, baseline, baselinePointer);
+            (live, livePointer) = Normalize(liveRoot, live, livePointer);
 
             // A schema pair compared once per direction is enough; this also stops recursive schemas.
             if (!_visited.Add($"{direction}|{baselinePointer}|{livePointer}"))
@@ -444,11 +530,72 @@ public static class OpenApiBreakingChangeDetector
                 return;
             }
 
+            CompareEnumValues(baseline, baselinePointer, live);
             CompareProperties(baseline, baselinePointer, live, livePointer, direction);
+            CompareSubschema("items", baseline, baselinePointer, live, livePointer, direction);
+            CompareSubschema("additionalProperties", baseline, baselinePointer, live, livePointer, direction);
+            CompareAllOfArms(baseline, baselinePointer, live, livePointer, direction);
+        }
 
-            if (TryGetObject(baseline, "items", out var baselineItems) && TryGetObject(live, "items", out var liveItems))
+        /// <summary>Compares the schema both sides declare under <paramref name="keyword"/>, when both declare one.</summary>
+        private void CompareSubschema(
+            string keyword,
+            JsonElement baseline,
+            string baselinePointer,
+            JsonElement live,
+            string livePointer,
+            Direction direction)
+        {
+            if (TryGetObject(baseline, keyword, out var baselineSubschema) && TryGetObject(live, keyword, out var liveSubschema))
             {
-                CompareSchema(baselineItems, baselinePointer + "/items", liveItems, livePointer + "/items", direction);
+                CompareSchema(baselineSubschema, baselinePointer + "/" + keyword, liveSubschema, livePointer + "/" + keyword, direction);
+            }
+        }
+
+        /// <summary>
+        /// Compares a multi-arm <c>allOf</c> arm by arm, by position, as far as both sides have arms. (A
+        /// single-arm one was already replaced by its arm in <see cref="Normalize"/>.)
+        /// </summary>
+        private void CompareAllOfArms(
+            JsonElement baseline,
+            string baselinePointer,
+            JsonElement live,
+            string livePointer,
+            Direction direction)
+        {
+            if (!TryGetArray(baseline, "allOf", out var baselineArms) || !TryGetArray(live, "allOf", out var liveArms))
+            {
+                return;
+            }
+
+            var count = Math.Min(baselineArms.GetArrayLength(), liveArms.GetArrayLength());
+            for (var index = 0; index < count; index++)
+            {
+                var arm = "/allOf/" + index.ToString(CultureInfo.InvariantCulture);
+                CompareSchema(baselineArms[index], baselinePointer + arm, liveArms[index], livePointer + arm, direction);
+            }
+        }
+
+        /// <summary>
+        /// Reports every <c>"enum"</c> value the baseline allowed that the live schema no longer allows. A
+        /// live schema with no <c>"enum"</c> at all accepts any value of its type, which removes nothing.
+        /// </summary>
+        private void CompareEnumValues(JsonElement baseline, string baselinePointer, JsonElement live)
+        {
+            if (!TryGetArray(baseline, "enum", out var baselineValues) || !TryGetArray(live, "enum", out var liveValues))
+            {
+                return;
+            }
+
+            var allowed = liveValues.EnumerateArray().Select(static value => value.GetRawText()).ToHashSet(StringComparer.Ordinal);
+            foreach (var removed in baselineValues.EnumerateArray()
+                .Select(static value => value.GetRawText())
+                .Where(value => !allowed.Contains(value)))
+            {
+                Changes.Add(new OpenApiBreakingChange(OpenApiBreakingChangeKind.RemovedEnumValue, baselinePointer)
+                {
+                    Detail = "enum value " + removed,
+                });
             }
         }
 
