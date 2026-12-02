@@ -12,6 +12,14 @@ and are the git release tags (see [the published versioning policy](https://ivan
 - **`gitleaks-install` composite action** (`.github/actions/gitleaks-install`): installs one exact gitleaks release on a linux-x64 runner, verified against its SHA-256, puts the binary on PATH and returns its absolute path as the `path` output. Inputs `version` (default `8.30.1`) and `sha256` (default that archive's digest); overriding `version` without `sha256` fails. For the consumers' secret-scan workflows; the scan itself stays in the caller.
 - **Failure-keyed freshness** (`.github/actions/freshness-gate`): new optional input `failure-key-job-prefix` (default empty, which keeps the previous behavior exactly). When set, the gate also walks the newest `max-runs` completed runs newest first, and a job whose name starts with the prefix that concluded `failure` (or `timed_out`) with no `success` of the same job name in a newer run fails the gate, naming the job and the run URL. Cancelled and skipped jobs neither block nor clear. After a failed DR drill of one database, only a green drill of that same database clears the deploy block (callers name the job `drill (<database>)` and pass `drill (`).
 
+### Security
+
+- **Release tag validation** (`release.yml`): the tag reaches every script through `env:` and must match `^v[0-9]+\.[0-9]+\.[0-9]+$` in the first step of `pack` and `pack-maui` (and before its use in `github-release`), so a malformed `v*` tag fails before checkout and no tag-derived value is spliced into a script with `${{ }}`. The version passed to build and pack is the validated value, read through `env:`.
+
+### Fixed
+
+- **Release test step** (`release.yml`): raises the inotify instance limit before the two-framework test run, as the `ci.yml` framework legs already do, so the configuration reload watchers of parallel test hosts cannot hit the runner's 128-instance cap on a tag build.
+
 ## [1.328.0] - 2026-12-02
 
 Onboarding 26-29 hardening wave (device capability layer, AI integration, cloud adapters, testing infrastructure).
