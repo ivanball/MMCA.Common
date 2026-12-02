@@ -68,46 +68,54 @@ public sealed class SoftDeletedUserCacheTests
 
     // ── Write helper ──
     [Fact]
-    public async Task MarkDeletedAsync_WritesTheTrueMarkerUnderTheKeyForTwentyMinutes()
+    public async Task MarkDeletedForAsync_WritesTheMarkerForTheGivenDuration_AndConfirmsItInTheSharedStore()
     {
-        var cache = new Mock<ICacheService>();
-
-        await SoftDeletedUserCache.MarkDeletedAsync(cache.Object, 7);
-
-        cache.Verify(
-            c => c.SetAsync(
-                "xsvc:user:deleted:7",
-                true,
-                TimeSpan.FromMinutes(20),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
-
-    [Fact]
-    public async Task MarkDeletedAsync_ForwardsTheCancellationToken()
-    {
-        var cache = new Mock<ICacheService>();
-        using var cts = new CancellationTokenSource();
-
-        await SoftDeletedUserCache.MarkDeletedAsync(cache.Object, 7, cts.Token);
-
-        cache.Verify(
-            c => c.SetAsync(
-                It.IsAny<string>(),
-                It.IsAny<bool>(),
-                It.IsAny<TimeSpan?>(),
-                cts.Token),
-            Times.Once);
-    }
-
-    [Fact]
-    public async Task MarkDeletedForAsync_WritesTheMarkerForTheGivenDuration()
-    {
-        var cache = new Mock<ICacheService>();
+        var cache = ConfirmingCache();
 
         await SoftDeletedUserCache.MarkDeletedForAsync(cache.Object, 7, TimeSpan.FromMinutes(65));
 
         cache.Verify(c => c.SetAsync("xsvc:user:deleted:7", true, TimeSpan.FromMinutes(65), It.IsAny<CancellationToken>()), Times.Once);
+        cache.Verify(c => c.GetFromSharedStoreAsync<bool?>("xsvc:user:deleted:7", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task MarkDeletedForAsync_ForwardsTheCancellationToken()
+    {
+        var cache = ConfirmingCache();
+        using var cts = new CancellationTokenSource();
+
+        await SoftDeletedUserCache.MarkDeletedForAsync(cache.Object, 7, TimeSpan.FromMinutes(20), cts.Token);
+
+        cache.Verify(c => c.SetAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<TimeSpan?>(), cts.Token), Times.Once);
+        cache.Verify(c => c.GetFromSharedStoreAsync<bool?>(It.IsAny<string>(), cts.Token), Times.Once);
+    }
+
+    // C4: Microsoft HybridCache logs and swallows a failed L2 write, so SetAsync "succeeds" while the
+    // marker sits only in this process's local copy. The read-back is what notices.
+    [Fact]
+    public async Task MarkDeletedForAsync_WhenTheSharedStoreMissesTheFirstWrite_RetriesOnceAndSucceeds()
+    {
+        var cache = new Mock<ICacheService>();
+        cache.SetupSequence(c => c.GetFromSharedStoreAsync<bool?>(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((bool?)null)
+            .ReturnsAsync(true);
+
+        await SoftDeletedUserCache.MarkDeletedForAsync(cache.Object, 7, TimeSpan.FromMinutes(20));
+
+        cache.Verify(c => c.SetAsync("xsvc:user:deleted:7", true, TimeSpan.FromMinutes(20), It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task MarkDeletedForAsync_WhenTheSharedStoreNeverHoldsTheMarker_Throws()
+    {
+        var cache = new Mock<ICacheService>();
+        cache.Setup(c => c.GetFromSharedStoreAsync<bool?>(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((bool?)null);
+
+        var act = () => SoftDeletedUserCache.MarkDeletedForAsync(cache.Object, 7, TimeSpan.FromMinutes(20));
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*user 7*shared cache store*");
+        cache.Verify(c => c.SetAsync(It.IsAny<string>(), true, It.IsAny<TimeSpan?>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     // ---- Marker clear ----
@@ -125,14 +133,21 @@ public sealed class SoftDeletedUserCacheTests
     }
 
     [Fact]
-    public async Task MarkDeletedAsync_NullCache_Throws()
+    public async Task MarkDeletedForAsync_NullCache_Throws()
     {
-        var act = async () => await SoftDeletedUserCache.MarkDeletedAsync(null!, 7);
+        var act = async () => await SoftDeletedUserCache.MarkDeletedForAsync(null!, 7, TimeSpan.FromMinutes(20));
 
         await act.Should().ThrowAsync<ArgumentNullException>();
     }
 
     // ── Helpers ──
+    private static Mock<ICacheService> ConfirmingCache()
+    {
+        var cache = new Mock<ICacheService>();
+        cache.Setup(c => c.GetFromSharedStoreAsync<bool?>(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        return cache;
+    }
 
     /// <summary>
     /// Builds a culture whose number formatting differs from the invariant culture, so a

@@ -85,14 +85,33 @@ public interface IRefreshSessionStore
     /// <summary>
     /// Returns the distinct users holding at least one LIVE session at <paramref name="now"/>: not
     /// revoked and <c>ExpiresAt</c> strictly after <paramref name="now"/>
-    /// (<see cref="RefreshSession.IsActiveAt"/>). One query, evaluated in the store.
+    /// (<see cref="RefreshSession.IsActiveAt"/>), at most <paramref name="limit"/> of them. One query,
+    /// evaluated and bounded in the store; a caller that must know whether the set was cut asks for
+    /// one more than it accepts.
     /// </summary>
     /// <param name="now">The UTC instant that decides which sessions have expired.</param>
+    /// <param name="limit">The most users to return; must be positive.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Each such user exactly once, in no particular order.</returns>
+    /// <returns>Each such user exactly once, in no particular order, at most <paramref name="limit"/> of them.</returns>
     Task<IReadOnlyList<UserIdentifierType>> GetUserIdsWithLiveSessionsAsync(
         DateTime now,
+        int limit,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns the users holding a LIVE session (as <see cref="GetUserIdsWithLiveSessionsAsync"/>
+    /// defines it) as an unexecuted query that composes into a query over
+    /// <paramref name="userEntityType"/>, so a roster filter runs as one subquery in the database
+    /// instead of shipping every signed-in id to the server. Composition is only valid when both
+    /// tables live behind the same context instance, so the store answers <see langword="null"/>
+    /// whenever <paramref name="userEntityType"/> does not resolve to the same physical data source
+    /// as the sessions (a database-per-service host can split them), or the store cannot compose at
+    /// all; the caller then falls back to a bounded id list.
+    /// </summary>
+    /// <param name="userEntityType">The CLR type of the user entity the query will be composed into.</param>
+    /// <param name="now">The UTC instant that decides which sessions have expired.</param>
+    /// <returns>The composable query, or <see langword="null"/> when it cannot be composed.</returns>
+    IQueryable<UserIdentifierType>? QueryUserIdsWithLiveSessions(Type userEntityType, DateTime now);
 
     /// <summary>
     /// Counts the LIVE sessions (as <see cref="GetUserIdsWithLiveSessionsAsync"/> defines them) of each
@@ -130,16 +149,14 @@ public interface IRefreshSessionStore
     /// tell when (and why) the row was revoked. The returned instance is for reading only; it is not
     /// tracked, so a mutation on it is never persisted.
     /// <para>
-    /// The default returns <see langword="null"/>, which the caller treats as "cannot tell" and answers
-    /// with the conservative BR-206 family revocation. The shipped EF store overrides it with a
-    /// no-tracking query.
+    /// A <see langword="null"/> answer is read by the caller as "cannot tell" and met with the
+    /// conservative BR-206 family revocation, so a store that can re-read answers with the row.
     /// </para>
     /// </summary>
     /// <param name="id">The session identifier.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A fresh, untracked copy of the session, or null when no such row exists.</returns>
-    Task<RefreshSession?> FindByIdUntrackedAsync(Guid id, CancellationToken cancellationToken = default) =>
-        Task.FromResult<RefreshSession?>(null);
+    Task<RefreshSession?> FindByIdUntrackedAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>Persists staged inserts and revocations.</summary>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -160,9 +177,10 @@ public interface IRefreshSessionStore
     /// (the family is revoked).
     /// </para>
     /// <para>
-    /// The default implementation is the shape the interface always had (revoke in memory, add,
-    /// save). It is atomic only per instance, which is all an in-memory or test store can offer;
-    /// the shipped EF store overrides it with a conditional UPDATE the database arbitrates.
+    /// The claim must be arbitrated where the rows live: the shipped EF store issues a conditional
+    /// UPDATE the database decides, and an in-memory store revokes the one instance every reader
+    /// shares. A revoke on a tracked copy followed by a save is NOT a claim, since two requests
+    /// holding two copies both succeed at it.
     /// </para>
     /// </summary>
     /// <param name="presented">The tracked session behind the presented refresh token.</param>
@@ -174,23 +192,9 @@ public interface IRefreshSessionStore
     /// <see langword="false"/> when the presented session was already revoked, in which case
     /// nothing was written.
     /// </returns>
-    async Task<bool> TryRotateAsync(
+    Task<bool> TryRotateAsync(
         RefreshSession presented,
         RefreshSession successor,
         DateTime revokedAt,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(presented);
-        ArgumentNullException.ThrowIfNull(successor);
-
-        if (presented.Revoke(revokedAt, RefreshSession.ReasonRotated, successor.TokenHash).IsFailure)
-        {
-            return false;
-        }
-
-        await AddAsync(successor, cancellationToken).ConfigureAwait(false);
-        await SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-
-        return true;
-    }
+        CancellationToken cancellationToken = default);
 }

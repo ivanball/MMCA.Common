@@ -127,13 +127,14 @@ public static class ViewAsOverlayCookie
     /// <param name="token">The view-as access token.</param>
     /// <param name="expiresAt">The token's UTC expiry.</param>
     /// <param name="sameSite">The <c>SameSite</c> mode (the session cookies' own).</param>
-    public static void Write(HttpContext context, IDataProtectionProvider dataProtectionProvider, string token, DateTime expiresAt, SameSiteMode sameSite)
+    /// <param name="now">The current instant, from the host's clock, that the cookie's lifetime is measured from.</param>
+    public static void Write(HttpContext context, IDataProtectionProvider dataProtectionProvider, string token, DateTime expiresAt, SameSiteMode sameSite, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(dataProtectionProvider);
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
 
-        var lifetime = expiresAt - DateTime.UtcNow;
+        var lifetime = expiresAt - now.UtcDateTime;
         if (lifetime <= TimeSpan.Zero)
         {
             return;

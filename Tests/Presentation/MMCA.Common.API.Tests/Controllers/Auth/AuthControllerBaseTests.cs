@@ -171,6 +171,18 @@ public sealed class AuthControllerBaseTests
             .Should().Contain(a => a.StatusCode == StatusCodes.Status201Created);
     }
 
+    // The registration throttle answers 429 with a Retry-After, and nothing on the register path
+    // answers 401 any more, so the contract declares the one and not the other.
+    [Fact]
+    public void RegisterAsync_DeclaresTheThrottle429AndNo401()
+    {
+        var action = typeof(AuthControllerBase).GetMethod(nameof(AuthControllerBase.RegisterAsync))!;
+        var declared = action.GetCustomAttributes<ProducesResponseTypeAttribute>().Select(a => a.StatusCode).ToList();
+
+        declared.Should().Contain(StatusCodes.Status429TooManyRequests);
+        declared.Should().NotContain(StatusCodes.Status401Unauthorized);
+    }
+
     // ── RefreshAsync ──
     [Fact]
     public async Task RefreshAsync_Success_ReturnsOkWithAuthResponse()

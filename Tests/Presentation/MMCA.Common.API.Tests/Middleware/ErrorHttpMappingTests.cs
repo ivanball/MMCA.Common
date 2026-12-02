@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using MMCA.Common.API.Middleware;
 using MMCA.Common.Shared.Abstractions;
+using MMCA.Common.Shared.Http;
 
 namespace MMCA.Common.API.Tests.Middleware;
 
@@ -36,4 +37,21 @@ public sealed class ErrorHttpMappingTests
     [InlineData(ErrorType.Unavailable, 503)]
     public void GetStatusCode_MapsEachErrorTypeToItsHttpStatus(ErrorType errorType, int expectedStatus) =>
         ErrorHttpMapping.GetStatusCode(errorType).Should().Be(expectedStatus);
+
+    // AUTH-202: the client-side reverse map (ProblemDetailsResultReader, in Shared) is hand-kept too,
+    // so a status added or moved here without its reverse entry fails now. Invariant is the one type
+    // the reverse cannot recover: it shares 400 with Validation, which is what 400 reads back as.
+    public static TheoryData<ErrorType> ReversibleErrorTypes =>
+        [.. Enum.GetValues<ErrorType>().Where(type => type != ErrorType.Invariant)];
+
+    [Theory]
+    [MemberData(nameof(ReversibleErrorTypes))]
+    public void EveryReversibleErrorType_RoundTripsThroughTheClientReverseMap(ErrorType errorType) =>
+        ProblemDetailsResultReader.FromHttpStatusCode(ErrorHttpMapping.ErrorTypeToStatusCode[errorType])
+            .Should().Be(errorType, "the client must read a status back as the error type that produced it");
+
+    [Fact]
+    public void Invariant_SharesValidationsStatus_AndReadsBackAsValidation() =>
+        ProblemDetailsResultReader.FromHttpStatusCode(ErrorHttpMapping.ErrorTypeToStatusCode[ErrorType.Invariant])
+            .Should().Be(ErrorType.Validation);
 }

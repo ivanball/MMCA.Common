@@ -9,7 +9,10 @@ namespace MMCA.Common.Passkeys;
 
 /// <summary>
 /// The <see cref="IPasskeyCeremony"/> over Fido2NetLib (ADR-139): discoverable credentials, user
-/// verification preferred, attestation <c>none</c> (no authenticator model information is collected).
+/// verification REQUIRED, attestation <c>none</c> (no authenticator model information is collected).
+/// A passkey sign-in satisfies the second factor itself (<c>mfa=passkey</c>), so both ceremonies demand
+/// the authenticator's own verification (PIN or biometric): Fido2NetLib enforces the UV flag only when
+/// the stored options say required, and under preferred it accepts a presence-only assertion.
 /// Every library failure becomes a <see cref="Result"/> whose message is the library's error code, for
 /// the server log only.
 /// </summary>
@@ -34,7 +37,7 @@ internal sealed class Fido2PasskeyCeremony(IOptions<PasskeySettings> settings) :
             AuthenticatorSelection = new AuthenticatorSelection
             {
                 ResidentKey = ResidentKeyRequirement.Required,
-                UserVerification = UserVerificationRequirement.Preferred,
+                UserVerification = UserVerificationRequirement.Required,
             },
             AttestationPreference = AttestationConveyancePreference.None,
         }).ToJson();
@@ -83,7 +86,7 @@ internal sealed class Fido2PasskeyCeremony(IOptions<PasskeySettings> settings) :
         Verifier.GetAssertionOptions(new GetAssertionOptionsParams
         {
             AllowedCredentials = [],
-            UserVerification = UserVerificationRequirement.Preferred,
+            UserVerification = UserVerificationRequirement.Required,
         }).ToJson();
 
     /// <inheritdoc />

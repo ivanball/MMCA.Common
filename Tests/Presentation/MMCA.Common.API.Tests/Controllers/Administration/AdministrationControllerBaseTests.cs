@@ -262,6 +262,22 @@ public sealed class AdministrationControllerBaseTests
             .GetCustomAttribute<NonIdempotentAttribute>(inherit: true)!.Justification
             .Should().NotBeNullOrWhiteSpace();
 
+    // A lock whose deleted-or-locked marker did not reach the shared store answers 503, so the
+    // contract declares it.
+    [Fact]
+    public void LockAsync_Declares503ForTheUnwrittenMarker() =>
+        typeof(TestUsersAdminController).GetMethod(nameof(UsersAdminControllerBase<>.LockAsync))!
+            .GetCustomAttributes<ProducesResponseTypeAttribute>()
+            .Should().Contain(a => a.StatusCode == StatusCodes.Status503ServiceUnavailable);
+
+    // A permission replace that cannot take the per-role edit lock answers 409, so the contract
+    // declares it.
+    [Fact]
+    public void SetPermissionsAsync_Declares409ForABusyRole() =>
+        typeof(RolesAdminControllerBase).GetMethod(nameof(RolesAdminControllerBase.SetPermissionsAsync))!
+            .GetCustomAttributes<ProducesResponseTypeAttribute>()
+            .Should().Contain(a => a.StatusCode == StatusCodes.Status409Conflict);
+
     [Fact]
     public void RolesAdminControllerBase_RequiresTheManageRolesPermission() =>
         typeof(RolesAdminControllerBase)

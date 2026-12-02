@@ -15,6 +15,8 @@ public sealed class PermissionRegistryBuilder
         new(StringComparer.OrdinalIgnoreCase);
 #pragma warning restore IDE0028
 
+    private bool _built;
+
     /// <summary>
     /// Grants one or more permissions to a role. Additive and idempotent — duplicate grants
     /// (across calls or modules) are merged.
@@ -22,10 +24,21 @@ public sealed class PermissionRegistryBuilder
     /// <param name="role">The role receiving the permissions.</param>
     /// <param name="permissions">The permissions to grant.</param>
     /// <returns>The same builder, for chaining.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// <see cref="Build"/> has already run. The built registry shares this builder's sets, so a late
+    /// grant would silently change a registry that promises to be immutable; in a host it would also
+    /// mean a module contributed its grants after the registry was first resolved.
+    /// </exception>
     public PermissionRegistryBuilder Grant(string role, params string[] permissions)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(role);
         ArgumentNullException.ThrowIfNull(permissions);
+
+        if (_built)
+        {
+            throw new InvalidOperationException(
+                "Permissions cannot be granted after the registry has been built. Declare every grant before the host is built (AddPermissions runs at registration time).");
+        }
 
         var granted = permissions.Where(permission => !string.IsNullOrWhiteSpace(permission));
 
@@ -41,10 +54,14 @@ public sealed class PermissionRegistryBuilder
         return this;
     }
 
-    /// <summary>Builds an immutable registry snapshot of the accumulated grants.</summary>
+    /// <summary>
+    /// Builds an immutable registry snapshot of the accumulated grants, and seals the builder: any
+    /// later <see cref="Grant"/> throws. Building again returns an equal registry.
+    /// </summary>
     /// <returns>A new <see cref="PermissionRegistry"/>.</returns>
     public PermissionRegistry Build()
     {
+        _built = true;
         var map = _grants.ToDictionary(
             pair => pair.Key,
             pair => (IReadOnlySet<string>)pair.Value,

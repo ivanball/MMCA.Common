@@ -68,7 +68,7 @@ public sealed class TwoFactorRecoveryCodeConcurrencyTests
     private static (TwoFactorAuthenticator Sut, SlowTwoFactorStore Store) CreateSut()
     {
         var settings = Options.Create(new TwoFactorSettings { RecoveryCodeCount = 3 });
-        var service = new TotpTwoFactorService(settings);
+        var service = new TotpTwoFactorService(settings, TimeProvider.System);
         var store = new SlowTwoFactorStore(service.GenerateSecret(), service.GenerateRecoveryCodes());
         var cache = new Mock<ICacheService>();
         cache

@@ -209,7 +209,7 @@ internal sealed class SameOriginProxyTransformer(
             return null;
         }
 
-        ViewAsOverlayCookie.Write(httpContext, dataProtectionProvider, accessToken, expiresAt, overlay.SameSite);
+        ViewAsOverlayCookie.Write(httpContext, dataProtectionProvider, accessToken, expiresAt, overlay.SameSite, TimeProvider.System.GetUtcNow());
         json["accessToken"] = claimsOnly;
         return JsonSerializer.SerializeToUtf8Bytes(json);
     }

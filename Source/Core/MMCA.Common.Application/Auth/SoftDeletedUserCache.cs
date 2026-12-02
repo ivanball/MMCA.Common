@@ -74,33 +74,27 @@ public static class SoftDeletedUserCache
         string.Create(CultureInfo.InvariantCulture, $"{CrossServiceCacheKeys.Prefix}user:deleted:{userId}");
 
     /// <summary>
-    /// Writes the deleted-or-locked marker for a user, so authenticated requests bearing an
-    /// already-issued token are rejected without waiting for a database lookup.
-    /// </summary>
-    /// <param name="cache">The cache service to write to.</param>
-    /// <param name="userId">The user identifier that was soft-deleted.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    public static Task MarkDeletedAsync(
-        ICacheService cache,
-        UserIdentifierType userId,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(cache);
-
-        return cache.SetAsync(KeyFor(userId), true, MarkerDuration, cancellationToken);
-    }
-
-    /// <summary>
-    /// Writes the deleted-or-locked marker for a user with an explicit lifetime, for a host whose access
-    /// tokens outlive <see cref="MarkerDuration"/> (see <see cref="MarkerDurationFor"/>).
+    /// Writes the deleted-or-locked marker for a user with an explicit lifetime (size it with
+    /// <see cref="MarkerDurationFor"/> from the host's access-token lifetime), so authenticated requests
+    /// bearing an already-issued token are rejected without waiting for a database lookup.
     /// </summary>
     /// <param name="cache">The cache service to write to.</param>
     /// <param name="userId">The user identifier that was soft-deleted or locked.</param>
     /// <param name="duration">The marker lifetime.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    public static Task MarkDeletedForAsync(
+    /// <returns>A task that completes once the shared store holds the marker.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// The shared store still does not hold the marker after one retry.
+    /// </exception>
+    /// <remarks>
+    /// The write is confirmed by reading it back through
+    /// <see cref="ICacheService.GetFromSharedStoreAsync{T}"/>, the read the middleware makes, and retried
+    /// once. A two-level cache does not report a failed shared-store write: Microsoft HybridCache logs
+    /// the L2 fault and keeps only this process's local copy, which no middleware reads, so without the
+    /// read-back a lock or erasure during a shared-store fault would look written while every
+    /// already-issued token kept working. The exception lets the caller surface it.
+    /// </remarks>
+    public static async Task MarkDeletedForAsync(
         ICacheService cache,
         UserIdentifierType userId,
         TimeSpan duration,
@@ -108,7 +102,18 @@ public static class SoftDeletedUserCache
     {
         ArgumentNullException.ThrowIfNull(cache);
 
-        return cache.SetAsync(KeyFor(userId), true, duration, cancellationToken);
+        var key = KeyFor(userId);
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            await cache.SetAsync(key, true, duration, cancellationToken).ConfigureAwait(false);
+            if (await cache.GetFromSharedStoreAsync<bool?>(key, cancellationToken).ConfigureAwait(false) is true)
+            {
+                return;
+            }
+        }
+
+        throw new InvalidOperationException(
+            string.Create(CultureInfo.InvariantCulture, $"The deleted-or-locked marker for user {userId} did not reach the shared cache store."));
     }
 
     /// <summary>

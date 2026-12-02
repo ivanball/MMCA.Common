@@ -29,7 +29,10 @@ public interface IEmailConfirmationTokenService
 
     /// <summary>
     /// Validates <paramref name="token"/> against the outstanding token for <paramref name="email"/>
-    /// and consumes it on success, so a token never redeems twice.
+    /// and consumes it on success. Sequential redemptions of one token succeed once. Redemption takes no
+    /// lock, so two CONCURRENT redemptions can both read the entry before either removes it and both
+    /// succeed; that only confirms the same address twice, an idempotent outcome (see the
+    /// implementation remarks).
     /// </summary>
     /// <param name="email">The address the token was issued for.</param>
     /// <param name="token">The raw token supplied by the caller.</param>

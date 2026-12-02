@@ -140,7 +140,9 @@ public sealed class EmailConfirmationTokenServiceTests
         Result<string> third = await sut.IssueAsync(TestEmail, TestUserId);
 
         third.IsFailure.Should().BeTrue();
-        third.Errors.Should().ContainSingle(e => e.Code == "Authentication.ConfirmationThrottled");
+        third.Errors.Should().ContainSingle(e =>
+            e.Code == "Authentication.ConfirmationThrottled" && e.Type == ErrorType.TooManyRequests
+            && e.RetryAfter == TimeSpan.FromMinutes(60));
     }
 
     // ── Normalization, hashing and key separation ──

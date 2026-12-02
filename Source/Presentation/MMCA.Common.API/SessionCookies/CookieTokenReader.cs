@@ -13,7 +13,11 @@ namespace MMCA.Common.API.SessionCookies;
 /// Unprotects the access-token cookie and the view-as overlay cookie, which the server writes
 /// protected with ASP.NET Core DataProtection; a value that does not unprotect reads as no cookie.
 /// </param>
-public sealed class CookieTokenReader(IHttpContextAccessor httpContextAccessor, IDataProtectionProvider dataProtectionProvider)
+/// <param name="timeProvider">The clock a view-as overlay's expiry is judged against.</param>
+public sealed class CookieTokenReader(
+    IHttpContextAccessor httpContextAccessor,
+    IDataProtectionProvider dataProtectionProvider,
+    TimeProvider timeProvider)
 {
     /// <summary>
     /// <see cref="HttpContext.Items"/> key under which <see cref="CookieSessionRefresher"/> stashes a
@@ -39,7 +43,7 @@ public sealed class CookieTokenReader(IHttpContextAccessor httpContextAccessor, 
             return null;
         }
 
-        if (ViewAsOverlayCookie.TryRead(context.Request, _dataProtectionProvider, TimeProvider.System.GetUtcNow(), out var viewAsToken, out _))
+        if (ViewAsOverlayCookie.TryRead(context.Request, _dataProtectionProvider, timeProvider.GetUtcNow(), out var viewAsToken, out _))
         {
             return viewAsToken;
         }

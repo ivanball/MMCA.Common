@@ -164,7 +164,8 @@ public sealed class PasswordResetTokenServiceTests
 
         throttled.IsFailure.Should().BeTrue();
         throttled.Errors.Should().ContainSingle(e =>
-            e.Code == "Auth.ResetThrottled" && e.Type == ErrorType.Unauthorized);
+            e.Code == "Auth.ResetThrottled" && e.Type == ErrorType.TooManyRequests
+            && e.RetryAfter == TimeSpan.FromMinutes(60));
     }
 
     [Fact]

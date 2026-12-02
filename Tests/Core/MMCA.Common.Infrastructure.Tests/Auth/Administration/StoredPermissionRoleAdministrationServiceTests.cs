@@ -1,11 +1,14 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth.Permissions;
+using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Domain.Auth;
 using MMCA.Common.Infrastructure.Auth.Administration;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Permissions;
+using MMCA.Common.Shared.Auth.Responses;
 using Moq;
+using IDbContextFactory = MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.IDbContextFactory;
 
 namespace MMCA.Common.Infrastructure.Tests.Auth.Administration;
 
@@ -28,11 +31,30 @@ public sealed class StoredPermissionRoleAdministrationServiceTests
     private readonly FakeGrantStore _store = new();
     private readonly FakeGrantCache _cache = new();
     private readonly Mock<IPermissionGrantCacheInvalidator> _invalidator = new();
+    private readonly Mock<IDbContextFactory> _dbContextFactory = new();
+    private readonly Mock<IDistributedLock> _lock = new();
+    private int _transactions;
 
-    public StoredPermissionRoleAdministrationServiceTests() =>
+    public StoredPermissionRoleAdministrationServiceTests()
+    {
         _invalidator
             .Setup(x => x.InvalidateAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
+
+        // The unit runs the operation once, as the real factory does on a first attempt.
+        _dbContextFactory
+            .Setup(f => f.ExecuteInTransactionAsync(
+                It.IsAny<Func<CancellationToken, Task<Result<RolePermissionsResponse>>>>(), It.IsAny<CancellationToken>()))
+            .Returns((Func<CancellationToken, Task<Result<RolePermissionsResponse>>> operation, CancellationToken ct) =>
+            {
+                _transactions++;
+                return operation(ct);
+            });
+
+        _lock
+            .Setup(l => l.TryAcquireAsync(It.IsAny<string>(), It.IsAny<TimeSpan>(), It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Mock.Of<IAsyncDisposable>());
+    }
 
     // ── The role universe ──
     [Fact]
@@ -161,8 +183,9 @@ public sealed class StoredPermissionRoleAdministrationServiceTests
             Times.Never);
     }
 
-    // L59: each grant commits on its own, so a set that stops part-way has already written rows the
-    // snapshot must pick up. The invalidation runs on every exit, not only on success.
+    // L59: a set that stops part-way after its writes began is rolled back by its unit, and the
+    // snapshot is invalidated on every such exit, not only on success, so this process never keeps a
+    // snapshot the database no longer matches.
     [Fact]
     public async Task SetStoredPermissionsAsync_WhenTheStoreThrowsPartWay_StillInvalidatesTheSnapshot()
     {
@@ -253,6 +276,61 @@ public sealed class StoredPermissionRoleAdministrationServiceTests
         result.Errors[0].Type.Should().Be(ErrorType.NotFound);
     }
 
+    // -- One edit per role at a time (AUTH-204) --
+    [Fact]
+    public async Task SetStoredPermissionsAsync_RunsTheReadAndTheWritesInOneTransaction_UnderTheRolesLock()
+    {
+        await _store.GrantAsync("Manager", Read);
+        var sut = CreateService(compiled: new PermissionRegistryBuilder().Grant("Manager", Read, Export));
+
+        var result = await sut.SetStoredPermissionsAsync("manager", [Export]);
+
+        result.IsSuccess.Should().BeTrue();
+        _transactions.Should().Be(1, "the diff's read and its grants and revokes are one unit");
+        _lock.Verify(
+            l => l.TryAcquireAsync("lock:permission-grants:role:MANAGER", It.IsAny<TimeSpan>(), It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()),
+            Times.Once,
+            "two spellings of one role must contend for one lock");
+    }
+
+    [Fact]
+    public async Task SetStoredPermissionsAsync_WhenAnotherSetHoldsTheRolesLock_AnswersBusyAndTouchesNothing()
+    {
+        await _store.GrantAsync("Manager", Read);
+        _lock
+            .Setup(l => l.TryAcquireAsync(It.IsAny<string>(), It.IsAny<TimeSpan>(), It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IAsyncDisposable?)null);
+        var sut = CreateService(compiled: new PermissionRegistryBuilder().Grant("Manager", Read, Export));
+
+        var result = await sut.SetStoredPermissionsAsync("Manager", [Export]);
+
+        result.IsFailure.Should().BeTrue();
+        result.Errors.Should().ContainSingle();
+        result.Errors[0].Code.Should().Be(PermissionRoleEditUnit.RoleBusyCode);
+        result.Errors[0].Type.Should().Be(ErrorType.Conflict);
+        _transactions.Should().Be(0);
+        (await _store.GetPermissionsAsync("Manager")).Should().Equal(Read);
+        _invalidator.Verify(x => x.InvalidateAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task SetStoredPermissionsAsync_ReleasesTheRolesLock_EvenWhenTheStoreThrows()
+    {
+        var handle = new Mock<IAsyncDisposable>();
+        _lock
+            .Setup(l => l.TryAcquireAsync(It.IsAny<string>(), It.IsAny<TimeSpan>(), It.IsAny<TimeSpan>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(handle.Object);
+        var store = new Mock<IPermissionGrantStore>();
+        store.Setup(s => s.GetPermissionsAsync("Manager", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("connection lost"));
+        var sut = CreateService(compiled: new PermissionRegistryBuilder().Grant("Manager", Read), store: store.Object);
+
+        var act = () => sut.SetStoredPermissionsAsync("Manager", [Read]);
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        handle.Verify(h => h.DisposeAsync(), Times.Once);
+    }
+
     // ── A set never creates a role ──
     [Fact]
     public async Task SetStoredPermissionsAsync_ForAnUnknownRoleWithAnEmptySet_IsTheSameNotFoundAsGetRole()
@@ -332,7 +410,8 @@ public sealed class StoredPermissionRoleAdministrationServiceTests
             store ?? _store,
             _cache,
             _invalidator.Object,
-            Options.Create(new PermissionGrantSettings { KnownRoles = knownRoles ?? [] }));
+            Options.Create(new PermissionGrantSettings { KnownRoles = knownRoles ?? [] }),
+            new PermissionRoleEditUnit(_dbContextFactory.Object, _lock.Object));
     }
 
     /// <summary>

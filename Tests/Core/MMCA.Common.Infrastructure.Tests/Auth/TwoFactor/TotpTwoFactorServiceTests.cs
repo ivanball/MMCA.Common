@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.Application.Auth.TwoFactor;
 using MMCA.Common.Infrastructure.Auth.TwoFactor;
 
@@ -205,6 +206,23 @@ public sealed class TotpTwoFactorServiceTests
         hash.Should().BeNull();
     }
 
+    // -- Injected clock (AUTH-110) --
+    [Fact]
+    public void VerifyCode_JudgesTheTimeStepAgainstTheInjectedClock()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.Zero));
+        var sut = CreateSut(verificationWindowSteps: 0, timeProvider: clock);
+        string secret = sut.GenerateSecret();
+        string code = CodeAt(secret, clock.GetUtcNow().UtcDateTime);
+
+        sut.VerifyCode(secret, code, out long matchedStep).Should().BeTrue();
+        matchedStep.Should().Be(clock.GetUtcNow().ToUnixTimeSeconds() / 30);
+
+        clock.Advance(TimeSpan.FromSeconds(30));
+
+        sut.VerifyCode(secret, code).Should().BeFalse("one step later the code is outside a zero-step window");
+    }
+
     // ── Helpers ──
     private static TotpTwoFactorService CreateSut(
         string issuer = "MMCA",
@@ -212,16 +230,19 @@ public sealed class TotpTwoFactorServiceTests
         int periodSeconds = 30,
         int verificationWindowSteps = 1,
         int recoveryCodeCount = 10,
-        int secretByteLength = 20) =>
-        new(Options.Create(new TwoFactorSettings
-        {
-            Issuer = issuer,
-            Digits = digits,
-            PeriodSeconds = periodSeconds,
-            VerificationWindowSteps = verificationWindowSteps,
-            RecoveryCodeCount = recoveryCodeCount,
-            SecretByteLength = secretByteLength,
-        }));
+        int secretByteLength = 20,
+        TimeProvider? timeProvider = null) =>
+        new(
+            Options.Create(new TwoFactorSettings
+            {
+                Issuer = issuer,
+                Digits = digits,
+                PeriodSeconds = periodSeconds,
+                VerificationWindowSteps = verificationWindowSteps,
+                RecoveryCodeCount = recoveryCodeCount,
+                SecretByteLength = secretByteLength,
+            }),
+            timeProvider ?? TimeProvider.System);
 
     /// <summary>Mints the code an authenticator app would show at a given instant.</summary>
     private static string CodeAt(string secret, DateTime utcInstant) =>

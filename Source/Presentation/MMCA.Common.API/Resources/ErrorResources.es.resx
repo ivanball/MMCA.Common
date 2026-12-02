@@ -256,6 +256,9 @@
   <data name="PermissionGrant.ManageRolesMustBeCompiled" xml:space="preserve">
     <value>El permiso de administración de roles no se puede conceder mediante una fila almacenada. Concédalo en el código, a través del registro de permisos del host.</value>
   </data>
+  <data name="PermissionGrant.RoleBusy" xml:space="preserve">
+    <value>Hay otro cambio en curso en los permisos de este rol. Vuelva a intentarlo.</value>
+  </data>
   <data name="PermissionGrant.PermissionInvalid" xml:space="preserve">
     <value>Una concesión de permiso requiere un nombre de permiso de 128 caracteres como máximo.</value>
   </data>
@@ -321,6 +324,12 @@
   </data>
   <data name="User.PreferredTheme.Invalid" xml:space="preserve">
     <value>El tema debe ser 'light' o 'dark'.</value>
+  </data>
+  <data name="UserAdministration.LockMarkerNotWritten" xml:space="preserve">
+    <value>La cuenta queda bloqueada y sin sesiones, pero sus tokens de acceso actuales no se pudieron revocar. Vuelva a bloquearla.</value>
+  </data>
+  <data name="UserSessions.SignedInFilterTooLarge" xml:space="preserve">
+    <value>Hay demasiadas cuentas con sesión iniciada para filtrar aquí por estado de sesión.</value>
   </data>
   <data name="UserAdministration.PrivilegeCeiling" xml:space="preserve">
     <value>No puede asignar este rol ni administrar esta cuenta, porque otorga permisos que usted no tiene.</value>

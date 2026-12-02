@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -117,7 +117,7 @@ public sealed class ForgotPasswordHandlerBaseTests
         mocks.TokenService
             .Setup(x => x.IssueAsync(It.IsAny<string>(), It.IsAny<UserIdentifierType>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<string>(
-                Error.Unauthorized("Auth.ResetThrottled", "Too many password reset requests.")));
+                Error.TooManyRequests("Auth.ResetThrottled", "Too many password reset requests.")));
 
         Result result = await sut.HandleDurablyAsync(new TestForgotPasswordCommand(new ForgotPasswordRequest(KnownEmail)));
 

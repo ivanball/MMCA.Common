@@ -3,6 +3,7 @@ using System.Security.Claims;
 using AwesomeAssertions;
 using FluentValidation;
 using FluentValidation.Results;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.EmailConfirmation;
@@ -321,7 +322,7 @@ public sealed class AuthenticationServiceIdentityCompletionsTests
             var validators = new AuthenticationValidators(
                 AlwaysValid<LoginRequest>(),
                 AlwaysValid<RegisterRequest>(),
-                AlwaysValid<RefreshTokenRequest>());
+                AlwaysValid<RefreshTokenRequest>(), NullLoggerFactory.Instance);
 
             Sut = new ConfirmableAuthenticationService(
                 unitOfWork.Object,

@@ -1,4 +1,6 @@
+using System.Linq.Expressions;
 using MMCA.Common.Application.Auth.Sessions;
+using MMCA.Common.Domain.Entities;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Responses;
 
@@ -19,6 +21,16 @@ public sealed class UserSessionsAdministrationService(
     TimeProvider timeProvider,
     ViewAs.IViewAsGrantStore? viewAsGrants = null) : IUserSessionsAdministrationService
 {
+    /// <summary>
+    /// The most signed-in accounts <see cref="GetSignedInFilterAsync{TUser}"/> carries as a
+    /// materialized id list, used only when the user entity and the refresh sessions live in
+    /// different data sources. Kept under SQL Server's 2100-parameter ceiling, so the list still
+    /// translates should EF expand it into one parameter per id.
+    /// </summary>
+    public const int MaxSignedInUsersAcrossDataSources = 2000;
+
+    /// <summary>The error code when the cross-source id list would exceed <see cref="MaxSignedInUsersAcrossDataSources"/>.</summary>
+    public const string SignedInFilterTooLargeCode = "UserSessions.SignedInFilterTooLarge";
     /// <inheritdoc />
     /// <remarks>
     /// The same read the signed-in devices page makes: the store's un-revoked rows for the user, with
@@ -73,13 +85,37 @@ public sealed class UserSessionsAdministrationService(
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<UserIdentifierType>>> GetSignedInUserIdsAsync(
+    public async Task<Result<Expression<Func<TUser, bool>>>> GetSignedInFilterAsync<TUser>(
+        bool signedIn,
         CancellationToken cancellationToken = default)
+        where TUser : BaseEntity<UserIdentifierType>
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var ids = await refreshSessions.GetUserIdsWithLiveSessionsAsync(now, cancellationToken).ConfigureAwait(false);
 
-        return Result.Success(ids);
+        var composed = refreshSessions.QueryUserIdsWithLiveSessions(typeof(TUser), now);
+        if (composed is not null)
+        {
+            return Result.Success(signedIn
+                ? (Expression<Func<TUser, bool>>)(user => composed.Contains(user.Id))
+                : user => !composed.Contains(user.Id));
+        }
+
+        // One more than the bound is read, so a list that reaches it is known to be cut.
+        var ids = await refreshSessions
+            .GetUserIdsWithLiveSessionsAsync(now, MaxSignedInUsersAcrossDataSources + 1, cancellationToken)
+            .ConfigureAwait(false);
+        if (ids.Count > MaxSignedInUsersAcrossDataSources)
+        {
+            return Result.Failure<Expression<Func<TUser, bool>>>(Error.Validation(
+                SignedInFilterTooLargeCode,
+                "Too many accounts are signed in to filter by sign-in state here.",
+                nameof(GetSignedInFilterAsync)));
+        }
+
+        List<UserIdentifierType> list = [.. ids];
+        return Result.Success(signedIn
+            ? (Expression<Func<TUser, bool>>)(user => list.Contains(user.Id))
+            : user => !list.Contains(user.Id));
     }
 
     /// <inheritdoc />

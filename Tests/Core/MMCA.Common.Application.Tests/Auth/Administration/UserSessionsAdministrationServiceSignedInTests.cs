@@ -8,9 +8,10 @@ namespace MMCA.Common.Application.Tests.Auth.Administration;
 
 /// <summary>
 /// Pins the two roster queries on <see cref="UserSessionsAdministrationService"/> a consumer's user
-/// list builds its "signed in" filter and column from. Both delegate to one store query each, with
-/// the injected clock's now passed down so the live-session predicate runs in the database; the
-/// store's answer is handed back as is, and an empty count request never reaches the store.
+/// list builds its "signed in" filter and column from. The filter carries the store's composable
+/// query when the store can give one, else a bounded id list (failing above the bound); both are read
+/// at the injected clock's now. The count delegates to one store query, and an empty count request
+/// never reaches the store.
 /// </summary>
 public sealed class UserSessionsAdministrationServiceSignedInTests
 {
@@ -27,46 +28,70 @@ public sealed class UserSessionsAdministrationServiceSignedInTests
 
     private UserSessionsAdministrationService CreateSut() => new(_store.Object, _time);
 
+    // AUTH-201: same data source, the filter carries the store's query (one subquery in SQL).
     [Fact]
-    public async Task GetSignedInUserIdsAsync_ReturnsTheStoresLiveSessionUsers()
+    public async Task GetSignedInFilterAsync_WhenTheStoreComposes_CarriesItsQuery_AndReadsNoIdList()
     {
+        var composable = new[] { UserA, UserB }.AsQueryable();
         _store
-            .Setup(s => s.GetUserIdsWithLiveSessionsAsync(It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([UserA, UserB]);
+            .Setup(s => s.QueryUserIdsWithLiveSessions(typeof(Account), FixedNow.UtcDateTime))
+            .Returns(composable);
 
-        var result = await CreateSut().GetSignedInUserIdsAsync(Ct);
+        var signedIn = await CreateSut().GetSignedInFilterAsync<Account>(signedIn: true, Ct);
+        var signedOut = await CreateSut().GetSignedInFilterAsync<Account>(signedIn: false, Ct);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEquivalentTo([UserA, UserB]);
+        Ids(signedIn.Value!).Should().Equal(UserA, UserB);
+        Ids(signedOut.Value!).Should().Equal(UserC);
+        _store.Verify(
+            s => s.GetUserIdsWithLiveSessionsAsync(It.IsAny<DateTime>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+            Times.Never,
+            "a composable query never ships the signed-in ids to the server");
     }
 
+    // AUTH-201: split data sources, the filter carries a bounded id list read at the injected now.
     [Fact]
-    public async Task GetSignedInUserIdsAsync_PassesTheInjectedClocksNowToTheStore()
+    public async Task GetSignedInFilterAsync_AcrossDataSources_CarriesABoundedIdListReadAtTheInjectedNow()
     {
         _time.Advance(TimeSpan.FromHours(3));
+        var now = FixedNow.UtcDateTime.AddHours(3);
+        _store.Setup(s => s.QueryUserIdsWithLiveSessions(typeof(Account), now)).Returns((IQueryable<UserIdentifierType>?)null);
         _store
-            .Setup(s => s.GetUserIdsWithLiveSessionsAsync(It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([]);
+            .Setup(s => s.GetUserIdsWithLiveSessionsAsync(now, UserSessionsAdministrationService.MaxSignedInUsersAcrossDataSources + 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([UserB]);
 
-        await CreateSut().GetSignedInUserIdsAsync(Ct);
+        var signedIn = await CreateSut().GetSignedInFilterAsync<Account>(signedIn: true, Ct);
+        var signedOut = await CreateSut().GetSignedInFilterAsync<Account>(signedIn: false, Ct);
 
-        _store.Verify(
-            s => s.GetUserIdsWithLiveSessionsAsync(FixedNow.UtcDateTime.AddHours(3), It.IsAny<CancellationToken>()),
-            Times.Once,
-            "the expiry cut-off is the TimeProvider's now, evaluated in the store's one query");
+        Ids(signedIn.Value!).Should().Equal(UserB);
+        Ids(signedOut.Value!).Should().Equal(UserA, UserC);
     }
 
     [Fact]
-    public async Task GetSignedInUserIdsAsync_WithNobodySignedIn_SucceedsWithAnEmptyList()
+    public async Task GetSignedInFilterAsync_AcrossDataSources_AboveTheBound_FailsRatherThanFilterFromACutList()
     {
+        _store.Setup(s => s.QueryUserIdsWithLiveSessions(typeof(Account), It.IsAny<DateTime>())).Returns((IQueryable<UserIdentifierType>?)null);
         _store
-            .Setup(s => s.GetUserIdsWithLiveSessionsAsync(It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .Setup(s => s.GetUserIdsWithLiveSessionsAsync(It.IsAny<DateTime>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([.. Enumerable.Range(1, UserSessionsAdministrationService.MaxSignedInUsersAcrossDataSources + 1)]);
+
+        var result = await CreateSut().GetSignedInFilterAsync<Account>(signedIn: true, Ct);
+
+        result.IsFailure.Should().BeTrue();
+        result.Errors.Should().ContainSingle().Which.Code.Should().Be(UserSessionsAdministrationService.SignedInFilterTooLargeCode);
+    }
+
+    [Fact]
+    public async Task GetSignedInFilterAsync_AcrossDataSources_WithNobodySignedIn_MatchesNobodyAsSignedIn()
+    {
+        _store.Setup(s => s.QueryUserIdsWithLiveSessions(typeof(Account), It.IsAny<DateTime>())).Returns((IQueryable<UserIdentifierType>?)null);
+        _store
+            .Setup(s => s.GetUserIdsWithLiveSessionsAsync(It.IsAny<DateTime>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
 
-        var result = await CreateSut().GetSignedInUserIdsAsync(Ct);
+        var result = await CreateSut().GetSignedInFilterAsync<Account>(signedIn: true, Ct);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        Ids(result.Value!).Should().BeEmpty();
     }
 
     [Fact]
@@ -113,4 +138,12 @@ public sealed class UserSessionsAdministrationServiceSignedInTests
         result.Value.Should().BeEmpty();
         _store.VerifyNoOtherCalls();
     }
+
+    private static readonly Account[] Roster = [new() { Id = UserA }, new() { Id = UserB }, new() { Id = UserC }];
+
+    private static UserIdentifierType[] Ids(System.Linq.Expressions.Expression<Func<Account, bool>> filter) =>
+        [.. Roster.AsQueryable().Where(filter).Select(a => a.Id).Order()];
+
+    /// <summary>A minimal user entity the filter is built for.</summary>
+    public sealed class Account : MMCA.Common.Domain.Entities.BaseEntity<UserIdentifierType>;
 }

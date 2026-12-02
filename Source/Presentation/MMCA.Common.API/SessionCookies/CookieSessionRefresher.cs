@@ -202,17 +202,20 @@ internal sealed partial class CookieSessionRefresher(
         // deliberately NOT cached (only a successful rotation reaches cache.Set below), so the next
         // navigation retries. A missing BaseAddress raises InvalidOperationException and is left to
         // propagate: that is a host configuration error, not a runtime condition.
+        // Not the request's token: once we hold the lock the refresh must complete (and write its
+        // cookies) regardless of whether the triggering request was aborted. But it is bounded by its
+        // own timeout, because the lock stripe it holds is shared with other users' refreshes; a
+        // timeout lands in the OperationCanceledException catch below as Unavailable.
+        using var timeout = new CancellationTokenSource(cookieSettings.Value.RefreshTimeout, timeProvider);
         try
         {
-            // CancellationToken.None: once we hold the lock the refresh must complete (and write its cookies)
-            // regardless of whether the triggering request was aborted; the call is short.
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("auth/refresh", UriKind.Relative))
             {
                 Content = JsonContent.Create(new RefreshTokenRequest(accessToken, refreshToken)),
             };
             origin.ApplyTo(request);
 
-            using var response = await client.SendAsync(request, CancellationToken.None).ConfigureAwait(false);
+            using var response = await client.SendAsync(request, timeout.Token).ConfigureAwait(false);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -221,7 +224,7 @@ internal sealed partial class CookieSessionRefresher(
                     : (null, SessionRefreshOutcome.Unavailable(ReadRetryAfter(response)));
             }
 
-            var auth = await response.Content.ReadFromJsonAsync<AuthenticationResponse>(CancellationToken.None).ConfigureAwait(false);
+            var auth = await response.Content.ReadFromJsonAsync<AuthenticationResponse>(timeout.Token).ConfigureAwait(false);
             if (string.IsNullOrWhiteSpace(auth.AccessToken))
             {
                 return (null, SessionRefreshOutcome.Unavailable());

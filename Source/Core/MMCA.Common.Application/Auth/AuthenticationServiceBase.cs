@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth.EmailConfirmation;
 using MMCA.Common.Application.Auth.Legal;
@@ -144,25 +143,13 @@ public abstract class AuthenticationServiceBase<TUser>(
     /// </summary>
     protected string? CurrentTermsVersion => validators.CurrentTermsVersion;
 
-    /// <summary>
-    /// The logger for the failed password sign-in Warnings (see <see cref="LoginAsync"/>) and the
-    /// best-effort password rehash after a successful sign-in (see
-    /// <see cref="IPasswordRehashableUser"/>). Defaults to a no-op logger; an app that wants the log
-    /// lines overrides it with its own injected logger (for example
-    /// <c>protected override ILogger Logger =&gt; logger;</c>). A virtual property rather than a
-    /// constructor argument so the constructor stays within the framework's dependency ceiling and
-    /// every existing subclass keeps compiling. A failed rehash is counted on the
-    /// <c>MMCA.Common.BestEffort</c> meter whether or not this is overridden.
-    /// </summary>
-    protected virtual ILogger Logger => NullLogger.Instance;
-
     /// <inheritdoc />
     /// <remarks>
     /// Every call is counted once on the <c>MMCA.Common.Auth</c> meter (<c>mmca.auth.signin</c>, tagged
     /// by <c>outcome</c>: <c>success</c>, <c>invalid_credentials</c>, <c>locked_out</c>,
     /// <c>second_factor_required</c>, <c>second_factor_failed</c>, <c>email_not_confirmed</c> or
     /// <c>rejected</c>), and every outcome but <c>success</c> writes one Warning through
-    /// <see cref="Logger"/> carrying the outcome and a truncated hash of the normalized address, never
+    /// <see cref="AuthenticationValidators.Logger"/> carrying the outcome and a truncated hash of the normalized address, never
     /// the address. A request that fails validation counts as <c>invalid_credentials</c>.
     /// </remarks>
     public async Task<Result<AuthenticationResponse>> LoginAsync(
@@ -979,7 +966,7 @@ public abstract class AuthenticationServiceBase<TUser>(
         Result<AuthenticationResponse> failure)
     {
         AuthSignInMetrics.Record(outcome);
-        AuthenticationServiceLog.SignInFailed(Logger, outcome, AuthenticationServiceLog.EmailLogHash(email));
+        AuthenticationServiceLog.SignInFailed(validators.Logger, outcome, AuthenticationServiceLog.EmailLogHash(email));
         return failure;
     }
 
@@ -1010,7 +997,7 @@ public abstract class AuthenticationServiceBase<TUser>(
 
         return BestEffort.ExecuteAsync(
             PasswordRehashOperation,
-            Logger,
+            validators.Logger,
             async ct =>
             {
                 if (!passwordHasher.NeedsRehash(rehashable.PasswordHash))
@@ -1023,7 +1010,7 @@ public abstract class AuthenticationServiceBase<TUser>(
                 if (applied.IsFailure)
                 {
                     AuthenticationServiceLog.PasswordRehashRejected(
-                        Logger,
+                        validators.Logger,
                         user.Id,
                         string.Join(", ", applied.Errors.Select(e => e.Code)));
                     return;

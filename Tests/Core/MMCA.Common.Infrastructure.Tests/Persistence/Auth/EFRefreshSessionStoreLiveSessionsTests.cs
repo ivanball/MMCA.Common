@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
@@ -26,6 +27,8 @@ public sealed class EFRefreshSessionStoreLiveSessionsTests
     private const UserIdentifierType UserC = 44;
     private const UserIdentifierType UserD = 45;
 
+    private const int Limit = 100;
+
     private static readonly DateTime Now = new(2026, 10, 9, 12, 0, 0, DateTimeKind.Utc);
 
     // ── GetUserIdsWithLiveSessionsAsync ──
@@ -37,7 +40,7 @@ public sealed class EFRefreshSessionStoreLiveSessionsTests
         await harness.SeedAsync(UserB, "b-revoked", expiresAt: Now.AddDays(1), revoked: true);
         await harness.SeedAsync(UserC, "c-expired", expiresAt: Now.AddDays(-1));
 
-        var ids = await harness.Store.GetUserIdsWithLiveSessionsAsync(Now, CancellationToken.None);
+        var ids = await harness.Store.GetUserIdsWithLiveSessionsAsync(Now, Limit, CancellationToken.None);
 
         ids.Should().BeEquivalentTo(
             [UserA],
@@ -53,7 +56,7 @@ public sealed class EFRefreshSessionStoreLiveSessionsTests
         await harness.SeedAsync(UserA, "a-tablet", expiresAt: Now.AddDays(3));
         await harness.SeedAsync(UserB, "b-phone", expiresAt: Now.AddDays(1));
 
-        var ids = await harness.Store.GetUserIdsWithLiveSessionsAsync(Now, CancellationToken.None);
+        var ids = await harness.Store.GetUserIdsWithLiveSessionsAsync(Now, Limit, CancellationToken.None);
 
         ids.Should().HaveCount(2).And.OnlyHaveUniqueItems();
         ids.Should().BeEquivalentTo([UserA, UserB]);
@@ -67,7 +70,7 @@ public sealed class EFRefreshSessionStoreLiveSessionsTests
         await harness.SeedAsync(UserA, "a-expired", expiresAt: Now.AddDays(-2));
         await harness.SeedAsync(UserA, "a-live", expiresAt: Now.AddHours(1));
 
-        var ids = await harness.Store.GetUserIdsWithLiveSessionsAsync(Now, CancellationToken.None);
+        var ids = await harness.Store.GetUserIdsWithLiveSessionsAsync(Now, Limit, CancellationToken.None);
 
         ids.Should().Equal(UserA);
     }
@@ -78,7 +81,7 @@ public sealed class EFRefreshSessionStoreLiveSessionsTests
         await using var harness = await StoreHarness.CreateAsync();
         await harness.SeedAsync(UserA, "a-boundary", expiresAt: Now);
 
-        var ids = await harness.Store.GetUserIdsWithLiveSessionsAsync(Now, CancellationToken.None);
+        var ids = await harness.Store.GetUserIdsWithLiveSessionsAsync(Now, Limit, CancellationToken.None);
 
         ids.Should().BeEmpty("IsActiveAt requires ExpiresAt strictly after now");
     }
@@ -90,7 +93,7 @@ public sealed class EFRefreshSessionStoreLiveSessionsTests
         await harness.SeedAsync(UserA, "a-short", expiresAt: Now.AddDays(1));
         await harness.SeedAsync(UserB, "b-long", expiresAt: Now.AddDays(10));
 
-        var ids = await harness.Store.GetUserIdsWithLiveSessionsAsync(Now.AddDays(5), CancellationToken.None);
+        var ids = await harness.Store.GetUserIdsWithLiveSessionsAsync(Now.AddDays(5), Limit, CancellationToken.None);
 
         ids.Should().Equal(UserB);
     }
@@ -100,9 +103,76 @@ public sealed class EFRefreshSessionStoreLiveSessionsTests
     {
         await using var harness = await StoreHarness.CreateAsync();
 
-        var ids = await harness.Store.GetUserIdsWithLiveSessionsAsync(Now, CancellationToken.None);
+        var ids = await harness.Store.GetUserIdsWithLiveSessionsAsync(Now, Limit, CancellationToken.None);
 
         ids.Should().BeEmpty();
+    }
+
+    // AUTH-201: the read is bounded in the store, deterministically (lowest ids first).
+    [Fact]
+    public async Task GetUserIdsWithLiveSessions_ReturnsAtMostTheLimit_LowestIdsFirst()
+    {
+        await using var harness = await StoreHarness.CreateAsync();
+        await harness.SeedAsync(UserC, "c-live", expiresAt: Now.AddDays(1));
+        await harness.SeedAsync(UserA, "a-live", expiresAt: Now.AddDays(1));
+        await harness.SeedAsync(UserB, "b-live", expiresAt: Now.AddDays(1));
+
+        var ids = await harness.Store.GetUserIdsWithLiveSessionsAsync(Now, 2, CancellationToken.None);
+
+        ids.Should().Equal(UserA, UserB);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task GetUserIdsWithLiveSessions_ANonPositiveLimit_Throws(int limit)
+    {
+        await using var harness = await StoreHarness.CreateAsync();
+
+        var act = () => harness.Store.GetUserIdsWithLiveSessionsAsync(Now, limit, CancellationToken.None);
+
+        await act.Should().ThrowAsync<ArgumentOutOfRangeException>();
+    }
+
+    // -- QueryUserIdsWithLiveSessions (AUTH-201) --
+    [Fact]
+    public async Task QueryUserIdsWithLiveSessions_WhenTheUserEntitySharesTheSessionsSource_ComposesAndRunsInTheStore()
+    {
+        var shared = new DataSourceKey(DataSource.SQLServer, "Identity");
+        await using var harness = await StoreHarness.CreateAsync(Registry(sessionSource: shared, userSource: shared));
+        await harness.SeedAsync(UserA, "a-live", expiresAt: Now.AddDays(1));
+        await harness.SeedAsync(UserB, "b-revoked", expiresAt: Now.AddDays(1), revoked: true);
+        await harness.SeedAsync(UserC, "c-expired", expiresAt: Now.AddDays(-1));
+
+        var query = harness.Store.QueryUserIdsWithLiveSessions(typeof(RosterUser), Now);
+
+        query.Should().NotBeNull();
+
+        // Composed into another query over the same context, as a roster filter composes it.
+        var composed = await harness.Context.Set<RefreshSession>()
+            .Where(s => query!.Contains(s.UserId))
+            .Select(s => s.UserId)
+            .Distinct()
+            .ToListAsync(CancellationToken.None);
+        composed.Should().Equal(UserA);
+    }
+
+    [Fact]
+    public async Task QueryUserIdsWithLiveSessions_WhenTheUserEntityLivesInAnotherSource_IsNull()
+    {
+        await using var harness = await StoreHarness.CreateAsync(Registry(
+            sessionSource: new DataSourceKey(DataSource.SQLServer, "Sessions"),
+            userSource: new DataSourceKey(DataSource.SQLServer, "Identity")));
+
+        harness.Store.QueryUserIdsWithLiveSessions(typeof(RosterUser), Now).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task QueryUserIdsWithLiveSessions_WhenTheRegistryDoesNotKnowTheUserEntity_IsNull()
+    {
+        await using var harness = await StoreHarness.CreateAsync();
+
+        harness.Store.QueryUserIdsWithLiveSessions(typeof(RosterUser), Now).Should().BeNull();
     }
 
     // ── CountLiveSessionsByUserAsync ──
@@ -188,6 +258,17 @@ public sealed class EFRefreshSessionStoreLiveSessionsTests
         counts.Should().BeEmpty();
     }
 
+    private static IEntityDataSourceRegistry Registry(DataSourceKey sessionSource, DataSourceKey userSource)
+    {
+        var registry = new Mock<IEntityDataSourceRegistry>();
+        registry.Setup(r => r.TryGetDataSourceKey(typeof(RefreshSession).FullName!, out sessionSource)).Returns(true);
+        registry.Setup(r => r.TryGetDataSourceKey(typeof(RosterUser).FullName!, out userSource)).Returns(true);
+        return registry.Object;
+    }
+
+    /// <summary>Stands in for a consumer's user entity; only its full name is routed.</summary>
+    private sealed class RosterUser;
+
     private sealed class StoreHarness : IAsyncDisposable
     {
         private readonly SqliteConnection _connection;
@@ -203,7 +284,7 @@ public sealed class EFRefreshSessionStoreLiveSessionsTests
 
         public IRefreshSessionStore Store { get; }
 
-        public static async Task<StoreHarness> CreateAsync()
+        public static async Task<StoreHarness> CreateAsync(IEntityDataSourceRegistry? registry = null)
         {
             var connection = new SqliteConnection("DataSource=:memory:");
             await connection.OpenAsync(CancellationToken.None);
@@ -215,7 +296,7 @@ public sealed class EFRefreshSessionStoreLiveSessionsTests
 
             var store = new StoreUnderTest(
                 dbContextFactory.Object,
-                new EmptyEntityDataSourceRegistry(),
+                registry ?? new EmptyEntityDataSourceRegistry(),
                 Mock.Of<IDataSourceResolver>(),
                 Options.Create(new RefreshSessionSettings { Enabled = true }));
 

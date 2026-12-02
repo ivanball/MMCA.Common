@@ -3,6 +3,7 @@ using System.Security.Claims;
 using AwesomeAssertions;
 using FluentValidation;
 using FluentValidation.Results;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.Sessions;
@@ -358,7 +359,7 @@ public sealed class RefreshSessionManagementTests
         var validators = new AuthenticationValidators(
             AlwaysValid<LoginRequest>(),
             AlwaysValid<RegisterRequest>(),
-            AlwaysValid<RefreshTokenRequest>());
+            AlwaysValid<RefreshTokenRequest>(), NullLoggerFactory.Instance);
 
         var sut = new SessionAwareAuthenticationService(
             unitOfWork.Object,

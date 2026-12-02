@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.API.SessionCookies;
 using Moq;
 
@@ -172,6 +173,24 @@ public sealed class CookieTokenReaderTests
         sut.ReadAccessToken().Should().Be("session-token");
     }
 
+    // AUTH-110: the overlay's expiry is judged against the injected clock, not the system clock.
+    [Fact]
+    public void ReadAccessToken_JudgesTheOverlaysExpiryAgainstTheInjectedClock()
+    {
+        var viewAs = TestCookieProtection.Jwt("viewed-user", DateTime.UtcNow.AddMinutes(10));
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Cookie =
+            $"{SessionCookieEndpoints.AccessTokenCookieName}={TestCookieProtection.Protect("session-token")}; {ViewAsOverlayCookie.Name}={TestCookieProtection.ProtectViewAs(viewAs)}";
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var sut = CreateSut(context, clock);
+
+        sut.ReadAccessToken().Should().Be(viewAs);
+
+        clock.Advance(TimeSpan.FromMinutes(11));
+
+        sut.ReadAccessToken().Should().Be("session-token", "past the token's expiry by the injected clock, the overlay reads as none");
+    }
+
     // ── Refresh token ──
     [Fact]
     public void ReadRefreshToken_WhenNoHttpContext_ReturnsNull()
@@ -203,10 +222,10 @@ public sealed class CookieTokenReaderTests
     }
 
     // ── Helpers ──
-    private static CookieTokenReader CreateSut(HttpContext? context)
+    private static CookieTokenReader CreateSut(HttpContext? context, TimeProvider? timeProvider = null)
     {
         var accessor = new Mock<IHttpContextAccessor>();
         accessor.SetupGet(x => x.HttpContext).Returns(context);
-        return new CookieTokenReader(accessor.Object, TestCookieProtection.Provider);
+        return new CookieTokenReader(accessor.Object, TestCookieProtection.Provider, timeProvider ?? TimeProvider.System);
     }
 }

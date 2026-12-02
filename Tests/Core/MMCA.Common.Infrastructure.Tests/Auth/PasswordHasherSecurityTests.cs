@@ -1,4 +1,4 @@
-﻿using System.Buffers.Binary;
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -227,25 +227,27 @@ public sealed class PasswordHasherSecurityTests
             "the length guard must reject non-canonical material without breaking the real path");
     }
 
-    // -- Unknown-address burn (security review 2026-11-21, A5-05) --
-    // A sign-in for an address with no account burns one throwaway derivation. It must cost what the
-    // most expensive record this hasher verifies costs, or an unknown address answers faster than an
-    // account still on the legacy shape.
+    // -- Unknown-address burn (security review 2026-11-21, A5-05; AUTH-108/301) --
+    // A sign-in for an address with no account burns one throwaway derivation. It must cost what a
+    // CURRENT record costs: every new, changed, reset and rehashed account verifies at the current
+    // factor, so burning at the legacy 600k made an unknown address about three times SLOWER than a
+    // real account, reopening the membership oracle the burn closes. A legacy row answers slower
+    // until its first sign-in rehashes it (owner decision Q1); the legacy format still verifies.
     [Fact]
-    public void BurnIterations_EqualsTheLargerOfTheCurrentAndLegacyWorkFactors()
+    public void BurnIterations_EqualsTheCurrentWorkFactor()
     {
-        var expected = Math.Max(ReadPrivateConstant("Iterations"), ReadPrivateConstant("LegacyIterations"));
-
-        ReadPrivateConstant("BurnIterations").Should().Be(expected);
-        expected.Should().Be(Math.Max(PinnedIterations, PinnedLegacyIterations));
+        ReadPrivateConstant("BurnIterations").Should().Be(ReadPrivateConstant("Iterations"));
+        ReadPrivateConstant("BurnIterations").Should().Be(PinnedIterations);
+        ReadPrivateConstant("BurnIterations").Should().BeLessThan(
+            PinnedLegacyIterations, "the burn must not cost more than verifying a current account");
     }
 
     [Fact]
-    public void BurnVerificationCost_CostsAsMuchAsVerifyingALegacyRecord()
+    public void BurnVerificationCost_CostsAsMuchAsVerifyingACurrentRecord()
     {
-        // Timed against the real derivations. The legacy verification runs 600,000 iterations and a
-        // current-format hash 210,000, so a burn at the current factor lands near 0.35 of the legacy
-        // cost and fails the 0.7 floor, while a burn at the legacy factor lands near 1.0.
+        // Timed against the real derivations: a burn at the current factor lands near 1.0 of a
+        // current-format verification, and anything cheaper fails the 0.7 floor (the constant test
+        // above pins that it is not the legacy factor either).
         // Machine load only ever adds time, so each side is taken as its fastest round, the closest
         // reading of its uncontended cost. The order alternates per round so neither side always runs
         // second. Medians of five strictly alternating rounds read 0.67 twice under the release job's
@@ -253,10 +255,10 @@ public sealed class PasswordHasherSecurityTests
         IPasswordHasher hasher = _sut;
         const string password = "KnownAnswerPassword123";
         var salt = DeterministicSalt();
-        var legacy = Pbkdf2(password, salt, PinnedLegacyIterations);
+        var current = Versioned(PinnedFormatVersion, PinnedIterations, Pbkdf2(password, salt, PinnedIterations));
 
         hasher.BurnVerificationCost(password);
-        _sut.VerifyPassword(password, legacy, salt).Should().BeTrue();
+        _sut.VerifyPassword(password, current, salt).Should().BeTrue();
 
         var fastestBurn = double.MaxValue;
         var fastestVerify = double.MaxValue;
@@ -277,7 +279,7 @@ public sealed class PasswordHasherSecurityTests
         var ratio = fastestBurn / fastestVerify;
         ratio.Should().BeGreaterThan(
             0.7,
-            "the burn must derive at the legacy work factor, not the cheaper current one (fastest burn {0:F1} ms, fastest legacy verify {1:F1} ms)",
+            "the burn must derive at the current work factor (fastest burn {0:F1} ms, fastest current verify {1:F1} ms)",
             fastestBurn,
             fastestVerify);
 
@@ -291,7 +293,7 @@ public sealed class PasswordHasherSecurityTests
         double TimeVerify()
         {
             var started = Stopwatch.GetTimestamp();
-            _ = _sut.VerifyPassword(password, legacy, salt);
+            _ = _sut.VerifyPassword(password, current, salt);
             return Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         }
     }

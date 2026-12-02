@@ -8,6 +8,7 @@ using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.Sessions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.Tests.Auth.SignIn;
 using MMCA.Common.Application.Tests.Users.Lookup;
 using MMCA.Common.Domain.Auth;
 using MMCA.Common.Domain.Auth.Credentials;
@@ -199,7 +200,8 @@ public sealed class AuthenticationServicePasswordRehashTests
             var validators = new AuthenticationValidators(
                 AlwaysValid<LoginRequest>(),
                 AlwaysValid<RegisterRequest>(),
-                AlwaysValid<RefreshTokenRequest>());
+                AlwaysValid<RefreshTokenRequest>(),
+                new SingleLoggerFactory(Logger.Object));
 
             Sut = new RehashTestAuthenticationService<TUser>(
                 UnitOfWork.Object,
@@ -210,8 +212,7 @@ public sealed class AuthenticationServicePasswordRehashTests
                     TokenService.Object,
                     new InMemoryRefreshSessionStore(),
                     Options.Create(new RefreshSessionSettings()),
-                    new FixedClock(FixedNow)),
-                Logger.Object)
+                    new FixedClock(FixedNow)))
             {
                 UntrackedUser = user,
             };
@@ -273,15 +274,14 @@ public sealed class RehashableAuthUser : AuditableAggregateRootEntity<UserIdenti
     }
 }
 
-/// <summary>Concrete subclass over any test user, overriding the logger the way an app would.</summary>
+/// <summary>Concrete subclass over any test user; its logger arrives through the validators bundle.</summary>
 /// <typeparam name="TUser">The test user aggregate.</typeparam>
 public sealed class RehashTestAuthenticationService<TUser>(
     IUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
     ILoginProtectionService loginProtection,
     AuthenticationValidators validators,
-    IAuthSessionIssuer sessionIssuer,
-    ILogger logger)
+    IAuthSessionIssuer sessionIssuer)
     : AuthenticationServiceBase<TUser>(
         unitOfWork,
         passwordHasher,
@@ -295,8 +295,6 @@ public sealed class RehashTestAuthenticationService<TUser>(
         get => Lookup.Found;
         set => Lookup.Found = value;
     }
-
-    protected override ILogger Logger => logger;
 
     /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
     public UserLookupStub<TUser> Lookup { get; } = UserLookupStub.Wire<TUser>(unitOfWork);

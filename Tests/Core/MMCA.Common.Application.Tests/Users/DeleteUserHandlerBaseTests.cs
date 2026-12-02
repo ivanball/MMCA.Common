@@ -515,6 +515,10 @@ public sealed class DeleteUserHandlerBaseTests
         var logger = new Mock<ILogger>();
 
         logger.Setup(x => x.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
+
+        // The marker writer confirms each write against the shared store (AUTH-104); this cache holds it.
+        cache.Setup(c => c.GetFromSharedStoreAsync<bool?>(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         unitOfWork.Setup(x => x.GetRepository<TestHidingDeleteUser, UserIdentifierType>()).Returns(repository.Object);
         unitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 

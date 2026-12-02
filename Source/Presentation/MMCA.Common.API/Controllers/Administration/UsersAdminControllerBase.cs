@@ -207,6 +207,11 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
     /// in to undo it, so the self case is refused before the service runs, with the
     /// <c>UserAdministration.Self</c> error code.
     /// </para>
+    /// <para>
+    /// When the marker does not reach the shared store, the lock is still saved and the sessions still
+    /// revoked, but the answer is 503 (<c>UserAdministration.LockMarkerNotWritten</c>), because the
+    /// access tokens already issued keep working until they expire.
+    /// </para>
     /// </remarks>
     /// <param name="userId">The account to lock.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -217,6 +222,7 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
     [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable, Type = typeof(ProblemDetails))]
     public virtual async Task<ActionResult> LockAsync(
         UserIdentifierType userId,
         CancellationToken cancellationToken = default)

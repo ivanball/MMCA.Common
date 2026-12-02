@@ -46,7 +46,7 @@ public sealed class ServerTokenStorageServiceTests : TokenStorageServiceTestsBas
             .ReturnsAsync(refresherToken);
         var sut = new ServerTokenStorageService(
             accessor.Object,
-            new CookieTokenReader(accessor.Object, TestCookieProtection.Provider),
+            new CookieTokenReader(accessor.Object, TestCookieProtection.Provider, TimeProvider.System),
             cookieSync.Object,
             refresher.Object,
             timeProvider);
@@ -234,7 +234,7 @@ public sealed class ServerTokenStorageServiceTests : TokenStorageServiceTestsBas
         accessor.SetupGet(a => a.HttpContext).Returns((HttpContext?)null);
         return new ServerTokenStorageService(
             accessor.Object,
-            new CookieTokenReader(accessor.Object, TestCookieProtection.Provider),
+            new CookieTokenReader(accessor.Object, TestCookieProtection.Provider, TimeProvider.System),
             sessionCookieSync,
             tokenRefresher,
             timeProvider);
@@ -252,7 +252,7 @@ public sealed class ServerTokenStorageServiceTests : TokenStorageServiceTestsBas
         cookieSync.Setup(c => c.SyncAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(true);
         var sut = new ServerTokenStorageService(
             accessor.Object,
-            new CookieTokenReader(accessor.Object, TestCookieProtection.Provider),
+            new CookieTokenReader(accessor.Object, TestCookieProtection.Provider, TimeProvider.System),
             cookieSync.Object,
             refresher.Object,
             timeProvider: null);

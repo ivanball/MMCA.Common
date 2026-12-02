@@ -224,12 +224,14 @@ public sealed class SoftDeletedUserMiddlewareTests
             Times.Never);
     }
 
-    // ── Cached non-deleted user passes without DB call ──
+    // -- A stale "not deleted" entry is not a shortcut: the database decides (AUTH-107) --
     [Fact]
-    public async Task InvokeAsync_CachedNonDeletedUser_PassesThroughWithoutDbCall()
+    public async Task InvokeAsync_StaleFalseEntry_FallsThroughToTheValidator()
     {
         _currentUserService.Setup(s => s.UserId).Returns(UserId);
         _cacheService.Setup(c => c.GetFromSharedStoreAsync<bool?>(CacheKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        _validator.Setup(v => v.IsUserSoftDeletedAsync(UserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
         var nextCalled = false;
         var sut = new SoftDeletedUserMiddleware(_ =>
@@ -242,8 +244,8 @@ public sealed class SoftDeletedUserMiddlewareTests
 
         nextCalled.Should().BeTrue();
         _validator.Verify(
-            v => v.IsUserSoftDeletedAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+            v => v.IsUserSoftDeletedAsync(UserId, It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     // ── Fail open: cache outage falls back to the validator query ──
