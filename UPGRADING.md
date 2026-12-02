@@ -32,6 +32,18 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [Unreleased]
+
+**Breaking (binary only, MMCA.Common.Azure):** the type forwards for `AzureKeyVaultConfigurationExtensions`, `AzureMonitorExporterExtensions` and `AzureDataProtectionExtensions` are removed from `MMCA.Common.Azure` (13 forwarded PublicAPI entries). The three classes live in `MMCA.Common.Azure.Startup` under the same namespace `MMCA.Common.Azure`, and `MMCA.Common.Azure` still references that package, so source is unchanged. Only an assembly compiled against an `MMCA.Common.Azure` older than the move and run against this one without a rebuild loses them. Fix: rebuild the host against this version (every MMCA.Common package is upgraded in lockstep anyway).
+
+| Type (namespace `MMCA.Common.Azure`) | Old assembly (forwarded) | Assembly now (only) |
+| --- | --- | --- |
+| `AzureKeyVaultConfigurationExtensions` (`AddAzureKeyVaultConfiguration()`) | MMCA.Common.Azure | MMCA.Common.Azure.Startup |
+| `AzureMonitorExporterExtensions` (`AddAzureMonitorExporter()`, `ConnectionStringKey`) | MMCA.Common.Azure | MMCA.Common.Azure.Startup |
+| `AzureDataProtectionExtensions` (`AddAzureDataProtection()`) | MMCA.Common.Azure | MMCA.Common.Azure.Startup |
+
+A package reference to `MMCA.Common.Azure` keeps bringing `MMCA.Common.Azure.Startup` in transitively; no `using`, call or package reference changes. A tool that resolves the types by assembly-qualified name (`"..., MMCA.Common.Azure"`) names `MMCA.Common.Azure.Startup` instead.
+
 ## [1.328.0] - 2026-12-02
 
 **Breaking (MMCA.Common.UI, MMCA.Common.UI.Web, MMCA.Common.UI.Maui):** `IFormFactor` is removed together with `WasmFormFactor`, `WebFormFactor`, `MauiFormFactor` and their registration helpers `AddWasmFormFactor()`, `AddCommonWebFormFactor()` and `AddMauiFormFactor()`. Nothing in the framework or the consumers read it, and `AddMmcaBlazorWebHost` no longer registers one. Fix: delete the `AddWasmFormFactor()` call in the WASM client `Program.cs` and the `AddMauiFormFactor()` call in `MauiProgram.cs`; there is no replacement.

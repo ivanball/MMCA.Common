@@ -6,6 +6,10 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 ## [Unreleased]
 
+**Breaking (binary only, MMCA.Common.Azure):** the type forwards for `AzureKeyVaultConfigurationExtensions`, `AzureMonitorExporterExtensions` and `AzureDataProtectionExtensions` are removed from `MMCA.Common.Azure` (13 forwarded PublicAPI entries). The three classes live in `MMCA.Common.Azure.Startup` under the same namespace `MMCA.Common.Azure`, and `MMCA.Common.Azure` still references that package, so source is unchanged. Only an assembly compiled against an `MMCA.Common.Azure` older than the move and run against this one without a rebuild loses them. Fix: rebuild the host against this version (every MMCA.Common package is upgraded in lockstep anyway).
+
+Map and fix: UPGRADING.md, [Unreleased].
+
 ### Added
 
 - **`aspire-cli` composite action** (`.github/actions/aspire-cli`): installs one exact Aspire CLI release on a linux-x64 runner, verified against its SHA-512 before extraction, and puts `aspire` on PATH. Inputs `version` (default `17.0.0`) and `sha512` (default the 17.0.0 archive digest); overriding `version` without `sha512` fails. `ci.yml` uses it in place of its two inline install steps, and consumers pin it by commit SHA like the other shared actions.
