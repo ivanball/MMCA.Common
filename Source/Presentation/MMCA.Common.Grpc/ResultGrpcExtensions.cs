@@ -94,11 +94,12 @@ public static class ResultGrpcExtensions
         /// still answers <see cref="StatusCode.Unauthenticated"/>. Ties keep the earliest error.
         /// All errors are serialized into the trailers as <c>error-{i}-code</c>,
         /// <c>error-{i}-message</c>, and <c>error-{i}-type</c> entries for consumers that need
-        /// structured access to the failure; ranking picks the status only. In the message, source and
-        /// target values every character outside printable ASCII, and <c>%</c> itself, is written as
+        /// structured access to the failure; ranking picks the status only. In the code, message, source
+        /// and target values every character outside printable ASCII, and <c>%</c> itself, is written as
         /// percent-encoded UTF-8: gRPC text metadata is printable ASCII only, so an accented character
         /// or a newline written raw would break the trailer at the transport. A value that is already
-        /// printable ASCII without <c>%</c> goes on the wire unchanged.
+        /// printable ASCII without <c>%</c> goes on the wire unchanged. The type is an enum name and is
+        /// always written as is.
         /// </summary>
         /// <returns>An <see cref="RpcException"/> populated with status, detail, and trailing metadata.</returns>
         public RpcException ToRpcException()
@@ -117,7 +118,7 @@ public static class ResultGrpcExtensions
             for (var i = 0; i < errors.Count; i++)
             {
                 var error = errors[i];
-                trailers.Add(string.Create(CultureInfo.InvariantCulture, $"error-{i}-code"), error.Code);
+                trailers.Add(string.Create(CultureInfo.InvariantCulture, $"error-{i}-code"), EscapeTrailerValue(error.Code));
                 trailers.Add(string.Create(CultureInfo.InvariantCulture, $"error-{i}-message"), EscapeTrailerValue(error.Message));
                 trailers.Add(string.Create(CultureInfo.InvariantCulture, $"error-{i}-type"), error.Type.ToString());
                 if (!string.IsNullOrEmpty(error.Source))
@@ -145,8 +146,8 @@ public static class ResultGrpcExtensions
         /// <para>
         /// A missing <c>error-{i}-message</c> decodes as the empty string and a missing
         /// <c>error-{i}-source</c>/<c>error-{i}-target</c> as <see langword="null"/>, mirroring the
-        /// encoder's decision to omit an empty source or target entirely. Message, source and target
-        /// are percent-decoded, the inverse of the encoder's escaping. An unrecognized
+        /// encoder's decision to omit an empty source or target entirely. Code, message, source and
+        /// target are percent-decoded, the inverse of the encoder's escaping. An unrecognized
         /// <c>error-{i}-type</c> falls back to <see cref="ErrorType.Unexpected"/> rather than throwing,
         /// so a newer peer that adds an error type cannot break an older client.
         /// </para>
@@ -167,7 +168,7 @@ public static class ResultGrpcExtensions
             while (true)
             {
                 var indexText = index.ToString(CultureInfo.InvariantCulture);
-                var code = trailers.GetValue($"error-{indexText}-code");
+                var code = Unescape(trailers.GetValue($"error-{indexText}-code"));
                 if (code is null)
                 {
                     break;

@@ -31,8 +31,9 @@ public static class DependencyInjection
         /// <summary>
         /// Registers gRPC server services with the MMCA defaults: the
         /// <see cref="GrpcResultExceptionInterceptor"/> for translating <c>Result</c> failures
-        /// to <c>RpcException</c>, and server reflection so tools like grpcurl can introspect the
-        /// schema.
+        /// to <c>RpcException</c>, server reflection so tools like grpcurl can introspect the
+        /// schema, and <see cref="HttpResilienceDefaults.GrpcMaxMessageSize"/> as the receive and send
+        /// message-size limit.
         /// </summary>
         /// <returns>The service collection for chaining.</returns>
         public IServiceCollection AddGrpcServiceDefaults()
@@ -43,6 +44,11 @@ public static class DependencyInjection
             {
                 options.Interceptors.Add<GrpcResultExceptionInterceptor>();
                 options.EnableDetailedErrors = false;
+
+                // Explicit on both directions and equal to the typed clients' limits, so a reply too
+                // large for the caller fails here, where it is logged, not after it crossed the network.
+                options.MaxReceiveMessageSize = HttpResilienceDefaults.GrpcMaxMessageSize;
+                options.MaxSendMessageSize = HttpResilienceDefaults.GrpcMaxMessageSize;
             });
 
             services.AddGrpcReflection();
@@ -70,7 +76,12 @@ public static class DependencyInjection
         ///   <see cref="HttpResilienceDefaults"/> (its <c>Grpc</c>-prefixed members), then
         ///   <paramref name="configureResilience"/> when the caller passes one. Its circuit breaker also
         ///   counts a failing gRPC status (HTTP 200 with <c>grpc-status</c> Unavailable, Internal, Unknown or
-        ///   DeadlineExceeded) and a call ended by its own deadline, the two ways a gRPC peer fails.</item>
+        ///   DeadlineExceeded) and a call ended by its own deadline, the two ways a gRPC peer fails. It is the
+        ///   client's ONLY resilience pipeline: the outbound-HTTP one <c>AddServiceDefaults()</c> puts on
+        ///   every factory client is removed from this client first, and the pipeline's concurrency limiter
+        ///   is sized from <see cref="HttpResilienceDefaults.GrpcMaxConcurrentCalls"/>.</item>
+        ///   <item>Message-size limits: <see cref="HttpResilienceDefaults.GrpcMaxMessageSize"/> on both
+        ///   directions, the same value <see cref="AddGrpcServiceDefaults"/> sets on the server.</item>
         ///   <item>A default deadline: a unary call whose caller sets none gets
         ///   <see cref="HttpResilienceDefaults.GrpcCallDeadline"/>; a caller-set deadline wins.</item>
         /// </list>
@@ -121,6 +132,14 @@ public static class DependencyInjection
                 .AddInterceptor<GrpcDefaultDeadlineInterceptor>(InterceptorScope.Client);
 #pragma warning restore S5332
 
+            // The message-size limits, stated on both directions rather than left to the gRPC defaults
+            // (4 MiB receive, unlimited send), and equal to the server's (AddGrpcServiceDefaults).
+            builder.ConfigureChannel(channel =>
+            {
+                channel.MaxReceiveMessageSize = HttpResilienceDefaults.GrpcMaxMessageSize;
+                channel.MaxSendMessageSize = HttpResilienceDefaults.GrpcMaxMessageSize;
+            });
+
             // Force the primary handler to a SocketsHttpHandler that explicitly opts into
             // HTTP/2. The global ConfigureHttpClientDefaults from MMCA.Common.Aspire applies
             // to ALL HttpClients including the gRPC client, and its standard resilience
@@ -138,6 +157,26 @@ public static class DependencyInjection
                 KeepAlivePingDelay = HttpResilienceDefaults.KeepAlivePingDelay,
                 KeepAlivePingTimeout = HttpResilienceDefaults.KeepAlivePingTimeout,
                 KeepAlivePingPolicy = HttpKeepAlivePingPolicy.WithActiveRequests,
+            });
+
+            // One resilience pipeline per gRPC client, this method's. AddServiceDefaults() puts the
+            // outbound-HTTP standard pipeline on EVERY factory client through ConfigureHttpClientDefaults,
+            // this one included, which would stack a second breaker and limiter at library defaults
+            // around the gRPC pipeline. The defaults' handler actions run before this client's own, so
+            // the handlers present when this action runs are exactly the defaults'; it is registered
+            // BEFORE the gRPC pipeline below, so it never removes that one (removing it afterwards, as
+            // the gateway probe does, would also strip the gRPC breaker). This is what
+            // RemoveAllResilienceHandlers() does, written against the stable
+            // ConfigureAdditionalHttpMessageHandlers because that helper is still experimental.
+            builder.ConfigureAdditionalHttpMessageHandlers(static (handlers, _) =>
+            {
+                for (var i = handlers.Count - 1; i >= 0; i--)
+                {
+                    if (handlers[i] is ResilienceHandler)
+                    {
+                        handlers.RemoveAt(i);
+                    }
+                }
             });
 
             // AddStandardResilienceHandler returns IHttpStandardResiliencePipelineBuilder; the
@@ -175,6 +214,11 @@ public static class DependencyInjection
                 // A gRPC peer fails as HTTP 200 with a grpc-status, or hangs until the call's deadline
                 // cancels the request; the HTTP predicate sees neither, so it is widened to count both.
                 options.CircuitBreaker.ShouldHandle = GrpcCircuitBreakerPredicate.Extend(options.CircuitBreaker.ShouldHandle);
+
+                // The standard pipeline always carries a concurrency limiter; its size is stated here
+                // from HttpResilienceDefaults rather than left at the library default.
+                options.RateLimiter.DefaultRateLimiterOptions.PermitLimit = HttpResilienceDefaults.GrpcMaxConcurrentCalls;
+                options.RateLimiter.DefaultRateLimiterOptions.QueueLimit = HttpResilienceDefaults.GrpcConcurrentCallQueueLimit;
 
                 // The caller's override runs last, so it wins over every default above.
                 configureResilience?.Invoke(options);

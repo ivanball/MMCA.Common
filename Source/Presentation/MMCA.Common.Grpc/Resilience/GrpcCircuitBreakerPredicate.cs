@@ -14,9 +14,13 @@ namespace MMCA.Common.Grpc.Resilience;
 ///   in the response headers (a trailers-only response), so the breaker reads <c>grpc-status</c> there.
 ///   Only the statuses that say the peer itself is unwell count: <see cref="StatusCode.Unavailable"/>,
 ///   <see cref="StatusCode.Internal"/>, <see cref="StatusCode.Unknown"/> and
-///   <see cref="StatusCode.DeadlineExceeded"/>. A status the peer's own <c>Result</c> produced
-///   (NotFound, InvalidArgument, PermissionDenied, Aborted, FailedPrecondition, ResourceExhausted)
-///   means the peer is healthy and never counts.</item>
+///   <see cref="StatusCode.DeadlineExceeded"/>. They count whoever produced them, the peer's own
+///   <c>Result</c> included: an <c>ErrorType.Unexpected</c> failure arrives as Internal and an
+///   <c>ErrorType.Unavailable</c> one as Unavailable, and both are server faults (the G13-1 decision),
+///   so a handler that keeps failing that way opens the breaker for the edge. The statuses a
+///   business-rule <c>Result</c> maps to (NotFound, InvalidArgument, PermissionDenied, Unauthenticated,
+///   Aborted, FailedPrecondition, ResourceExhausted) mean the peer answered as designed and never
+///   count.</item>
 ///   <item>An expired call deadline. A hung peer is cut by the call's own deadline, which arrives at
 ///   this layer as a cancellation; <see cref="GrpcDeadlineObserverHandler"/> marks the request when that
 ///   cancellation is the deadline rather than the caller, and only the marked one counts.</item>

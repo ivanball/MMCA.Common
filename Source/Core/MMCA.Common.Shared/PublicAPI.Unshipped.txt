@@ -1,1 +1,4 @@
 #nullable enable
+static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcConcurrentCallQueueLimit.get -> int
+static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcMaxConcurrentCalls.get -> int
+static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcMaxMessageSize.get -> int
