@@ -3,6 +3,7 @@ using FluentValidation.TestHelper;
 using MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send;
 using MMCA.Common.Domain.Notifications.PushNotifications;
 using MMCA.Common.Domain.Notifications.PushNotifications.Invariants;
+using MMCA.Common.Shared.Notifications;
 using MMCA.Common.Shared.Notifications.PushNotifications;
 
 namespace MMCA.Common.Application.Tests.Notifications;
@@ -97,7 +98,8 @@ public sealed class SendPushNotificationRequestValidatorTests
     [Fact]
     public void Validate_WhenScopeKeyAtMaxLength_NoScopeKeyError()
     {
-        string maxScopeKey = new('S', PushNotification.ScopeKeyMaxLength);
+        string maxScopeKey = NotificationScopeKey.EventPrefix + ":"
+            + new string('1', PushNotification.ScopeKeyMaxLength - NotificationScopeKey.EventPrefix.Length - 1);
         var request = new SendPushNotificationRequest("Valid title", "Valid body") { ScopeKey = maxScopeKey };
 
         TestValidationResult<SendPushNotificationRequest> result = _validator.TestValidate(request);
@@ -109,6 +111,35 @@ public sealed class SendPushNotificationRequestValidatorTests
     public void Validate_WhenScopeKeyNull_NoScopeKeyError()
     {
         var request = new SendPushNotificationRequest("Valid title", "Valid body");
+
+        TestValidationResult<SendPushNotificationRequest> result = _validator.TestValidate(request);
+
+        result.ShouldNotHaveValidationErrorFor(x => x.ScopeKey);
+    }
+
+    // NTF-104: a present scope key must have the canonical shape.
+    [Theory]
+    [InlineData("Event:1")]
+    [InlineData("event:1 ")]
+    [InlineData("sponsor:1")]
+    [InlineData("event:1\n")]
+    public void Validate_WhenScopeKeyIsMalformed_HasValidationError(string scopeKey)
+    {
+        var request = new SendPushNotificationRequest("Valid title", "Valid body") { ScopeKey = scopeKey };
+
+        TestValidationResult<SendPushNotificationRequest> result = _validator.TestValidate(request);
+
+        result.ShouldHaveValidationErrorFor(x => x.ScopeKey)
+            .WithErrorMessage("Notification scope key must have the form event:{id} or session:{id}.");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("session:7")]
+    public void Validate_WhenScopeKeyIsBlankOrWellFormed_NoScopeKeyError(string scopeKey)
+    {
+        var request = new SendPushNotificationRequest("Valid title", "Valid body") { ScopeKey = scopeKey };
 
         TestValidationResult<SendPushNotificationRequest> result = _validator.TestValidate(request);
 

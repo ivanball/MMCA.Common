@@ -2,7 +2,6 @@ using System.Globalization;
 using MMCA.Common.Domain.Attributes;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Domain.Invariants;
-using MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents;
 using MMCA.Common.Domain.Notifications.PushNotifications.Invariants;
 using MMCA.Common.Shared.Abstractions;
 
@@ -104,7 +103,7 @@ public sealed class PushNotification : AuditableAggregateRootEntity<PushNotifica
 
     /// <summary>
     /// Factory method that creates a new <see cref="PushNotification"/> after validating invariants.
-    /// Publishes a <see cref="PushNotificationCreated"/> domain event.
+    /// Raises no domain event: nothing consumes one, and the id is not known until the first save.
     /// </summary>
     /// <param name="title">The notification title (max 200 chars).</param>
     /// <param name="body">The notification body (max 2000 chars).</param>
@@ -153,8 +152,6 @@ public sealed class PushNotification : AuditableAggregateRootEntity<PushNotifica
         {
             Id = default
         };
-
-        notification.AddDomainEvent(new PushNotificationCreated(default, title, recipientCount));
 
         return Result.Success(notification);
     }

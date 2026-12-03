@@ -1,1 +1,3 @@
 #nullable enable
+*REMOVED*const MMCA.Common.Shared.Notifications.NotificationScopeKey.Pattern = "^(event|session):[0-9]+$" -> string!
+const MMCA.Common.Shared.Notifications.NotificationScopeKey.Pattern = "^(event|session):[0-9]+\\z" -> string!
