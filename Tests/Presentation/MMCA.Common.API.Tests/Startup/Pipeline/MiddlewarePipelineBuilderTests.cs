@@ -16,7 +16,6 @@ public sealed class MiddlewarePipelineBuilderTests
         MiddlewarePipelineStepNames.ExceptionHandler,
         MiddlewarePipelineStepNames.CorrelationId,
         MiddlewarePipelineStepNames.RequestLocalization,
-        MiddlewarePipelineStepNames.PreForwardedCapture,
         MiddlewarePipelineStepNames.ForwardedHeaders,
         MiddlewarePipelineStepNames.HttpsRedirection,
         MiddlewarePipelineStepNames.ResponseCompression,
@@ -169,9 +168,6 @@ public sealed class MiddlewarePipelineBuilderTests
     // ── Invariants ──
     [Theory]
     [InlineData(
-        "IntruderBetweenPreForwardedCaptureAndForwardedHeaders",
-        $"*'{MiddlewarePipelineStepNames.PreForwardedCapture}' must run immediately before '{MiddlewarePipelineStepNames.ForwardedHeaders}'*")]
-    [InlineData(
         "IntruderBetweenAuthenticationAndTenantResolution",
         $"*'{MiddlewarePipelineStepNames.Authentication}' must run immediately before '{MiddlewarePipelineStepNames.TenantResolution}'*")]
     [InlineData(
@@ -180,6 +176,15 @@ public sealed class MiddlewarePipelineBuilderTests
     [InlineData(
         "HttpsRedirectionBeforeForwardedHeaders",
         $"*'{MiddlewarePipelineStepNames.ForwardedHeaders}' must run before '{MiddlewarePipelineStepNames.HttpsRedirection}'*")]
+    [InlineData(
+        "SoftDeletedUserFilterBeforeAuthentication",
+        $"*'{MiddlewarePipelineStepNames.Authentication}' must run before '{MiddlewarePipelineStepNames.SoftDeletedUserFilter}'*")]
+    [InlineData(
+        "ViewAsGuardBeforeAuthentication",
+        $"*'{MiddlewarePipelineStepNames.Authentication}' must run before '{MiddlewarePipelineStepNames.ViewAsGuard}'*")]
+    [InlineData(
+        "ViewAsGuardBeforeRouting",
+        $"*'{MiddlewarePipelineStepNames.Routing}' must run before '{MiddlewarePipelineStepNames.ViewAsGuard}'*")]
     public void Build_WhenAGuardedPairIsOutOfOrder_Throws(string scenario, string expectedMessage)
     {
         var builder = ArrangeGuardViolation(scenario);
@@ -192,7 +197,6 @@ public sealed class MiddlewarePipelineBuilderTests
     public void Build_WhenBothMembersOfAGuardedPairAreRemoved_Succeeds()
     {
         var builder = MiddlewarePipelineBuilder.CreateDefault()
-            .Remove(MiddlewarePipelineStepNames.PreForwardedCapture)
             .Remove(MiddlewarePipelineStepNames.ForwardedHeaders)
             .Remove(MiddlewarePipelineStepNames.Authentication)
             .Remove(MiddlewarePipelineStepNames.TenantResolution)
@@ -216,8 +220,6 @@ public sealed class MiddlewarePipelineBuilderTests
 
     private static MiddlewarePipelineBuilder ArrangeGuardViolation(string scenario) => scenario switch
     {
-        "IntruderBetweenPreForwardedCaptureAndForwardedHeaders" => MiddlewarePipelineBuilder.CreateDefault()
-            .InsertBefore(MiddlewarePipelineStepNames.ForwardedHeaders, Step("Intruder")),
         "IntruderBetweenAuthenticationAndTenantResolution" => MiddlewarePipelineBuilder.CreateDefault()
             .InsertAfter(MiddlewarePipelineStepNames.Authentication, Step("Intruder")),
 
@@ -228,10 +230,24 @@ public sealed class MiddlewarePipelineBuilderTests
             .InsertAfter(MiddlewarePipelineStepNames.RateLimiting, Step(MiddlewarePipelineStepNames.TenantResolution))
             .InsertBefore(MiddlewarePipelineStepNames.TenantResolution, Step(MiddlewarePipelineStepNames.Authentication)),
 
-        // Move the HTTPS redirect ahead of the capture/forwarded-headers pair, keeping that pair adjacent.
+        // Move the HTTPS redirect ahead of the forwarded-headers step.
         "HttpsRedirectionBeforeForwardedHeaders" => MiddlewarePipelineBuilder.CreateDefault()
             .Remove(MiddlewarePipelineStepNames.HttpsRedirection)
-            .InsertBefore(MiddlewarePipelineStepNames.PreForwardedCapture, Step(MiddlewarePipelineStepNames.HttpsRedirection)),
+            .InsertBefore(MiddlewarePipelineStepNames.ForwardedHeaders, Step(MiddlewarePipelineStepNames.HttpsRedirection)),
+
+        // The two security filters ahead of authentication (still after routing, so only the
+        // authentication invariant fires).
+        "SoftDeletedUserFilterBeforeAuthentication" => MiddlewarePipelineBuilder.CreateDefault()
+            .Remove(MiddlewarePipelineStepNames.SoftDeletedUserFilter)
+            .InsertBefore(MiddlewarePipelineStepNames.Authentication, Step(MiddlewarePipelineStepNames.SoftDeletedUserFilter)),
+        "ViewAsGuardBeforeAuthentication" => MiddlewarePipelineBuilder.CreateDefault()
+            .Remove(MiddlewarePipelineStepNames.ViewAsGuard)
+            .InsertBefore(MiddlewarePipelineStepNames.Authentication, Step(MiddlewarePipelineStepNames.ViewAsGuard)),
+
+        // Routing moved after the guard; authentication still precedes it, so only the routing invariant fires.
+        "ViewAsGuardBeforeRouting" => MiddlewarePipelineBuilder.CreateDefault()
+            .Remove(MiddlewarePipelineStepNames.Routing)
+            .InsertAfter(MiddlewarePipelineStepNames.ViewAsGuard, Step(MiddlewarePipelineStepNames.Routing)),
         _ => throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "Unknown scenario."),
     };
 

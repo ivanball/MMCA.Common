@@ -47,20 +47,6 @@ public sealed class MiddlewarePipelineBuilder
                 static app => app.UseCommonRequestLocalization()),
 
             new MiddlewarePipelineStep(
-                MiddlewarePipelineStepNames.PreForwardedCapture,
-                // Capture the actual transport scheme + host before UseForwardedHeaders rewrites
-                // Request.Scheme and Request.Host from the X-Forwarded-* headers (envoy/DCP forwards
-                // X-Forwarded-Proto: https and X-Forwarded-Host pointing at the canonical
-                // launchSettings URL, e.g. localhost:56003). Nothing in the framework reads the two
-                // captured Items today: the OIDC discovery endpoint derives jwks_uri from Jwt:Issuer.
-                static app => app.Use(static (context, next) =>
-                {
-                    context.Items[WebApplicationExtensions.PreForwardedSchemeKey] = context.Request.Scheme;
-                    context.Items[WebApplicationExtensions.PreForwardedHostKey] = context.Request.Host.Value;
-                    return next(context);
-                })),
-
-            new MiddlewarePipelineStep(
                 MiddlewarePipelineStepNames.ForwardedHeaders,
                 // Cloud reverse proxies (Azure Container Apps, AWS ALB, etc.) use internal IPs that
                 // are not in the default KnownProxies/KnownIPNetworks allow-lists, so the shared
@@ -237,11 +223,6 @@ public sealed class MiddlewarePipelineBuilder
     /// (both members of a pair) stays legal. The invariants are:
     /// <list type="bullet">
     /// <item><description>
-    /// <c>PreForwardedCapture</c> runs immediately before <c>ForwardedHeaders</c>: the captured
-    /// pre-forwarded scheme and host are only faithful if nothing rewrites the request between the
-    /// capture and the <c>X-Forwarded-*</c> rewrite.
-    /// </description></item>
-    /// <item><description>
     /// <c>Authentication</c> runs immediately before <c>TenantResolution</c>: the tenant claim
     /// strategy reads <c>HttpContext.User</c>.
     /// </description></item>
@@ -253,17 +234,21 @@ public sealed class MiddlewarePipelineBuilder
     /// <c>ForwardedHeaders</c> runs before <c>HttpsRedirection</c>: the redirect decision must see
     /// the proxy-reported scheme, not the internal one.
     /// </description></item>
+    /// <item><description>
+    /// <c>Authentication</c> runs before <c>SoftDeletedUserFilter</c> and before <c>ViewAsGuard</c>:
+    /// both read the authenticated principal (the subject, and the view-as <c>act_sub</c> claim), so
+    /// either one ahead of authentication sees every request as anonymous and lets it through.
+    /// </description></item>
+    /// <item><description>
+    /// <c>Routing</c> runs before <c>ViewAsGuard</c>: the guard reads the selected endpoint's metadata
+    /// to let the end-view-as action through, and before routing there is no endpoint to read.
+    /// </description></item>
     /// </list>
     /// </summary>
     /// <returns>The validated steps, in the order they are to be applied.</returns>
     /// <exception cref="InvalidOperationException">An invariant is violated; the message names it.</exception>
     public IReadOnlyList<MiddlewarePipelineStep> Build()
     {
-        RequireImmediatelyBefore(
-            MiddlewarePipelineStepNames.PreForwardedCapture,
-            MiddlewarePipelineStepNames.ForwardedHeaders,
-            "the captured pre-forwarded scheme and host are only faithful if nothing rewrites the request between the capture and the X-Forwarded-* rewrite");
-
         RequireImmediatelyBefore(
             MiddlewarePipelineStepNames.Authentication,
             MiddlewarePipelineStepNames.TenantResolution,
@@ -278,6 +263,21 @@ public sealed class MiddlewarePipelineBuilder
             MiddlewarePipelineStepNames.ForwardedHeaders,
             MiddlewarePipelineStepNames.HttpsRedirection,
             "the redirect decision must see the proxy-reported scheme from X-Forwarded-Proto, not the internal transport scheme");
+
+        RequirePrecedes(
+            MiddlewarePipelineStepNames.Authentication,
+            MiddlewarePipelineStepNames.SoftDeletedUserFilter,
+            "the soft-deleted-user check reads the authenticated subject; ahead of authentication every request looks anonymous and a deleted user's live token passes");
+
+        RequirePrecedes(
+            MiddlewarePipelineStepNames.Authentication,
+            MiddlewarePipelineStepNames.ViewAsGuard,
+            "the view-as guard reads the act_sub claim (ADR-137); ahead of authentication no request carries it and a view-as token reaches non-command writes");
+
+        RequirePrecedes(
+            MiddlewarePipelineStepNames.Routing,
+            MiddlewarePipelineStepNames.ViewAsGuard,
+            "the view-as guard reads the selected endpoint's metadata to let the end-view-as action through, and before routing no endpoint is selected");
 
         return [.. _steps];
     }

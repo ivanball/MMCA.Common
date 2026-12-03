@@ -590,6 +590,7 @@ public static class Extensions
         {
             ArgumentNullException.ThrowIfNull(service);
             ArgumentNullException.ThrowIfNull(database);
+            ThrowIfInvalidLogicalName(logicalName);
 
             return service
                 .WithReference(database)
@@ -620,6 +621,7 @@ public static class Extensions
         {
             ArgumentNullException.ThrowIfNull(service);
             ArgumentNullException.ThrowIfNull(database);
+            ThrowIfInvalidLogicalName(logicalName);
 
             return service
                 .WithReference(database)
@@ -649,6 +651,7 @@ public static class Extensions
         {
             ArgumentNullException.ThrowIfNull(service);
             ArgumentNullException.ThrowIfNull(database);
+            ThrowIfInvalidLogicalName(logicalName);
 
             return service
                 .WithReference(database)
@@ -673,12 +676,34 @@ public static class Extensions
             string filePath)
         {
             ArgumentNullException.ThrowIfNull(service);
+            ThrowIfInvalidLogicalName(logicalName);
             ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
             var connectionString = $"Data Source={filePath}";
 
             return service
                 .WithEnvironment($"DataSources__{logicalName}__SqliteConnectionString", connectionString);
+        }
+    }
+
+    /// <summary>
+    /// Rejects a logical data source name that cannot bind: null, empty or whitespace (an empty
+    /// <c>DataSources</c> key, which the service refuses at startup), or one carrying <c>:</c> or
+    /// <c>__</c>, which nests the connection string under another key, so the service sees no usable
+    /// named source and silently falls back to a top-level connection string if it has one. Failing here
+    /// puts the error at AppHost time, beside the call that caused it.
+    /// </summary>
+    /// <param name="logicalName">The module's logical data source name.</param>
+    /// <exception cref="ArgumentException">The name is blank or is not a single configuration key segment.</exception>
+    private static void ThrowIfInvalidLogicalName(string logicalName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(logicalName);
+
+        if (logicalName.Contains(':', StringComparison.Ordinal) || logicalName.Contains("__", StringComparison.Ordinal))
+        {
+            throw new ArgumentException(
+                $"The logical data source name '{logicalName}' must be a single configuration key segment: ':' and '__' nest it under another key, so the service would bind no named data source.",
+                nameof(logicalName));
         }
     }
 

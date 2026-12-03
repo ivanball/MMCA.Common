@@ -18,9 +18,16 @@ namespace MMCA.Common.API.Idempotency;
 /// <param name="ETag">
 /// The <c>ETag</c> header the action wrote, replayed with the body. <see langword="null"/> when there was none.
 /// </param>
+/// <param name="RequestTargetHash">
+/// Lowercase hex SHA-256 of the request's concrete path plus query string. The cache key holds only the
+/// route template, so this is what refuses a key reused against another resource behind it (422, like a
+/// body mismatch). <see langword="null"/> for records written before the field existed, which are
+/// matched on their body alone.
+/// </param>
 public sealed record IdempotencyRecord(
     int StatusCode,
     string ResponseBody,
     string RequestBodyHash,
     string? Location = null,
-    string? ETag = null);
+    string? ETag = null,
+    string? RequestTargetHash = null);

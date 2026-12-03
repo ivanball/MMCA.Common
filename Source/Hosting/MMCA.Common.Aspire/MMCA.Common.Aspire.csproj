@@ -7,12 +7,20 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <InternalsVisibleTo Include="MMCA.Common.Aspire.Tests" />
+    <!-- The Azure Monitor adapter installs its own sampler, so it hands the distro the host's
+         Telemetry:TracesSampleRatio through the one parser (TryGetTraceSampleRatio) instead of a copy.
+         The packages ship in lockstep (ADR-016), the same reasoning as Infrastructure's grant to the
+         cloud adapters. -->
+    <InternalsVisibleTo Include="MMCA.Common.Azure.Startup" />
   </ItemGroup>
   <ItemGroup>
     <!-- The in-memory fixed window with a remaining-window Retry-After, shared as one source file with
          MMCA.Common.API, MMCA.Common.UI.Web and MMCA.Common.Gateway (see the type's remarks for why it
-         is not in Shared). -->
+         is not in Shared). The same goes for the per-IP partition key (ClientAddressKey) and the
+         Retry-After rejection wrapper (RetryAfterRejection). -->
     <Compile Include="..\..\Build\RateLimiting\RemainingWindowFixedWindowRateLimiter.cs" Link="RateLimiting\RemainingWindowFixedWindowRateLimiter.cs" />
+    <Compile Include="..\..\Build\RateLimiting\ClientAddressKey.cs" Link="RateLimiting\ClientAddressKey.cs" />
+    <Compile Include="..\..\Build\RateLimiting\RetryAfterRejection.cs" Link="RateLimiting\RetryAfterRejection.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- The dependency readiness checks are the framework's own IHealthCheck classes (Health/), one

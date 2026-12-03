@@ -6,14 +6,15 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Gateway.RateLimiting;
+using MMCA.Common.RateLimiting;
 using MMCA.Common.Shared.Resilience;
 
 namespace MMCA.Common.Gateway.Tests.RateLimiting;
 
 /// <summary>
-/// The route-policy limiter's 429 carries a <c>Retry-After</c>, and the package's internal copy of
-/// the header logic (it references no MMCA package) produces exactly what the Shared helper the other
-/// MMCA limiters use produces, so the two cannot drift.
+/// The route-policy limiter's 429 carries a <c>Retry-After</c>, and the linked
+/// <c>RetryAfterRejection</c> source every limiter compiles in (this package references no MMCA
+/// package) formats exactly what the Shared helper produces, so the two cannot drift.
 /// </summary>
 public sealed class GatewayRetryAfterTests
 {
@@ -25,7 +26,7 @@ public sealed class GatewayRetryAfterTests
     {
         var hint = TimeSpan.FromMilliseconds(milliseconds);
 
-        GatewayRetryAfter.Format(hint).Should().Be(RetryAfterHeader.Format(hint));
+        RetryAfterRejection.Format(hint).Should().Be(RetryAfterHeader.Format(hint));
     }
 
     [Fact]
@@ -63,7 +64,7 @@ public sealed class GatewayRetryAfterTests
         var context = ContextFor(IPAddress.Parse("198.51.100.4"));
         using var lease = new HintlessLease();
 
-        await GatewayRetryAfter.WithRetryAfterHeader(previous: null)(
+        await RetryAfterRejection.WithRetryAfterHeader(previous: null)(
             new OnRejectedContext { HttpContext = context, Lease = lease }, CancellationToken.None);
 
         context.Response.Headers.RetryAfter.Should().BeEmpty();
@@ -76,7 +77,7 @@ public sealed class GatewayRetryAfterTests
         using var lease = new HintlessLease();
         var previousRan = false;
 
-        await GatewayRetryAfter.WithRetryAfterHeader((_, _) =>
+        await RetryAfterRejection.WithRetryAfterHeader((_, _) =>
         {
             previousRan = true;
             return ValueTask.CompletedTask;

@@ -19,6 +19,9 @@
          Retry-After that API, Aspire and UI.Web compile in too. Yarp.ReverseProxy stays the only
          runtime dependency. -->
     <Compile Include="..\..\Build\RateLimiting\RemainingWindowFixedWindowRateLimiter.cs" Link="RateLimiting\RemainingWindowFixedWindowRateLimiter.cs" />
+    <!-- The per-IP partition key and the Retry-After rejection wrapper, linked the same way. -->
+    <Compile Include="..\..\Build\RateLimiting\ClientAddressKey.cs" Link="RateLimiting\ClientAddressKey.cs" />
+    <Compile Include="..\..\Build\RateLimiting\RetryAfterRejection.cs" Link="RateLimiting\RetryAfterRejection.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\README.md" Pack="true" PackagePath="\" />

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Net;
+using MMCA.Common.RateLimiting;
 
 namespace MMCA.Common.Gateway;
 
@@ -272,5 +273,5 @@ public sealed class GatewayRoutePolicySettings
     internal string? PartitionKey(IPAddress? remoteIpAddress) =>
         Partition == GatewayRoutePolicyPartition.Global
             ? GlobalPartitionKey
-            : remoteIpAddress?.ToString();
+            : ClientAddressKey.For(remoteIpAddress);
 }

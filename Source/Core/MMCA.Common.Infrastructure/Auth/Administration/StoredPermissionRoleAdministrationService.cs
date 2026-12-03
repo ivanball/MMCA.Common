@@ -31,6 +31,13 @@ namespace MMCA.Common.Infrastructure.Auth.Administration;
 /// administer roles compiles that grant in.
 /// </para>
 /// <para>
+/// <b>No operator grants more than they hold.</b> With a ceiling predicate supplied, every permission
+/// the set ADDS (the submitted set minus the stored one, read under the role's lock) must be one the
+/// caller holds, or the set is refused with <c>UserAdministration.PrivilegeCeiling</c> (403), the code
+/// the users-admin ceiling answers with. Additions only: the request replaces the whole stored list, so
+/// a full-set check would stop an operator from keeping or removing a permission they do not hold.
+/// </para>
+/// <para>
 /// A set is a diff, not a truncate-and-insert: only the permissions that actually changed are written,
 /// so an unchanged submission writes nothing and the <c>GrantedAt</c> stamps of untouched rows survive.
 /// The snapshot is invalidated once, after the writes, so the edit is live on the next request in this
@@ -126,6 +133,7 @@ internal sealed class StoredPermissionRoleAdministrationService(
     public async Task<Result<RolePermissionsResponse>> SetStoredPermissionsAsync(
         string role,
         IReadOnlyList<string> permissions,
+        Func<string, bool>? callerHoldsPermission = null,
         string? changedBy = null,
         CancellationToken cancellationToken = default)
     {
@@ -148,7 +156,11 @@ internal sealed class StoredPermissionRoleAdministrationService(
         try
         {
             return await editUnit
-                .RunAsync(canonicalRole, role, ct => ApplySetAsync(role, canonicalRole, permissions, changedBy, reachedWrites, ct), cancellationToken)
+                .RunAsync(
+                    canonicalRole,
+                    role,
+                    ct => ApplySetAsync(new SetRequest(role, canonicalRole, permissions, callerHoldsPermission, changedBy), reachedWrites, ct),
+                    cancellationToken)
                 .ConfigureAwait(false);
         }
         finally
@@ -162,23 +174,19 @@ internal sealed class StoredPermissionRoleAdministrationService(
 
     /// <summary>
     /// The body of a set, run under the role's lock inside one transaction: the existence check, the
-    /// two refusals, then the diff's grants and revokes. A failure result rolls the unit back.
+    /// three refusals, then the diff's grants and revokes. A failure result rolls the unit back.
     /// </summary>
-    /// <param name="role">The role as the caller named it, for the error target.</param>
-    /// <param name="canonicalRole">The role's canonical spelling.</param>
-    /// <param name="permissions">The desired stored permissions.</param>
-    /// <param name="changedBy">The audit label for granted rows.</param>
+    /// <param name="request">The set as the caller submitted it, with the role's canonical spelling.</param>
     /// <param name="reachedWrites">Set once the checks have passed and the writes begin.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The role's permissions after the set, or the refusal.</returns>
     private async Task<Result<RolePermissionsResponse>> ApplySetAsync(
-        string role,
-        string canonicalRole,
-        IReadOnlyList<string> permissions,
-        string? changedBy,
+        SetRequest request,
         StrongBox<bool> reachedWrites,
         CancellationToken cancellationToken)
     {
+        var (role, canonicalRole, permissions, callerHoldsPermission, changedBy) = request;
+
         // The same existence rule GetRoleAsync applies, checked before anything is validated or
         // written: a set must not be the route by which a typo becomes a role, with an empty list
         // (answering success for a role that does not exist) or with a non-empty one (creating it).
@@ -191,33 +199,13 @@ internal sealed class StoredPermissionRoleAdministrationService(
         var desired = new HashSet<string>(
             permissions.Where(permission => !string.IsNullOrWhiteSpace(permission)).Select(permission => permission.Trim()),
             StringComparer.Ordinal);
-
-        // Checked before the catalog test, and regardless of whether the host compiled this
-        // permission in: the message has to name the real reason rather than "unknown".
-        if (desired.Contains(AdministrationPermissions.ManageRoles))
-        {
-            return Result.Failure<RolePermissionsResponse>(Error.Validation(
-                "PermissionGrant.ManageRolesMustBeCompiled",
-                $"\"{AdministrationPermissions.ManageRoles}\" cannot be granted by a stored row. It is the permission that guards this surface, so granting it from here would make access to role administration a matter of data, and deleting the row would lock every operator out of the screen that could restore it. Grant it in code, through the host's permission registry.",
-                nameof(IRoleAdministrationService),
-                role));
-        }
-
-        var unknown = desired
-            .Except(catalog.Permissions, StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal)
-            .ToList();
-
-        if (unknown.Count > 0)
-        {
-            return Result.Failure<RolePermissionsResponse>(Error.Validation(
-                "PermissionGrant.UnknownPermission",
-                $"The host's permission catalog does not contain {string.Join(", ", unknown.Select(permission => $"\"{permission}\""))}. A stored grant may only name a permission the code already declares, so an endpoint actually checks it.",
-                nameof(IRoleAdministrationService),
-                role));
-        }
-
         var existing = new HashSet<string>(current, StringComparer.Ordinal);
+
+        var refusal = RefuseSet(role, desired, existing, callerHoldsPermission);
+        if (refusal is not null)
+        {
+            return Result.Failure<RolePermissionsResponse>(refusal);
+        }
 
         // The writes share the unit's transaction, so a failure here rolls the earlier ones back.
         reachedWrites.Value = true;
@@ -245,6 +233,60 @@ internal sealed class StoredPermissionRoleAdministrationService(
         IReadOnlyList<string> stored = [.. desired.Order(StringComparer.Ordinal)];
 
         return Result.Success(new RolePermissionsResponse(canonicalRole, CompiledPermissions(canonicalRole), stored));
+    }
+
+    /// <summary>
+    /// The three refusals on a set, in order: the guarding permission named, a permission outside the
+    /// catalog, then an added permission beyond the caller's ceiling. <see langword="null"/> when the
+    /// set may be written.
+    /// </summary>
+    /// <param name="role">The role as the caller named it, for the error target.</param>
+    /// <param name="desired">The submitted stored permissions, trimmed.</param>
+    /// <param name="existing">The role's stored permissions, read under the lock.</param>
+    /// <param name="callerHoldsPermission">The ceiling predicate, or <see langword="null"/> for none.</param>
+    /// <returns>The refusal, or <see langword="null"/>.</returns>
+    private Error? RefuseSet(
+        string role,
+        HashSet<string> desired,
+        HashSet<string> existing,
+        Func<string, bool>? callerHoldsPermission)
+    {
+        // Checked before the catalog test, and regardless of whether the host compiled this
+        // permission in: the message has to name the real reason rather than "unknown".
+        if (desired.Contains(AdministrationPermissions.ManageRoles))
+        {
+            return Error.Validation(
+                "PermissionGrant.ManageRolesMustBeCompiled",
+                $"\"{AdministrationPermissions.ManageRoles}\" cannot be granted by a stored row. It is the permission that guards this surface, so granting it from here would make access to role administration a matter of data, and deleting the row would lock every operator out of the screen that could restore it. Grant it in code, through the host's permission registry.",
+                nameof(IRoleAdministrationService),
+                role);
+        }
+
+        var unknown = desired
+            .Except(catalog.Permissions, StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        if (unknown.Count > 0)
+        {
+            return Error.Validation(
+                "PermissionGrant.UnknownPermission",
+                $"The host's permission catalog does not contain {string.Join(", ", unknown.Select(permission => $"\"{permission}\""))}. A stored grant may only name a permission the code already declares, so an endpoint actually checks it.",
+                nameof(IRoleAdministrationService),
+                role);
+        }
+
+        // Additions only, and the refusal names no permission (the users-admin ceiling's rule).
+        var beyondCeiling = callerHoldsPermission is not null
+            && desired.Except(existing, StringComparer.Ordinal).Any(permission => !callerHoldsPermission(permission));
+
+        return beyondCeiling
+            ? Error.Forbidden(
+                PrivilegeCeilingCode,
+                "You cannot grant this role a permission you do not hold.",
+                nameof(IRoleAdministrationService),
+                role)
+            : null;
     }
 
     /// <summary>
@@ -300,6 +342,12 @@ internal sealed class StoredPermissionRoleAdministrationService(
         return RoleUniverse([]).TryGetValue(trimmed, out var canonical) ? canonical : trimmed;
     }
 
+    /// <summary>
+    /// The users-admin ceiling's code, reused so a client handles one privilege refusal for both
+    /// administration surfaces (and one localized message).
+    /// </summary>
+    private const string PrivilegeCeilingCode = "UserAdministration.PrivilegeCeiling";
+
     private static Error RoleNotFound(string? role) => Error.NotFoundError(
         "Authorization.RoleNotFound",
         "The role was not found.",
@@ -321,4 +369,17 @@ internal sealed class StoredPermissionRoleAdministrationService(
             .Except(cache.GetPermissions(role), StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
         ];
+
+    /// <summary>One set as the caller submitted it, carried into the locked unit.</summary>
+    /// <param name="Role">The role as the caller named it, for the error target.</param>
+    /// <param name="CanonicalRole">The role's canonical spelling.</param>
+    /// <param name="Permissions">The desired stored permissions.</param>
+    /// <param name="CallerHoldsPermission">The privilege ceiling, or <see langword="null"/> for none.</param>
+    /// <param name="ChangedBy">The audit label for granted rows.</param>
+    private sealed record SetRequest(
+        string Role,
+        string CanonicalRole,
+        IReadOnlyList<string> Permissions,
+        Func<string, bool>? CallerHoldsPermission,
+        string? ChangedBy);
 }

@@ -1,1 +1,3 @@
 #nullable enable
+*REMOVED*MMCA.Common.Infrastructure.Http.JwtForwardingDelegatingHandler
+*REMOVED*MMCA.Common.Infrastructure.Http.JwtForwardingDelegatingHandler.JwtForwardingDelegatingHandler(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor) -> void

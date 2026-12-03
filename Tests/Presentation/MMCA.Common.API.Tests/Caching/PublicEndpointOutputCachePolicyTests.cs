@@ -1,4 +1,5 @@
 ﻿using System.Security.Claims;
+using Asp.Versioning;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OutputCaching;
@@ -107,6 +108,83 @@ public class PublicEndpointOutputCachePolicyTests
 
         context.CacheVaryByRules.VaryByValues.Should().BeEmpty(
             "a single-tenant host keeps exactly the cache key it had");
+    }
+
+    // -- API-1: a versioned host keys each entry by the request's API version --
+    private static OutputCacheContext CreateVersionedContext(params string[] apiVersionHeaders)
+    {
+        var services = new ServiceCollection();
+        // The default version is 1.0, as on every MMCA host.
+        services.AddApiVersioning(options =>
+        {
+            options.AssumeDefaultVersionWhenUnspecified = true;
+            options.ApiVersionReader = new HeaderApiVersionReader("api-version");
+        }).AddMvc();
+
+        var httpContext = new DefaultHttpContext { RequestServices = services.BuildServiceProvider() };
+        httpContext.Request.Method = HttpMethods.Get;
+        if (apiVersionHeaders.Length > 0)
+            httpContext.Request.Headers["api-version"] = apiVersionHeaders;
+
+        return new OutputCacheContext { HttpContext = httpContext };
+    }
+
+    private static async Task<OutputCacheContext> CacheVersionedRequestAsync(params string[] apiVersionHeaders)
+    {
+        IOutputCachePolicy sut = new PublicEndpointOutputCachePolicy(Expiration);
+        var context = CreateVersionedContext(apiVersionHeaders);
+        await sut.CacheRequestAsync(context, CancellationToken.None);
+        return context;
+    }
+
+    [Fact]
+    public async Task CacheRequest_DifferentApiVersions_GetDifferentEntries()
+    {
+        var v1 = await CacheVersionedRequestAsync("1.0");
+        var v2 = await CacheVersionedRequestAsync("2.0");
+
+        v1.CacheVaryByRules.VaryByValues.Should().ContainKey("v");
+        v2.CacheVaryByRules.VaryByValues["v"].Should().NotBe(
+            v1.CacheVaryByRules.VaryByValues["v"],
+            "a v1 body must never be served to a v2 caller from the shared entry");
+    }
+
+    [Fact]
+    public async Task CacheRequest_EquivalentSpellingsOfOneVersion_ShareAnEntry()
+    {
+        var shortForm = await CacheVersionedRequestAsync("1");
+        var longForm = await CacheVersionedRequestAsync("1.0");
+
+        shortForm.CacheVaryByRules.VaryByValues["v"].Should().Be(longForm.CacheVaryByRules.VaryByValues["v"]);
+    }
+
+    [Fact]
+    public async Task CacheRequest_NoVersion_SharesTheDefaultVersionsEntry()
+    {
+        var unspecified = await CacheVersionedRequestAsync();
+        var explicitDefault = await CacheVersionedRequestAsync("1.0");
+
+        unspecified.AllowCacheLookup.Should().BeTrue();
+        unspecified.CacheVaryByRules.VaryByValues["v"].Should().Be(explicitDefault.CacheVaryByRules.VaryByValues["v"]);
+    }
+
+    [Theory]
+    [InlineData("not-a-version")]
+    public async Task CacheRequest_AnUnreadableVersion_IsNeitherLookedUpNorStored(string header)
+    {
+        var context = await CacheVersionedRequestAsync(header);
+
+        context.AllowCacheLookup.Should().BeFalse("versioning answers it with its own error, never from the cache");
+        context.AllowCacheStorage.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CacheRequest_AmbiguousVersions_AreNeitherLookedUpNorStored()
+    {
+        var context = await CacheVersionedRequestAsync("1.0", "2.0");
+
+        context.AllowCacheLookup.Should().BeFalse();
+        context.AllowCacheStorage.Should().BeFalse();
     }
 
     private sealed class StubTenantContext(string? tenantId) : ITenantContext

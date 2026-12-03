@@ -12,33 +12,12 @@ using MMCA.Common.Infrastructure.Caching;
 using MMCA.Common.Infrastructure.Configuration;
 using MMCA.Common.RateLimiting;
 using MMCA.Common.Shared.Auth;
-using MMCA.Common.Shared.Resilience;
 using StackExchange.Redis;
 
 namespace MMCA.Common.API.Startup;
 
 public static partial class WebApplicationBuilderExtensions
 {
-    /// <summary>
-    /// Wraps a rate limiter's <c>OnRejected</c> callback so every 429 carries a <c>Retry-After</c>
-    /// header, in whole seconds rounded up, whenever the rejecting lease has a
-    /// <see cref="MetadataName.RetryAfter"/> hint. A callback the host set before this registration
-    /// still runs, after the header is written, so it can read or override it.
-    /// </summary>
-    /// <param name="previous">The callback already configured, if any.</param>
-    /// <returns>The callback to assign to <c>RateLimiterOptions.OnRejected</c>.</returns>
-    internal static Func<Microsoft.AspNetCore.RateLimiting.OnRejectedContext, CancellationToken, ValueTask> WithRetryAfterHeader(
-        Func<Microsoft.AspNetCore.RateLimiting.OnRejectedContext, CancellationToken, ValueTask>? previous) =>
-        (context, cancellationToken) =>
-        {
-            if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-            {
-                context.HttpContext.Response.Headers.RetryAfter = RetryAfterHeader.Format(retryAfter);
-            }
-
-            return previous?.Invoke(context, cancellationToken) ?? ValueTask.CompletedTask;
-        };
-
     /// <summary>
     /// Named rate-limit policy throttling ANONYMOUS authentication attempts per client IP. Apply it
     /// with <c>[EnableRateLimiting(WebApplicationBuilderExtensions.RateLimitPolicyAuthIp)]</c> on
@@ -94,7 +73,7 @@ public static partial class WebApplicationBuilderExtensions
         IsAnonymousHubRequest(httpContext, settings)
             ? CreateLimitedPartition(
                 httpContext,
-                partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous-hub",
+                partitionKey: ClientAddressKey.For(httpContext.Connection.RemoteIpAddress) ?? "anonymous-hub",
                 redisScope: "hub",
                 permitLimit: settings.AnonymousHubPermitLimit,
                 queueLimit: 0,
@@ -184,7 +163,7 @@ public static partial class WebApplicationBuilderExtensions
 
         var partitionKey = httpContext.User.FindUserIdValue()
             ?? httpContext.User.Identity.Name
-            ?? httpContext.Connection.RemoteIpAddress?.ToString()
+            ?? ClientAddressKey.For(httpContext.Connection.RemoteIpAddress)
             ?? "authenticated";
 
         return CreateLimitedPartition(
@@ -339,7 +318,8 @@ public static partial class WebApplicationBuilderExtensions
     /// <remarks>Internal (not private) for the same reason as the permit-count overload.</remarks>
     internal static RateLimitPartition<string> AuthIpRateLimitPartition(HttpContext httpContext, RateLimitingSettings settings)
     {
-        var clientIp = httpContext.Connection.RemoteIpAddress?.ToString();
+        // The shared key (IPv6 /64, IPv4-mapped unmapped), so rotating inside one /64 is one client.
+        var clientIp = ClientAddressKey.For(httpContext.Connection.RemoteIpAddress);
 
         return clientIp is null
             ? RateLimitPartition.GetNoLimiter("__unknown-ip")
@@ -431,7 +411,7 @@ public static partial class WebApplicationBuilderExtensions
 
                 // Tell the refused caller when its window resets. The fixed-window and Redis limiters
                 // carry the hint; a lease without it (a concurrency rejection) sends no header.
-                options.OnRejected = WithRetryAfterHeader(options.OnRejected);
+                options.OnRejected = RetryAfterRejection.WithRetryAfterHeader(options.OnRejected);
 
                 options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(
                     httpContext => GlobalRateLimitPartition(httpContext, settings));

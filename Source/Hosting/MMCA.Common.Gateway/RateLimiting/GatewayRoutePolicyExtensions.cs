@@ -79,7 +79,7 @@ public static class GatewayRoutePolicyExtensions
 
                 // OnRejected is one shared slot on RateLimiterOptions, so the edge limiter in
                 // MMCA.Common.Aspire installs the same header writer; each chains the one before it.
-                options.OnRejected = GatewayRetryAfter.WithRetryAfterHeader(options.OnRejected);
+                options.OnRejected = RetryAfterRejection.WithRetryAfterHeader(options.OnRejected);
 
                 foreach (var (name, policy) in settings.RateLimiterPolicies)
                 {

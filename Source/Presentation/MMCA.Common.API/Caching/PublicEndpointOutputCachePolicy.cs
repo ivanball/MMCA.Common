@@ -1,6 +1,8 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
 using MMCA.Common.API.Authorization;
 using MMCA.Common.Application.Interfaces;
@@ -43,6 +45,13 @@ namespace MMCA.Common.API.Caching;
 /// backstop, not a licence: an endpoint whose payload depends on the caller (rather than only on
 /// the tenant) still must not use this policy.
 /// </para>
+/// <para>
+/// API versioning: on a host that versions its API (<c>AddCommonApiVersioning</c>, header-based) the
+/// cache key varies by the RESOLVED version, so a v1 body is never replayed to a v2 request on the same
+/// path. The raw header is not the key: an absent header, <c>1</c> and <c>1.0</c> all resolve to the
+/// same version and share one entry. A request whose version cannot be read (an ambiguous or
+/// unparseable value) is neither served from nor stored into the cache.
+/// </para>
 /// </summary>
 public sealed class PublicEndpointOutputCachePolicy : IOutputCachePolicy
 {
@@ -51,6 +60,9 @@ public sealed class PublicEndpointOutputCachePolicy : IOutputCachePolicy
     /// <c>t:{tenantId}</c> prefix the caching CQRS decorators use.
     /// </summary>
     private const string TenantVaryByKey = "t";
+
+    /// <summary>The <c>VaryByValues</c> key the resolved API version is stamped under.</summary>
+    private const string ApiVersionVaryByKey = "v";
 
     private readonly TimeSpan _expiration;
     private readonly string[] _bypassRoles;
@@ -109,7 +121,9 @@ public sealed class PublicEndpointOutputCachePolicy : IOutputCachePolicy
         // identity bail-out: the response is user-independent by contract (see class docs).
         // Callers in a bypass role, or holding a bypass permission, get the default-policy behavior
         // back: no lookup, no storage.
+        var versionReadable = TryResolveApiVersionKey(context.HttpContext, out var apiVersionKey);
         var attemptOutputCaching = IsCacheableRequest(context.HttpContext.Request)
+            && versionReadable
             && !IsBypassedCaller(context.HttpContext);
         context.EnableOutputCaching = true;
         context.AllowCacheLookup = attemptOutputCaching;
@@ -134,6 +148,13 @@ public sealed class PublicEndpointOutputCachePolicy : IOutputCachePolicy
         if (!string.IsNullOrEmpty(tenantId))
         {
             context.CacheVaryByRules.VaryByValues[TenantVaryByKey] = tenantId;
+        }
+
+        // Versioning is header-based, and the cache key is path plus query, so without this a v1 body
+        // would be replayed to a v2 request (and the reverse) once a cached endpoint serves two versions.
+        if (apiVersionKey is not null)
+        {
+            context.CacheVaryByRules.VaryByValues[ApiVersionVaryByKey] = apiVersionKey;
         }
 
         foreach (var tag in _tags)
@@ -161,6 +182,54 @@ public sealed class PublicEndpointOutputCachePolicy : IOutputCachePolicy
 
         return ValueTask.CompletedTask;
     }
+
+    /// <summary>
+    /// Resolves the request's API version to a normalized cache-key value. A host that does not version
+    /// its API (no <see cref="IApiVersionReader"/> registered) yields <see langword="null"/> and keeps its
+    /// key unchanged; an absent version resolves to the configured default, so it shares the entry of an
+    /// explicit request for that version.
+    /// </summary>
+    /// <param name="httpContext">The request.</param>
+    /// <param name="versionKey">The normalized version, or <see langword="null"/> when the host does not version.</param>
+    /// <returns><see langword="false"/> when the request names a version that cannot be read.</returns>
+    private static bool TryResolveApiVersionKey(HttpContext httpContext, out string? versionKey)
+    {
+        versionKey = null;
+        var services = httpContext.RequestServices;
+        if (services?.GetService<IApiVersionReader>() is null)
+        {
+            return true;
+        }
+
+        var feature = httpContext.ApiVersioningFeature;
+        ApiVersion? version;
+        try
+        {
+            version = feature.RequestedApiVersion;
+            if (version is null && feature.RawRequestedApiVersion is not null)
+            {
+                // Named but unparseable: versioning answers it with its own error, never from the cache.
+                return false;
+            }
+        }
+        catch (AmbiguousApiVersionException)
+        {
+            return false;
+        }
+
+        version ??= services.GetService<IOptions<ApiVersioningOptions>>()?.Value.DefaultApiVersion ?? ApiVersion.Default;
+        versionKey = NormalizeApiVersion(version);
+        return true;
+    }
+
+    /// <summary>
+    /// One spelling per version: the group date, the major and minor numbers (a missing minor is 0, so
+    /// <c>1</c> and <c>1.0</c> agree) and the status.
+    /// </summary>
+    private static string NormalizeApiVersion(ApiVersion version) =>
+        string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"{version.GroupVersion:yyyy-MM-dd}|{version.MajorVersion ?? 0}.{version.MinorVersion ?? 0}|{version.Status}");
 
     private static bool IsCacheableRequest(HttpRequest request) =>
         HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method);

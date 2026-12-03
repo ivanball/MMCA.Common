@@ -21,8 +21,11 @@
 
   <ItemGroup>
     <!-- The in-memory fixed window with a remaining-window Retry-After, shared as one source file with
-         MMCA.Common.API and MMCA.Common.Aspire (see the type's remarks for why it is not in Shared). -->
+         MMCA.Common.API and MMCA.Common.Aspire (see the type's remarks for why it is not in Shared),
+         with the per-IP partition key and the Retry-After rejection wrapper beside it. -->
     <Compile Include="..\..\Build\RateLimiting\RemainingWindowFixedWindowRateLimiter.cs" Link="RateLimiting\RemainingWindowFixedWindowRateLimiter.cs" />
+    <Compile Include="..\..\Build\RateLimiting\ClientAddressKey.cs" Link="RateLimiting\ClientAddressKey.cs" />
+    <Compile Include="..\..\Build\RateLimiting\RetryAfterRejection.cs" Link="RateLimiting\RetryAfterRejection.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -43,8 +46,7 @@
     <ProjectReference Include="..\MMCA.Common.API\MMCA.Common.API.csproj" />
     <ProjectReference Include="..\..\Hosting\MMCA.Common.Aspire\MMCA.Common.Aspire.csproj" />
     <!-- Shared is every package's base layer and already a transitive dependency of all three bridges;
-         referenced directly because DisableTransitiveProjectReferences hides it from the compiler, and
-         the UI limiter's Retry-After header comes from the one helper there (RetryAfterHeader). -->
+         referenced directly because DisableTransitiveProjectReferences hides it from the compiler. -->
     <ProjectReference Include="..\..\Core\MMCA.Common.Shared\MMCA.Common.Shared.csproj" />
   </ItemGroup>
 

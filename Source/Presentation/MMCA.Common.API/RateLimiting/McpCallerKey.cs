@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Claims;
+using MMCA.Common.RateLimiting;
 using MMCA.Common.Shared.Auth;
 
 namespace MMCA.Common.API.RateLimiting;
@@ -12,7 +13,8 @@ namespace MMCA.Common.API.RateLimiting;
 /// differently.
 /// </summary>
 /// <remarks>
-/// The user id (subject claim), else the identity name, else the client IP, else one shared
+/// The user id (subject claim), else the identity name, else the client address key
+/// (<see cref="ClientAddressKey"/>: IPv6 masked to /64, IPv4-mapped unmapped), else one shared
 /// <see cref="Unattributable"/> bucket. An unattributable caller is limited, not waved through:
 /// behind the gateway every request carries a remote address, so a request with none is an
 /// in-process host or a misconfigured proxy, and either should share one window rather than
@@ -30,6 +32,6 @@ internal static class McpCallerKey
     internal static string For(ClaimsPrincipal? user, IPAddress? remoteIpAddress) =>
         user.FindUserIdValue()
         ?? user?.Identity?.Name
-        ?? remoteIpAddress?.ToString()
+        ?? ClientAddressKey.For(remoteIpAddress)
         ?? Unattributable;
 }
