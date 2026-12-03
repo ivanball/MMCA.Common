@@ -1,3 +1,17 @@
 #nullable enable
 *REMOVED*MMCA.Common.Infrastructure.Http.JwtForwardingDelegatingHandler
 *REMOVED*MMCA.Common.Infrastructure.Http.JwtForwardingDelegatingHandler.JwtForwardingDelegatingHandler(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor) -> void
+*REMOVED*static MMCA.Common.Infrastructure.Caching.CacheOptions.Create(System.TimeSpan? expiration) -> Microsoft.Extensions.Caching.Distributed.DistributedCacheEntryOptions!
+*REMOVED*static MMCA.Common.Infrastructure.Caching.CacheOptions.DefaultExpiration.get -> Microsoft.Extensions.Caching.Distributed.DistributedCacheEntryOptions!
+const MMCA.Common.Infrastructure.Caching.CacheSettings.DefaultMemoryEntryLimit = 100000 -> int
+MMCA.Common.Infrastructure.Caching.CacheSettings.MemoryEntryLimit.get -> int
+MMCA.Common.Infrastructure.Caching.CacheSettings.MemoryEntryLimit.init -> void
+*REMOVED*MMCA.Common.Infrastructure.Mail.SmtpEmailSender.SmtpEmailSender(Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Mail.SmtpSettings!>! smtpOptions) -> void
+*REMOVED*MMCA.Common.Infrastructure.Notifications.NotificationHub.NotificationHub(Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings!>! settings, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Notifications.NotificationHub!>! logger, MMCA.Common.Application.Interfaces.Infrastructure.Notifications.IChannelJoinAuthorizer? joinAuthorizer = null) -> void
+MMCA.Common.Infrastructure.Notifications.NotificationHub.NotificationHub(Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings!>! settings, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Notifications.NotificationHub!>! logger, MMCA.Common.Application.Interfaces.Infrastructure.Notifications.IChannelJoinAuthorizer? joinAuthorizer = null, System.TimeProvider? timeProvider = null) -> void
+MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.ChannelJoinBurst.get -> int
+MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.ChannelJoinBurst.init -> void
+MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.ChannelJoinsPerMinute.get -> int
+MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.ChannelJoinsPerMinute.init -> void
+MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.MaxChannelsPerConnection.get -> int
+MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.MaxChannelsPerConnection.init -> void

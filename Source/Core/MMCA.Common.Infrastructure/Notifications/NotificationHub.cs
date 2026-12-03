@@ -23,11 +23,20 @@ namespace MMCA.Common.Infrastructure.Notifications;
 /// pattern alone would let any authenticated caller subscribe to any well-formed key. A host that
 /// uses no channels needs none; user-targeted notifications do not go through channels.
 /// </param>
+/// <param name="timeProvider">The clock the per-connection join budget refills by; the system clock when omitted.</param>
+/// <remarks>
+/// Channel joins are bounded per connection on two axes (<see cref="PushNotificationSettings.MaxChannelsPerConnection"/>
+/// and <see cref="PushNotificationSettings.ChannelJoinsPerMinute"/> with <see cref="PushNotificationSettings.ChannelJoinBurst"/>).
+/// The join budget is spent before any other check, so a refused join costs the same as an
+/// accepted one and a loop of refused joins cannot drive the entitlement check without bound.
+/// Both live in the connection's <see cref="HubCallerContext.Items"/> bag and end with it.
+/// </remarks>
 [Authorize]
 public sealed partial class NotificationHub(
     IOptions<PushNotificationSettings> settings,
     ILogger<NotificationHub> logger,
-    IChannelJoinAuthorizer? joinAuthorizer = null) : Hub
+    IChannelJoinAuthorizer? joinAuthorizer = null,
+    TimeProvider? timeProvider = null) : Hub
 {
     /// <summary>The SignalR method name clients listen on to receive notifications.</summary>
     public const string ReceiveNotificationMethod = "ReceiveNotification";
@@ -43,6 +52,9 @@ public sealed partial class NotificationHub(
 
     /// <summary>The per-connection marker that this connection holds a counted slot.</summary>
     private const string SlotItemKey = "mmca.hub.slot";
+
+    /// <summary>The per-connection channel memberships and join budget.</summary>
+    private const string ChannelsItemKey = "mmca.hub.channels";
 
     private static readonly TimeSpan ChannelKeyMatchTimeout = TimeSpan.FromSeconds(1);
 
@@ -130,14 +142,39 @@ public sealed partial class NotificationHub(
     [HubMethodName(JoinChannelMethod)]
     public async Task JoinChannelAsync(string channelKey)
     {
-        EnsureValidChannelKey(channelKey);
-        await EnsureAuthorizedForChannelAsync(channelKey).ConfigureAwait(false);
+        ConnectionChannels channels = ChannelsOfConnection();
+        PushNotificationSettings current = settings.Value;
 
-        // The cancellation token comes from the connection rather than a method parameter: the hub
-        // method signature is the client-visible RPC contract, bound by SignalR's dispatcher, so it
-        // carries no CancellationToken argument (see CancellationTokenConventionTests' exemption).
-        await Groups.AddToGroupAsync(Context.ConnectionId, channelKey, Context.ConnectionAborted)
-            .ConfigureAwait(false);
+        // Spent first, so a refused join (bad shape, over the cap, not entitled) costs the same.
+        if (!channels.TrySpendJoin(current, (timeProvider ?? TimeProvider.System).GetUtcNow()))
+        {
+            throw new HubException("Too many channel joins; try again shortly.");
+        }
+
+        EnsureValidChannelKey(channelKey);
+
+        // Reserved before the entitlement check so concurrent joins on one connection cannot both
+        // take the last slot; released again if the join does not complete.
+        if (!channels.TryReserve(channelKey, current.MaxChannelsPerConnection, out var reserved))
+        {
+            throw new HubException("Too many channels joined on this connection.");
+        }
+
+        try
+        {
+            await EnsureAuthorizedForChannelAsync(channelKey).ConfigureAwait(false);
+
+            // The cancellation token comes from the connection rather than a method parameter: the hub
+            // method signature is the client-visible RPC contract, bound by SignalR's dispatcher, so it
+            // carries no CancellationToken argument (see CancellationTokenConventionTests' exemption).
+            await Groups.AddToGroupAsync(Context.ConnectionId, channelKey, Context.ConnectionAborted)
+                .ConfigureAwait(false);
+        }
+        catch when (reserved)
+        {
+            channels.Release(channelKey);
+            throw;
+        }
     }
 
     /// <summary>Removes the calling connection from a channel (SignalR group).</summary>
@@ -145,12 +182,27 @@ public sealed partial class NotificationHub(
     /// <returns>A task representing the asynchronous operation.</returns>
     /// <exception cref="HubException">The channel key does not match the configured pattern.</exception>
     [HubMethodName(LeaveChannelMethod)]
-    public Task LeaveChannelAsync(string channelKey)
+    public async Task LeaveChannelAsync(string channelKey)
     {
         EnsureValidChannelKey(channelKey);
 
         // Same as JoinChannelAsync: the token is the connection's, not a parameter on the RPC contract.
-        return Groups.RemoveFromGroupAsync(Context.ConnectionId, channelKey, Context.ConnectionAborted);
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, channelKey, Context.ConnectionAborted)
+            .ConfigureAwait(false);
+        ChannelsOfConnection().Release(channelKey);
+    }
+
+    /// <summary>The calling connection's channel state, created on its first join or leave.</summary>
+    private ConnectionChannels ChannelsOfConnection()
+    {
+        if (Context.Items.TryGetValue(ChannelsItemKey, out var existing) && existing is ConnectionChannels channels)
+        {
+            return channels;
+        }
+
+        channels = new ConnectionChannels();
+        Context.Items[ChannelsItemKey] = channels;
+        return channels;
     }
 
     // SECURITY: shape is not entitlement. Without an authorizer the join is refused (fail closed);
@@ -188,4 +240,81 @@ public sealed partial class NotificationHub(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Channel join to {ChannelKey} refused: no IChannelJoinAuthorizer is registered, so channel joins fail closed")]
     private static partial void LogJoinRefusedNoAuthorizer(ILogger logger, string channelKey);
+
+    /// <summary>
+    /// One connection's channel memberships and join budget. Locked, because a host may allow a
+    /// client parallel hub invocations.
+    /// </summary>
+    private sealed class ConnectionChannels
+    {
+        private readonly Lock _gate = new();
+        private readonly HashSet<string> _joined = [with(StringComparer.Ordinal)];
+        private double _tokens = -1;
+        private DateTimeOffset _refilledAt;
+
+        /// <summary>Spends one join attempt from the token bucket; always succeeds when the limit is off.</summary>
+        public bool TrySpendJoin(PushNotificationSettings settings, DateTimeOffset now)
+        {
+            if (settings.ChannelJoinsPerMinute <= 0)
+            {
+                return true;
+            }
+
+            lock (_gate)
+            {
+                double burst = settings.ChannelJoinBurst;
+                if (_tokens < 0)
+                {
+                    _tokens = burst;
+                }
+                else
+                {
+                    var elapsedMinutes = Math.Max(0, (now - _refilledAt).TotalMinutes);
+                    _tokens = Math.Min(burst, _tokens + elapsedMinutes * settings.ChannelJoinsPerMinute);
+                }
+
+                _refilledAt = now;
+                if (_tokens < 1)
+                {
+                    return false;
+                }
+
+                _tokens--;
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Takes a membership slot for <paramref name="channelKey"/>. A channel already held needs no
+        /// new slot (<paramref name="reserved"/> is then false, so a failed re-join keeps it).
+        /// </summary>
+        public bool TryReserve(string channelKey, int cap, out bool reserved)
+        {
+            lock (_gate)
+            {
+                reserved = false;
+                if (_joined.Contains(channelKey))
+                {
+                    return true;
+                }
+
+                if (cap > 0 && _joined.Count >= cap)
+                {
+                    return false;
+                }
+
+                reserved = _joined.Add(channelKey);
+                return true;
+            }
+        }
+
+        /// <summary>Gives a membership slot back.</summary>
+        public void Release(string channelKey)
+        {
+            lock (_gate)
+            {
+                _joined.Remove(channelKey);
+            }
+        }
+    }
 }

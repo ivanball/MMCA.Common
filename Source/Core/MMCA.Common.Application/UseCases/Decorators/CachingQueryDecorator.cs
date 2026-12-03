@@ -71,11 +71,11 @@ public sealed partial class CachingQueryDecorator<TQuery, TResult>(
         var cacheKey = EffectiveKey(cacheable);
 
         // Fast path: no lock on a hit.
-        var cached = await TryReadAsync(cacheKey, queryName, cancellationToken).ConfigureAwait(false);
-        if (cached is not null)
+        var (found, cached) = await TryReadAsync(cacheKey, queryName, cancellationToken).ConfigureAwait(false);
+        if (found)
         {
             CqrsMetrics.RecordCacheHit(queryName);
-            return cached;
+            return cached!;
         }
 
         // Slow path: per-key double-check locking (same pattern as IdempotencyFilter). On
@@ -97,11 +97,11 @@ public sealed partial class CachingQueryDecorator<TQuery, TResult>(
 
         using (stripe)
         {
-            cached = await TryReadAsync(cacheKey, queryName, cancellationToken).ConfigureAwait(false);
-            if (cached is not null)
+            (found, cached) = await TryReadAsync(cacheKey, queryName, cancellationToken).ConfigureAwait(false);
+            if (found)
             {
                 CqrsMetrics.RecordCacheHit(queryName);
-                return cached;
+                return cached!;
             }
 
             // One miss per executed query, recorded here rather than at either read: a request that
@@ -201,24 +201,40 @@ public sealed partial class CachingQueryDecorator<TQuery, TResult>(
     /// Reads the cache fail-open: a cache fault is logged at warning level and reported as a miss
     /// so the caller falls through to the inner handler. Cancellation is deliberately not caught.
     /// </summary>
+    /// <remarks>
+    /// A value-type <typeparamref name="TResult"/> (a <see langword="bool"/>, an <see langword="int"/>,
+    /// a record struct) reads through <see cref="ICacheService.TryGetAsync{T}"/>, because
+    /// <see cref="ICacheService.GetAsync{T}"/> answers its miss with <c>default(TResult)</c>, which is
+    /// never <see langword="null"/> and would be served as a hit. A reference type keeps
+    /// <see cref="ICacheService.GetAsync{T}"/>, where <see langword="null"/> is an unambiguous miss and
+    /// the two-level store answers a miss without its presence probe (which throws and catches a
+    /// sentinel exception). The <c>IsValueType</c> test is a constant per closed decorator.
+    /// </remarks>
     /// <param name="cacheKey">The tenant-scoped cache key.</param>
     /// <param name="queryName">The query type name, used for logging.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The cached value, or the default when the key is absent or the cache is unreachable.</returns>
-    private async Task<TResult?> TryReadAsync(
+    /// <returns>Whether the key was present, and the cached value when it was.</returns>
+    private async Task<(bool Found, TResult? Value)> TryReadAsync(
         string cacheKey,
         string queryName,
         CancellationToken cancellationToken)
     {
         try
         {
-            return await cacheService.GetAsync<TResult>(cacheKey, cancellationToken)
+            if (typeof(TResult).IsValueType)
+            {
+                return await cacheService.TryGetAsync<TResult>(cacheKey, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            var value = await cacheService.GetAsync<TResult>(cacheKey, cancellationToken)
                 .ConfigureAwait(false);
+            return (value is not null, value);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LogCacheReadFailed(logger, cacheKey, queryName, ex);
-            return default;
+            return (false, default);
         }
     }
 }

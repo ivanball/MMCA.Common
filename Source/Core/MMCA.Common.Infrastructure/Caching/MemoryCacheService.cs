@@ -20,13 +20,27 @@ namespace MMCA.Common.Infrastructure.Caching;
 /// </para>
 /// <para>
 /// The cost is memory, not correctness: an invalidated entry stays in the cache, unreachable, until
-/// its TTL (<see cref="CacheSettings.DefaultDuration"/> when written without one) or until capacity
-/// pressure evicts it.
+/// its TTL (<see cref="CacheSettings.DefaultDuration"/> when written without one) or until the entry
+/// limit compacts it away. The container builds this store over a cache instance of its own
+/// (<see cref="CreateOwned"/>) with <see cref="CacheSettings.MemoryEntryLimit"/> as its size limit
+/// and a size of one per entry, so the number of entries is bounded. The host's shared
+/// <see cref="IMemoryCache"/> is left unlimited, because the framework's other writers to it set no
+/// entry size and would throw under a limit.
+/// </para>
+/// <para>
+/// <b>Reads return the stored instance, never a copy.</b> Nothing is serialized: every caller gets
+/// the same object, so a caller that mutates a cached value changes it for every later reader, and a
+/// value System.Text.Json cannot round-trip is never noticed here. The two-level store
+/// (<see cref="HybridCacheService"/>) serializes through its L2 and hands each reader its own copy.
+/// Treat cached values as immutable on both stores.
 /// </para>
 /// </remarks>
-internal sealed class MemoryCacheService : ICacheService
+internal sealed class MemoryCacheService : ICacheService, IDisposable
 {
     private readonly IMemoryCache _cache;
+
+    /// <summary>The cache instance this store created and must dispose, or <see langword="null"/> when it was given one.</summary>
+    private readonly MemoryCache? _ownedCache;
 
     /// <summary>
     /// Bound <c>Cache</c> section, or the framework defaults when a host builds this service without
@@ -47,10 +61,16 @@ internal sealed class MemoryCacheService : ICacheService
     /// <param name="cache">The in-process cache.</param>
     /// <param name="settings">The bound <c>Cache</c> section.</param>
     public MemoryCacheService(IMemoryCache cache, IOptions<CacheSettings>? settings = null)
+        : this(cache, ownedCache: null, settings)
+    {
+    }
+
+    private MemoryCacheService(IMemoryCache cache, MemoryCache? ownedCache, IOptions<CacheSettings>? settings)
     {
         ArgumentNullException.ThrowIfNull(cache);
 
         _cache = cache;
+        _ownedCache = ownedCache;
         _settings = settings?.Value ?? new CacheSettings();
 
         // No Redis: the tokens are authoritative in this process. The logger only ever receives the
@@ -62,6 +82,22 @@ internal sealed class MemoryCacheService : ICacheService
             _settings.LocalCacheDuration ?? HybridCacheService.LocalCacheDefault,
             NullLogger.Instance);
     }
+
+    /// <summary>
+    /// Creates the store over a cache instance of its own, bounded to
+    /// <see cref="CacheSettings.MemoryEntryLimit"/> entries. The store disposes that instance.
+    /// </summary>
+    /// <param name="settings">The bound <c>Cache</c> section.</param>
+    /// <returns>The store.</returns>
+    internal static MemoryCacheService CreateOwned(IOptions<CacheSettings>? settings)
+    {
+        var limit = settings?.Value.MemoryEntryLimit ?? CacheSettings.DefaultMemoryEntryLimit;
+        var owned = new MemoryCache(new MemoryCacheOptions { SizeLimit = limit });
+        return new MemoryCacheService(owned, owned, settings);
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => _ownedCache?.Dispose();
 
     /// <inheritdoc />
     public async Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default)
@@ -95,9 +131,12 @@ internal sealed class MemoryCacheService : ICacheService
         CancellationToken cancellationToken = default)
     {
         var storedKey = await StoredKeyAsync(key, cancellationToken).ConfigureAwait(false);
+        // Size 1 per entry, so an owned cache's size limit counts entries. A cache with no limit
+        // ignores it.
         _cache.Set(storedKey, value, new MemoryCacheEntryOptions
         {
             AbsoluteExpirationRelativeToNow = expiration ?? _settings.DefaultDuration,
+            Size = 1,
         });
     }
 

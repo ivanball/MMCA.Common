@@ -12,7 +12,7 @@ public class PushNotificationSettingsTests
     [Theory]
     [InlineData(nameof(PushNotificationSettings.Enabled), false)]
     [InlineData(nameof(PushNotificationSettings.HubPath), "/hubs/notifications")]
-    [InlineData(nameof(PushNotificationSettings.ChannelKeyPattern), "^(event|session):[0-9]+$")]
+    [InlineData(nameof(PushNotificationSettings.ChannelKeyPattern), @"^(event|session):[0-9]+\z")]
     public void Default_PropertyHasTheDocumentedValue(string property, object? expected) =>
         typeof(PushNotificationSettings).GetProperty(property)!.GetValue(new PushNotificationSettings()).Should().Be(expected);
 

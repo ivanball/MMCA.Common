@@ -30,9 +30,11 @@ namespace MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send;
 /// at-least-once while the inbox rows are exactly-once.
 /// </para>
 /// <para>
-/// The recipients are resolved again for every page and walked in ascending id order from the
-/// cursor, so a recipient added after the send is delivered when the walk reaches it, and one removed
-/// is skipped. <see cref="PushNotification.RecipientCount"/> stays the count taken at send time.
+/// Each page reads only its own recipients from the provider, as a keyset page after the cursor
+/// (<see cref="INotificationRecipientProvider.GetRecipientPageAsync"/>), walked in ascending id order,
+/// so a recipient added after the send is delivered when the walk reaches it, and one removed is
+/// skipped. A page shorter than the page size is the provider's signal that the walk has reached its
+/// end. <see cref="PushNotification.RecipientCount"/> stays the count taken at send time.
 /// </para>
 /// </remarks>
 /// <param name="unitOfWork">The unit of work the page writes through.</param>
@@ -115,15 +117,19 @@ internal sealed partial class DeliverPushNotificationPageInternalCommandHandler(
             : inbox.ExistsAsync(u => u.PushNotificationId == notificationId, ignoreQueryFilters: true, cancellationToken);
     }
 
-    /// <summary>The next page of recipients: distinct ids after the cursor, ascending, at most one page.</summary>
+    /// <summary>
+    /// The next page of recipients, read as a keyset page after the cursor. Normalized defensively
+    /// (distinct, after the cursor, ascending, at most one page) so a provider that breaks the
+    /// ordering contract cannot move the cursor backwards; the normalization touches one page only.
+    /// </summary>
     private async Task<List<UserIdentifierType>> NextPageAsync(UserIdentifierType? afterUserId, int pageSize, CancellationToken cancellationToken)
     {
-        IReadOnlyList<UserIdentifierType> recipients = await recipientProvider
-            .GetRecipientUserIdsAsync(cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<UserIdentifierType> page = await recipientProvider
+            .GetRecipientPageAsync(afterUserId, pageSize, cancellationToken).ConfigureAwait(false);
 
         IEnumerable<UserIdentifierType> candidates = afterUserId is { } after
-            ? recipients.Where(id => id > after)
-            : recipients;
+            ? page.Where(id => id > after)
+            : page;
 
         return [.. candidates.Distinct().Order().Take(pageSize)];
     }

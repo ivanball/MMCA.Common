@@ -29,7 +29,11 @@ public static partial class NotificationScopeKey
     /// The regular expression a scope key must match. Shared with
     /// <c>PushNotificationSettings.ChannelKeyPattern</c>, whose default it supplies.
     /// </summary>
-    public const string Pattern = "^(event|session):[0-9]+$";
+    /// <remarks>
+    /// Anchored with <c>\z</c>, not <c>$</c>: <c>$</c> also matches before a final newline, so
+    /// <c>event:1\n</c> would pass. The pattern is only evaluated by .NET regular expressions.
+    /// </remarks>
+    public const string Pattern = "^(event|session):[0-9]+\\z";
 
     /// <summary>
     /// The key under which a live (SignalR) notification's metadata carries its scope key, so a

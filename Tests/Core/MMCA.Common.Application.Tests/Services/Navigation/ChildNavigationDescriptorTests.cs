@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Services.Navigation;
 using MMCA.Common.Domain.Entities;
+using MMCA.Common.Domain.Interfaces;
 using Moq;
 
 namespace MMCA.Common.Application.Tests.Services.Navigation;
@@ -64,14 +65,7 @@ public sealed class ChildNavigationDescriptorTests
         unitOfWork.Setup(u => u.GetReadRepository<OrderLineEntity, int>()).Returns(readRepo.Object);
 
         readRepo
-            .Setup(r => r.GetAllAsync(
-                It.IsAny<IEnumerable<string>>(),
-                It.IsAny<System.Linq.Expressions.Expression<Func<OrderLineEntity, bool>>>(),
-                null,
-                null,
-                false,
-                false,
-                It.IsAny<CancellationToken>()))
+            .Setup(r => r.ListAsync(It.IsAny<ISpecification<OrderLineEntity, int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
 
         var order = new OrderEntity { Id = 1 };
@@ -96,14 +90,7 @@ public sealed class ChildNavigationDescriptorTests
         await descriptor.LoadAsync(entities, unitOfWork.Object, CancellationToken.None);
 
         readRepo.Verify(
-            r => r.GetAllAsync(
-                It.IsAny<IEnumerable<string>>(),
-                It.IsAny<System.Linq.Expressions.Expression<Func<OrderLineEntity, bool>>>(),
-                null,
-                null,
-                false,
-                false,
-                It.IsAny<CancellationToken>()),
+            r => r.ListAsync(It.IsAny<ISpecification<OrderLineEntity, int>>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -116,14 +103,7 @@ public sealed class ChildNavigationDescriptorTests
 
         var orderLine = new OrderLineEntity { Id = 100, OrderId = 1 };
         readRepo
-            .Setup(r => r.GetAllAsync(
-                It.IsAny<IEnumerable<string>>(),
-                It.IsAny<System.Linq.Expressions.Expression<Func<OrderLineEntity, bool>>>(),
-                null,
-                null,
-                false,
-                false,
-                It.IsAny<CancellationToken>()))
+            .Setup(r => r.ListAsync(It.IsAny<ISpecification<OrderLineEntity, int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([orderLine]);
 
         var order = new OrderEntity { Id = 1 };
@@ -149,14 +129,7 @@ public sealed class ChildNavigationDescriptorTests
         var line1 = new OrderLineEntity { Id = 100, OrderId = 1 };
         var line2 = new OrderLineEntity { Id = 101, OrderId = 2 };
         readRepo
-            .Setup(r => r.GetAllAsync(
-                It.IsAny<IEnumerable<string>>(),
-                It.IsAny<System.Linq.Expressions.Expression<Func<OrderLineEntity, bool>>>(),
-                null,
-                null,
-                false,
-                false,
-                It.IsAny<CancellationToken>()))
+            .Setup(r => r.ListAsync(It.IsAny<ISpecification<OrderLineEntity, int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([line1, line2]);
 
         var order1 = new OrderEntity { Id = 1 };

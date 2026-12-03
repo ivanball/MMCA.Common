@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Services.Navigation;
 using MMCA.Common.Domain.Entities;
+using MMCA.Common.Domain.Interfaces;
 using Moq;
 
 namespace MMCA.Common.Application.Tests.Services.Navigation;
@@ -17,13 +18,13 @@ public sealed class FKNavigationDescriptorTests
 
     private static FKNavigationDescriptor<ParentEntity, RelatedEntity, int> CreateDescriptor(
         string propertyName = "Related",
-        Func<ParentEntity, int?>? parentKeySelector = null,
-        Action<ParentEntity, List<RelatedEntity>>? assignAction = null) =>
+        Func<ParentEntity, object?>? parentKeySelector = null,
+        Action<ParentEntity, RelatedEntity?>? assignAction = null) =>
         new()
         {
             PropertyName = propertyName,
             ParentKeySelector = parentKeySelector ?? (p => p.RelatedId),
-            ChildForeignKeySelector = c => c.Id,
+            ChildKeySelector = c => c.Id,
             AssignAction = assignAction ?? ((_, _) => { })
         };
 
@@ -49,7 +50,7 @@ public sealed class FKNavigationDescriptorTests
         var parent = new ParentEntity { Id = 1, RelatedId = 42 };
         FKNavigationDescriptor<ParentEntity, RelatedEntity, int> descriptor = CreateDescriptor();
 
-        int? result = descriptor.ParentKeySelector(parent);
+        object? result = descriptor.ParentKeySelector(parent);
 
         result.Should().Be(42);
     }
@@ -60,7 +61,7 @@ public sealed class FKNavigationDescriptorTests
         var parent = new ParentEntity { Id = 1, RelatedId = null };
         FKNavigationDescriptor<ParentEntity, RelatedEntity, int> descriptor = CreateDescriptor();
 
-        int? result = descriptor.ParentKeySelector(parent);
+        object? result = descriptor.ParentKeySelector(parent);
 
         result.Should().BeNull();
     }
@@ -73,14 +74,7 @@ public sealed class FKNavigationDescriptorTests
         unitOfWork.Setup(u => u.GetReadRepository<RelatedEntity, int>()).Returns(readRepo.Object);
 
         readRepo
-            .Setup(r => r.GetAllAsync(
-                It.IsAny<IEnumerable<string>>(),
-                It.IsAny<System.Linq.Expressions.Expression<Func<RelatedEntity, bool>>>(),
-                null,
-                null,
-                false,
-                false,
-                It.IsAny<CancellationToken>()))
+            .Setup(r => r.ListAsync(It.IsAny<ISpecification<RelatedEntity, int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
 
         var parent = new ParentEntity { Id = 1, RelatedId = 10 };
@@ -106,19 +100,12 @@ public sealed class FKNavigationDescriptorTests
         await descriptor.LoadAsync(entities, unitOfWork.Object, CancellationToken.None);
 
         readRepo.Verify(
-            r => r.GetAllAsync(
-                It.IsAny<IEnumerable<string>>(),
-                It.IsAny<System.Linq.Expressions.Expression<Func<RelatedEntity, bool>>>(),
-                null,
-                null,
-                false,
-                false,
-                It.IsAny<CancellationToken>()),
+            r => r.ListAsync(It.IsAny<ISpecification<RelatedEntity, int>>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
     [Fact]
-    public async Task LoadAsync_AssignsLoadedEntitiesToParent()
+    public async Task LoadAsync_AssignsTheLoadedEntityToTheParent()
     {
         var unitOfWork = new Mock<IUnitOfWork>();
         var readRepo = new Mock<IReadRepository<RelatedEntity, int>>();
@@ -126,26 +113,18 @@ public sealed class FKNavigationDescriptorTests
 
         var related = new RelatedEntity { Id = 10 };
         readRepo
-            .Setup(r => r.GetAllAsync(
-                It.IsAny<IEnumerable<string>>(),
-                It.IsAny<System.Linq.Expressions.Expression<Func<RelatedEntity, bool>>>(),
-                null,
-                null,
-                false,
-                false,
-                It.IsAny<CancellationToken>()))
+            .Setup(r => r.ListAsync(It.IsAny<ISpecification<RelatedEntity, int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([related]);
 
         var parent = new ParentEntity { Id = 1, RelatedId = 10 };
         IReadOnlyCollection<ParentEntity> entities = [parent];
 
-        List<RelatedEntity>? assignedEntities = null;
+        RelatedEntity? assignedEntity = null;
         FKNavigationDescriptor<ParentEntity, RelatedEntity, int> descriptor = CreateDescriptor(
-            assignAction: (_, list) => assignedEntities = list);
+            assignAction: (_, entity) => assignedEntity = entity);
 
         await descriptor.LoadAsync(entities, unitOfWork.Object, CancellationToken.None);
 
-        assignedEntities.Should().NotBeNull();
-        assignedEntities.Should().ContainSingle().Which.Id.Should().Be(10);
+        assignedEntity.Should().BeSameAs(related);
     }
 }

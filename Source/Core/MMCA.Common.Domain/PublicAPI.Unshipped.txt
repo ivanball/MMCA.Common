@@ -1,1 +1,18 @@
 #nullable enable
+*REMOVED*MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated
+*REMOVED*MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.Deconstruct(out int NotificationId, out string! Title, out int RecipientCount) -> void
+*REMOVED*MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.Equals(MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated? other) -> bool
+*REMOVED*MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.NotificationId.get -> int
+*REMOVED*MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.NotificationId.init -> void
+*REMOVED*MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.PushNotificationCreated(int NotificationId, string! Title, int RecipientCount) -> void
+*REMOVED*MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.RecipientCount.get -> int
+*REMOVED*MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.RecipientCount.init -> void
+*REMOVED*MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.Title.get -> string!
+*REMOVED*MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.Title.init -> void
+*REMOVED*override MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.<Clone>$() -> MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated!
+*REMOVED*override MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.Equals(object? obj) -> bool
+*REMOVED*override MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.GetHashCode() -> int
+*REMOVED*override MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.ToString() -> string!
+*REMOVED*override sealed MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.Equals(MMCA.Common.Domain.DomainEvents.BaseDomainEvent? other) -> bool
+*REMOVED*static MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.operator !=(MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated? left, MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated? right) -> bool
+*REMOVED*static MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.operator ==(MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated? left, MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated? right) -> bool

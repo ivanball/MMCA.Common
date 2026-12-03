@@ -38,7 +38,9 @@ namespace MMCA.Common.API.RateLimiting;
 /// <para>
 /// <b>Fail open:</b> any Redis fault permits the request and logs at warning level, at most once
 /// per window across the process. Rate limiting protects capacity; it must never become the reason
-/// an otherwise healthy request is rejected.
+/// an otherwise healthy request is rejected. A fault also opens the connection's
+/// <see cref="RedisOutageCircuit"/>: for its window every request takes the fault answer at once
+/// instead of waiting out the client timeout again, and one request probes Redis when it has passed.
 /// </para>
 /// <para>
 /// <b>Count locally instead</b> (the <c>auth-ip</c> policy only): a login throttle that fails open
@@ -69,6 +71,7 @@ public sealed partial class RedisFixedWindowRateLimiter : RateLimiter
     private readonly ILogger _logger;
     private readonly TimeProvider _timeProvider;
     private readonly bool _countLocallyOnFault;
+    private readonly RedisOutageCircuit _circuit;
 
     /// <summary>Guards the local fallback window and its count.</summary>
     private readonly Lock _localGate = new();
@@ -137,6 +140,7 @@ public sealed partial class RedisFixedWindowRateLimiter : RateLimiter
         _logger = logger;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _countLocallyOnFault = countLocallyOnFault;
+        _circuit = RedisOutageCircuit.For(connection);
     }
 
     /// <summary>
@@ -195,6 +199,13 @@ public sealed partial class RedisFixedWindowRateLimiter : RateLimiter
         var window = now.ToUnixTimeSeconds() / 60;
         var key = string.Create(CultureInfo.InvariantCulture, $"rl:{_partitionKey}:{window}");
 
+        if (!_circuit.ShouldAttempt(_timeProvider))
+        {
+            // Redis faulted moments ago: answer as a fault would, without waiting on it again. The
+            // fault that opened the circuit already logged.
+            return _countLocallyOnFault ? AcquireLocally(permitCount, now, window) : RedisRateLimitLease.Acquired;
+        }
+
         try
         {
             var database = _connection.GetDatabase();
@@ -203,6 +214,7 @@ public sealed partial class RedisFixedWindowRateLimiter : RateLimiter
                 [key],
                 [permitCount, KeyTtlSeconds]).ConfigureAwait(false);
             var count = (long)result;
+            _circuit.RecordSuccess();
 
             return count <= _permitLimit
                 ? RedisRateLimitLease.Acquired
@@ -210,6 +222,7 @@ public sealed partial class RedisFixedWindowRateLimiter : RateLimiter
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            _circuit.RecordFault(_timeProvider);
             var firstInWindow = Interlocked.Exchange(ref _lastLoggedFailureWindow, window) != window;
 
             if (_countLocallyOnFault)

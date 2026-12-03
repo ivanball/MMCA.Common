@@ -3,3 +3,5 @@ MMCA.Common.Shared.Auth.ExternalProviders.OidcReservedProviderNames
 static MMCA.Common.Shared.Auth.ExternalProviders.OidcReservedProviderNames.All.get -> System.Collections.Generic.IReadOnlySet<string!>!
 static MMCA.Common.Shared.Auth.ExternalProviders.OidcReservedProviderNames.IsReserved(string! name) -> bool
 const MMCA.Common.Shared.Auth.AuthErrorCodes.TwoFactorRecentSignInRequired = "Authentication.TwoFactorRecentSignInRequired" -> string!
+*REMOVED*const MMCA.Common.Shared.Notifications.NotificationScopeKey.Pattern = "^(event|session):[0-9]+$" -> string!
+const MMCA.Common.Shared.Notifications.NotificationScopeKey.Pattern = "^(event|session):[0-9]+\\z" -> string!

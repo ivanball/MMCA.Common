@@ -54,6 +54,27 @@ public sealed class DependencyInjectionTests
         cacheService.Should().BeOfType<MemoryCacheService>();
     }
 
+    // CA-4: the store writes to a size-limited cache it owns, never to the shared IMemoryCache,
+    // whose other writers (the permission-grant cache, the cookie-session refresher) set no entry
+    // size and would throw under a limit.
+    [Fact]
+    public async Task AddCaching_TheMemoryStoreLeavesTheSharedMemoryCacheUnlimitedAndUntouched()
+    {
+        var services = new ServiceCollection();
+        services.AddCaching();
+
+        await using ServiceProvider provider = services.BuildServiceProvider();
+        var cacheService = provider.GetRequiredService<ICacheService>();
+        var shared = provider.GetRequiredService<IMemoryCache>();
+
+        await cacheService.SetAsync("owned:key", "value", cancellationToken: TestContext.Current.CancellationToken);
+
+        ((MemoryCache)shared).Count.Should().Be(0);
+        var sizelessWrite = () => shared.Set("sizeless", 1);
+        sizelessWrite.Should().NotThrow();
+        (await cacheService.GetAsync<string>("owned:key", TestContext.Current.CancellationToken)).Should().Be("value");
+    }
+
     [Fact]
     public void AddCaching_WithRealDistributedCacheButNoHybridCache_ThrowsNamingTheCall()
     {

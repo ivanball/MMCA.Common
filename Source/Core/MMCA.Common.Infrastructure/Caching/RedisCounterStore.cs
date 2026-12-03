@@ -27,6 +27,11 @@ namespace MMCA.Common.Infrastructure.Caching;
 /// process-local <see cref="InMemoryCounterStore"/>, so each replica keeps enforcing its limits on
 /// what it saw itself until Redis answers again. The caller's own cancellation still propagates.
 /// </para>
+/// <para>
+/// A fault also opens the connection's <see cref="RedisOutageCircuit"/>: for its window every call
+/// goes straight to the fallback instead of waiting out the client timeout again, and one call
+/// probes Redis when the window has passed.
+/// </para>
 /// </remarks>
 internal sealed partial class RedisCounterStore : ICounterStore
 {
@@ -41,6 +46,7 @@ internal sealed partial class RedisCounterStore : ICounterStore
     private readonly InMemoryCounterStore _fallback;
     private readonly ILogger _logger;
     private readonly TimeProvider _timeProvider;
+    private readonly RedisOutageCircuit _circuit;
 
     /// <summary>Initializes a new instance of the <see cref="RedisCounterStore"/> class.</summary>
     /// <param name="connection">The shared Redis connection.</param>
@@ -61,6 +67,7 @@ internal sealed partial class RedisCounterStore : ICounterStore
         _keys = keyNamespace ?? CacheKeyNamespace.None;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _fallback = new InMemoryCounterStore(_timeProvider);
+        _circuit = RedisOutageCircuit.For(connection);
     }
 
     /// <inheritdoc />
@@ -73,11 +80,17 @@ internal sealed partial class RedisCounterStore : ICounterStore
         // EXPIRE takes whole seconds; round up so a sub-second window still expires.
         var ttlSeconds = (long)Math.Max(1, Math.Ceiling(window.TotalSeconds));
 
+        if (!_circuit.ShouldAttempt(_timeProvider))
+        {
+            return await _fallback.IncrementAsync(key, window, cancellationToken).ConfigureAwait(false);
+        }
+
         try
         {
             var result = await _connection.GetDatabase()
                 .ScriptEvaluateAsync(RedisCounterScript.Increment, [RedisKeyOf(key)], [1, ttlSeconds])
                 .ConfigureAwait(false);
+            _circuit.RecordSuccess();
             return (long)result;
         }
         catch (Exception ex) when (IsFault(ex, cancellationToken))
@@ -93,9 +106,15 @@ internal sealed partial class RedisCounterStore : ICounterStore
         ArgumentNullException.ThrowIfNull(key);
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (!_circuit.ShouldAttempt(_timeProvider))
+        {
+            return await _fallback.GetAsync(key, cancellationToken).ConfigureAwait(false);
+        }
+
         try
         {
             var stored = await _connection.GetDatabase().StringGetAsync(RedisKeyOf(key)).ConfigureAwait(false);
+            _circuit.RecordSuccess();
             return stored.IsNullOrEmpty ? 0 : long.Parse(stored.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture);
         }
         catch (Exception ex) when (IsFault(ex, cancellationToken))
@@ -114,9 +133,15 @@ internal sealed partial class RedisCounterStore : ICounterStore
         // The fallback copy goes too, so a count taken during an outage cannot outlive a reset.
         await _fallback.ResetAsync(key, cancellationToken).ConfigureAwait(false);
 
+        if (!_circuit.ShouldAttempt(_timeProvider))
+        {
+            return;
+        }
+
         try
         {
             await _connection.GetDatabase().KeyDeleteAsync(RedisKeyOf(key)).ConfigureAwait(false);
+            _circuit.RecordSuccess();
         }
         catch (Exception ex) when (IsFault(ex, cancellationToken))
         {
@@ -139,10 +164,11 @@ internal sealed partial class RedisCounterStore : ICounterStore
     /// <returns>The qualified Redis key.</returns>
     private RedisKey RedisKeyOf(string key) => _keys.Qualify(string.Concat(KeyspaceSegment, key));
 
-    /// <summary>Logs a fault, at most once per minute across the process.</summary>
+    /// <summary>Opens the circuit and logs the fault, at most once per minute across the process.</summary>
     /// <param name="exception">The failure.</param>
     private void LogFault(Exception exception)
     {
+        _circuit.RecordFault(_timeProvider);
         var minute = _timeProvider.GetUtcNow().ToUnixTimeSeconds() / 60;
         if (Interlocked.Exchange(ref _lastLoggedFaultMinute, minute) != minute)
         {

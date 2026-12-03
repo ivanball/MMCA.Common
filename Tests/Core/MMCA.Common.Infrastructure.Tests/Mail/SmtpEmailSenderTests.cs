@@ -1,8 +1,12 @@
 using System.ComponentModel.DataAnnotations;
 using System.Net.Mail;
 using AwesomeAssertions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Infrastructure.Mail;
+using Moq;
 
 namespace MMCA.Common.Infrastructure.Tests.Mail;
 
@@ -18,7 +22,12 @@ public sealed class SmtpEmailSenderTests
             EnableSsl = true,
             From = "from@test.com",
             To = "default@test.com"
-        }));
+        }),
+        new ConfigurationBuilder()
+            .AddInMemoryCollection([new KeyValuePair<string, string?>(SmtpTransportSecurity.EnableSslConfigKey, "true")])
+            .Build(),
+        Mock.Of<IHostEnvironment>(e => e.EnvironmentName == Environments.Production),
+        NullLogger<SmtpEmailSender>.Instance);
 
     [Fact]
     public async Task SendAsync_WithNullTo_ThrowsArgumentException()

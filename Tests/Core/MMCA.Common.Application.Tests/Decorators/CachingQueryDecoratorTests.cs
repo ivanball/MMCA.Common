@@ -127,6 +127,75 @@ public sealed class CachingQueryDecoratorTests
             Times.Once);
     }
 
+    // ── Value-type result: a miss is not a hit (CA-1) ──
+    [Fact]
+    public async Task HandleAsync_ValueTypeResultOnMiss_ExecutesHandlerInsteadOfServingDefault()
+    {
+        var inner = new Mock<IQueryHandler<ValueTypeCacheableQuery, bool>>();
+        var cacheService = new Mock<ICacheService>(MockBehavior.Strict);
+        cacheService.Setup(x => x.TryGetAsync<bool>("value-type-cache-key", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((false, false));
+        cacheService.Setup(x => x.SetAsync("value-type-cache-key", true, TimeSpan.FromMinutes(5), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        inner.Setup(x => x.HandleAsync(It.IsAny<ValueTypeCacheableQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        var sut = new CachingQueryDecorator<ValueTypeCacheableQuery, bool>(
+            inner.Object,
+            cacheService.Object,
+            NullLogger<CachingQueryDecorator<ValueTypeCacheableQuery, bool>>.Instance);
+
+        bool result = await sut.HandleAsync(new ValueTypeCacheableQuery());
+
+        result.Should().BeTrue();
+        inner.Verify(x => x.HandleAsync(It.IsAny<ValueTypeCacheableQuery>(), It.IsAny<CancellationToken>()), Times.Once);
+        cacheService.Verify(x => x.GetAsync<bool>(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        cacheService.Verify(
+            x => x.SetAsync("value-type-cache-key", true, TimeSpan.FromMinutes(5), It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ValueTypeResultCachedAsDefault_IsServedAsAHit()
+    {
+        var inner = new Mock<IQueryHandler<ValueTypeCacheableQuery, bool>>();
+        var cacheService = new Mock<ICacheService>(MockBehavior.Strict);
+        cacheService.Setup(x => x.TryGetAsync<bool>("value-type-cache-key", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((true, false));
+
+        var sut = new CachingQueryDecorator<ValueTypeCacheableQuery, bool>(
+            inner.Object,
+            cacheService.Object,
+            NullLogger<CachingQueryDecorator<ValueTypeCacheableQuery, bool>>.Instance);
+
+        bool result = await sut.HandleAsync(new ValueTypeCacheableQuery());
+
+        result.Should().BeFalse();
+        inner.Verify(x => x.HandleAsync(It.IsAny<ValueTypeCacheableQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ReferenceTypeResult_NeverCallsThePresenceProbe()
+    {
+        var inner = new Mock<IQueryHandler<CacheableTestQuery, Result<string>>>();
+        var cacheService = new Mock<ICacheService>();
+        cacheService.Setup(x => x.GetAsync<Result<string>>("test-cache-key", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Result<string>?)null);
+        inner.Setup(x => x.HandleAsync(It.IsAny<CacheableTestQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success("fresh-data"));
+
+        var sut = new CachingQueryDecorator<CacheableTestQuery, Result<string>>(
+            inner.Object,
+            cacheService.Object,
+            NullLogger<CachingQueryDecorator<CacheableTestQuery, Result<string>>>.Instance);
+
+        await sut.HandleAsync(new CacheableTestQuery());
+
+        cacheService.Verify(
+            x => x.TryGetAsync<Result<string>>(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
     // ── Failed result not cached ──
     [Fact]
     public async Task HandleAsync_CacheableQueryWithFailedResult_DoesNotCacheResult()
@@ -462,6 +531,12 @@ public sealed record NonCacheableTestQuery;
 public sealed record CacheableTestQuery : IQueryCacheable
 {
     public string CacheKey => "test-cache-key";
+    public TimeSpan CacheDuration => TimeSpan.FromMinutes(5);
+}
+
+public sealed record ValueTypeCacheableQuery : IQueryCacheable
+{
+    public string CacheKey => "value-type-cache-key";
     public TimeSpan CacheDuration => TimeSpan.FromMinutes(5);
 }
 

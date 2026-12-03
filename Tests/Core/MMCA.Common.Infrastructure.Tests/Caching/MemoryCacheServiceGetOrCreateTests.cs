@@ -24,7 +24,11 @@ public sealed class MemoryCacheServiceGetOrCreateTests : IDisposable
     public MemoryCacheServiceGetOrCreateTests() =>
         _cache = new MemoryCacheService(_memory, Options.Create(new CacheSettings { DefaultDuration = TimeSpan.FromMinutes(1) }));
 
-    public void Dispose() => _memory.Dispose();
+    public void Dispose()
+    {
+        _cache.Dispose();
+        _memory.Dispose();
+    }
 
     // -- Hit path --
     [Fact]

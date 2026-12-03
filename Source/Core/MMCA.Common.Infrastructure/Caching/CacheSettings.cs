@@ -24,15 +24,35 @@ namespace MMCA.Common.Infrastructure.Caching;
 /// </remarks>
 public sealed class CacheSettings
 {
+    /// <summary>The default for <see cref="MemoryEntryLimit"/>: 100,000 entries.</summary>
+    public const int DefaultMemoryEntryLimit = 100_000;
+
     /// <summary>Configuration section name used for options binding.</summary>
     public static readonly string SectionName = "Cache";
 
     /// <summary>
     /// Gets the absolute time-to-live applied to a cache entry whose caller supplies no expiration.
     /// Defaults to <see cref="CacheOptions.DefaultDuration"/> (30 seconds), which stays the single
-    /// source of truth for the value so the configured and hard-coded paths cannot drift apart.
+    /// source of truth for the value so the configured and hard-coded paths cannot drift apart. It
+    /// must be at least one second (validated at startup): a zero or negative TTL would make every
+    /// write without its own expiration throw.
     /// </summary>
+    [Range(typeof(TimeSpan), "00:00:01", "10675199.02:48:05.4775807", ParseLimitsInInvariantCulture = true)]
     public TimeSpan DefaultDuration { get; init; } = CacheOptions.DefaultDuration;
+
+    /// <summary>
+    /// Gets the most entries the in-process cache of a host with no distributed L2 holds at once
+    /// (<see cref="DefaultMemoryEntryLimit"/>, 100,000, by default). Past it a new entry is not
+    /// stored and the oldest entries are compacted away, so a high-cardinality key set (or the
+    /// entries a prefix invalidation leaves unreachable until their TTL) cannot grow the process
+    /// without bound. Ignored by the two-level cache, whose L1 the HybridCache library bounds.
+    /// </summary>
+    /// <remarks>
+    /// The limit applies to a cache instance that store owns; the host's shared
+    /// <c>IMemoryCache</c> stays unlimited for the framework's other writers.
+    /// </remarks>
+    [Range(1, int.MaxValue)]
+    public int MemoryEntryLimit { get; init; } = DefaultMemoryEntryLimit;
 
     /// <summary>
     /// Gets the ceiling applied to the in-process (L1) copy of a two-level cache entry, so a replica
