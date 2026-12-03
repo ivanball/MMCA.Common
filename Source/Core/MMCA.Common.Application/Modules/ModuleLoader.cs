@@ -51,7 +51,8 @@ public sealed partial class ModuleLoader
     /// </param>
     /// <exception cref="InvalidOperationException">
     /// Thrown when a module with <see cref="IModule.RequiresDependencies"/> set to <see langword="true"/>
-    /// has disabled dependencies.
+    /// has disabled dependencies, or when two modules (or two seeders) share a name, compared
+    /// case-insensitively; the message names both types.
     /// </exception>
     public void DiscoverAndRegister(
         IServiceCollection services,
@@ -95,10 +96,17 @@ public sealed partial class ModuleLoader
             .Select(t => (IModule)Activator.CreateInstance(t)!)
             .ToList();
 
-        var allSeeders = allTypes
-            .Where(t => typeof(IModuleSeeder).IsAssignableFrom(t) && t is { IsAbstract: false, IsInterface: false })
-            .Select(t => (IModuleSeeder)Activator.CreateInstance(t)!)
-            .ToDictionary(s => s.ModuleName, s => s, StringComparer.OrdinalIgnoreCase);
+        var allSeeders = IndexByName(
+            allTypes
+                .Where(t => typeof(IModuleSeeder).IsAssignableFrom(t) && t is { IsAbstract: false, IsInterface: false })
+                .Select(t => (IModuleSeeder)Activator.CreateInstance(t)!),
+            s => s.ModuleName,
+            "module seeder");
+
+        // Names are matched case-insensitively everywhere (settings, dependencies, seeders), so two
+        // modules whose names differ only by case are the same module to the loader.
+        var modulesByName = IndexByName(allModules, m => m.Name, "module");
+        WarnOnUnmatchedSeeders(allSeeders, modulesByName);
 
         // Topological sort ensures each module's dependencies are registered before the module itself
         var sorted = TopologicalSort(allModules);
@@ -119,6 +127,48 @@ public sealed partial class ModuleLoader
             if (allSeeders.TryGetValue(module.Name, out var seeder))
             {
                 _seeders.Add(seeder);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Indexes <paramref name="items"/> by name, case-insensitively, failing with both types named when
+    /// two share a name: the loader would otherwise register one silently or fail with a bare
+    /// duplicate-key error that names neither type.
+    /// </summary>
+    private static Dictionary<string, T> IndexByName<T>(IEnumerable<T> items, Func<T, string> nameOf, string kind)
+        where T : class
+    {
+        var byName = new Dictionary<string, T>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in items)
+        {
+            var name = nameOf(item);
+            if (byName.TryGetValue(name, out var existing))
+            {
+                throw new InvalidOperationException(
+                    $"Two {kind}s share the name '{name}' (names match case-insensitively): " +
+                    $"'{existing.GetType().FullName}' ({existing.GetType().Assembly.GetName().Name}) and " +
+                    $"'{item.GetType().FullName}' ({item.GetType().Assembly.GetName().Name}). Rename one of them.");
+            }
+
+            byName.Add(name, item);
+        }
+
+        return byName;
+    }
+
+    /// <summary>
+    /// Warns once per seeder whose <see cref="IModuleSeeder.ModuleName"/> names no discovered module: it
+    /// can never run, which after a module rename silently drops that module's seeding. A seeder of a
+    /// discovered but disabled module is skipped by design and not reported.
+    /// </summary>
+    private void WarnOnUnmatchedSeeders(Dictionary<string, IModuleSeeder> seeders, Dictionary<string, IModule> modulesByName)
+    {
+        foreach (var (moduleName, seeder) in seeders)
+        {
+            if (!modulesByName.ContainsKey(moduleName))
+            {
+                LogSeederUnmatched(Logger, seeder.GetType().FullName ?? seeder.GetType().Name, moduleName);
             }
         }
     }
@@ -262,6 +312,9 @@ public sealed partial class ModuleLoader
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Module '{ModuleName}' depends on '{DependencyName}' which is satisfied by a remote service (declared in RemoteDependencies)")]
     private static partial void LogDependencyRemote(ILogger logger, string moduleName, string dependencyName);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Module seeder '{SeederType}' names module '{ModuleName}', which no discovered module is called; it will never run")]
+    private static partial void LogSeederUnmatched(ILogger logger, string seederType, string moduleName);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to scan assembly '{AssemblyName}' for modules; none of its modules are registered: {Error}")]
     private static partial void LogAssemblyScanFailed(ILogger logger, string assemblyName, string error, Exception exception);

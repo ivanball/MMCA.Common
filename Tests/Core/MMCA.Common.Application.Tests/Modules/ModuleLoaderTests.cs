@@ -23,6 +23,8 @@ public sealed class ModuleLoaderTests
         FakeModuleTracker.Reset();
         FakeCycleModuleOne.ConfiguredDependencies = [];
         FakeCycleModuleTwo.ConfiguredDependencies = [];
+        FakeRenameableModule.ConfiguredName = FakeRenameableModule.DefaultName;
+        FakeRenameableSeeder.ConfiguredModuleName = FakeRenameableModule.DefaultName;
     }
 
     private static ModulesSettings CreateModulesSettings(params (string Name, bool Enabled)[] modules)
@@ -205,6 +207,74 @@ public sealed class ModuleLoaderTests
         VerifyLoggedOnce(logger, LogLevel.Error, "scan exploded");
     }
 
+    // ── MOD-2: duplicate names fail naming both types; an orphaned seeder warns ──
+    [Fact]
+    public void DiscoverAndRegister_TwoModulesWhoseNamesDifferOnlyByCase_ThrowsNamingBothTypes()
+    {
+        FakeRenameableModule.ConfiguredName = "fakealpha";
+        var loader = new ModuleLoader();
+
+        var act = () => DiscoverFrom(
+            loader,
+            CreateModulesSettings(("FakeAlpha", true)),
+            new TypeListAssembly(typeof(FakeModuleAlpha), typeof(FakeRenameableModule)));
+
+        act.Should().Throw<InvalidOperationException>()
+            .WithMessage($"*'fakealpha'*{typeof(FakeModuleAlpha).FullName}*{typeof(FakeRenameableModule).FullName}*");
+    }
+
+    [Fact]
+    public void DiscoverAndRegister_TwoSeedersForOneModule_ThrowsNamingBothTypes()
+    {
+        FakeRenameableSeeder.ConfiguredModuleName = "FakeAlpha";
+        var loader = new ModuleLoader();
+
+        var act = () => DiscoverFrom(
+            loader,
+            CreateModulesSettings(("FakeAlpha", true)),
+            new TypeListAssembly(typeof(FakeModuleAlpha), typeof(FakeModuleAlphaSeeder), typeof(FakeRenameableSeeder)));
+
+        act.Should().Throw<InvalidOperationException>()
+            .WithMessage($"*seeder*{typeof(FakeModuleAlphaSeeder).FullName}*{typeof(FakeRenameableSeeder).FullName}*");
+    }
+
+    [Fact]
+    public void DiscoverAndRegister_ASeederNamingNoDiscoveredModule_LogsAWarning()
+    {
+        FakeRenameableSeeder.ConfiguredModuleName = "FakeRenamedAway";
+        var logger = CreateEnabledLogger();
+        var loader = new ModuleLoader { Logger = logger.Object };
+
+        DiscoverFrom(
+            loader,
+            CreateModulesSettings(("FakeAlpha", true)),
+            new TypeListAssembly(typeof(FakeModuleAlpha), typeof(FakeRenameableSeeder)));
+
+        VerifyLoggedOnce(logger, LogLevel.Warning, "FakeRenamedAway");
+        loader.EnabledModules.Select(m => m.Name).Should().Equal("FakeAlpha");
+    }
+
+    [Fact]
+    public void DiscoverAndRegister_ASeederOfADisabledModule_IsNotReported()
+    {
+        var logger = CreateEnabledLogger();
+        var loader = new ModuleLoader { Logger = logger.Object };
+
+        DiscoverFrom(
+            loader,
+            CreateModulesSettings(("FakeAlpha", false)),
+            new TypeListAssembly(typeof(FakeModuleAlpha), typeof(FakeModuleAlphaSeeder)));
+
+        logger.Verify(
+            l => l.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.IsAny<It.IsAnyType>(),
+                It.IsAny<Exception?>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Never);
+    }
+
     private static Mock<ILogger<ModuleLoader>> CreateEnabledLogger()
     {
         var logger = new Mock<ILogger<ModuleLoader>>();
@@ -277,6 +347,14 @@ internal sealed class ScanFailingAssembly(Exception failure) : Assembly
     public override string FullName => "MMCA.Common.Application.Tests.ScanFailing, Version=1.0.0.0";
 
     public override Type[] GetTypes() => throw failure;
+}
+
+/// <summary>An assembly that yields exactly the supplied types, so a test scans only the fakes it names.</summary>
+internal sealed class TypeListAssembly(params Type[] types) : Assembly
+{
+    public override string FullName => "MMCA.Common.Application.Tests.TypeList, Version=1.0.0.0";
+
+    public override Type[] GetTypes() => types;
 }
 
 /// <summary>Records the order in which fake modules register (and seed), per test.</summary>
@@ -397,4 +475,30 @@ public sealed class FakeCycleModuleTwo : IModule
 
     public void Register(IServiceCollection services, IConfigurationBuilder configuration, ApplicationSettings applicationSettings) =>
         FakeModuleTracker.RegistrationOrder.Add(Name);
+}
+
+/// <summary>
+/// A module whose name a test may set (benign by default: a name no other fake uses), so the
+/// assembly-wide scan other tests perform never sees a duplicate unless a test opts in.
+/// </summary>
+public sealed class FakeRenameableModule : IModule
+{
+    internal const string DefaultName = "FakeRenameable";
+
+    internal static string ConfiguredName { get; set; } = DefaultName;
+
+    public string Name => ConfiguredName;
+
+    public void Register(IServiceCollection services, IConfigurationBuilder configuration, ApplicationSettings applicationSettings) =>
+        FakeModuleTracker.RegistrationOrder.Add(Name);
+}
+
+/// <summary>A seeder whose module name a test may set; matches <see cref="FakeRenameableModule"/> by default.</summary>
+public sealed class FakeRenameableSeeder : IModuleSeeder
+{
+    internal static string ConfiguredModuleName { get; set; } = FakeRenameableModule.DefaultName;
+
+    public string ModuleName => ConfiguredModuleName;
+
+    public Task SeedAsync(IServiceProvider serviceProvider, CancellationToken cancellationToken) => Task.CompletedTask;
 }

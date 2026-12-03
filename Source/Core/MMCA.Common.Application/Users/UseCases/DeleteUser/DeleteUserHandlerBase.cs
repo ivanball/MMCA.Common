@@ -70,37 +70,36 @@ namespace MMCA.Common.Application.Users.UseCases.DeleteUser;
 /// </param>
 /// <param name="logger">Logger for the erasure audit line and the marker-failure warning.</param>
 /// <param name="refreshSessions">
-/// The refresh-session store, or <see langword="null"/> on a host that registered none (refresh
-/// sessions are opt-in). When present, every un-revoked session of the account is revoked and every
-/// session row, revoked ones included, is anonymized in the same unit of work as the erasure, so the
-/// IP address and user agent captured at sign-in do not outlive the account's other personal data.
-/// A subclass forwards the store it injects; one that forwards nothing leaves the rows as they are.
+/// The refresh-session store (registered by <c>AddInfrastructure</c> on every host, inert when refresh
+/// sessions are off). Every un-revoked session of the account is revoked and every session row, revoked
+/// ones included, is anonymized in the same unit of work as the erasure, so the IP address and user
+/// agent captured at sign-in do not outlive the account's other personal data. Required, like every
+/// erasure step: a subclass cannot skip it by forgetting to forward the store.
 /// </param>
-/// <param name="timeProvider">Optional clock used to stamp the revocation; defaults to the system clock.</param>
 /// <param name="viewAsGrants">
-/// The view-as grant store, or <see langword="null"/> on a host that forwards none (ADR-137). When
-/// present, the erased account's email snapshot is blanked on every support access log row that names
-/// it, as the staff user or as the viewed account, in the same unit of work as the erasure; the rows
-/// themselves stay until <c>ViewAs:RetentionDays</c> sweeps them. A subclass forwards the store it
-/// injects; one that forwards nothing leaves the snapshots as they are.
+/// The view-as grant store (ADR-137; registered by <c>AddInfrastructure</c> on every host, inert when
+/// view-as is off). The erased account's email snapshot is blanked on every support access log row that
+/// names it, as the staff user or as the viewed account, in the same unit of work as the erasure; the
+/// rows themselves stay until <c>ViewAs:RetentionDays</c> sweeps them. Required.
 /// </param>
 /// <param name="internalCommandScheduler">
-/// The internal-command scheduler, or <see langword="null"/> when the subclass forwards none. When
-/// present, a <see cref="DeleteUserPushInstallationsInternalCommand"/> is scheduled in the same unit of
-/// work as the erasure (ADR-114), so every native-push installation the account owns is deleted, and
-/// retried until the push provider answers, by the host's <c>IPushDeviceRegistrar</c>. A device still
-/// signed in elsewhere then stops receiving pushes addressed to the erased account. The command runs on
-/// the host that wrote the row, so that host must register the push adapter; on a host with the inert
-/// default registrar it completes having deleted nothing. A scheduling failure fails the erasure.
+/// The internal-command scheduler. A <see cref="DeleteUserPushInstallationsInternalCommand"/> is
+/// scheduled in the same unit of work as the erasure (ADR-114), so every native-push installation the
+/// account owns is deleted, and retried until the push provider answers, by the host's
+/// <c>IPushDeviceRegistrar</c>. A device still signed in elsewhere then stops receiving pushes addressed
+/// to the erased account. The command runs on the host that wrote the row, so that host must register
+/// the push adapter; on a host with the inert default registrar it completes having deleted nothing. A
+/// scheduling failure fails the erasure. Required.
 /// </param>
+/// <param name="timeProvider">Optional clock used to stamp the revocation; defaults to the system clock.</param>
 public abstract partial class DeleteUserHandlerBase<TUser, TCommand>(
     IUnitOfWork unitOfWork,
     ISoftDeletedUserMarkerWriter markerWriter,
     ILogger logger,
-    IRefreshSessionStore? refreshSessions = null,
-    TimeProvider? timeProvider = null,
-    IViewAsGrantStore? viewAsGrants = null,
-    IInternalCommandScheduler? internalCommandScheduler = null) : ICommandHandler<TCommand, Result>
+    IRefreshSessionStore refreshSessions,
+    IViewAsGrantStore viewAsGrants,
+    IInternalCommandScheduler internalCommandScheduler,
+    TimeProvider? timeProvider = null) : ICommandHandler<TCommand, Result>
     where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IErasableUser
     where TCommand : IUserOwnedRequest
 {
@@ -182,25 +181,19 @@ public abstract partial class DeleteUserHandlerBase<TUser, TCommand>(
         // grant naming it, as staff or as the viewed account. The store returns tracked rows on the
         // same context factory, so this commits with the erasure in the save below; the grant rows
         // themselves (ids, reason, times) stay until ViewAs:RetentionDays sweeps them.
-        if (viewAsGrants is not null)
-        {
-            await viewAsGrants.ForgetUserAsync(command.UserId, cancellationToken).ConfigureAwait(false);
-        }
+        await viewAsGrants.ForgetUserAsync(command.UserId, cancellationToken).ConfigureAwait(false);
 
         // Native-push installations (ADR-044) live with the push provider, outside this unit of work,
         // so their deletion is scheduled as a durable internal command rather than called inline: the
         // row commits with the erasure (or rolls back with it) and the processor retries it until the
         // provider answers. Failing to schedule fails the erasure, as a partial erasure reported as a
         // success is worse than a retryable failure.
-        if (internalCommandScheduler is not null)
+        var scheduled = await internalCommandScheduler
+            .ScheduleAsync(new DeleteUserPushInstallationsInternalCommand(command.UserId), cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        if (scheduled.IsFailure)
         {
-            var scheduled = await internalCommandScheduler
-                .ScheduleAsync(new DeleteUserPushInstallationsInternalCommand(command.UserId), cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
-            if (scheduled.IsFailure)
-            {
-                return Result.Failure(scheduled.Errors);
-            }
+            return Result.Failure(scheduled.Errors);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
