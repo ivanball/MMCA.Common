@@ -1,9 +1,1 @@
 #nullable enable
-*REMOVED*const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.PreForwardedCapture = "PreForwardedCapture" -> string!
-*REMOVED*MMCA.Common.API.Idempotency.IdempotencyRecord.Deconstruct(out int StatusCode, out string! ResponseBody, out string! RequestBodyHash, out string? Location, out string? ETag) -> void
-*REMOVED*MMCA.Common.API.Idempotency.IdempotencyRecord.IdempotencyRecord(int StatusCode, string! ResponseBody, string! RequestBodyHash, string? Location = null, string? ETag = null) -> void
-MMCA.Common.API.Idempotency.IdempotencyRecord.Deconstruct(out int StatusCode, out string! ResponseBody, out string! RequestBodyHash, out string? Location, out string? ETag, out string? RequestTargetHash) -> void
-MMCA.Common.API.Idempotency.IdempotencyRecord.IdempotencyRecord(int StatusCode, string! ResponseBody, string! RequestBodyHash, string? Location = null, string? ETag = null, string? RequestTargetHash = null) -> void
-MMCA.Common.API.Idempotency.IdempotencyRecord.RequestTargetHash.get -> string?
-MMCA.Common.API.Idempotency.IdempotencyRecord.RequestTargetHash.init -> void
-virtual MMCA.Common.API.Controllers.AuthControllerBase.EndSessionAsync(MMCA.Common.Shared.Auth.Requests.EndSessionRequest! request, MMCA.Common.Application.Auth.Sessions.IAuthSessionIssuer! sessionIssuer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult!>!

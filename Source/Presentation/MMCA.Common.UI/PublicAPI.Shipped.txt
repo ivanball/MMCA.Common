@@ -105,9 +105,6 @@ MMCA.Common.UI.Common.Settings.ApiSettings.SameOriginApiEndpoint.get -> string?
 MMCA.Common.UI.Common.Settings.ApiSettings.SameOriginApiEndpoint.init -> void
 MMCA.Common.UI.Common.Settings.ApiSettings.WasmApiEndpoint.get -> string?
 MMCA.Common.UI.Common.Settings.ApiSettings.WasmApiEndpoint.init -> void
-MMCA.Common.UI.Common.Settings.IApiSettings
-MMCA.Common.UI.Common.Settings.IApiSettings.ApiEndpoint.get -> string?
-MMCA.Common.UI.Common.Settings.IApiSettings.WasmApiEndpoint.get -> string?
 MMCA.Common.UI.Common.Settings.LayoutSettings
 MMCA.Common.UI.Common.Settings.LayoutSettings.BrandLogoUrl.get -> string!
 MMCA.Common.UI.Common.Settings.LayoutSettings.BrandLogoUrl.init -> void
@@ -275,6 +272,8 @@ MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.HttpClientName.get -> stri
 MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.HttpClientName.set -> void
 MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.Icon.get -> string!
 MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.Icon.set -> void
+MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.MaxBytes.get -> long
+MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.MaxBytes.set -> void
 MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.RelativeApiPath.get -> string!
 MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.RelativeApiPath.set -> void
 MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.RequiresAuthentication.get -> bool
@@ -1091,7 +1090,7 @@ MMCA.Common.UI.Services.Auditing.IAuditHistoryUIService.GetPageAsync(string! rou
 MMCA.Common.UI.Services.Auth.AuthDelegatingHandler
 MMCA.Common.UI.Services.Auth.AuthDelegatingHandler.AuthDelegatingHandler(MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService! tokenStorageService) -> void
 MMCA.Common.UI.Services.Auth.AuthUIService
-MMCA.Common.UI.Services.Auth.AuthUIService.AuthUIService(System.Net.Http.IHttpClientFactory! httpClientFactory, MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService! tokenStorageService, MMCA.Common.UI.Services.Auth.Tokens.ITokenRefresher! tokenRefresher, Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider! authStateProvider, MMCA.Common.UI.Services.Capabilities.Notifications.IPushRegistrationService! pushRegistration, MMCA.Common.UI.Services.Capabilities.DeviceStorage.ILocalCacheStore? localCache = null, MMCA.Common.UI.Services.Auth.Devices.IDeviceMetadataReporter? deviceMetadataReporter = null, Microsoft.Extensions.Logging.ILogger<MMCA.Common.UI.Services.Auth.AuthUIService!>? logger = null) -> void
+MMCA.Common.UI.Services.Auth.AuthUIService.AuthUIService(System.Net.Http.IHttpClientFactory! httpClientFactory, MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService! tokenStorageService, Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider! authStateProvider, MMCA.Common.UI.Services.Capabilities.Notifications.IPushRegistrationService! pushRegistration, MMCA.Common.UI.Services.Capabilities.DeviceStorage.ILocalCacheStore? localCache = null, MMCA.Common.UI.Services.Auth.Devices.IDeviceMetadataReporter? deviceMetadataReporter = null, Microsoft.Extensions.Logging.ILogger<MMCA.Common.UI.Services.Auth.AuthUIService!>? logger = null) -> void
 MMCA.Common.UI.Services.Auth.AuthUIService.BeginRegistrationAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Auth.Passkeys.PasskeyOptionsResponse!>!>!
 MMCA.Common.UI.Services.Auth.AuthUIService.BeginSignInAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Auth.Passkeys.PasskeyOptionsResponse!>!>!
 MMCA.Common.UI.Services.Auth.AuthUIService.ChangePasswordAsync(string! currentPassword, string! newPassword, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
@@ -1112,7 +1111,6 @@ MMCA.Common.UI.Services.Auth.AuthUIService.ResetPasswordAsync(string! email, str
 MMCA.Common.UI.Services.Auth.AuthUIService.RevokeAllSessionsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
 MMCA.Common.UI.Services.Auth.AuthUIService.RevokeSessionAsync(System.Guid sessionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
 MMCA.Common.UI.Services.Auth.AuthUIService.SignInAsync(MMCA.Common.Shared.Auth.Passkeys.PasskeySignInRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Auth.Responses.AuthenticationResponse>!>!
-MMCA.Common.UI.Services.Auth.AuthUIService.TryRefreshTokenAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 MMCA.Common.UI.Services.Auth.Devices.AppUserAgent
 MMCA.Common.UI.Services.Auth.Devices.IDeviceMetadataReporter
 MMCA.Common.UI.Services.Auth.Devices.IDeviceMetadataReporter.ReportAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
@@ -1135,7 +1133,6 @@ MMCA.Common.UI.Services.Auth.IAuthUIService.RequestPasswordResetAsync(string! em
 MMCA.Common.UI.Services.Auth.IAuthUIService.ResetPasswordAsync(string! email, string! token, string! newPassword, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
 MMCA.Common.UI.Services.Auth.IAuthUIService.RevokeAllSessionsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
 MMCA.Common.UI.Services.Auth.IAuthUIService.RevokeSessionAsync(System.Guid sessionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
-MMCA.Common.UI.Services.Auth.IAuthUIService.TryRefreshTokenAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 MMCA.Common.UI.Services.Auth.IEmailConfirmationUIService
 MMCA.Common.UI.Services.Auth.IEmailConfirmationUIService.ConfirmEmailAsync(string! email, string! token, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
 MMCA.Common.UI.Services.Auth.IEmailConfirmationUIService.ResendEmailConfirmationAsync(string! email, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
@@ -1894,6 +1891,7 @@ const MMCA.Common.UI.Authorization.PagePermissionPolicy.Prefix = "page-perm:" ->
 const MMCA.Common.UI.Common.PrerenderStateBudget.MaxJsonBytes = 14336 -> int
 const MMCA.Common.UI.Common.PrerenderStateBudget.MaxTotalJsonBytes = 16384 -> int
 const MMCA.Common.UI.Common.Settings.MmcaClientConfigBootstrap.ClientConfigPath = "client-config" -> string!
+const MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.DefaultMaxBytes = 26214400 -> long
 const MMCA.Common.UI.Components.Ratings.RatingStars.MaxValue = 5 -> int
 const MMCA.Common.UI.Globalization.StringLocalizerPluralExtensions.OneSuffix = ".One" -> string!
 const MMCA.Common.UI.Globalization.StringLocalizerPluralExtensions.OtherSuffix = ".Other" -> string!
@@ -2070,7 +2068,6 @@ static MMCA.Common.UI.Common.NavGroup.operator !=(MMCA.Common.UI.Common.NavGroup
 static MMCA.Common.UI.Common.NavGroup.operator ==(MMCA.Common.UI.Common.NavGroup? left, MMCA.Common.UI.Common.NavGroup? right) -> bool
 static MMCA.Common.UI.Common.NavItem.operator !=(MMCA.Common.UI.Common.NavItem? left, MMCA.Common.UI.Common.NavItem? right) -> bool
 static MMCA.Common.UI.Common.NavItem.operator ==(MMCA.Common.UI.Common.NavItem? left, MMCA.Common.UI.Common.NavItem? right) -> bool
-static MMCA.Common.UI.Common.NotificationRoutePaths.NotificationInboxItem(int id) -> string!
 static MMCA.Common.UI.Common.PrerenderStateBudget.TryPersistAsJsonWithinBudget<TValue>(this Microsoft.AspNetCore.Components.PersistentComponentState! state, string! key, TValue instance, int maxJsonBytes = 14336) -> bool
 static MMCA.Common.UI.Common.ResultUiExtensions.ActionErrorMessage(this MMCA.Common.Shared.Abstractions.Result! result, Microsoft.Extensions.Localization.IStringLocalizer? localizer, string! fallback) -> string?
 static MMCA.Common.UI.Common.ResultUiExtensions.HasErrorType(this MMCA.Common.Shared.Abstractions.Result! result, MMCA.Common.Shared.Abstractions.ErrorType errorType) -> bool
@@ -2186,6 +2183,7 @@ static readonly MMCA.Common.UI.Common.Settings.SignInSettings.SectionName -> str
 static readonly MMCA.Common.UI.Components.Notifications.StaleToastSweeper.Grace -> System.TimeSpan
 static readonly MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.RetryPolicy -> Polly.Retry.AsyncRetryPolicy<System.Net.Http.HttpResponseMessage!>!
 static readonly MMCA.Common.UI.Services.Auth.AuthDelegatingHandler.SkipBearer -> System.Net.Http.HttpRequestOptionsKey<bool>
+static readonly MMCA.Common.UI.Services.Auth.Tokens.JwtTokenInfo.DefaultExpirySkew -> System.TimeSpan
 virtual MMCA.Common.UI.Common.NavItem.<Clone>$() -> MMCA.Common.UI.Common.NavItem!
 virtual MMCA.Common.UI.Common.NavItem.EqualityContract.get -> System.Type!
 virtual MMCA.Common.UI.Common.NavItem.Equals(MMCA.Common.UI.Common.NavItem? other) -> bool

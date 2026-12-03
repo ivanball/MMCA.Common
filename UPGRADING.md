@@ -34,6 +34,28 @@ The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the
 
 ## [Unreleased]
 
+## [1.331.0] - 2026-12-03
+
+**Breaking (inbox):** a custom `IInboxStore` replaces `IsProcessedAsync` with `GetProcessedConsumersAsync(Guid messageId, CancellationToken)`, returning every consumer name recorded for the message (`""` for a legacy message-wide row). A test fake that stubbed `IsProcessedAsync` stubs the set instead.
+
+**Breaking (user erasure):** a `DeleteUserHandler` deriving from `DeleteUserHandlerBase` injects `IRefreshSessionStore`, `IViewAsGrantStore` and `IInternalCommandScheduler` as non-nullable parameters and passes all three to the base, the grant store before the scheduler. Common registers each on every host. Handler tests construct all three (an `InMemoryRefreshSessionStore` and mocks serve).
+
+**Breaking (notification recipients):** an `INotificationRecipientProvider` implements `GetRecipientPageAsync(afterUserId, take)` and `CountRecipientsAsync` in place of `GetRecipientUserIdsAsync`. Order by user id, return ids after `afterUserId`, and return a full page of `take` ids unless the walk has ended: a provider that filters in memory over-fetches until the page is full. `CountRecipientsAsync` applies the same filter. Delete any handler of `PushNotificationCreated`.
+
+**Breaking (navigation):** an `FKNavigationDescriptor` declaration renames `ChildForeignKeySelector` to `ChildKeySelector`, types `ParentKeySelector` as `Func<TEntity, object?>` and `AssignAction` as `Action<TEntity, TChild?>`. A child set larger than 10000 rows per load throws: page it instead of populating it.
+
+**Breaking (removed surface):** `CacheOptions.DefaultExpiration` / `Create`: set the entry duration through `Cache:DefaultDuration` or pass it explicitly. The one-argument `SmtpEmailSender` constructor: use the DI registration. `MiddlewarePipelineStepNames.PreForwardedCapture`: delete `Remove`/`Insert` calls and expected-step entries that name it. `JwtForwardingDelegatingHandler`: use the service-token path. `IApiSettings`: inject `IOptions<ApiSettings>`. `NotificationRoutePaths.NotificationInboxItem(int)`: build `$"{NotificationRoutePaths.NotificationInbox}/{id}"` with the invariant culture. `IAuthUIService.TryRefreshTokenAsync`: delete the call (the token storages and `AuthDelegatingHandler` renew); drop the `ITokenRefresher` argument from a direct `new AuthUIService(...)`.
+
+**Breaking (signatures):** `SetStoredPermissionsAsync` callers pass `callerHoldsPermission` (or `null`) and implementers add it; a mock setup adds `It.IsAny<Func<string, bool>?>()`. Code deconstructing `IdempotencyRecord` takes six outputs. A hand-written `IAuthSessionIssuer` implements `SignOutByRefreshTokenAsync`.
+
+**Breaking (module DI):** the module Application registration methods no longer take the reserved `applicationSettings` parameter; drop it from each method and its callers (and from any API compose method that only forwarded it).
+
+**Breaking (behavior):** a client reusing an `Idempotency-Key` on a different path or query gets 422 `target_mismatch`; use a new key per request target. Settings with `Cache:DefaultDuration` under 1 second or a cache key prefix not ending in `:` fail at start-up: fix the value. A test host that disables every module now throws. Clients sending a malformed notification `ScopeKey` get a validation error.
+
+**Contracts and snapshots:** Identity OpenAPI baselines gain `POST /Auth/session/end` (and the `EndSessionRequest` schema); registration snapshot goldens gain `IValidateOptions<CacheKeyPrefixOptions>`: regenerate both. A host whose `/client-config` added its own `OAuth` extra deletes it (Common serves the section).
+
+**Operations:** a deployment that sets `Telemetry__TracesSampleRatio` now really samples at that percentage; re-check trace volume and cost after the upgrade. Per-IP limits count one IPv6 /64 as one client.
+
 ## [1.330.0] - 2026-12-02
 
 **Breaking (MMCA.Common.Shared, money):** `Money.Create` refuses an amount with more decimal places than `Currency.MinorUnits` (`Money.ExcessScale`). Fix: round computed amounts to `currency.MinorUnits` before `Create`, and add the same scale rule to every validator of a request DTO that carries `Money` (JSON binding bypasses `Create`).

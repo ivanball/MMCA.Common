@@ -247,15 +247,17 @@ MMCA.Common.API.Idempotency.IdempotencyFilter.OnActionExecutionAsync(Microsoft.A
 MMCA.Common.API.Idempotency.IdempotencyFilter.OnResourceExecutionAsync(Microsoft.AspNetCore.Mvc.Filters.ResourceExecutingContext! context, Microsoft.AspNetCore.Mvc.Filters.ResourceExecutionDelegate! next) -> System.Threading.Tasks.Task!
 MMCA.Common.API.Idempotency.IdempotencyRecord
 MMCA.Common.API.Idempotency.IdempotencyRecord.<Clone>$() -> MMCA.Common.API.Idempotency.IdempotencyRecord!
-MMCA.Common.API.Idempotency.IdempotencyRecord.Deconstruct(out int StatusCode, out string! ResponseBody, out string! RequestBodyHash, out string? Location, out string? ETag) -> void
+MMCA.Common.API.Idempotency.IdempotencyRecord.Deconstruct(out int StatusCode, out string! ResponseBody, out string! RequestBodyHash, out string? Location, out string? ETag, out string? RequestTargetHash) -> void
 MMCA.Common.API.Idempotency.IdempotencyRecord.ETag.get -> string?
 MMCA.Common.API.Idempotency.IdempotencyRecord.ETag.init -> void
 MMCA.Common.API.Idempotency.IdempotencyRecord.Equals(MMCA.Common.API.Idempotency.IdempotencyRecord? other) -> bool
-MMCA.Common.API.Idempotency.IdempotencyRecord.IdempotencyRecord(int StatusCode, string! ResponseBody, string! RequestBodyHash, string? Location = null, string? ETag = null) -> void
+MMCA.Common.API.Idempotency.IdempotencyRecord.IdempotencyRecord(int StatusCode, string! ResponseBody, string! RequestBodyHash, string? Location = null, string? ETag = null, string? RequestTargetHash = null) -> void
 MMCA.Common.API.Idempotency.IdempotencyRecord.Location.get -> string?
 MMCA.Common.API.Idempotency.IdempotencyRecord.Location.init -> void
 MMCA.Common.API.Idempotency.IdempotencyRecord.RequestBodyHash.get -> string!
 MMCA.Common.API.Idempotency.IdempotencyRecord.RequestBodyHash.init -> void
+MMCA.Common.API.Idempotency.IdempotencyRecord.RequestTargetHash.get -> string?
+MMCA.Common.API.Idempotency.IdempotencyRecord.RequestTargetHash.init -> void
 MMCA.Common.API.Idempotency.IdempotencyRecord.ResponseBody.get -> string!
 MMCA.Common.API.Idempotency.IdempotencyRecord.ResponseBody.init -> void
 MMCA.Common.API.Idempotency.IdempotencyRecord.StatusCode.get -> int
@@ -575,7 +577,6 @@ const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.HttpsRedirect
 const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.JwksEndpoint = "JwksEndpoint" -> string!
 const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.OidcDiscoveryEndpoint = "OidcDiscoveryEndpoint" -> string!
 const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.OutputCache = "OutputCache" -> string!
-const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.PreForwardedCapture = "PreForwardedCapture" -> string!
 const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.RateLimiting = "RateLimiting" -> string!
 const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.RequestLocalization = "RequestLocalization" -> string!
 const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.ResponseCompression = "ResponseCompression" -> string!
@@ -726,6 +727,7 @@ virtual MMCA.Common.API.Controllers.AggregateRootEntityControllerBase<TEntity, T
 virtual MMCA.Common.API.Controllers.AggregateRootEntityControllerBase<TEntity, TEntityDTO, TIdentifierType, TCreateRequest>.DeleteAsync(TIdentifierType id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult!>!
 virtual MMCA.Common.API.Controllers.AggregateRootEntityControllerBase<TEntity, TEntityDTO, TIdentifierType, TCreateRequest>.GetByIdRouteName.get -> string!
 virtual MMCA.Common.API.Controllers.ApiControllerBase.HandleFailure(System.Collections.Generic.IEnumerable<MMCA.Common.Shared.Abstractions.Error!>! errors) -> Microsoft.AspNetCore.Mvc.ObjectResult!
+virtual MMCA.Common.API.Controllers.AuthControllerBase.EndSessionAsync(MMCA.Common.Shared.Auth.Requests.EndSessionRequest! request, MMCA.Common.Application.Auth.Sessions.IAuthSessionIssuer! sessionIssuer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult!>!
 virtual MMCA.Common.API.Controllers.AuthControllerBase.EndViewAsAsync(Microsoft.Extensions.Options.IOptions<MMCA.Common.Application.Auth.ViewAs.ViewAsSettings!>! settings, MMCA.Common.Application.Auth.ViewAs.IViewAsService! viewAs, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult!>!
 virtual MMCA.Common.API.Controllers.AuthControllerBase.GetMySessionsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Auth.Responses.RefreshSessionSummaryResponse!>!>!>!
 virtual MMCA.Common.API.Controllers.AuthControllerBase.GetMySignInsAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Auth.Responses.SignInSummaryResponse!>!>!>!

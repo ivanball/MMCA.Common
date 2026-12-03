@@ -236,16 +236,6 @@ MMCA.Common.Domain.Interfaces.ISpecification<TEntity, TIdentifierType>.IsSatisfi
 MMCA.Common.Domain.Interfaces.ITenantEntity
 MMCA.Common.Domain.Interfaces.ITenantEntity.TenantId.get -> string!
 MMCA.Common.Domain.Invariants.CommonInvariants
-MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated
-MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.Deconstruct(out int NotificationId, out string! Title, out int RecipientCount) -> void
-MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.Equals(MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated? other) -> bool
-MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.NotificationId.get -> int
-MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.NotificationId.init -> void
-MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.PushNotificationCreated(int NotificationId, string! Title, int RecipientCount) -> void
-MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.RecipientCount.get -> int
-MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.RecipientCount.init -> void
-MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.Title.get -> string!
-MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.Title.init -> void
 MMCA.Common.Domain.Notifications.PushNotifications.Invariants.PushNotificationInvariants
 MMCA.Common.Domain.Notifications.PushNotifications.PushNotification
 MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.AddNativePushOutcome(string? deliveryUnit, int? androidSent, int? androidFailed, int? appleSent, int? appleFailed) -> void
@@ -421,10 +411,6 @@ override MMCA.Common.Domain.IntegrationEvents.OutputCacheEvictionRequested.<Clon
 override MMCA.Common.Domain.IntegrationEvents.OutputCacheEvictionRequested.Equals(object? obj) -> bool
 override MMCA.Common.Domain.IntegrationEvents.OutputCacheEvictionRequested.GetHashCode() -> int
 override MMCA.Common.Domain.IntegrationEvents.OutputCacheEvictionRequested.ToString() -> string!
-override MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.<Clone>$() -> MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated!
-override MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.Equals(object? obj) -> bool
-override MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.GetHashCode() -> int
-override MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.ToString() -> string!
 override MMCA.Common.Domain.ProcessManagers.ProcessTimeout.Equals(object? obj) -> bool
 override MMCA.Common.Domain.ProcessManagers.ProcessTimeout.GetHashCode() -> int
 override MMCA.Common.Domain.ProcessManagers.ProcessTimeout.ToString() -> string!
@@ -444,7 +430,6 @@ override abstract MMCA.Common.Domain.DomainEvents.EntityChangedEvent<TIdentifier
 override sealed MMCA.Common.Domain.DomainEvents.BaseIntegrationEvent.Equals(MMCA.Common.Domain.DomainEvents.BaseDomainEvent? other) -> bool
 override sealed MMCA.Common.Domain.DomainEvents.EntityChangedEvent<TIdentifierType>.Equals(MMCA.Common.Domain.DomainEvents.BaseDomainEvent? other) -> bool
 override sealed MMCA.Common.Domain.IntegrationEvents.OutputCacheEvictionRequested.Equals(MMCA.Common.Domain.DomainEvents.BaseIntegrationEvent? other) -> bool
-override sealed MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.Equals(MMCA.Common.Domain.DomainEvents.BaseDomainEvent? other) -> bool
 static MMCA.Common.Domain.Auth.MachineClients.MachineClient.Create(string! name, int serviceAccountUserId, byte[]! primarySecretHash, System.DateTime? secretExpiresOn, System.DateTime utcNow) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Domain.Auth.MachineClients.MachineClient!>!
 static MMCA.Common.Domain.Auth.MachineClients.MachineClientSecret.Generate() -> string!
 static MMCA.Common.Domain.Auth.MachineClients.MachineClientSecret.Hash(string! secret) -> byte[]!
@@ -500,8 +485,6 @@ static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureStringMaxLength(stri
 static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureTimeZoneIsValid(string? timeZone, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureUrlIsWellFormed(string? url, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureValuesAreUnique<T>(System.Collections.Generic.IEnumerable<T>? values, System.Collections.Generic.IEqualityComparer<T>? comparer, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
-static MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.operator !=(MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated? left, MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated? right) -> bool
-static MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated.operator ==(MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated? left, MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents.PushNotificationCreated? right) -> bool
 static MMCA.Common.Domain.Notifications.PushNotifications.Invariants.PushNotificationInvariants.EnsureBodyIsValid(string! body, string! source) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Domain.Notifications.PushNotifications.Invariants.PushNotificationInvariants.EnsureTitleIsValid(string! title, string! source) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.Create(string! title, string! body, int sentByUserId, int recipientCount, string? dedupKey = null, string? scopeKey = null) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Domain.Notifications.PushNotifications.PushNotification!>!
