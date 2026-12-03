@@ -44,6 +44,43 @@ public sealed class PrerenderStateBudgetTests : BunitTestBase
         bunitState.TryTake<JsonElement>("second", out _).Should().BeFalse("a skipped key fetches on the interactive pass");
     }
 
+    // PersistAsJson rejects a key already persisted in the same pass by throwing. The budget measures a
+    // repeated key against an empty tally, but must not apply that restart until PersistAsJson accepts
+    // the key: a rejected repeat used to wipe the running total, so later keys counted from zero.
+    [Fact]
+    public void ARejectedRepeatKey_InOnePass_KeepsTheRunningTotal()
+    {
+        var bunitState = AddBunitPersistentComponentState();
+        var state = Services.GetRequiredService<PersistentComponentState>();
+        bool? first = null;
+        Exception? repeatError = null;
+        bool? second = null;
+        state.RegisterOnPersisting(
+            () =>
+            {
+                first = state.TryPersistAsJsonWithinBudget("first", TenKilobytes);
+                try
+                {
+                    _ = state.TryPersistAsJsonWithinBudget("first", TenKilobytes);
+                }
+                catch (ArgumentException ex)
+                {
+                    repeatError = ex;
+                }
+
+                second = state.TryPersistAsJsonWithinBudget("second", TenKilobytes);
+                return Task.CompletedTask;
+            },
+            RenderMode.InteractiveAuto);
+
+        bunitState.TriggerOnPersisting();
+
+        first.Should().BeTrue();
+        repeatError.Should().NotBeNull("one persistence pass cannot persist a key twice");
+        second.Should().BeFalse("the first 10 KB still counts, so a second 10 KB exceeds the 16 KB total");
+        bunitState.TryTake<JsonElement>("second", out _).Should().BeFalse();
+    }
+
     [Fact]
     public void SmallKeys_UnderTheTotal_AllPersist()
     {

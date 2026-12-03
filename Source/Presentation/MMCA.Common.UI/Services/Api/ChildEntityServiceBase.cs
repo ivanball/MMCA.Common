@@ -71,14 +71,17 @@ public abstract class ChildEntityServiceBase(
     /// <param name="id">The join entity's identifier, already formatted for the route.</param>
     /// <param name="cancellationToken">Cancellation token; caller cancellation still propagates as an exception.</param>
     /// <returns>Success for any 2xx, otherwise the errors the API described.</returns>
-    protected Task<Result> DeleteByIdAsync(string id, CancellationToken cancellationToken) =>
-        HttpResultExecutor.ExecuteAsync(
-            async () =>
-            {
-                using var httpClient = await CreateAuthenticatedClientAsync();
-                var url = $"{endpoint}/{id}";
-                using var response = await httpClient.DeleteAsync(new Uri(url, UriKind.Relative), cancellationToken);
-                return await ProblemDetailsResultReader.ReadAsync(response, cancellationToken);
-            },
+    /// <remarks>
+    /// Runs through <see cref="AuthenticatedServiceBase.RetryPolicy"/> like
+    /// <see cref="EntityServiceBase{TEntityDTO, TId}.DeleteAsync"/>: a DELETE is replay-safe, so a
+    /// transient failure or a 429 is retried instead of failing the remove. It carries no
+    /// <c>Idempotency-Key</c>.
+    /// </remarks>
+    protected Task<Result> DeleteByIdAsync(string id, CancellationToken cancellationToken)
+    {
+        var url = $"{endpoint}/{id}";
+        return SendRequestAsync(
+            httpClient => httpClient.DeleteAsync(new Uri(url, UriKind.Relative), cancellationToken),
             cancellationToken);
+    }
 }

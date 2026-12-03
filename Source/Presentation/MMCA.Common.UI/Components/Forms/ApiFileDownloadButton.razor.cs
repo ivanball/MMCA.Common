@@ -20,6 +20,9 @@ namespace MMCA.Common.UI.Components.Forms;
 /// </summary>
 public partial class ApiFileDownloadButton
 {
+    /// <summary>The default for <see cref="MaxBytes"/>: 25 MiB.</summary>
+    public const long DefaultMaxBytes = 25L * 1024 * 1024;
+
     /// <summary>The browser save helper shipped with this package (the authenticated download path).</summary>
     private const string SaveFileModulePath = "./_content/MMCA.Common.UI/file-download.js";
 
@@ -114,6 +117,17 @@ public partial class ApiFileDownloadButton
     [Parameter]
     public string? StagingFolderName { get; set; }
 
+    /// <summary>
+    /// The largest payload the client-side fetch (a native head, or a browser with
+    /// <see cref="RequiresAuthentication"/>) will hold in memory. The fetch buffers the whole file
+    /// before saving or staging it, which on a Blazor Server circuit is server memory per click, so a
+    /// larger response is refused with the failure toast: up front from its <c>Content-Length</c>,
+    /// or as soon as a chunked body passes the cap. Defaults to <see cref="DefaultMaxBytes"/>. The plain
+    /// browser link is not affected: the browser streams that download itself.
+    /// </summary>
+    [Parameter]
+    public long MaxBytes { get; set; } = DefaultMaxBytes;
+
     private bool _isExporting;
 
     // Resolved optionally: a host or a component test that registers no token storage still gets the
@@ -163,6 +177,11 @@ public partial class ApiFileDownloadButton
             }
 
             var bytes = await FetchAsync();
+            if (bytes is null)
+            {
+                WarnDownloadFailed();
+                return;
+            }
 
             if (ExternalLink.InterceptsLinks)
             {
@@ -208,7 +227,11 @@ public partial class ApiFileDownloadButton
     /// <c>Authorization</c> header alone and is told which storage owns the token, so a 401 still
     /// renews (or ends) the session this page holds.
     /// </summary>
-    private async Task<byte[]> FetchAsync()
+    /// <returns>
+    /// The payload, or <see langword="null"/> when it is larger than <see cref="MaxBytes"/> (refused
+    /// from <c>Content-Length</c> before any body byte is read, or while a chunked body is copied).
+    /// </returns>
+    private async Task<byte[]?> FetchAsync()
     {
         using var client = HttpClientFactory.CreateClient(HttpClientName);
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(RelativeApiPath, UriKind.Relative));
@@ -224,9 +247,44 @@ public partial class ApiFileDownloadButton
             }
         }
 
-        using var response = await client.SendAsync(request);
+        // Headers first, so the size cap runs before the body is buffered (the default completion
+        // option reads the whole body inside SendAsync).
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadAsByteArrayAsync();
+        if (response.Content.Headers.ContentLength > MaxBytes)
+        {
+            return null;
+        }
+
+        var body = await response.Content.ReadAsStreamAsync();
+        await using (body)
+        {
+            return await ReadCappedAsync(body, MaxBytes);
+        }
+    }
+
+    /// <summary>
+    /// Copies <paramref name="body"/> into memory, giving up as soon as it passes
+    /// <paramref name="maxBytes"/>. Covers a chunked body (no <c>Content-Length</c>) and a length
+    /// header that understates the body.
+    /// </summary>
+    /// <returns>The bytes, or <see langword="null"/> when the body is over the cap.</returns>
+    private static async Task<byte[]?> ReadCappedAsync(Stream body, long maxBytes)
+    {
+        await using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = await body.ReadAsync(chunk)) > 0)
+        {
+            if (buffer.Length + read > maxBytes)
+            {
+                return null;
+            }
+
+            await buffer.WriteAsync(chunk.AsMemory(0, read));
+        }
+
+        return buffer.ToArray();
     }
 
     private void WarnDownloadFailed() => Toast.Warning(FailureMessage ?? L["Snackbar.DownloadFailed"].Value);

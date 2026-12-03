@@ -1,1 +1,8 @@
 #nullable enable
+*REMOVED*MMCA.Common.UI.Common.Settings.IApiSettings
+*REMOVED*MMCA.Common.UI.Common.Settings.IApiSettings.ApiEndpoint.get -> string?
+*REMOVED*MMCA.Common.UI.Common.Settings.IApiSettings.WasmApiEndpoint.get -> string?
+*REMOVED*static MMCA.Common.UI.Common.NotificationRoutePaths.NotificationInboxItem(int id) -> string!
+const MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.DefaultMaxBytes = 26214400 -> long
+MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.MaxBytes.get -> long
+MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.MaxBytes.set -> void

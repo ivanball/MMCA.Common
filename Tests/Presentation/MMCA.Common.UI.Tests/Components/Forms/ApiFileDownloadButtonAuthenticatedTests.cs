@@ -102,6 +102,52 @@ public sealed class ApiFileDownloadButtonAuthenticatedTests : BunitTestBase
     }
 
     [Fact]
+    public async Task RequiresAuthentication_WhenContentLengthIsOverMaxBytes_RefusesWithTheFailureToast()
+    {
+        ArrangeClient(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(PayloadBytes) });
+        var module = JSInterop.SetupModule(SaveFileModulePath);
+        module.SetupVoid("saveFile", _ => true).SetVoidResult();
+
+        var cut = RenderButton(requiresAuthentication: true, maxBytes: PayloadBytes.Length - 1);
+        await cut.Find("button").ClickAsync(new MouseEventArgs());
+
+        _toast.Verify(t => t.Warning("Could not download the file"), Times.Once);
+        module.Invocations.Should().NotContain(i => i.Identifier == "saveFile", "an over-cap payload is never handed to the browser");
+    }
+
+    [Fact]
+    public async Task RequiresAuthentication_WhenAChunkedBodyPassesMaxBytes_RefusesWithTheFailureToast()
+    {
+        ArrangeClient(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new UnknownLengthContent(PayloadBytes) });
+        var module = JSInterop.SetupModule(SaveFileModulePath);
+        module.SetupVoid("saveFile", _ => true).SetVoidResult();
+
+        var cut = RenderButton(requiresAuthentication: true, maxBytes: PayloadBytes.Length - 1);
+        await cut.Find("button").ClickAsync(new MouseEventArgs());
+
+        _toast.Verify(t => t.Warning("Could not download the file"), Times.Once);
+        module.Invocations.Should().NotContain(i => i.Identifier == "saveFile", "the counting copy stops a body with no Content-Length");
+    }
+
+    [Fact]
+    public async Task RequiresAuthentication_AChunkedBodyAtMaxBytes_IsSaved()
+    {
+        ArrangeClient(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new UnknownLengthContent(PayloadBytes) });
+        var module = JSInterop.SetupModule(SaveFileModulePath);
+        module.SetupVoid("saveFile", _ => true).SetVoidResult();
+
+        var cut = RenderButton(requiresAuthentication: true, maxBytes: PayloadBytes.Length);
+        await cut.Find("button").ClickAsync(new MouseEventArgs());
+
+        module.VerifyInvoke("saveFile");
+        _toast.Verify(t => t.Warning(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public void MaxBytes_DefaultsTo25MiB() =>
+        new ApiFileDownloadButton().MaxBytes.Should().Be(ApiFileDownloadButton.DefaultMaxBytes).And.Be(25L * 1024 * 1024);
+
+    [Fact]
     public void WithoutRequiresAuthentication_OnBrowser_StillRendersThePlainLink()
     {
         ArrangeClient(_ => new HttpResponseMessage(HttpStatusCode.OK));
@@ -162,14 +208,31 @@ public sealed class ApiFileDownloadButtonAuthenticatedTests : BunitTestBase
         _requestsSeen.Should().Be(0, "a folder that cannot be staged in must not cost a download");
     }
 
-    private IRenderedComponent<ApiFileDownloadButton> RenderButton(bool requiresAuthentication, string? stagingFolderName = null) =>
+    private IRenderedComponent<ApiFileDownloadButton> RenderButton(
+        bool requiresAuthentication,
+        string? stagingFolderName = null,
+        long maxBytes = ApiFileDownloadButton.DefaultMaxBytes) =>
         RenderUnderTest<ApiFileDownloadButton>(p => p
             .Add(c => c.RelativeApiPath, "Tickets/roster.csv")
             .Add(c => c.FileName, "roster.csv")
             .Add(c => c.ShareTitle, "Ticket roster")
             .Add(c => c.ContentType, "text/csv")
             .Add(c => c.RequiresAuthentication, requiresAuthentication)
-            .Add(c => c.StagingFolderName, stagingFolderName));
+            .Add(c => c.StagingFolderName, stagingFolderName)
+            .Add(c => c.MaxBytes, maxBytes));
+
+    /// <summary>A body with no <c>Content-Length</c>, the shape of a chunked response.</summary>
+    private sealed class UnknownLengthContent(byte[] bytes) : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, System.Net.TransportContext? context) =>
+            stream.WriteAsync(bytes, 0, bytes.Length);
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+    }
 
     private CapturingHttpMessageHandler ArrangeClient(Func<HttpRequestMessage, HttpResponseMessage> respond)
     {

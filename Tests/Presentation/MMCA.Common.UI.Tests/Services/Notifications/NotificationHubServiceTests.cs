@@ -363,6 +363,61 @@ public sealed class NotificationHubServiceTests
         await WaitUntilAsync(() => Volatile.Read(ref raised) == 1);
     }
 
+    // UI-306: a refused first join used to stay unjoined until a full reconnect, because a later
+    // overlapping join saw a count above zero and never invoked the server again.
+    [Fact]
+    public async Task JoinChannelAsync_AfterARefusedFirstJoin_TheNextOverlappingJoinRetries_ThenStops()
+    {
+        var server = new InMemoryHubServer();
+        await using var sut = CreateInMemorySut(server, () => { });
+        await sut.StartAsync();
+
+        server.FailJoins = true;
+        await sut.JoinChannelAsync("event:1");
+        server.JoinCount("event:1").Should().Be(1, "the first join reached the server and was refused");
+
+        server.FailJoins = false;
+        await sut.JoinChannelAsync("event:1");
+        server.JoinCount("event:1").Should().Be(2, "a counted but unjoined key is joined again by the next holder");
+
+        await sut.JoinChannelAsync("event:1");
+        server.JoinCount("event:1").Should().Be(2, "once the server confirmed the join, more holders only count");
+    }
+
+    [Fact]
+    public async Task JoinChannelAsync_BeforeTheFirstStart_JoinsOnceThroughTheStartReplay()
+    {
+        var server = new InMemoryHubServer();
+        await using var sut = CreateInMemorySut(server, () => { });
+
+        await sut.JoinChannelAsync("event:1");
+
+        sut.IsConnected.Should().BeTrue();
+        server.JoinCount("event:1").Should().Be(1, "the start's rejoin replay joined the key, so the join itself does not repeat it");
+    }
+
+    // UI-301: the start retry and the restart loop draw their jitter from the injected sample.
+    [Fact]
+    public async Task WhenTheNetworkStaysDown_TheRestartBackoffIsJittered()
+    {
+        var server = new InMemoryHubServer();
+        await using var sut = CreateInMemorySut(server, () => { });
+        var samples = 0;
+        sut.JitterSample = () =>
+        {
+            Interlocked.Increment(ref samples);
+            return 0.5;
+        };
+
+        await sut.StartAsync();
+        server.RefuseConnections = true;
+        int attemptsBeforeDrop = server.ConnectAttempts;
+        server.DropAll(new IOException("network down"));
+        await WaitUntilAsync(() => server.ConnectAttempts >= attemptsBeforeDrop + 6);
+
+        Volatile.Read(ref samples).Should().BePositive("every backoff between attempts is jittered");
+    }
+
     [Fact]
     public async Task ConnectionRestored_IsNotRaisedAfterDispose_OnTheReconnectPath()
     {
@@ -455,7 +510,7 @@ public sealed class NotificationHubServiceTests
     [Fact]
     public void UnboundedReconnectPolicy_NeverGivesUp_AndWaitsAtMostThirtySeconds()
     {
-        var policy = new UnboundedReconnectPolicy();
+        var policy = new UnboundedReconnectPolicy(static () => 0);
         var delays = new List<TimeSpan>();
 
         for (long retry = 0; retry < 500; retry++)
@@ -476,6 +531,51 @@ public sealed class NotificationHubServiceTests
         delays[0].Should().Be(TimeSpan.Zero, "the first reconnect is immediate");
         delays[^1].Should().Be(TimeSpan.FromSeconds(30), "a long outage settles on the 30-second cap");
     }
+
+    // UI-301: clients dropped by one event must not retry in lockstep against the recovering replica.
+    [Fact]
+    public void UnboundedReconnectPolicy_JittersEveryDelay_WithinSeventyToOneHundredPercent_NeverPastTheCap()
+    {
+        var policy = new UnboundedReconnectPolicy(static () => 0.999);
+
+        TimeSpan Delay(long retry) => policy.NextRetryDelay(new Microsoft.AspNetCore.SignalR.Client.RetryContext
+        {
+            PreviousRetryCount = retry,
+            ElapsedTime = TimeSpan.Zero,
+            RetryReason = new IOException("network down"),
+        })!.Value;
+
+        Delay(0).Should().BeCloseTo(UnboundedReconnectPolicy.FirstRetrySpread * 0.999, TimeSpan.FromMilliseconds(1),
+            "the first retry is spread over a window instead of being immediate for every client");
+        Delay(1).Should().BeCloseTo(TimeSpan.FromSeconds(2) * 0.7003, TimeSpan.FromMilliseconds(1));
+        Delay(400).Should().BeCloseTo(TimeSpan.FromSeconds(30) * 0.7003, TimeSpan.FromMilliseconds(1));
+        Delay(400).Should().BeLessThanOrEqualTo(UnboundedReconnectPolicy.MaxDelay);
+    }
+
+    [Fact]
+    public void UnboundedReconnectPolicy_WithTheSharedRandom_SpreadsTheCappedDelay()
+    {
+        var policy = new UnboundedReconnectPolicy();
+        var delays = Enumerable.Range(0, 200)
+            .Select(_ => policy.NextRetryDelay(new Microsoft.AspNetCore.SignalR.Client.RetryContext
+            {
+                PreviousRetryCount = 100,
+                ElapsedTime = TimeSpan.Zero,
+                RetryReason = new IOException("network down"),
+            })!.Value)
+            .ToList();
+
+        delays.Should().OnlyContain(d => d >= TimeSpan.FromSeconds(21) && d <= TimeSpan.FromSeconds(30));
+        delays.Distinct().Count().Should().BeGreaterThan(1, "a constant delay would keep every client in lockstep");
+    }
+
+    [Theory]
+    [InlineData(0.0, 10_000)]
+    [InlineData(0.5, 8_500)]
+    [InlineData(1.0, 7_000)]
+    public void Jitter_ShortensADelayByUpToThirtyPercent(double sample, int expectedMilliseconds) =>
+        UnboundedReconnectPolicy.Jitter(TimeSpan.FromSeconds(10), sample)
+            .Should().Be(TimeSpan.FromMilliseconds(expectedMilliseconds));
 
     // -- A stop during an outage is final until the next start (review R2) --
     [Fact]
@@ -559,7 +659,7 @@ public sealed class NotificationHubServiceTests
     [InlineData(HttpStatusCode.BadGateway)]
     public void UnboundedReconnectPolicy_WhenNegotiateFailsTransiently_KeepsRetryingWithinTheCap(HttpStatusCode status)
     {
-        var policy = new UnboundedReconnectPolicy();
+        var policy = new UnboundedReconnectPolicy(static () => 0);
 
         TimeSpan? delay = policy.NextRetryDelay(new Microsoft.AspNetCore.SignalR.Client.RetryContext
         {
@@ -855,5 +955,61 @@ public sealed class ChannelReferenceCounterTests
 
         // Reconnect replay: one re-join per held channel, regardless of how many subscribers hold it.
         sut.Snapshot().Should().BeEquivalentTo("event:1", "event:2");
+    }
+
+    [Fact]
+    public void NeedsServerJoin_IsTrueForAHeldKeyUntilMarkedJoined()
+    {
+        var sut = new ChannelReferenceCounter();
+        sut.NeedsServerJoin("event:1").Should().BeFalse("a key nobody holds needs no join");
+
+        sut.AddRef("event:1");
+        sut.NeedsServerJoin("event:1").Should().BeTrue();
+
+        sut.AddRef("event:1");
+        sut.NeedsServerJoin("event:1").Should().BeTrue("a refused first join stays retryable for an overlapping holder");
+
+        sut.MarkJoined("event:1");
+        sut.NeedsServerJoin("event:1").Should().BeFalse();
+        sut.RefCountFor("event:1").Should().Be(2, "the count is never rolled back by a failed join");
+    }
+
+    [Fact]
+    public void ARefusedJoin_DoesNotBreakThePairing_OneLeaveKeepsTheOtherHolder()
+    {
+        var sut = new ChannelReferenceCounter();
+        sut.AddRef("event:1"); // holder A, the server refuses
+        sut.AddRef("event:1"); // holder B retries and succeeds
+        sut.MarkJoined("event:1");
+
+        sut.Release("event:1").Should().BeFalse("holder A leaving must not drop holder B's live channel");
+        sut.NeedsServerJoin("event:1").Should().BeFalse("B's join still stands");
+        sut.Release("event:1").Should().BeTrue();
+    }
+
+    [Fact]
+    public void MarkJoined_AfterTheLastLeave_IsIgnored_AndALaterJoinNeedsTheServerAgain()
+    {
+        var sut = new ChannelReferenceCounter();
+        sut.AddRef("event:1");
+        sut.Release("event:1");
+
+        sut.MarkJoined("event:1");
+        sut.AddRef("event:1");
+
+        sut.NeedsServerJoin("event:1").Should().BeTrue("a join answered after its leave must not mark a later hold joined");
+    }
+
+    [Fact]
+    public void ResetJoined_KeepsTheCounts_AndMakesEveryHeldKeyNeedAJoin()
+    {
+        var sut = new ChannelReferenceCounter();
+        sut.AddRef("event:1");
+        sut.MarkJoined("event:1");
+
+        sut.ResetJoined();
+
+        sut.NeedsServerJoin("event:1").Should().BeTrue("a new connection holds no server group membership");
+        sut.RefCountFor("event:1").Should().Be(1);
     }
 }

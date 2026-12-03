@@ -9,6 +9,16 @@ namespace MMCA.Common.UI.Services.Offline;
 /// it is (the key its <see cref="IOfflineWriteHandler"/> answers to), its payload as JSON, the
 /// idempotency key it carries from enqueue to replay, and the row version it was based on.
 /// </summary>
+/// <remarks>
+/// The queue persists this record as JSON on the device, and a queue written by an earlier release
+/// must still read after an app update: both local stores swallow a <see cref="JsonException"/> and
+/// answer nothing, so an unreadable queue is an empty one, and the next enqueue overwrites the user's
+/// unsent writes. The record therefore only grows. A new member is optional (not <see langword="required"/>,
+/// with a default that means "absent"); never add a required member,
+/// rename a member or change a member's type. The golden-JSON test
+/// (<c>PendingWriteSchemaTests</c>) fails the build on the first change that breaks a stored queue.
+/// A change to a write's payload shape is a new versioned kind instead (ADR-144).
+/// </remarks>
 public sealed record PendingWrite
 {
     /// <summary>Gets the entry's id.</summary>
