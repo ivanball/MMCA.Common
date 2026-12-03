@@ -32,9 +32,6 @@ internal sealed partial class CookieSessionEnder(
     /// <summary>The path of the identity endpoint's token-only sign-out, relative to the gateway root.</summary>
     internal const string EndSessionPath = "auth/session/end";
 
-    /// <summary>The access-token value sent with <see cref="EndSessionPath"/>, which ignores it.</summary>
-    internal const string AccessTokenPlaceholder = "none";
-
     /// <summary>
     /// How long the sign-out waits for the identity endpoint. Short: the browser is waiting on the
     /// cookie delete, and a slow identity service must not hold it.
@@ -57,11 +54,9 @@ internal sealed partial class CookieSessionEnder(
         {
             var client = httpClientFactory.CreateClient(CookieSessionRefresher.RefreshClientName);
 
-            // The endpoint reads only the refresh token; the access-token slot of the shared request
-            // shape carries a placeholder so the body stays valid whether or not an access cookie exists.
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(EndSessionPath, UriKind.Relative))
             {
-                Content = JsonContent.Create(new RefreshTokenRequest(AccessTokenPlaceholder, refreshToken)),
+                Content = JsonContent.Create(new EndSessionRequest(refreshToken)),
             };
             using var response = await client.SendAsync(request, timeout.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)

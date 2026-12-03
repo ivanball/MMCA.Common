@@ -202,10 +202,11 @@ public abstract class AuthControllerBase(
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public virtual async Task<ActionResult> EndSessionAsync(
-        [FromBody] RefreshTokenRequest request,
+        [FromBody] EndSessionRequest request,
         [FromServices] IAuthSessionIssuer sessionIssuer,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(sessionIssuer);
 
         await sessionIssuer.SignOutByRefreshTokenAsync(request.RefreshToken, cancellationToken).ConfigureAwait(false);

@@ -26,7 +26,7 @@ public sealed class AuthControllerBaseEndSessionTests
     [Fact]
     public async Task EndSession_HandsTheRefreshTokenToTheTokenOnlySignOut_AndAnswers204()
     {
-        var result = await CreateController().EndSessionAsync(new RefreshTokenRequest(string.Empty, "refresh-1"), _issuer.Object, CancellationToken.None);
+        var result = await CreateController().EndSessionAsync(new EndSessionRequest("refresh-1"), _issuer.Object, CancellationToken.None);
 
         result.Should().BeOfType<NoContentResult>();
         _issuer.Verify(i => i.SignOutByRefreshTokenAsync("refresh-1", It.IsAny<CancellationToken>()), Times.Once);
@@ -39,7 +39,7 @@ public sealed class AuthControllerBaseEndSessionTests
     [InlineData("refresh-unknown")]
     public async Task EndSession_ForATokenThatEndsNothing_StillAnswers204(string refreshToken)
     {
-        var result = await CreateController().EndSessionAsync(new RefreshTokenRequest(string.Empty, refreshToken), _issuer.Object, CancellationToken.None);
+        var result = await CreateController().EndSessionAsync(new EndSessionRequest(refreshToken), _issuer.Object, CancellationToken.None);
 
         result.Should().BeOfType<NoContentResult>("the answer must not reveal whether the token named a live session");
     }
@@ -53,6 +53,11 @@ public sealed class AuthControllerBaseEndSessionTests
         action.GetCustomAttribute<NonIdempotentAttribute>().Should().NotBeNull();
         action.GetCustomAttribute<HttpPostAttribute>()!.Template.Should().Be("session/end");
         action.GetCustomAttribute<ProducesResponseTypeAttribute>()!.StatusCode.Should().Be(StatusCodes.Status204NoContent);
+        var body = action.GetParameters().Single(p => p.GetCustomAttribute<FromBodyAttribute>() is not null).ParameterType;
+        body.Should().Be<EndSessionRequest>();
+        body.GetProperties().Select(p => p.Name).Should().Equal(
+            [nameof(EndSessionRequest.RefreshToken)],
+            "the published contract asks only for the refresh token the endpoint reads");
     }
 
     private static TestAuthController CreateController() =>

@@ -1,2 +1,2 @@
 #nullable enable
-virtual MMCA.Common.API.Controllers.AuthControllerBase.EndSessionAsync(MMCA.Common.Shared.Auth.Requests.RefreshTokenRequest request, MMCA.Common.Application.Auth.Sessions.IAuthSessionIssuer! sessionIssuer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult!>!
+virtual MMCA.Common.API.Controllers.AuthControllerBase.EndSessionAsync(MMCA.Common.Shared.Auth.Requests.EndSessionRequest! request, MMCA.Common.Application.Auth.Sessions.IAuthSessionIssuer! sessionIssuer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult!>!

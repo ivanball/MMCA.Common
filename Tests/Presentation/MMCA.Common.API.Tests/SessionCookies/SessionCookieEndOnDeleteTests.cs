@@ -34,7 +34,11 @@ public sealed class SessionCookieEndOnDeleteTests
         var call = identity.Calls.Should().ContainSingle().Subject;
         call.Method.Should().Be(HttpMethod.Post);
         call.Path.Should().Be("/auth/session/end");
-        JsonElement.Parse(call.Body).GetProperty("refreshToken").GetString().Should().Be(RefreshToken);
+        var body = JsonElement.Parse(call.Body);
+        body.EnumerateObject().Select(property => property.Name).Should().Equal(
+            ["refreshToken"],
+            "the published contract asks only for what the endpoint reads");
+        body.GetProperty("refreshToken").GetString().Should().Be(RefreshToken);
         AssertCookiesDeleted(response);
     }
 
