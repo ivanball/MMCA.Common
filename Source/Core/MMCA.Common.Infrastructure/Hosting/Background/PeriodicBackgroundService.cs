@@ -1,5 +1,7 @@
+using System.Reflection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MMCA.Common.Application.Interfaces;
 
 namespace MMCA.Common.Infrastructure.Hosting.Background;
 
@@ -13,6 +15,15 @@ namespace MMCA.Common.Infrastructure.Hosting.Background;
 /// Use this for periodic reconciliation/cleanup work (stuck-state sweeps, cache refreshes,
 /// external-system polling). It is deliberately NOT used by the outbox processor, whose
 /// signal-driven smart wait does not fit a fixed interval.
+/// </para>
+/// <para>
+/// <b>One sweep per interval across replicas (opt-in).</b> A subclass that returns a
+/// <see cref="CycleLock"/> runs a cycle only while it holds that lock on <see cref="CycleLockKey"/>:
+/// the lock is taken with a time-to-live of one <see cref="Interval"/> and kept until this replica's
+/// next cycle, so every other replica that wakes inside the interval finds it held and skips, and a
+/// replica that dies hands the turn over within one interval. A lock that cannot be reached runs the
+/// cycle anyway (fail open): use it only for idempotent work, where a duplicate sweep costs time,
+/// never correctness.
 /// </para>
 /// </summary>
 /// <param name="timeProvider">Clock used for the startup delay and interval waits.</param>
@@ -36,6 +47,23 @@ public abstract partial class PeriodicBackgroundService(
     /// toggle is off or a required credential is not configured).
     /// </summary>
     protected virtual bool IsEnabled => true;
+
+    /// <summary>
+    /// Gets the lock that makes the sweep run on one replica per interval, or <see langword="null"/>
+    /// (the default) to run it on every replica. See the class remarks.
+    /// </summary>
+    protected virtual IDistributedLock? CycleLock => null;
+
+    /// <summary>
+    /// Gets the key the <see cref="CycleLock"/> is taken on. The default names the service type and
+    /// the host's entry assembly, so replicas of one service share it while two services that share
+    /// a lock store and its key namespace (each sweeping its own database) never take each other's turn.
+    /// </summary>
+    protected virtual string CycleLockKey =>
+        string.Concat("periodic-sweep:", HostName, ":", GetType().FullName);
+
+    private static string HostName =>
+        Assembly.GetEntryAssembly()?.GetName().Name ?? AppDomain.CurrentDomain.FriendlyName;
 
     /// <summary>
     /// Logs a cycle that threw. The default writes one generic Error naming the service; override it
@@ -67,11 +95,28 @@ public abstract partial class PeriodicBackgroundService(
             return;
         }
 
+        var turn = new CycleTurn(this);
+        try
+        {
+            await RunLoopAsync(turn, stoppingToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Hand the turn over at once on shutdown rather than leaving it to the lock's expiry.
+            await turn.ReleaseAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async Task RunLoopAsync(CycleTurn turn, CancellationToken stoppingToken)
+    {
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                await ExecuteCycleAsync(stoppingToken).ConfigureAwait(false);
+                if (await turn.TryTakeAsync(stoppingToken).ConfigureAwait(false))
+                {
+                    await ExecuteCycleAsync(stoppingToken).ConfigureAwait(false);
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -95,6 +140,80 @@ public abstract partial class PeriodicBackgroundService(
             }
         }
     }
+
+    /// <summary>
+    /// This replica's hold on the <see cref="CycleLock"/>: released and re-taken at the start of each
+    /// cycle, so the holder keeps the turn while it lives and the lock's time-to-live hands it over
+    /// when it does not.
+    /// </summary>
+    private sealed class CycleTurn(PeriodicBackgroundService service)
+    {
+        private IAsyncDisposable? _held;
+
+        /// <summary>Returns whether this replica should run the cycle now.</summary>
+        public async Task<bool> TryTakeAsync(CancellationToken stoppingToken)
+        {
+            if (service.CycleLock is not { } cycleLock)
+            {
+                return true;
+            }
+
+            await ReleaseAsync().ConfigureAwait(false);
+            try
+            {
+                _held = await cycleLock
+                    .TryAcquireAsync(service.CycleLockKey, service.Interval, TimeSpan.Zero, stoppingToken)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                throw;
+            }
+#pragma warning disable CA1031 // An unreachable lock store must not stop an idempotent sweep: fail open
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                LogCycleLockUnavailable(service.Logger, service.GetType().Name, ex);
+                return true;
+            }
+
+            if (_held is null)
+            {
+                LogCycleSkipped(service.Logger, service.GetType().Name);
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>Releases the held turn, if any. Never throws: the lock's expiry is the fallback.</summary>
+        public async Task ReleaseAsync()
+        {
+            if (Interlocked.Exchange(ref _held, null) is not { } held)
+            {
+                return;
+            }
+
+            try
+            {
+                await held.DisposeAsync().ConfigureAwait(false);
+            }
+#pragma warning disable CA1031 // A failed release expires on its own after one interval
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                LogCycleLockUnavailable(service.Logger, service.GetType().Name, ex);
+            }
+        }
+    }
+
+    private ILogger Logger => logger;
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{ServiceName} skipped this cycle: another replica holds this interval's turn")]
+    private static partial void LogCycleSkipped(ILogger logger, string serviceName);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{ServiceName} could not reach its cycle lock; running the cycle without it")]
+    private static partial void LogCycleLockUnavailable(ILogger logger, string serviceName, Exception ex);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{ServiceName} is disabled; the periodic sweep will not run")]
     private static partial void LogDisabled(ILogger logger, string serviceName);

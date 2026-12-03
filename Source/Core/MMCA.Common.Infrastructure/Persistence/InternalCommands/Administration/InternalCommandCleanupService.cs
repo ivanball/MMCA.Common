@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Hosting.Background;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
@@ -37,12 +38,17 @@ namespace MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration
 /// <param name="tableTargets">Decides which databases (and per-tenant copies) hold a queue table this host sweeps.</param>
 /// <param name="timeProvider">Clock abstraction for the sweep interval and the retention cutoff;
 /// injected so tests can drive the hour-scale loop.</param>
+/// <param name="cycleLock">
+/// The lock that runs the sweep on one replica per interval (see
+/// <see cref="PeriodicBackgroundService.CycleLock"/>), or <see langword="null"/> to sweep on every replica.
+/// </param>
 public sealed partial class InternalCommandCleanupService(
     IServiceScopeFactory scopeFactory,
     ILogger<InternalCommandCleanupService> logger,
     IOptions<InternalCommandsSettings> options,
     FrameworkTableTargets tableTargets,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IDistributedLock? cycleLock = null)
     : PeriodicBackgroundService(timeProvider, logger)
 {
     private readonly InternalCommandsSettings _settings = options.Value;
@@ -50,6 +56,13 @@ public sealed partial class InternalCommandCleanupService(
     // Not the timeProvider parameter itself: the base constructor already receives it, and capturing
     // the same parameter into this type's state would be CS9107.
     private readonly TimeProvider _timeProvider = timeProvider;
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The purge is idempotent, so it runs on one replica per interval when the host registers a lock
+    /// (<c>AddInfrastructure</c> always does) rather than once per replica.
+    /// </remarks>
+    protected override IDistributedLock? CycleLock => cycleLock;
 
     /// <inheritdoc />
     protected override TimeSpan Interval => TimeSpan.FromHours(_settings.CleanupIntervalHours);

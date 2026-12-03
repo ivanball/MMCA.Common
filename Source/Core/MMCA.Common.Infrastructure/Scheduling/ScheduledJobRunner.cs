@@ -80,6 +80,12 @@ public sealed partial class ScheduledJobRunner(
     /// </summary>
     private static readonly TimeSpan StampTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// How long the runner waits before its one retry of a failed outcome stamp: long enough for a
+    /// connection blip or a failover to clear, short against the lease the row still holds.
+    /// </summary>
+    internal static readonly TimeSpan StampRetryDelay = TimeSpan.FromSeconds(2);
+
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -396,10 +402,37 @@ public sealed partial class ScheduledJobRunner(
             // next due one rather than spinning on a row this replica will never own.
             if (claim.LockToken is { } lockToken)
             {
-                await ExecuteClaimedJobAsync(
-                        context, claim.JobName, claim.DueOn, claim.CronExpression, lockToken, cancellationToken)
-                    .ConfigureAwait(false);
+                await ExecuteClaimedJobGuardedAsync(context, claim, lockToken, cancellationToken).ConfigureAwait(false);
             }
+        }
+    }
+
+    /// <summary>
+    /// Runs one claimed job so that a failure around it (the job itself is already caught inside)
+    /// costs only that job: the remaining due jobs of the cycle still run. The row of a job that
+    /// failed here keeps its lease and is re-claimed once the lease runs out (at-least-once, ADR-074).
+    /// </summary>
+    private async Task ExecuteClaimedJobGuardedAsync(
+        ApplicationDbContext context,
+        JobClaim claim,
+        Guid lockToken,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ExecuteClaimedJobAsync(
+                    context, claim.JobName, claim.DueOn, claim.CronExpression, lockToken, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+#pragma warning disable CA1031 // One job's failure must not abandon the other due jobs of the cycle
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            LogJobCycleStepFailed(logger, claim.JobName, ex);
         }
     }
 
@@ -530,19 +563,26 @@ public sealed partial class ScheduledJobRunner(
         // Guarded by the claim token: a replica whose lease expired mid-execution (another replica
         // has since claimed and possibly re-run the row) matches nothing here and silently drops its
         // stale outcome rather than overwriting the current holder's record.
-        using var stampTimeout = new CancellationTokenSource(StampTimeout, _timeProvider);
-        var stamped = await context.Set<ScheduledJobEntry>()
-            .Where(e => e.JobName == jobName && e.LockToken == lockToken)
-            .ExecuteUpdateAsync(
-                s => s.SetProperty(e => e.LastRunOn, startedOn)
-                      .SetProperty(e => e.LastOutcome, outcome)
-                      .SetProperty(e => e.LastError, truncatedError)
-                      .SetProperty(e => e.LastDurationMs, durationMs)
-                      .SetProperty(e => e.NextRunOn, nextRun)
-                      .SetProperty(e => e.LockedUntil, (DateTime?)null)
-                      .SetProperty(e => e.LockToken, (Guid?)null),
-                stampTimeout.Token)
+        var stamped = await StampWithRetryAsync(
+                jobName,
+                token => context.Set<ScheduledJobEntry>()
+                    .Where(e => e.JobName == jobName && e.LockToken == lockToken)
+                    .ExecuteUpdateAsync(
+                        s => s.SetProperty(e => e.LastRunOn, startedOn)
+                              .SetProperty(e => e.LastOutcome, outcome)
+                              .SetProperty(e => e.LastError, truncatedError)
+                              .SetProperty(e => e.LastDurationMs, durationMs)
+                              .SetProperty(e => e.NextRunOn, nextRun)
+                              .SetProperty(e => e.LockedUntil, (DateTime?)null)
+                              .SetProperty(e => e.LockToken, (Guid?)null),
+                        token),
+                cancellationToken)
             .ConfigureAwait(false);
+
+        if (stamped is null)
+        {
+            return;
+        }
 
         if (stamped == 0)
         {
@@ -551,6 +591,65 @@ public sealed partial class ScheduledJobRunner(
         }
 
         LogJobCompleted(logger, jobName, outcome, durationMs, nextRun);
+    }
+
+    /// <summary>
+    /// Runs the outcome stamp, each attempt under its own <see cref="StampTimeout"/>, retrying once
+    /// after <see cref="StampRetryDelay"/>: a stamp lost to a blip would otherwise leave a completed
+    /// job's row leased until the lease runs out and then re-run work that already finished. A second
+    /// failure is logged at Error and swallowed; the row is then re-claimed after its lease
+    /// (at-least-once, ADR-074).
+    /// </summary>
+    /// <returns>The number of rows stamped, or null when both attempts failed.</returns>
+    private async Task<int?> StampWithRetryAsync(
+        string jobName,
+        Func<CancellationToken, Task<int>> stamp,
+        CancellationToken stoppingToken)
+    {
+        var (rows, error) = await TryStampAsync(stamp).ConfigureAwait(false);
+        if (error is null)
+        {
+            return rows;
+        }
+
+        LogStampRetrying(logger, jobName, error);
+
+        // The wait honors shutdown; the stamp itself does not (see StampTimeout), so a stop during
+        // the wait leaves the row to its lease like any other unstamped occurrence.
+        try
+        {
+            await Task.Delay(StampRetryDelay, _timeProvider, stoppingToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            LogStampFailed(logger, jobName, error);
+            return null;
+        }
+
+        (rows, error) = await TryStampAsync(stamp).ConfigureAwait(false);
+        if (error is null)
+        {
+            return rows;
+        }
+
+        LogStampFailed(logger, jobName, error);
+        return null;
+    }
+
+    /// <summary>One stamp attempt under its own <see cref="StampTimeout"/>; a failure is returned, not thrown.</summary>
+    private async Task<(int Rows, Exception? Error)> TryStampAsync(Func<CancellationToken, Task<int>> stamp)
+    {
+        using var stampTimeout = new CancellationTokenSource(StampTimeout, _timeProvider);
+        try
+        {
+            return (await stamp(stampTimeout.Token).ConfigureAwait(false), null);
+        }
+#pragma warning disable CA1031 // A failed stamp is retried once, then logged: it must not abandon the cycle
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            return (0, ex);
+        }
     }
 
     /// <summary>
@@ -693,6 +792,15 @@ public sealed partial class ScheduledJobRunner(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Scheduled job {JobName} lost its claim lease while running; another replica owns the row, so this run is being cancelled")]
     private static partial void LogLeaseLostWhileRunning(ILogger logger, string jobName);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not record the outcome of scheduled job {JobName}; retrying once")]
+    private static partial void LogStampRetrying(ILogger logger, string jobName, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not record the outcome of scheduled job {JobName}; its row stays leased and the job runs again once the lease expires")]
+    private static partial void LogStampFailed(ILogger logger, string jobName, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Scheduled job {JobName} could not be run to completion; the cycle continues with the next due job")]
+    private static partial void LogJobCycleStepFailed(ILogger logger, string jobName, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not renew the claim lease of scheduled job {JobName}; retrying")]
     private static partial void LogLeaseRenewalFailed(ILogger logger, string jobName, Exception exception);

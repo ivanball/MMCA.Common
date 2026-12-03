@@ -22,9 +22,10 @@ public sealed class OutboxMessage
     /// row looked healthy and the consumer silently received an event with data missing. The
     /// architecture rule <c>IntegrationEventPayloadsHoldNoEntities</c> catches the usual cause at
     /// build time. Rows written under the old cycle-ignoring options carry no reference metadata,
-    /// so they still read back with these.
+    /// so they still read back with these. Internal so the broker wire serializes with this same
+    /// instance (<c>BrokerWire.JsonOptions</c>): one options object, so the two hops cannot drift.
     /// </summary>
-    private static readonly JsonSerializerOptions SerializerOptions = new();
+    internal static readonly JsonSerializerOptions SerializerOptions = new();
 
     /// <summary>
     /// Caches resolved event types per STORED name (an assembly-qualified name, or an

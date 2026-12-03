@@ -61,4 +61,34 @@ public sealed class TenantScopeInsideARestoredHopTests
 
         scope.ServiceProvider.GetRequiredService<ITenantContext>().TenantId.Should().Be("tenant-a");
     }
+
+    // MOD-202: a captured tenant that differs from the scope's already-resolved one fails the hop
+    // before the captured principal is installed, and leaves the enclosing origin in place.
+    [Fact]
+    public void Restore_OntoAScopeResolvedToAnotherTenant_ThrowsWithoutInstallingThePrincipal()
+    {
+        using var provider = CreateProvider();
+        using var scope = provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().SetTenant("tenant-a");
+
+        var act = () => AmbientOrigin.Restore(scope.ServiceProvider, 7, "Admin", null, "tenant-b", "corr-1", "Test");
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*'tenant-b'*'tenant-a'*");
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().TenantId.Should().Be("tenant-a");
+        scope.ServiceProvider.GetRequiredService<ScopedUserOverride>().Principal.Should().BeNull(
+            "the captured user must not act under another tenant's filter");
+        AmbientOrigin.Current.Should().BeNull("the throw puts back the (empty) enclosing origin");
+    }
+
+    [Fact]
+    public void Restore_OntoAScopeResolvedToTheSameTenant_Succeeds()
+    {
+        using var provider = CreateProvider();
+        using var scope = provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().SetTenant("tenant-a");
+
+        using var origin = AmbientOrigin.Restore(scope.ServiceProvider, 7, null, null, "tenant-a", "corr-1", "Test");
+
+        AmbientOrigin.Current!.TenantId.Should().Be("tenant-a");
+    }
 }
