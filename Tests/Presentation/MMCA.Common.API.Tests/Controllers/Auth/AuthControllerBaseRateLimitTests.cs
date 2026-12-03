@@ -37,9 +37,13 @@ public sealed class AuthControllerBaseRateLimitTests
     // so every Server-circuit user shares the UI host's IP. A per-IP window would throttle ordinary
     // token renewal for everyone behind that host. Asserted so the "consistency" fix of adding it
     // has to argue with this test first.
-    [Fact]
-    public void RefreshEndpoint_IsDeliberatelyNotThrottledPerIp() =>
-        Action(nameof(AuthControllerBase.RefreshAsync))
+    // auth/session/end (UI-502) follows refresh: the Blazor web head calls it server-to-server at
+    // every Server-circuit sign-out, from the UI host's one address.
+    [Theory]
+    [InlineData(nameof(AuthControllerBase.RefreshAsync))]
+    [InlineData(nameof(AuthControllerBase.EndSessionAsync))]
+    public void RefreshAndSessionEndEndpoints_AreDeliberatelyNotThrottledPerIp(string actionName) =>
+        Action(actionName)
             .GetCustomAttribute<EnableRateLimitingAttribute>()
             .Should().BeNull(
                 because: "refresh is automatic and shares the UI host's IP under Blazor Server, so a per-IP window would throttle legitimate token renewal");

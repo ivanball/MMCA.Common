@@ -127,6 +127,25 @@ public sealed class DirectApiTokenRefresherTests
         mocks.TokenStore.Verify(s => s.SetTokensAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
+    // A 2xx whose body is not the token document (a proxy or portal page, a truncated body) says
+    // nothing about the session: it must answer Unavailable, not throw out of the refresher.
+    [Theory]
+    [InlineData("<html>sign in to the network</html>", "text/html")]
+    [InlineData("""{ "accessToken": "new-acc""", "application/json")]
+    [InlineData("null", "application/json")]
+    public async Task TryAcquireAccessTokenAsync_WhenA2xxBodyIsMalformed_ReportsUnavailableAndPersistsNothing(string body, string mediaType)
+    {
+        var (sut, mocks) = CreateSut(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body, System.Text.Encoding.UTF8, mediaType),
+        });
+
+        var result = await sut.TryAcquireAccessTokenAsync(TestContext.Current.CancellationToken);
+
+        result.IsUnavailable.Should().BeTrue("a body that is not the token document says nothing about the session");
+        mocks.TokenStore.Verify(s => s.SetTokensAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
     // == 409 refresh superseded: transient, never a sign-out ==
     // Someone else rotated this client's refresh token inside the server's reuse grace. If the client
     // dropped its token here it would never present it again, and the server's reuse detection
@@ -200,7 +219,7 @@ public sealed class DirectApiTokenRefresherTests
     }
 
     // == L186: a transient failure is not a sign-out ==
-    // AuthUIService.TryRefreshTokenAsync treats NoSession as definitive and clears the stored session,
+    // The token storage treats NoSession as definitive and clears the stored session,
     // so a 5xx during a revision swap or a 429 must report Unavailable, as the browser refresher does.
     [Theory]
     [InlineData(HttpStatusCode.RequestTimeout)]

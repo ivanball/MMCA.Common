@@ -1,8 +1,10 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.Shared.Abstractions;
+using MMCA.Common.Shared.Auth;
 using MMCA.Common.Shared.Auth.Passkeys;
 using MMCA.Common.Shared.Auth.Requests;
 using MMCA.Common.Shared.Auth.Responses;
@@ -29,7 +31,6 @@ namespace MMCA.Common.UI.Services.Auth;
 /// </summary>
 /// <param name="httpClientFactory">Factory for the named <c>"APIClient"</c> HttpClient.</param>
 /// <param name="tokenStorageService">Store the access/refresh tokens are persisted in.</param>
-/// <param name="tokenRefresher">Host-specific refresher used to renew an expired access token.</param>
 /// <param name="authStateProvider">Blazor's auth-state provider, notified on sign-in and sign-out.</param>
 /// <param name="pushRegistration">Native push registration, unregistered on sign-out (ADR-044).</param>
 /// <param name="localCache">
@@ -48,7 +49,6 @@ namespace MMCA.Common.UI.Services.Auth;
 public sealed class AuthUIService(
     IHttpClientFactory httpClientFactory,
     ITokenStorageService tokenStorageService,
-    ITokenRefresher tokenRefresher,
     AuthenticationStateProvider authStateProvider,
     IPushRegistrationService pushRegistration,
     ILocalCacheStore? localCache = null,
@@ -68,9 +68,14 @@ public sealed class AuthUIService(
     public const string MissingAccessTokenCode = "Auth.MissingAccessToken";
 
     private const string ApiClientName = "APIClient";
+    private const string RevokeCurrentPath = "auth/revoke/current";
+    private const string ViewAsEndPath = "auth/view-as/end";
 
-    /// <summary>How long sign-out waits for the server-side revoke before signing out locally anyway.</summary>
-    private static readonly TimeSpan LogoutRevokeTimeout = TimeSpan.FromSeconds(10);
+    /// <summary>
+    /// How long each remote step of a sign-out (the push unregister, the token read that may refresh,
+    /// the server-side revoke) may take before the sign-out moves on without it. Settable by tests only.
+    /// </summary>
+    internal TimeSpan LogoutStepTimeout { get; init; } = TimeSpan.FromSeconds(10);
 
     /// <inheritdoc />
     public Task<Result<AuthenticationResponse>> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default) =>
@@ -100,20 +105,59 @@ public sealed class AuthUIService(
     /// <inheritdoc />
     public async Task LogoutAsync()
     {
-        await UnregisterPushAsync();
-
-        var accessToken = await ReadAccessTokenAsync();
-        if (!string.IsNullOrWhiteSpace(accessToken))
+        try
         {
-            // Best-effort revoke on the server side. Awaited, but it never fails: the local
-            // sign-out below runs whatever happened, so a dropped connection cannot strand a user
-            // inside a session they asked to leave. It is bounded by LogoutRevokeTimeout rather than
-            // the client's 90 s HttpClient.Timeout, so a hung backend cannot hold the sign-out.
-            using var revokeTimeout = new CancellationTokenSource(LogoutRevokeTimeout);
-            await TryRevokeAsync(accessToken, revokeTimeout.Token);
-        }
+            await UnregisterPushAsync();
 
-        await SignOutLocallyAsync();
+            // Best-effort revoke on the server side. Awaited, but it never fails: the local sign-out
+            // in the finally runs whatever happened, so a dropped connection or a throwing refresh
+            // cannot strand a user inside a session they asked to leave. The token read (which may
+            // refresh a stale token, so the revoke is not refused as a 401) and the revoke are each
+            // bounded by LogoutStepTimeout rather than the client's 90 s HttpClient.Timeout, so a hung
+            // backend cannot hold the sign-out.
+            var accessToken = await ReadAccessTokenForRevokeAsync();
+            if (!string.IsNullOrWhiteSpace(accessToken))
+            {
+                using var revokeTimeout = new CancellationTokenSource(LogoutStepTimeout);
+
+                // A view-as token (ADR-137; a Server circuit holds one while the view-as overlay is live)
+                // is refused on auth/revoke/current, and must never revoke a session of the viewed
+                // account. The exempt end endpoint ends the view instead, so the token is dead before the
+                // local sign-out clears the cookies and the overlay.
+                if (IsViewAsToken(accessToken))
+                {
+                    await TryPostWithBearerAsync(ViewAsEndPath, accessToken, revokeTimeout.Token);
+                }
+                else
+                {
+                    await TryRevokeAsync(accessToken, revokeTimeout.Token);
+                }
+            }
+        }
+        finally
+        {
+            await SignOutLocallyAsync();
+        }
+    }
+
+    /// <summary>
+    /// The bearer a sign-out revokes with, read within <see cref="LogoutStepTimeout"/>. Best effort:
+    /// a read that throws or does not finish in time answers <see langword="null"/>, so the revoke is
+    /// skipped and the local sign-out still runs.
+    /// </summary>
+    private async Task<string?> ReadAccessTokenForRevokeAsync()
+    {
+        using var timeout = new CancellationTokenSource(LogoutStepTimeout);
+        try
+        {
+            return await tokenStorageService.GetAccessTokenAsync().WaitAsync(timeout.Token);
+        }
+#pragma warning disable CA1031 // Do not catch general exception types: the revoke is best-effort
+        catch
+#pragma warning restore CA1031
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -122,20 +166,47 @@ public sealed class AuthUIService(
     /// signed in on its other devices. Shared by sign-out and by the login path that cannot store the
     /// session it was just issued, so the two revokes cannot drift.
     /// </summary>
-    private async Task TryRevokeAsync(string accessToken, CancellationToken cancellationToken)
+    private Task TryRevokeAsync(string accessToken, CancellationToken cancellationToken) =>
+        TryPostWithBearerAsync(RevokeCurrentPath, accessToken, cancellationToken);
+
+    /// <summary>
+    /// Best-effort bodiless POST to <paramref name="path"/> with <paramref name="accessToken"/> set by
+    /// hand, never failing the caller.
+    /// </summary>
+    private async Task TryPostWithBearerAsync(string path, string accessToken, CancellationToken cancellationToken)
     {
         using var httpClient = httpClientFactory.CreateClient(ApiClientName);
         httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
         try
         {
-            using var response = await httpClient.PostAsync(new Uri("auth/revoke/current", UriKind.Relative), content: null, cancellationToken);
+            using var response = await httpClient.PostAsync(new Uri(path, UriKind.Relative), content: null, cancellationToken);
         }
-#pragma warning disable CA1031 // Do not catch general exception types: the revoke is best-effort
+#pragma warning disable CA1031 // Do not catch general exception types: the call is best-effort
         catch
 #pragma warning restore CA1031
         {
             // Ignore errors: the caller clears local state whatever the server answered.
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="accessToken"/> is a view-as token (it carries the
+    /// <see cref="AuthClaimTypes.ViewAsActor"/> claim). An opaque or unreadable token is not.
+    /// </summary>
+    private static bool IsViewAsToken(string accessToken)
+    {
+        try
+        {
+            var handler = new JwtSecurityTokenHandler();
+            return handler.CanReadToken(accessToken)
+                && handler.ReadJwtToken(accessToken).Claims.Any(claim => string.Equals(claim.Type, AuthClaimTypes.ViewAsActor, StringComparison.Ordinal));
+        }
+#pragma warning disable CA1031 // Do not catch general exception types: a token that does not parse is simply not a view-as token
+        catch
+#pragma warning restore CA1031
+        {
+            return false;
         }
     }
 
@@ -161,49 +232,6 @@ public sealed class AuthUIService(
         }
 
         return result;
-    }
-
-    /// <inheritdoc />
-    public async Task<bool> TryRefreshTokenAsync(CancellationToken cancellationToken = default)
-    {
-        // Delegates to the host-specific refresher: browser hosts refresh via the same-origin cookie proxy
-        // (refresh token stays server-side); MAUI refreshes directly from SecureStorage. A null result means
-        // the session can no longer be refreshed (missing/expired/revoked credential) -> treat as logout.
-        // A refresher that reports WHY (ISessionAwareTokenRefresher) can also answer "transient": the
-        // attempt says nothing about the session (for the direct refresher, a 409 refresh-superseded),
-        // so the stored credential is kept for the next attempt rather than cleared. Clearing it would
-        // stop this client from ever presenting a token someone else rotated, which is what lets the
-        // server's reuse detection (BR-206) revoke the other holder's session.
-        string? accessToken;
-        if (tokenRefresher is ISessionAwareTokenRefresher sessionAware)
-        {
-            var acquisition = await sessionAware.TryAcquireAccessTokenAsync(cancellationToken);
-            if (acquisition.IsUnavailable)
-            {
-                return false;
-            }
-
-            accessToken = acquisition.AccessToken;
-        }
-        else
-        {
-            accessToken = await tokenRefresher.AcquireAccessTokenAsync(cancellationToken);
-        }
-
-        if (string.IsNullOrWhiteSpace(accessToken))
-        {
-            // The same local sign-out as LogoutAsync: an unrefreshable session IS a sign-out, and
-            // everything cached under it belongs to the session that just ended.
-            await SignOutLocallyAsync();
-            return false;
-        }
-
-        if (authStateProvider is JwtAuthenticationStateProvider jwtProvider2)
-        {
-            jwtProvider2.NotifyUserAuthentication(accessToken);
-        }
-
-        return true;
     }
 
     /// <inheritdoc />
@@ -507,13 +535,15 @@ public sealed class AuthUIService(
     /// <summary>
     /// Native push (ADR-044): drops this device's installation while the access token is still
     /// valid, since the Devices DELETE is authenticated. No-op on web heads. Best-effort: a failure
-    /// must never block sign-out.
+    /// must never block sign-out, and neither may a hung DELETE, so the wait is bounded by
+    /// <see cref="LogoutStepTimeout"/>.
     /// </summary>
     private async Task UnregisterPushAsync()
     {
+        using var timeout = new CancellationTokenSource(LogoutStepTimeout);
         try
         {
-            await pushRegistration.UnregisterAsync();
+            await pushRegistration.UnregisterAsync(timeout.Token).WaitAsync(timeout.Token);
         }
 #pragma warning disable CA1031 // Do not catch general exception types: unregistration is best-effort
         catch

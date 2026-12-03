@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Application.Notifications;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Domain.Notifications.PushNotifications;
@@ -38,11 +39,16 @@ namespace MMCA.Common.Infrastructure.Notifications;
 /// <param name="logger">Logger for sweep diagnostics; the per-sweep counts are logged here.</param>
 /// <param name="options">Bound notification settings (retention window and sweep interval).</param>
 /// <param name="timeProvider">Clock for the sweep interval and the retention cutoff.</param>
+/// <param name="cycleLock">
+/// The lock that runs the sweep on one replica per interval (see
+/// <see cref="PeriodicBackgroundService.CycleLock"/>), or <see langword="null"/> to sweep on every replica.
+/// </param>
 internal sealed partial class NotificationCleanupService(
     IServiceScopeFactory scopeFactory,
     ILogger<NotificationCleanupService> logger,
     IOptions<NotificationSettings> options,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IDistributedLock? cycleLock = null)
     : PeriodicBackgroundService(timeProvider, logger)
 {
     /// <summary>The most rows one update statement retires.</summary>
@@ -53,6 +59,13 @@ internal sealed partial class NotificationCleanupService(
     // Not the timeProvider parameter itself: the base constructor already receives it, and capturing
     // the same parameter into this type's state would be CS9107.
     private readonly TimeProvider _timeProvider = timeProvider;
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The purge is idempotent, so it runs on one replica per interval when the host registers a lock
+    /// (<c>AddInfrastructure</c> always does) rather than once per replica.
+    /// </remarks>
+    protected override IDistributedLock? CycleLock => cycleLock;
 
     /// <inheritdoc />
     protected override TimeSpan Interval => TimeSpan.FromHours(_settings.CleanupIntervalHours);

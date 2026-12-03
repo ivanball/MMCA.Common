@@ -27,10 +27,17 @@ internal static class InternalCommandDispatcher
     /// </summary>
     private static readonly ConcurrentDictionary<Type, Func<IServiceProvider, IInternalCommand, CancellationToken, Task<Result?>>> Invokers = new();
 
+    /// <summary>One compiled dead-letter notifier per command type, built like <see cref="Invokers"/>.</summary>
+    private static readonly ConcurrentDictionary<Type, Func<IServiceProvider, IInternalCommand, InternalCommandDeadLetterNotice, CancellationToken, Task>> DeadLetterNotifiers = new();
+
 #pragma warning disable S3011 // The target is this same class's own private generic method, looked up by nameof so a rename cannot silently break it. Nothing external is reached and no accessibility boundary of another type is crossed; the alternative would be widening the method's visibility purely to satisfy the rule.
     private static readonly MethodInfo InvokeDefinition =
         typeof(InternalCommandDispatcher).GetMethod(nameof(InvokeAsync), BindingFlags.NonPublic | BindingFlags.Static)
         ?? throw new InvalidOperationException("InternalCommandDispatcher.InvokeAsync is missing.");
+
+    private static readonly MethodInfo NotifyDeadLetterDefinition =
+        typeof(InternalCommandDispatcher).GetMethod(nameof(NotifyDeadLetterCoreAsync), BindingFlags.NonPublic | BindingFlags.Static)
+        ?? throw new InvalidOperationException("InternalCommandDispatcher.NotifyDeadLetterCoreAsync is missing.");
 #pragma warning restore S3011
 
     /// <summary>
@@ -53,6 +60,63 @@ internal static class InternalCommandDispatcher
     {
         var invoker = Invokers.GetOrAdd(command.GetType(), BuildInvoker);
         return invoker(serviceProvider, command, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs every <see cref="IInternalCommandDeadLetterHandler{TCommand}"/> registered in
+    /// <paramref name="serviceProvider"/> for the command's type. Each runs even when an earlier one
+    /// throws; the failures are rethrown together once all have run.
+    /// </summary>
+    /// <param name="serviceProvider">A fresh scope's provider.</param>
+    /// <param name="command">The dead-lettered command.</param>
+    /// <param name="notice">Why the row was dead-lettered.</param>
+    /// <param name="cancellationToken">Cancellation token, cancelled on host shutdown.</param>
+    /// <returns>A task that completes when every callback has run.</returns>
+    /// <exception cref="AggregateException">One or more callbacks threw.</exception>
+    internal static Task NotifyDeadLetterAsync(
+        IServiceProvider serviceProvider,
+        IInternalCommand command,
+        InternalCommandDeadLetterNotice notice,
+        CancellationToken cancellationToken)
+    {
+        var notifier = DeadLetterNotifiers.GetOrAdd(
+            command.GetType(),
+            static commandType => NotifyDeadLetterDefinition
+                .MakeGenericMethod(commandType)
+                .CreateDelegate<Func<IServiceProvider, IInternalCommand, InternalCommandDeadLetterNotice, CancellationToken, Task>>());
+        return notifier(serviceProvider, command, notice, cancellationToken);
+    }
+
+    private static async Task NotifyDeadLetterCoreAsync<TCommand>(
+        IServiceProvider serviceProvider,
+        IInternalCommand command,
+        InternalCommandDeadLetterNotice notice,
+        CancellationToken cancellationToken)
+        where TCommand : IInternalCommand
+    {
+        List<Exception>? failures = null;
+        foreach (var handler in serviceProvider.GetServices<IInternalCommandDeadLetterHandler<TCommand>>())
+        {
+            try
+            {
+                await handler.HandleAsync((TCommand)command, notice, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+#pragma warning disable CA1031 // One failing callback must not stop the others; the failures are rethrown together below
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                (failures ??= []).Add(ex);
+            }
+        }
+
+        if (failures is not null)
+        {
+            throw new AggregateException(failures);
+        }
     }
 
     private static Func<IServiceProvider, IInternalCommand, CancellationToken, Task<Result?>> BuildInvoker(

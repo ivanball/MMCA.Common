@@ -388,10 +388,11 @@ public static partial class DependencyInjection
 
             services.TryAddScoped<ICorrelationContext, CorrelationContext>();
 
-            // Registered whether or not the host called AddMultiTenancy: everything that reads it
-            // (the query filter's accessor, the save interceptor, the caching decorators) treats an
-            // unresolved tenant as "no tenancy", so the always-on registration costs one object per
-            // scope and removes a whole class of "works until someone forgets the opt-in" bug.
+            // Registered whether or not the host called AddMultiTenancy, so every reader (the query
+            // filter's accessor, the save interceptor, the caching decorators) can always resolve it.
+            // An unresolved tenant is NOT "no tenancy": it fails closed, so a tenant-owned query reads
+            // no rows rather than every tenant's. The always-on registration costs one object per scope
+            // and removes a whole class of "works until someone forgets the opt-in" bug.
             services.TryAddScoped<ITenantContext, TenantContext>();
 
             services.TryAddScoped<ICurrentUserService, CurrentUserService>();

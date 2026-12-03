@@ -170,8 +170,9 @@ public static class DependencyInjection
         /// <summary>
         /// Registers the server-side session-cookie reader (used during SSR prerender so [Authorize] pages
         /// can resolve auth state before JS interop is available) plus the cookie session refresher that
-        /// backs <c>/auth/session/token</c> and <c>UseCookieSessionRefresh()</c>. Call on the Blazor Server
-        /// (UI.Web) host.
+        /// backs <c>/auth/session/token</c> and <c>UseCookieSessionRefresh()</c>, and the sign-out call that
+        /// ends the refresh session when the browser deletes its session cookies. Call on the Blazor
+        /// Server (UI.Web) host.
         /// </summary>
         /// <param name="apiBaseAddress">
         /// Absolute base address of the API/Gateway the host's server-side refresher calls (typically
@@ -191,6 +192,10 @@ public static class DependencyInjection
 
             // Singleton: the refresher's in-flight map must be shared across requests for single-flight to work.
             services.TryAddSingleton<ICookieSessionRefresher, CookieSessionRefresher>();
+
+            // Sign-out (DELETE /auth/session-cookie) ends the session behind the refresh cookie through
+            // the same client, at the identity endpoint's anonymous auth/session/end.
+            services.TryAddSingleton<ICookieSessionEnder, CookieSessionEnder>();
 
             // Cookie options (SameSite, lifetime) default to the long-standing behavior; the
             // same-origin API proxy in MMCA.Common.UI.Web tightens SameSite when opted in.

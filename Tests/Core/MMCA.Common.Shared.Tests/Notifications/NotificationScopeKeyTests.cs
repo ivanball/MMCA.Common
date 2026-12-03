@@ -23,7 +23,7 @@ public sealed class NotificationScopeKeyTests
 
     [Fact]
     public void Pattern_MatchesTheChannelKeyPatternDefault() =>
-        NotificationScopeKey.Pattern.Should().Be("^(event|session):[0-9]+$");
+        NotificationScopeKey.Pattern.Should().Be(@"^(event|session):[0-9]+\z");
 
     [Fact]
     public void Prefixes_MatchTheAlternationInThePattern()
@@ -81,6 +81,8 @@ public sealed class NotificationScopeKeyTests
     [InlineData("Event:1")]
     [InlineData("event:1 ")]
     [InlineData("event:-1")]
+    [InlineData("event:1\n")]
+    [InlineData("session:7\r\n")]
     public void IsValid_WithMalformedKey_ReturnsFalse(string? scopeKey) =>
         NotificationScopeKey.IsValid(scopeKey).Should().BeFalse();
 }

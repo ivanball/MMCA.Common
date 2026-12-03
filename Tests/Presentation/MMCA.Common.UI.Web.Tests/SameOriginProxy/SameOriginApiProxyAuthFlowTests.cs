@@ -194,4 +194,64 @@ public sealed class SameOriginApiProxyAuthFlowTests : IAsyncLifetime
         forgedResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         ProxyHost.SetCookies(forgedResponse).Should().BeEmpty();
     }
+
+    // UI-502: a circuit sign-in writes a new session through the handoff; a view-as overlay left from
+    // the previous session would otherwise open the new one on the viewed account.
+    [Fact]
+    public async Task CookieHandoff_UnderAViewAsOverlay_ExpiresTheOverlay()
+    {
+        using var host = await ProxyHost.StartAsync(_gateway);
+        using var client = host.GetTestClient();
+        var protector = host.Services.GetRequiredService<SessionHandoffProtector>();
+        var access = Jwt.Create(DateTime.UtcNow.AddMinutes(10));
+        using var request = ProxyHost.Request(
+            HttpMethod.Post,
+            "/auth/session-cookie/handoff",
+            csrf: true,
+            viewAsToken: Jwt.Create(DateTime.UtcNow.AddMinutes(10), "viewed-user"));
+        request.Content = JsonContent.Create(new { handoff = protector.ProtectTokenPair(access, "refresh-9") });
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var cookies = ProxyHost.SetCookies(response);
+        cookies.Should().Contain(c => c.StartsWith($"{SessionCookieEndpoints.RefreshTokenCookieName}=refresh-9", StringComparison.Ordinal));
+        cookies.Should().ContainSingle(c => c.StartsWith(ViewAsOverlayCookie.Name + "=;", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task CookieHandoff_WithNoOverlay_WritesNoOverlayCookie()
+    {
+        using var host = await ProxyHost.StartAsync(_gateway);
+        using var client = host.GetTestClient();
+        var protector = host.Services.GetRequiredService<SessionHandoffProtector>();
+        using var request = ProxyHost.Request(HttpMethod.Post, "/auth/session-cookie/handoff", csrf: true);
+        request.Content = JsonContent.Create(new { handoff = protector.ProtectTokenPair(Jwt.Create(DateTime.UtcNow.AddMinutes(10)), "refresh-9") });
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        ProxyHost.SetCookies(response).Should().NotContain(c => c.StartsWith(ViewAsOverlayCookie.Name, StringComparison.Ordinal));
+    }
+
+    // UI-502: the circuit's sign-out reaches the session-cookie DELETE through script; it ends the
+    // view-as overlay as well as the session.
+    [Fact]
+    public async Task SessionCookieDelete_UnderAViewAsOverlay_ExpiresTheSessionAndTheOverlay()
+    {
+        using var host = await ProxyHost.StartAsync(_gateway);
+        using var client = host.GetTestClient();
+        using var request = ProxyHost.Request(
+            HttpMethod.Delete,
+            "/auth/session-cookie",
+            Jwt.Create(DateTime.UtcNow.AddMinutes(10), "admin"),
+            "refresh-1",
+            viewAsToken: Jwt.Create(DateTime.UtcNow.AddMinutes(10), "viewed-user"));
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var cookies = ProxyHost.SetCookies(response);
+        cookies.Should().Contain(c => c.StartsWith(SessionCookieEndpoints.AccessTokenCookieName + "=;", StringComparison.Ordinal));
+        cookies.Should().ContainSingle(c => c.StartsWith(ViewAsOverlayCookie.Name + "=;", StringComparison.Ordinal));
+    }
 }

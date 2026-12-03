@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using MMCA.Common.Application.DomainEvents;
 using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Application.Services.Events;
 using MMCA.Common.Domain.DomainEvents;
@@ -43,12 +44,13 @@ public sealed class UpcastingIntegrationEventConsumerTests
     // to say" rather than a missing collection.
     private static readonly IReadOnlyDictionary<string, string> NoHeaders = new Dictionary<string, string>();
 
-    private static Mock<IInboxStore> InboxFor(RetiredOrderPlaced evt, bool alreadyProcessed = false)
+    private static Mock<IInboxStore> InboxFor(RetiredOrderPlaced evt, params string[] processedConsumers)
     {
-        // Checked and recorded per handler (ADR-021), always on the ORIGINAL message id, before any upcast.
+        // Read once per message and recorded per handler (ADR-021), always on the ORIGINAL message id,
+        // before any upcast.
         var inbox = new Mock<IInboxStore>();
-        inbox.Setup(x => x.IsProcessedAsync(evt.MessageId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(alreadyProcessed);
+        inbox.Setup(x => x.GetProcessedConsumersAsync(evt.MessageId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(processedConsumers.ToHashSet(StringComparer.Ordinal));
         return inbox;
     }
 
@@ -97,7 +99,7 @@ public sealed class UpcastingIntegrationEventConsumerTests
         var services = new ServiceCollection();
         services.AddSingleton(terminalHandler.Object);
         await using ServiceProvider provider = services.BuildServiceProvider();
-        var inbox = InboxFor(evt, alreadyProcessed: true);
+        var inbox = InboxFor(evt, InboxConsumer.NameOf(terminalHandler.Object.GetType()));
 
         var sut = CreateSut(provider, inbox.Object, new RetiredToV2Upcaster());
 

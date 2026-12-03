@@ -38,11 +38,14 @@ internal sealed class EfInboxRecorder(
         ArgumentNullException.ThrowIfNull(eventType);
         ArgumentNullException.ThrowIfNull(consumer);
 
-        if (!IsCurrentConsume(messageId, consumer))
+        if (InboxConsumeScope.Current is not { } current || !current.Matches(messageId, consumer))
         {
             return;
         }
 
+        // Tells the consumer's RecordAsync that this handler's save may already have committed the
+        // row, so it reads before it writes; a handler that never stages is recorded with one insert.
+        current.MarkStaged();
         var context = ResolveContext();
 
         // EF DbSet.Add is intentionally synchronous (in-memory); AddAsync is only for special value generators (EF guidance).
@@ -79,9 +82,7 @@ internal sealed class EfInboxRecorder(
 
     /// <summary>Whether the broker consumer is running exactly this handler for exactly this message.</summary>
     private static bool IsCurrentConsume(Guid messageId, string consumer) =>
-        InboxConsumeScope.Current is { } current
-        && current.MessageId == messageId
-        && string.Equals(current.Consumer, consumer, StringComparison.Ordinal);
+        InboxConsumeScope.Current is { } current && current.Matches(messageId, consumer);
 
     private DbContexts.ApplicationDbContext ResolveContext()
     {

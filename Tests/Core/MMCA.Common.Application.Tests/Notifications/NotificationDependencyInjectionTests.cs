@@ -2,7 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
-using MMCA.Common.Application.Interfaces.Navigation;
+using MMCA.Common.Application.InternalCommands;
 using MMCA.Common.Application.Notifications;
 using MMCA.Common.Application.Notifications.PushNotifications.DTOs;
 using MMCA.Common.Application.Notifications.PushNotifications.UseCases.GetHistory;
@@ -12,7 +12,6 @@ using MMCA.Common.Application.Notifications.UserNotifications.UseCases.GetUnread
 using MMCA.Common.Application.Notifications.UserNotifications.UseCases.MarkAllRead;
 using MMCA.Common.Application.Notifications.UserNotifications.UseCases.MarkRead;
 using MMCA.Common.Application.UseCases.Contracts;
-using MMCA.Common.Domain.Notifications.PushNotifications;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Notifications.PushNotifications;
 using MMCA.Common.Shared.Notifications.UserNotifications;
@@ -37,6 +36,18 @@ public sealed class NotificationDependencyInjectionTests
 
         descriptor.Should().NotBeNull();
         descriptor!.ImplementationType.Should().Be(expectedImplementation);
+    }
+
+    // NTF-2: the dead-letter callback that keeps a notification from staying pending forever.
+    [Fact]
+    public void AddNotificationApplicationServices_RegistersTheDeliveryPageDeadLetterHandler()
+    {
+        var services = new ServiceCollection();
+        services.AddNotificationApplicationServices();
+
+        services.Should().ContainSingle(d =>
+            d.ServiceType == typeof(IInternalCommandDeadLetterHandler<DeliverPushNotificationPageInternalCommand>)
+            && d.ImplementationType == typeof(DeliverPushNotificationPageDeadLetterHandler));
     }
 
     [Fact]
@@ -109,20 +120,13 @@ public sealed class NotificationDependencyInjectionTests
 
     private sealed class StubRecipientProvider : INotificationRecipientProvider
     {
-        public Task<IReadOnlyList<UserIdentifierType>> GetRecipientUserIdsAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<UserIdentifierType>>([1]);
-    }
+        public Task<IReadOnlyList<UserIdentifierType>> GetRecipientPageAsync(
+            UserIdentifierType? afterUserId,
+            int take,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<UserIdentifierType>>(afterUserId is null ? [1] : []);
 
-    [Fact]
-    public void AddNotificationApplicationServices_RegistersNavigationPopulator()
-    {
-        var services = new ServiceCollection();
-        services.AddNotificationApplicationServices();
-
-        ServiceDescriptor? descriptor = services.FirstOrDefault(
-            d => d.ServiceType == typeof(INavigationPopulator<PushNotification>));
-
-        descriptor.Should().NotBeNull();
+        public Task<int> CountRecipientsAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
     }
 
     [Fact]

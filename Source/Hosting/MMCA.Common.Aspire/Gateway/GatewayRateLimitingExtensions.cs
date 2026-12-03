@@ -6,11 +6,9 @@ using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.RateLimiting;
-using MMCA.Common.Shared.Resilience;
 
 namespace MMCA.Common.Aspire.Gateway;
 
@@ -79,27 +77,6 @@ public static class GatewayRateLimitingExtensions
 
     /// <summary>The header a trusted caller forwards the end visitor's address in.</summary>
     private const string ForwardedForHeaderName = "X-Forwarded-For";
-
-    /// <summary>
-    /// Wraps a rate limiter's <c>OnRejected</c> callback so every 429 carries a <c>Retry-After</c>
-    /// header, in whole seconds rounded up, whenever the rejecting lease has a
-    /// <see cref="MetadataName.RetryAfter"/> hint (the fixed-window limiter does; a concurrency
-    /// rejection does not, and sends no header). A callback configured before this registration
-    /// still runs, after the header is written.
-    /// </summary>
-    /// <param name="previous">The callback already configured, if any.</param>
-    /// <returns>The callback to assign to <c>RateLimiterOptions.OnRejected</c>.</returns>
-    internal static Func<OnRejectedContext, CancellationToken, ValueTask> WithRetryAfterHeader(
-        Func<OnRejectedContext, CancellationToken, ValueTask>? previous) =>
-        (context, cancellationToken) =>
-        {
-            if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-            {
-                context.HttpContext.Response.Headers.RetryAfter = RetryAfterHeader.Format(retryAfter);
-            }
-
-            return previous?.Invoke(context, cancellationToken) ?? ValueTask.CompletedTask;
-        };
 
     /// <summary>
     /// Path prefixes that are exempt whatever the configuration says: liveness/readiness probes and
@@ -269,7 +246,7 @@ public static class GatewayRateLimitingExtensions
             // The visitor's own window: the same partition key a direct request from that address
             // takes. The route policies key on the same address through this item.
             httpContext.Items[TrustedCallerVisitorIpItemKey] = visitorIp;
-            return FixedWindowPartition(visitorIp.ToString(), settings, timeProvider);
+            return FixedWindowPartition(ClientAddressKey.For(visitorIp)!, settings, timeProvider);
         }
 
         if (IsExemptFromLimiters(httpContext, settings))
@@ -277,7 +254,8 @@ public static class GatewayRateLimitingExtensions
             return RateLimitPartition.GetNoLimiter(BypassPartitionKey);
         }
 
-        var clientIp = httpContext.Connection.RemoteIpAddress?.ToString();
+        // The shared key (IPv6 /64, IPv4-mapped unmapped), the same one the visitor window above takes.
+        var clientIp = ClientAddressKey.For(httpContext.Connection.RemoteIpAddress);
         if (clientIp is null)
         {
             // Fail open rather than collapsing every unattributable request into one shared bucket,
@@ -409,7 +387,7 @@ public static class GatewayRateLimitingExtensions
 
                 // OnRejected is one shared slot on RateLimiterOptions, so the route-policy registration
                 // in MMCA.Common.Gateway installs the same header writer; each chains the one before it.
-                options.OnRejected = WithRetryAfterHeader(options.OnRejected);
+                options.OnRejected = RetryAfterRejection.WithRetryAfterHeader(options.OnRejected);
 
                 // Chained, so a request must satisfy the per-IP window AND the replica-wide
                 // concurrency ceiling. Assignment (not AddPolicy), so calling this twice replaces

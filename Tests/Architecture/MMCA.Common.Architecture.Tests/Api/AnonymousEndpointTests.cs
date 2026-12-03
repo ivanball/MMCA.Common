@@ -26,6 +26,11 @@ public sealed class AnonymousEndpointTests : AnonymousEndpointTestsBase
         "MMCA.Common.API.Controllers.AuthControllerBase.LoginAsync",
         "MMCA.Common.API.Controllers.AuthControllerBase.RegisterAsync",
         "MMCA.Common.API.Controllers.AuthControllerBase.RefreshAsync",
+        // Token-only sign-out (UI-502): the Blazor web head posts the refresh cookie server-to-server
+        // when the browser deletes its session cookies, and holds no access token it could present.
+        // The refresh token is the proof, exactly as for refresh; it ends only the live session that
+        // token names and always answers 204, so it reveals nothing. Not throttled, like refresh.
+        "MMCA.Common.API.Controllers.AuthControllerBase.EndSessionAsync",
         // The OAuth completion code is the caller's only credential at this point: it is single-use
         // and burned on first exchange.
         "MMCA.Common.API.Controllers.OAuthControllerBase.ExchangeAsync",

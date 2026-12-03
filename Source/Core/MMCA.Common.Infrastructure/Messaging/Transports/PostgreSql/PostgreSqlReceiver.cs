@@ -14,7 +14,11 @@ namespace MMCA.Common.Infrastructure.Messaging.Transports.PostgreSql;
 /// while they are in flight. It sleeps until a <c>LISTEN</c> notification for the queue arrives, the
 /// next row becomes due, or <see cref="PostgreSqlReceiverOptions.PollInterval"/> passes, whichever comes
 /// first. A row whose processing is cut short by the host stopping has its claim released, so another
-/// receiver takes it at once.
+/// receiver takes it at once; a row whose settle failed is hidden for
+/// <see cref="BrokerTransportPolicies.SettleFailureBackoff"/> first. A row claimed more than
+/// <see cref="PostgreSqlReceiverOptions.MaxUnexplainedClaims"/> times without a decision (its consumer
+/// keeps crashing or hanging the process) is dead-lettered as <see cref="DeliveryLimitReason"/> instead of
+/// being handed to the pipeline again.
 /// <para>
 /// The receiver never stops the host: a database outage is logged as a Warning and retried every
 /// <see cref="RetryDelay"/>.
@@ -22,6 +26,15 @@ namespace MMCA.Common.Infrastructure.Messaging.Transports.PostgreSql;
 /// </summary>
 internal sealed partial class PostgreSqlReceiver : BackgroundService
 {
+    /// <summary>
+    /// The dead-letter reason for a row claimed more than
+    /// <see cref="PostgreSqlReceiverOptions.MaxUnexplainedClaims"/> times without a decision, which is
+    /// what a message that crashes or hangs its consumer looks like from the queue.
+    /// </summary>
+    internal const string DeliveryLimitReason = "delivery-limit";
+
+    private const string TransportTag = "postgresql";
+
     /// <summary>The wait after a failed claim, listen or startup step.</summary>
     internal static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
 
@@ -218,12 +231,28 @@ internal sealed partial class PostgreSqlReceiver : BackgroundService
         }
     }
 
+    /// <summary>
+    /// How many claims of <paramref name="message"/>, before this one, ended without a decision: every
+    /// claim but the current one minus the second-level redeliveries the pipeline asked for.
+    /// </summary>
+    internal static int UnexplainedClaims(PostgreSqlClaimedMessage message)
+    {
+        var redeliveries = message.Headers.TryGetValue(BrokerHeaders.RedeliveryCount, out var value)
+            && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
+                ? parsed
+                : 0;
+
+        return Math.Max(0, message.DeliveryCount - 1 - redeliveries);
+    }
+
     private async Task ProcessAsync(PostgreSqlClaimedMessage message, CancellationToken stoppingToken)
     {
         var incoming = new IncomingBrokerMessage(message.Body, message.Headers, message.Id.ToString(CultureInfo.InvariantCulture));
         try
         {
-            var disposition = await _pipeline.ProcessAsync(incoming, stoppingToken).ConfigureAwait(false);
+            BrokerDisposition disposition = UnexplainedClaims(message) >= PostgreSqlReceiverOptions.MaxUnexplainedClaims
+                ? DeliveryLimitReached(message)
+                : await _pipeline.ProcessAsync(incoming, stoppingToken).ConfigureAwait(false);
 
             // Settled without the host's token: once the pipeline has decided, the decision is written
             // even when the host starts stopping meanwhile.
@@ -238,8 +267,49 @@ internal sealed partial class PostgreSqlReceiver : BackgroundService
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            LogSettleFailed(_logger, ex, message.Id, _topology.QueueName);
-            await ReleaseQuietlyAsync(message).ConfigureAwait(false);
+            LogSettleFailed(_logger, ex, message.Id, _topology.QueueName, BrokerTransportPolicies.SettleFailureBackoff);
+            BrokerMetrics.SettleFailureCounter.Add(
+                1,
+                new KeyValuePair<string, object?>("transport", TransportTag),
+                new KeyValuePair<string, object?>("queue", _topology.QueueName));
+            await BackOffQuietlyAsync(message).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Dead-letters a row its consumers never got to decide on, logged and counted like any fault.</summary>
+    private BrokerDisposition.DeadLetter DeliveryLimitReached(PostgreSqlClaimedMessage message)
+    {
+        var eventName = message.Headers.TryGetValue(BrokerHeaders.EventName, out var name) ? name : "unknown";
+        var claims = UnexplainedClaims(message);
+        LogDeliveryLimitReached(_logger, message.Id, eventName, _topology.QueueName, claims);
+        BrokerMetrics.FaultCounter.Add(
+            1,
+            new KeyValuePair<string, object?>("event_type", eventName),
+            new KeyValuePair<string, object?>("queue", _topology.QueueName));
+
+        return new BrokerDisposition.DeadLetter(
+            DeliveryLimitReason,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"Claimed {claims} times without a decision (the consumer crashed, hung or could not settle); the limit is {PostgreSqlReceiverOptions.MaxUnexplainedClaims}."));
+    }
+
+    /// <summary>
+    /// Releases a row whose settle failed, hidden for <see cref="BrokerTransportPolicies.SettleFailureBackoff"/>
+    /// (a redelivery with its headers unchanged, so it spends no redelivery budget): a settle that fails
+    /// every time would otherwise re-claim the row at once, in a hot loop.
+    /// </summary>
+    private async Task BackOffQuietlyAsync(PostgreSqlClaimedMessage message)
+    {
+        try
+        {
+            await _store.RedeliverAsync(message, BrokerTransportPolicies.SettleFailureBackoff, message.Headers, CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The lease expires on its own, and the row is claimable again then.
+            LogReleaseFailed(_logger, ex, message.Id, _topology.QueueName);
         }
     }
 
@@ -364,8 +434,11 @@ internal sealed partial class PostgreSqlReceiver : BackgroundService
     [LoggerMessage(Level = LogLevel.Warning, Message = "PostgreSQL message {RowId} on queue {Queue} was settled after its lease had passed to another claim; the other claim settles it")]
     private static partial void LogLeaseLost(ILogger logger, long rowId, string queue);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "PostgreSQL message {RowId} on queue {Queue} could not be settled; its claim is released")]
-    private static partial void LogSettleFailed(ILogger logger, Exception ex, long rowId, string queue);
+    [LoggerMessage(Level = LogLevel.Error, Message = "PostgreSQL message {RowId} on queue {Queue} could not be settled; it is offered again in {Backoff}")]
+    private static partial void LogSettleFailed(ILogger logger, Exception ex, long rowId, string queue, TimeSpan backoff);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "PostgreSQL message {RowId} ({EventName}) on queue {Queue} was claimed {Claims} times without a decision; dead-lettered as delivery-limit")]
+    private static partial void LogDeliveryLimitReached(ILogger logger, long rowId, string eventName, string queue, int claims);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "PostgreSQL claim release for message {RowId} on queue {Queue} failed; the lease expires instead")]
     private static partial void LogReleaseFailed(ILogger logger, Exception ex, long rowId, string queue);

@@ -37,7 +37,8 @@ public sealed class IdempotencyFilterTests
         Mock<ICacheService>? sharedCache = null,
         IDistributedLock? distributedLock = null,
         string? body = null,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null,
+        string? path = null)
     {
         var cache = sharedCache ?? new Mock<ICacheService>();
         var services = new ServiceCollection();
@@ -51,6 +52,13 @@ public sealed class IdempotencyFilterTests
 
         var httpContext = new DefaultHttpContext { RequestServices = serviceProvider };
         httpContext.Request.Method = method;
+        if (path is not null)
+        {
+            var queryStart = path.IndexOf('?', StringComparison.Ordinal);
+            httpContext.Request.Path = queryStart < 0 ? path : path[..queryStart];
+            httpContext.Request.QueryString = queryStart < 0 ? QueryString.Empty : new QueryString(path[queryStart..]);
+        }
+
         if (body is not null)
             httpContext.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));
 
@@ -839,6 +847,69 @@ public sealed class IdempotencyFilterTests
             .Should().BeFalse("a rejected reuse is not a replay");
     }
 
+    // API-101: the cache key is the route TEMPLATE, so PUT /orders/1 and PUT /orders/2 with one client
+    // key and one body share an entry. The stored target (path and query) tells them apart.
+    [Fact]
+    public async Task SameKeyAndBody_DifferentRequestTarget_IsRejectedAsUnprocessable()
+    {
+        var idempotencyKey = $"different-target-{Guid.NewGuid()}";
+
+        var stored = await CaptureStoredRecordAsync(
+            idempotencyKey, "{\"amount\":10}", new ObjectResult(new { id = 1 }) { StatusCode = 200 }, path: "/orders/1");
+        stored!.RequestTargetHash.Should().NotBeNull("a new record stores the target it answered");
+
+        var (context, cache) = CreateContext(
+            idempotencyKey, userId: "1", method: "POST", routeTemplate: "Orders", body: "{\"amount\":10}", path: "/orders/2");
+        cache.Setup(x => x.GetAsync<IdempotencyRecord>(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(stored);
+
+        var nextCalled = false;
+        await CreateSut().OnActionExecutionAsync(context, () =>
+        {
+            nextCalled = true;
+            return Task.FromResult(new ActionExecutedContext(
+                new ActionContext(context.HttpContext, context.RouteData, context.ActionDescriptor),
+                [], null!));
+        });
+
+        nextCalled.Should().BeFalse("the other resource's response must never be replayed, nor the request run");
+        context.Result.Should().BeOfType<ObjectResult>()
+            .Which.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
+        ((ProblemDetails)((ObjectResult)context.Result!).Value!).Detail
+            .Should().Be("The Idempotency-Key was already used for a different request target.");
+        context.HttpContext.Response.Headers.ContainsKey("X-Idempotent-Replay").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SameKeyBodyAndTarget_Replays()
+    {
+        var idempotencyKey = $"same-target-{Guid.NewGuid()}";
+
+        var stored = await CaptureStoredRecordAsync(
+            idempotencyKey, "{\"amount\":10}", new ObjectResult(new { id = 1 }) { StatusCode = 200 }, path: "/orders/1?expand=lines");
+
+        var (context, cache) = CreateContext(
+            idempotencyKey, userId: "1", routeTemplate: "Orders", body: "{\"amount\":10}", path: "/orders/1?expand=lines");
+        cache.Setup(x => x.GetAsync<IdempotencyRecord>(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(stored);
+
+        await CreateSut().OnActionExecutionAsync(context, () => throw new InvalidOperationException("must replay"));
+
+        context.HttpContext.Response.Headers["X-Idempotent-Replay"].ToString().Should().Be("true");
+    }
+
+    [Fact]
+    public async Task ARecordStoredBeforeTargetsWereRecorded_StillReplaysOnTheBodyAlone()
+    {
+        var (context, cache) = CreateContext($"legacy-{Guid.NewGuid()}", path: "/orders/2");
+        cache.Setup(x => x.GetAsync<IdempotencyRecord>(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new IdempotencyRecord(200, "{\"id\":1}", EmptyBodyHash));
+
+        await CreateSut().OnActionExecutionAsync(context, () => throw new InvalidOperationException("must replay"));
+
+        context.Result.Should().BeOfType<ContentResult>().Which.StatusCode.Should().Be(200);
+    }
+
     [Fact]
     public async Task BodylessRequest_StoresAndReplays()
     {
@@ -976,9 +1047,10 @@ public sealed class IdempotencyFilterTests
     private static async Task<IdempotencyRecord?> CaptureStoredRecordAsync(
         string idempotencyKey,
         string? body,
-        IActionResult result)
+        IActionResult result,
+        string? path = null)
     {
-        var (context, cache) = CreateContext(idempotencyKey, userId: "1", routeTemplate: "Orders", body: body);
+        var (context, cache) = CreateContext(idempotencyKey, userId: "1", routeTemplate: "Orders", body: body, path: path);
 
         IdempotencyRecord? stored = null;
         cache.Setup(x => x.GetAsync<IdempotencyRecord>(It.IsAny<string>(), It.IsAny<CancellationToken>()))

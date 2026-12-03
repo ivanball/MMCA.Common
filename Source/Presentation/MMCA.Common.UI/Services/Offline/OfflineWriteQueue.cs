@@ -26,10 +26,12 @@ namespace MMCA.Common.UI.Services.Offline;
 /// without being sent; an entry whose kind has no handler is skipped and kept. A handler result that
 /// is a transport failure, a timeout, or an unavailable, too-many-requests or unauthorized error keeps
 /// the entry with one more attempt and stops the pass, since every later write would fail the same
-/// way; so does a handler that throws. An unexpected error (a 500, and every 5xx the reader does not
-/// name, 502 and 504 included) keeps the entry with one more attempt but CONTINUES the pass, so one
-/// write the server keeps failing never holds back the writes behind it; nothing is discarded by
-/// attempt count, <see cref="OfflineWriteQueueOptions.MaxAge"/> bounds it. A commit with an unknown
+/// way; so does a handler that throws a transport fault (<see cref="HttpRequestException"/> or
+/// <see cref="IOException"/>). An unexpected error (a 500, and every 5xx the reader does not
+/// name, 502 and 504 included), and a handler that throws anything else, keeps the entry with one
+/// more attempt but CONTINUES the pass, so one write the server or its handler keeps failing never
+/// holds back the writes behind it; nothing is discarded by attempt count,
+/// <see cref="OfflineWriteQueueOptions.MaxAge"/> bounds it. A commit with an unknown
 /// outcome (<see cref="CommitOutcomeUnknown"/>) is never kept for another attempt, because the write
 /// may already be durable and a resend would run it again: it settles as
 /// <see cref="OfflineWriteOutcome.Rejected"/>, with the result carrying the code so the app can read
@@ -307,6 +309,16 @@ public sealed partial class OfflineWriteQueue : IOfflineWriteQueue, IDisposable
         || string.Equals(error.Code, HttpResultExecutor.TimeoutErrorCode, StringComparison.Ordinal)
         || error.Type is ErrorType.Unavailable or ErrorType.TooManyRequests or ErrorType.Unauthorized;
 
+    /// <summary>
+    /// A handler throw that is a connection fault rather than a fault of this write: the shapes
+    /// <see cref="HttpResultExecutor"/> maps to <see cref="HttpResultExecutor.TransportErrorCode"/>
+    /// when a handler goes through it (the request got no answer, or the stream broke mid-body). A
+    /// handler that bypasses the executor and lets one escape would otherwise send every later write
+    /// into the same dead network, so it stops the pass like <see cref="StopsThePass"/>.
+    /// </summary>
+    private static bool IsTransportThrow(Exception exception) =>
+        exception is HttpRequestException or IOException;
+
     private static TimeSpan NextDelay(TimeSpan delay) =>
         delay >= MaxRetryDelay / 2 ? MaxRetryDelay : delay * 2;
 
@@ -364,7 +376,16 @@ public sealed partial class OfflineWriteQueue : IOfflineWriteQueue, IDisposable
             {
                 LogHandlerFailed(exception, write.Kind, write.Id);
                 await CountAttemptAsync(write, cancellationToken);
-                return (settled, true);
+                if (IsTransportThrow(exception))
+                {
+                    return (settled, true);
+                }
+
+                // Any other throw is about this write (a payload the handler cannot read, a bug in
+                // its kind): keep it like an unexpected error and go on, so it never holds back
+                // the writes behind it. MaxAge bounds it.
+                kept = true;
+                continue;
             }
 
             var verdict = Classify(result);
@@ -478,7 +499,47 @@ public sealed partial class OfflineWriteQueue : IOfflineWriteQueue, IDisposable
     private async Task SettleAsync(PendingWrite write, OfflineWriteOutcome outcome, Result? result, CancellationToken cancellationToken)
     {
         await MutateAsync(entries => entries.RemoveAll(w => w.Id == write.Id) > 0, cancellationToken);
-        WriteSettled?.Invoke(this, new OfflineWriteSettledEventArgs(write, outcome, result));
+        RaiseWriteSettled(new OfflineWriteSettledEventArgs(write, outcome, result));
+    }
+
+    /// <summary>
+    /// Raises <see cref="WriteSettled"/> one subscriber at a time, each isolated: the entry is already
+    /// gone from the store, so a throwing subscriber must not end the pass (leaving the writes after
+    /// it untried) or replace the settled count a foreground caller is waiting for.
+    /// </summary>
+    private void RaiseWriteSettled(OfflineWriteSettledEventArgs args)
+    {
+        foreach (var subscriber in WriteSettled?.GetInvocationList() ?? [])
+        {
+            try
+            {
+                ((EventHandler<OfflineWriteSettledEventArgs>)subscriber).Invoke(this, args);
+            }
+#pragma warning disable CA1031 // A subscriber's failure is its own; the queue logs it and carries on
+            catch (Exception exception)
+#pragma warning restore CA1031
+            {
+                LogSubscriberFailed(exception, nameof(WriteSettled));
+            }
+        }
+    }
+
+    /// <summary>Raises <see cref="PendingChanged"/> one subscriber at a time, each isolated like <see cref="RaiseWriteSettled"/>.</summary>
+    private void RaisePendingChanged()
+    {
+        foreach (var subscriber in PendingChanged?.GetInvocationList() ?? [])
+        {
+            try
+            {
+                ((EventHandler)subscriber).Invoke(this, EventArgs.Empty);
+            }
+#pragma warning disable CA1031 // A subscriber's failure is its own; the queue logs it and carries on
+            catch (Exception exception)
+#pragma warning restore CA1031
+            {
+                LogSubscriberFailed(exception, nameof(PendingChanged));
+            }
+        }
     }
 
     private Task<bool> CountAttemptAsync(PendingWrite write, CancellationToken cancellationToken) =>
@@ -520,7 +581,7 @@ public sealed partial class OfflineWriteQueue : IOfflineWriteQueue, IDisposable
 
         if (changed)
         {
-            PendingChanged?.Invoke(this, EventArgs.Empty);
+            RaisePendingChanged();
         }
 
         return changed;
@@ -602,6 +663,9 @@ public sealed partial class OfflineWriteQueue : IOfflineWriteQueue, IDisposable
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Offline write replay handler for {Kind} failed on entry {WriteId}; the entry is kept for a later replay")]
     private partial void LogHandlerFailed(Exception exception, string kind, Guid writeId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "An offline write queue {EventName} subscriber failed; the queue carries on")]
+    private partial void LogSubscriberFailed(Exception exception, string eventName);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Offline write replay started on reconnect failed")]
     private partial void LogBackgroundReplayFailed(Exception exception);

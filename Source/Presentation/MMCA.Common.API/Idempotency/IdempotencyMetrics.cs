@@ -24,11 +24,16 @@ internal static class IdempotencyMetrics
     internal const string ConflictKindBodyMismatch = "body_mismatch";
 
     /// <summary>
+    /// Conflict tag value for a key reused against a different concrete path or query than the stored one.
+    /// </summary>
+    internal const string ConflictKindTargetMismatch = "target_mismatch";
+
+    /// <summary>
     /// Conflict tag value for a duplicate that arrived while the original was still executing.
     /// </summary>
     internal const string ConflictKindInFlight = "in_flight";
 
-    /// <summary>Tag name carrying which of the two conflict shapes was recorded.</summary>
+    /// <summary>Tag name carrying which of the three conflict shapes was recorded.</summary>
     private const string ConflictKindTag = "kind";
 
     private static readonly Meter Meter = new(MeterName);
@@ -41,7 +46,7 @@ internal static class IdempotencyMetrics
     private static readonly Counter<long> ConflictCounter = Meter.CreateCounter<long>(
         "idempotency.conflict",
         unit: "{request}",
-        description: "Duplicate requests rejected, tagged by kind (body_mismatch or in_flight).");
+        description: "Duplicate requests rejected, tagged by kind (body_mismatch, target_mismatch or in_flight).");
 
     private static readonly Counter<long> DegradedCounter = Meter.CreateCounter<long>(
         "idempotency.degraded",
@@ -56,6 +61,7 @@ internal static class IdempotencyMetrics
     /// </summary>
     /// <param name="kind">
     /// <see cref="ConflictKindBodyMismatch"/> for a key reused with a different payload,
+    /// <see cref="ConflictKindTargetMismatch"/> for a key reused against a different path or query,
     /// <see cref="ConflictKindInFlight"/> for a duplicate whose original is still running.
     /// </param>
     internal static void RecordConflict(string kind) =>

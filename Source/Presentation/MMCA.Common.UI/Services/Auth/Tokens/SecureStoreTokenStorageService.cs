@@ -9,7 +9,7 @@ namespace MMCA.Common.UI.Services.Auth.Tokens;
 /// <see cref="WasmTokenStorageService"/> is for the browser. A token read back from the store can be
 /// hours or days old, so returning it verbatim would hand every caller (the delegating handler, the
 /// auth-state provider, SignalR) an expired bearer; reading through the expiry check refreshes
-/// proactively, <see cref="ExpirySkew"/> ahead of the actual expiry.
+/// proactively, <see cref="JwtTokenInfo.DefaultExpirySkew"/> ahead of the actual expiry.
 /// <para>
 /// <b>A definitive "no session" ends the session here.</b> When the refresher reports
 /// <see cref="TokenAcquisition.NoSession"/> for a pair this device held (the session was revoked from
@@ -58,8 +58,6 @@ public sealed class SecureStoreTokenStorageService(
     IDeviceMetadataReporter? deviceMetadataReporter = null,
     ILogger<SecureStoreTokenStorageService>? logger = null) : ISessionAwareTokenStorage, IDisposable
 {
-    private static readonly TimeSpan ExpirySkew = TimeSpan.FromSeconds(30);
-
     private static readonly Lock HydrateSync = new();
 
     private static readonly Lock SessionEndedSync = new();
@@ -113,7 +111,7 @@ public sealed class SecureStoreTokenStorageService(
     public async Task<string?> GetAccessTokenAsync()
     {
         var stored = await store.GetAccessTokenAsync();
-        if (JwtTokenInfo.IsFresh(stored, ExpirySkew))
+        if (JwtTokenInfo.IsFresh(stored, JwtTokenInfo.DefaultExpirySkew))
         {
             return stored;
         }

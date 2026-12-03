@@ -102,8 +102,8 @@ public sealed class InboxEventNameParityTests
     {
         public List<string> EventTypes { get; } = [];
 
-        public Task<bool> IsProcessedAsync(Guid messageId, string consumer, CancellationToken cancellationToken) =>
-            Task.FromResult(false);
+        public Task<IReadOnlySet<string>> GetProcessedConsumersAsync(Guid messageId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>(StringComparer.Ordinal));
 
         public Task RecordAsync(Guid messageId, string eventType, string consumer, CancellationToken cancellationToken)
         {

@@ -252,6 +252,20 @@ public class DeliverPushNotificationPageInternalCommandHandlerTests
         harness.Inbox.Select(u => u.UserId).Should().Equal(3, 5, 7);
     }
 
+    // M2: each page reads only its own keyset page from the provider, and the send counts through
+    // the count member instead of loading the audience.
+    [Fact]
+    public async Task EachPage_ReadsOnlyItsKeysetPageFromTheProvider()
+    {
+        var harness = new PushDeliveryHarness(recipientCount: 5) { PageSize = 2 };
+
+        Result<PushNotificationDTO> result = await harness.SendAndDeliverAsync(CreateCommand());
+
+        harness.RecipientPageReads.Should().Equal((null, 2), (101, 2), (103, 2));
+        harness.RecipientProvider.Verify(x => x.CountRecipientsAsync(It.IsAny<CancellationToken>()), Times.Once);
+        result.Value!.RecipientCount.Should().Be(5);
+    }
+
     // -- At-least-once safety --
     [Fact]
     public async Task ARerunOfACommittedPage_WritesSendsAndSchedulesNothing()
@@ -313,6 +327,51 @@ public class DeliverPushNotificationPageInternalCommandHandlerTests
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle().Which.Code.Should().Be("InternalCommand.Write");
+    }
+
+    // -- NTF-2: a dead-lettered page marks its notification failed --
+    [Fact]
+    public async Task ADeadLetteredPage_MarksAPendingNotificationFailed_AndSaves()
+    {
+        var harness = new PushDeliveryHarness(recipientCount: 3) { PageSize = 2 };
+        await harness.CreateSendHandler().HandleAsync(CreateCommand());
+        harness.UnitOfWork.Invocations.Clear();
+
+        await harness.CreateDeadLetterHandler().HandleAsync(
+            harness.Scheduled[0],
+            new InternalCommandDeadLetterNotice(Guid.NewGuid(), "attempts_exhausted", "page failed", 5));
+
+        harness.Notifications[0].Status.Should().Be(PushNotificationStatus.Failed);
+        harness.UnitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        harness.Log.Should().Contain(e => e.Level == LogLevel.Warning && e.Message.Contains("dead-lettered", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ADeadLetteredPage_OfANotificationAlreadyFailed_SavesNothing()
+    {
+        var harness = new PushDeliveryHarness(recipientCount: 3) { PageSize = 2 };
+        await harness.CreateSendHandler().HandleAsync(CreateCommand());
+        harness.Notifications[0].MarkAsFailed();
+        harness.UnitOfWork.Invocations.Clear();
+
+        await harness.CreateDeadLetterHandler().HandleAsync(
+            harness.Scheduled[0],
+            new InternalCommandDeadLetterNotice(Guid.NewGuid(), "attempts_exhausted", "page failed", 5));
+
+        harness.UnitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ADeadLetteredPage_OfADeletedNotification_DoesNothing()
+    {
+        var harness = new PushDeliveryHarness();
+
+        Func<Task> handle = () => harness.CreateDeadLetterHandler().HandleAsync(
+            new DeliverPushNotificationPageInternalCommand(42, null),
+            new InternalCommandDeadLetterNotice(Guid.NewGuid(), "handler_missing", "no handler", 1));
+
+        await handle.Should().NotThrowAsync();
+        harness.UnitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // -- The command's contract --

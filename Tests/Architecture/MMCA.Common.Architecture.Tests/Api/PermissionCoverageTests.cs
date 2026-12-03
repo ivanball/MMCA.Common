@@ -1,3 +1,4 @@
+using MMCA.Common.API.Authorization;
 using MMCA.Common.API.Controllers;
 using MMCA.Common.Architecture.Tests.PermissionCoverageFixtures;
 using MMCA.Common.Mcp;
@@ -5,6 +6,7 @@ using MMCA.Common.Shared.Auth.Permissions;
 using MMCA.Common.Shared.Notifications;
 using MMCA.Common.Testing.Architecture;
 using MMCA.Common.UI;
+using MMCA.Common.UI.Authorization;
 
 namespace MMCA.Common.Architecture.Tests.Api;
 
@@ -97,4 +99,18 @@ public sealed class PermissionCoverageRuleTests
     [Fact]
     public void TheScan_CountsEveryShape() =>
         ArchitectureRules.CountNamedPermissions(Fixtures).Should().BeGreaterThanOrEqualTo(4);
+
+    // The rule keeps its own copies of the two policy prefixes because the package takes no framework
+    // reference. If either framework prefix changes, a hand-written [Authorize(Policy)] stops being
+    // recognized as a permission reference, so the copies are pinned to the framework constants here.
+    [Theory]
+    [InlineData("PermissionPolicyPrefix", PermissionPolicy.Prefix)]
+    [InlineData("PagePermissionPolicyPrefix", PagePermissionPolicy.Prefix)]
+    public void TheRulePolicyPrefixes_MatchTheFrameworkConstants(string ruleField, string frameworkPrefix)
+    {
+        var field = typeof(ArchitectureRules).GetField(ruleField, BindingFlags.NonPublic | BindingFlags.Static);
+
+        field.Should().NotBeNull($"the rule declares {ruleField}");
+        field!.GetRawConstantValue().Should().Be(frameworkPrefix);
+    }
 }

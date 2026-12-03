@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
+using MMCA.Common.Shared.Auth;
 using MMCA.Common.Shared.Auth.Responses;
 using MMCA.Common.UI.Common;
 using MMCA.Common.UI.Resources;
@@ -98,7 +99,7 @@ public sealed partial class TwoFactorEnrollmentPanel : IDisposable
                 return;
             }
 
-            if (LoginRefusals.HasCode(result, LoginRefusals.RecentSignInRequiredCode))
+            if (LoginRefusals.HasCode(result, AuthErrorCodes.TwoFactorRecentSignInRequired))
             {
                 await OnRecentSignInRequired.InvokeAsync();
                 return;

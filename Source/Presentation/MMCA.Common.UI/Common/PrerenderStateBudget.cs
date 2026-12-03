@@ -92,7 +92,8 @@ public static class PrerenderStateBudget
 
             // PersistentComponentState takes no raw bytes publicly, so the measured JSON goes in as a
             // JsonElement: PersistAsJson writes it out token for token, without serializing TValue again.
-            // Counted only once PersistAsJson has accepted it, so a throw leaves the tally untouched.
+            // Counted only once PersistAsJson has accepted it, so a throw leaves the tally untouched
+            // (Fits only reads; the repeat-key restart happens in Add).
             using var document = JsonDocument.Parse(json);
             state.PersistAsJson(key, document.RootElement);
             tally.Add(key, json.Length);
@@ -108,22 +109,25 @@ public static class PrerenderStateBudget
 
         /// <summary>
         /// Whether <paramref name="bytes"/> more fit under <paramref name="budget"/>. A key already
-        /// counted means a new persistence pass, so the tally restarts from zero first.
+        /// counted means a new persistence pass, so it is measured against an empty tally. Reads only:
+        /// the restart is applied by <see cref="Add"/> after <c>PersistAsJson</c> has accepted the key,
+        /// so a key it rejects (a duplicate within one pass throws) leaves the running total intact.
         /// </summary>
-        public bool Fits(string key, int bytes, int budget)
+        public bool Fits(string key, int bytes, int budget) =>
+            (_keys.Contains(key) ? 0 : _totalBytes) + bytes <= budget;
+
+        /// <summary>
+        /// Counts an accepted key. A key already counted starts a new tally that holds only this key.
+        /// </summary>
+        public void Add(string key, int bytes)
         {
-            if (_keys.Contains(key))
+            if (!_keys.Add(key))
             {
                 _keys.Clear();
+                _keys.Add(key);
                 _totalBytes = 0;
             }
 
-            return _totalBytes + bytes <= budget;
-        }
-
-        public void Add(string key, int bytes)
-        {
-            _keys.Add(key);
             _totalBytes += bytes;
         }
     }

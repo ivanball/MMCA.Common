@@ -14,7 +14,11 @@ public sealed class MemoryCacheServiceTests : IDisposable
     public MemoryCacheServiceTests() =>
         _sut = new MemoryCacheService(_cache);
 
-    public void Dispose() => _cache.Dispose();
+    public void Dispose()
+    {
+        _sut.Dispose();
+        _cache.Dispose();
+    }
 
     // -- Default expiration (L57) --
     // Every other store applies CacheSettings.DefaultDuration to an entry written without an
@@ -47,6 +51,47 @@ public sealed class MemoryCacheServiceTests : IDisposable
         value.Should().Be(7);
         calls.Should().Be(1);
         (await _sut.GetAsync<int>("int-factory")).Should().Be(7);
+    }
+
+    // -- Entry limit (CA-4) --
+    // The container builds the store over a cache it owns, bounded by Cache:MemoryEntryLimit, so a
+    // high-cardinality key set cannot grow the process without bound.
+    [Fact]
+    public async Task CreateOwned_WithAnEntryLimit_NeverHoldsMoreEntriesThanTheLimit()
+    {
+        using var sut = MemoryCacheService.CreateOwned(Options.Create(new CacheSettings { MemoryEntryLimit = 2 }));
+
+        for (var i = 0; i < 5; i++)
+        {
+            await sut.SetAsync(string.Create(CultureInfo.InvariantCulture, $"limited:{i}"), i);
+        }
+
+        var held = 0;
+        for (var i = 0; i < 5; i++)
+        {
+            var (found, _) = await sut.TryGetAsync<int>(string.Create(CultureInfo.InvariantCulture, $"limited:{i}"));
+            held += found ? 1 : 0;
+        }
+
+        held.Should().BeInRange(1, 2);
+    }
+
+    // -- Shared instance, no serialization (CA-5) --
+    // A documented difference from the two-level store, which serializes through L2 and hands each
+    // reader its own copy: here every reader gets the stored object itself, so a mutation is seen by
+    // every later reader. Pinned so the difference cannot change silently.
+    [Fact]
+    public async Task GetAsync_ReturnsTheStoredInstanceItself_SoAMutationIsSeenByLaterReaders()
+    {
+        var stored = new List<string> { "a" };
+        await _sut.SetAsync("mutable", stored);
+
+        var first = await _sut.GetAsync<List<string>>("mutable");
+        first!.Add("b");
+        var second = await _sut.GetAsync<List<string>>("mutable");
+
+        first.Should().BeSameAs(stored);
+        second.Should().Equal("a", "b");
     }
 
     // ── GetAsync ──

@@ -81,6 +81,23 @@ public sealed class PostgreSqlTransportSqlTests
         Sql.Migrate.Should().NotContain("DROP");
     }
 
+    // MOD-103: the retention delete is batched, oldest first, and scoped to one queue, so it rides the
+    // (queue, dead_lettered_at) index and each consuming service owns its own dead letters.
+    [Fact]
+    public void PurgeDeadLetters_DeletesOneQueuesExpiredRowsInABatch_OldestFirst() =>
+        Sql.PurgeDeadLetters.Should().StartWith("DELETE FROM \"transport\".dead_letters WHERE id IN (")
+            .And.Contain("WHERE queue = @queue AND dead_lettered_at < now() - @retention")
+            .And.Contain("ORDER BY dead_lettered_at")
+            .And.Contain("LIMIT @limit");
+
+    [Fact]
+    public void CountDeadLetters_CountsOneQueue() =>
+        Sql.CountDeadLetters.Should().Be("SELECT count(*) FROM \"transport\".dead_letters WHERE queue = @queue");
+
+    [Fact]
+    public void Migrate_IndexesDeadLettersByQueueAndAge() =>
+        Sql.Migrate.Should().Contain("ix_dead_letters_queue ON \"transport\".dead_letters (queue, dead_lettered_at)");
+
     [Fact]
     public void ConfiguredSchemaAndRole_AreQuotedEverywhere()
     {

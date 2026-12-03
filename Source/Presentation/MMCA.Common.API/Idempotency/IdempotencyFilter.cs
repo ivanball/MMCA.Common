@@ -48,7 +48,9 @@ namespace MMCA.Common.API.Idempotency;
 /// called (only when the header is present, so ordinary traffic pays nothing). The action stage
 /// then hashes the buffered body and binds it to the cached record: replaying a stored response to
 /// a request that carries a DIFFERENT payload would silently swallow a genuinely new write, so a
-/// key reused with a different body is answered 422 rather than replayed.
+/// key reused with a different body is answered 422 rather than replayed. The concrete path and query
+/// are bound the same way (ADR-017): the cache key holds the route template, so a key reused against
+/// another resource behind it (<c>PUT /orders/1</c> then <c>PUT /orders/2</c>) is answered 422 too.
 /// </para>
 /// <para>
 /// The cache and the lock are treated as best-effort infrastructure. A cache read, a cache write or
@@ -137,11 +139,13 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
         }
 
         var cacheKey = BuildCacheKey(context, idempotencyKey);
-        var requestBodyHash = await ComputeRequestBodyHashAsync(context.HttpContext).ConfigureAwait(false);
+        var fingerprint = new RequestFingerprint(
+            await ComputeRequestBodyHashAsync(context.HttpContext).ConfigureAwait(false),
+            ComputeRequestTargetHash(context.HttpContext.Request));
         var cache = context.HttpContext.RequestServices.GetRequiredService<ICacheService>();
 
         // Fast path: return cached response without acquiring a lock
-        if (await TryReplayAsync(context, cache, cacheKey, requestBodyHash).ConfigureAwait(false))
+        if (await TryReplayAsync(context, cache, cacheKey, fingerprint).ConfigureAwait(false))
             return;
 
         // Slow path. The lock has to span execute-and-store, so a duplicate cannot slip in between
@@ -149,11 +153,11 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
         var distributedLock = context.HttpContext.RequestServices.GetService<IDistributedLock>();
         if (distributedLock is null)
         {
-            await ExecuteUnderProcessLockAsync(context, next, cache, cacheKey, requestBodyHash).ConfigureAwait(false);
+            await ExecuteUnderProcessLockAsync(context, next, cache, cacheKey, fingerprint).ConfigureAwait(false);
             return;
         }
 
-        await ExecuteUnderDistributedLockAsync(context, next, cache, cacheKey, requestBodyHash, distributedLock)
+        await ExecuteUnderDistributedLockAsync(context, next, cache, cacheKey, fingerprint, distributedLock)
             .ConfigureAwait(false);
     }
 
@@ -194,6 +198,20 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
     }
 
     /// <summary>
+    /// Hashes the concrete request target, the path and the query string exactly as received, so a key
+    /// reused against another resource behind the same route template is refused instead of replayed.
+    /// </summary>
+    /// <remarks>
+    /// Stored as its own record field rather than mixed into the body hash, so a record written before
+    /// the field existed still answers its own identical retry.
+    /// </remarks>
+    private static string ComputeRequestTargetHash(HttpRequest request)
+    {
+        var target = string.Concat(request.Path.Value, request.QueryString.Value);
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(target)));
+    }
+
+    /// <summary>
     /// Runs the guarded section under the per-process stripe. Used when the host registers no
     /// <see cref="IDistributedLock"/>, which is the whole of a single-replica or test host.
     /// </summary>
@@ -202,15 +220,15 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
         ActionExecutionDelegate next,
         ICacheService cache,
         string cacheKey,
-        string requestBodyHash)
+        RequestFingerprint fingerprint)
     {
         using (await KeyLocks.AcquireAsync(cacheKey, context.HttpContext.RequestAborted).ConfigureAwait(false))
         {
             // Double-check: another request may have completed and cached while we waited
-            if (await TryReplayAsync(context, cache, cacheKey, requestBodyHash).ConfigureAwait(false))
+            if (await TryReplayAsync(context, cache, cacheKey, fingerprint).ConfigureAwait(false))
                 return;
 
-            await ExecuteAndStoreAsync(context, next, cache, cacheKey, requestBodyHash).ConfigureAwait(false);
+            await ExecuteAndStoreAsync(context, next, cache, cacheKey, fingerprint).ConfigureAwait(false);
         }
     }
 
@@ -241,7 +259,7 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
         ActionExecutionDelegate next,
         ICacheService cache,
         string cacheKey,
-        string requestBodyHash,
+        RequestFingerprint fingerprint,
         IDistributedLock distributedLock)
     {
         IAsyncDisposable? handle;
@@ -255,7 +273,7 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
         {
             IdempotencyMetrics.RecordDegraded();
             LogLockUnavailable(cacheKey, ex);
-            await ExecuteAndStoreAsync(context, next, cache, cacheKey, requestBodyHash).ConfigureAwait(false);
+            await ExecuteAndStoreAsync(context, next, cache, cacheKey, fingerprint).ConfigureAwait(false);
             return;
         }
 
@@ -263,7 +281,7 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
         {
             LogLockWaitTimedOut(cacheKey);
 
-            if (!await TryReplayAsync(context, cache, cacheKey, requestBodyHash).ConfigureAwait(false))
+            if (!await TryReplayAsync(context, cache, cacheKey, fingerprint).ConfigureAwait(false))
             {
                 IdempotencyMetrics.RecordConflict(IdempotencyMetrics.ConflictKindInFlight);
                 LogDuplicateInFlight(cacheKey);
@@ -276,10 +294,10 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
         await using (handle.ConfigureAwait(false))
         {
             // Double-check: the previous holder may have completed and cached while we waited
-            if (await TryReplayAsync(context, cache, cacheKey, requestBodyHash).ConfigureAwait(false))
+            if (await TryReplayAsync(context, cache, cacheKey, fingerprint).ConfigureAwait(false))
                 return;
 
-            await ExecuteAndStoreAsync(context, next, cache, cacheKey, requestBodyHash).ConfigureAwait(false);
+            await ExecuteAndStoreAsync(context, next, cache, cacheKey, fingerprint).ConfigureAwait(false);
         }
     }
 
@@ -289,10 +307,10 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
         ActionExecutionDelegate next,
         ICacheService cache,
         string cacheKey,
-        string requestBodyHash)
+        RequestFingerprint fingerprint)
     {
         var executedContext = await next().ConfigureAwait(false);
-        await TryStoreAsync(context, cache, cacheKey, requestBodyHash, executedContext).ConfigureAwait(false);
+        await TryStoreAsync(context, cache, cacheKey, fingerprint, executedContext).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -332,6 +350,24 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
         };
 
     /// <summary>
+    /// The response for a key that already answered a request to a DIFFERENT concrete target (path or
+    /// query). The cache key holds the route template, so <c>PUT /orders/1</c> and <c>PUT /orders/2</c>
+    /// share a key; replaying the first one's response to the second would report a write to a
+    /// resource that was never touched. Same 422 as a body mismatch: the client reused a key it must
+    /// not reuse.
+    /// </summary>
+    private static ObjectResult TargetMismatchResult() =>
+        new(new ProblemDetails
+        {
+            Status = StatusCodes.Status422UnprocessableEntity,
+            Title = "Idempotency-Key reuse",
+            Detail = "The Idempotency-Key was already used for a different request target.",
+        })
+        {
+            StatusCode = StatusCodes.Status422UnprocessableEntity,
+        };
+
+    /// <summary>
     /// Serves the cached response for <paramref name="cacheKey"/> when one exists, returning
     /// whether the request was short-circuited.
     /// </summary>
@@ -342,7 +378,9 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
     /// original did not have.
     /// <para>
     /// Every stored record carries the hash of the body that produced it, so a replay under the same
-    /// key with a different payload is answered 422 rather than served the earlier response.
+    /// key with a different payload is answered 422 rather than served the earlier response. It also
+    /// carries the hash of the concrete path and query, checked the same way: the cache key holds only
+    /// the route template, so the target is what tells two resources behind one template apart.
     /// </para>
     /// <para>
     /// A cache read that faults is reported as "nothing stored" so the request executes: an
@@ -353,7 +391,7 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
         ActionExecutingContext context,
         ICacheService cache,
         string cacheKey,
-        string requestBodyHash)
+        RequestFingerprint fingerprint)
     {
         IdempotencyRecord? cached;
         try
@@ -370,11 +408,22 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
         if (cached is null)
             return false;
 
-        if (!string.Equals(cached.RequestBodyHash, requestBodyHash, StringComparison.Ordinal))
+        if (!string.Equals(cached.RequestBodyHash, fingerprint.BodyHash, StringComparison.Ordinal))
         {
             IdempotencyMetrics.RecordConflict(IdempotencyMetrics.ConflictKindBodyMismatch);
             LogRequestBodyMismatch(cacheKey);
             context.Result = BodyMismatchResult();
+            return true;
+        }
+
+        // A record written before the target was stored carries none and is checked on its body
+        // alone; it ages out within the retention window.
+        if (cached.RequestTargetHash is not null
+            && !string.Equals(cached.RequestTargetHash, fingerprint.TargetHash, StringComparison.Ordinal))
+        {
+            IdempotencyMetrics.RecordConflict(IdempotencyMetrics.ConflictKindTargetMismatch);
+            LogRequestTargetMismatch(cacheKey);
+            context.Result = TargetMismatchResult();
             return true;
         }
 
@@ -427,7 +476,7 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
         ActionExecutingContext context,
         ICacheService cache,
         string cacheKey,
-        string requestBodyHash,
+        RequestFingerprint fingerprint,
         ActionExecutedContext executedContext)
     {
         // The MVC JSON options, not JsonSerializerOptions.Web: the replayed body must be byte-shaped
@@ -435,7 +484,7 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
         var json = context.HttpContext.RequestServices.GetService<IOptions<JsonOptions>>()?.Value.JsonSerializerOptions
             ?? JsonSerializerOptions.Web;
 
-        var record = BuildRecord(executedContext, requestBodyHash, json);
+        var record = BuildRecord(executedContext, fingerprint, json);
         if (record is null)
             return;
 
@@ -462,7 +511,7 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
     /// </summary>
     private static IdempotencyRecord? BuildRecord(
         ActionExecutedContext executedContext,
-        string requestBodyHash,
+        RequestFingerprint fingerprint,
         JsonSerializerOptions json)
     {
         var etag = executedContext.HttpContext.Response.Headers.ETag.ToString();
@@ -482,16 +531,22 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
                 return new IdempotencyRecord(
                     objectStatus,
                     body,
-                    requestBodyHash,
+                    fingerprint.BodyHash,
                     ResolveLocation(executedContext, objectResult),
-                    storedETag);
+                    storedETag,
+                    fingerprint.TargetHash);
 
             // NoContentResult and OkResult are StatusCodeResults, and so is anything from
             // StatusCode(int). The record's body is non-nullable, so a body-less response stores
             // the empty string and TryReplayAsync replays it without a content type.
             case StatusCodeResult statusCodeResult:
                 return IsSuccess(statusCodeResult.StatusCode)
-                    ? new IdempotencyRecord(statusCodeResult.StatusCode, string.Empty, requestBodyHash, ETag: storedETag)
+                    ? new IdempotencyRecord(
+                        statusCodeResult.StatusCode,
+                        string.Empty,
+                        fingerprint.BodyHash,
+                        ETag: storedETag,
+                        RequestTargetHash: fingerprint.TargetHash)
                     : null;
 
             default:
@@ -527,6 +582,11 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
     }
 
     private static bool IsSuccess(int statusCode) => statusCode is >= 200 and < 300;
+
+    /// <summary>What a stored record must match for a replay: the body hash and the target hash.</summary>
+    /// <param name="BodyHash">Lowercase hex SHA-256 of the request body.</param>
+    /// <param name="TargetHash">Lowercase hex SHA-256 of the request path plus query string.</param>
+    private readonly record struct RequestFingerprint(string BodyHash, string TargetHash);
 
     /// <summary>
     /// Derives the cache key from the caller's identity, the HTTP method, the route template and
@@ -565,6 +625,13 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
     private static partial void LogRequestBodyMismatch(ILogger logger, string cacheKey);
 
     private void LogRequestBodyMismatch(string cacheKey) => LogRequestBodyMismatch(logger, cacheKey);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Idempotency key {CacheKey} was reused for a different request target; the request was rejected instead of replayed.")]
+    private static partial void LogRequestTargetMismatch(ILogger logger, string cacheKey);
+
+    private void LogRequestTargetMismatch(string cacheKey) => LogRequestTargetMismatch(logger, cacheKey);
 
     [LoggerMessage(
         Level = LogLevel.Warning,

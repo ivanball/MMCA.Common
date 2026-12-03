@@ -217,6 +217,7 @@ public sealed class ResilienceHandlerTests
     [InlineData("4", true)]
     [InlineData("5", false)]
     [InlineData("8", false)]
+    [InlineData("16", false)]
     [InlineData("0", false)]
     [InlineData("not-a-status", false)]
     public async Task AddTypedGrpcClient_BreakerCountsOnlyThePeerFailureStatuses(string grpcStatus, bool counted)
@@ -285,5 +286,82 @@ public sealed class ResilienceHandlerTests
 
         act.Should().NotThrow();
         HttpResilienceDefaults.CircuitBreakerSamplingDuration.Should().BeGreaterThanOrEqualTo(HttpResilienceDefaults.GrpcAttemptTimeout * 2);
+    }
+
+    // -- GRPC-1: with the service defaults' ConfigureHttpClientDefaults present (every service host has
+    // them), the typed gRPC client still carries exactly ONE resilience handler: its own. --
+    [Fact]
+    public void AddTypedGrpcClient_WithHttpClientDefaults_CarriesExactlyOneResilienceHandler()
+    {
+        var services = new ServiceCollection();
+        services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
+        services.AddTypedGrpcClient<FakeGrpcClient>("fake-service");
+        using var provider = services.BuildServiceProvider();
+
+        var handler = provider.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler(nameof(FakeGrpcClient));
+
+        var resilienceHandlers = HandlerChain(handler).OfType<ResilienceHandler>().ToList();
+        resilienceHandlers.Should().ContainSingle(
+            "the outbound-HTTP pipeline the defaults add would stack a second breaker and limiter around the gRPC one");
+
+        // The one left is the gRPC pipeline: the deadline observer is added after it, so it sits inside it.
+        HandlerChain(handler).SkipWhile(h => h is not ResilienceHandler).Skip(1)
+            .Should().Contain(h => h is MMCA.Common.Grpc.Resilience.GrpcDeadlineObserverHandler);
+    }
+
+    [Fact]
+    public void AddTypedGrpcClient_LeavesOtherClientsTheirDefaultResilienceHandler()
+    {
+        var services = new ServiceCollection();
+        services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
+        services.AddHttpClient("plain-http");
+        services.AddTypedGrpcClient<FakeGrpcClient>("fake-service");
+        using var provider = services.BuildServiceProvider();
+
+        var handler = provider.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler("plain-http");
+
+        HandlerChain(handler).OfType<ResilienceHandler>().Should().ContainSingle(
+            "only the gRPC client drops the default pipeline");
+    }
+
+    // -- GRPC-2: the concurrency limiter is sized from HttpResilienceDefaults, not the library default --
+    [Fact]
+    public void AddTypedGrpcClient_SizesTheConcurrencyLimiterFromTheResilienceDefaults()
+    {
+        var options = ResolveOptions();
+
+        options.RateLimiter.DefaultRateLimiterOptions.PermitLimit.Should().Be(HttpResilienceDefaults.GrpcMaxConcurrentCalls);
+        options.RateLimiter.DefaultRateLimiterOptions.QueueLimit.Should().Be(HttpResilienceDefaults.GrpcConcurrentCallQueueLimit);
+    }
+
+    [Fact]
+    public void AddTypedGrpcClient_LetsAClientOverrideTheConcurrencyLimiter()
+    {
+        var services = new ServiceCollection();
+        services.AddTypedGrpcClient<FakeGrpcClient>(
+            "fake-service",
+            options => options.RateLimiter.DefaultRateLimiterOptions.PermitLimit = 50);
+        using var provider = services.BuildServiceProvider();
+
+        var options = provider
+            .GetRequiredService<IOptionsMonitor<HttpStandardResilienceOptions>>()
+            .Get($"{nameof(FakeGrpcClient)}-standard");
+
+        options.RateLimiter.DefaultRateLimiterOptions.PermitLimit.Should().Be(50);
+    }
+
+    [Fact]
+    public void GrpcConcurrencyValues_PinTheLimiter()
+    {
+        HttpResilienceDefaults.GrpcMaxConcurrentCalls.Should().Be(1000);
+        HttpResilienceDefaults.GrpcConcurrentCallQueueLimit.Should().Be(0);
+    }
+
+    private static IEnumerable<HttpMessageHandler> HandlerChain(HttpMessageHandler handler)
+    {
+        for (HttpMessageHandler? current = handler; current is not null; current = (current as DelegatingHandler)?.InnerHandler)
+        {
+            yield return current;
+        }
     }
 }

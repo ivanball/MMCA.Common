@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Hosting.Background;
 using MMCA.Common.Infrastructure.Messaging;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
@@ -42,13 +43,18 @@ namespace MMCA.Common.Infrastructure.Persistence.Outbox.Administration;
 /// </param>
 /// <param name="timeProvider">Clock abstraction for the sweep interval and the retention cutoff;
 /// injected so tests can drive the hour-scale loop deterministically.</param>
+/// <param name="cycleLock">
+/// The lock that runs the sweep on one replica per interval (see
+/// <see cref="PeriodicBackgroundService.CycleLock"/>), or <see langword="null"/> to sweep on every replica.
+/// </param>
 public sealed partial class OutboxCleanupService(
     IServiceScopeFactory scopeFactory,
     ILogger<OutboxCleanupService> logger,
     IOptions<OutboxSettings> outboxOptions,
     InboxPosture inboxPosture,
     FrameworkTableTargets tableTargets,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IDistributedLock? cycleLock = null)
     : PeriodicBackgroundService(timeProvider, logger)
 {
     private readonly OutboxSettings _settings = outboxOptions.Value;
@@ -70,6 +76,13 @@ public sealed partial class OutboxCleanupService(
     // Not the timeProvider parameter itself: the base constructor already receives it, and capturing
     // the same parameter into this type's state would be CS9107.
     private readonly TimeProvider _timeProvider = timeProvider;
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The purge is idempotent, so it runs on one replica per interval when the host registers a lock
+    /// (<c>AddInfrastructure</c> always does) rather than once per replica.
+    /// </remarks>
+    protected override IDistributedLock? CycleLock => cycleLock;
 
     /// <inheritdoc />
     protected override TimeSpan Interval => TimeSpan.FromHours(_settings.CleanupIntervalHours);

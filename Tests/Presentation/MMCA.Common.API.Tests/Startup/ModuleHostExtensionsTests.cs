@@ -151,6 +151,50 @@ public sealed class ModuleHostExtensionsTests
         act.Should().Throw<ArgumentNullException>();
     }
 
+    // MOD-1: a host whose discovered modules are all disabled (absent or misspelled Modules section)
+    // fails start-up instead of serving nothing. The scan here is a fixed type list, not this
+    // assembly, so the run-order caveat above does not apply.
+    [Fact]
+    public void RegisterModules_WhenEveryDiscoveredModuleIsDisabled_FailsNamingTheEnablingKey()
+    {
+        var builder = CreateBuilder(MinimalApplicationSettings());
+        var moduleHost = builder.AddModuleHost([new TypeListAssembly(typeof(ProbeModule))]);
+
+        var act = () => moduleHost.RegisterModules(new ServiceCollection());
+
+        act.Should().Throw<InvalidOperationException>()
+            .WithMessage("*Every discovered module is disabled (ProbeHostModule)*'Modules:ProbeHostModule:Enabled'*");
+    }
+
+    [Fact]
+    public void RegisterModules_WhenADiscoveredModuleIsEnabled_Registers()
+    {
+        var builder = CreateBuilder([.. MinimalApplicationSettings(), ("Modules:ProbeHostModule:Enabled", "true")]);
+        var moduleHost = builder.AddModuleHost([new TypeListAssembly(typeof(ProbeModule))]);
+
+        moduleHost.RegisterModules(new ServiceCollection());
+
+        moduleHost.ModuleLoader.EnabledModules.Select(m => m.Name).Should().Equal("ProbeHostModule");
+    }
+
+    /// <summary>A module the zero-enabled tests discover through <see cref="TypeListAssembly"/> only.</summary>
+    private sealed class ProbeModule : IModule
+    {
+        public string Name => "ProbeHostModule";
+
+        public void Register(IServiceCollection services, IConfigurationBuilder configuration, ApplicationSettings applicationSettings)
+        {
+        }
+    }
+
+    /// <summary>An assembly that yields exactly the supplied types.</summary>
+    private sealed class TypeListAssembly(params Type[] types) : Assembly
+    {
+        public override string FullName => "MMCA.Common.API.Tests.TypeList, Version=1.0.0.0";
+
+        public override Type[] GetTypes() => types;
+    }
+
     /// <summary>
     /// An empty module-assembly list that records whether anything enumerated it: discovery is the
     /// only code that walks the list, so it is the observable proof of whether discovery ran (the

@@ -29,8 +29,6 @@ public sealed class WasmTokenStorageService(
     ITokenRefresher tokenRefresher,
     TimeProvider? timeProvider) : ISessionAwareTokenStorage
 {
-    private static readonly TimeSpan ExpirySkew = TimeSpan.FromSeconds(30);
-
     /// <summary>How long a "no session" answer is remembered before the next hydrate.</summary>
     private static readonly TimeSpan AnonymousGrace = TimeSpan.FromSeconds(15);
 
@@ -60,7 +58,7 @@ public sealed class WasmTokenStorageService(
 
     public async Task<string?> GetAccessTokenAsync()
     {
-        if (JwtTokenInfo.IsFresh(_accessToken, ExpirySkew))
+        if (JwtTokenInfo.IsFresh(_accessToken, JwtTokenInfo.DefaultExpirySkew))
         {
             return _accessToken;
         }

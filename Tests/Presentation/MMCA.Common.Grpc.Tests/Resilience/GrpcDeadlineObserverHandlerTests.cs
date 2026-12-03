@@ -97,6 +97,69 @@ public sealed class GrpcDeadlineObserverHandlerTests
         GrpcDeadlineObserverHandler.DeadlineExpired(request).Should().BeFalse();
     }
 
+    // -- GRPC-4: the grpc-timeout header is stamped once per call and resent unchanged by a retry, so a
+    // retried attempt is judged against what is left of the CALL, not against a fresh budget. --
+    [Fact]
+    public async Task RetriedAttempt_CutByTheCallDeadline_MarksTheRequest()
+    {
+        var clock = new FakeTimeProvider();
+        using var request = NewRequest("5S");
+        var attempt = 0;
+        using var handler = new GrpcDeadlineObserverHandler(clock)
+        {
+            InnerHandler = new StubHandler((_, _) =>
+            {
+                attempt++;
+                if (attempt == 1)
+                {
+                    // The first attempt fails to connect after 2s (connect time plus the retry backoff).
+                    clock.Advance(TimeSpan.FromSeconds(2));
+                    throw new HttpRequestException(HttpRequestError.ConnectionError, "connection refused");
+                }
+
+                // The retry hangs and is cut by the call deadline: 3s into this attempt, 5s into the call.
+                clock.Advance(TimeSpan.FromSeconds(3));
+                throw new TaskCanceledException("deadline");
+            }),
+        };
+        using var invoker = new HttpMessageInvoker(handler);
+
+        await FluentActions.Awaiting(() => invoker.SendAsync(request, TestContext.Current.CancellationToken))
+            .Should().ThrowAsync<HttpRequestException>();
+        await FluentActions.Awaiting(() => invoker.SendAsync(request, TestContext.Current.CancellationToken))
+            .Should().ThrowAsync<TaskCanceledException>();
+
+        GrpcDeadlineObserverHandler.DeadlineExpired(request).Should().BeTrue(
+            "the call's 5s budget was spent across both attempts, so the cancellation is the deadline");
+    }
+
+    [Fact]
+    public async Task RetriedAttempt_CancelledBeforeTheCallBudgetIsSpent_LeavesTheRequestUnmarked()
+    {
+        var clock = new FakeTimeProvider();
+        using var request = NewRequest("5S");
+        var attempt = 0;
+        using var handler = new GrpcDeadlineObserverHandler(clock)
+        {
+            InnerHandler = new StubHandler((_, _) =>
+            {
+                attempt++;
+                clock.Advance(TimeSpan.FromSeconds(1));
+                throw attempt == 1
+                    ? new HttpRequestException(HttpRequestError.ConnectionError, "connection refused")
+                    : new TaskCanceledException("caller left");
+            }),
+        };
+        using var invoker = new HttpMessageInvoker(handler);
+
+        await FluentActions.Awaiting(() => invoker.SendAsync(request, TestContext.Current.CancellationToken))
+            .Should().ThrowAsync<HttpRequestException>();
+        await FluentActions.Awaiting(() => invoker.SendAsync(request, TestContext.Current.CancellationToken))
+            .Should().ThrowAsync<TaskCanceledException>();
+
+        GrpcDeadlineObserverHandler.DeadlineExpired(request).Should().BeFalse("only 2s of the 5s call budget had passed");
+    }
+
     [Fact]
     public void DeadlineExpired_OnANullRequest_IsFalse() =>
         GrpcDeadlineObserverHandler.DeadlineExpired(null).Should().BeFalse();

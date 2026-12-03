@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Interfaces;
+using MMCA.Common.RateLimiting;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.ValueObjects.Contact;
 
@@ -248,15 +249,22 @@ public sealed partial class LoginProtectionService(
     }
 
     /// <summary>
-    /// The registration counter key carries a hex SHA-256 of the trimmed client IP, never the IP
+    /// The registration counter key carries a hex SHA-256 of the client's partition key, never the IP
     /// itself, for the reason <c>EmailIdentity.KeySegment</c> documents: a key travels further than
     /// the entry it names (Redis key names, the two-level cache's read-fault warnings, Redis client
     /// exception text), and none of those places may carry a client address.
     /// </summary>
+    /// <remarks>
+    /// The partition key is the one every per-IP limiter uses (<see cref="ClientAddressKey"/>): an IPv6
+    /// address counts as its /64 and an IPv4-mapped address as its IPv4 form, so rotating addresses
+    /// inside one /64 does not buy a fresh registration allowance. It is applied here, not where the
+    /// controller reads the address, because that same address is stored on the session record that
+    /// sign-in history shows, which must keep the real address.
+    /// </remarks>
     private static string RegistrationKey(string ipAddress) => $"registration:ip:{IpKeySegment(ipAddress)}";
 
     private static string IpKeySegment(string ipAddress) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ipAddress.Trim())));
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ClientAddressKey.For(ipAddress))));
 
     /// <summary>
     /// Every cache fault counts as an outage except the caller's own cancellation, which keeps

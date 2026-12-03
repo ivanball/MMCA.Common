@@ -133,7 +133,10 @@ public partial class TermsAcceptanceGate : IDisposable
 
     private async Task EvaluateAsync(ClaimsPrincipal user)
     {
-        if (user.Identity?.IsAuthenticated != true)
+        // Under view-as the principal is the viewed user, whose standing is not the staff user's to
+        // accept: the accept POST is a write view-as refuses, so the dialog could be neither satisfied
+        // nor dismissed. The gate stays out of the way for the whole view and reads again once it ends.
+        if (user.Identity?.IsAuthenticated != true || user.IsViewAs())
         {
             _checkedUserKey = null;
             Hide();

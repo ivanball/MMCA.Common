@@ -64,6 +64,13 @@ public static class ClientConfigEndpointExtensions
         /// adds through <paramref name="extras"/> under the same name replaces the forwarded one.
         /// </para>
         /// <para>
+        /// <b>Sign-in providers forwarded.</b> The <c>oAuth</c> section projects the head's
+        /// <c>IOAuthUISettings</c> (registered by <c>AddUIShared</c>): the Google, GitHub and Apple flags
+        /// and each configured OIDC provider's name, display name and whether it uses email domains,
+        /// never a client id or secret. A host must not add its own <c>OAuth</c> extra: it would replace
+        /// this section and drop the OIDC providers.
+        /// </para>
+        /// <para>
         /// <b>Anonymous by declaration.</b> The WASM client fetches the document before it can hold a
         /// session, and a host's fallback authorization policy gates any endpoint that states nothing,
         /// so the endpoint carries <c>AllowAnonymous</c> itself. Only add values through
@@ -104,6 +111,13 @@ public static class ClientConfigEndpointExtensions
                     foreach (var (name, value) in ClientConfigUiSections.Build(builder.Configuration))
                     {
                         document[name] = value;
+                    }
+
+                    // The external sign-in providers the head offers, in the shape the client's
+                    // ConfigurationOAuthUISettings reads; before the extras for the same reason.
+                    if (ClientConfigOAuthSection.Build(context.RequestServices) is { } oauth)
+                    {
+                        document[JsonNamingPolicy.CamelCase.ConvertName(ClientConfigOAuthSection.SectionName)] = oauth;
                     }
 
                     foreach (var (name, value) in builder.Sections)

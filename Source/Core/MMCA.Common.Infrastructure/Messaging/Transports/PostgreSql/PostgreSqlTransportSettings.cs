@@ -35,6 +35,17 @@ internal sealed class PostgreSqlTransportSettings
     /// </summary>
     public bool MigrateOnStartup { get; init; } = true;
 
+    /// <summary>
+    /// Gets how many days a dead letter is kept in <c>dead_letters</c>, counted from when it was
+    /// dead-lettered, before the hourly retention sweep deletes it. Defaults to 30 days; zero or less
+    /// keeps dead letters forever (the sweep still records the depth gauge). The sweep runs on the hosts
+    /// that consume a queue, over that queue's rows only, and on one replica per hour.
+    /// </summary>
+    public int DeadLetterRetentionDays { get; init; } = DefaultDeadLetterRetentionDays;
+
+    /// <summary>The default <see cref="DeadLetterRetentionDays"/>.</summary>
+    internal const int DefaultDeadLetterRetentionDays = 30;
+
     /// <summary>Gets the effective schema name.</summary>
     internal string EffectiveSchema => string.IsNullOrWhiteSpace(Schema) ? DefaultName : Schema;
 

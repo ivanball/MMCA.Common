@@ -2,6 +2,7 @@ using System.Globalization;
 using FluentValidation;
 using MMCA.Common.Domain.Notifications.PushNotifications;
 using MMCA.Common.Domain.Notifications.PushNotifications.Invariants;
+using MMCA.Common.Shared.Notifications;
 using MMCA.Common.Shared.Notifications.PushNotifications;
 
 namespace MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send;
@@ -23,9 +24,16 @@ public sealed class SendPushNotificationRequestValidator : AbstractValidator<Sen
             .MaximumLength(PushNotificationInvariants.BodyMaxLength)
             .WithMessage(string.Create(CultureInfo.InvariantCulture, $"Notification body cannot exceed {PushNotificationInvariants.BodyMaxLength} characters."));
 
-        // The scope key stays optional: a null one is an unscoped send.
+        // The scope key stays optional: a null or blank one is an unscoped send (the factory
+        // normalizes blank to null). A present one must have the shape every client scope filter and
+        // the hub's default channel-key pattern expect, or the notification reaches no scoped reader.
         RuleFor(x => x.ScopeKey)
             .MaximumLength(PushNotification.ScopeKeyMaxLength)
             .WithMessage(string.Create(CultureInfo.InvariantCulture, $"Notification scope key cannot exceed {PushNotification.ScopeKeyMaxLength} characters."));
+
+        RuleFor(x => x.ScopeKey)
+            .Must(NotificationScopeKey.IsValid)
+            .When(x => !string.IsNullOrWhiteSpace(x.ScopeKey))
+            .WithMessage($"Notification scope key must have the form {NotificationScopeKey.EventPrefix}:{{id}} or {NotificationScopeKey.SessionPrefix}:{{id}}.");
     }
 }

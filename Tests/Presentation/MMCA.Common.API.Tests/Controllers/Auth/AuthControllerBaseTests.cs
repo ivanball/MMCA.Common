@@ -158,15 +158,17 @@ public sealed class AuthControllerBaseTests
         objectResult.Value.Should().NotBeOfType<RegistrationPendingResponse>();
     }
 
-    // A consumer that adopts nothing keeps a byte-identical OpenAPI document: the 202 is declared only
-    // on an adopter's override.
+    // API-107: the base action itself answers 202 through RegistrationResult when the host requires a
+    // confirmed address, so the base declares it. The type matches the one the ADC and Store overrides
+    // declare: MVC reads action attributes with inherit, and a second 202 of another type would collide.
     [Fact]
-    public void RegisterAsync_TheBaseActionDeclaresNo202Response()
+    public void RegisterAsync_TheBaseActionDeclaresThe202PendingResponseBesideThe201()
     {
         var action = typeof(AuthControllerBase).GetMethod(nameof(AuthControllerBase.RegisterAsync))!;
 
         action.GetCustomAttributes<ProducesResponseTypeAttribute>()
-            .Should().NotContain(a => a.StatusCode == StatusCodes.Status202Accepted);
+            .Should().ContainSingle(a => a.StatusCode == StatusCodes.Status202Accepted)
+            .Which.Type.Should().Be<RegistrationPendingResponse>();
         action.GetCustomAttributes<ProducesResponseTypeAttribute>()
             .Should().Contain(a => a.StatusCode == StatusCodes.Status201Created);
     }

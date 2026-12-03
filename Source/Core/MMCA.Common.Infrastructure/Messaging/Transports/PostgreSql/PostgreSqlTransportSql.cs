@@ -96,6 +96,15 @@ internal sealed partial class PostgreSqlTransportSql
             "SELECT EXTRACT(EPOCH FROM (min(GREATEST(visible_after, COALESCE(locked_until, visible_after))) - now()))::double precision",
             $"FROM {s}.messages WHERE queue = @queue");
 
+        PurgeDeadLetters = Lines(
+            $"DELETE FROM {s}.dead_letters WHERE id IN (",
+            $"    SELECT id FROM {s}.dead_letters",
+            "    WHERE queue = @queue AND dead_lettered_at < now() - @retention",
+            "    ORDER BY dead_lettered_at",
+            "    LIMIT @limit)");
+
+        CountDeadLetters = $"SELECT count(*) FROM {s}.dead_letters WHERE queue = @queue";
+
         Listen = "LISTEN " + Quote(NotifyChannel);
     }
 
@@ -137,6 +146,15 @@ internal sealed partial class PostgreSqlTransportSql
 
     /// <summary>Gets the seconds until the queue's next row becomes claimable, or NULL when it is empty (<c>@queue</c>).</summary>
     public string NextDue { get; }
+
+    /// <summary>
+    /// Gets the batched retention delete of one queue's dead letters, oldest first, over the
+    /// <c>(queue, dead_lettered_at)</c> index (<c>@queue</c>, <c>@retention</c>, <c>@limit</c>).
+    /// </summary>
+    public string PurgeDeadLetters { get; }
+
+    /// <summary>Gets the count of one queue's dead letters (<c>@queue</c>).</summary>
+    public string CountDeadLetters { get; }
 
     /// <summary>Gets the LISTEN statement for <see cref="NotifyChannel"/>.</summary>
     public string Listen { get; }

@@ -74,6 +74,25 @@ public static partial class Extensions
     ];
 
     /// <summary>
+    /// Gets every trace source the MMCA.Common packages publish, the one list <c>AddServiceDefaults</c>
+    /// subscribes beside the host's own application-name source: the outbox dispatch spans, the broker
+    /// transport's publish and consume spans, the internal-command queue's spans, and the optional AI
+    /// package's model calls.
+    /// </summary>
+    /// <remarks>
+    /// Literal names for the same reason as <see cref="FrameworkMeterNames"/>: this package references
+    /// none of the defining assemblies. A fitness test holds this list equal to the activity sources the
+    /// Common packages actually create, so a new source cannot ship unexported.
+    /// </remarks>
+    public static IReadOnlyList<string> FrameworkActivitySourceNames { get; } =
+    [
+        "MMCA.Common.Outbox",
+        "MMCA.Common.Messaging",
+        "MMCA.Common.InternalCommands",
+        AiTelemetryName,
+    ];
+
+    /// <summary>
     /// Polly's resilience-event counter: one increment per strategy event, tagged with
     /// <c>pipeline.name</c>, <c>strategy.name</c>, <c>event.name</c> (OnRetry / OnCircuitOpened /
     /// OnCircuitClosed / OnTimeout / ...), <c>event.severity</c> and <c>exception.type</c>. Always
@@ -111,10 +130,7 @@ public static partial class Extensions
                 .WithTracing(tracing =>
                 {
                     tracing.AddSource(builder.Environment.ApplicationName)
-                        .AddSource("MMCA.Common.Outbox")
-                        .AddSource("MMCA.Common.Messaging")
-                        .AddSource("MMCA.Common.InternalCommands")
-                        .AddSource(AiTelemetryName);
+                        .AddSource([.. FrameworkActivitySourceNames]);
 
                     // Cost control (rubric §31): health-probe traces. Container Apps liveness and
                     // readiness probes, the gateway's downstream aggregate probes, YARP active

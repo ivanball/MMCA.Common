@@ -25,9 +25,10 @@ namespace MMCA.Common.UI.Common;
 /// that does not renders verbatim. That is what lets the same call site handle both an API error
 /// whose text the server already localized and a client-side error whose <c>Message</c> is a
 /// resource key (ADR-027). The failures the client synthesized itself, with no server-phrased
-/// message to pass through (a bodiless HTTP status, a transport failure, a client timeout), are
-/// looked up by their error CODE instead (<c>Http.{status}</c>, then the generic
-/// <c>Http.Status</c> format, <c>Http.TransportFailure</c>, <c>Http.Timeout</c>). A code the
+/// message to pass through (a bodiless HTTP status, a transport failure, a client timeout, a 2xx
+/// body that could not be read), are looked up by their error CODE instead (<c>Http.{status}</c>,
+/// then the generic <c>Http.Status</c> format, <c>Http.TransportFailure</c>, <c>Http.Timeout</c>,
+/// <c>Http.MalformedResponse</c>). A code the
 /// supplied localizer does not hold resolves from the framework's own <c>SharedResource</c> pair for
 /// the current UI culture, so a page that passes its own <c>IStringLocalizer&lt;PageType&gt;</c>
 /// still shows the translated sentence; the English message is the last resort.
@@ -375,7 +376,7 @@ public static class ResultUiExtensions
                 ?? error.Message;
         }
 
-        if (IsSynthesizedTransportFailure(error))
+        if (IsSynthesizedClientFailure(error))
         {
             return LookUpByCode(error.Code, localizer) ?? error.Message;
         }
@@ -407,11 +408,14 @@ public static class ResultUiExtensions
     }
 
     // Only the executor's own English sentence is replaced: a caller that reused one of these codes
-    // with a message of its own keeps that message.
-    private static bool IsSynthesizedTransportFailure(Error error) => error.Code switch
+    // with a message of its own keeps that message. A malformed 2xx body is replaced whatever its
+    // message, because the reader puts the raw serializer text there (diagnostic detail, neither
+    // localizable nor fit to render).
+    private static bool IsSynthesizedClientFailure(Error error) => error.Code switch
     {
         HttpResultExecutor.TransportErrorCode => string.Equals(error.Message, HttpResultExecutor.TransportMessage, StringComparison.Ordinal),
         HttpResultExecutor.TimeoutErrorCode => string.Equals(error.Message, HttpResultExecutor.TimeoutMessage, StringComparison.Ordinal),
+        ProblemDetailsResultReader.MalformedResponseCode => true,
         _ => false,
     };
 

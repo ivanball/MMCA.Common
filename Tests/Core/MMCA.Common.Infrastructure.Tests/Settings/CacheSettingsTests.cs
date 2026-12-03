@@ -45,6 +45,10 @@ public sealed class CacheSettingsTests
             .Should().Be(expected, reason);
 
     [Fact]
+    public void Default_MemoryEntryLimit_IsOneHundredThousand() =>
+        new CacheSettings().MemoryEntryLimit.Should().Be(CacheSettings.DefaultMemoryEntryLimit).And.Be(100_000);
+
+    [Fact]
     public void Properties_RoundTrip()
     {
         var sut = new CacheSettings
@@ -102,6 +106,62 @@ public sealed class CacheSettingsTests
             .Should().Be(
                 TimeSpan.FromSeconds(2),
                 "the decorator lives in a layer that cannot see CacheSettings, so Infrastructure binds its view of the same key");
+    }
+
+    // ── Startup validation (CA-7) ──
+    [Theory]
+    [InlineData("00:00:00")]
+    [InlineData("-00:00:05")]
+    public void AddCaching_WithANonPositiveDefaultDuration_FailsValidation(string duration)
+    {
+        using ServiceProvider provider = BuildCaching(("Cache:DefaultDuration", duration));
+
+        var act = () => provider.GetRequiredService<IOptions<CacheSettings>>().Value;
+
+        act.Should().Throw<OptionsValidationException>().WithMessage("*DefaultDuration*");
+    }
+
+    [Fact]
+    public void AddCaching_WithANonPositiveMemoryEntryLimit_FailsValidation()
+    {
+        using ServiceProvider provider = BuildCaching(("Cache:MemoryEntryLimit", "0"));
+
+        var act = () => provider.GetRequiredService<IOptions<CacheSettings>>().Value;
+
+        act.Should().Throw<OptionsValidationException>().WithMessage("*MemoryEntryLimit*");
+    }
+
+    [Theory]
+    [InlineData("Cache:KeyPrefix", "adc")]
+    [InlineData("Cache:CrossServiceKeyPrefix", "store-shared")]
+    public void AddCaching_WithAPrefixThatDoesNotEndInAColon_FailsValidationNamingTheKey(string key, string value)
+    {
+        using ServiceProvider provider = BuildCaching((key, value));
+
+        var act = () => provider.GetRequiredService<IOptions<CacheKeyPrefixOptions>>().Value;
+
+        act.Should().Throw<OptionsValidationException>().WithMessage($"*{key}*");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("adc:")]
+    public void AddCaching_WithAnEmptyOrColonTerminatedPrefix_PassesValidation(string value)
+    {
+        using ServiceProvider provider = BuildCaching(("Cache:KeyPrefix", value), ("Cache:CrossServiceKeyPrefix", value));
+
+        provider.GetRequiredService<IOptions<CacheKeyPrefixOptions>>().Value.KeyPrefix.Should().Be(value);
+    }
+
+    private static ServiceProvider BuildCaching(params (string Key, string Value)[] entries)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(entries.ToDictionary(e => e.Key, e => (string?)e.Value, StringComparer.Ordinal))
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddCaching(configuration);
+        return services.BuildServiceProvider();
     }
 
     [Fact]

@@ -130,6 +130,15 @@ public sealed partial class NotificationHubService : IAsyncDisposable
     /// </summary>
     internal TimeSpan MaxRetryDelay { get; set; } = UnboundedReconnectPolicy.MaxDelay;
 
+#pragma warning disable CA5394 // Random only spaces reconnect attempts apart (jitter); it feeds no security, token, key or cryptographic decision.
+    /// <summary>
+    /// The uniform [0, 1) samples the reconnect, start-retry and restart delays are jittered with
+    /// (<see cref="UnboundedReconnectPolicy.Jitter"/>), so clients dropped by one event do not retry in
+    /// lockstep. Settable so a test can pin the schedule.
+    /// </summary>
+    internal Func<double> JitterSample { get; set; } = Random.Shared.NextDouble;
+#pragma warning restore CA5394
+
     /// <summary>
     /// Test-only hook that replaces the <see cref="HubConnectionBuilder"/> call, so a test can hand the
     /// service a connection over an in-memory transport. Null in production.
@@ -210,7 +219,7 @@ public sealed partial class NotificationHubService : IAsyncDisposable
     {
         HubConnection connection = ConnectionFactory?.Invoke() ?? new HubConnectionBuilder()
             .WithUrl(_hubUrl, ConfigureConnection)
-            .WithAutomaticReconnect(new UnboundedReconnectPolicy())
+            .WithAutomaticReconnect(new UnboundedReconnectPolicy(() => JitterSample()))
             .Build();
 
         connection.On<string, string, Dictionary<string, string>?>(ReceiveNotificationMethodName, async (title, body, metadata) =>
@@ -306,8 +315,9 @@ public sealed partial class NotificationHubService : IAsyncDisposable
                     return true;
                 }
 
-                LogRetrying(attempt + 1, MaxRetries, delay, _hubUrl);
-                await DelayUnlessStoppedAsync(delay, lifetime).ConfigureAwait(false);
+                var jittered = UnboundedReconnectPolicy.Jitter(delay, JitterSample());
+                LogRetrying(attempt + 1, MaxRetries, jittered, _hubUrl);
+                await DelayUnlessStoppedAsync(jittered, lifetime).ConfigureAwait(false);
                 delay *= 2;
             }
         }
@@ -321,8 +331,9 @@ public sealed partial class NotificationHubService : IAsyncDisposable
     /// hub connection if needed, tracks the membership, and re-joins automatically after reconnects.
     /// Join failures are logged, never thrown: live updates are best-effort by design.
     /// Safe to call more than once for the same channel: membership is reference-counted, so the
-    /// server is told to join only on the first join. Pair every call with one
-    /// <see cref="LeaveChannelAsync"/>.
+    /// server is told to join only while it has not confirmed joining the channel on this connection
+    /// (normally the first join; a later join retries one the server refused). Pair every call with
+    /// one <see cref="LeaveChannelAsync"/>.
     /// </summary>
     /// <param name="channelKey">The channel key (e.g. <c>event:1</c>).</param>
     public async Task JoinChannelAsync(string channelKey)
@@ -330,19 +341,23 @@ public sealed partial class NotificationHubService : IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(channelKey);
 
         // Counted before the connection is started, so the rejoin replay inside StartAsync sees it.
-        bool isFirstJoin = _channelRefs.AddRef(channelKey);
+        _channelRefs.AddRef(channelKey);
 
         await StartAsync().ConfigureAwait(false);
 
+        // Not "first join only": a first join the hub refused leaves the key counted but not joined,
+        // and the count is never rolled back (another holder may share it), so any later join of a
+        // counted, unjoined key invokes again. A key the start's rejoin replay just joined is skipped.
         HubConnection? connection = _hubConnection;
-        if (isFirstJoin && connection?.State == HubConnectionState.Connected)
+        if (connection?.State == HubConnectionState.Connected && _channelRefs.NeedsServerJoin(channelKey))
         {
             try
             {
                 await connection.InvokeAsync(JoinChannelMethodName, channelKey, CancellationToken.None).ConfigureAwait(false);
+                _channelRefs.MarkJoined(channelKey);
                 LogChannelJoined(channelKey);
             }
-#pragma warning disable CA1031 // A failed channel join is logged; the next reconnect rejoins
+#pragma warning disable CA1031 // A failed channel join is logged; the next join of the key or the next reconnect retries it
             catch (Exception ex)
 #pragma warning restore CA1031
             {
@@ -726,8 +741,9 @@ public sealed partial class NotificationHubService : IAsyncDisposable
                 return;
             }
 
-            LogRestartRetrying(delay, _hubUrl);
-            await DelayUnlessStoppedAsync(delay, lifetime).ConfigureAwait(false);
+            var jittered = UnboundedReconnectPolicy.Jitter(delay, JitterSample());
+            LogRestartRetrying(jittered, _hubUrl);
+            await DelayUnlessStoppedAsync(jittered, lifetime).ConfigureAwait(false);
             if (IsLifetimeOver(lifetime))
             {
                 return;
@@ -821,6 +837,10 @@ public sealed partial class NotificationHubService : IAsyncDisposable
 
     private async Task RejoinChannelsAsync()
     {
+        // Runs for a new (or restored) connection, which holds no server group membership: every
+        // joined flag from the previous connection is stale.
+        _channelRefs.ResetJoined();
+
         // Distinct keys with at least one outstanding join: a channel held twice is re-joined once.
         string[] channels = _channelRefs.Snapshot();
 
@@ -835,6 +855,7 @@ public sealed partial class NotificationHubService : IAsyncDisposable
             try
             {
                 await connection.InvokeAsync(JoinChannelMethodName, channelKey, CancellationToken.None).ConfigureAwait(false);
+                _channelRefs.MarkJoined(channelKey);
                 LogChannelJoined(channelKey);
             }
 #pragma warning disable CA1031 // A failed channel join is logged; the next reconnect rejoins

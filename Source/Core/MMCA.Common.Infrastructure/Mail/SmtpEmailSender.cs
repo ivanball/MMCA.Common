@@ -18,22 +18,6 @@ public sealed class SmtpEmailSender : IEmailSender
     private readonly bool _enableSsl;
 
     /// <summary>
-    /// Initializes the sender from settings alone, taking <see cref="SmtpSettings.EnableSsl"/>
-    /// exactly as configured.
-    /// </summary>
-    /// <param name="smtpOptions">The bound SMTP settings.</param>
-    /// <remarks>
-    /// Kept for a caller that constructs the sender by hand. The container prefers the overload
-    /// below, which resolves TLS securely by default (SEC-Common-54).
-    /// </remarks>
-    public SmtpEmailSender(IOptions<SmtpSettings> smtpOptions)
-    {
-        ArgumentNullException.ThrowIfNull(smtpOptions);
-        _smtpSettings = smtpOptions.Value;
-        _enableSsl = _smtpSettings.EnableSsl;
-    }
-
-    /// <summary>
     /// Initializes the sender and resolves TLS through <see cref="SmtpTransportSecurity"/>:
     /// explicit <c>Smtp:EnableSsl</c> setting, otherwise on outside Development (SEC-Common-54).
     /// </summary>
@@ -41,11 +25,6 @@ public sealed class SmtpEmailSender : IEmailSender
     /// <param name="configuration">Application configuration, read for the explicit setting.</param>
     /// <param name="environment">The host environment, deciding the default.</param>
     /// <param name="logger">Logger warning once when a deployed host disables TLS deliberately.</param>
-    /// <remarks>
-    /// A second constructor rather than an optional parameter, the same pattern
-    /// <c>EntityQueryService</c> uses: the container has no notion of an optional dependency, and
-    /// removing the original constructor would be a breaking public-API change.
-    /// </remarks>
     public SmtpEmailSender(
         IOptions<SmtpSettings> smtpOptions,
         IConfiguration configuration,

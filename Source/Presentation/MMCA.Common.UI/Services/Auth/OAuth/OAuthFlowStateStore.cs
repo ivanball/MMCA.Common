@@ -19,8 +19,14 @@ namespace MMCA.Common.UI.Services.Auth.OAuth;
 /// <param name="timeProvider">Clock used to expire an abandoned attempt; defaults to the system clock.</param>
 public sealed class OAuthFlowStateStore(ILocalCacheStore store, TimeProvider? timeProvider = null)
 {
-    /// <summary>The key the pending attempt is stored under.</summary>
+    /// <summary>The key the pending attempts are stored under.</summary>
     public const string StorageKey = "auth.oauth-flow";
+
+    /// <summary>
+    /// The most attempts kept at once: two tabs, or a retry click while the first provider tab is
+    /// still open, each keep their own. The oldest is dropped past this.
+    /// </summary>
+    private const int MaxPendingAttempts = 5;
 
     /// <summary>
     /// How long a started attempt stays redeemable. Comfortably longer than a provider round trip
@@ -55,14 +61,15 @@ public sealed class OAuthFlowStateStore(ILocalCacheStore store, TimeProvider? ti
         }
 
         var state = RandomNumberGenerator.GetHexString(32, lowercase: true);
-        await store
-            .SetAsync(StorageKey, new PendingAttempt(state, _timeProvider.GetUtcNow()), cancellationToken)
-            .ConfigureAwait(false);
+        var now = _timeProvider.GetUtcNow();
+        var live = await ReadLiveAttemptsAsync(now, cancellationToken).ConfigureAwait(false);
+        List<PendingAttempt> attempts = [.. live.TakeLast(MaxPendingAttempts - 1), new PendingAttempt(state, now)];
+        await store.SetAsync(StorageKey, new PendingAttempts(attempts), cancellationToken).ConfigureAwait(false);
 
         // Read back: the browser store swallows a failed write, and an attempt that was never kept
         // cannot be completed.
-        var persisted = await store.GetAsync<PendingAttempt>(StorageKey, cancellationToken).ConfigureAwait(false);
-        if (persisted is null || !string.Equals(persisted.State, state, StringComparison.Ordinal))
+        var persisted = await store.GetAsync<PendingAttempts>(StorageKey, cancellationToken).ConfigureAwait(false);
+        if (persisted?.Attempts?.Any(attempt => string.Equals(attempt.State, state, StringComparison.Ordinal)) != true)
         {
             throw new InvalidOperationException(
                 "Device-local storage accepted the OAuth attempt without persisting it (storage full, blocked, or private mode); the external sign-in cannot be bound to this client.");
@@ -72,12 +79,14 @@ public sealed class OAuthFlowStateStore(ILocalCacheStore store, TimeProvider? ti
     }
 
     /// <summary>
-    /// Consumes the pending attempt and reports whether <paramref name="returnedState"/> may be
-    /// exchanged. The attempt is removed either way, so a value is good for exactly one completion.
-    /// When a pending attempt exists the redirect must carry its value back: an absent or empty
-    /// <paramref name="returnedState"/> is refused, since every legitimate flow round-trips it. On a
-    /// host with no device-local storage (<see cref="IsEnforced"/> is false) the completion cannot be
-    /// bound to an attempt and is always refused.
+    /// Reports whether <paramref name="returnedState"/> may be exchanged, consuming the attempt it
+    /// matches, so a value is good for exactly one completion. Only the matching attempt is removed:
+    /// a stray or forged completion (a stale bookmark, a crafted link) is refused without consuming
+    /// another tab's pending attempt, so the real callback that follows still completes. The redirect
+    /// must carry the value back: an absent or empty <paramref name="returnedState"/> is refused,
+    /// since every legitimate flow round-trips it. On a host with no device-local storage
+    /// (<see cref="IsEnforced"/> is false) the completion cannot be bound to an attempt and is always
+    /// refused.
     /// </summary>
     /// <param name="returnedState">The state the completion redirect carried, if any.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -91,20 +100,38 @@ public sealed class OAuthFlowStateStore(ILocalCacheStore store, TimeProvider? ti
             return false;
         }
 
-        var pending = await store.GetAsync<PendingAttempt>(StorageKey, cancellationToken).ConfigureAwait(false);
-        await store.RemoveAsync(StorageKey, cancellationToken).ConfigureAwait(false);
+        var live = await ReadLiveAttemptsAsync(_timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false);
 
-        if (pending is null || _timeProvider.GetUtcNow() - pending.StartedAt > AttemptLifetime)
+        // An absent value is a completion this client did not start with (every legitimate flow
+        // round-trips the state), and accepting it would let a pasted link bypass the binding by
+        // omitting the parameter.
+        var matched = string.IsNullOrEmpty(returnedState)
+            ? -1
+            : live.FindIndex(attempt => string.Equals(attempt.State, returnedState, StringComparison.Ordinal));
+        if (matched >= 0)
         {
-            return false;
+            live.RemoveAt(matched);
         }
 
-        // A pending attempt exists, so the redirect must carry its value back. An absent value is a
-        // completion this client did not start with (every legitimate flow round-trips the state),
-        // and accepting it would let a pasted link bypass the binding by omitting the parameter.
-        return !string.IsNullOrEmpty(returnedState)
-            && string.Equals(pending.State, returnedState, StringComparison.Ordinal);
+        // Written back even without a match, so expired attempts are pruned.
+        await WriteAttemptsAsync(live, cancellationToken).ConfigureAwait(false);
+        return matched >= 0;
     }
 
+    /// <summary>The stored attempts still inside <see cref="AttemptLifetime"/>, oldest first.</summary>
+    private async Task<List<PendingAttempt>> ReadLiveAttemptsAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var stored = await store.GetAsync<PendingAttempts>(StorageKey, cancellationToken).ConfigureAwait(false);
+        return [.. (stored?.Attempts ?? []).Where(attempt => attempt is not null && now - attempt.StartedAt <= AttemptLifetime)];
+    }
+
+    /// <summary>Stores <paramref name="attempts"/>, or removes the key when none is left.</summary>
+    private Task WriteAttemptsAsync(List<PendingAttempt> attempts, CancellationToken cancellationToken) =>
+        attempts.Count == 0
+            ? store.RemoveAsync(StorageKey, cancellationToken)
+            : store.SetAsync(StorageKey, new PendingAttempts(attempts), cancellationToken);
+
     private sealed record PendingAttempt(string State, DateTimeOffset StartedAt);
+
+    private sealed record PendingAttempts(IReadOnlyList<PendingAttempt>? Attempts);
 }

@@ -538,8 +538,10 @@ public sealed class BrokerReceivePipelineTests
     {
         public ConcurrentDictionary<Guid, bool> Completed { get; } = new();
 
-        public Task<bool> IsProcessedAsync(Guid messageId, string consumer, CancellationToken cancellationToken) =>
-            Task.FromResult(Completed.ContainsKey(messageId));
+        public Task<IReadOnlySet<string>> GetProcessedConsumersAsync(Guid messageId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlySet<string>>(Completed.ContainsKey(messageId)
+                ? new HashSet<string>(StringComparer.Ordinal) { string.Empty }
+                : new HashSet<string>(StringComparer.Ordinal));
 
         public Task RecordAsync(Guid messageId, string eventType, string consumer, CancellationToken cancellationToken)
         {

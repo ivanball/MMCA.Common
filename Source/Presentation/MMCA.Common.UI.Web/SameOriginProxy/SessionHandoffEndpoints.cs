@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Options;
 using MMCA.Common.API.SessionCookies;
 
 namespace MMCA.Common.UI.Web.SameOriginProxy;
@@ -52,7 +53,11 @@ internal static class SessionHandoffEndpoints
 
         // Seeds the HttpOnly cookies from a protected token pair the circuit minted after a sign-in.
         endpoints.MapPost(CookieHandoffPath, (
-                HandoffBody body, HttpContext httpContext, SessionHandoffProtector protector, ISessionCookieStore cookieStore) =>
+                HandoffBody body,
+                HttpContext httpContext,
+                SessionHandoffProtector protector,
+                ISessionCookieStore cookieStore,
+                IOptions<SessionCookieSettings> sessionCookieSettings) =>
             {
                 if (!SameOriginApiProxyEndpoint.HasCsrfHeader(httpContext.Request))
                 {
@@ -66,6 +71,16 @@ internal static class SessionHandoffEndpoints
                 }
 
                 cookieStore.Write(httpContext, pair.Value.AccessToken, pair.Value.RefreshToken);
+
+                // A new session replaces the one a view-as overlay (ADR-137) was taken under, as the
+                // proxy's token-issuing responses do: left in place, the overlay would still win for
+                // prerender, session/token and the token handoff, opening the new session on the
+                // viewed account.
+                if (ViewAsOverlayCookie.IsPresent(httpContext.Request))
+                {
+                    ViewAsOverlayCookie.Delete(httpContext, sessionCookieSettings.Value.SameSite);
+                }
+
                 return Results.NoContent();
             })
             .ExcludeFromDescription()

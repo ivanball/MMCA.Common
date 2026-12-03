@@ -6,6 +6,50 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 ## [Unreleased]
 
+## [1.331.0] - 2026-12-03
+
+Onboarding 09-16 second-pass hardening wave (caching, navigation, notifications, API pipeline, messaging, modules, UI authentication and UI client).
+
+**Breaking (MMCA.Common.Application, MMCA.Common.Infrastructure, messaging):** `IInboxStore.IsProcessedAsync` is replaced by `GetProcessedConsumersAsync(Guid messageId, CancellationToken)`, which returns the set of consumers that already handled the message (`""` marks a legacy message-wide row); the receive loop reads it once per message. `DeleteUserHandlerBase` requires its refresh-session store, view-as grant store and internal-command scheduler (no nullable parameters). Start-up throws when every module is disabled, and duplicate module or seeder names (case-insensitive) throw. A restored hop whose tenant does not match the row throws (the row or message retries, then dead-letters). gRPC messages are capped at 4 MiB in both directions (`ResourceExhausted`).
+
+**Breaking (MMCA.Common.Application, notifications and navigation):** `INotificationRecipientProvider.GetRecipientUserIdsAsync` is replaced by `GetRecipientPageAsync(afterUserId, take)` (keyset, every page full unless the walk ends) and `CountRecipientsAsync`. `PushNotificationCreated` is removed and `PushNotification.Create` raises no domain event. `FKNavigationDescriptor` is reshaped: `ChildForeignKeySelector` becomes `ChildKeySelector`, `ParentKeySelector` is `Func<TEntity, object?>`, `AssignAction` is `Action<TEntity, TChild?>` and `TChildId` is `notnull`. A navigation child load past 10000 rows (`NavigationLoader.MaxChildRowsPerLoad`) throws `InvalidOperationException`.
+
+**Breaking (removed surface):** `CacheOptions.DefaultExpiration` and `CacheOptions.Create`; the one-argument `SmtpEmailSender` constructor; `MiddlewarePipelineStepNames.PreForwardedCapture`; `JwtForwardingDelegatingHandler`; `IApiSettings` (use `IOptions<ApiSettings>`); `NotificationRoutePaths.NotificationInboxItem(int)`; `IAuthUIService.TryRefreshTokenAsync` (with the `ITokenRefresher` parameter of the `AuthUIService` constructor).
+
+**Breaking (signatures):** `IRoleAdministrationService.SetStoredPermissionsAsync` gains a `callerHoldsPermission` parameter; `IdempotencyRecord` gains a trailing `RequestTargetHash` (its `Deconstruct` has six outputs); `IAuthSessionIssuer` gains `SignOutByRefreshTokenAsync`; `NotificationHub` takes an optional `TimeProvider` (binary change for a hub built by hand).
+
+**Breaking (behavior):** a reused `Idempotency-Key` on another path or query answers 422 `target_mismatch` (records stored before the upgrade replay on the body alone). Adding a permission the caller does not hold to a role answers 403 `UserAdministration.PrivilegeCeiling`. Cache `DefaultDuration` below 1 second and a cache key prefix that is not empty and does not end in `:` fail start-up validation. A malformed notification `ScopeKey` is a validation error, and the scope key pattern no longer accepts a trailing newline. AI cache keys move under `{namespace}:ai:` (old entries expire unused). AppHost `With*DataSource` throws on a blank logical name or one containing `:` or `__`.
+
+Map and fix: UPGRADING.md, [1.331.0].
+
+### Added
+
+- **`POST auth/session/end`** (`AuthControllerBase.EndSessionAsync`): anonymous, not idempotent, not throttled (like refresh), body `EndSessionRequest` with `refreshToken` only, always 204; ends only the live session that token names.
+- **`IInternalCommandDeadLetterHandler<TCommand>`** and `InternalCommandDeadLetterNotice`: a best-effort callback after an internal command dead-letters; a push notification whose delivery page dead-letters is marked Failed.
+- **`PeriodicBackgroundService.CycleLock` / `CycleLockKey`**: the notification, refresh-session, internal-command, outbox and PostgreSQL dead-letter sweeps run on one replica per interval (fails open).
+- **PostgreSQL dead-letter retention**: hourly sweep, `MessageBus:PostgreSql:DeadLetterRetentionDays` (default 30, 0 keeps all); metrics `broker.dead_letter.depth` and `broker.settle.failure.count`.
+- **Options**: `Cache:MemoryEntryLimit` (100000, the memory store owns its capped cache); `PushNotifications:MaxChannelsPerConnection` (32), `ChannelJoinsPerMinute` (60), `ChannelJoinBurst` (32); `NotificationSettings.DeliveryPageSize` (500).
+- **`JwtTokenInfo.DefaultExpirySkew`**, **`OidcReservedProviderNames`**, **`AuthErrorCodes.TwoFactorRecentSignInRequired`**, `FrameworkActivitySourceNames` (the framework sources every host exports).
+
+### Changed
+
+- **Sign-out**: `DELETE /auth/session-cookie` ends the server-side session first through `auth/session/end` (best effort, 5 second bound), then deletes the cookies and the view-as overlay; sign-out under view-as ends the view; each sign-out step is bounded at 10 seconds.
+- **`/client-config`** serves an `oAuth` section from the head's `IOAuthUISettings` (no secrets); a head must not add its own OAuth extra.
+- **Rate limiting**: per-IP limiters treat one IPv6 /64 as one client and unmap IPv4-mapped addresses (sign-in history keeps the real address).
+- **Telemetry**: `AddAzureMonitorExporter` honors `Telemetry:TracesSampleRatio` as a fixed percentage instead of the distro's rate-limited sampler.
+- **Redis**: counters and the fixed-window limiter skip Redis for 10 seconds after a connection fault.
+- **Offline write queue**: a non-transport handler throw keeps the write and continues the pass (`HttpRequestException` and `IOException` still stop it); subscribers are isolated.
+- **UI client**: hub reconnect delays are jittered; a refused live-channel join is retried by the next join; `ApiFileDownloadButton` caps a download at 25 MiB; `ChildEntityServiceBase.DeleteByIdAsync` retries; antiforgery runs after authentication; `/culture/set` writes no cookie on a cross-site request; MFA exemptions match whole path segments; `JwtTokenInfo.IsFresh` reads only `exp` (about 12 times faster, no allocation).
+- **API pipeline**: a client abort during save answers 499; expected 409 conflicts log at Warning; the public output cache varies by API version; the base register action declares 202.
+- **gRPC**: the default resilience handler is removed before the standard one; the client limiter is 1000 permits with no queue; deadlines are timed from the first attempt; error codes are escaped.
+- **Messaging**: PostgreSQL dead-letters a message after 10 claims no redelivery explains (`delivery-limit`); a failed settle is held back 30 seconds on both transports.
+
+### Fixed
+
+- `PrerenderStateBudget` keeps the page-wide tally when `PersistAsJson` rejects a duplicate key.
+- Value-type query results are cached (`CachingQueryDecorator` reads them through `TryGetAsync`).
+- A data-export section that times out degrades on its own and no longer fails the export.
+
 ## [1.330.0] - 2026-12-02
 
 Onboarding 01-08 second-pass hardening wave (domain, querying, events and outbox, CQRS, persistence, authentication).

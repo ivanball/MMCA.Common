@@ -22,12 +22,6 @@ public static class MiddlewarePipelineStepNames
     /// <summary>Per-request culture resolution (<c>UseCommonRequestLocalization</c>, ADR-027).</summary>
     public const string RequestLocalization = "RequestLocalization";
 
-    /// <summary>
-    /// Captures the transport scheme and host as the connection saw them, before the forwarded
-    /// headers rewrite them. Must run immediately before <see cref="ForwardedHeaders"/>.
-    /// </summary>
-    public const string PreForwardedCapture = "PreForwardedCapture";
-
     /// <summary>Applies <c>X-Forwarded-For/Proto/Host</c> (<c>UseForwardedHeaders</c>).</summary>
     public const string ForwardedHeaders = "ForwardedHeaders";
 

@@ -37,8 +37,13 @@
          internal type into API, Aspire and UI.Web: Shared, the only project all three reference, does
          not reference System.Threading.RateLimiting (an ASP.NET Core shared-framework assembly). -->
     <Compile Include="..\..\Build\RateLimiting\RemainingWindowFixedWindowRateLimiter.cs" Link="RateLimiting\RemainingWindowFixedWindowRateLimiter.cs" />
+    <!-- The per-IP partition key and the Retry-After rejection wrapper, linked the same way. -->
+    <Compile Include="..\..\Build\RateLimiting\ClientAddressKey.cs" Link="RateLimiting\ClientAddressKey.cs" />
+    <Compile Include="..\..\Build\RateLimiting\RetryAfterRejection.cs" Link="RateLimiting\RetryAfterRejection.cs" />
     <!-- The Redis fixed-window increment, shared with MMCA.Common.Infrastructure's counter store. -->
     <Compile Include="..\..\Build\Redis\RedisCounterScript.cs" Link="Redis\RedisCounterScript.cs" />
+    <!-- The open-circuit window both fail-soft Redis counters skip Redis through during an outage. -->
+    <Compile Include="..\..\Build\Redis\RedisOutageCircuit.cs" Link="Redis\RedisOutageCircuit.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\README.md" Pack="true" PackagePath="\" />

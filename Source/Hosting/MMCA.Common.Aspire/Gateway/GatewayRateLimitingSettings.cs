@@ -23,8 +23,10 @@ namespace MMCA.Common.Aspire.Gateway;
 /// <para>
 /// <b>Client IP.</b> Partitioning is by <c>Connection.RemoteIpAddress</c>, so
 /// <c>UseForwardedHeaders</c> must run BEFORE <c>UseGatewayRateLimiting</c> or every request is
-/// attributed to the ingress. An unresolvable IP fails open rather than collapsing into one shared
-/// bucket that would throttle an in-process TestServer to a standstill.
+/// attributed to the ingress. The key is the address as every MMCA limiter keys it: an IPv6 client is
+/// its /64 prefix (a subscriber holds the whole /64, so its low bits are free to rotate) and an
+/// IPv4-mapped address is its IPv4 form. An unresolvable IP fails open rather than collapsing into one
+/// shared bucket that would throttle an in-process TestServer to a standstill.
 /// </para>
 /// <para>
 /// <b>Synthetic traffic.</b> A scheduled capacity proof runs its whole load from ONE runner IP, so

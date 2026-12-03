@@ -9,3 +9,11 @@ namespace MMCA.Common.Shared.Auth.Requests;
 public readonly record struct RefreshTokenRequest(
     string AccessToken,
     string RefreshToken);
+
+/// <summary>
+/// Request payload for <c>POST auth/session/end</c>: ends the one live session a refresh token names,
+/// with the token as the only proof. It carries only what that endpoint reads. Declared here, beside
+/// <see cref="RefreshTokenRequest"/>, because this folder is at its width cap.
+/// </summary>
+/// <param name="RefreshToken">The opaque refresh token of the session to end.</param>
+public sealed record EndSessionRequest(string RefreshToken);

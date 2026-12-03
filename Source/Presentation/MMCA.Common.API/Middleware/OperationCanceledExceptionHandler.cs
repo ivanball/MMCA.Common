@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace MMCA.Common.API.Middleware;
@@ -21,6 +22,14 @@ namespace MMCA.Common.API.Middleware;
 /// its stack at Warning, so a database fault that happens to coincide with a disconnect stays visible.
 /// Any other exception type is left to the generic handler even after a disconnect.
 /// </para>
+/// <para>
+/// The same holds on the write path: during <c>SaveChanges</c> EF Core wraps the provider's report in a
+/// <see cref="DbUpdateException"/>, which is neither of the two types above, so without its own match a
+/// client abort inside a save reached <see cref="DbUpdateExceptionHandler"/> and was answered
+/// 409 "data conflict" with an Error log. A <see cref="DbUpdateException"/> whose inner exception is a
+/// <see cref="DbException"/> or an <see cref="OperationCanceledException"/> is therefore claimed too,
+/// under the same aborted-request guard, so a genuine conflict on a live request still gets its 409.
+/// </para>
 /// </summary>
 /// <param name="problemDetailsService">The service used to write RFC 9457 problem details.</param>
 /// <param name="logger">Logger for recording cancellation events.</param>
@@ -35,8 +44,7 @@ public sealed class OperationCanceledExceptionHandler(
         Exception exception,
         CancellationToken cancellationToken)
     {
-        if (exception is not (OperationCanceledException or DbException)
-            || !httpContext.RequestAborted.IsCancellationRequested)
+        if (!IsCancellationShaped(exception) || !httpContext.RequestAborted.IsCancellationRequested)
         {
             return false;
         }
@@ -58,4 +66,12 @@ public sealed class OperationCanceledExceptionHandler(
 
         return await problemDetailsService.TryWriteAsync(context).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Whether the exception is how a cancelled operation surfaces: the cancellation itself, a
+    /// provider's own report of a cancelled command, or EF Core's save wrapper around either.
+    /// </summary>
+    private static bool IsCancellationShaped(Exception exception) =>
+        exception is OperationCanceledException or DbException
+            or DbUpdateException { InnerException: DbException or OperationCanceledException };
 }

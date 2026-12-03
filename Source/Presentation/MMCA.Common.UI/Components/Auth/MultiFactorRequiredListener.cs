@@ -40,12 +40,24 @@ internal sealed class MultiFactorRequiredListener : ComponentBase, IDisposable
     protected override void OnInitialized() =>
         _subscription = MultiFactorRequiredSignal.Subscribe(TokenStorage, OnRequired);
 
-    /// <summary>Whether <paramref name="relativePath"/> is a page the redirect must never leave.</summary>
+    /// <summary>
+    /// Whether <paramref name="relativePath"/> is a page the redirect must never leave. Whole segments
+    /// only: a sibling route that merely starts with the same letters (<c>login-help</c>,
+    /// <c>profile/two-factor-faq</c>) is not exempt.
+    /// </summary>
     /// <param name="relativePath">The base-relative path of the current location.</param>
     /// <returns><see langword="true"/> for the two-factor page and the sign-in page.</returns>
-    private static bool IsExempt(string relativePath) =>
-        relativePath.StartsWith(TwoFactorUIModule.AccountPath.TrimStart('/'), StringComparison.OrdinalIgnoreCase)
-        || relativePath.StartsWith("login", StringComparison.OrdinalIgnoreCase);
+    internal static bool IsExempt(string relativePath) =>
+        IsAtOrBelow(relativePath, TwoFactorUIModule.AccountPath.TrimStart('/'))
+        || IsAtOrBelow(relativePath, "login");
+
+    /// <summary>
+    /// Whether <paramref name="relativePath"/> is <paramref name="route"/> itself, ignoring case, or
+    /// continues it with a path, query or fragment separator.
+    /// </summary>
+    private static bool IsAtOrBelow(string relativePath, string route) =>
+        relativePath.StartsWith(route, StringComparison.OrdinalIgnoreCase)
+        && (relativePath.Length == route.Length || relativePath[route.Length] is '/' or '?' or '#');
 
     private void OnRequired() => _ = RedirectAsync();
 

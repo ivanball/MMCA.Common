@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using MMCA.Common.Infrastructure.Messaging.Broker;
+using MMCA.Common.Infrastructure.Messaging.Transports;
 using MMCA.Common.Infrastructure.Messaging.Transports.PostgreSql;
 using Moq;
 
@@ -169,8 +170,9 @@ public sealed class PostgreSqlReceiverTests
     }
 
     [Fact]
-    public async Task APipelineThatThrows_ReleasesTheClaimForAnotherAttempt()
+    public async Task APipelineThatThrows_HidesTheRowForTheSettleBackoffBeforeAnotherAttempt()
     {
+        // MOD-102: released at once, a settle that fails every time re-claims the row in a hot loop.
         var store = new FakePostgreSqlMessageStore();
         var row = store.Enqueue();
         var pipeline = new Mock<IBrokerReceivePipeline>();
@@ -179,11 +181,93 @@ public sealed class PostgreSqlReceiverTests
         using var receiver = Receiver(store, pipeline.Object);
 
         await receiver.StartAsync(Ct);
-        await WaitUntilAsync(() => !store.Released.IsEmpty);
+        await WaitUntilAsync(() => !store.Redelivered.IsEmpty);
         await receiver.StopAsync(Ct);
 
-        store.Released.Should().Contain(row);
+        var (message, delay, headers) = store.Redelivered.Should().ContainSingle().Subject;
+        message.Should().BeSameAs(row);
+        delay.Should().Be(BrokerTransportPolicies.SettleFailureBackoff);
+        headers.Should().BeEquivalentTo(row.Headers, "the backoff spends no second-level redelivery");
+        store.Released.Should().BeEmpty();
         store.Completed.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ASettleBackoffThatFails_LeavesTheRowToItsLease()
+    {
+        var store = new FakePostgreSqlMessageStore { ThrowOnRedeliver = true };
+        store.Enqueue();
+        var pipeline = new Mock<IBrokerReceivePipeline>();
+        pipeline.Setup(p => p.ProcessAsync(It.IsAny<IncomingBrokerMessage>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("unexpected"));
+        using var receiver = Receiver(store, pipeline.Object);
+
+        await receiver.StartAsync(Ct);
+        await WaitUntilAsync(() => pipeline.Invocations.Count > 0);
+        await Task.Delay(100, Ct);
+        await receiver.StopAsync(Ct);
+
+        store.Released.Should().BeEmpty("the lease expires on its own; the receiver keeps running");
+        store.Completed.Should().BeEmpty();
+    }
+
+    // MOD-101: a row its consumers never decided on (the process died or hung on it) is re-claimed
+    // forever otherwise; second-level redeliveries the pipeline asked for do not count.
+    [Fact]
+    public async Task ARowClaimedPastTheUnexplainedLimit_IsDeadLetteredWithoutReachingThePipeline()
+    {
+        var store = new FakePostgreSqlMessageStore();
+        var row = store.Enqueue(deliveryCount: PostgreSqlReceiverOptions.MaxUnexplainedClaims + 1);
+        var pipeline = new Mock<IBrokerReceivePipeline>();
+        using var receiver = Receiver(store, pipeline.Object);
+
+        await receiver.StartAsync(Ct);
+        await WaitUntilAsync(() => !store.DeadLettered.IsEmpty);
+        await receiver.StopAsync(Ct);
+
+        var (message, reason, detail) = store.DeadLettered.Should().ContainSingle().Subject;
+        message.Should().BeSameAs(row);
+        reason.Should().Be(PostgreSqlReceiver.DeliveryLimitReason);
+        detail.Should().Contain($"{PostgreSqlReceiverOptions.MaxUnexplainedClaims} times");
+        pipeline.Verify(p => p.ProcessAsync(It.IsAny<IncomingBrokerMessage>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ARowWhoseClaimsTheRedeliveriesExplain_StillReachesThePipeline()
+    {
+        var store = new FakePostgreSqlMessageStore();
+        var row = store.Enqueue(deliveryCount: PostgreSqlReceiverOptions.MaxUnexplainedClaims + 3, redeliveryCount: 3);
+        var pipeline = new Mock<IBrokerReceivePipeline>();
+        pipeline.Setup(p => p.ProcessAsync(It.IsAny<IncomingBrokerMessage>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BrokerDisposition.Complete);
+        using var receiver = Receiver(store, pipeline.Object);
+
+        await receiver.StartAsync(Ct);
+        await WaitUntilAsync(() => !store.Completed.IsEmpty);
+        await receiver.StopAsync(Ct);
+
+        store.Completed.Should().ContainSingle().Which.Should().BeSameAs(row);
+        store.DeadLettered.Should().BeEmpty("only claims no redelivery explains count against the limit");
+    }
+
+    [Theory]
+    [InlineData(1, null, 0)]
+    [InlineData(4, null, 3)]
+    [InlineData(4, "3", 0)]
+    [InlineData(6, "2", 3)]
+    [InlineData(2, "not-a-number", 1)]
+    [InlineData(1, "5", 0)]
+    public void UnexplainedClaims_SubtractsTheRedeliveriesFromThePriorClaims(int deliveryCount, string? redeliveryHeader, int expected)
+    {
+        var headers = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (redeliveryHeader is not null)
+        {
+            headers[BrokerHeaders.RedeliveryCount] = redeliveryHeader;
+        }
+
+        var message = new PostgreSqlClaimedMessage(1, Guid.NewGuid(), Guid.NewGuid(), headers, [], deliveryCount);
+
+        PostgreSqlReceiver.UnexplainedClaims(message).Should().Be(expected);
     }
 
     [Fact]

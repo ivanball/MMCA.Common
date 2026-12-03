@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using MMCA.Common.Shared.Auth;
 using MMCA.Common.UI.Services.Api;
@@ -49,6 +50,13 @@ public sealed class AuthDelegatingHandler(
     /// <summary>How long a remembered token is kept, in milliseconds: 24 hours, longer than any access token lives.</summary>
     private const long RetentionMs = 24L * 60 * 60 * 1000;
 
+    /// <summary>
+    /// The least time between two sweeps, in milliseconds. Every tracked bearer would otherwise pay the
+    /// all-locks <c>Count</c> read, and once the maps pass <see cref="SweepThreshold"/> with nothing
+    /// removable (live circuits holding recent tokens), a full scan per call.
+    /// </summary>
+    private const long SweepIntervalMs = 60L * 1000;
+
     /// <summary>The media type of an RFC 9457 Problem Details body.</summary>
     private const string ProblemJsonMediaType = "application/problem+json";
 
@@ -57,6 +65,12 @@ public sealed class AuthDelegatingHandler(
 
     /// <summary>Tokens acquired by a 401 renewal: a 401 to one of them is not renewed again.</summary>
     private static readonly ConcurrentDictionary<string, long> RenewedTokens = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The <see cref="Environment.TickCount64"/> of the last sweep a caller claimed. A readonly box like
+    /// the two maps it paces: process-wide bookkeeping, never per-user state.
+    /// </summary>
+    private static readonly StrongBox<long> LastSweepAt = new(0);
 
     /// <summary>
     /// Records that <paramref name="owner"/> handed out <paramref name="accessToken"/> for a request,
@@ -84,7 +98,7 @@ public sealed class AuthDelegatingHandler(
     internal static void TrackTokenOwnerAt(string accessToken, WeakReference<ISessionAwareTokenStorage> owner, long trackedAt)
     {
         Owners[accessToken] = new TokenOwner(owner, trackedAt);
-        SweepIfLarge();
+        SweepIfDue();
     }
 
     /// <summary>Remembers <paramref name="accessToken"/> as the product of a 401 renewal, stamped <paramref name="renewedAt"/>.</summary>
@@ -93,7 +107,7 @@ public sealed class AuthDelegatingHandler(
     internal static void MarkRenewedAt(string accessToken, long renewedAt)
     {
         RenewedTokens[accessToken] = renewedAt;
-        SweepIfLarge();
+        SweepIfDue();
     }
 
     /// <summary>Whether a 401 to <paramref name="accessToken"/> would still reach a tracked, live owner.</summary>
@@ -121,6 +135,31 @@ public sealed class AuthDelegatingHandler(
         var now = Environment.TickCount64;
         SweepOwners(now);
         SweepRenewed(now);
+    }
+
+    /// <summary>
+    /// Claims the next sweep for the caller when <paramref name="intervalMs"/> has passed since
+    /// <paramref name="lastSweepAt"/>: exactly one of any number of concurrent callers wins, and the
+    /// rest return without touching either map.
+    /// </summary>
+    /// <param name="lastSweepAt">The tick of the last claimed sweep, advanced to <paramref name="now"/> on a win.</param>
+    /// <param name="now">The current <see cref="Environment.TickCount64"/>.</param>
+    /// <param name="intervalMs">The least time between two sweeps, in milliseconds.</param>
+    /// <returns><see langword="true"/> when this caller should sweep.</returns>
+    internal static bool TryClaimSweep(ref long lastSweepAt, long now, long intervalMs)
+    {
+        var last = Interlocked.Read(ref lastSweepAt);
+        return now - last >= intervalMs
+            && Interlocked.CompareExchange(ref lastSweepAt, now, last) == last;
+    }
+
+    /// <summary>Sweeps at most once per <see cref="SweepIntervalMs"/>, whatever the call rate.</summary>
+    private static void SweepIfDue()
+    {
+        if (TryClaimSweep(ref LastSweepAt.Value, Environment.TickCount64, SweepIntervalMs))
+        {
+            SweepIfLarge();
+        }
     }
 
     /// <inheritdoc/>
@@ -208,7 +247,17 @@ public sealed class AuthDelegatingHandler(
         }
         else if (response.StatusCode == HttpStatusCode.Forbidden && sentToken is not null)
         {
-            await ReportMultiFactorRequiredAsync(sentToken, response, tokenStorageService, cancellationToken);
+            try
+            {
+                await ReportMultiFactorRequiredAsync(sentToken, response, tokenStorageService, cancellationToken);
+            }
+            catch
+            {
+                // Only a cancellation gets here (the body read swallows the rest): the caller never
+                // receives this response, so it is released here.
+                response.Dispose();
+                throw;
+            }
         }
 
         return response;
@@ -221,7 +270,8 @@ public sealed class AuthDelegatingHandler(
     /// user to set up or use their second factor. The body is read only when that storage has a
     /// subscriber (a host that never called <c>AddTwoFactorUI()</c> has none, so its 403s are never
     /// read here) and only when it is a Problem Details payload. It is buffered first, so the caller
-    /// still reads the same response; a body that is not valid JSON is ignored.
+    /// still reads the same response; a body that is not valid JSON, or that fails to arrive, is ignored.
+    /// Only a cancellation propagates, and the caller disposes the response on that path.
     /// </summary>
     /// <param name="sentToken">The bearer the refused request carried.</param>
     /// <param name="response">The 403 response, returned to the caller unchanged.</param>
@@ -243,8 +293,21 @@ public sealed class AuthDelegatingHandler(
             return;
         }
 
-        await response.Content.LoadIntoBufferAsync(cancellationToken);
-        var body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        byte[] body;
+        try
+        {
+            await response.Content.LoadIntoBufferAsync(cancellationToken);
+            body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        }
+#pragma warning disable CA1031 // Best effort, as on the 401 path: the caller still receives the server's 403.
+        catch (Exception ex) when (ex is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            // A body that cannot be read (the connection dropped mid-body) raises nothing; the caller's
+            // own read of the same content meets the same fault.
+            return;
+        }
+
         if (CarriesMultiFactorRequired(body))
         {
             MultiFactorRequiredSignal.Raise(owner);

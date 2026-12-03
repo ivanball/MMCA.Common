@@ -108,6 +108,8 @@ MMCA.Common.Infrastructure.Caching.CacheSettings.DefaultDuration.get -> System.T
 MMCA.Common.Infrastructure.Caching.CacheSettings.DefaultDuration.init -> void
 MMCA.Common.Infrastructure.Caching.CacheSettings.LocalCacheDuration.get -> System.TimeSpan?
 MMCA.Common.Infrastructure.Caching.CacheSettings.LocalCacheDuration.init -> void
+MMCA.Common.Infrastructure.Caching.CacheSettings.MemoryEntryLimit.get -> int
+MMCA.Common.Infrastructure.Caching.CacheSettings.MemoryEntryLimit.init -> void
 MMCA.Common.Infrastructure.Caching.CacheSettings.PopulateLockTimeout.get -> System.TimeSpan
 MMCA.Common.Infrastructure.Caching.CacheSettings.PopulateLockTimeout.init -> void
 MMCA.Common.Infrastructure.Caching.IRedisConfigurationOptionsConfigurator
@@ -163,13 +165,10 @@ MMCA.Common.Infrastructure.DependencyInjection.extension(Microsoft.Extensions.De
 MMCA.Common.Infrastructure.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddTwoFactorAuthentication(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Infrastructure.Hosting.Background.PeriodicBackgroundService
 MMCA.Common.Infrastructure.Hosting.Background.PeriodicBackgroundService.PeriodicBackgroundService(System.TimeProvider! timeProvider, Microsoft.Extensions.Logging.ILogger! logger) -> void
-MMCA.Common.Infrastructure.Http.JwtForwardingDelegatingHandler
-MMCA.Common.Infrastructure.Http.JwtForwardingDelegatingHandler.JwtForwardingDelegatingHandler(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor) -> void
 MMCA.Common.Infrastructure.Http.OutboundAddressPolicy
 MMCA.Common.Infrastructure.Mail.SmtpEmailSender
 MMCA.Common.Infrastructure.Mail.SmtpEmailSender.SendAsync(string! subject, string! body, bool isHtml = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Mail.SmtpEmailSender.SendAsync(string! to, string! subject, string! body, bool isHtml = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
-MMCA.Common.Infrastructure.Mail.SmtpEmailSender.SmtpEmailSender(Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Mail.SmtpSettings!>! smtpOptions) -> void
 MMCA.Common.Infrastructure.Mail.SmtpEmailSender.SmtpEmailSender(Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Mail.SmtpSettings!>! smtpOptions, Microsoft.Extensions.Configuration.IConfiguration! configuration, Microsoft.Extensions.Hosting.IHostEnvironment! environment, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Mail.SmtpEmailSender!>! logger) -> void
 MMCA.Common.Infrastructure.Mail.SmtpSettings
 MMCA.Common.Infrastructure.Mail.SmtpSettings.EnableSsl.get -> bool
@@ -348,7 +347,7 @@ MMCA.Common.Infrastructure.Notifications.Live.SignalRLiveChannelPublisher.Signal
 MMCA.Common.Infrastructure.Notifications.NotificationHub
 MMCA.Common.Infrastructure.Notifications.NotificationHub.JoinChannelAsync(string! channelKey) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Notifications.NotificationHub.LeaveChannelAsync(string! channelKey) -> System.Threading.Tasks.Task!
-MMCA.Common.Infrastructure.Notifications.NotificationHub.NotificationHub(Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings!>! settings, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Notifications.NotificationHub!>! logger, MMCA.Common.Application.Interfaces.Infrastructure.Notifications.IChannelJoinAuthorizer? joinAuthorizer = null) -> void
+MMCA.Common.Infrastructure.Notifications.NotificationHub.NotificationHub(Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings!>! settings, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Notifications.NotificationHub!>! logger, MMCA.Common.Application.Interfaces.Infrastructure.Notifications.IChannelJoinAuthorizer? joinAuthorizer = null, System.TimeProvider? timeProvider = null) -> void
 MMCA.Common.Infrastructure.Notifications.Push.NativePushPayloads
 MMCA.Common.Infrastructure.Notifications.Push.NullNativePushSender
 MMCA.Common.Infrastructure.Notifications.Push.NullNativePushSender.NullNativePushSender() -> void
@@ -364,6 +363,10 @@ MMCA.Common.Infrastructure.Notifications.Push.NullPushNotificationSender.NullPus
 MMCA.Common.Infrastructure.Notifications.Push.NullPushNotificationSender.SendToUserAsync(int userId, string! title, string! body, System.Collections.Generic.Dictionary<string!, string!>? metadata = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Notifications.Push.NullPushNotificationSender.SendToUsersAsync(System.Collections.Generic.IEnumerable<int>! userIds, string! title, string! body, System.Collections.Generic.Dictionary<string!, string!>? metadata = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings
+MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.ChannelJoinBurst.get -> int
+MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.ChannelJoinBurst.init -> void
+MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.ChannelJoinsPerMinute.get -> int
+MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.ChannelJoinsPerMinute.init -> void
 MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.ChannelKeyPattern.get -> string!
 MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.ChannelKeyPattern.init -> void
 MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.CloseConnectionsOnTokenExpiry.get -> bool
@@ -372,6 +375,8 @@ MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.Enabled.g
 MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.Enabled.init -> void
 MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.HubPath.get -> string!
 MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.HubPath.init -> void
+MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.MaxChannelsPerConnection.get -> int
+MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.MaxChannelsPerConnection.init -> void
 MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.MaxConnectionsPerUser.get -> int
 MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.MaxConnectionsPerUser.init -> void
 MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings.PushNotificationSettings() -> void
@@ -417,7 +422,7 @@ MMCA.Common.Infrastructure.Persistence.AuditTrail.AuditTrailSettings.RetentionDa
 MMCA.Common.Infrastructure.Persistence.Auth.PasskeyCredentialModelBuilderExtensions
 MMCA.Common.Infrastructure.Persistence.Auth.PermissionGrantModelBuilderExtensions
 MMCA.Common.Infrastructure.Persistence.Auth.RefreshSessionCleanupService
-MMCA.Common.Infrastructure.Persistence.Auth.RefreshSessionCleanupService.RefreshSessionCleanupService(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Persistence.Auth.RefreshSessionCleanupService!>! logger, Microsoft.Extensions.Options.IOptions<MMCA.Common.Application.Auth.RefreshSessionSettings!>! options, System.TimeProvider! timeProvider) -> void
+MMCA.Common.Infrastructure.Persistence.Auth.RefreshSessionCleanupService.RefreshSessionCleanupService(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Persistence.Auth.RefreshSessionCleanupService!>! logger, Microsoft.Extensions.Options.IOptions<MMCA.Common.Application.Auth.RefreshSessionSettings!>! options, System.TimeProvider! timeProvider, MMCA.Common.Application.Interfaces.IDistributedLock? cycleLock = null) -> void
 MMCA.Common.Infrastructure.Persistence.Auth.RefreshSessionModelBuilderExtensions
 MMCA.Common.Infrastructure.Persistence.Auth.ViewAsGrantModelBuilderExtensions
 MMCA.Common.Infrastructure.Persistence.Configuration.EntityTypeBuilderExtensions
@@ -700,10 +705,10 @@ MMCA.Common.Infrastructure.Persistence.EntityConfigurationOptions.EntityConfigur
 MMCA.Common.Infrastructure.Persistence.FeatureFlags.FeatureFlagOverrideModelBuilderExtensions
 MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxStore
 MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxStore.EfInboxStore(MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.IDbContextFactory! dbContextFactory, MMCA.Common.Infrastructure.Persistence.DataSources.IDataSourceResolver! dataSourceResolver, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxSettings!>! outboxOptions, MMCA.Common.Application.Interfaces.Infrastructure.Auth.ICurrentUserService! currentUserService, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxStore!>! logger, System.TimeProvider! timeProvider) -> void
-MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxStore.IsProcessedAsync(System.Guid messageId, string! consumer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxStore.GetProcessedConsumersAsync(System.Guid messageId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlySet<string!>!>!
 MMCA.Common.Infrastructure.Persistence.Inbox.EfInboxStore.RecordAsync(System.Guid messageId, string! eventType, string! consumer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Persistence.Inbox.IInboxStore
-MMCA.Common.Infrastructure.Persistence.Inbox.IInboxStore.IsProcessedAsync(System.Guid messageId, string! consumer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.Infrastructure.Persistence.Inbox.IInboxStore.GetProcessedConsumersAsync(System.Guid messageId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlySet<string!>!>!
 MMCA.Common.Infrastructure.Persistence.Inbox.IInboxStore.RecordAsync(System.Guid messageId, string! eventType, string! consumer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Persistence.Inbox.InboxMessage
 MMCA.Common.Infrastructure.Persistence.Inbox.InboxMessage.Consumer.get -> string!
@@ -746,7 +751,7 @@ MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalC
 MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandAdministration.PurgeProcessedAsync(string? dataSource, System.TimeSpan olderThan, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<int>!>!
 MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandAdministration.RequeueAsync(string? dataSource, System.Collections.Generic.IReadOnlyCollection<System.Guid>? ids, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<int>!>!
 MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandCleanupService
-MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandCleanupService.InternalCommandCleanupService(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandCleanupService!>! logger, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandsSettings!>! options, MMCA.Common.Infrastructure.Persistence.DataSources.FrameworkTableTargets! tableTargets, System.TimeProvider! timeProvider) -> void
+MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandCleanupService.InternalCommandCleanupService(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandCleanupService!>! logger, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandsSettings!>! options, MMCA.Common.Infrastructure.Persistence.DataSources.FrameworkTableTargets! tableTargets, System.TimeProvider! timeProvider, MMCA.Common.Application.Interfaces.IDistributedLock? cycleLock = null) -> void
 MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandsSettings
 MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandsSettings.BatchSize.get -> int
 MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandsSettings.BatchSize.init -> void
@@ -833,7 +838,7 @@ MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxAdministratio
 MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxAdministration.ReplayDeadLettersAsync(string? dataSource, System.Collections.Generic.IReadOnlyCollection<System.Guid>? ids, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<int>!>!
 MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxAdministration.RepublishProcessedAsync(System.DateTime fromUtc, System.DateTime toUtc, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<int>!>!
 MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxCleanupService
-MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxCleanupService.OutboxCleanupService(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxCleanupService!>! logger, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxSettings!>! outboxOptions, MMCA.Common.Infrastructure.Persistence.Inbox.InboxPosture! inboxPosture, MMCA.Common.Infrastructure.Persistence.DataSources.FrameworkTableTargets! tableTargets, System.TimeProvider! timeProvider) -> void
+MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxCleanupService.OutboxCleanupService(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxCleanupService!>! logger, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxSettings!>! outboxOptions, MMCA.Common.Infrastructure.Persistence.Inbox.InboxPosture! inboxPosture, MMCA.Common.Infrastructure.Persistence.DataSources.FrameworkTableTargets! tableTargets, System.TimeProvider! timeProvider, MMCA.Common.Application.Interfaces.IDistributedLock? cycleLock = null) -> void
 MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxSettings
 MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxSettings.BatchSize.get -> int
 MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxSettings.BatchSize.init -> void
@@ -1040,6 +1045,7 @@ abstract MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.IdentityModul
 abstract MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.IdentityModuleDbSeederBase<TUser>.EmailExistsAsync(MMCA.Common.Shared.ValueObjects.Contact.Email? email, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
 const MMCA.Common.Infrastructure.Auth.LoginProtectionSettings.SectionName = "LoginProtection" -> string!
 const MMCA.Common.Infrastructure.Caching.CacheKeyPrefixOptions.SectionName = "Cache" -> string!
+const MMCA.Common.Infrastructure.Caching.CacheSettings.DefaultMemoryEntryLimit = 100000 -> int
 const MMCA.Common.Infrastructure.Configuration.ApplicationNamespace.ConfigurationKey = "Application:Namespace" -> string!
 const MMCA.Common.Infrastructure.Configuration.ApplicationNamespace.Fallback = "app" -> string!
 const MMCA.Common.Infrastructure.Mail.SmtpTransportSecurity.EnableSslConfigKey = "Smtp:EnableSsl" -> string!
@@ -1141,9 +1147,7 @@ override sealed MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition.Co
 override sealed MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition.DeadLetter.Equals(MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition? other) -> bool
 override sealed MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition.Redeliver.Equals(MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition? other) -> bool
 static MMCA.Common.Infrastructure.Auth.JwtSettings.DecodeHmacSigningKey(string! secretForKey) -> byte[]!
-static MMCA.Common.Infrastructure.Caching.CacheOptions.Create(System.TimeSpan? expiration) -> Microsoft.Extensions.Caching.Distributed.DistributedCacheEntryOptions!
 static MMCA.Common.Infrastructure.Caching.CacheOptions.DefaultDuration.get -> System.TimeSpan
-static MMCA.Common.Infrastructure.Caching.CacheOptions.DefaultExpiration.get -> Microsoft.Extensions.Caching.Distributed.DistributedCacheEntryOptions!
 static MMCA.Common.Infrastructure.Configuration.ApplicationNamespace.Resolve(Microsoft.Extensions.Configuration.IConfiguration? configuration, Microsoft.Extensions.Hosting.IHostEnvironment? environment) -> string!
 static MMCA.Common.Infrastructure.Configuration.ApplicationNamespace.Sanitize(string! name) -> string!
 static MMCA.Common.Infrastructure.DependencyInjection.AddAuditTrail(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
@@ -1252,6 +1256,8 @@ static readonly MMCA.Common.Infrastructure.Persistence.Outbox.Administration.Out
 static readonly MMCA.Common.Infrastructure.Persistence.PersistenceSettings.SectionName -> string!
 static readonly MMCA.Common.Infrastructure.Persistence.Tenancy.TenancySettings.SectionName -> string!
 static readonly MMCA.Common.Infrastructure.Scheduling.SchedulerSettings.SectionName -> string!
+virtual MMCA.Common.Infrastructure.Hosting.Background.PeriodicBackgroundService.CycleLock.get -> MMCA.Common.Application.Interfaces.IDistributedLock?
+virtual MMCA.Common.Infrastructure.Hosting.Background.PeriodicBackgroundService.CycleLockKey.get -> string!
 virtual MMCA.Common.Infrastructure.Hosting.Background.PeriodicBackgroundService.IsEnabled.get -> bool
 virtual MMCA.Common.Infrastructure.Hosting.Background.PeriodicBackgroundService.LogCycleFailure(System.Exception! exception) -> void
 virtual MMCA.Common.Infrastructure.Hosting.Background.PeriodicBackgroundService.StartupDelay.get -> System.TimeSpan

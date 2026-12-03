@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using MMCA.Common.Shared.Auth.ExternalProviders;
 
 namespace MMCA.Common.UI.Services.Auth.OAuth;
 
@@ -18,10 +19,6 @@ namespace MMCA.Common.UI.Services.Auth.OAuth;
 /// </summary>
 public sealed class ConfigurationOAuthUISettings : IOAuthUISettings
 {
-    private static readonly HashSet<string> ReservedOidcNames = new(
-        ["google", "github", "apple", "complete", "exchange", "discover"],
-        StringComparer.OrdinalIgnoreCase);
-
     /// <summary>Whether Google login is available.</summary>
     public bool GoogleEnabled { get; }
 
@@ -53,7 +50,7 @@ public sealed class ConfigurationOAuthUISettings : IOAuthUISettings
 
     private static List<OidcProviderOption> ReadOidcProviders(IConfigurationSection oidc) =>
         [.. oidc.GetChildren()
-            .Where(section => !ReservedOidcNames.Contains(section.Key) && IsOidcProviderEnabled(section))
+            .Where(section => !OidcReservedProviderNames.IsReserved(section.Key) && IsOidcProviderEnabled(section))
             .Select(section => new OidcProviderOption(
                 section.Key,
                 string.IsNullOrWhiteSpace(section["DisplayName"]) ? section.Key : section["DisplayName"]!.Trim(),

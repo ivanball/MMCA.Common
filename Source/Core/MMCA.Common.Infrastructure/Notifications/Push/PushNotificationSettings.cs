@@ -48,6 +48,41 @@ public sealed class PushNotificationSettings
     /// </remarks>
     [System.ComponentModel.DataAnnotations.Range(0, 10_000)]
     public int MaxConnectionsPerUser { get; init; } = 20;
+
+    /// <summary>
+    /// Maximum channels (SignalR groups) one hub connection may be a member of at once: joins minus
+    /// leaves, a repeated join of a channel the connection is already in not counting twice.
+    /// <c>0</c> disables the cap.
+    /// </summary>
+    /// <remarks>
+    /// Without it one connection could join every well-formed key, holding a group membership per
+    /// key on the replica and on the backplane. The default is well above what a client shows at
+    /// once (an event and the sessions on screen).
+    /// </remarks>
+    [System.ComponentModel.DataAnnotations.Range(0, 1_000)]
+    public int MaxChannelsPerConnection { get; init; } = 32;
+
+    /// <summary>
+    /// Channel join attempts one hub connection may make per minute once its burst is spent,
+    /// refused joins included. <c>0</c> disables the limit.
+    /// </summary>
+    /// <remarks>
+    /// Every join that passes the shape check consults the host's <see cref="Application.Interfaces.Infrastructure.Notifications.IChannelJoinAuthorizer"/>,
+    /// which may call another service, so a connection looping on joins (refused ones cost the same)
+    /// would turn into a stream of entitlement calls. The limit is a token bucket per connection:
+    /// <see cref="ChannelJoinBurst"/> attempts at once, refilled at this rate.
+    /// </remarks>
+    [System.ComponentModel.DataAnnotations.Range(0, 10_000)]
+    public int ChannelJoinsPerMinute { get; init; } = 60;
+
+    /// <summary>
+    /// Channel join attempts one hub connection may make at once before
+    /// <see cref="ChannelJoinsPerMinute"/> applies. A reconnect opens a new connection with a full
+    /// burst, so the default matches <see cref="MaxChannelsPerConnection"/>: a client can re-join
+    /// every channel it held without being throttled.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.Range(1, 1_000)]
+    public int ChannelJoinBurst { get; init; } = 32;
     /// <summary>
     /// Gets a value indicating whether the server closes a hub connection when the access token it
     /// was authenticated with expires. Off by default.

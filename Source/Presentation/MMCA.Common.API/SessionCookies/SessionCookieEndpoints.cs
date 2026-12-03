@@ -4,14 +4,15 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace MMCA.Common.API.SessionCookies;
 
 /// <summary>
 /// Maps the session-cookie endpoints. <c>DELETE /auth/session-cookie</c> lets the browser clear the
-/// HttpOnly auth cookies at logout; <c>/auth/session/token</c> (POST) is the same-origin
-/// "validate-or-refresh" endpoint the browser polls to hydrate its in-memory claims, answered with a
+/// HttpOnly auth cookies (and a view-as overlay with them) at logout; <c>/auth/session/token</c> (POST)
+/// is the same-origin "validate-or-refresh" endpoint the browser polls to hydrate its in-memory claims, answered with a
 /// claims-only <see cref="SessionClaimsToken"/>, never the credential. The server is the only writer of
 /// the cookies (<see cref="ISessionCookieStore"/> and the server-side refresher): no endpoint takes a
 /// token from the browser. The cookies are read by <see cref="CookieTokenReader"/> during SSR prerender
@@ -39,15 +40,30 @@ public static class SessionCookieEndpoints
             // The DELETE clears the cookie jar at logout, so it runs whether or not a session is still
             // valid and declares anonymity explicitly: under the default fallback authorization policy
             // (SEC-Common-16) an undeclared endpoint requires an authenticated caller. A cross-site
-            // request is refused, so another site cannot sign the user out.
-            endpoints.MapDelete("/auth/session-cookie", (HttpContext httpContext, IWebHostEnvironment env, IOptions<SessionCookieSettings> settings) =>
+            // request is refused, so another site cannot sign the user out. A view-as overlay (ADR-137)
+            // is expired with them: signing out ends the view too, so the next sign-in never opens on
+            // the viewed account. Before the cookies go, the refresh session behind them is ended at the
+            // identity endpoint (auth/session/end, best effort): a Server circuit signing out during a
+            // view never holds the staff user's own access token, so this is the only place that session
+            // can be revoked. A host without AddServerAuthSessionCookie keeps the cookie-only delete.
+            endpoints.MapDelete("/auth/session-cookie", async (HttpContext httpContext, IWebHostEnvironment env, IOptions<SessionCookieSettings> settings) =>
             {
                 if (IsCrossSite(httpContext.Request))
                 {
                     return Results.StatusCode(StatusCodes.Status403Forbidden);
                 }
 
+                if (httpContext.RequestServices.GetService<ICookieSessionEnder>() is { } ender)
+                {
+                    await ender.EndAsync(httpContext).ConfigureAwait(false);
+                }
+
                 SessionCookieJar.Delete(httpContext, env, settings.Value.SameSite);
+                if (ViewAsOverlayCookie.IsPresent(httpContext.Request))
+                {
+                    ViewAsOverlayCookie.Delete(httpContext, settings.Value.SameSite);
+                }
+
                 return Results.NoContent();
             })
             .ExcludeFromDescription()

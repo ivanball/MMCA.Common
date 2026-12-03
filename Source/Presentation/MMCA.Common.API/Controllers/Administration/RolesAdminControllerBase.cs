@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.API.Authorization;
 using MMCA.Common.Application.Auth.Administration;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
@@ -54,6 +55,13 @@ namespace MMCA.Common.API.Controllers.Administration;
 /// grant, so it is refused rather than written and left silently inert.
 /// </item>
 /// </list>
+/// <para>
+/// <b>No operator grants more than they hold.</b> When the host registers an
+/// <see cref="IPermissionRegistry"/>, a set that ADDS a permission the caller does not hold, evaluated
+/// as the permission authorization handler evaluates it, is refused with 403 and the users-admin code
+/// <c>UserAdministration.PrivilegeCeiling</c>. Keeping or removing a permission the caller does not hold
+/// is allowed, because the request replaces the whole stored list.
+/// </para>
 /// </remarks>
 /// <param name="administration">The role-administration service.</param>
 /// <param name="currentUserService">The caller, recorded on the grant rows a set creates.</param>
@@ -149,7 +157,7 @@ public abstract class RolesAdminControllerBase(
         ArgumentNullException.ThrowIfNull(request);
 
         var result = await Administration
-            .SetStoredPermissionsAsync(role, request.Permissions, ResolveChangedBy(), cancellationToken)
+            .SetStoredPermissionsAsync(role, request.Permissions, CallerHoldsPermission(), ResolveChangedBy(), cancellationToken)
             .ConfigureAwait(false);
 
         return result.IsFailure ? HandleFailure(result.Errors) : Ok(result.Value);
@@ -162,4 +170,21 @@ public abstract class RolesAdminControllerBase(
     /// <returns>The audit label, or <see langword="null"/> when the caller cannot be identified.</returns>
     protected virtual string? ResolveChangedBy() =>
         CurrentUserService.UserId?.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The privilege ceiling a set runs under: whether the caller holds a permission, evaluated as the
+    /// permission authorization handler evaluates it. <see langword="null"/> (no ceiling) only on a host
+    /// with no permission registry, the users-admin rule.
+    /// </summary>
+    /// <returns>The predicate, or <see langword="null"/>.</returns>
+    private Func<string, bool>? CallerHoldsPermission()
+    {
+        if (HttpContext?.RequestServices?.GetService<IPermissionRegistry>() is not { } registry)
+        {
+            return null;
+        }
+
+        var caller = User;
+        return permission => PermissionAuthorizationHandler.Holds(caller, registry, permission);
+    }
 }

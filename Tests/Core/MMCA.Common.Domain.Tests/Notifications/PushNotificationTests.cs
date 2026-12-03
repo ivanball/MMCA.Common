@@ -1,6 +1,5 @@
 using AwesomeAssertions;
 using MMCA.Common.Domain.Notifications.PushNotifications;
-using MMCA.Common.Domain.Notifications.PushNotifications.DomainEvents;
 
 namespace MMCA.Common.Domain.Tests.Notifications;
 
@@ -170,13 +169,12 @@ public class PushNotificationTests
     }
 
     [Fact]
-    public void Create_RaisesPushNotificationCreatedEvent()
+    public void Create_RaisesNoDomainEvent()
     {
         var result = PushNotification.Create("Test Title", "Test Body", sentByUserId: 1, recipientCount: 50);
 
-        result.Value!.DomainEvents.Should().ContainSingle()
-            .Which.Should().BeOfType<PushNotificationCreated>()
-            .Which.Title.Should().Be("Test Title");
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.DomainEvents.Should().BeEmpty();
     }
 
     [Fact]

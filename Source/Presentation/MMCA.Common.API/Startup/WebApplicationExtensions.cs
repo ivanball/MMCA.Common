@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Hosting;
-using MMCA.Common.API.Startup.Endpoints;
 using MMCA.Common.API.Startup.Pipeline;
 using MMCA.Common.Shared.Globalization;
 
@@ -15,26 +14,6 @@ namespace MMCA.Common.API.Startup;
 /// </summary>
 public static class WebApplicationExtensions
 {
-    /// <summary>
-    /// Key stored in <see cref="Microsoft.AspNetCore.Http.HttpContext.Items"/> before
-    /// <see cref="ForwardedHeadersExtensions.UseForwardedHeaders(IApplicationBuilder, ForwardedHeadersOptions)"/>
-    /// runs, holding the actual transport scheme rather than the forwarded one. Nothing in the
-    /// framework reads it today: <see cref="OidcDiscoveryEndpointExtensions"/> derives
-    /// <c>jwks_uri</c> from <c>Jwt:Issuer</c>, not from the request.
-    /// </summary>
-    internal const string PreForwardedSchemeKey = "PreForwardedScheme";
-
-    /// <summary>
-    /// Companion to <see cref="PreForwardedSchemeKey"/>. Stores the request Host header as
-    /// the connection actually saw it, before <c>UseForwardedHeaders</c> rewrites Request.Host
-    /// from <c>X-Forwarded-Host</c>. Aspire/DCP injects an <c>X-Forwarded-Host</c> pointing at
-    /// the canonical launchSettings URL (e.g. <c>localhost:56003</c>) which is unreachable to
-    /// internal callers (they reached the service via the Aspire-allocated DNS name). Like
-    /// <see cref="PreForwardedSchemeKey"/>, it has no reader today: the OIDC discovery endpoint
-    /// builds <c>jwks_uri</c> from <c>Jwt:Issuer</c>.
-    /// </summary>
-    internal const string PreForwardedHostKey = "PreForwardedHost";
-
     extension(WebApplication app)
     {
         /// <summary>
@@ -97,8 +76,9 @@ public static class WebApplicationExtensions
         /// Maps the <c>GET /culture/set?culture={c}&amp;redirectUri={uri}</c> endpoint (ADR-027) that the
         /// culture switcher calls. It writes the standard ASP.NET culture cookie (non-HttpOnly so the WASM
         /// client can read it) and local-redirects back, forcing a full reload so SSR re-renders and the
-        /// WASM runtime re-reads the cookie. Anonymous-accessible; only allowlisted cultures are honored.
-        /// Map on Blazor UI hosts.
+        /// WASM runtime re-reads the cookie. Anonymous-accessible; only allowlisted cultures are honored,
+        /// and a request another site started (<c>Sec-Fetch-Site: cross-site</c>) is redirected without
+        /// writing the cookie. Map on Blazor UI hosts.
         /// </summary>
         public WebApplication MapCultureEndpoint() => app.MapCultureEndpoint(httpOnly: false);
 
@@ -120,7 +100,11 @@ public static class WebApplicationExtensions
             var allowPseudo = app.Environment.IsDevelopment();
             app.MapGet("/culture/set", (string culture, string? redirectUri, HttpContext context) =>
             {
-                if (SupportedCultures.IsSupported(culture) || allowPseudo && SupportedCultures.IsPseudoLocale(culture))
+                // A navigation another site started (Sec-Fetch-Site: cross-site) must not pin the
+                // visitor's language for a year; the switch itself is same-origin. It still redirects,
+                // so a cross-site link degrades to a plain visit instead of an error.
+                if (!IsCrossSiteRequest(context.Request)
+                    && (SupportedCultures.IsSupported(culture) || allowPseudo && SupportedCultures.IsPseudoLocale(culture)))
                 {
 #pragma warning disable S3330, S2092 // S3330: non-HttpOnly by default by design (ADR-027), the WASM client reads this cookie directly on startup (MmcaCultureBootstrap.SetBrowserCultureAsync); S2092: Secure is conditional, the SessionCookieJar.BuildOptions rule (always outside Development, and in Development whenever the request is HTTPS), so only a plain-HTTP Development host writes it without Secure
                     context.Response.Cookies.Append(
@@ -162,6 +146,15 @@ public static class WebApplicationExtensions
         && url[0] == '/'
         && !(url.Length > 1 && (url[1] == '/' || url[1] == '\\'))
         && !url.Any(char.IsControl);
+
+    /// <summary>
+    /// Whether the browser marked the request as started by another site (a <c>Sec-Fetch-Site</c>
+    /// header of <c>cross-site</c>). A request without the header (an older browser, a non-browser client) is not.
+    /// </summary>
+    /// <param name="request">The request.</param>
+    /// <returns><see langword="true"/> for a cross-site request.</returns>
+    private static bool IsCrossSiteRequest(HttpRequest request) =>
+        string.Equals(request.Headers["Sec-Fetch-Site"].ToString(), "cross-site", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Seeds the default steps, lets the host adjust them, validates the load-bearing adjacencies,

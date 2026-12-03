@@ -102,6 +102,7 @@ public abstract class AuthControllerBase(
     [AllowAnonymous]
     [EnableRateLimiting(WebApplicationBuilderExtensions.RateLimitPolicyAuthIp)]
     [ProducesResponseType(typeof(AuthenticationResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(RegistrationPendingResponse), StatusCodes.Status202Accepted)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
@@ -177,6 +178,40 @@ public abstract class AuthControllerBase(
         return result.IsFailure
             ? HandleFailure(result.Errors)
             : Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Ends the one session behind a refresh token, with the token as the only proof. The Blazor web
+    /// head calls it server-to-server when the browser deletes its session cookies at sign-out
+    /// (<c>DELETE /auth/session-cookie</c>), because that host holds the HttpOnly refresh cookie but
+    /// not the session store, and a Server circuit signing out during a view-as session never holds
+    /// the staff user's own access token.
+    /// </summary>
+    /// <remarks>
+    /// Anonymous, and always <c>204 No Content</c>: a live matching session is revoked, and an empty,
+    /// unknown, expired or already-revoked token changes nothing (see
+    /// <see cref="IAuthSessionIssuer.SignOutByRefreshTokenAsync"/>), so the answer reveals nothing about
+    /// the token. Not throttled, for the reason <see cref="RefreshAsync"/> is not: every Server-circuit
+    /// sign-out reaches it from the UI host's one address, and a refresh token is high-entropy.
+    /// </remarks>
+    /// <param name="request">The refresh token to end.</param>
+    /// <param name="sessionIssuer">The session store's issuer, resolved per action.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>No content.</returns>
+    [HttpPost("session/end")]
+    [NonIdempotent("Revocation must reach the store on every call. Replaying a cached 204 would report a session as ended when the store was never touched.")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public virtual async Task<ActionResult> EndSessionAsync(
+        [FromBody] EndSessionRequest request,
+        [FromServices] IAuthSessionIssuer sessionIssuer,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(sessionIssuer);
+
+        await sessionIssuer.SignOutByRefreshTokenAsync(request.RefreshToken, cancellationToken).ConfigureAwait(false);
+        return NoContent();
     }
 
     /// <summary>

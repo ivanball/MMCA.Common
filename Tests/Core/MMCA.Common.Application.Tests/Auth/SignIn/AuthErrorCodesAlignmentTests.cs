@@ -33,6 +33,13 @@ public sealed class AuthErrorCodesAlignmentTests
         EmailConfirmationErrors.EmailNotConfirmed().Code.Should().Be(AuthErrorCodes.EmailNotConfirmed);
     }
 
+    [Fact]
+    public void TwoFactorRecentSignInRequired_EqualsTheCodeTheEnrollmentGateEmits()
+    {
+        AuthErrorCodes.TwoFactorRecentSignInRequired.Should().Be(TwoFactorErrors.RecentSignInRequiredCode);
+        TwoFactorErrors.RecentSignInRequired().Code.Should().Be(AuthErrorCodes.TwoFactorRecentSignInRequired);
+    }
+
     // The CQRS gate's refusal is pinned by AuthorizationMultiFactorDecoratorTests against the literal;
     // this pins that the shared constant carries the same literal.
     [Fact]

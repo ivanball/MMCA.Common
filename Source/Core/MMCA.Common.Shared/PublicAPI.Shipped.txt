@@ -162,6 +162,7 @@ MMCA.Common.Shared.Auth.ExternalProviders.OidcDiscoveryResponse.Equals(MMCA.Comm
 MMCA.Common.Shared.Auth.ExternalProviders.OidcDiscoveryResponse.OidcDiscoveryResponse(string! Provider, string! DisplayName) -> void
 MMCA.Common.Shared.Auth.ExternalProviders.OidcDiscoveryResponse.Provider.get -> string!
 MMCA.Common.Shared.Auth.ExternalProviders.OidcDiscoveryResponse.Provider.init -> void
+MMCA.Common.Shared.Auth.ExternalProviders.OidcReservedProviderNames
 MMCA.Common.Shared.Auth.MachineClients.CreateMachineClientRequest
 MMCA.Common.Shared.Auth.MachineClients.CreateMachineClientRequest.<Clone>$() -> MMCA.Common.Shared.Auth.MachineClients.CreateMachineClientRequest!
 MMCA.Common.Shared.Auth.MachineClients.CreateMachineClientRequest.CreateMachineClientRequest(string! Name, string! Role, System.DateTime? SecretExpiresOn = null) -> void
@@ -313,6 +314,13 @@ MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.Email.init -> void
 MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.Equals(MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest other) -> bool
 MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.Token.get -> string!
 MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.Token.init -> void
+MMCA.Common.Shared.Auth.Requests.EndSessionRequest
+MMCA.Common.Shared.Auth.Requests.EndSessionRequest.<Clone>$() -> MMCA.Common.Shared.Auth.Requests.EndSessionRequest!
+MMCA.Common.Shared.Auth.Requests.EndSessionRequest.Deconstruct(out string! RefreshToken) -> void
+MMCA.Common.Shared.Auth.Requests.EndSessionRequest.EndSessionRequest(string! RefreshToken) -> void
+MMCA.Common.Shared.Auth.Requests.EndSessionRequest.Equals(MMCA.Common.Shared.Auth.Requests.EndSessionRequest? other) -> bool
+MMCA.Common.Shared.Auth.Requests.EndSessionRequest.RefreshToken.get -> string!
+MMCA.Common.Shared.Auth.Requests.EndSessionRequest.RefreshToken.init -> void
 MMCA.Common.Shared.Auth.Requests.ForgotPasswordRequest
 MMCA.Common.Shared.Auth.Requests.ForgotPasswordRequest.Deconstruct(out string! Email) -> void
 MMCA.Common.Shared.Auth.Requests.ForgotPasswordRequest.Email.get -> string!
@@ -1060,6 +1068,7 @@ const MMCA.Common.Shared.Auth.AuthErrorCodes.EmailNotConfirmed = "Authentication
 const MMCA.Common.Shared.Auth.AuthErrorCodes.MultiFactorRequired = "Authorization.MultiFactorRequired" -> string!
 const MMCA.Common.Shared.Auth.AuthErrorCodes.TermsNotAccepted = "Auth.TermsNotAccepted" -> string!
 const MMCA.Common.Shared.Auth.AuthErrorCodes.TwoFactorInvalid = "Authentication.TwoFactorInvalid" -> string!
+const MMCA.Common.Shared.Auth.AuthErrorCodes.TwoFactorRecentSignInRequired = "Authentication.TwoFactorRecentSignInRequired" -> string!
 const MMCA.Common.Shared.Auth.AuthErrorCodes.TwoFactorRequired = "Authentication.TwoFactorRequired" -> string!
 const MMCA.Common.Shared.Auth.MachineClients.MachineTokenErrorResponse.InvalidClient = "invalid_client" -> string!
 const MMCA.Common.Shared.Auth.MachineClients.MachineTokenErrorResponse.InvalidRequest = "invalid_request" -> string!
@@ -1113,7 +1122,7 @@ const MMCA.Common.Shared.Notifications.NotificationFeatures.PushNotifications = 
 const MMCA.Common.Shared.Notifications.NotificationPermissions.Manage = "notifications:manage" -> string!
 const MMCA.Common.Shared.Notifications.NotificationScopeKey.EventPrefix = "event" -> string!
 const MMCA.Common.Shared.Notifications.NotificationScopeKey.MetadataKey = "scopeKey" -> string!
-const MMCA.Common.Shared.Notifications.NotificationScopeKey.Pattern = "^(event|session):[0-9]+$" -> string!
+const MMCA.Common.Shared.Notifications.NotificationScopeKey.Pattern = "^(event|session):[0-9]+\\z" -> string!
 const MMCA.Common.Shared.Notifications.NotificationScopeKey.SessionPrefix = "session" -> string!
 const MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationRequest.ApnsPlatform = "apns" -> string!
 const MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationRequest.FcmV1Platform = "fcmv1" -> string!
@@ -1190,6 +1199,9 @@ override MMCA.Common.Shared.Auth.Requests.ChangePreferencesRequest.Equals(object
 override MMCA.Common.Shared.Auth.Requests.ChangePreferencesRequest.GetHashCode() -> int
 override MMCA.Common.Shared.Auth.Requests.ChangePreferencesRequest.ToString() -> string!
 override MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.GetHashCode() -> int
+override MMCA.Common.Shared.Auth.Requests.EndSessionRequest.Equals(object? obj) -> bool
+override MMCA.Common.Shared.Auth.Requests.EndSessionRequest.GetHashCode() -> int
+override MMCA.Common.Shared.Auth.Requests.EndSessionRequest.ToString() -> string!
 override MMCA.Common.Shared.Auth.Requests.ForgotPasswordRequest.GetHashCode() -> int
 override MMCA.Common.Shared.Auth.Requests.LoginRequest.GetHashCode() -> int
 override MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.GetHashCode() -> int
@@ -1405,6 +1417,8 @@ static MMCA.Common.Shared.Auth.DeviceMetadata.operator !=(MMCA.Common.Shared.Aut
 static MMCA.Common.Shared.Auth.DeviceMetadata.operator ==(MMCA.Common.Shared.Auth.DeviceMetadata? left, MMCA.Common.Shared.Auth.DeviceMetadata? right) -> bool
 static MMCA.Common.Shared.Auth.ExternalProviders.OidcDiscoveryResponse.operator !=(MMCA.Common.Shared.Auth.ExternalProviders.OidcDiscoveryResponse? left, MMCA.Common.Shared.Auth.ExternalProviders.OidcDiscoveryResponse? right) -> bool
 static MMCA.Common.Shared.Auth.ExternalProviders.OidcDiscoveryResponse.operator ==(MMCA.Common.Shared.Auth.ExternalProviders.OidcDiscoveryResponse? left, MMCA.Common.Shared.Auth.ExternalProviders.OidcDiscoveryResponse? right) -> bool
+static MMCA.Common.Shared.Auth.ExternalProviders.OidcReservedProviderNames.All.get -> System.Collections.Generic.IReadOnlySet<string!>!
+static MMCA.Common.Shared.Auth.ExternalProviders.OidcReservedProviderNames.IsReserved(string! name) -> bool
 static MMCA.Common.Shared.Auth.MachineClients.CreateMachineClientRequest.operator !=(MMCA.Common.Shared.Auth.MachineClients.CreateMachineClientRequest? left, MMCA.Common.Shared.Auth.MachineClients.CreateMachineClientRequest? right) -> bool
 static MMCA.Common.Shared.Auth.MachineClients.CreateMachineClientRequest.operator ==(MMCA.Common.Shared.Auth.MachineClients.CreateMachineClientRequest? left, MMCA.Common.Shared.Auth.MachineClients.CreateMachineClientRequest? right) -> bool
 static MMCA.Common.Shared.Auth.MachineClients.MachineClientResponse.operator !=(MMCA.Common.Shared.Auth.MachineClients.MachineClientResponse? left, MMCA.Common.Shared.Auth.MachineClients.MachineClientResponse? right) -> bool
@@ -1436,6 +1450,8 @@ static MMCA.Common.Shared.Auth.Requests.ChangePreferencesRequest.operator !=(MMC
 static MMCA.Common.Shared.Auth.Requests.ChangePreferencesRequest.operator ==(MMCA.Common.Shared.Auth.Requests.ChangePreferencesRequest? left, MMCA.Common.Shared.Auth.Requests.ChangePreferencesRequest? right) -> bool
 static MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.operator !=(MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest left, MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest right) -> bool
 static MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.operator ==(MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest left, MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest right) -> bool
+static MMCA.Common.Shared.Auth.Requests.EndSessionRequest.operator !=(MMCA.Common.Shared.Auth.Requests.EndSessionRequest? left, MMCA.Common.Shared.Auth.Requests.EndSessionRequest? right) -> bool
+static MMCA.Common.Shared.Auth.Requests.EndSessionRequest.operator ==(MMCA.Common.Shared.Auth.Requests.EndSessionRequest? left, MMCA.Common.Shared.Auth.Requests.EndSessionRequest? right) -> bool
 static MMCA.Common.Shared.Auth.Requests.ForgotPasswordRequest.operator !=(MMCA.Common.Shared.Auth.Requests.ForgotPasswordRequest left, MMCA.Common.Shared.Auth.Requests.ForgotPasswordRequest right) -> bool
 static MMCA.Common.Shared.Auth.Requests.ForgotPasswordRequest.operator ==(MMCA.Common.Shared.Auth.Requests.ForgotPasswordRequest left, MMCA.Common.Shared.Auth.Requests.ForgotPasswordRequest right) -> bool
 static MMCA.Common.Shared.Auth.Requests.LoginRequest.operator !=(MMCA.Common.Shared.Auth.Requests.LoginRequest left, MMCA.Common.Shared.Auth.Requests.LoginRequest right) -> bool
@@ -1577,6 +1593,9 @@ static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcCallDeadline.get
 static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcCircuitBreakerBreakDuration.get -> System.TimeSpan
 static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcCircuitBreakerFailureRatio.get -> double
 static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcCircuitBreakerMinimumThroughput.get -> int
+static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcConcurrentCallQueueLimit.get -> int
+static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcMaxConcurrentCalls.get -> int
+static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcMaxMessageSize.get -> int
 static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcTotalRequestTimeout.get -> System.TimeSpan
 static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.KeepAlivePingDelay.get -> System.TimeSpan
 static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.KeepAlivePingTimeout.get -> System.TimeSpan

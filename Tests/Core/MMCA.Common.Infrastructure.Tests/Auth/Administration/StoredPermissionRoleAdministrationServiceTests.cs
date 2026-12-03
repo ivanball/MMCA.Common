@@ -265,6 +265,48 @@ public sealed class StoredPermissionRoleAdministrationServiceTests
         _store.Grants.Should().BeEmpty("a typo must not become a row no endpoint ever checks");
     }
 
+    // -- API-103: the privilege ceiling on what a set ADDS --
+    [Fact]
+    public async Task SetStoredPermissionsAsync_AddingAPermissionTheCallerDoesNotHold_IsForbiddenAndWritesNothing()
+    {
+        var sut = CreateService(compiled: new PermissionRegistryBuilder().Grant("Manager", Manage, Read, Export));
+
+        var result = await sut.SetStoredPermissionsAsync("Manager", [Read, Export], permission => permission == Read);
+
+        result.IsFailure.Should().BeTrue();
+        result.Errors[0].Code.Should().Be("UserAdministration.PrivilegeCeiling");
+        result.Errors[0].Type.Should().Be(ErrorType.Forbidden);
+        result.Errors[0].Message.Should().NotContain(Export, "the refusal names no permission");
+        _store.Grants.Should().BeEmpty("a refused set writes nothing at all");
+        _invalidator.Verify(x => x.InvalidateAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task SetStoredPermissionsAsync_KeepingOrRemovingAPermissionTheCallerDoesNotHold_IsAllowed()
+    {
+        // The ceiling bounds escalation only: a grant already on the role may stay, or be taken away,
+        // by an editor who does not hold it.
+        await _store.GrantAsync("Manager", Read);
+        await _store.GrantAsync("Manager", Export);
+        var sut = CreateService(compiled: new PermissionRegistryBuilder().Grant("Manager", Manage, Read, Export));
+
+        var result = await sut.SetStoredPermissionsAsync("Manager", [Read], static _ => false);
+
+        result.IsSuccess.Should().BeTrue();
+        (await _store.GetPermissionsAsync("Manager")).Should().Equal(Read);
+    }
+
+    [Fact]
+    public async Task SetStoredPermissionsAsync_AddingOnlyPermissionsTheCallerHolds_Succeeds()
+    {
+        var sut = CreateService(compiled: new PermissionRegistryBuilder().Grant("Manager", Manage, Export));
+
+        var result = await sut.SetStoredPermissionsAsync("Manager", [Export], static _ => true);
+
+        result.IsSuccess.Should().BeTrue();
+        (await _store.GetPermissionsAsync("Manager")).Should().Equal(Export);
+    }
+
     [Fact]
     public async Task SetStoredPermissionsAsync_ForABlankRole_IsNotFoundRatherThanASilentWrite()
     {

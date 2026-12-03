@@ -183,6 +183,33 @@ public sealed class CounterStoreTests
         (await sut.GetAsync("k", ct)).Should().Be(0, "a reset clears the fallback count as well");
     }
 
+    // CA-8 / C7: with the StackExchange.Redis defaults a call against an unreachable server waited
+    // about six seconds before falling back, on every call. After one fault the circuit opens, so
+    // later calls go straight to the fallback until the window passes, then one call probes Redis.
+    [Fact]
+    public async Task Redis_AfterAFault_SkipsRedisUntilTheCircuitWindowPasses_ThenProbesOnce()
+    {
+        var down = new RedisConnectionException(ConnectionFailureType.UnableToConnect, CommandFlags.None, "down", innerException: null, CommandStatus.Unknown);
+        var (connection, database) = CreateConnection();
+        database.SetupSequence(d => d.ScriptEvaluateAsync(It.IsAny<string>(), It.IsAny<RedisKey[]>(), It.IsAny<RedisValue[]>(), It.IsAny<CommandFlags>()))
+            .ThrowsAsync(down)
+            .ReturnsAsync(RedisResult.Create((RedisValue)7))
+            .ReturnsAsync(RedisResult.Create((RedisValue)8));
+        var time = new FakeTimeProvider(Start);
+        var sut = new RedisCounterStore(connection.Object, NullLogger<RedisCounterStore>.Instance, new CacheKeyNamespace("app:"), time);
+        var ct = TestContext.Current.CancellationToken;
+
+        (await sut.IncrementAsync("k", TimeSpan.FromMinutes(1), ct)).Should().Be(1, "the fault is answered by the fallback");
+        (await sut.IncrementAsync("k", TimeSpan.FromMinutes(1), ct)).Should().Be(2, "the open circuit skips Redis");
+        (await sut.GetAsync("k", ct)).Should().Be(2);
+        database.Invocations.Should().HaveCount(1, "only the call that faulted reached Redis");
+
+        time.Advance(TimeSpan.FromSeconds(11));
+        (await sut.IncrementAsync("k", TimeSpan.FromMinutes(1), ct)).Should().Be(7, "one probe reaches Redis once the window has passed");
+        (await sut.IncrementAsync("k", TimeSpan.FromMinutes(1), ct)).Should().Be(8, "the successful probe closed the circuit");
+        database.Invocations.Should().HaveCount(3);
+    }
+
     [Fact]
     public async Task Redis_WhenTheCallerCancels_Throws()
     {
