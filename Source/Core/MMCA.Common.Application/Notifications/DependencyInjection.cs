@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
 using MMCA.Common.Application.Interfaces.Mapping;
-using MMCA.Common.Application.Interfaces.Navigation;
 using MMCA.Common.Application.Notifications.PushNotifications.DTOs;
 using MMCA.Common.Application.Notifications.PushNotifications.UseCases.GetHistory;
 using MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send;
@@ -12,7 +11,6 @@ using MMCA.Common.Application.Notifications.UserNotifications.UseCases.GetInbox;
 using MMCA.Common.Application.Notifications.UserNotifications.UseCases.GetUnreadCount;
 using MMCA.Common.Application.Notifications.UserNotifications.UseCases.MarkAllRead;
 using MMCA.Common.Application.Notifications.UserNotifications.UseCases.MarkRead;
-using MMCA.Common.Application.Services.Navigation;
 using MMCA.Common.Application.Services.Query;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Domain.Notifications.PushNotifications;
@@ -43,8 +41,8 @@ public static class DependencyInjection
         /// <returns>The <see cref="IServiceCollection"/> for chaining.</returns>
         public IServiceCollection AddNotificationApplicationServices()
         {
-            // PushNotification aggregate services
-            services.TryAddScoped<INavigationPopulator<PushNotification>, NullNavigationPopulator<PushNotification>>();
+            // PushNotification aggregate services. Its navigation populator is the open-generic
+            // NullNavigationPopulator<> every host registers through AddApplication.
             services.TryAddScoped<IEntityQueryService<PushNotification, PushNotificationDTO, PushNotificationIdentifierType>,
                 EntityQueryService<PushNotification, PushNotificationDTO, PushNotificationIdentifierType>>();
 
