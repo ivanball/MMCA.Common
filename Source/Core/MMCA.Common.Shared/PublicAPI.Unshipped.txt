@@ -1,1 +1,5 @@
 #nullable enable
+MMCA.Common.Shared.Auth.ExternalProviders.OidcReservedProviderNames
+static MMCA.Common.Shared.Auth.ExternalProviders.OidcReservedProviderNames.All.get -> System.Collections.Generic.IReadOnlySet<string!>!
+static MMCA.Common.Shared.Auth.ExternalProviders.OidcReservedProviderNames.IsReserved(string! name) -> bool
+const MMCA.Common.Shared.Auth.AuthErrorCodes.TwoFactorRecentSignInRequired = "Authentication.TwoFactorRecentSignInRequired" -> string!
