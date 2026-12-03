@@ -375,9 +375,10 @@ public sealed class DeleteUserHandlerBaseTests
     }
 
     [Fact]
-    public async Task HandleAsync_WithNoRefreshSessionStoreRegistered_StillErasesTheAccount()
+    public async Task HandleAsync_WithNoRefreshSessionsForTheAccount_StillErasesTheAccount()
     {
-        var (sut, mocks) = CreateSut(refreshSessions: null);
+        // MOD-201: the store is required now, so the "no store" case is an account with no sessions.
+        var (sut, mocks) = CreateSut(refreshSessions: new InMemoryRefreshSessionStore());
         var user = new TestHidingDeleteUser { Id = 1 };
         ArrangeUser(mocks, user);
 
@@ -502,6 +503,15 @@ public sealed class DeleteUserHandlerBaseTests
         Mock<ICacheService> Cache,
         Mock<ILogger> Logger);
 
+    private static IInternalCommandScheduler SucceedingScheduler()
+    {
+        var scheduler = new Mock<IInternalCommandScheduler>();
+        scheduler
+            .Setup(x => x.ScheduleAsync(It.IsAny<IInternalCommand>(), It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(Guid.NewGuid()));
+        return scheduler.Object;
+    }
+
     private static (TestDeleteUserHandler Sut, HandlerMocks Mocks) CreateSut(
         IRefreshSessionStore? refreshSessions = null,
         TimeProvider? timeProvider = null,
@@ -523,7 +533,14 @@ public sealed class DeleteUserHandlerBaseTests
         unitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
         var markerWriter = new SoftDeletedUserMarkerWriter(cache.Object, tokenService ?? Mock.Of<ITokenService>());
-        var sut = new TestDeleteUserHandler(unitOfWork.Object, markerWriter, logger.Object, refreshSessions, timeProvider, viewAsGrants, internalCommandScheduler);
+        var sut = new TestDeleteUserHandler(
+            unitOfWork.Object,
+            markerWriter,
+            logger.Object,
+            refreshSessions ?? new InMemoryRefreshSessionStore(),
+            viewAsGrants ?? new InMemoryViewAsGrantStore(),
+            internalCommandScheduler ?? SucceedingScheduler(),
+            timeProvider);
         return (sut, new HandlerMocks(unitOfWork, repository, cache, logger));
     }
 }
@@ -533,11 +550,11 @@ public sealed class TestDeleteUserHandler(
     IUnitOfWork unitOfWork,
     ISoftDeletedUserMarkerWriter markerWriter,
     ILogger logger,
-    IRefreshSessionStore? refreshSessions = null,
-    TimeProvider? timeProvider = null,
-    IViewAsGrantStore? viewAsGrants = null,
-    IInternalCommandScheduler? internalCommandScheduler = null)
-    : DeleteUserHandlerBase<TestHidingDeleteUser, TestDeleteUserCommand>(unitOfWork, markerWriter, logger, refreshSessions, timeProvider, viewAsGrants, internalCommandScheduler)
+    IRefreshSessionStore refreshSessions,
+    IViewAsGrantStore viewAsGrants,
+    IInternalCommandScheduler internalCommandScheduler,
+    TimeProvider? timeProvider = null)
+    : DeleteUserHandlerBase<TestHidingDeleteUser, TestDeleteUserCommand>(unitOfWork, markerWriter, logger, refreshSessions, viewAsGrants, internalCommandScheduler, timeProvider)
 {
     public int TailInvocations { get; private set; }
 

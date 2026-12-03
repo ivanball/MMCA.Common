@@ -192,6 +192,30 @@ internal sealed class PostgreSqlMessageStore : IPostgreSqlMessageStore, IAsyncDi
     }
 
     /// <inheritdoc />
+    public async Task<int> PurgeDeadLettersAsync(string queue, TimeSpan retention, int limit, CancellationToken cancellationToken)
+    {
+        var command = _dataSource.CreateCommand(_sql.PurgeDeadLetters);
+        await using (command.ConfigureAwait(false))
+        {
+            command.Parameters.AddWithValue(nameof(queue), queue);
+            command.Parameters.AddWithValue(nameof(retention), retention);
+            command.Parameters.AddWithValue(nameof(limit), limit);
+            return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<long> CountDeadLettersAsync(string queue, CancellationToken cancellationToken)
+    {
+        var command = _dataSource.CreateCommand(_sql.CountDeadLetters);
+        await using (command.ConfigureAwait(false))
+        {
+            command.Parameters.AddWithValue(nameof(queue), queue);
+            return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is long count ? count : 0;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<TimeSpan?> NextDueAsync(string queue, CancellationToken cancellationToken)
     {
         var command = _dataSource.CreateCommand(_sql.NextDue);

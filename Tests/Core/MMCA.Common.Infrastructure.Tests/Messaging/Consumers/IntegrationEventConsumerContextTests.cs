@@ -60,8 +60,8 @@ public sealed class IntegrationEventConsumerContextTests
     private static Mock<IInboxStore> InboxFor(TestIntegrationEvent evt)
     {
         var inbox = new Mock<IInboxStore>();
-        inbox.Setup(x => x.IsProcessedAsync(evt.MessageId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
+        inbox.Setup(x => x.GetProcessedConsumersAsync(evt.MessageId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<string>(StringComparer.Ordinal));
         return inbox;
     }
 
@@ -107,11 +107,11 @@ public sealed class IntegrationEventConsumerContextTests
 
         string? tenantAtInbox = null;
         var inbox = InboxFor(evt);
-        inbox.Setup(x => x.IsProcessedAsync(evt.MessageId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        inbox.Setup(x => x.GetProcessedConsumersAsync(evt.MessageId, It.IsAny<CancellationToken>()))
             .Callback(() => tenantAtInbox = scope.ServiceProvider.GetRequiredService<ITenantContext>().TenantId)
-            .ReturnsAsync(false);
+            .ReturnsAsync(new HashSet<string>(StringComparer.Ordinal));
 
-        // The inbox is consulted per handler, so one handler is what makes the consume touch it.
+        // The inbox is read when the first handler comes up, so one handler is what makes the consume touch it.
         var sut = CreateSut(scope.ServiceProvider, inbox.Object, Mock.Of<IIntegrationEventHandler<TestIntegrationEvent>>());
 
         await sut.ConsumeAsync(evt, HeadersFor(tenantId: "tenant-b"), CancellationToken.None);

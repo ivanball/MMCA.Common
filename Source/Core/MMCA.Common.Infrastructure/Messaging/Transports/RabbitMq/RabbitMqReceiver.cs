@@ -11,7 +11,8 @@ namespace MMCA.Common.Infrastructure.Messaging.Transports.RabbitMq;
 /// The RabbitMQ receiver: consumes the host queue with manual acknowledgements, hands every delivery to
 /// <see cref="IBrokerReceivePipeline"/> and applies the disposition (publishing the redelivery or
 /// dead-letter copy first, then acknowledging the original). A delivery whose processing is cut short by
-/// the host stopping is negatively acknowledged with requeue, so the broker delivers it again.
+/// the host stopping is negatively acknowledged with requeue, so the broker delivers it again; one whose
+/// settle failed is held for <see cref="BrokerTransportPolicies.SettleFailureBackoff"/> first.
 /// <para>
 /// The receiver never stops the host. When the broker is unreachable at startup (or a channel is lost
 /// and not recovered) it logs a Warning and tries again every <see cref="ReconnectDelay"/>; the
@@ -223,13 +224,35 @@ internal sealed partial class RabbitMqReceiver : BackgroundService
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                LogDispositionFailed(_logger, ex, message.BrokerMessageId, _queue);
+                LogDispositionFailed(_logger, ex, message.BrokerMessageId, _queue, BrokerTransportPolicies.SettleFailureBackoff);
+                BrokerMetrics.SettleFailureCounter.Add(
+                    1,
+                    new KeyValuePair<string, object?>("transport", "rabbitmq"),
+                    new KeyValuePair<string, object?>("queue", _queue));
+
+                // A settle that fails every time (a least-privilege user that may not publish to the
+                // retry or dead-letter exchange, say) would otherwise be redelivered at once, in a hot
+                // loop. Holding the delivery for the backoff also holds its prefetch slot, which slows
+                // this consumer down while the cause lasts. A stopping host requeues at once.
+                await BackOffAsync(stoppingToken).ConfigureAwait(false);
                 await RequeueQuietlyAsync(channel, delivery.DeliveryTag).ConfigureAwait(false);
             }
         }
         finally
         {
             Interlocked.Decrement(ref _inFlight);
+        }
+    }
+
+    private static async Task BackOffAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await Task.Delay(BrokerTransportPolicies.SettleFailureBackoff, stoppingToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Stopping: requeue now.
         }
     }
 
@@ -255,8 +278,8 @@ internal sealed partial class RabbitMqReceiver : BackgroundService
     [LoggerMessage(Level = LogLevel.Warning, Message = "RabbitMQ consume channel for queue {Queue} was closed by the broker; reopening")]
     private static partial void LogChannelLost(ILogger logger, string queue);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "RabbitMQ message {BrokerMessageId} on queue {Queue} could not be settled; returned to the queue")]
-    private static partial void LogDispositionFailed(ILogger logger, Exception ex, string brokerMessageId, string queue);
+    [LoggerMessage(Level = LogLevel.Error, Message = "RabbitMQ message {BrokerMessageId} on queue {Queue} could not be settled; returned to the queue after {Backoff}")]
+    private static partial void LogDispositionFailed(ILogger logger, Exception ex, string brokerMessageId, string queue, TimeSpan backoff);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "RabbitMQ requeue on queue {Queue} failed; the closing channel returns the message instead")]
     private static partial void LogRequeueFailed(ILogger logger, Exception ex, string queue);

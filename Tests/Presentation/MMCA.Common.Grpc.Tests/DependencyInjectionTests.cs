@@ -1,10 +1,12 @@
 using AwesomeAssertions;
 using Grpc.AspNetCore.Server;
+using Grpc.Net.Client;
 using Grpc.Net.ClientFactory;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Grpc.Interceptors;
+using MMCA.Common.Shared.Resilience;
 using Xunit;
 
 namespace MMCA.Common.Grpc.Tests;
@@ -123,4 +125,42 @@ public sealed class DependencyInjectionTests
             r => r.Type == typeof(GrpcResultExceptionInterceptor),
             "every gRPC service must translate Result failures via the shared interceptor");
     }
+
+    // -- GRPC-3: the message-size limits are stated on both sides, from one constant --
+    [Fact]
+    public async Task AddGrpcServiceDefaults_SetsTheMessageSizeLimitsFromTheResilienceDefaults()
+    {
+        var services = new ServiceCollection();
+        services.AddGrpcServiceDefaults();
+        await using var provider = services.BuildServiceProvider();
+
+        var options = provider.GetRequiredService<IOptions<GrpcServiceOptions>>().Value;
+
+        options.MaxReceiveMessageSize.Should().Be(HttpResilienceDefaults.GrpcMaxMessageSize);
+        options.MaxSendMessageSize.Should().Be(HttpResilienceDefaults.GrpcMaxMessageSize);
+    }
+
+    [Fact]
+    public async Task AddTypedGrpcClient_SetsTheChannelMessageSizeLimitsFromTheResilienceDefaults()
+    {
+        var services = new ServiceCollection();
+        services.AddTypedGrpcClient<FakeClient>("catalog");
+        await using var provider = services.BuildServiceProvider();
+
+        var factoryOptions = provider
+            .GetRequiredService<IOptionsMonitor<GrpcClientFactoryOptions>>()
+            .Get(nameof(FakeClient));
+        var channel = new GrpcChannelOptions();
+        foreach (var configure in factoryOptions.ChannelOptionsActions)
+        {
+            configure(channel);
+        }
+
+        channel.MaxReceiveMessageSize.Should().Be(HttpResilienceDefaults.GrpcMaxMessageSize);
+        channel.MaxSendMessageSize.Should().Be(HttpResilienceDefaults.GrpcMaxMessageSize);
+    }
+
+    [Fact]
+    public void GrpcMaxMessageSize_PinsFourMebibytes() =>
+        HttpResilienceDefaults.GrpcMaxMessageSize.Should().Be(4 * 1024 * 1024);
 }

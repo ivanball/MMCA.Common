@@ -107,6 +107,32 @@ public sealed class ResultGrpcExtensionsTests
         decoded[0].Target.Should().Be("Na\nme");
     }
 
+    // GRPC-5: the code is escaped like the other values, so a code built from a non-ASCII name or a
+    // key carrying '%' reaches the wire as printable ASCII and decodes back unchanged. A plain ASCII
+    // code without '%' (every code the framework writes today) still goes on the wire as is.
+    [Theory]
+    [InlineData("Café.NotFound")]
+    [InlineData("Line\nBreak")]
+    [InlineData("Rate.100%")]
+    public void ToRpcException_WithACodeOutsidePlainAscii_EscapesItAndRoundTrips(string code)
+    {
+        IReadOnlyList<Error> errors = [Error.NotFoundError(code, "Missing")];
+
+        var exception = errors.ToRpcException();
+
+        exception.Trailers.GetValue("error-0-code").Should().NotBe(code)
+            .And.Match(value => value.All(c => c >= ' ' && c <= '~'));
+        exception.Trailers.ToErrors()[0].Code.Should().Be(code);
+    }
+
+    [Fact]
+    public void ToRpcException_WithAPlainAsciiCode_WritesItUnchanged()
+    {
+        IReadOnlyList<Error> errors = [Error.NotFoundError("Test.NotFound", "Missing")];
+
+        errors.ToRpcException().Trailers.GetValue("error-0-code").Should().Be("Test.NotFound");
+    }
+
     [Fact]
     public void ToRpcException_PopulatesStatusAndTrailersFromMostSevereError()
     {

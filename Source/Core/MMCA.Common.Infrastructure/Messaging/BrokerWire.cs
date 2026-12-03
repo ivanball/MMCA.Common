@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using MMCA.Common.Infrastructure.Persistence.Outbox;
 
 namespace MMCA.Common.Infrastructure.Messaging;
 
@@ -24,11 +25,10 @@ internal static class BrokerWire
     internal static readonly ActivitySource ActivitySource = new(ActivitySourceName);
 
     /// <summary>
-    /// The body serializer options. Identical to the options <c>OutboxMessage</c> serializes its
-    /// payload with (the System.Text.Json defaults, so a reference cycle throws), so an event that
-    /// round-trips through the outbox round-trips through the broker in exactly the same shape. Kept
-    /// as a copy rather than a shared reference because the outbox's instance is private to the
-    /// persistence layer.
+    /// The body serializer options: the very instance <c>OutboxMessage</c> serializes its payload with
+    /// (the System.Text.Json defaults, so a reference cycle throws), so an event that round-trips
+    /// through the outbox round-trips through the broker in exactly the same shape. A shared reference
+    /// rather than a copy, so a change to one hop's options cannot leave the other behind.
     /// </summary>
-    internal static readonly JsonSerializerOptions JsonOptions = new();
+    internal static readonly JsonSerializerOptions JsonOptions = OutboxMessage.SerializerOptions;
 }

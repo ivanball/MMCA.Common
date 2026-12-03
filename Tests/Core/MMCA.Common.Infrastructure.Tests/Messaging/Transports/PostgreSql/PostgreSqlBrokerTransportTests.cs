@@ -70,12 +70,13 @@ public sealed class PostgreSqlBrokerTransportTests
     }
 
     [Fact]
-    public async Task Register_WithSubscriptions_AddsThePublisher_ThenTheMigratorAheadOfTheReceiver()
+    public async Task Register_WithSubscriptions_AddsThePublisher_ThenTheMigratorAheadOfTheReceiverAndTheDeadLetterSweep()
     {
         await using var provider = Register(Context(subscriptions: [Subscription]));
 
         provider.GetRequiredService<IBrokerPublisher>().Should().BeOfType<PostgreSqlPublisher>();
-        provider.GetServices<IHostedService>().Select(s => s.GetType()).Should().Equal(typeof(PostgreSqlSchemaMigrator), typeof(PostgreSqlReceiver));
+        provider.GetServices<IHostedService>().Select(s => s.GetType()).Should().Equal(
+            typeof(PostgreSqlSchemaMigrator), typeof(PostgreSqlReceiver), typeof(PostgreSqlDeadLetterCleanupService));
     }
 
     [Fact]
@@ -93,7 +94,8 @@ public sealed class PostgreSqlBrokerTransportTests
             keys: new Dictionary<string, string?> { ["MessageBus:PostgreSql:MigrateOnStartup"] = "false" },
             subscriptions: [Subscription]));
 
-        provider.GetServices<IHostedService>().Select(s => s.GetType()).Should().Equal(typeof(PostgreSqlReceiver));
+        provider.GetServices<IHostedService>().Select(s => s.GetType()).Should().Equal(
+            typeof(PostgreSqlReceiver), typeof(PostgreSqlDeadLetterCleanupService));
     }
 
     [Fact]
@@ -101,7 +103,7 @@ public sealed class PostgreSqlBrokerTransportTests
     {
         var provider = Register(Context(subscriptions: [Subscription]));
         provider.GetRequiredService<IBrokerPublisher>();
-        provider.GetServices<IHostedService>().Should().HaveCount(2);
+        provider.GetServices<IHostedService>().Should().HaveCount(3);
 
         var act = provider.Dispose;
 

@@ -215,16 +215,38 @@ public sealed class ExportUserDataHandlerBaseTests
     }
 
     [Fact]
-    public async Task HandleAsync_WhenASectionIsCancelled_PropagatesRatherThanDegrading()
+    public async Task HandleAsync_WhenTheCallerCancelsDuringASection_PropagatesRatherThanDegrading()
     {
-        var (sut, mocks) = CreateSut(new CancellingSection("Engagement"));
+        using var caller = new CancellationTokenSource();
+        var (sut, mocks) = CreateSut(new CancellingSection("Engagement", onExport: caller.Cancel));
         ArrangeUser(mocks, new TestIdentityUser { Id = 1 });
 
         Func<Task> act = async () => await sut.HandleAsync(
-            new TestExportUserDataQuery(UserId: 1, CurrentUserId: 1, null));
+            new TestExportUserDataQuery(UserId: 1, CurrentUserId: 1, null),
+            caller.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>(
             "cancellation is the caller giving up, not a contributor failing");
+    }
+
+    // MOD-3: a section's OWN timeout surfaces as an OperationCanceledException while the caller's token
+    // is still live (an HttpClient.Timeout, a section's linked token). That is a contributor failing, so
+    // it degrades only that section and the subject still gets the rest of their data.
+    [Fact]
+    public async Task HandleAsync_WhenASectionTimesOutOnItsOwn_DegradesThatSectionOnly()
+    {
+        var healthy = new RecordingSection("Notification");
+        var (sut, mocks) = CreateSut(new CancellingSection("Engagement"), healthy);
+        ArrangeUser(mocks, new TestIdentityUser { Id = 1 });
+
+        Result<UserDataExportDTO> result = await sut.HandleAsync(
+            new TestExportUserDataQuery(UserId: 1, CurrentUserId: 1, null),
+            TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.Sections[0].Available.Should().BeFalse();
+        result.Value.Sections[0].UnavailableReason.Should().Be(UserDataExportSectionDefaults.UnavailableReason);
+        result.Value.Sections[1].Available.Should().BeTrue();
     }
 
     // -- Access record on the audit trail --
@@ -400,13 +422,20 @@ public sealed class ThrowingSection(string sectionName) : IUserDataExportSection
         throw new InvalidOperationException("Engagement peer exploded");
 }
 
-/// <summary>A section standing in for a cancelled request.</summary>
-public sealed class CancellingSection(string sectionName) : IUserDataExportSection
+/// <summary>
+/// A section that ends in an <see cref="OperationCanceledException"/>: its own timeout when
+/// <paramref name="onExport"/> is null (the caller's token stays live), or the caller leaving when
+/// <paramref name="onExport"/> cancels the caller's token first.
+/// </summary>
+public sealed class CancellingSection(string sectionName, Action? onExport = null) : IUserDataExportSection
 {
     public string SectionName { get; } = sectionName;
 
     public Task<UserDataExportSectionResult> ExportAsync(
         UserIdentifierType userId,
-        CancellationToken cancellationToken = default) =>
-        throw new OperationCanceledException();
+        CancellationToken cancellationToken = default)
+    {
+        onExport?.Invoke();
+        throw new TaskCanceledException("section timed out");
+    }
 }

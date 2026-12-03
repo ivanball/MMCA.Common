@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -96,10 +97,11 @@ internal static class SchedulerTestHarness
         {
         }
 
-        public static SchedulerTestContext Create(SqliteConnection connection)
+        public static SchedulerTestContext Create(SqliteConnection connection, params IInterceptor[] interceptors)
         {
             var options = new DbContextOptionsBuilder<SchedulerTestContext>()
                 .UseSqlite(connection)
+                .AddInterceptors(interceptors)
                 .Options;
 
             var context = new SchedulerTestContext(options, BuildContextServices());

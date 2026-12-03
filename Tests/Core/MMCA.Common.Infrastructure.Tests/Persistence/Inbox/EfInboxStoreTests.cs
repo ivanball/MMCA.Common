@@ -73,22 +73,87 @@ public sealed class EfInboxStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task Record_ThenIsProcessed_TrueForThatMessageAndConsumerOnly()
+    public async Task Record_ThenGetProcessedConsumers_NamesThatConsumerForThatMessageOnly()
     {
         var store = CreateStore(_contextA);
         var messageId = Guid.NewGuid();
 
-        (await store.IsProcessedAsync(messageId, ConsumerA, CancellationToken.None)).Should().BeFalse(
+        (await store.GetProcessedConsumersAsync(messageId, CancellationToken.None)).Should().BeEmpty(
             "the message has not been processed yet");
 
         await store.RecordAsync(messageId, "TestIntegrationEvent", ConsumerA, CancellationToken.None);
 
-        (await store.IsProcessedAsync(messageId, ConsumerA, CancellationToken.None)).Should().BeTrue(
-            "the handler was just recorded as having processed the message");
-        (await store.IsProcessedAsync(messageId, ConsumerB, CancellationToken.None)).Should().BeFalse(
-            "the key is per handler: another handler of the same message has not run yet");
-        (await store.IsProcessedAsync(Guid.NewGuid(), ConsumerA, CancellationToken.None)).Should().BeFalse(
+        var processed = await store.GetProcessedConsumersAsync(messageId, CancellationToken.None);
+        processed.Should().Contain(ConsumerA, "the handler was just recorded as having processed the message");
+        processed.Should().NotContain(ConsumerB, "the key is per handler: another handler of the same message has not run yet");
+        processed.Should().HaveCount(1);
+        (await store.GetProcessedConsumersAsync(Guid.NewGuid(), CancellationToken.None)).Should().BeEmpty(
             "an unrelated message id was never processed");
+    }
+
+    [Fact]
+    public async Task GetProcessedConsumers_ReadsEveryHandlerOfTheMessageInOneQuery()
+    {
+        var messageId = Guid.NewGuid();
+        var seed = CreateStore(_contextB);
+        await seed.RecordAsync(messageId, "OrderPlaced", ConsumerA, CancellationToken.None);
+        await seed.RecordAsync(messageId, "OrderPlaced", ConsumerB, CancellationToken.None);
+        var commands = new CommandCounter();
+        await using var counted = CreateContext(commands);
+
+        var processed = await CreateStore(counted).GetProcessedConsumersAsync(messageId, CancellationToken.None);
+
+        processed.Should().BeEquivalentTo(ConsumerA, ConsumerB);
+        commands.Count.Should().Be(1, "one read per message answers for every handler (MOD-206)");
+    }
+
+    [Fact]
+    public async Task Record_ForAHandlerThatStagedNothing_IsOneInsert()
+    {
+        // Only a handler that staged its own row can find it already committed; any other handler is
+        // recorded without the read that used to precede every insert.
+        var messageId = Guid.NewGuid();
+        var commands = new CommandCounter();
+        await using var counted = CreateContext(commands);
+
+        using (InboxConsumeScope.Enter(messageId, ConsumerA))
+        {
+            await CreateStore(counted).RecordAsync(messageId, "OrderPlaced", ConsumerA, CancellationToken.None);
+        }
+
+        commands.Count.Should().Be(1);
+        (await _contextB.Set<InboxMessage>().CountAsync(m => m.MessageId == messageId)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Record_ForAHandlerThatStagedItsRow_ReadsBeforeItWrites()
+    {
+        var messageId = Guid.NewGuid();
+        var commands = new CommandCounter();
+        await using var counted = CreateContext(commands);
+
+        using (InboxConsumeScope.Enter(messageId, ConsumerA))
+        {
+            CreateRecorder(_contextB).Stage(messageId, "OrderPlaced", ConsumerA);
+            _contextB.ChangeTracker.Clear();
+            await CreateStore(counted).RecordAsync(messageId, "OrderPlaced", ConsumerA, CancellationToken.None);
+        }
+
+        commands.Count.Should().Be(2, "a staged handler may have committed its row, so the store checks first");
+        (await _contextB.Set<InboxMessage>().CountAsync(m => m.MessageId == messageId)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Record_ForAnUnstagedHandlerWhoseRowAlreadyExists_IsAbsorbedByTheDuplicateFallback()
+    {
+        var messageId = Guid.NewGuid();
+        await CreateStore(_contextB).RecordAsync(messageId, "OrderPlaced", ConsumerA, CancellationToken.None);
+
+        var record = async () => await CreateStore(_contextA).RecordAsync(messageId, "OrderPlaced", ConsumerA, CancellationToken.None);
+        await record.Should().NotThrowAsync("the unique index rejection is re-queried and treated as recorded");
+
+        (await _contextA.Set<InboxMessage>().CountAsync(m => m.MessageId == messageId)).Should().Be(1);
+        _contextA.ChangeTracker.Entries<InboxMessage>().Should().BeEmpty("the rejected row is detached so the scope stays usable");
     }
 
     [Fact]
@@ -122,20 +187,28 @@ public sealed class EfInboxStoreTests : IDisposable
 
         var store = CreateStore(_contextA);
 
-        (await store.IsProcessedAsync(messageId, ConsumerA, CancellationToken.None)).Should().BeTrue();
-        (await store.IsProcessedAsync(messageId, ConsumerB, CancellationToken.None)).Should().BeTrue();
+        // The set carries the legacy marker; InboxHandlerLoop skips every handler on it
+        // (IntegrationEventConsumerTests.Consume_WithALegacyMessageWideRow_SkipsEveryHandler).
+        (await store.GetProcessedConsumersAsync(messageId, CancellationToken.None)).Should().ContainSingle()
+            .Which.Should().Be(EfInboxStore.LegacyConsumer);
     }
 
     [Fact]
     public async Task Record_AfterTheHandlerAlreadyCommittedTheRow_WritesNothingFurther()
     {
-        // The scoped-handler path: the handler's own save committed the staged row, then the
+        // The scoped-handler path: the handler staged its row and its own save committed it, then the
         // consumer records. That must be a quiet no-op, not a rejected duplicate insert.
         var messageId = Guid.NewGuid();
-        await CreateStore(_contextB).RecordAsync(messageId, "OrderPlaced", ConsumerA, CancellationToken.None);
+        using var consume = InboxConsumeScope.Enter(messageId, ConsumerA);
+        CreateRecorder(_contextB).Stage(messageId, "OrderPlaced", ConsumerA);
+        await _contextB.SaveChangesAsync(CancellationToken.None);
+        var commands = new CommandCounter();
+        await using var counted = CreateContext(commands);
 
-        var record = async () => await CreateStore(_contextA).RecordAsync(messageId, "OrderPlaced", ConsumerA, CancellationToken.None);
+        var record = async () => await CreateStore(counted).RecordAsync(messageId, "OrderPlaced", ConsumerA, CancellationToken.None);
         await record.Should().NotThrowAsync();
+
+        commands.Count.Should().Be(1, "the existence check finds the row, so no insert is attempted");
 
         (await _contextA.Set<InboxMessage>().CountAsync(m => m.MessageId == messageId)).Should().Be(1);
         _contextA.ChangeTracker.Entries<InboxMessage>().Should().BeEmpty("nothing was staged for an already recorded handler");
@@ -145,8 +218,8 @@ public sealed class EfInboxStoreTests : IDisposable
     public async Task ConcurrentDuplicateDelivery_AbsorbedByUniqueIndex_NoThrow_OneRow()
     {
         // Two consumer scopes record the SAME handler for the SAME message: an at-least-once broker
-        // redelivering before the first ack lands. Scope B's existence check runs before scope A's
-        // insert commits, so B's own insert is the one the unique index rejects.
+        // redelivering before the first ack lands. Scope A's insert commits just before scope B's,
+        // so B's own insert is the one the unique index rejects.
         var messageId = Guid.NewGuid();
         await using var raced = CreateContext(new RaceInterceptor(
             () => CreateStore(_contextA).RecordAsync(messageId, "UserRegistered", ConsumerA, CancellationToken.None)));
@@ -176,8 +249,8 @@ public sealed class EfInboxStoreTests : IDisposable
         var next = async () => await storeB.RecordAsync(messageId, "UserRegistered", ConsumerB, CancellationToken.None);
         await next.Should().NotThrowAsync("the rejected duplicate must not poison the scope's context");
 
-        (await CreateStore(_contextA).IsProcessedAsync(messageId, ConsumerB, CancellationToken.None)).Should().BeTrue(
-            "the second handler must actually have been persisted");
+        (await CreateStore(_contextA).GetProcessedConsumersAsync(messageId, CancellationToken.None)).Should().Contain(
+            ConsumerB, "the second handler must actually have been persisted");
         (await _contextA.Set<InboxMessage>().CountAsync(m => m.MessageId == messageId)).Should().Be(2);
     }
 
@@ -195,8 +268,8 @@ public sealed class EfInboxStoreTests : IDisposable
         var record = async () => await store.RecordAsync(messageId, "OrderPlaced", ConsumerA, CancellationToken.None);
         await record.Should().ThrowAsync<DbUpdateException>();
 
-        (await CreateStore(_contextA).IsProcessedAsync(messageId, ConsumerA, CancellationToken.None)).Should().BeFalse(
-            "the row was never written, so the handler must stay eligible for redelivery");
+        (await CreateStore(_contextA).GetProcessedConsumersAsync(messageId, CancellationToken.None)).Should().NotContain(
+            ConsumerA, "the row was never written, so the handler must stay eligible for redelivery");
     }
 
     // L179: RecordAsync saves the consume scope's SHARED context, so anything left pending on it must
@@ -348,17 +421,55 @@ public sealed class EfInboxStoreTests : IDisposable
         return resolver.Object;
     }
 
-    private InboxTestDbContext CreateContext(RaceInterceptor? race = null)
+    private InboxTestDbContext CreateContext(params IInterceptor[] interceptors)
     {
         var builder = new DbContextOptionsBuilder<InboxTestDbContext>().UseSqlite(_connection);
-        if (race is not null)
-            builder.AddInterceptors(race);
+        if (interceptors.Length > 0)
+            builder.AddInterceptors(interceptors);
 
         return new InboxTestDbContext(
             builder.Options,
             _contextServices,
             Mock.Of<IEntityConfigurationAssemblyProvider>(
                 p => p.GetConfigurationAssemblies() == Array.Empty<Assembly>()));
+    }
+
+    /// <summary>Counts the database commands a context issues (reads and writes alike).</summary>
+    private sealed class CommandCounter : DbCommandInterceptor
+    {
+        private int _count;
+
+        public int Count => _count;
+
+        public override ValueTask<InterceptionResult<System.Data.Common.DbDataReader>> ReaderExecutingAsync(
+            System.Data.Common.DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<System.Data.Common.DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _count);
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(
+            System.Data.Common.DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<object> result,
+            CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _count);
+            return base.ScalarExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            System.Data.Common.DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _count);
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
     }
 
     /// <summary>

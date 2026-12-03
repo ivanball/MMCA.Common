@@ -106,4 +106,31 @@ public static class HttpResilienceDefaults
     /// container-replica restart, short enough that recovery is not gated on the breaker.
     /// </summary>
     public static TimeSpan GrpcCircuitBreakerBreakDuration => TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// The most calls one typed gRPC client runs at once on this replica before its concurrency limiter
+    /// refuses the next: 1000. The standard resilience handler always carries this limiter; the value is
+    /// stated here rather than left to the library default, so the ceiling is a decision in this file
+    /// instead of a number nobody chose. A replica that legitimately fans out wider to one peer overrides
+    /// it per client through <c>AddTypedGrpcClient</c>'s <c>configureResilience</c> callback.
+    /// </summary>
+    public static int GrpcMaxConcurrentCalls => 1000;
+
+    /// <summary>
+    /// How many gRPC calls over <see cref="GrpcMaxConcurrentCalls"/> wait for a free slot instead of being
+    /// refused at once: none. A peer already serving the full ceiling from one replica is saturated, so a
+    /// queued call would only spend its deadline waiting; refusing it at once hands the failure back to the
+    /// caller while the call still has time to degrade.
+    /// </summary>
+    public static int GrpcConcurrentCallQueueLimit => 0;
+
+    /// <summary>
+    /// The largest gRPC message, in bytes, a typed gRPC client sends or receives and a gRPC service
+    /// accepts or returns: 4 MiB, the gRPC default receive size, stated explicitly on both sides. A reply
+    /// over it fails as <c>ResourceExhausted</c> at the sender (the server, where it is logged) rather than
+    /// after the bytes crossed the network. An edge that returns a whole data set in one message (a
+    /// data-subject export, for example) is bounded by this value; page or stream it rather than raising
+    /// the limit, which only moves the cliff.
+    /// </summary>
+    public static int GrpcMaxMessageSize => 4 * 1024 * 1024;
 }

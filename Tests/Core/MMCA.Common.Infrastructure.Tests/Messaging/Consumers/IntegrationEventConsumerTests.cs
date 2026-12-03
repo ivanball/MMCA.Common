@@ -29,12 +29,12 @@ public sealed class IntegrationEventConsumerTests
     /// <summary>A scope with nothing to restore onto: the origin restore only ever asks for optional services.</summary>
     private static readonly IServiceProvider NoServices = Mock.Of<IServiceProvider>();
 
-    /// <summary>An inbox whose <c>IsProcessedAsync</c> answers <paramref name="alreadyProcessed"/> for every handler.</summary>
-    private static Mock<IInboxStore> InboxFor(Guid messageId, bool alreadyProcessed = false)
+    /// <summary>An inbox that records <paramref name="processedConsumers"/> as having processed <paramref name="messageId"/>.</summary>
+    private static Mock<IInboxStore> InboxFor(Guid messageId, params string[] processedConsumers)
     {
         var inbox = new Mock<IInboxStore>();
-        inbox.Setup(x => x.IsProcessedAsync(messageId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(alreadyProcessed);
+        inbox.Setup(x => x.GetProcessedConsumersAsync(messageId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(processedConsumers.ToHashSet(StringComparer.Ordinal));
         return inbox;
     }
 
@@ -54,9 +54,9 @@ public sealed class IntegrationEventConsumerTests
 
         handler.Verify(x => x.HandleAsync(evt, It.IsAny<CancellationToken>()), Times.Once);
         inbox.Verify(
-            x => x.IsProcessedAsync(evt.MessageId, ConsumerOf(handler.Object), It.IsAny<CancellationToken>()),
+            x => x.GetProcessedConsumersAsync(evt.MessageId, It.IsAny<CancellationToken>()),
             Times.Once,
-            "the check is per handler, so a redelivery can skip exactly the handlers that already succeeded");
+            "one read per message answers for every handler (MOD-206)");
         inbox.Verify(
             x => x.RecordAsync(evt.MessageId, It.IsAny<string>(), ConsumerOf(handler.Object), It.IsAny<CancellationToken>()),
             Times.Once);
@@ -67,7 +67,7 @@ public sealed class IntegrationEventConsumerTests
     {
         var evt = new TestIntegrationEvent();
         var handler = new Mock<IIntegrationEventHandler<TestIntegrationEvent>>();
-        var inbox = InboxFor(evt.MessageId, alreadyProcessed: true);
+        var inbox = InboxFor(evt.MessageId, ConsumerOf(handler.Object));
 
         var sut = new IntegrationEventConsumer<TestIntegrationEvent>(
             [handler.Object], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>(), NoServices);
@@ -173,6 +173,132 @@ public sealed class IntegrationEventConsumerTests
         await sut.ConsumeAsync(evt, NoHeaders, CancellationToken.None);
 
         inbox.VerifyNoOtherCalls();
+    }
+
+    // -- MOD-206: one inbox read per message, answering for every handler --
+    [Fact]
+    public async Task Consume_ReadsTheInboxOncePerMessage_WhateverTheNumberOfHandlers()
+    {
+        var evt = new TestIntegrationEvent();
+        var alpha = new AlphaHandler();
+        var beta = new BetaHandler();
+        var inbox = InboxFor(evt.MessageId);
+
+        var sut = new IntegrationEventConsumer<TestIntegrationEvent>(
+            [alpha, beta], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>(), NoServices);
+
+        await sut.ConsumeAsync(evt, NoHeaders, CancellationToken.None);
+
+        inbox.Verify(x => x.GetProcessedConsumersAsync(evt.MessageId, It.IsAny<CancellationToken>()), Times.Once);
+        inbox.Verify(x => x.RecordAsync(evt.MessageId, It.IsAny<string>(), ConsumerOf(alpha), It.IsAny<CancellationToken>()), Times.Once);
+        inbox.Verify(x => x.RecordAsync(evt.MessageId, It.IsAny<string>(), ConsumerOf(beta), It.IsAny<CancellationToken>()), Times.Once);
+        (alpha.Calls, beta.Calls).Should().Be((1, 1));
+    }
+
+    [Fact]
+    public async Task Consume_SkipsOnlyTheHandlersTheInboxRecords()
+    {
+        var evt = new TestIntegrationEvent();
+        var alpha = new AlphaHandler();
+        var beta = new BetaHandler();
+        var inbox = InboxFor(evt.MessageId, ConsumerOf(alpha));
+
+        var sut = new IntegrationEventConsumer<TestIntegrationEvent>(
+            [alpha, beta], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>(), NoServices);
+
+        await sut.ConsumeAsync(evt, NoHeaders, CancellationToken.None);
+
+        alpha.Calls.Should().Be(0, "the redelivery skips the handler that already succeeded");
+        beta.Calls.Should().Be(1, "the key is per handler, so the one not yet recorded still runs");
+        inbox.Verify(x => x.RecordAsync(evt.MessageId, It.IsAny<string>(), ConsumerOf(alpha), It.IsAny<CancellationToken>()), Times.Never);
+        inbox.Verify(x => x.RecordAsync(evt.MessageId, It.IsAny<string>(), ConsumerOf(beta), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Consume_WithALegacyMessageWideRow_SkipsEveryHandler()
+    {
+        // A row written when the key was message-wide (an empty consumer) means every handler ran.
+        var evt = new TestIntegrationEvent();
+        var alpha = new AlphaHandler();
+        var beta = new BetaHandler();
+        var inbox = InboxFor(evt.MessageId, string.Empty);
+
+        var sut = new IntegrationEventConsumer<TestIntegrationEvent>(
+            [alpha, beta], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>(), NoServices);
+
+        await sut.ConsumeAsync(evt, NoHeaders, CancellationToken.None);
+
+        (alpha.Calls, beta.Calls).Should().Be((0, 0));
+        inbox.Verify(
+            x => x.RecordAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Consume_AHandlerTypeRegisteredTwice_RunsOncePerMessage()
+    {
+        // The second instance shares the first one's consumer name, so the row the first wrote covers it,
+        // exactly as the per-handler re-read did before the read moved to once per message.
+        var evt = new TestIntegrationEvent();
+        var first = new AlphaHandler();
+        var second = new AlphaHandler();
+        var inbox = InboxFor(evt.MessageId);
+
+        var sut = new IntegrationEventConsumer<TestIntegrationEvent>(
+            [first, second], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>(), NoServices);
+
+        await sut.ConsumeAsync(evt, NoHeaders, CancellationToken.None);
+
+        (first.Calls, second.Calls).Should().Be((1, 0));
+        inbox.Verify(x => x.RecordAsync(evt.MessageId, It.IsAny<string>(), ConsumerOf(first), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Consume_RecordsEachHandlerInsideItsOwnConsumeMarker()
+    {
+        // The store reads the marker to learn whether the handler staged its own row, so the record must
+        // run while the marker still names that handler and message.
+        var evt = new TestIntegrationEvent();
+        var alpha = new AlphaHandler();
+        var beta = new BetaHandler();
+        var inbox = InboxFor(evt.MessageId);
+        var markers = new List<(string Recorded, Guid? MessageId, string? Marker)>();
+        inbox.Setup(x => x.RecordAsync(evt.MessageId, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback((Guid _, string _, string consumer, CancellationToken _) =>
+                markers.Add((consumer, InboxConsumeScope.Current?.MessageId, InboxConsumeScope.Current?.Consumer)))
+            .Returns(Task.CompletedTask);
+
+        var sut = new IntegrationEventConsumer<TestIntegrationEvent>(
+            [alpha, beta], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>(), NoServices);
+
+        await sut.ConsumeAsync(evt, NoHeaders, CancellationToken.None);
+
+        markers.Should().Equal(
+            (ConsumerOf(alpha), evt.MessageId, ConsumerOf(alpha)),
+            (ConsumerOf(beta), evt.MessageId, ConsumerOf(beta)));
+        InboxConsumeScope.Current.Should().BeNull("the marker ends with the handler's record");
+    }
+
+    private sealed class AlphaHandler : IIntegrationEventHandler<TestIntegrationEvent>
+    {
+        public int Calls { get; private set; }
+
+        public Task HandleAsync(TestIntegrationEvent integrationEvent, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class BetaHandler : IIntegrationEventHandler<TestIntegrationEvent>
+    {
+        public int Calls { get; private set; }
+
+        public Task HandleAsync(TestIntegrationEvent integrationEvent, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FailingHandler : IIntegrationEventHandler<TestIntegrationEvent>

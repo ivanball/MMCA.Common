@@ -218,9 +218,10 @@ internal static class AmbientOrigin
     /// <para>
     /// <b>The tenant is the one value that cannot be overwritten.</b> <see cref="ITenantContext"/> is
     /// single-valued for the life of a scope by contract, because a scope whose tenant changed
-    /// mid-flight has already read rows under the previous one. It is therefore set only when the
-    /// scope has not already resolved a different tenant; a host running database per tenant is
-    /// unaffected, since its work is already one scope per tenant.
+    /// mid-flight has already read rows under the previous one. A scope that already resolved the SAME
+    /// tenant (a database-per-tenant target) is left as is; one that resolved a DIFFERENT tenant makes
+    /// the restore throw <see cref="InvalidOperationException"/> before any principal is installed,
+    /// because running the captured user's work under another tenant's filter is never right.
     /// </para>
     /// <para>
     /// Every service is resolved with <c>GetService</c>. A host that registered
@@ -266,8 +267,19 @@ internal static class AmbientOrigin
         CurrentOrigin.Value = null;
 
         // Tenant first: it routes the scoped context factory to the right database, and every
-        // repository resolved afterwards reads its query filter from it.
-        RestoreTenant(services, tenantId);
+        // repository resolved afterwards reads its query filter from it. A mismatch throws before
+        // any principal is installed; the enclosing origin is put back so the throw leaves the flow
+        // as it found it.
+        try
+        {
+            RestoreTenant(services, tenantId);
+        }
+        catch (InvalidOperationException)
+        {
+            CurrentOrigin.Value = previous;
+            throw;
+        }
+
         RestorePrincipal(services, BuildPrincipal(userId, userRoles, userPermissions, authenticationType));
 
         var correlationContext = services.GetService<ICorrelationContext>();
@@ -288,18 +300,30 @@ internal static class AmbientOrigin
     }
 
     /// <summary>
-    /// Sets the captured tenant on the scope unless the scope already resolved a different one
-    /// (a tenant cannot change within a scope, see <see cref="ITenantContext"/>).
+    /// Sets the captured tenant on the scope. A scope that already resolved a DIFFERENT tenant cannot
+    /// take it (a tenant cannot change within a scope, see <see cref="ITenantContext"/>), and running
+    /// the captured user's work under another tenant's filter is never right, so that case throws
+    /// rather than going on silently: the hop fails the row or message, which is retried and then
+    /// dead-lettered where an operator sees it.
     /// </summary>
+    /// <exception cref="InvalidOperationException">The scope already resolved a different tenant.</exception>
     private static void RestoreTenant(IServiceProvider services, string? tenantId)
     {
-        if (tenantId is { Length: > 0 } tenant
-            && services.GetService<ITenantContext>() is { } tenantContext
-            && (!tenantContext.IsResolved
-                || string.Equals(tenantContext.TenantId, tenant, StringComparison.Ordinal)))
+        if (tenantId is not { Length: > 0 } tenant
+            || services.GetService<ITenantContext>() is not { } tenantContext)
         {
-            tenantContext.SetTenant(tenant);
+            return;
         }
+
+        if (tenantContext.IsResolved && !string.Equals(tenantContext.TenantId, tenant, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"The captured tenant '{tenant}' does not match the tenant '{tenantContext.TenantId}' this scope " +
+                "already resolved. A restored hop must open a scope for the captured tenant; it is never run " +
+                "under another tenant's query filter.");
+        }
+
+        tenantContext.SetTenant(tenant);
     }
 
     /// <summary>Sets, or clears when nothing was captured, the principal the scope acts as.</summary>

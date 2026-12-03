@@ -210,9 +210,12 @@ public abstract partial class ExportUserDataHandlerBase<TUser, TQuery>(
                 UnavailableReason = result.UnavailableReason,
             };
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            // Best-effort: the contributor failed after whatever resilience pipeline it uses.
+            // Best-effort: the contributor failed after whatever resilience pipeline it uses. Only the
+            // CALLER's cancellation propagates; a section's own timeout (an HttpClient.Timeout or a
+            // linked token surfacing as an OperationCanceledException while this token is still live)
+            // is a contributor failure like any other and degrades just that section.
             // Degrade the section instead of failing the whole export. The reason handed back is
             // deliberately generic; the exception detail goes to the log, never to the subject.
             ExportSectionUnavailable(logger, ex, sectionName, userId);

@@ -5,3 +5,6 @@ static MMCA.Common.Shared.Auth.ExternalProviders.OidcReservedProviderNames.IsRes
 const MMCA.Common.Shared.Auth.AuthErrorCodes.TwoFactorRecentSignInRequired = "Authentication.TwoFactorRecentSignInRequired" -> string!
 *REMOVED*const MMCA.Common.Shared.Notifications.NotificationScopeKey.Pattern = "^(event|session):[0-9]+$" -> string!
 const MMCA.Common.Shared.Notifications.NotificationScopeKey.Pattern = "^(event|session):[0-9]+\\z" -> string!
+static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcConcurrentCallQueueLimit.get -> int
+static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcMaxConcurrentCalls.get -> int
+static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcMaxMessageSize.get -> int

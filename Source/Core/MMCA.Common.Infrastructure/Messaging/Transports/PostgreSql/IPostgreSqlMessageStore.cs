@@ -76,6 +76,20 @@ internal interface IPostgreSqlMessageStore
     /// <returns>The wait (zero or less when one is due now), or <see langword="null"/> when the queue is empty.</returns>
     Task<TimeSpan?> NextDueAsync(string queue, CancellationToken cancellationToken);
 
+    /// <summary>Deletes up to <paramref name="limit"/> of <paramref name="queue"/>'s dead letters older than <paramref name="retention"/>, oldest first.</summary>
+    /// <param name="queue">The queue.</param>
+    /// <param name="retention">How long a dead letter is kept, from when it was dead-lettered.</param>
+    /// <param name="limit">The most rows one call deletes.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The number of rows deleted.</returns>
+    Task<int> PurgeDeadLettersAsync(string queue, TimeSpan retention, int limit, CancellationToken cancellationToken);
+
+    /// <summary>Counts <paramref name="queue"/>'s dead letters.</summary>
+    /// <param name="queue">The queue.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The number of dead letters held for the queue.</returns>
+    Task<long> CountDeadLettersAsync(string queue, CancellationToken cancellationToken);
+
     /// <summary>
     /// Listens for publishes to <paramref name="queue"/> and calls <paramref name="notified"/> for each one,
     /// until <paramref name="cancellationToken"/> fires (then it returns) or the connection fails (then it throws).

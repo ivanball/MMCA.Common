@@ -18,6 +18,15 @@ namespace MMCA.Common.Infrastructure.Messaging.Transports;
 public static class BrokerTransportPolicies
 {
     /// <summary>
+    /// How long a transport waits before a message whose settle failed (the pipeline decided, but the
+    /// ack, delete, redelivery or dead-letter write did not go through) is offered again. Without it a
+    /// settle that fails every time (a missing permission, a broken dead-letter location) re-delivers
+    /// the message at once in a hot loop; thirty seconds rides out a broker or database blip without
+    /// holding the message for long once the cause clears.
+    /// </summary>
+    internal static readonly TimeSpan SettleFailureBackoff = TimeSpan.FromSeconds(30);
+
+    /// <summary>
     /// The delay before in-process retry number <paramref name="retryNumber"/> (1 for the first
     /// retry): <see cref="MessageBusSettings.RetryMinIntervalSeconds"/> doubled per retry, capped at
     /// <see cref="MessageBusSettings.RetryMaxIntervalSeconds"/>. With the defaults (1 and 30 seconds)

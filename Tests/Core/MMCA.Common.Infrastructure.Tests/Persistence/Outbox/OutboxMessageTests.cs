@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using MMCA.Common.Domain.Attributes;
 using MMCA.Common.Domain.DomainEvents;
 using MMCA.Common.Domain.Interfaces;
+using MMCA.Common.Infrastructure.Messaging;
 using MMCA.Common.Infrastructure.Persistence.Outbox;
 
 namespace MMCA.Common.Infrastructure.Tests.Persistence.Outbox;
@@ -413,4 +414,10 @@ public sealed class OutboxMessageTests
             Activity.Current = previous;
         }
     }
+
+    // MOD-106: the outbox hop and the broker hop serialize with ONE options instance, so a change to
+    // either cannot leave the other writing a different shape.
+    [Fact]
+    public void BrokerWire_SerializesWithTheOutboxSerializerOptionsInstance() =>
+        BrokerWire.JsonOptions.Should().BeSameAs(OutboxMessage.SerializerOptions);
 }

@@ -6,8 +6,11 @@ namespace MMCA.Common.Infrastructure.Persistence.Inbox;
 /// </summary>
 internal sealed class NoOpInboxStore : IInboxStore
 {
-    public Task<bool> IsProcessedAsync(Guid messageId, string consumer, CancellationToken cancellationToken)
-        => Task.FromResult(false);
+    private static readonly Task<IReadOnlySet<string>> Nothing =
+        Task.FromResult<IReadOnlySet<string>>(new HashSet<string>(StringComparer.Ordinal));
+
+    public Task<IReadOnlySet<string>> GetProcessedConsumersAsync(Guid messageId, CancellationToken cancellationToken)
+        => Nothing;
 
     public Task RecordAsync(Guid messageId, string eventType, string consumer, CancellationToken cancellationToken)
         => Task.CompletedTask;

@@ -60,6 +60,12 @@ public sealed class ModuleHostContext
     /// </summary>
     /// <param name="services">The service collection module registrations are added to.</param>
     /// <exception cref="ArgumentNullException"><paramref name="services"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Modules were discovered but none is enabled. A module is enabled only by an explicit
+    /// <c>Modules:{Name}:Enabled=true</c>, so a host whose <c>Modules</c> section is missing or
+    /// misspelled would otherwise start healthy with no controllers, handlers or consumers: an outage
+    /// that looks like a successful deploy.
+    /// </exception>
     public void RegisterModules(IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -70,5 +76,26 @@ public sealed class ModuleHostContext
             ApplicationSettings,
             ModulesSettings,
             _moduleAssemblies);
+
+        ThrowWhenNoModuleIsEnabled(ModuleLoader);
+    }
+
+    /// <summary>
+    /// Fails start-up when discovery found modules and every one of them is disabled. A host that
+    /// names no module assembly (none discovered) is left alone: it has nothing to enable.
+    /// </summary>
+    internal static void ThrowWhenNoModuleIsEnabled(ModuleLoader moduleLoader)
+    {
+        if (moduleLoader.EnabledModules.Count > 0 || moduleLoader.DisabledModuleNames.Count == 0)
+        {
+            return;
+        }
+
+        var names = string.Join(", ", moduleLoader.DisabledModuleNames);
+        throw new InvalidOperationException(
+            $"Every discovered module is disabled ({names}), so this host would serve nothing. " +
+            $"A module is enabled only by 'Modules:{{Name}}:Enabled' = true (for example " +
+            $"'Modules:{moduleLoader.DisabledModuleNames[0]}:Enabled'); check that the host's Modules " +
+            "configuration section is present and spelled correctly.");
     }
 }
