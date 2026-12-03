@@ -45,14 +45,27 @@ public sealed partial class EfInboxStore(
     internal const string LegacyConsumer = "";
 
     /// <inheritdoc />
-    public Task<bool> IsProcessedAsync(Guid messageId, string consumer, CancellationToken cancellationToken)
+    /// <remarks>One query over the (MessageId, Consumer) index, whatever the number of handlers.</remarks>
+    public async Task<IReadOnlySet<string>> GetProcessedConsumersAsync(Guid messageId, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(consumer);
+        var consumers = await ResolveContext().Set<InboxMessage>()
+            .AsNoTracking()
+            .Where(m => m.MessageId == messageId)
+            .Select(m => m.Consumer)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
 
-        return IsRecordedAsync(ResolveContext(), messageId, consumer, cancellationToken);
+        return consumers.ToHashSet(StringComparer.Ordinal);
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Reads before it writes only when the handler staged its own row during this consume
+    /// (<see cref="InboxConsumeScope.HasStaged"/>), the one case where its save may already have committed
+    /// it; checking first there avoids a rejected insert (and a provider error log) on every such consume.
+    /// Every other handler is recorded with a single insert, and a concurrent duplicate is still absorbed
+    /// by the unique-index fallback below.
+    /// </remarks>
     public async Task RecordAsync(Guid messageId, string eventType, string consumer, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(eventType);
@@ -60,11 +73,11 @@ public sealed partial class EfInboxStore(
 
         var context = ResolveContext();
 
-        // The common case for a ScopedIntegrationEventHandlerBase handler: its own save already
-        // committed the row. Checked first rather than discovered through a rejected insert, which
-        // would cost a failed statement (and a provider error log) on every such consume.
-        if (await IsRecordedAsync(context, messageId, consumer, cancellationToken).ConfigureAwait(false))
+        if (InboxConsumeScope.HasStaged(messageId, consumer)
+            && await IsRecordedAsync(context, messageId, consumer, cancellationToken).ConfigureAwait(false))
+        {
             return;
+        }
 
         // EF DbSet.Add is intentionally synchronous (in-memory); AddAsync is only for special value generators (EF guidance).
         var entry = context.Set<InboxMessage>().Add(new InboxMessage
@@ -103,7 +116,8 @@ public sealed partial class EfInboxStore(
 
     /// <summary>
     /// Whether a row records <paramref name="consumer"/> (or, through a legacy row, every handler)
-    /// as having processed <paramref name="messageId"/>. Seeks the (MessageId, Consumer) index.
+    /// as having processed <paramref name="messageId"/>. Seeks the (MessageId, Consumer) index. Used after
+    /// a staged handler returns and after a rejected insert.
     /// </summary>
     private static Task<bool> IsRecordedAsync(
         ApplicationDbContext context,
