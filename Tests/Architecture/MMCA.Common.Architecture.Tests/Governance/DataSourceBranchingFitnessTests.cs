@@ -60,14 +60,7 @@ public sealed partial class DataSourceBranchingFitnessTests
 
         // Framework-default-engine requests: ResolveLogical(DataSource.SQLServer, Default) asks for the
         // framework tables' source; the resolver maps it onto whatever the host configured.
-        ["Core/MMCA.Common.Infrastructure/Persistence/Auth/RefreshSessionCleanupService.cs"] = "framework-default engine request",
-        ["Core/MMCA.Common.Infrastructure/Persistence/Auth/EFRefreshSessionStore.cs"] = "framework-default engine request",
-        ["Core/MMCA.Common.Infrastructure/Persistence/Auth/EFPermissionGrantStore.cs"] = "framework-default engine request",
-        ["Core/MMCA.Common.Infrastructure/Persistence/Auth/EFViewAsGrantStore.cs"] = "framework-default engine request",
-        ["Core/MMCA.Common.Infrastructure/Persistence/FeatureFlags/EFFeatureFlagOverrideStore.cs"] = "framework-default engine request",
-        ["Core/MMCA.Common.Infrastructure/Persistence/Auth/EFPasskeyCredentialStore.cs"] = "framework-default engine request",
-        ["Core/MMCA.Common.Infrastructure/Persistence/MachineClients/EFMachineClientStore.cs"] = "framework-default engine request",
-        ["Core/MMCA.Common.Infrastructure/Persistence/Webhooks/EFWebhookSubscriptionStore.cs"] = "framework-default engine request",
+        ["Core/MMCA.Common.Infrastructure/Persistence/DataSources/FrameworkTableTargets.cs"] = "framework-default engine request",
         ["Core/MMCA.Common.Infrastructure/Persistence/EFRawSqlQueryExecutor.cs"] = "framework-default engine request",
         ["Core/MMCA.Common.Infrastructure/Persistence/DbContexts/Factory/DbContextFactory.cs"] = "framework-default engine request",
     };

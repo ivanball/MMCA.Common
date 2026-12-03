@@ -211,11 +211,17 @@ public sealed partial class LoginProtectionService(
             return Result.Success();
         }
 
+        // A rate limit is a 429 with a Retry-After, as the lockout is, never a 401 a client would read
+        // as an expired session. The counter store exposes no remaining lifetime, so the hint is the
+        // full window: the wait is at most that long.
         return registrationCount >= _settings.MaxRegistrationsPerIpPerHour
-            ? Result.Failure(Error.Unauthorized(
+            ? Result.Failure(Error.TooManyRequests(
                 "Auth.RegistrationRateLimitExceeded",
                 "Too many registration attempts. Please try again later.",
-                nameof(CheckRegistrationRateLimitAsync)))
+                nameof(CheckRegistrationRateLimitAsync)) with
+            {
+                RetryAfter = TimeSpan.FromMinutes(_settings.RegistrationRateLimitWindowMinutes),
+            })
             : Result.Success();
     }
 

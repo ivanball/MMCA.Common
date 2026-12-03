@@ -2,7 +2,7 @@ namespace MMCA.Common.Testing.Architecture;
 
 /// <summary>
 /// Integration-event convention fitness functions (ADR-010): every concrete integration event inherits
-/// <c>BaseIntegrationEvent</c>, declares an <c>int SchemaVersion</c>, carries <c>[EventName]</c> (the
+/// <c>BaseIntegrationEvent</c>, declares an <c>int SchemaVersion</c>, carries a unique <c>[EventName]</c> (the
 /// stable wire identity its outbox and inbox rows store), holds no entity on its wire shape (an entity
 /// graph is how a contract acquires the reference cycle the outbox serializer refuses), and lives in a
 /// <c>*.IntegrationEvents</c> namespace in the Shared layer. Internal commands are held to the same
@@ -22,6 +22,13 @@ public abstract class EventConventionTestsBase
 
     [Fact]
     public void IntegrationEvents_ShouldDeclare_EventName() => ArchitectureRules.IntegrationEventsDeclareEventName(Map);
+
+    /// <summary>
+    /// The uniqueness twin of the rule above: the outbox resolves a stored name to the first type
+    /// that declares it, so two events sharing one <c>[EventName]</c> misroute rows at runtime.
+    /// </summary>
+    [Fact]
+    public void EventNames_ShouldBe_Unique() => ArchitectureRules.EventNamesAreUnique(Map);
 
     [Fact]
     public void IntegrationEvents_ShouldNotHold_Entities() => ArchitectureRules.IntegrationEventPayloadsHoldNoEntities(Map);

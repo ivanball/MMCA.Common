@@ -5,27 +5,15 @@ using MMCA.Common.Shared.ValueObjects.Contact;
 namespace MMCA.Common.Application.Validation;
 
 /// <summary>
-/// Reusable rule: a US address's city is required. With a <c>codePrefix</c> the rule answers under
-/// <c>{codePrefix}.Required</c>.
+/// Reusable rule: a US address's state is required and must be a USPS region code. With a
+/// <c>codePrefix</c> the rules answer under <c>{codePrefix}.Required</c> and <c>{codePrefix}.Unknown</c>.
 /// </summary>
 /// <remarks>
 /// The US rule classes are composed by an app that takes US addresses, on top of the length rules
 /// every address gets (<see cref="AddressValidator"/>) and under whatever country condition the app
-/// applies: the rules do not check the country.
+/// applies: the rules do not check the country. A required city is a plain
+/// <see cref="RequiredStringRules{T}"/>, which also bounds the length.
 /// </remarks>
-/// <typeparam name="T">The parent type containing the address field.</typeparam>
-public sealed class UsCityRules<T>
-    : AbstractValidator<T>
-{
-    public UsCityRules(Expression<Func<T, string?>> selector, string? codePrefix = null)
-        => RuleFor(selector)
-            .NotEmpty().WithMessage("You must enter a City").WithRuleCode(null, codePrefix, "Required");
-}
-
-/// <summary>
-/// Reusable rule: a US address's state is required and must be a USPS region code. With a
-/// <c>codePrefix</c> the rules answer under <c>{codePrefix}.Required</c> and <c>{codePrefix}.Unknown</c>.
-/// </summary>
 /// <typeparam name="T">The parent type containing the address field.</typeparam>
 public sealed class UsStateRules<T>
     : AbstractValidator<T>

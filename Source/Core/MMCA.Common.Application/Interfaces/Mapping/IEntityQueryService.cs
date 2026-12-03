@@ -21,18 +21,6 @@ public interface IEntityQueryService<TEntity, TEntityDTO, TIdentifierType>
     where TEntityDTO : IBaseDTO<TIdentifierType>
     where TIdentifierType : notnull
 {
-    /// <summary>
-    /// Error code of the failure the default <see cref="GetPageByCursorAsync"/> returns: the
-    /// implementation predates the keyset read and cannot serve it.
-    /// </summary>
-    const string CursorPagingNotSupportedErrorCode = "Query.CursorPagingNotSupported";
-
-    /// <summary>
-    /// Error code of the failure the default <see cref="GetChangesSinceAsync"/> returns: the
-    /// implementation predates the change feed and cannot serve it.
-    /// </summary>
-    const string ChangeFeedNotSupportedErrorCode = "Query.ChangeFeedNotSupported";
-
     /// <summary>Gets the DTO mapper for manual entity-to-DTO conversion outside the query pipeline.</summary>
     IEntityDTOMapper<TEntity, TEntityDTO, TIdentifierType> DTOMapper { get; }
 
@@ -165,20 +153,13 @@ public interface IEntityQueryService<TEntity, TEntityDTO, TIdentifierType>
     /// <param name="specification">Optional specification whose <c>Criteria</c> scopes the page.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>
-    /// The page, or a failure: a validation failure for an unknown sort column or a malformed cursor;
-    /// <see cref="CursorPagingNotSupportedErrorCode"/> (unexpected, 500) from this default body, which
-    /// an implementation that predates the member inherits.
+    /// The page, or a failure: a validation failure for an unknown sort column or a malformed cursor.
     /// </returns>
     /// <remarks>No includes, field projection or filter dictionary apply: the keyset read takes a specification only.</remarks>
     Task<Result<KeysetCollectionResult<TEntityDTO>>> GetPageByCursorAsync(
         KeysetPageRequest request,
         ISpecification<TEntity, TIdentifierType>? specification = null,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result.Failure<KeysetCollectionResult<TEntityDTO>>(Error.Unexpected(
-            CursorPagingNotSupportedErrorCode,
-            $"The query service for {typeof(TEntity).Name} does not support cursor paging.",
-            nameof(GetPageByCursorAsync),
-            typeof(TEntity).Name)));
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Returns one page of the change feed: every row whose <c>LastModifiedOn</c> is at or after
@@ -194,8 +175,7 @@ public interface IEntityQueryService<TEntity, TEntityDTO, TIdentifierType>
     /// <param name="specification">Optional scope, ANDed with the time bound.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>
-    /// The page of changes, or a failure: a validation failure for a malformed cursor;
-    /// <see cref="ChangeFeedNotSupportedErrorCode"/> (unexpected, 500) from this default body.
+    /// The page of changes, or a failure: a validation failure for a malformed cursor.
     /// </returns>
     /// <remarks>
     /// The client pages with the same <paramref name="since"/> until the next cursor is null, then keeps
@@ -208,10 +188,5 @@ public interface IEntityQueryService<TEntity, TEntityDTO, TIdentifierType>
         string? cursor,
         int pageSize,
         ISpecification<TEntity, TIdentifierType>? specification = null,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result.Failure<KeysetCollectionResult<EntityChange<TEntityDTO, TIdentifierType>>>(Error.Unexpected(
-            ChangeFeedNotSupportedErrorCode,
-            $"The query service for {typeof(TEntity).Name} does not support the change feed.",
-            nameof(GetChangesSinceAsync),
-            typeof(TEntity).Name)));
+        CancellationToken cancellationToken = default);
 }

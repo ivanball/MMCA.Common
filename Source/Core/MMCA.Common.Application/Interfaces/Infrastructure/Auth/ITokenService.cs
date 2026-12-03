@@ -27,10 +27,10 @@ public interface ITokenService
     /// must never outlive its 15-minute grant.
     /// </summary>
     /// <remarks>
-    /// The default ignores <paramref name="lifetime"/> and mints with the configured lifetime, so a
-    /// hand-written token service keeps compiling; the framework's <c>TokenService</c> honors it. The
-    /// view-as guard checks the grant's own expiry on every request either way, so a longer-lived
-    /// token is still refused once its grant expires.
+    /// Every implementation must honor <paramref name="lifetime"/>: minting with the configured
+    /// lifetime instead would hand out a view-as token that outlives its grant. The view-as guard
+    /// checks the grant's own expiry on every request as well, so such a token is still refused once
+    /// its grant expires, but only as a second line.
     /// </remarks>
     /// <param name="userId">The user's identifier.</param>
     /// <param name="email">The user's email address.</param>
@@ -45,26 +45,23 @@ public interface ITokenService
         string role,
         string fullName,
         IEnumerable<Claim>? additionalClaims,
-        TimeSpan lifetime) =>
-        GenerateAccessToken(userId, email, role, fullName, additionalClaims);
+        TimeSpan lifetime);
 
     /// <summary>Generates a cryptographically random refresh token.</summary>
     /// <returns>A base64-encoded refresh token string.</returns>
     string GenerateRefreshToken();
 
     /// <summary>
-    /// Lifetime of issued access tokens. The concrete implementation derives it from the bound
-    /// JWT settings so the expiry reported to clients matches the token's actual <c>exp</c>;
-    /// the default keeps hand-written test doubles on the BR-205 baseline (15 minutes).
+    /// Gets the lifetime of issued access tokens. An implementation derives it from the same settings
+    /// it mints with, so the expiry reported to clients matches the token's actual <c>exp</c>.
     /// </summary>
-    TimeSpan AccessTokenLifetime => TimeSpan.FromMinutes(15);
+    TimeSpan AccessTokenLifetime { get; }
 
     /// <summary>
-    /// Absolute lifetime of issued refresh tokens (BR-205). The concrete implementation derives
-    /// it from the bound JWT settings; the default keeps hand-written test doubles on the
-    /// BR-205 baseline (7 days).
+    /// Gets the absolute lifetime of issued refresh tokens (BR-205), derived from the same settings
+    /// the sessions are stamped with.
     /// </summary>
-    TimeSpan RefreshTokenLifetime => TimeSpan.FromDays(7);
+    TimeSpan RefreshTokenLifetime { get; }
 
     /// <summary>
     /// Extracts claims from an expired access token without validating its lifetime.

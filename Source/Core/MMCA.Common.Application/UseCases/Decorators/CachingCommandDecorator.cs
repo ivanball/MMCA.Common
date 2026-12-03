@@ -15,11 +15,21 @@ namespace MMCA.Common.Application.UseCases.Decorators;
 /// cache entries when the mutation did not actually persist any changes.
 /// </para>
 /// <para>
-/// Invalidation is best-effort and deliberately non-cancellable. The command has already
+/// A handler that THROWS still gets the eviction (and its delayed follow-up), and the exception is
+/// then rethrown unchanged. A throw can come after the write committed: a post-save hook such as
+/// <c>OnMutatedAsync</c> or <c>OnCreatedAsync</c> runs after the save of a command that is not
+/// <c>ITransactional</c>, so skipping the eviction there would leave entries stale until their TTL.
+/// When the throw instead rolled the write back, the eviction costs one cache miss.
+/// </para>
+/// <para>
+/// Invalidation is best-effort and deliberately non-cancellable. The command may already have
 /// committed by the time it runs, so it uses <see cref="CancellationToken.None"/> rather than the
-/// request token (a client disconnect must not abandon the cleanup and strand stale entries), and
-/// any failure is logged at warning level and swallowed rather than propagated: a cache outage must
-/// never turn a committed command into a failure. Entries left behind expire on their own TTL.
+/// request token (a client disconnect must not abandon the cleanup and strand stale entries). A cache
+/// failure is logged at warning level and swallowed rather than propagated, so a cache outage never
+/// turns a committed command into a failure, and the delayed follow-up retries it. The one exception
+/// is an <see cref="ArgumentException"/>, a prefix the cache rejects (it must end at a ':' boundary):
+/// that is a bug in the command, so it is logged at error level, swallowed, and neither retried nor
+/// followed up. Entries left behind expire on their own TTL.
 /// </para>
 /// <para>
 /// Under multi-tenancy the prefix is scoped to the resolved tenant (<c>t:{tenantId}:</c>) by the
@@ -53,51 +63,77 @@ public sealed partial class CachingCommandDecorator<TCommand, TResult>(
     /// <inheritdoc />
     public async Task<TResult> HandleAsync(TCommand command, CancellationToken cancellationToken = default)
     {
-        var result = await inner.HandleAsync(command, cancellationToken).ConfigureAwait(false);
-
-        // Only invalidate cache on success — failed commands should not evict valid cache entries.
-        // An empty prefix is the opt-out for commands that carry a defaulted prefix, and the guard
-        // is load-bearing either way: RemoveByPrefixAsync("") would evict the entire cache.
-        if (command is ICacheInvalidating cacheInvalidating
-            && !string.IsNullOrWhiteSpace(cacheInvalidating.CachePrefix)
-            && !IsFailure(result))
+        TResult result;
+        try
         {
-            // Scoped to the tenant the command ran as, exactly as the query decorator scoped the
-            // keys it wrote.
-            var cachePrefix = TenantCacheKey.Scope(tenantContext, cacheInvalidating.CachePrefix);
+            result = await inner.HandleAsync(command, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // The handler threw, but the write may already have committed (a post-save hook threw
+            // on a command that is not ITransactional), so evict anyway, then rethrow unchanged.
+            // After a rollback the eviction only costs a cache miss.
+            await InvalidateAsync(command).ConfigureAwait(false);
+            throw;
+        }
 
-            try
-            {
-                // CancellationToken.None, not the request token: the command has committed, so the
-                // cleanup must outlive a caller that has already walked away.
-                await cacheService.RemoveByPrefixAsync(cachePrefix, CancellationToken.None)
-                    .ConfigureAwait(false);
-            }
-            catch (ArgumentException ex)
-            {
-                // The prefix breaks the RemoveByPrefixAsync contract (it must end at a ':'
-                // boundary): a bug in the command, not a transient fault, so it is logged at Error
-                // and not retried, since the delayed attempt would fail identically.
-                LogMisconfiguredCachePrefix(logger, cachePrefix, typeof(TCommand).Name, ex);
-                return result;
-            }
-#pragma warning disable CA1031 // Do not catch general exception types: invalidation is best-effort and must never fail a committed command
-            catch (Exception ex)
-#pragma warning restore CA1031
-            {
-                LogCacheInvalidationFailed(logger, cachePrefix, typeof(TCommand).Name, ex);
-            }
-
-            // A read that missed the cache before this command committed can still be running its
-            // handler against pre-write state and populate the entry after the eviction above.
-            // A second, delayed eviction removes that repopulated entry. Scheduled even when the
-            // first eviction failed, so a transient failure gets its retry. Best-effort like the
-            // first one: ICacheService is a singleton, so the follow-up outlives the request scope
-            // safely, and anything it cannot evict expires on its own TTL.
-            InvalidationFollowUp = ReInvalidateAfterDelayAsync(cachePrefix);
+        // Only invalidate cache on success: a failure result persisted nothing, so it must not
+        // evict valid cache entries.
+        if (!IsFailure(result))
+        {
+            await InvalidateAsync(command).ConfigureAwait(false);
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Evicts the command's cache prefix and schedules the delayed follow-up, when the command is
+    /// <see cref="ICacheInvalidating"/> with a non-empty prefix. Never throws.
+    /// </summary>
+    private async Task InvalidateAsync(TCommand command)
+    {
+        // An empty prefix is the opt-out for commands that carry a defaulted prefix, and the guard
+        // is load-bearing either way: RemoveByPrefixAsync("") would evict the entire cache.
+        if (command is not ICacheInvalidating cacheInvalidating
+            || string.IsNullOrWhiteSpace(cacheInvalidating.CachePrefix))
+        {
+            return;
+        }
+
+        // Scoped to the tenant the command ran as, exactly as the query decorator scoped the
+        // keys it wrote.
+        var cachePrefix = TenantCacheKey.Scope(tenantContext, cacheInvalidating.CachePrefix);
+
+        try
+        {
+            // CancellationToken.None, not the request token: the command may have committed, so
+            // the cleanup must outlive a caller that has already walked away.
+            await cacheService.RemoveByPrefixAsync(cachePrefix, CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+        catch (ArgumentException ex)
+        {
+            // The prefix breaks the RemoveByPrefixAsync contract (it must end at a ':'
+            // boundary): a bug in the command, not a transient fault, so it is logged at Error
+            // and not retried, since the delayed attempt would fail identically.
+            LogMisconfiguredCachePrefix(logger, cachePrefix, typeof(TCommand).Name, ex);
+            return;
+        }
+#pragma warning disable CA1031 // Do not catch general exception types: invalidation is best-effort and must never fail a committed command
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            LogCacheInvalidationFailed(logger, cachePrefix, typeof(TCommand).Name, ex);
+        }
+
+        // A read that missed the cache before this command committed can still be running its
+        // handler against pre-write state and populate the entry after the eviction above.
+        // A second, delayed eviction removes that repopulated entry. Scheduled even when the
+        // first eviction failed, so a transient failure gets its retry. Best-effort like the
+        // first one: ICacheService is a singleton, so the follow-up outlives the request scope
+        // safely, and anything it cannot evict expires on its own TTL.
+        InvalidationFollowUp = ReInvalidateAfterDelayAsync(cachePrefix);
     }
 
     /// <summary>

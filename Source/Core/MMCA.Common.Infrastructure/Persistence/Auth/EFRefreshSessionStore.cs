@@ -216,17 +216,45 @@ internal sealed class EFRefreshSessionStore(
     /// <inheritdoc />
     /// <remarks>
     /// A scalar projection, so nothing is tracked: no caller revokes through these rows. The live
-    /// predicate is <see cref="RefreshSession.IsActiveAt"/> spelled out so it translates to SQL.
+    /// predicate is <see cref="RefreshSession.IsActiveAt"/> spelled out so it translates to SQL, and
+    /// the ids are ordered before the cut so a bounded read is deterministic.
     /// </remarks>
     public async Task<IReadOnlyList<UserIdentifierType>> GetUserIdsWithLiveSessionsAsync(
         DateTime now,
-        CancellationToken cancellationToken = default) =>
-        await Sessions
-            .Where(s => s.RevokedAt == null && s.ExpiresAt > now)
-            .Select(s => s.UserId)
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        return await LiveSessionUserIds(now)
             .Distinct()
+            .OrderBy(id => id)
+            .Take(limit)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The user entity's source is read from the same registry the repositories route by; an entity
+    /// the registry does not know is treated as living elsewhere, so the caller takes the bounded
+    /// fallback rather than a query EF would refuse to run across two context instances.
+    /// </remarks>
+    public IQueryable<UserIdentifierType>? QueryUserIdsWithLiveSessions(Type userEntityType, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(userEntityType);
+
+        var sessionSource = ResolveDataSourceKey();
+        return registry.TryGetDataSourceKey(userEntityType.FullName!, out var userSource) && userSource == sessionSource
+            ? LiveSessionUserIds(now)
+            : null;
+    }
+
+    // RefreshSession.IsActiveAt spelled out so it translates to SQL.
+    private IQueryable<UserIdentifierType> LiveSessionUserIds(DateTime now) =>
+        Sessions
+            .Where(s => s.RevokedAt == null && s.ExpiresAt > now)
+            .Select(s => s.UserId);
 
     /// <inheritdoc />
     /// <remarks>
@@ -346,15 +374,9 @@ internal sealed class EFRefreshSessionStore(
             cancellationToken);
     }
 
-    // The configured NAME is used verbatim, as it always was; only the engine goes through the
-    // resolver, so a host that configures no SQL Server connection string gets the engine it does
-    // configure rather than a context over an empty connection string.
+    // The one resolution every store and sweep over this table shares (FrameworkTableTargets.ResolveHome).
     private DataSourceKey ResolveDataSourceKey() =>
-        registry.TryGetDataSourceKey(typeof(RefreshSession).FullName!, out var key)
-            ? key
-            : new DataSourceKey(
-                dataSourceResolver.ResolveLogical(DataSource.SQLServer, DataSourceKey.DefaultName).Engine,
-                settings.Value.DataSourceName);
+        FrameworkTableTargets.ResolveHome<RefreshSession>(registry, dataSourceResolver, settings.Value.DataSourceName);
 
     /// <summary>One row of <see cref="SignInChainsQuery"/>: a sign-in and the span of its rows.</summary>
     internal sealed class SignInChainRow

@@ -4,9 +4,9 @@
     "net10.0": {
       "Anthropic": {
         "type": "Direct",
-        "requested": "[13.15.0, )",
-        "resolved": "13.15.0",
-        "contentHash": "Y+3xSgGSR/t9hxvKRHLWtvWpfgyo0GsXa5VigogtOYcojrV/eaeF7+JlS04LLCCKbDTkHMx2qf2BZGMqkun5yg==",
+        "requested": "[13.16.0, )",
+        "resolved": "13.16.0",
+        "contentHash": "xpSjDuWRS3FFrTJukSC+k4lG6JHxaQ9mxBD2z+4MbQDxByXcXx6ejWfUZ/Di64DztuBd7peP+/4fG5qcJQ9vpg==",
         "dependencies": {
           "Microsoft.Extensions.AI.Abstractions": "10.5.1"
         }
@@ -106,9 +106,9 @@
     "net11.0": {
       "Anthropic": {
         "type": "Direct",
-        "requested": "[13.15.0, )",
-        "resolved": "13.15.0",
-        "contentHash": "Y+3xSgGSR/t9hxvKRHLWtvWpfgyo0GsXa5VigogtOYcojrV/eaeF7+JlS04LLCCKbDTkHMx2qf2BZGMqkun5yg==",
+        "requested": "[13.16.0, )",
+        "resolved": "13.16.0",
+        "contentHash": "xpSjDuWRS3FFrTJukSC+k4lG6JHxaQ9mxBD2z+4MbQDxByXcXx6ejWfUZ/Di64DztuBd7peP+/4fG5qcJQ9vpg==",
         "dependencies": {
           "Microsoft.Extensions.AI.Abstractions": "10.5.1"
         }

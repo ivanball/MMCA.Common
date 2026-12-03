@@ -39,7 +39,7 @@ public static class SignInLinkErrors
 
     /// <summary>The refusal an authentication service returns when it has not adopted sign-in links.</summary>
     /// <param name="source">The reporting member, for the error payload.</param>
-    /// <returns>A failure error.</returns>
+    /// <returns>A validation error (400), coded <see cref="NotSupportedCode"/>.</returns>
     public static Error NotSupported(string? source = null) => Error.Validation(
         NotSupportedCode,
         "Sign-in links are not supported.",

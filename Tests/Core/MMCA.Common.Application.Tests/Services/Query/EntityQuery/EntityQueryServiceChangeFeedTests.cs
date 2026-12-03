@@ -278,22 +278,6 @@ public sealed class EntityQueryServiceChangeFeedTests
         result.Errors[0].Type.Should().Be(ErrorType.Validation);
     }
 
-    // -- Rule 11: the default interface member --
-    [Fact]
-    public async Task DefaultInterfaceMember_ReturnsNotSupportedFailure()
-    {
-        IEntityQueryService<FeedEntity, FeedEntityDTO, int> legacy = new LegacyQueryService();
-
-        var result = await legacy.GetChangesSinceAsync(SinceUtc, null, 10);
-
-        IEntityQueryService<FeedEntity, FeedEntityDTO, int>.ChangeFeedNotSupportedErrorCode
-            .Should().Be("Query.ChangeFeedNotSupported");
-        result.IsFailure.Should().BeTrue();
-        Error error = result.Errors.Should().ContainSingle().Subject;
-        error.Code.Should().Be(IEntityQueryService<FeedEntity, FeedEntityDTO, int>.ChangeFeedNotSupportedErrorCode);
-        error.Type.Should().Be(ErrorType.Unexpected, "a service that cannot serve the feed is a server-side gap: 500");
-    }
-
     // -- Helpers --
     private ISpecification<FeedEntity, int> CapturedSpecification()
     {
@@ -313,61 +297,4 @@ public sealed class EntityQueryServiceChangeFeedTests
     /// <summary>Audit fields have private setters stamped by the save interceptor; tests stamp them directly.</summary>
     private static void SetAuditField(FeedEntity entity, string propertyName, object? value) =>
         typeof(AuditableBaseEntity<int>).GetProperty(propertyName)!.SetValue(entity, value);
-
-    /// <summary>An implementation written before the change-feed member existed.</summary>
-    private sealed class LegacyQueryService : IEntityQueryService<FeedEntity, FeedEntityDTO, int>
-    {
-        public IEntityDTOMapper<FeedEntity, FeedEntityDTO, int> DTOMapper => throw new NotSupportedException();
-
-        public Task<Result<PagedCollectionResult<object>>> GetAllAsync(
-            bool includeFKs = false,
-            bool includeChildren = false,
-            ISpecification<FeedEntity, int>? specification = null,
-            string? fields = null,
-            bool asTracking = false,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<Result<PagedCollectionResult<object>>> GetAllAsync(
-            bool includeFKs = false,
-            bool includeChildren = false,
-            ISpecification<FeedEntity, int>? specification = null,
-            Dictionary<string, (string Operator, string Value)>? filters = null,
-            string? sortColumn = null,
-            string? sortDirection = null,
-            string? fields = null,
-            int? pageNumber = null,
-            int? pageSize = null,
-            bool asTracking = false,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<Result<IReadOnlyCollection<BaseLookup<int>>>> GetAllForLookupAsync(
-            string nameProperty,
-            Expression<Func<FeedEntity, bool>>? where = null,
-            bool asTracking = false,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<Result<FeedEntity>> GetEntityByIdAsync(
-            string idValue,
-            string? idField = null,
-            bool includeFKs = false,
-            bool includeChildren = false,
-            ISpecification<FeedEntity, int>? specification = null,
-            string? fields = null,
-            bool asTracking = false,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<Result<object>> GetByIdAsync(
-            int id,
-            bool includeFKs = false,
-            bool includeChildren = false,
-            ISpecification<FeedEntity, int>? specification = null,
-            string? fields = null,
-            bool asTracking = false,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<bool> ExistsAsync(
-            Expression<Func<FeedEntity, bool>> where,
-            bool ignoreQueryFilters = false,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-    }
 }

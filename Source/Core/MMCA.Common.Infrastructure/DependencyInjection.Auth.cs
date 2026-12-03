@@ -52,7 +52,9 @@ public static partial class DependencyInjection
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
-            // Singleton: the service holds only bound settings and is pure over its arguments.
+            // Singleton: the service holds only bound settings and the clock it judges a code's time
+            // step against; TryAdd never displaces a host's own clock.
+            services.TryAddSingleton(TimeProvider.System);
             services.TryAddSingleton<ITwoFactorService, TotpTwoFactorService>();
 
             // The shared secret reaches the app's store only in its protected form; the key ring is
@@ -194,6 +196,8 @@ public static partial class DependencyInjection
             services.TryAddSingleton<IPermissionGrantCacheInvalidator>(sp =>
                 sp.GetRequiredService<Persistence.Auth.PermissionGrantCache>());
 
+            // Scoped with the context factory it runs each edit's transaction on.
+            services.TryAddScoped<PermissionRoleEditUnit>();
             services.TryAddScoped<IRoleAdministrationService, StoredPermissionRoleAdministrationService>();
 
             // TryAddEnumerable, not AddHostedService: two modules calling this must not start two

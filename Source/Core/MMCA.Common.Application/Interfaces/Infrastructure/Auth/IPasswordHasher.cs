@@ -28,12 +28,13 @@ public interface IPasswordHasher
     bool NeedsRehash(byte[] hash) => false;
 
     /// <summary>
-    /// Runs one throwaway key derivation of <paramref name="password"/> that costs what verifying the
-    /// most expensive record this hasher can have stored costs, for a sign-in branch that never reaches
-    /// a real verification (an unknown address, an account with no password). A hasher that still
-    /// verifies records derived at an older, higher work factor burns at that factor, so those branches
-    /// cannot be told apart by timing. The default derives one <see cref="HashPassword"/> and discards
-    /// it, which is right for a hasher whose every stored record uses its current parameters.
+    /// Runs one throwaway key derivation of <paramref name="password"/> that costs what verifying a
+    /// record at the CURRENT parameters costs, for a sign-in branch that never reaches a real
+    /// verification (an unknown address, an account with no password), so those branches cannot be
+    /// told apart by timing from an account whose record is current (every new, changed, reset or
+    /// rehashed one). Burning at an older, higher work factor would make the unknown address the slow
+    /// one. The default derives one <see cref="HashPassword"/> and discards it, which is exactly that
+    /// cost.
     /// </summary>
     /// <param name="password">The submitted plaintext password; never null or whitespace.</param>
     void BurnVerificationCost(string password) => _ = HashPassword(password);

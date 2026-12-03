@@ -21,10 +21,18 @@ namespace MMCA.Common.Infrastructure.Persistence.Interceptors;
 /// </para>
 /// <para>
 /// <b>Always registered, inert by default.</b> It is a no-op for every entity that does not carry
-/// <see cref="ITenantEntity"/>, which is every entity in a host that never adopted tenancy. It also
-/// stays out of the way of the system context: when the scope resolved no tenant, an entity that
-/// already carries one is written as-is (that is how a background worker drains one tenant's work),
-/// and only an untenanted insert is refused, because nothing could supply the missing value.
+/// <see cref="ITenantEntity"/>, which is every entity in a host that never adopted tenancy.
+/// </para>
+/// <para>
+/// <b>No tenant is not the system scope.</b> A scope that resolved no tenant is unrestricted only
+/// when it was declared an all-tenants system scope (<c>ITenantContext.SetAllTenants</c>, read through
+/// <see cref="ApplicationDbContext.IsAllTenantsScope"/>), the same flag the read side requires: there an
+/// entity that already carries a tenant is written as-is (that is how a seeder or a background worker
+/// drains one tenant's work). A scope that merely resolved nothing (a request on a host with
+/// <c>RequireTenant</c> off, a context created outside a scope) reads no tenant-owned row, so it may
+/// not write one either: inserting a row that names a tenant, and updating or deleting a row that
+/// carries one, are refused. An untenanted insert is refused in both scopes, because nothing could
+/// supply the missing value.
 /// </para>
 /// <para>
 /// The read side is the named <c>Tenant</c> query filter applied in
@@ -67,6 +75,10 @@ public sealed class TenantSaveChangesInterceptor : SaveChangesInterceptor
         // scoped tenant context, and a save must be decided against a single value anyway.
         var currentTenantId = context.CurrentTenantId;
 
+        // Consulted only when no tenant resolved: a resolved tenant always wins, exactly as in the
+        // read side's filter.
+        var allTenantsScope = currentTenantId is null && context.IsAllTenantsScope;
+
         // Owned types are excluded on both sides of the boundary. The query filter skips them
         // because they are only ever reached through their owner, and the write side skips them for
         // the same reason: an owned value has no independent existence, so the owner's tenant is
@@ -77,13 +89,13 @@ public sealed class TenantSaveChangesInterceptor : SaveChangesInterceptor
             switch (entry.State)
             {
                 case EntityState.Added:
-                    StampOrVerifyInsert(entry, currentTenantId);
+                    StampOrVerifyInsert(entry, currentTenantId, allTenantsScope);
                     break;
                 case EntityState.Modified:
-                    VerifyExistingRow(entry, currentTenantId, "update");
+                    VerifyExistingRow(entry, currentTenantId, allTenantsScope, "update");
                     break;
                 case EntityState.Deleted:
-                    VerifyExistingRow(entry, currentTenantId, "delete");
+                    VerifyExistingRow(entry, currentTenantId, allTenantsScope, "delete");
                     break;
                 case EntityState.Detached:
                 case EntityState.Unchanged:
@@ -96,9 +108,13 @@ public sealed class TenantSaveChangesInterceptor : SaveChangesInterceptor
     /// <summary>
     /// Assigns the scope's tenant to a new row, or rejects the insert when the row already names a
     /// different one. An untenanted insert from an untenanted scope is rejected: silently writing a
-    /// row no tenant can ever read is worse than failing the save.
+    /// row no tenant can ever read is worse than failing the save. A tenanted insert from an
+    /// untenanted scope is accepted only from an all-tenants system scope.
     /// </summary>
-    private static void StampOrVerifyInsert(EntityEntry<ITenantEntity> entry, string? currentTenantId)
+    private static void StampOrVerifyInsert(
+        EntityEntry<ITenantEntity> entry,
+        string? currentTenantId,
+        bool allTenantsScope)
     {
         var property = entry.Property(nameof(ITenantEntity.TenantId));
         var declared = property.CurrentValue as string;
@@ -110,7 +126,10 @@ public sealed class TenantSaveChangesInterceptor : SaveChangesInterceptor
                 throw CrossTenantWriteException.ForUnresolvedTenant(entityType);
 
             // A system scope inserting an explicitly tenanted row (a seeder, a per-tenant job).
-            return;
+            if (allTenantsScope)
+                return;
+
+            throw CrossTenantWriteException.ForUnscopedWrite(entityType, "insert", declared);
         }
 
         if (string.IsNullOrEmpty(declared))
@@ -125,18 +144,29 @@ public sealed class TenantSaveChangesInterceptor : SaveChangesInterceptor
 
     /// <summary>
     /// Rejects an update or delete of a row belonging to another tenant, and an update that would
-    /// move a row between tenants. Inert when the scope resolved no tenant: the system context is
-    /// deliberately unrestricted, exactly as it is on the read side.
+    /// move a row between tenants. Inert for an all-tenants system scope, which is deliberately
+    /// unrestricted exactly as it is on the read side; a scope that resolved no tenant and is not
+    /// all-tenants may not touch any row that carries a tenant.
     /// </summary>
     private static void VerifyExistingRow(
         EntityEntry<ITenantEntity> entry,
         string? currentTenantId,
+        bool allTenantsScope,
         string operation)
     {
-        if (currentTenantId is null)
+        if (allTenantsScope)
             return;
 
         var property = entry.Property(nameof(ITenantEntity.TenantId));
+
+        if (currentTenantId is null)
+        {
+            var tenanted = FirstTenanted(property.OriginalValue as string, property.CurrentValue as string);
+            if (tenanted is not null)
+                throw CrossTenantWriteException.ForUnscopedWrite(EntityTypeName(entry), operation, tenanted);
+
+            return;
+        }
 
         // Both sides are checked: the original value catches touching another tenant's row, the
         // current value catches reassigning this row to another tenant in the same save.
@@ -164,6 +194,18 @@ public sealed class TenantSaveChangesInterceptor : SaveChangesInterceptor
             return original;
 
         return IsForeign(current, currentTenantId) ? current : null;
+    }
+
+    /// <summary>
+    /// The first of the two recorded tenant values that is present, original first, or
+    /// <see langword="null"/> when the row carries no tenant on either side.
+    /// </summary>
+    private static string? FirstTenanted(string? original, string? current)
+    {
+        if (!string.IsNullOrEmpty(original))
+            return original;
+
+        return string.IsNullOrEmpty(current) ? null : current;
     }
 
     /// <summary>Whether a recorded tenant value is present and names a different tenant.</summary>

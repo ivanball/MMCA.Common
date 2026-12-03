@@ -201,7 +201,7 @@ public sealed class SessionCookieAuthenticationHandlerTests
             options.Object,
             NullLoggerFactory.Instance,
             UrlEncoder.Default,
-            new CookieTokenReader(accessor.Object, TestCookieProtection.Provider));
+            new CookieTokenReader(accessor.Object, TestCookieProtection.Provider, TimeProvider.System));
 
         var scheme = new AuthenticationScheme(
             SessionCookieAuthenticationHandler.SchemeName,

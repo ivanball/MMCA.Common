@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth;
+using MMCA.Common.Shared.Http;
 using MMCA.Common.UI.Services.Api;
 using MMCA.Common.UI.Services.Capabilities.DeviceStatus;
 using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
@@ -23,9 +24,17 @@ namespace MMCA.Common.UI.Services.Offline;
 /// A replay walks the current user's entries oldest first. An entry older than
 /// <see cref="OfflineWriteQueueOptions.MaxAge"/> is discarded as <see cref="OfflineWriteOutcome.Expired"/>
 /// without being sent; an entry whose kind has no handler is skipped and kept. A handler result that
-/// is a transport failure, a timeout, or an unexpected, too-many-requests or unauthorized error keeps
-/// the entry with one more attempt and stops the pass; any other conflict discards it as
-/// <see cref="OfflineWriteOutcome.Conflict"/>, and any other failure as <see cref="OfflineWriteOutcome.Rejected"/>.
+/// is a transport failure, a timeout, or an unavailable, too-many-requests or unauthorized error keeps
+/// the entry with one more attempt and stops the pass, since every later write would fail the same
+/// way; so does a handler that throws. An unexpected error (a 500, and every 5xx the reader does not
+/// name, 502 and 504 included) keeps the entry with one more attempt but CONTINUES the pass, so one
+/// write the server keeps failing never holds back the writes behind it; nothing is discarded by
+/// attempt count, <see cref="OfflineWriteQueueOptions.MaxAge"/> bounds it. A commit with an unknown
+/// outcome (<see cref="CommitOutcomeUnknown"/>) is never kept for another attempt, because the write
+/// may already be durable and a resend would run it again: it settles as
+/// <see cref="OfflineWriteOutcome.Rejected"/>, with the result carrying the code so the app can read
+/// the item back. Any other conflict discards the entry as <see cref="OfflineWriteOutcome.Conflict"/>,
+/// and any other failure as <see cref="OfflineWriteOutcome.Rejected"/>.
 /// </para>
 /// <para>
 /// A replay runs in three situations: the queue starts one, without awaiting it, whenever the device
@@ -34,7 +43,7 @@ namespace MMCA.Common.UI.Services.Offline;
 /// online. That retry is one timer on the injected <see cref="TimeProvider"/>, never more than one:
 /// it is set <see cref="InitialRetryDelay"/> after a write with a registered handler is queued online,
 /// and after any pass that leaves such a write pending, either because the pass stopped on a transient
-/// failure or faulted (the delay doubles after each pass that settled nothing, up to
+/// failure, kept a write after an unexpected error, or faulted (the delay doubles after each pass that settled nothing, up to
 /// <see cref="MaxRetryDelay"/>, and returns to <see cref="InitialRetryDelay"/> after a pass that
 /// settled a write) or because a write was queued while the pass ran. A pass that leaves nothing to
 /// retry, the device going offline, and <see cref="Dispose"/> remove the timer, so an empty queue or an
@@ -220,8 +229,8 @@ public sealed partial class OfflineWriteQueue : IOfflineWriteQueue, IDisposable
         var retry = true;
         try
         {
-            (settled, var stoppedOnTransient) = await ReplayPassAsync(cancellationToken);
-            retry = stoppedOnTransient;
+            (settled, var retryNeeded) = await ReplayPassAsync(cancellationToken);
+            retry = retryNeeded;
             return settled;
         }
         finally
@@ -257,45 +266,63 @@ public sealed partial class OfflineWriteQueue : IOfflineWriteQueue, IDisposable
             .OrderBy(w => w.EnqueuedOn);
 
     /// <summary>
-    /// Sorts a handler result: <see langword="null"/> for a transient failure the entry is kept for,
-    /// otherwise the outcome it settles with. The transient check runs before the conflict check.
+    /// Sorts a handler result into what the pass does with its entry. The order is the contract: a
+    /// commit with an unknown outcome settles before anything could keep it (it is a 500, so it would
+    /// otherwise read as unexpected); a failure that would fail every later write too stops the pass
+    /// before the per-write unexpected case; both run before the conflict check.
     /// </summary>
-    private static OfflineWriteOutcome? Classify(Result result)
+    private static ReplayVerdict Classify(Result result)
     {
         if (result.IsSuccess)
         {
-            return OfflineWriteOutcome.Completed;
+            return ReplayVerdict.Settle(OfflineWriteOutcome.Completed);
         }
 
-        if (result.Errors.Any(IsTransient))
+        if (CommitOutcomeUnknown.Is(result))
         {
-            return null;
+            return ReplayVerdict.Settle(OfflineWriteOutcome.Rejected);
         }
 
-        return result.Errors.Any(error => error.Type == ErrorType.Conflict)
+        if (result.Errors.Any(StopsThePass))
+        {
+            return ReplayVerdict.KeepAndStop;
+        }
+
+        if (result.Errors.Any(error => error.Type == ErrorType.Unexpected))
+        {
+            return ReplayVerdict.KeepAndContinue;
+        }
+
+        return ReplayVerdict.Settle(result.Errors.Any(error => error.Type == ErrorType.Conflict)
             ? OfflineWriteOutcome.Conflict
-            : OfflineWriteOutcome.Rejected;
+            : OfflineWriteOutcome.Rejected);
     }
 
-    private static bool IsTransient(Error error) =>
+    /// <summary>
+    /// A failure about the connection, the server's availability or the caller rather than this
+    /// write: every later write would meet it too, so the pass stops instead of spending them.
+    /// </summary>
+    private static bool StopsThePass(Error error) =>
         string.Equals(error.Code, HttpResultExecutor.TransportErrorCode, StringComparison.Ordinal)
         || string.Equals(error.Code, HttpResultExecutor.TimeoutErrorCode, StringComparison.Ordinal)
-        || error.Type is ErrorType.Unexpected or ErrorType.Unavailable or ErrorType.TooManyRequests or ErrorType.Unauthorized;
+        || error.Type is ErrorType.Unavailable or ErrorType.TooManyRequests or ErrorType.Unauthorized;
 
     private static TimeSpan NextDelay(TimeSpan delay) =>
         delay >= MaxRetryDelay / 2 ? MaxRetryDelay : delay * 2;
 
     /// <summary>
     /// Walks the current scope's entries once, skipping any that left the store since the pass read it.
-    /// Returns how many settled and whether the pass stopped on a transient failure, which leaves that
-    /// entry (and the ones after it) pending.
+    /// Returns how many settled and whether a retry is owed: the pass stopped on a failure that leaves
+    /// that entry (and the ones after it) pending, or it kept an entry after an unexpected error and
+    /// went on.
     /// </summary>
-    private async Task<(int Settled, bool StoppedOnTransient)> ReplayPassAsync(CancellationToken cancellationToken)
+    private async Task<(int Settled, bool RetryNeeded)> ReplayPassAsync(CancellationToken cancellationToken)
     {
         var scope = await GetUserScopeAsync();
         var snapshot = InScope(await ReadAsync(cancellationToken), scope).ToList();
         var now = _timeProvider.GetUtcNow();
         var settled = 0;
+        var kept = false;
 
         foreach (var write in snapshot)
         {
@@ -340,22 +367,49 @@ public sealed partial class OfflineWriteQueue : IOfflineWriteQueue, IDisposable
                 return (settled, true);
             }
 
-            if (Classify(result) is not { } outcome)
+            var verdict = Classify(result);
+            if (verdict.Outcome is { } outcome)
             {
-                await CountAttemptAsync(write, cancellationToken);
+                await SettleAsync(write, outcome, result, cancellationToken);
+                settled++;
+                continue;
+            }
+
+            await CountAttemptAsync(write, cancellationToken);
+            if (verdict.StopsPass)
+            {
                 return (settled, true);
             }
 
-            await SettleAsync(write, outcome, result, cancellationToken);
-            settled++;
+            kept = true;
         }
 
-        return (settled, false);
+        return (settled, kept);
+    }
+
+    /// <summary>
+    /// What a pass does with one entry after its handler answered: settle it with
+    /// <see cref="Outcome"/>, or (when that is <see langword="null"/>) keep it with one more attempt
+    /// and either stop the pass or go on to the next entry.
+    /// </summary>
+    /// <param name="Outcome">The outcome the entry settles with, or <see langword="null"/> to keep it.</param>
+    /// <param name="StopsPass">For a kept entry, whether the pass stops on it.</param>
+    private readonly record struct ReplayVerdict(OfflineWriteOutcome? Outcome, bool StopsPass)
+    {
+        /// <summary>Keep the entry and stop the pass.</summary>
+        public static ReplayVerdict KeepAndStop => new(null, StopsPass: true);
+
+        /// <summary>Keep the entry and go on to the next one.</summary>
+        public static ReplayVerdict KeepAndContinue => new(null, StopsPass: false);
+
+        /// <summary>Settle the entry with <paramref name="outcome"/>.</summary>
+        public static ReplayVerdict Settle(OfflineWriteOutcome outcome) => new(outcome, StopsPass: false);
     }
 
     /// <summary>
     /// Sets or removes the retry timer after a pass that ran. <paramref name="retry"/> is true when
-    /// the pass stopped on a transient failure or threw; otherwise a retry is kept only when a
+    /// the pass stopped on a transient failure, kept a write after an unexpected error, or threw;
+    /// otherwise a retry is kept only when a
     /// replayable write was queued after the pass started, since the pass may not have seen it.
     /// </summary>
     private void CompletePass(int settled, bool retry, long enqueuesBefore)

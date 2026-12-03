@@ -655,10 +655,6 @@ MMCA.Common.Shared.DTOs.IBaseDTO<TIdentifierType>.Id.init -> void
 MMCA.Common.Shared.DTOs.IConcurrencyAware
 MMCA.Common.Shared.DTOs.IConcurrencyAware.RowVersion.get -> byte[]!
 MMCA.Common.Shared.DTOs.IConcurrencyAware.RowVersion.init -> void
-MMCA.Common.Shared.Extensions.DomainHelper
-MMCA.Common.Shared.Extensions.DomainHelper.extension(string?)
-MMCA.Common.Shared.Extensions.DomainHelper.extension(string?).Parse<TIdentifier>() -> TIdentifier
-MMCA.Common.Shared.Extensions.DomainHelper.extension(string?).TryParse<TIdentifier>(out TIdentifier result) -> bool
 MMCA.Common.Shared.FeatureFlags.FeatureFlagAttribute
 MMCA.Common.Shared.FeatureFlags.FeatureFlagAttribute.FeatureFlagAttribute(MMCA.Common.Shared.FeatureFlags.FeatureFlagLifetime lifetime) -> void
 MMCA.Common.Shared.FeatureFlags.FeatureFlagAttribute.Lifetime.get -> MMCA.Common.Shared.FeatureFlags.FeatureFlagLifetime
@@ -752,6 +748,7 @@ MMCA.Common.Shared.FeatureFlags.SetFeatureFlagOverrideRequest.SetFeatureFlagOver
 MMCA.Common.Shared.FeatureFlags.SetFeatureFlagOverrideRequest.Users.get -> System.Collections.Generic.IReadOnlyList<string!>?
 MMCA.Common.Shared.FeatureFlags.SetFeatureFlagOverrideRequest.Users.init -> void
 MMCA.Common.Shared.Globalization.SupportedCultures
+MMCA.Common.Shared.Http.CommitOutcomeUnknown
 MMCA.Common.Shared.Http.ConcurrencyETag
 MMCA.Common.Shared.Http.IdempotencyHeaders
 MMCA.Common.Shared.Http.ProblemDetailsResultReader
@@ -973,6 +970,7 @@ MMCA.Common.Shared.ValueObjects.Financial.Currency
 MMCA.Common.Shared.ValueObjects.Financial.Currency.Code.get -> string!
 MMCA.Common.Shared.ValueObjects.Financial.Currency.Code.init -> void
 MMCA.Common.Shared.ValueObjects.Financial.Currency.Equals(MMCA.Common.Shared.ValueObjects.Financial.Currency? other) -> bool
+MMCA.Common.Shared.ValueObjects.Financial.Currency.MinorUnits.get -> int
 MMCA.Common.Shared.ValueObjects.Financial.CurrencyJsonConverter
 MMCA.Common.Shared.ValueObjects.Financial.CurrencyJsonConverter.CurrencyJsonConverter() -> void
 MMCA.Common.Shared.ValueObjects.Financial.Money
@@ -1088,6 +1086,10 @@ const MMCA.Common.Shared.FeatureFlags.FeatureFlagAttribute.RemoveByFormat = "yyy
 const MMCA.Common.Shared.FeatureFlags.FeatureFlagRegistry.FeatureClassSuffix = "Features" -> string!
 const MMCA.Common.Shared.Globalization.SupportedCultures.Default = "en-US" -> string!
 const MMCA.Common.Shared.Globalization.SupportedCultures.PseudoLocale = "qps-Ploc" -> string!
+const MMCA.Common.Shared.Http.CommitOutcomeUnknown.Code = "Transaction.CommitOutcomeUnknown" -> string!
+const MMCA.Common.Shared.Http.CommitOutcomeUnknown.HeaderName = "X-Commit-Outcome" -> string!
+const MMCA.Common.Shared.Http.CommitOutcomeUnknown.HeaderValue = "unknown" -> string!
+const MMCA.Common.Shared.Http.CommitOutcomeUnknown.Message = "The change may or may not have been saved: the commit failed after it was sent. Check the current state before trying again." -> string!
 const MMCA.Common.Shared.Http.ConcurrencyETag.ETagHeaderName = "ETag" -> string!
 const MMCA.Common.Shared.Http.ConcurrencyETag.IfMatchHeaderName = "If-Match" -> string!
 const MMCA.Common.Shared.Http.ConcurrencyETag.Wildcard = "*" -> string!
@@ -1498,8 +1500,6 @@ static MMCA.Common.Shared.Concurrency.KeyedSemaphoreStripe.Releaser.operator ==(
 static MMCA.Common.Shared.Conventions.ModuleNameConventions.GetModuleName(System.Type! type) -> string?
 static MMCA.Common.Shared.DTOs.BaseLookup<TIdentifierType>.operator !=(MMCA.Common.Shared.DTOs.BaseLookup<TIdentifierType>? left, MMCA.Common.Shared.DTOs.BaseLookup<TIdentifierType>? right) -> bool
 static MMCA.Common.Shared.DTOs.BaseLookup<TIdentifierType>.operator ==(MMCA.Common.Shared.DTOs.BaseLookup<TIdentifierType>? left, MMCA.Common.Shared.DTOs.BaseLookup<TIdentifierType>? right) -> bool
-static MMCA.Common.Shared.Extensions.DomainHelper.Parse<TIdentifier>(this string? id) -> TIdentifier
-static MMCA.Common.Shared.Extensions.DomainHelper.TryParse<TIdentifier>(this string? id, out TIdentifier result) -> bool
 static MMCA.Common.Shared.FeatureFlags.FeatureFlagAttribute.TryParseRemoveBy(string? removeBy, out System.DateOnly date) -> bool
 static MMCA.Common.Shared.FeatureFlags.FeatureFlagDescriptor.operator !=(MMCA.Common.Shared.FeatureFlags.FeatureFlagDescriptor? left, MMCA.Common.Shared.FeatureFlags.FeatureFlagDescriptor? right) -> bool
 static MMCA.Common.Shared.FeatureFlags.FeatureFlagDescriptor.operator ==(MMCA.Common.Shared.FeatureFlags.FeatureFlagDescriptor? left, MMCA.Common.Shared.FeatureFlags.FeatureFlagDescriptor? right) -> bool
@@ -1517,6 +1517,9 @@ static MMCA.Common.Shared.Globalization.SupportedCultures.All.get -> System.Coll
 static MMCA.Common.Shared.Globalization.SupportedCultures.IsPseudoLocale(string? culture) -> bool
 static MMCA.Common.Shared.Globalization.SupportedCultures.IsSupported(string? culture) -> bool
 static MMCA.Common.Shared.Globalization.SupportedCultures.ResolveClosest(string? culture) -> string!
+static MMCA.Common.Shared.Http.CommitOutcomeUnknown.Is(MMCA.Common.Shared.Abstractions.Error! error) -> bool
+static MMCA.Common.Shared.Http.CommitOutcomeUnknown.Is(MMCA.Common.Shared.Abstractions.Result! result) -> bool
+static MMCA.Common.Shared.Http.CommitOutcomeUnknown.Is(System.Net.Http.HttpResponseMessage! response) -> bool
 static MMCA.Common.Shared.Http.ConcurrencyETag.Format(byte[]! rowVersion) -> string!
 static MMCA.Common.Shared.Http.ConcurrencyETag.TryParse(string? value, out byte[]? rowVersion) -> bool
 static MMCA.Common.Shared.Http.ProblemDetailsResultReader.FromHttpStatusCode(int statusCode) -> MMCA.Common.Shared.Abstractions.ErrorType
@@ -1650,6 +1653,7 @@ static readonly MMCA.Common.Shared.ValueObjects.Financial.Currency.Eur -> MMCA.C
 static readonly MMCA.Common.Shared.ValueObjects.Financial.Currency.InvalidCurrency -> MMCA.Common.Shared.Abstractions.Error!
 static readonly MMCA.Common.Shared.ValueObjects.Financial.Currency.Usd -> MMCA.Common.Shared.ValueObjects.Financial.Currency!
 static readonly MMCA.Common.Shared.ValueObjects.Financial.Money.CurrencyMismatch -> MMCA.Common.Shared.Abstractions.Error!
+static readonly MMCA.Common.Shared.ValueObjects.Financial.Money.ExcessScale -> MMCA.Common.Shared.Abstractions.Error!
 static readonly MMCA.Common.Shared.ValueObjects.Financial.Money.NoCurrency -> MMCA.Common.Shared.Abstractions.Error!
 virtual MMCA.Common.Shared.Abstractions.CollectionResult<T>.<Clone>$() -> MMCA.Common.Shared.Abstractions.CollectionResult<T>!
 virtual MMCA.Common.Shared.Abstractions.CollectionResult<T>.EqualityContract.get -> System.Type!

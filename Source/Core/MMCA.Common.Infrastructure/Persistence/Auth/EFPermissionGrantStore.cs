@@ -201,13 +201,7 @@ internal sealed class EFPermissionGrantStore(
         return matches.Count > 0 ? matches : [trimmed];
     }
 
-    // The configured NAME is used verbatim; only the engine goes through the resolver, so a host that
-    // configures no SQL Server connection string gets the engine it does configure rather than a
-    // context over an empty connection string.
+    // The one resolution every store and sweep over this table shares (FrameworkTableTargets.ResolveHome).
     private DataSourceKey ResolveDataSourceKey() =>
-        registry.TryGetDataSourceKey(typeof(PermissionGrant).FullName!, out var key)
-            ? key
-            : new DataSourceKey(
-                dataSourceResolver.ResolveLogical(DataSource.SQLServer, DataSourceKey.DefaultName).Engine,
-                settings.Value.DataSourceName);
+        FrameworkTableTargets.ResolveHome<PermissionGrant>(registry, dataSourceResolver, settings.Value.DataSourceName);
 }

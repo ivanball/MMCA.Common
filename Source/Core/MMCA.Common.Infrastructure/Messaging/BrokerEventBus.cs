@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Domain.Interfaces;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
+using MMCA.Common.Infrastructure.Persistence.Interceptors;
 using MMCA.Common.Infrastructure.Persistence.Outbox;
 using MMCA.Common.Infrastructure.Persistence.Outbox.Administration;
 using MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
@@ -89,7 +90,20 @@ public sealed class BrokerEventBus(
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         // Wake the OutboxProcessor immediately so the broker publish doesn't wait for the
-        // next polling cycle. The processor batches and publishes via IMessageBus.
+        // next polling cycle. The processor batches and publishes via IMessageBus. Inside an open
+        // transaction the rows are not visible to the processor until the commit, so the wake is
+        // owed to the same post-commit hook the save interceptor uses (dropped on rollback) instead
+        // of being spent on a query that cannot see them.
+        if (context.Database.CurrentTransaction is not null)
+        {
+            DomainEventSaveChangesInterceptor.DeferUntilCommit(context, _ =>
+            {
+                outboxSignal.Signal();
+                return Task.CompletedTask;
+            });
+            return;
+        }
+
         outboxSignal.Signal();
     }
 }

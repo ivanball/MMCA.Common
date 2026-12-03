@@ -33,6 +33,39 @@ public class MoneyTests
         result.Errors.Should().ContainSingle(e => e.Code == "Money.NoCurrency");
     }
 
+    [Theory]
+    [InlineData("10.005")]
+    [InlineData("0.001")]
+    [InlineData("-3.141")]
+    [InlineData("49.9999999")]
+    public void Create_WithMoreDecimalsThanTheCurrencyAllows_ReturnsExcessScale(string amount)
+    {
+        var result = Money.Create(decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture), Currency.Usd);
+
+        result.IsFailure.Should().BeTrue();
+        result.Errors.Should().ContainSingle(e => e.Code == "Money.ExcessScale" && e.Target == "USD");
+    }
+
+    [Theory]
+    [InlineData("10.500")]
+    [InlineData("10.50")]
+    [InlineData("10")]
+    [InlineData("-0.0100")]
+    public void Create_WithTrailingZerosBeyondTheMinorUnits_ReturnsSuccess(string amount)
+    {
+        // The rule tests the VALUE, not decimal.Scale: 10.500 has scale 3 but equals 10.50.
+        var value = decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture);
+
+        var result = Money.Create(value, Currency.Eur);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value!.Amount.Should().Be(value);
+    }
+
+    [Fact]
+    public void Currency_MinorUnits_IsTwoForEverySupportedCurrency() =>
+        Currency.All.Should().OnlyContain(c => c.MinorUnits == 2);
+
     [Fact]
     public void Create_WithNegativeAmount_ReturnsSuccess()
     {

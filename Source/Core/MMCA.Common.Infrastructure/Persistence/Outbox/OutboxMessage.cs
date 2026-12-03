@@ -235,7 +235,7 @@ public sealed class OutboxMessage
     /// resolution caches under the stored name; a failure does not, so the one-shot retry the
     /// processor grants an unresolvable row really scans again.
     /// </summary>
-    /// <returns>The resolved type, or <see langword="null"/> when the stored name matches nothing.</returns>
+    /// <returns>The resolved type, or <see langword="null"/> when the stored name matches nothing or names a type that is not an event type.</returns>
     private Type? ResolveEventType() => ResolveStoredEventType(EventType);
 
     /// <summary>
@@ -245,7 +245,7 @@ public sealed class OutboxMessage
     /// processor would deliver.
     /// </summary>
     /// <param name="storedName">The stored <see cref="EventType"/> value.</param>
-    /// <returns>The resolved type, or <see langword="null"/> when the stored name matches nothing.</returns>
+    /// <returns>The resolved type, or <see langword="null"/> when the stored name matches nothing or names a type that is not an event type.</returns>
     internal static Type? ResolveStoredEventType(string storedName)
     {
         if (EventTypeCache.TryGetValue(storedName, out var cached))
@@ -257,11 +257,16 @@ public sealed class OutboxMessage
         // name resolves by a direct lookup; the attribute scan only runs for a stored name that is
         // not a CLR name.
         var resolved = Type.GetType(storedName) ?? EventNameResolver.FindTypeByDeclaredName(storedName);
-        if (resolved is not null)
+
+        // Only an event type is a valid resolution. A stored name naming any other type (a tampered
+        // row, a restored foreign backup) is treated as unresolvable, so the payload is never
+        // materialized into it, the row dead-letters as type_unresolvable, and nothing is cached.
+        if (resolved is null || !typeof(IDomainEvent).IsAssignableFrom(resolved))
         {
-            EventTypeCache[storedName] = resolved;
+            return null;
         }
 
+        EventTypeCache[storedName] = resolved;
         return resolved;
     }
 }

@@ -25,11 +25,28 @@ public sealed class ViewAsOverlayCookieTests
         var token = TestCookieProtection.Jwt("viewed-user", DateTime.UtcNow.AddMinutes(10));
         var context = new DefaultHttpContext();
 
-        ViewAsOverlayCookie.Write(context, TestCookieProtection.Provider, token, DateTime.UtcNow.AddMinutes(10), SameSiteMode.Strict);
+        ViewAsOverlayCookie.Write(context, TestCookieProtection.Provider, token, DateTime.UtcNow.AddMinutes(10), SameSiteMode.Strict, DateTimeOffset.UtcNow);
 
         var value = ReadSetCookieValue(context);
         value.Should().NotBe(token);
         TestCookieProtection.UnprotectViewAs(value).Should().Be(token);
+    }
+
+    // AUTH-110: the cookie's lifetime is measured from the caller's clock, not the system clock.
+    [Fact]
+    public void Write_MeasuresTheLifetimeFromTheGivenInstant()
+    {
+        var now = new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        var expires = now.UtcDateTime.AddMinutes(10);
+        var token = TestCookieProtection.Jwt("viewed-user", expires);
+        var written = new DefaultHttpContext();
+        var expired = new DefaultHttpContext();
+
+        ViewAsOverlayCookie.Write(written, TestCookieProtection.Provider, token, expires, SameSiteMode.Strict, now);
+        ViewAsOverlayCookie.Write(expired, TestCookieProtection.Provider, token, expires, SameSiteMode.Strict, now.AddMinutes(11));
+
+        written.Response.Headers.SetCookie.ToString().Should().Contain("max-age=600");
+        expired.Response.Headers.SetCookie.ToString().Should().BeEmpty("an instant past the expiry writes nothing");
     }
 
     [Fact]
@@ -38,7 +55,7 @@ public sealed class ViewAsOverlayCookieTests
         var expires = DateTime.UtcNow.AddMinutes(10);
         var token = TestCookieProtection.Jwt("viewed-user", expires);
         var written = new DefaultHttpContext();
-        ViewAsOverlayCookie.Write(written, TestCookieProtection.Provider, token, expires, SameSiteMode.Strict);
+        ViewAsOverlayCookie.Write(written, TestCookieProtection.Provider, token, expires, SameSiteMode.Strict, DateTimeOffset.UtcNow);
         var request = RequestWithOverlay(ReadSetCookieValue(written));
 
         var read = ViewAsOverlayCookie.TryRead(request, TestCookieProtection.Provider, Now, out var readToken, out var expiresAt);

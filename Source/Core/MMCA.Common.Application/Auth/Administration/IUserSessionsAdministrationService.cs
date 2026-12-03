@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+using MMCA.Common.Domain.Entities;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Responses;
 
@@ -36,13 +38,28 @@ public interface IUserSessionsAdministrationService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Returns the distinct users that hold at least one LIVE session (not revoked, not expired at the
-    /// injected clock's now). A consumer's roster uses it as the "signed in" filter.
+    /// Builds a roster's "signed in" filter: a predicate over <typeparamref name="TUser"/> that holds
+    /// for an account with at least one LIVE session (not revoked, not expired at the injected clock's
+    /// now), or, with <paramref name="signedIn"/> false, for an account with none.
     /// </summary>
+    /// <remarks>
+    /// When the user entity and the refresh sessions resolve to the same physical data source the
+    /// predicate carries the session query itself, so it runs as one subquery in the database, however
+    /// many users are signed in. When they do not (a database-per-service host can split them) it
+    /// carries a materialized id list instead, bounded at
+    /// <see cref="UserSessionsAdministrationService.MaxSignedInUsersAcrossDataSources"/>; above that
+    /// bound the filter fails with
+    /// <see cref="UserSessionsAdministrationService.SignedInFilterTooLargeCode"/> rather than answer
+    /// from a cut list.
+    /// </remarks>
+    /// <typeparam name="TUser">The user entity the predicate is applied to.</typeparam>
+    /// <param name="signedIn"><see langword="true"/> for signed-in accounts, <see langword="false"/> for the rest.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Each signed-in user exactly once, in no particular order.</returns>
-    Task<Result<IReadOnlyList<UserIdentifierType>>> GetSignedInUserIdsAsync(
-        CancellationToken cancellationToken = default);
+    /// <returns>The predicate, or a validation failure when the fallback list would exceed its bound.</returns>
+    Task<Result<Expression<Func<TUser, bool>>>> GetSignedInFilterAsync<TUser>(
+        bool signedIn,
+        CancellationToken cancellationToken = default)
+        where TUser : BaseEntity<UserIdentifierType>;
 
     /// <summary>
     /// Counts the LIVE sessions of each requested user in one store query, for a roster page's

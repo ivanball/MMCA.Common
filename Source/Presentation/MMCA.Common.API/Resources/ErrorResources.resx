@@ -88,6 +88,9 @@
   <data name="Money.CurrencyMismatch" xml:space="preserve">
     <value>Currencies have to be equal.</value>
   </data>
+  <data name="Money.ExcessScale" xml:space="preserve">
+    <value>The amount has more decimal places than the currency allows.</value>
+  </data>
   <data name="Address.Line1.Empty" xml:space="preserve">
     <value>Address Line 1 cannot be empty.</value>
   </data>
@@ -212,7 +215,7 @@
     <value>OlderThan must be zero or greater.</value>
   </data>
   <data name="InternalCommands.InvalidSkip" xml:space="preserve">
-    <value>Skip must be zero or greater.</value>
+    <value>Skip must be between 0 and 10000.</value>
   </data>
   <data name="InternalCommands.InvalidTake" xml:space="preserve">
     <value>Take must be between 1 and 500.</value>
@@ -233,7 +236,7 @@
     <value>User is not authenticated.</value>
   </data>
   <data name="Outbox.InvalidSkip" xml:space="preserve">
-    <value>Skip must be zero or greater.</value>
+    <value>Skip must be between 0 and 10000.</value>
   </data>
   <data name="Outbox.InvalidTake" xml:space="preserve">
     <value>Take must be between 1 and 500.</value>
@@ -250,8 +253,14 @@
   <data name="Outbox.RepublishRequiresInbox" xml:space="preserve">
     <value>Republishing processed integration events needs the consumer inbox; without it every republished event runs its handlers again.</value>
   </data>
+  <data name="Outbox.RepublishWindowPastInboxHorizon" xml:space="preserve">
+    <value>The republish window must not start before the consumer inbox horizon (Inbox:RetentionDays): consumers dead-letter an event older than it without running its handlers.</value>
+  </data>
   <data name="PermissionGrant.ManageRolesMustBeCompiled" xml:space="preserve">
     <value>The role-administration permission cannot be granted by a stored row. Grant it in code, through the host's permission registry.</value>
+  </data>
+  <data name="PermissionGrant.RoleBusy" xml:space="preserve">
+    <value>Another change to this role's permissions is in progress. Try again.</value>
   </data>
   <data name="PermissionGrant.PermissionInvalid" xml:space="preserve">
     <value>A permission grant requires a permission name of at most 128 characters.</value>
@@ -318,6 +327,12 @@
   </data>
   <data name="User.PreferredTheme.Invalid" xml:space="preserve">
     <value>Theme must be 'light' or 'dark'.</value>
+  </data>
+  <data name="UserAdministration.LockMarkerNotWritten" xml:space="preserve">
+    <value>The account is locked and signed out, but its current access tokens could not be revoked. Try locking it again.</value>
+  </data>
+  <data name="UserSessions.SignedInFilterTooLarge" xml:space="preserve">
+    <value>Too many accounts are signed in to filter by sign-in state here.</value>
   </data>
   <data name="UserAdministration.PrivilegeCeiling" xml:space="preserve">
     <value>You cannot assign this role, or administer this account, because it carries permissions you do not hold.</value>
@@ -478,12 +493,6 @@
   <data name="AuditHistory.KeyRequired" xml:space="preserve">
     <value>The entity key is required.</value>
   </data>
-  <data name="Query.CursorPagingNotSupported" xml:space="preserve">
-    <value>Cursor paging is not available for this resource.</value>
-  </data>
-  <data name="Query.ChangeFeedNotSupported" xml:space="preserve">
-    <value>The change feed is not available for this resource.</value>
-  </data>
   <data name="Webhooks.NotFound" xml:space="preserve">
     <value>No webhook subscription with that id exists.</value>
   </data>
@@ -519,5 +528,8 @@
   </data>
   <data name="ProcessManagers.TimeoutNotInFuture" xml:space="preserve">
     <value>A process timeout must be armed for a delay in the future.</value>
+  </data>
+  <data name="Transaction.CommitOutcomeUnknown" xml:space="preserve">
+    <value>The change may or may not have been saved: the commit failed after it was sent. Check the current state before trying again.</value>
   </data>
 </root>

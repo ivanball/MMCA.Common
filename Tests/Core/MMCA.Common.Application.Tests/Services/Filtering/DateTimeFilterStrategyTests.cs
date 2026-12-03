@@ -28,13 +28,13 @@ public sealed class DateTimeFilterStrategyTests
         QueryFilterService.ApplyFilters(
             Items(),
             new Dictionary<string, (string, string)> { ["Created"] = (op, value) },
-            EmptyMap);
+            EmptyMap, fieldContract: null);
 
     private static IQueryable<Item> FilterOccurred(string op, string value) =>
         QueryFilterService.ApplyFilters(
             Items(),
             new Dictionary<string, (string, string)> { ["Occurred"] = (op, value) },
-            EmptyMap);
+            EmptyMap, fieldContract: null);
 
     // -- Time zone independence (L46) --
     // The framework stores UTC. A bound carrying an offset is normalized to UTC, and a bare bound is
@@ -47,11 +47,11 @@ public sealed class DateTimeFilterStrategyTests
         var withOffset = QueryFilterService.ApplyFilters(
             rows,
             new Dictionary<string, (string, string)> { ["Occurred"] = ("IS", "2026-09-30T23:00:00+02:00") },
-            EmptyMap);
+            EmptyMap, fieldContract: null);
         var bare = QueryFilterService.ApplyFilters(
             rows,
             new Dictionary<string, (string, string)> { ["Occurred"] = ("IS", "2026-09-30T21:00:00") },
-            EmptyMap);
+            EmptyMap, fieldContract: null);
 
         withOffset.Should().ContainSingle();
         bare.Should().ContainSingle();

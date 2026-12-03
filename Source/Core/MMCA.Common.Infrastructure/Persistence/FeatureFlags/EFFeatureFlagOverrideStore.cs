@@ -64,8 +64,10 @@ internal sealed class EFFeatureFlagOverrideStore(
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(request);
 
+        // Only the soft-delete filter is dropped (to revive a cleared row), never the Tenant filter:
+        // EF's parameterless IgnoreQueryFilters() would drop both.
         var existing = await Overrides
-            .IgnoreQueryFilters()
+            .IgnoreQueryFilters([ApplicationDbContext.SoftDeleteFilterName])
             .FirstOrDefaultAsync(o => o.Id == name, cancellationToken)
             .ConfigureAwait(false);
 
@@ -134,12 +136,7 @@ internal sealed class EFFeatureFlagOverrideStore(
             entity.LastModifiedOn ?? entity.CreatedOn,
             entity.LastModifiedBy ?? entity.CreatedBy);
 
-    // The configured NAME is used verbatim; only the engine goes through the resolver (the
-    // EFPermissionGrantStore reasoning).
+    // The one resolution every store and sweep over this table shares (FrameworkTableTargets.ResolveHome).
     private DataSourceKey ResolveDataSourceKey() =>
-        registry.TryGetDataSourceKey(typeof(FeatureFlagOverride).FullName!, out var key)
-            ? key
-            : new DataSourceKey(
-                dataSourceResolver.ResolveLogical(DataSource.SQLServer, DataSourceKey.DefaultName).Engine,
-                settings.Value.DataSourceName);
+        FrameworkTableTargets.ResolveHome<FeatureFlagOverride>(registry, dataSourceResolver, settings.Value.DataSourceName);
 }

@@ -14,26 +14,28 @@ using MMCA.Common.Infrastructure.Persistence.Retention;
 namespace MMCA.Common.Infrastructure.Persistence.Outbox.Administration;
 
 /// <summary>
-/// Background service that periodically purges spent <see cref="OutboxMessage"/> rows older than
-/// <see cref="OutboxSettings.RetentionDays"/> from every relational data source in use.
-/// <para>
-/// <b>Processed</b> rows are always deleted past the window: without this sweep the outbox table —
-/// which stores serialized event payloads that may contain personal data — grows without bound
-/// (ADR-003 / ADR-005). Set <see cref="OutboxSettings.RetentionDays"/> to <c>0</c> to disable
-/// purging entirely.
-/// </para>
-/// <para>
-/// <b>Dead-lettered</b> rows (retries exhausted, never delivered) are deleted once
-/// <see cref="OutboxSettings.DeadLetterRetentionDays"/> has elapsed, and every deletion is logged at
-/// Warning with its count. Set that window wider than <see cref="OutboxSettings.RetentionDays"/> to
-/// keep undelivered payloads around long enough to diagnose them and replay them through
-/// <c>IOutboxAdministration</c>.
-/// </para>
+/// Background service that periodically purges spent outbox and inbox rows from every relational
+/// data source in use. It runs three sweeps, each on its OWN retention window, so turning one off
+/// never silently turns another off with it; the service is enabled when any window is above zero.
+/// <list type="bullet">
+///   <item><b>Processed</b> outbox rows older than <see cref="OutboxSettings.RetentionDays"/>: without
+///   this sweep the outbox table, which stores serialized event payloads that may contain personal
+///   data, grows without bound (ADR-003 / ADR-005). <c>0</c> keeps them forever.</item>
+///   <item><b>Dead-lettered</b> outbox rows (retries exhausted or event type unresolvable, never
+///   delivered) once <see cref="OutboxSettings.DeadLetterRetentionDays"/> has elapsed since they were
+///   dead-lettered, each deletion logged at Warning with its count. Set that window wider than
+///   <see cref="OutboxSettings.RetentionDays"/> to keep undelivered payloads around long enough to
+///   diagnose them and replay them through <c>IOutboxAdministration</c>.</item>
+///   <item><b>Inbox</b> rows older than <see cref="InboxSettings.RetentionDays"/>, the host's dedup
+///   horizon, only where the inbox is enabled (<see cref="MessageBusSettings.IsInboxEnabled"/>).
+///   <c>0</c> keeps them forever.</item>
+/// </list>
 /// </summary>
 /// <param name="scopeFactory">Factory for creating a DI scope per sweep.</param>
 /// <param name="logger">Logger for cleanup diagnostics.</param>
-/// <param name="outboxOptions">Configurable outbox settings (retention + sweep interval).</param>
-/// <param name="messageBusOptions">Message-bus settings; used to gate inbox purging on <c>EnableInbox</c>.</param>
+/// <param name="outboxOptions">Configurable outbox settings (the two outbox windows + sweep interval).</param>
+/// <param name="inboxPosture">The resolved inbox posture supplying the inbox window; the inbox sweep
+/// runs only when <see cref="MessageBusSettings.IsInboxEnabled"/> is true.</param>
 /// <param name="tableTargets">
 /// Decides which databases hold an outbox (and inbox) table this host sweeps, including the
 /// per-tenant copies the shared sweep would never reach.
@@ -44,13 +46,26 @@ public sealed partial class OutboxCleanupService(
     IServiceScopeFactory scopeFactory,
     ILogger<OutboxCleanupService> logger,
     IOptions<OutboxSettings> outboxOptions,
-    IOptions<MessageBusSettings> messageBusOptions,
+    InboxPosture inboxPosture,
     FrameworkTableTargets tableTargets,
     TimeProvider timeProvider)
     : PeriodicBackgroundService(timeProvider, logger)
 {
     private readonly OutboxSettings _settings = outboxOptions.Value;
-    private readonly bool _inboxEnabled = messageBusOptions.Value.IsInboxEnabled;
+
+    /// <summary>The processed-row window in days; 0 keeps processed rows forever.</summary>
+    private readonly int _processedDays = outboxOptions.Value.RetentionDays;
+
+    /// <summary>
+    /// The dead-letter window in days: <c>DeadLetterRetentionDays</c>, falling back to
+    /// <c>RetentionDays</c> when it is 0; 0 keeps dead letters forever.
+    /// </summary>
+    private readonly int _deadLetterDays = outboxOptions.Value.DeadLetterRetentionDays > 0
+        ? outboxOptions.Value.DeadLetterRetentionDays
+        : outboxOptions.Value.RetentionDays;
+
+    /// <summary>The inbox window in days; 0 when the host has no inbox or keeps its rows forever.</summary>
+    private readonly int _inboxDays = inboxPosture.RetentionDays;
 
     // Not the timeProvider parameter itself: the base constructor already receives it, and capturing
     // the same parameter into this type's state would be CS9107.
@@ -70,7 +85,7 @@ public sealed partial class OutboxCleanupService(
     {
         get
         {
-            if (_settings.RetentionDays <= 0)
+            if (_processedDays <= 0 && _deadLetterDays <= 0 && _inboxDays <= 0)
             {
                 LogCleanupDisabled(logger);
                 return false;
@@ -88,7 +103,8 @@ public sealed partial class OutboxCleanupService(
 
     private async Task PurgeAsync(CancellationToken cancellationToken)
     {
-        var cutoff = _timeProvider.GetUtcNow().UtcDateTime.Subtract(TimeSpan.FromDays(_settings.RetentionDays));
+        // One clock read per cycle, so the three windows are measured from the same instant.
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
 
         foreach (var target in GetRelationalTargets())
         {
@@ -101,24 +117,19 @@ public sealed partial class OutboxCleanupService(
                 var dbContextFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory>();
                 var context = dbContextFactory.GetDbContext(target.Source);
 
-                await BatchedDelete.DeleteAsync<OutboxMessage, DateTime?>(
-                    context,
-                    m => m.ProcessedOn != null && m.ProcessedOn < cutoff,
-                    m => m.ProcessedOn,
-                    deleted =>
-                    {
-                        if (deleted > 0)
-                        {
-                            LogPurged(logger, deleted, sourceName);
-                        }
-                    },
-                    cancellationToken).ConfigureAwait(false);
-
-                await SweepDeadLettersAsync(context, sourceName, cancellationToken).ConfigureAwait(false);
-
-                if (_inboxEnabled)
+                if (_processedDays > 0)
                 {
-                    await PurgeInboxAsync(context, cutoff, sourceName, cancellationToken).ConfigureAwait(false);
+                    await PurgeProcessedAsync(context, CutoffFor(now, _processedDays), sourceName, cancellationToken).ConfigureAwait(false);
+                }
+
+                if (_deadLetterDays > 0)
+                {
+                    await SweepDeadLettersAsync(context, CutoffFor(now, _deadLetterDays), sourceName, cancellationToken).ConfigureAwait(false);
+                }
+
+                if (_inboxDays > 0)
+                {
+                    await PurgeInboxAsync(context, CutoffFor(now, _inboxDays), sourceName, cancellationToken).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -141,8 +152,9 @@ public sealed partial class OutboxCleanupService(
     /// processed sweep never reaches them either: they accumulate AND stay in the
     /// <c>ProcessedOn IS NULL</c> pending index that every poll re-scans.
     /// <para>
-    /// Their window is <c>Outbox:DeadLetterRetentionDays</c>, falling back to <c>RetentionDays</c>,
-    /// and it runs from the moment the row was dead-lettered: the sweep keys on
+    /// Their window is <c>Outbox:DeadLetterRetentionDays</c>, falling back to <c>RetentionDays</c>
+    /// (it runs even when <c>RetentionDays</c> is 0 and only processed rows are kept forever), and
+    /// it runs from the moment the row was dead-lettered: the sweep keys on
     /// <c>DeadLetteredOn</c>, which the processor stamps on both dead-letter paths (retries
     /// exhausted, unresolvable type), a replay clears, and the next dead-lettering re-stamps. A
     /// replayed row therefore gets a full window again instead of being purged on the next sweep,
@@ -154,17 +166,12 @@ public sealed partial class OutboxCleanupService(
     /// </summary>
     private Task SweepDeadLettersAsync(
         ApplicationDbContext context,
+        DateTime deadLetterCutoff,
         string sourceName,
-        CancellationToken cancellationToken)
-    {
-        var deadLetterRetentionDays = _settings.DeadLetterRetentionDays > 0
-            ? _settings.DeadLetterRetentionDays
-            : _settings.RetentionDays;
-        var deadLetterCutoff = _timeProvider.GetUtcNow().UtcDateTime
-            .Subtract(TimeSpan.FromDays(deadLetterRetentionDays));
+        CancellationToken cancellationToken) =>
 
         // Reported even when a later batch fails: this deletes the only record the event was raised.
-        return BatchedDelete.DeleteAsync<OutboxMessage, DateTime?>(
+        BatchedDelete.DeleteAsync<OutboxMessage, DateTime?>(
             context,
             m => m.ProcessedOn == null
                 && m.DeadLetteredOn != null
@@ -178,7 +185,24 @@ public sealed partial class OutboxCleanupService(
                 }
             },
             cancellationToken);
-    }
+
+    private Task PurgeProcessedAsync(
+        ApplicationDbContext context,
+        DateTime cutoff,
+        string sourceName,
+        CancellationToken cancellationToken) =>
+        BatchedDelete.DeleteAsync<OutboxMessage, DateTime?>(
+            context,
+            m => m.ProcessedOn != null && m.ProcessedOn < cutoff,
+            m => m.ProcessedOn,
+            deleted =>
+            {
+                if (deleted > 0)
+                {
+                    LogPurged(logger, deleted, sourceName);
+                }
+            },
+            cancellationToken);
 
     private Task PurgeInboxAsync(
         DbContext context,
@@ -207,13 +231,15 @@ public sealed partial class OutboxCleanupService(
     internal IReadOnlyList<TenantDataSourceTarget> GetRelationalTargets() =>
         tableTargets.Relational(_settings.DataSource, _settings.DatabaseName);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Outbox cleanup disabled: Outbox:RetentionDays is 0")]
+    private static DateTime CutoffFor(DateTime now, int days) => now.Subtract(TimeSpan.FromDays(days));
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Outbox cleanup disabled: Outbox:RetentionDays, the dead-letter window (Outbox:DeadLetterRetentionDays, falling back to RetentionDays) and Inbox:RetentionDays (or the inbox itself) are all off")]
     private static partial void LogCleanupDisabled(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Purged {Count} processed outbox messages older than retention from {DataSourceName}")]
     private static partial void LogPurged(ILogger logger, int count, string dataSourceName);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Purged {Count} dead-lettered (retries exhausted) outbox messages older than retention from {DataSourceName}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Purged {Count} dead-lettered (retries exhausted or event type unresolvable) outbox messages older than retention from {DataSourceName}")]
     private static partial void LogDeadLetterPurged(ILogger logger, int count, string dataSourceName);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Purged {Count} processed inbox messages older than retention from {DataSourceName}")]

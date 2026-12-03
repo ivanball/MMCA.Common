@@ -1,4 +1,6 @@
+using System.Data.Common;
 using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 
 namespace MMCA.Common.Infrastructure.Persistence;
@@ -18,11 +20,14 @@ namespace MMCA.Common.Infrastructure.Persistence;
 /// which every link (a <see cref="SqlException"/> with another number included) passes through.
 /// </para>
 /// <para>
-/// This is also the default registration for hosts running another engine. The number check simply
-/// never matches there, and the message fallback below carries them: SQLite reports
-/// <c>UNIQUE constraint failed</c>, PostgreSQL <c>duplicate key value violates unique constraint</c>,
-/// and the fallback recognises both. A dedicated implementation can replace this one whenever an
-/// engine deserves its own number check.
+/// This is also the default registration for hosts running another engine, so the other engines'
+/// own codes are checked before any text: PostgreSQL through the provider-neutral
+/// <see cref="DbException.SqlState"/> (<c>23505</c>, unique_violation, which Npgsql's
+/// <c>PostgresException</c> reports whatever the server's <c>lc_messages</c> locale), and SQLite
+/// through <see cref="SqliteException.SqliteExtendedErrorCode"/> (2067, a UNIQUE constraint, and
+/// 1555, a PRIMARY KEY). The message fallback below runs only after those, for a link that carries
+/// no code: SQLite reports <c>UNIQUE constraint failed</c> and an English-locale PostgreSQL
+/// <c>duplicate key value violates unique constraint</c>, and the fallback recognises both.
 /// </para>
 /// <para>
 /// Stateless by construction: it holds nothing between calls and reads only the exception handed
@@ -37,6 +42,15 @@ public sealed class SqlServerUniqueConstraintViolationDetector : IUniqueConstrai
     /// <summary>SQL Server error 2627: duplicate key violating a PRIMARY KEY or UNIQUE constraint.</summary>
     private const int UniqueConstraintViolation = 2627;
 
+    /// <summary>The SQLSTATE PostgreSQL reports for a unique or primary-key violation (unique_violation).</summary>
+    private const string UniqueViolationSqlState = "23505";
+
+    /// <summary>SQLite extended result code SQLITE_CONSTRAINT_UNIQUE.</summary>
+    private const int SqliteConstraintUnique = 2067;
+
+    /// <summary>SQLite extended result code SQLITE_CONSTRAINT_PRIMARYKEY.</summary>
+    private const int SqliteConstraintPrimaryKey = 1555;
+
     /// <summary>The wording SQL Server and PostgreSQL share, matched only by the fallback below.</summary>
     private const string DuplicateKeyText = "duplicate key";
 
@@ -48,8 +62,7 @@ public sealed class SqlServerUniqueConstraintViolationDetector : IUniqueConstrai
     {
         for (Exception? current = exception; current is not null; current = current.InnerException)
         {
-            if (current is SqlException sqlException
-                && sqlException.Number is UniqueIndexViolation or UniqueConstraintViolation)
+            if (IsUniqueViolationByCode(current))
             {
                 return true;
             }
@@ -71,4 +84,17 @@ public sealed class SqlServerUniqueConstraintViolationDetector : IUniqueConstrai
 
         return false;
     }
+
+    /// <summary>
+    /// Whether one link of the chain is a provider exception whose own code (not its wording) names a
+    /// unique or primary-key violation: SQL Server's error number, SQLite's extended result code, or
+    /// the SQLSTATE any other ADO.NET provider (PostgreSQL) reports.
+    /// </summary>
+    private static bool IsUniqueViolationByCode(Exception exception) => exception switch
+    {
+        SqlException sqlException => sqlException.Number is UniqueIndexViolation or UniqueConstraintViolation,
+        SqliteException sqliteException => sqliteException.SqliteExtendedErrorCode is SqliteConstraintUnique or SqliteConstraintPrimaryKey,
+        DbException dbException => string.Equals(dbException.SqlState, UniqueViolationSqlState, StringComparison.Ordinal),
+        _ => false,
+    };
 }

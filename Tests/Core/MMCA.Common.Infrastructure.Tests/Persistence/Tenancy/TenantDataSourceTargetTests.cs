@@ -119,7 +119,7 @@ public sealed class TenantDataSourceTargetTests
             Mock.Of<IServiceScopeFactory>(),
             NullLogger<OutboxCleanupService>.Instance,
             Options.Create(new OutboxSettings()),
-            Options.Create(new MessageBusSettings()),
+            new MMCA.Common.Infrastructure.Persistence.Inbox.InboxPosture(new MessageBusSettings(), new MMCA.Common.Infrastructure.Persistence.Inbox.InboxSettings()),
             new FrameworkTableTargets(RegistryWith(Default), ResolverFor(Default), Options.Create(TenancyOverriding("Default"))),
             TimeProvider.System);
 

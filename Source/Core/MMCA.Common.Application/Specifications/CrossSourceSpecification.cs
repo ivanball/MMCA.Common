@@ -15,8 +15,12 @@ namespace MMCA.Common.Application.Specifications;
 /// returns a specification whose criteria is the engine-portable
 /// <c>localPredicate AND principalKeys.Contains(dependent.ForeignKey)</c>.
 /// <para>
-/// Note: the matching principal keys are materialized and embedded in the predicate, so this fits
+/// Note: the matching principal keys are materialized and carried in the predicate, so this fits
 /// principal sets that are small/bounded (the common "published events", "active tenants" shape).
+/// The key list reaches the database as a query PARAMETER, not as inlined literals: a constant list
+/// in the expression tree made EF emit <c>IN (1, 2)</c>, one distinct SQL text, query plan and
+/// compiled-query cache entry per distinct key set, and the key set changes whenever the principal
+/// set does.
 /// </para>
 /// </summary>
 public static class CrossSourceSpecification
@@ -70,12 +74,14 @@ public static class CrossSourceSpecification
     {
         var parameter = dependentForeignKey.Parameters[0];
 
-        // keys.Contains(dependent.ForeignKey) → Enumerable.Contains(keys, fk) (translates to IN / ARRAY_CONTAINS).
+        // keys.Contains(dependent.ForeignKey) -> Enumerable.Contains(keys, fk) (translates to IN / ARRAY_CONTAINS).
+        // The keys are read through a member access on a carrier, the shape a captured local has, so
+        // EF extracts them as a parameter instead of inlining a constant list as literals.
         Expression body = Expression.Call(
             typeof(Enumerable),
             nameof(Enumerable.Contains),
             [typeof(TPrincipalId)],
-            Expression.Constant(keys, typeof(IEnumerable<TPrincipalId>)),
+            Expression.Property(Expression.Constant(new KeyCarrier<TPrincipalId>(keys)), nameof(KeyCarrier<>.Keys)),
             dependentForeignKey.Body);
 
         if (localPredicate is not null)
@@ -88,5 +94,17 @@ public static class CrossSourceSpecification
         }
 
         return Expression.Lambda<Func<TDependent, bool>>(body, parameter);
+    }
+
+    /// <summary>
+    /// Holds the materialized principal keys so the criteria reads them through a member access,
+    /// which EF Core turns into a query parameter (a bare constant collection is inlined as literals).
+    /// </summary>
+    /// <typeparam name="TPrincipalId">The principal's identifier type.</typeparam>
+    /// <param name="keys">The matching principal keys.</param>
+    private sealed class KeyCarrier<TPrincipalId>(IReadOnlyList<TPrincipalId> keys)
+    {
+        /// <summary>Gets the matching principal keys.</summary>
+        public IEnumerable<TPrincipalId> Keys { get; } = keys;
     }
 }

@@ -22,18 +22,28 @@ public sealed record Currency : ValueObject
     public static readonly Error InvalidCurrency = Error.Validation("Currency.Invalid", "Invalid currency code.");
 
     /// <summary>Sentinel value representing the absence of a currency. Used internally by <see cref="Money"/>.</summary>
-    internal static readonly Currency None = new(string.Empty);
+    internal static readonly Currency None = new(string.Empty, minorUnits: 2);
 
     /// <summary>United States Dollar.</summary>
-    public static readonly Currency Usd = new("USD");
+    public static readonly Currency Usd = new("USD", minorUnits: 2);
 
     /// <summary>Euro.</summary>
-    public static readonly Currency Eur = new("EUR");
+    public static readonly Currency Eur = new("EUR", minorUnits: 2);
 
-    private Currency(string code) => Code = code;
+    private Currency(string code, int minorUnits)
+    {
+        Code = code;
+        MinorUnits = minorUnits;
+    }
 
     /// <summary>Gets the ISO 4217 three-letter currency code.</summary>
     public string Code { get; init; }
+
+    /// <summary>
+    /// Gets the ISO 4217 minor units of the currency: the number of decimal places an amount in this
+    /// currency may carry (2 for USD and EUR). <see cref="Money.Create"/> refuses an amount with more.
+    /// </summary>
+    public int MinorUnits { get; }
 
     /// <summary>
     /// Resolves a currency from its ISO 4217 code. Only codes present in <see cref="All"/> are accepted.

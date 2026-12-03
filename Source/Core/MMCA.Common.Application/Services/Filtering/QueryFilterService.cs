@@ -25,14 +25,6 @@ namespace MMCA.Common.Application.Services.Filtering;
 public static class QueryFilterService
 {
     /// <summary>
-    /// Caches RESOLVED PropertyInfo lookups per (entity type, property name) to avoid per-request
-    /// reflection overhead. Misses are deliberately not cached: the names probed come from the
-    /// client's query string, so a negative cache is an unbounded, never-evicted static dictionary
-    /// any caller can grow at will. See <see cref="LookupProperty{TEntity}"/>.
-    /// </summary>
-    private static readonly ConcurrentDictionary<(Type EntityType, string PropertyName), PropertyInfo> PropertyCache = new();
-
-    /// <summary>
     /// The maximum number of filters one request may carry. Well past any real grid (the widest DTO
     /// in either app is nowhere near this), and it bounds the per-request reflection work a caller
     /// can demand, since an unknown name is resolved by reflection rather than memoized. A request
@@ -41,6 +33,30 @@ public static class QueryFilterService
     /// </summary>
     public const int MaxFilters = 50;
 
+    /// <summary>
+    /// Upper bound on <see cref="PropertyCache"/>. The canonical key already limits it to the real
+    /// properties of the filtered entity types; past the cap a hit is resolved by reflection per
+    /// request rather than admitted, which is correct and only slightly slower. Mirrors the caps in
+    /// <c>QueryFieldService</c> and <c>EFReadRepository</c>.
+    /// </summary>
+    private const int MaxPropertyCacheEntries = 512;
+
+    /// <summary>
+    /// Caches RESOLVED PropertyInfo lookups per (entity type, property name) to avoid per-request
+    /// reflection overhead. Misses are deliberately not cached: the names probed come from the
+    /// client's query string, so a negative cache is an unbounded, never-evicted static dictionary
+    /// any caller can grow at will. See <see cref="LookupProperty{TEntity}"/>.
+    /// </summary>
+    /// <remarks>
+    /// The key stores the property's CANONICAL name and compares names case-insensitively, the same
+    /// way the reflection lookup resolves them, so every client casing of a real property lands on
+    /// one entry (the SEC-Store-14 fix the lookup-selector cache in <c>EFReadRepository</c> carries):
+    /// keyed by the probed spelling, each of the 2^N casings of an N-letter name minted its own
+    /// never-evicted entry. <see cref="MaxPropertyCacheEntries"/> bounds what remains.
+    /// </remarks>
+    private static readonly ConcurrentDictionary<(Type EntityType, string PropertyName), PropertyInfo> PropertyCache =
+        new(TypeAndNameIgnoreCaseComparer.Instance);
+
     /// <summary>The built-in strategy per filter value type. Fixed at type initialization.</summary>
     private static readonly FrozenDictionary<Type, IFilterStrategy> BuiltInStrategies =
         new Dictionary<Type, IFilterStrategy>
@@ -48,14 +64,14 @@ public static class QueryFilterService
             [typeof(string)] = new StringFilterStrategy(),
             [typeof(bool)] = new BoolFilterStrategy(),
             [typeof(bool?)] = new BoolFilterStrategy(),
-            [typeof(int)] = new IntFilterStrategy(),
-            [typeof(int?)] = new IntFilterStrategy(),
-            [typeof(long)] = new LongFilterStrategy(),
-            [typeof(long?)] = new LongFilterStrategy(),
+            [typeof(int)] = new NumericFilterStrategy<int>(),
+            [typeof(int?)] = new NumericFilterStrategy<int>(),
+            [typeof(long)] = new NumericFilterStrategy<long>(),
+            [typeof(long?)] = new NumericFilterStrategy<long>(),
             [typeof(DateTime)] = new DateTimeFilterStrategy(),
             [typeof(DateTime?)] = new DateTimeFilterStrategy(),
-            [typeof(decimal)] = new DecimalFilterStrategy(),
-            [typeof(decimal?)] = new DecimalFilterStrategy(),
+            [typeof(decimal)] = new NumericFilterStrategy<decimal>(),
+            [typeof(decimal?)] = new NumericFilterStrategy<decimal>(),
             [typeof(Guid)] = new GuidFilterStrategy(),
             [typeof(Guid?)] = new GuidFilterStrategy(),
             [typeof(Email)] = new ValueObjects.EmailFilterStrategy(),
@@ -74,22 +90,8 @@ public static class QueryFilterService
     private static readonly StringFilterStrategy StringStrategy = new();
 
     /// <summary>
-    /// Applies all filters to the query by resolving the appropriate <see cref="IFilterStrategy"/>
-    /// for each filter property's type.
-    /// </summary>
-    /// <typeparam name="TEntity">The entity type being queried.</typeparam>
-    /// <param name="query">The base queryable to filter.</param>
-    /// <param name="filters">Dictionary of property name to (operator, value) pairs.</param>
-    /// <param name="dtoToEntityPropertyMap">Maps DTO property names to entity property paths.</param>
-    /// <returns>The filtered queryable.</returns>
-    public static IQueryable<TEntity> ApplyFilters<TEntity>(
-        IQueryable<TEntity> query,
-        Dictionary<string, (string Operator, string Value)> filters,
-        IReadOnlyDictionary<string, string> dtoToEntityPropertyMap)
-        => ApplyFilters(query, filters, dtoToEntityPropertyMap, fieldContract: null);
-
-    /// <summary>
-    /// Applies all filters, resolving an unmapped filter key against
+    /// Applies all filters by resolving the appropriate <see cref="IFilterStrategy"/> for each
+    /// filter property's type, resolving an unmapped filter key against
     /// <paramref name="fieldContract"/> rather than against the entity (SEC-Common-25, SEC-ADC-09).
     /// A key the contract does not declare, and any dotted key the map did not author, is dropped
     /// rather than turned into a predicate over a column the response never carries.
@@ -99,8 +101,9 @@ public static class QueryFilterService
     /// <param name="filters">Dictionary of property name to (operator, value) pairs.</param>
     /// <param name="dtoToEntityPropertyMap">Maps DTO property names to entity property paths.</param>
     /// <param name="fieldContract">
-    /// The response contract; <see langword="null"/> keeps the historical entity-reflection
-    /// behaviour, which is only correct for a caller whose filter keys are server-authored.
+    /// The response contract. Passing <see langword="null"/> is an explicit opt-out to entity-wide
+    /// reflection, which is only correct for a caller whose filter keys are server-authored; there is
+    /// deliberately no overload that omits the argument, so the choice is always visible at the call.
     /// </param>
     /// <returns>The filtered queryable.</returns>
     public static IQueryable<TEntity> ApplyFilters<TEntity>(
@@ -160,28 +163,20 @@ public static class QueryFilterService
     }
 
     /// <summary>
-    /// Validates that all filter properties exist on the entity and that the requested
-    /// operators are supported by the corresponding filter strategy.
-    /// </summary>
-    /// <typeparam name="TEntity">The entity type to validate against.</typeparam>
-    /// <param name="filters">The filters to validate.</param>
-    /// <param name="dtoToEntityPropertyMap">Maps DTO property names to entity property paths.</param>
-    /// <returns>A success result, or a failure containing all validation errors.</returns>
-    public static Result ValidateFilters<TEntity>(
-        Dictionary<string, (string Operator, string Value)>? filters,
-        IReadOnlyDictionary<string, string> dtoToEntityPropertyMap)
-        => ValidateFilters<TEntity>(filters, dtoToEntityPropertyMap, fieldContract: null);
-
-    /// <summary>
-    /// Validates all filter properties against <paramref name="fieldContract"/> (the response
-    /// contract) before the entity, so validation refuses exactly what
+    /// Validates that all filter properties exist and that the requested operators and values are
+    /// supported by the corresponding filter strategy, checking each property against
+    /// <paramref name="fieldContract"/> (the response contract) before the entity, so validation
+    /// refuses exactly what
     /// <see cref="ApplyFilters{TEntity}(IQueryable{TEntity}, Dictionary{string, ValueTuple{string, string}}, IReadOnlyDictionary{string, string}, QueryFieldContract)"/>
     /// drops (SEC-Common-25, SEC-ADC-09).
     /// </summary>
     /// <typeparam name="TEntity">The entity type to validate against.</typeparam>
     /// <param name="filters">The filters to validate.</param>
     /// <param name="dtoToEntityPropertyMap">Maps DTO property names to entity property paths.</param>
-    /// <param name="fieldContract">The response contract, or <see langword="null"/> for the historical entity-only check.</param>
+    /// <param name="fieldContract">
+    /// The response contract, or <see langword="null"/> as an explicit opt-out to the entity-only
+    /// check (correct only for server-authored filter keys).
+    /// </param>
     /// <returns>A success result, or a failure containing all validation errors.</returns>
     public static Result ValidateFilters<TEntity>(
         Dictionary<string, (string Operator, string Value)>? filters,
@@ -325,7 +320,7 @@ public static class QueryFilterService
     {
         // Only complain about the value once the operator itself is valid, so one bad filter does
         // not produce two errors describing the same mistake.
-        if (strategy.SupportedOperators is not null && !strategy.SupportedOperators.Contains(opUpper))
+        if (!strategy.SupportedOperators.Contains(opUpper))
             return;
 
         if (!strategy.CanParseValue(opUpper, value))
@@ -366,20 +361,38 @@ public static class QueryFilterService
     }
 
     /// <summary>
-    /// Resolves one property name against <typeparamref name="TEntity"/>, memoizing hits only.
+    /// Resolves one property name against <typeparamref name="TEntity"/>, memoizing hits only, under
+    /// the property's canonical name (see <see cref="PropertyCache"/>).
     /// </summary>
     private static PropertyInfo? LookupProperty<TEntity>(string propertyName)
     {
-        var key = (typeof(TEntity), propertyName);
-        if (PropertyCache.TryGetValue(key, out var cached))
+        if (PropertyCache.TryGetValue((typeof(TEntity), propertyName), out var cached))
             return cached;
 
         // Case-insensitive, like the sort column, the field contract and the filter dictionary.
         var resolved = typeof(TEntity).GetProperty(propertyName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
-        if (resolved is not null)
-            PropertyCache[key] = resolved;
+
+        // The Count check (which takes every bucket lock) runs only on a miss, as in QueryFieldService.
+        if (resolved is not null && PropertyCache.Count < MaxPropertyCacheEntries)
+            PropertyCache.TryAdd((typeof(TEntity), resolved.Name), resolved);
 
         return resolved;
+    }
+
+    /// <summary>
+    /// Compares cache keys by entity type and by property name ignoring case, matching the
+    /// <see cref="BindingFlags.IgnoreCase"/> reflection lookup the cache memoizes.
+    /// </summary>
+    private sealed class TypeAndNameIgnoreCaseComparer : IEqualityComparer<(Type EntityType, string PropertyName)>
+    {
+        public static readonly TypeAndNameIgnoreCaseComparer Instance = new();
+
+        public bool Equals((Type EntityType, string PropertyName) x, (Type EntityType, string PropertyName) y) =>
+            x.EntityType == y.EntityType
+            && string.Equals(x.PropertyName, y.PropertyName, StringComparison.OrdinalIgnoreCase);
+
+        public int GetHashCode((Type EntityType, string PropertyName) obj) =>
+            HashCode.Combine(obj.EntityType, StringComparer.OrdinalIgnoreCase.GetHashCode(obj.PropertyName));
     }
 
     /// <summary>
@@ -440,8 +453,8 @@ public static class QueryFilterService
     /// lower-case <c>"contains"</c> and <c>"is empty"</c> match) and the comparison SYMBOLS a grid's
     /// number column sends (MudBlazor <c>FilterOperator.Number</c>: <c>=</c>, <c>!=</c>, <c>&gt;</c>,
     /// <c>&gt;=</c>, <c>&lt;</c>, <c>&lt;=</c>) mapped onto their word forms. Done once here, ahead of
-    /// both validation and application, so every strategy (int, long, decimal, and any registered
-    /// one) accepts both spellings with identical meaning and no client has to translate.
+    /// both validation and application, so every numeric strategy (int, long and
+    /// decimal) accepts both spellings with identical meaning and no client has to translate.
     /// </summary>
     /// <param name="op">The operator as the client sent it.</param>
     /// <returns>The strategy-facing operator.</returns>
@@ -464,7 +477,7 @@ public static class QueryFilterService
         string typeName,
         List<Error> errors)
     {
-        if (strategy.SupportedOperators is not null && !strategy.SupportedOperators.Contains(opUpper))
+        if (!strategy.SupportedOperators.Contains(opUpper))
         {
             errors.Add(Error.Validation(
                 "Filter.Operator.NotSupported",

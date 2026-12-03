@@ -88,6 +88,9 @@
   <data name="Money.CurrencyMismatch" xml:space="preserve">
     <value>Las monedas deben ser iguales.</value>
   </data>
+  <data name="Money.ExcessScale" xml:space="preserve">
+    <value>El importe tiene más decimales de los que permite la moneda.</value>
+  </data>
   <data name="Address.Line1.Empty" xml:space="preserve">
     <value>La línea 1 de la dirección no puede estar vacía.</value>
   </data>
@@ -212,7 +215,7 @@
     <value>OlderThan debe ser cero o mayor.</value>
   </data>
   <data name="InternalCommands.InvalidSkip" xml:space="preserve">
-    <value>Skip debe ser cero o mayor.</value>
+    <value>Skip debe estar entre 0 y 10000.</value>
   </data>
   <data name="InternalCommands.InvalidTake" xml:space="preserve">
     <value>Take debe estar entre 1 y 500.</value>
@@ -233,7 +236,7 @@
     <value>El usuario no está autenticado.</value>
   </data>
   <data name="Outbox.InvalidSkip" xml:space="preserve">
-    <value>Skip debe ser cero o mayor.</value>
+    <value>Skip debe estar entre 0 y 10000.</value>
   </data>
   <data name="Outbox.InvalidTake" xml:space="preserve">
     <value>Take debe estar entre 1 y 500.</value>
@@ -250,8 +253,14 @@
   <data name="Outbox.RepublishRequiresInbox" xml:space="preserve">
     <value>Republicar eventos de integración ya procesados requiere la bandeja de entrada del consumidor; sin ella, cada evento republicado vuelve a ejecutar sus manejadores.</value>
   </data>
+  <data name="Outbox.RepublishWindowPastInboxHorizon" xml:space="preserve">
+    <value>La ventana de republicación no puede comenzar antes del horizonte de la bandeja de entrada del consumidor (Inbox:RetentionDays): los consumidores envían a la cola de mensajes fallidos, sin ejecutar sus manejadores, un evento más antiguo.</value>
+  </data>
   <data name="PermissionGrant.ManageRolesMustBeCompiled" xml:space="preserve">
     <value>El permiso de administración de roles no se puede conceder mediante una fila almacenada. Concédalo en el código, a través del registro de permisos del host.</value>
+  </data>
+  <data name="PermissionGrant.RoleBusy" xml:space="preserve">
+    <value>Hay otro cambio en curso en los permisos de este rol. Vuelva a intentarlo.</value>
   </data>
   <data name="PermissionGrant.PermissionInvalid" xml:space="preserve">
     <value>Una concesión de permiso requiere un nombre de permiso de 128 caracteres como máximo.</value>
@@ -318,6 +327,12 @@
   </data>
   <data name="User.PreferredTheme.Invalid" xml:space="preserve">
     <value>El tema debe ser 'light' o 'dark'.</value>
+  </data>
+  <data name="UserAdministration.LockMarkerNotWritten" xml:space="preserve">
+    <value>La cuenta queda bloqueada y sin sesiones, pero sus tokens de acceso actuales no se pudieron revocar. Vuelva a bloquearla.</value>
+  </data>
+  <data name="UserSessions.SignedInFilterTooLarge" xml:space="preserve">
+    <value>Hay demasiadas cuentas con sesión iniciada para filtrar aquí por estado de sesión.</value>
   </data>
   <data name="UserAdministration.PrivilegeCeiling" xml:space="preserve">
     <value>No puede asignar este rol ni administrar esta cuenta, porque otorga permisos que usted no tiene.</value>
@@ -478,12 +493,6 @@
   <data name="AuditHistory.KeyRequired" xml:space="preserve">
     <value>La clave de la entidad es obligatoria.</value>
   </data>
-  <data name="Query.CursorPagingNotSupported" xml:space="preserve">
-    <value>La paginación por cursor no está disponible para este recurso.</value>
-  </data>
-  <data name="Query.ChangeFeedNotSupported" xml:space="preserve">
-    <value>El flujo de cambios no está disponible para este recurso.</value>
-  </data>
   <data name="Webhooks.NotFound" xml:space="preserve">
     <value>No existe ninguna suscripción de webhook con ese identificador.</value>
   </data>
@@ -519,5 +528,8 @@
   </data>
   <data name="ProcessManagers.TimeoutNotInFuture" xml:space="preserve">
     <value>El plazo de un proceso debe programarse para un momento futuro.</value>
+  </data>
+  <data name="Transaction.CommitOutcomeUnknown" xml:space="preserve">
+    <value>Es posible que el cambio se haya guardado o no: la confirmación falló después de enviarse. Compruebe el estado actual antes de volver a intentarlo.</value>
   </data>
 </root>

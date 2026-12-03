@@ -35,7 +35,10 @@ public interface IInternalCommandAdministration
     /// Source name to restrict to, as reported by <see cref="InternalCommandDeadLetter.DataSource"/>;
     /// <see langword="null"/> lists every source.
     /// </param>
-    /// <param name="skip">Rows to skip, for paging.</param>
+    /// <param name="skip">
+    /// Rows to skip, for paging: 0 to 10,000. A larger offset is a validation failure, because each
+    /// source returns up to <c>skip + take</c> rows for the in-memory merge.
+    /// </param>
     /// <param name="take">Maximum rows to return.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The page of dead letters, oldest first.</returns>

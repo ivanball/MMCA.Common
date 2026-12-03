@@ -2,6 +2,7 @@ using System.Globalization;
 using AwesomeAssertions;
 using FluentValidation;
 using FluentValidation.Results;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.EmailConfirmation;
@@ -191,7 +192,7 @@ public sealed class AuthenticationServiceRegistrationGateTests
             var validators = new AuthenticationValidators(
                 Validator<LoginRequest>(valid: true),
                 Validator<RegisterRequest>(registerValid),
-                Validator<RefreshTokenRequest>(valid: true));
+                Validator<RefreshTokenRequest>(valid: true), NullLoggerFactory.Instance);
 
             Sut = new RegistrationGateService<TUser>(
                 UnitOfWork.Object,

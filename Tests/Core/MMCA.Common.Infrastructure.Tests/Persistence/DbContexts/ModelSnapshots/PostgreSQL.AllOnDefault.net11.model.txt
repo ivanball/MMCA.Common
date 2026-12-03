@@ -162,7 +162,7 @@ Model:
         Annotations: 
           MaxLength: 256
           Unicode: False
-      ExpiresAt (DateTime) Required
+      ExpiresAt (DateTime) Required Index
         Annotations: 
           Relational:ColumnType: timestamp with time zone
           ValueConverter: MMCA.Common.Infrastructure.Persistence.Conversions.UtcDateTimeConverter
@@ -198,6 +198,12 @@ Model:
     Keys: 
       Id PK
     Indexes: 
+      ExpiresAt
+        Annotations: 
+          Relational:Name: IX_RefreshSessions_ExpiresAt
+      RevokedAt
+        Annotations: 
+          Relational:Name: IX_RefreshSessions_RevokedAt
       TokenHash Unique
         Annotations: 
           Relational:Name: IX_RefreshSessions_TokenHash
@@ -867,6 +873,8 @@ RelationalModel:
       UserAgent (character varying(512)) Nullable)
       UserId (integer) NonNullable)
     Indexes: 
+      IX_RefreshSessions_ExpiresAt {'ExpiresAt'}
+      IX_RefreshSessions_RevokedAt {'RevokedAt'}
       IX_RefreshSessions_TokenHash {'TokenHash'} Unique
       IX_RefreshSessions_UserId {'UserId', 'RevokedAt'}
       IX_RefreshSessions_UserId_SignInId {'UserId', 'SignInId', 'CreatedAt'}

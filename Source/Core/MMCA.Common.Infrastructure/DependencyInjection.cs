@@ -158,6 +158,18 @@ public static partial class DependencyInjection
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
+            // The consumer inbox's own retention (its dedup horizon), separate from the outbox's.
+            services.AddOptions<Persistence.Inbox.InboxSettings>()
+                .Bind(configuration.GetSection(Persistence.Inbox.InboxSettings.SectionName))
+                .ValidateDataAnnotations()
+                .ValidateOnStart();
+
+            // The inbox as this host runs it (wired or not, and its horizon), resolved once so the
+            // cleanup sweep and the republish guard read the same rule.
+            services.TryAddSingleton(sp => new Persistence.Inbox.InboxPosture(
+                sp.GetRequiredService<IOptions<MessageBusSettings>>().Value,
+                sp.GetRequiredService<IOptions<Persistence.Inbox.InboxSettings>>().Value));
+
             services.AddOptions<Auth.LoginProtectionSettings>()
                 .Bind(configuration.GetSection(Auth.LoginProtectionSettings.SectionName))
                 .ValidateDataAnnotations()

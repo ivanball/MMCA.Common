@@ -1,8 +1,9 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Security.Claims;
 using AwesomeAssertions;
 using FluentValidation;
 using FluentValidation.Results;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.Sessions;
@@ -370,7 +371,7 @@ public sealed class AuthenticationServiceBaseTests
         mocks.LoginProtection
             .Setup(x => x.CheckRegistrationRateLimitAsync("10.0.0.1", It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure(
-                Error.Unauthorized("Auth.RegistrationRateLimitExceeded", "Too many registrations.")));
+                Error.TooManyRequests("Auth.RegistrationRateLimitExceeded", "Too many registrations.")));
 
         Result<AuthenticationResponse> result = await sut.RegisterAsync(
             new RegisterRequest("new@example.com", "pw", "A", "B"), ipAddress: "10.0.0.1");
@@ -1102,7 +1103,7 @@ public sealed class AuthenticationServiceBaseTests
         var validators = new AuthenticationValidators(
             CreateValidatorMock<LoginRequest>(loginRequestValid).Object,
             CreateValidatorMock<RegisterRequest>(registerRequestValid).Object,
-            CreateValidatorMock<RefreshTokenRequest>(refreshRequestValid).Object);
+            CreateValidatorMock<RefreshTokenRequest>(refreshRequestValid).Object, NullLoggerFactory.Instance);
 
         var sut = new TestAuthenticationService(
             unitOfWork.Object,

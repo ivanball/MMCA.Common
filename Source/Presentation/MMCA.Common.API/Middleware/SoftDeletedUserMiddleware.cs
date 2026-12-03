@@ -124,15 +124,6 @@ public sealed partial class SoftDeletedUserMiddleware(RequestDelegate next)
             return;
         }
 
-        if (cachedResult is false)
-        {
-            // An explicit "not deleted" entry in the shared store (written only by an earlier framework
-            // version; this one never writes it). It is safe to honor because it was read from the
-            // shared store, where a later delete overwrites it with the marker.
-            await next(context).ConfigureAwait(false);
-            return;
-        }
-
         // No marker (or an unreachable cache): check the database. A "not deleted" answer is never
         // cached: every replica keeps its own local copy of a cached value, so a cached live answer
         // would outlive a delete made on another replica.

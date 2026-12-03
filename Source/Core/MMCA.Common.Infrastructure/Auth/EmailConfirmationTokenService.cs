@@ -63,10 +63,14 @@ public sealed class EmailConfirmationTokenService(
 
         if (requests > _settings.MaxRequestsPerEmail)
         {
-            return Result.Failure<string>(Error.Unauthorized(
+            // A 429 with the window as the Retry-After bound (the counter exposes no remaining lifetime).
+            return Result.Failure<string>(Error.TooManyRequests(
                 "Authentication.ConfirmationThrottled",
                 "Too many confirmation requests. Please try again later.",
-                nameof(IssueAsync)));
+                nameof(IssueAsync)) with
+            {
+                RetryAfter = TimeSpan.FromMinutes(_settings.RequestWindowMinutes),
+            });
         }
 
         string token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(TokenByteLength));

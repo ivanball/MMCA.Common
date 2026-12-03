@@ -188,6 +188,20 @@ public sealed class OAuthControllerBaseOidcTests
             .Should().Be(WebApplicationBuilderExtensions.RateLimitPolicyAuthIp);
     }
 
+    // AUTH-102: the exchange reads the shared store and takes a lock per caller-chosen code, so it is
+    // throttled per IP like login. Refresh stays unthrottled by design (AuthControllerBaseRateLimitTests).
+    [Fact]
+    public void Exchange_IsAnonymousAndThrottledByTheAuthIpPolicy()
+    {
+        var exchange = typeof(OAuthControllerBase)
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .Single(m => m.GetCustomAttributes<HttpPostAttribute>().Any(a => a.Template == "exchange"));
+
+        exchange.GetCustomAttribute<AllowAnonymousAttribute>().Should().NotBeNull();
+        exchange.GetCustomAttribute<EnableRateLimitingAttribute>()?.PolicyName
+            .Should().Be(WebApplicationBuilderExtensions.RateLimitPolicyAuthIp);
+    }
+
     [Fact]
     public void GenericProviderRoute_IsAnonymous()
     {

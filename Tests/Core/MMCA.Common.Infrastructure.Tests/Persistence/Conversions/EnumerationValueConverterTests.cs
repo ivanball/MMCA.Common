@@ -1,13 +1,13 @@
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using MMCA.Common.Infrastructure.Persistence.Conversions;
 using MMCA.Common.Shared.ValueObjects;
 
 namespace MMCA.Common.Infrastructure.Tests.Persistence.Conversions;
 
 /// <summary>
-/// Tests for <see cref="EnumerationValueConverter{TEnumeration}"/> and
-/// <see cref="NullableEnumerationValueConverter{TEnumeration}"/>: the packaged replacement for the
+/// Tests for <see cref="EnumerationValueConverter{TEnumeration}"/> and its name twin: the packaged replacement for the
 /// <c>m =&gt; m.Value, v =&gt; Enumeration&lt;T&gt;.FromValue(v).Value!</c> lambda pair an entity
 /// configuration would otherwise hand-roll for every smart enumeration.
 /// </summary>
@@ -55,38 +55,30 @@ public sealed class EnumerationValueConverterTests
         static int HandRolled(Priority p) => p.Value;
     }
 
-    // ── Nullable converter ──
+    // -- PER-107: an unknown stored value throws at the read, naming the value --
     [Fact]
-    public void NullableConverter_RoundTripsAValue()
+    public void Converter_ReadLeg_UnknownValue_ThrowsNamingTheValue()
     {
-        var converter = new NullableEnumerationValueConverter<Priority>();
+        var read = new EnumerationValueConverter<Priority>().ConvertFromProviderExpression.Compile();
 
-        int? stored = converter.ConvertToProviderExpression.Compile()(Priority.Low);
-        var read = converter.ConvertFromProviderExpression.Compile()(stored);
+        var act = () => read(42);
 
-        stored.Should().Be(1);
-        read.Should().BeSameAs(Priority.Low);
+        act.Should().Throw<InvalidOperationException>()
+            .WithMessage("*'42'*Priority*", "a value no member declares fails at the read, not as a null member later");
     }
 
     [Fact]
-    public void NullableConverter_PassesNullThroughBothLegs()
+    public async Task Converter_SqliteRead_UnknownStoredValue_Throws()
     {
-        var converter = new NullableEnumerationValueConverter<Priority>();
+        await using var context = OptionalPriorityRowContext.Create();
+        await context.Database.ExecuteSqlRawAsync(
+            "INSERT INTO OptionalPriorityRows (Id, Priority) VALUES (7, 99)",
+            TestContext.Current.CancellationToken);
 
-        converter.ConvertToProviderExpression.Compile()(null).Should().BeNull();
-        converter.ConvertFromProviderExpression.Compile()(null).Should().BeNull(
-            "an absent member must stay a NULL column value, not collapse onto the member valued zero");
+        var act = () => context.Rows.SingleAsync(r => r.Id == 7, TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*'99'*Priority*");
     }
-
-    [Fact]
-    public void NullableConverter_MapsToAndFromNullableInt()
-    {
-        var converter = new NullableEnumerationValueConverter<Priority>();
-
-        converter.ModelClrType.Should().Be<Priority>();
-        converter.ProviderClrType.Should().Be<int?>();
-    }
-
     // -- Name converter --
     // For a column that already stores the member name as text: adopting a smart enumeration over
     // an existing string column must not turn into a column type change with a data rewrite.
@@ -110,24 +102,28 @@ public sealed class EnumerationValueConverterTests
         read("HIGH").Should().BeSameAs(Priority.High);
     }
 
-    // The int converter's read-leg contract, carried over: the read leg trusts the column, so a name
-    // no member declares makes FromName fail and the null-forgiving .Value! yields null for the row.
+    // The int converter's read-leg contract, carried over (PER-107): a non-empty name no member
+    // declares throws at the read, naming the value.
     [Fact]
-    public void NameConverter_UnknownName_MaterializesNull()
+    public void NameConverter_UnknownName_ThrowsNamingTheValue()
     {
         var read = new EnumerationNameValueConverter<Priority>().ConvertFromProviderExpression.Compile();
 
-        read("Urgent").Should().BeNull("an unknown name follows the same contract as an unknown int value");
+        var act = () => read("Urgent");
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*'Urgent'*Priority*");
     }
 
-    // There is no nullable name converter, so null only reaches the read leg as text no member
-    // declares; it takes the same path as an unknown name rather than throwing.
-    [Fact]
-    public void NameConverter_NullText_MaterializesNull()
+    // Only a NON-EMPTY unknown value is a verdict about the data: null or empty text (which the write
+    // leg never produces) still materializes a null member rather than throwing.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void NameConverter_NullOrEmptyText_MaterializesNull(string? text)
     {
         var read = new EnumerationNameValueConverter<Priority>().ConvertFromProviderExpression.Compile();
 
-        read(null!).Should().BeNull("FromName treats null as the empty name, which no member declares");
+        read(text!).Should().BeNull("only a non-empty unknown name throws");
     }
 
     [Fact]
@@ -173,6 +169,70 @@ public sealed class EnumerationValueConverterTests
 
         var reloaded = await context.Rows.SingleAsync(r => r.Id == 1, TestContext.Current.CancellationToken);
         reloaded.Priority.Should().BeSameAs(Priority.High);
+    }
+
+    // PER-106: the non-nullable int converter alone serves an OPTIONAL enumeration property. EF never
+    // hands a null to a converter that does not declare ConvertsNulls, so a NULL column stays a null
+    // member on read and a null member stays NULL on write, with no nullable twin.
+    [Fact]
+    public async Task Converter_SqliteRoundTrip_OptionalPropertyKeepsNullAndReadsTheMemberBack()
+    {
+        await using var context = OptionalPriorityRowContext.Create();
+
+        context.Rows.Add(new OptionalPriorityRow { Id = 1, Priority = null });
+        context.Rows.Add(new OptionalPriorityRow { Id = 2, Priority = Priority.Low });
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        context.ChangeTracker.Clear();
+
+        var raw = await context.Database
+            .SqlQueryRaw<int?>("SELECT Priority AS Value FROM OptionalPriorityRows ORDER BY Id")
+            .ToListAsync(TestContext.Current.CancellationToken);
+        raw.Should().Equal([null, 1], "an absent member is a NULL column, a present one its integer value");
+
+        var reloaded = await context.Rows.OrderBy(r => r.Id).ToListAsync(TestContext.Current.CancellationToken);
+        reloaded[0].Priority.Should().BeNull();
+        reloaded[1].Priority.Should().BeSameAs(Priority.Low);
+
+        var filtered = await context.Rows.Where(r => r.Priority == null).Select(r => r.Id).ToListAsync(TestContext.Current.CancellationToken);
+        filtered.Should().Equal(1);
+    }
+
+    private sealed class OptionalPriorityRow
+    {
+        public int Id { get; set; }
+
+        public Priority? Priority { get; set; }
+    }
+
+    /// <summary>A plain SQLite in-memory context holding one OPTIONAL int-converted enumeration column.</summary>
+    private sealed class OptionalPriorityRowContext(DbContextOptions<OptionalPriorityRowContext> options) : DbContext(options)
+    {
+        public DbSet<OptionalPriorityRow> Rows => Set<OptionalPriorityRow>();
+
+        public static OptionalPriorityRowContext Create()
+        {
+            var options = new DbContextOptionsBuilder<OptionalPriorityRowContext>()
+                .UseSqlite("DataSource=:memory:")
+                .Options;
+
+            var context = new OptionalPriorityRowContext(options);
+            context.Database.OpenConnection();
+            context.Database.EnsureCreated();
+            return context;
+        }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+            modelBuilder.Entity<OptionalPriorityRow>(entity =>
+            {
+                entity.ToTable("OptionalPriorityRows");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Id).ValueGeneratedNever();
+                // The non-generic HasConversion(ValueConverter) overload: the generic one would
+                // compare the converter's non-nullable model type with the property's nullable one.
+                entity.Property(e => e.Priority)
+                    .HasConversion((ValueConverter)new EnumerationValueConverter<Priority>())
+                    .IsRequired(false);
+            });
     }
 
     private sealed class PriorityRow

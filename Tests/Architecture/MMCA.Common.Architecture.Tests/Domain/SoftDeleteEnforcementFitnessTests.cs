@@ -73,6 +73,39 @@ public sealed class SoftDeleteEnforcementFitnessTests
         message.Should().Contain(nameof(ExecuteDeletingFixture));
     }
 
+    // PER-4: the parameterless IgnoreQueryFilters() drops the Tenant filter too.
+    [Fact]
+    public void ParameterlessIgnoreQueryFilters_IsFlagged_InADirectCallAndAnAsyncBody()
+    {
+        var act = () => ArchitectureRules.NoParameterlessIgnoreQueryFilters(_map, []);
+
+        var message = act.Should().Throw<XunitException>().Which.Message;
+
+        message.Should().Contain(nameof(DropEveryFilterFixture));
+        message.Should().Contain(".All ", "the direct call is reported at its method");
+        message.Should().Contain("CountIncludingDeletedAsync", "an async body answers for the type that declares it");
+    }
+
+    [Fact]
+    public void NamedIgnoreQueryFilters_IsNotFlagged()
+    {
+        var act = () => ArchitectureRules.NoParameterlessIgnoreQueryFilters(_map, []);
+
+        act.Should().Throw<XunitException>()
+            .Which.Message.Should().NotContain(
+                nameof(NamedFilterFixture),
+                "naming the SoftDelete filter keeps the Tenant filter in place");
+    }
+
+    [Fact]
+    public void AllowlistedType_SilencesTheQueryFilterRule()
+    {
+        var act = () => ArchitectureRules.NoParameterlessIgnoreQueryFilters(
+            _map, [$"{FixtureNamespace}.{nameof(DropEveryFilterFixture)}"]);
+
+        act.Should().NotThrow("the allowlist entry covers the type and its compiler-generated state machine");
+    }
+
     /// <summary>A map whose single layer is this test assembly, so the rule scans the fixtures above.</summary>
     private sealed class FixtureAssemblyMap : ArchitectureMapBase
     {

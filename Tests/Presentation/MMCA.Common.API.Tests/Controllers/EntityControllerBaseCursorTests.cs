@@ -239,7 +239,7 @@ public sealed class EntityControllerBaseCursorTests
     {
         Error error = kind == "validation"
             ? Error.Validation("Error.InvalidCursor", "The supplied pagination cursor isn't valid.")
-            : Error.Unexpected(IEntityQueryService<PagingEntity, PagingDTO, int>.CursorPagingNotSupportedErrorCode, "Not supported.");
+            : Error.Unexpected("Query.Unexpected", "Not supported.");
         _queryService.CursorResult = Result.Failure<KeysetCollectionResult<PagingDTO>>(error);
         CursorOptInController sut = Create((q, l) => new CursorOptInController(q, l));
 

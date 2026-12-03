@@ -510,7 +510,7 @@ public sealed class InternalCommandProcessorTests : IDisposable
     [Fact]
     public void ComputeWaitTime_NothingUpcoming_WaitsThePollingInterval()
     {
-        var wait = InternalCommandProcessor.ComputeWaitTime(
+        var wait = PollingLoop.ComputeWaitTime(
             null, InternalCommandTestHarness.EpochUtc, TimeSpan.Zero, TimeSpan.FromSeconds(30));
 
         wait.Should().Be(TimeSpan.FromSeconds(30));
@@ -519,7 +519,7 @@ public sealed class InternalCommandProcessorTests : IDisposable
     [Fact]
     public void ComputeWaitTime_ARowDueSooner_WaitsOnlyUntilJustAfterThen()
     {
-        var wait = InternalCommandProcessor.ComputeWaitTime(
+        var wait = PollingLoop.ComputeWaitTime(
             InternalCommandTestHarness.EpochUtc.AddSeconds(5),
             InternalCommandTestHarness.EpochUtc,
             TimeSpan.Zero,
@@ -531,7 +531,7 @@ public sealed class InternalCommandProcessorTests : IDisposable
     [Fact]
     public void ComputeWaitTime_ARowDueInUnderASecond_IsNotPushedToTheOneSecondFloor()
     {
-        var wait = InternalCommandProcessor.ComputeWaitTime(
+        var wait = PollingLoop.ComputeWaitTime(
             InternalCommandTestHarness.EpochUtc.AddMilliseconds(200),
             InternalCommandTestHarness.EpochUtc,
             TimeSpan.Zero,
@@ -543,7 +543,7 @@ public sealed class InternalCommandProcessorTests : IDisposable
     [Fact]
     public void ComputeWaitTime_AnOverdueRow_IsFlooredAtOneSecond()
     {
-        var wait = InternalCommandProcessor.ComputeWaitTime(
+        var wait = PollingLoop.ComputeWaitTime(
             InternalCommandTestHarness.EpochUtc.AddSeconds(-60),
             InternalCommandTestHarness.EpochUtc,
             TimeSpan.Zero,

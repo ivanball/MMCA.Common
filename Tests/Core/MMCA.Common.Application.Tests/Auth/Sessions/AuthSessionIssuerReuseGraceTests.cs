@@ -300,7 +300,11 @@ public sealed class AuthSessionIssuerReuseGraceTests
 
         public Task<IReadOnlyList<UserIdentifierType>> GetUserIdsWithLiveSessionsAsync(
             DateTime now,
+            int limit,
             CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public IQueryable<UserIdentifierType>? QueryUserIdsWithLiveSessions(Type userEntityType, DateTime now) =>
             throw new NotSupportedException();
 
         public Task<IReadOnlyDictionary<UserIdentifierType, int>> CountLiveSessionsByUserAsync(

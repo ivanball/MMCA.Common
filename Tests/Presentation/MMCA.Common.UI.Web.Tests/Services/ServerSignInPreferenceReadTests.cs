@@ -43,7 +43,7 @@ public sealed class ServerSignInPreferenceReadTests
         var refresher = new Mock<ITokenRefresher>();
         var storage = new ServerTokenStorageService(
             accessor.Object,
-            new CookieTokenReader(accessor.Object, TestCookieProtection.Provider),
+            new CookieTokenReader(accessor.Object, TestCookieProtection.Provider, TimeProvider.System),
             cookieSync.Object,
             refresher.Object,
             timeProvider: null);

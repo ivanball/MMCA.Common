@@ -26,6 +26,9 @@ public sealed class IntegrationEventConsumerTests
 
     private static readonly IReadOnlyDictionary<string, string> NoHeaders = new Dictionary<string, string>();
 
+    /// <summary>A scope with nothing to restore onto: the origin restore only ever asks for optional services.</summary>
+    private static readonly IServiceProvider NoServices = Mock.Of<IServiceProvider>();
+
     /// <summary>An inbox whose <c>IsProcessedAsync</c> answers <paramref name="alreadyProcessed"/> for every handler.</summary>
     private static Mock<IInboxStore> InboxFor(Guid messageId, bool alreadyProcessed = false)
     {
@@ -45,7 +48,7 @@ public sealed class IntegrationEventConsumerTests
         var inbox = InboxFor(evt.MessageId);
 
         var sut = new IntegrationEventConsumer<TestIntegrationEvent>(
-            [handler.Object], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>());
+            [handler.Object], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>(), NoServices);
 
         await sut.ConsumeAsync(evt, NoHeaders, CancellationToken.None);
 
@@ -67,7 +70,7 @@ public sealed class IntegrationEventConsumerTests
         var inbox = InboxFor(evt.MessageId, alreadyProcessed: true);
 
         var sut = new IntegrationEventConsumer<TestIntegrationEvent>(
-            [handler.Object], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>());
+            [handler.Object], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>(), NoServices);
 
         await sut.ConsumeAsync(evt, NoHeaders, CancellationToken.None);
 
@@ -88,7 +91,7 @@ public sealed class IntegrationEventConsumerTests
         var inbox = InboxFor(evt.MessageId);
 
         var sut = new IntegrationEventConsumer<TestIntegrationEvent>(
-            [handler.Object], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>());
+            [handler.Object], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>(), NoServices);
 
         var consume = async () => await sut.ConsumeAsync(evt, NoHeaders, CancellationToken.None);
         await consume.Should().ThrowAsync<InvalidOperationException>();
@@ -109,7 +112,7 @@ public sealed class IntegrationEventConsumerTests
         var inbox = InboxFor(evt.MessageId);
 
         var sut = new IntegrationEventConsumer<TestIntegrationEvent>(
-            [first.Object, failing, last.Object], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>());
+            [first.Object, failing, last.Object], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>(), NoServices);
 
         var consume = async () => await sut.ConsumeAsync(evt, NoHeaders, CancellationToken.None);
         await consume.Should().ThrowAsync<InvalidOperationException>();
@@ -131,7 +134,7 @@ public sealed class IntegrationEventConsumerTests
         var inbox = InboxFor(evt.MessageId);
 
         var sut = new IntegrationEventConsumer<TestIntegrationEvent>(
-            [handler.Object], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>());
+            [handler.Object], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>(), NoServices);
 
         await sut.ConsumeAsync(evt, NoHeaders, CancellationToken.None);
 
@@ -148,7 +151,7 @@ public sealed class IntegrationEventConsumerTests
         var inbox = InboxFor(evt.MessageId);
 
         var sut = new IntegrationEventConsumer<NamedIntegrationEvent>(
-            [handler.Object], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<NamedIntegrationEvent>>>());
+            [handler.Object], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<NamedIntegrationEvent>>>(), NoServices);
 
         await sut.ConsumeAsync(evt, NoHeaders, CancellationToken.None);
 
@@ -165,7 +168,7 @@ public sealed class IntegrationEventConsumerTests
         var inbox = InboxFor(evt.MessageId);
 
         var sut = new IntegrationEventConsumer<TestIntegrationEvent>(
-            [], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>());
+            [], inbox.Object, Mock.Of<ILogger<IntegrationEventConsumer<TestIntegrationEvent>>>(), NoServices);
 
         await sut.ConsumeAsync(evt, NoHeaders, CancellationToken.None);
 

@@ -725,9 +725,11 @@ public sealed partial class AuthSessionIssuer(
     private sealed record IssuedSession(string RefreshToken, Guid SessionId);
 
     /// <summary>
-    /// Pass-through <see cref="ITokenService"/> that appends the current session's <c>sid</c> claim
-    /// to every access token minted while <see cref="CurrentSessionId"/> is armed, and is the plain
-    /// inner service the rest of the time.
+    /// Pass-through <see cref="ITokenService"/> that appends the armed claims to every access token it
+    /// mints, the configured-lifetime and the short-lived kind alike: the current session's <c>sid</c>
+    /// while <see cref="CurrentSessionId"/> is set, the verified second factor's <c>mfa</c> while
+    /// <see cref="CurrentMultiFactorMethod"/> is set, and the sign-in instant as <c>auth_time</c> while
+    /// <see cref="CurrentAuthTime"/> is set. With none armed it is the plain inner service.
     /// </summary>
     /// <remarks>
     /// This is what keeps the claim additive. The alternative (an extra parameter on the app's
@@ -760,11 +762,34 @@ public sealed partial class AuthSessionIssuer(
             string email,
             string role,
             string fullName,
-            IEnumerable<Claim>? additionalClaims = null)
+            IEnumerable<Claim>? additionalClaims = null) =>
+            inner.GenerateAccessToken(userId, email, role, fullName, Stamp(additionalClaims));
+
+        /// <inheritdoc />
+        public string GenerateShortLivedAccessToken(
+            UserIdentifierType userId,
+            string email,
+            string role,
+            string fullName,
+            IEnumerable<Claim>? additionalClaims,
+            TimeSpan lifetime) =>
+            inner.GenerateShortLivedAccessToken(userId, email, role, fullName, Stamp(additionalClaims), lifetime);
+
+        /// <inheritdoc />
+        public string GenerateRefreshToken() => inner.GenerateRefreshToken();
+
+        /// <inheritdoc />
+        public ClaimsPrincipal? GetPrincipalFromExpiredToken(string token) =>
+            inner.GetPrincipalFromExpiredToken(token);
+
+        /// <summary>Appends the armed claims to the caller's, or hands the caller's back when none is armed.</summary>
+        /// <param name="additionalClaims">The caller's extra claims.</param>
+        /// <returns>The claims to mint with.</returns>
+        private IEnumerable<Claim>? Stamp(IEnumerable<Claim>? additionalClaims)
         {
             if (CurrentSessionId is null && CurrentMultiFactorMethod is null && CurrentAuthTime is null)
             {
-                return inner.GenerateAccessToken(userId, email, role, fullName, additionalClaims);
+                return additionalClaims;
             }
 
             List<Claim> claims = additionalClaims is null ? [] : [.. additionalClaims];
@@ -789,14 +814,7 @@ public sealed partial class AuthSessionIssuer(
                     ClaimValueTypes.Integer64));
             }
 
-            return inner.GenerateAccessToken(userId, email, role, fullName, claims);
+            return claims;
         }
-
-        /// <inheritdoc />
-        public string GenerateRefreshToken() => inner.GenerateRefreshToken();
-
-        /// <inheritdoc />
-        public ClaimsPrincipal? GetPrincipalFromExpiredToken(string token) =>
-            inner.GetPrincipalFromExpiredToken(token);
     }
 }

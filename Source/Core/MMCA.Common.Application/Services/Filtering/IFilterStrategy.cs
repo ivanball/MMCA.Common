@@ -1,9 +1,11 @@
 namespace MMCA.Common.Application.Services.Filtering;
 
 /// <summary>
-/// Defines a strategy for applying query filters against a specific property type.
+/// Defines a strategy for applying query filters against a specific property type. Internal: the
+/// strategy table in <see cref="QueryFilterService"/> is fixed, so only the framework's own
+/// strategies implement it.
 /// </summary>
-public interface IFilterStrategy
+internal interface IFilterStrategy
 {
     /// <summary>
     /// Applies a filter expression to the query using LINQ Dynamic.
@@ -17,11 +19,10 @@ public interface IFilterStrategy
     IQueryable<T> Apply<T>(IQueryable<T> query, string property, string op, string value);
 
     /// <summary>
-    /// The set of operator names this strategy supports (e.g., "EQUALS", "CONTAINS").
-    /// Returns null by default, meaning operator validation is skipped for custom strategies.
-    /// Built-in strategies override this to enable upstream validation.
+    /// The set of operator names this strategy supports (e.g., "EQUALS", "CONTAINS"), which
+    /// <c>QueryFilterService.ValidateFilters</c> checks before the strategy is applied.
     /// </summary>
-    IReadOnlySet<string>? SupportedOperators => null;
+    IReadOnlySet<string> SupportedOperators { get; }
 
     /// <summary>
     /// Whether <paramref name="value"/> is usable for <paramref name="op"/> on this strategy's type.
@@ -37,8 +38,8 @@ public interface IFilterStrategy
     /// never widen a response.
     /// </para>
     /// <para>
-    /// Defaults to <see langword="true"/>, so a custom strategy keeps its existing behavior until
-    /// it opts in.
+    /// Defaults to <see langword="true"/> for a strategy whose <see cref="Apply{T}"/> never parses
+    /// the value into another type (the e-mail strategy compares the raw text).
     /// </para>
     /// </remarks>
     bool CanParseValue(string op, string value) => true;

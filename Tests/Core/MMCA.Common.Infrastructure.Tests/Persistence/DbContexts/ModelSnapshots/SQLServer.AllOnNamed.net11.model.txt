@@ -122,7 +122,7 @@ Model:
         Annotations: 
           MaxLength: 256
           Unicode: False
-      ExpiresAt (DateTime) Required
+      ExpiresAt (DateTime) Required Index
       IpAddress (string) MaxLength(45) ANSI
         Annotations: 
           MaxLength: 45
@@ -150,6 +150,12 @@ Model:
     Keys: 
       Id PK
     Indexes: 
+      ExpiresAt
+        Annotations: 
+          Relational:Name: IX_RefreshSessions_ExpiresAt
+      RevokedAt
+        Annotations: 
+          Relational:Name: IX_RefreshSessions_RevokedAt
       TokenHash Unique
         Annotations: 
           Relational:Name: IX_RefreshSessions_TokenHash
@@ -678,6 +684,8 @@ RelationalModel:
       UserAgent (nvarchar(512)) Nullable)
       UserId (int) NonNullable)
     Indexes: 
+      IX_RefreshSessions_ExpiresAt {'ExpiresAt'}
+      IX_RefreshSessions_RevokedAt {'RevokedAt'}
       IX_RefreshSessions_TokenHash {'TokenHash'} Unique
       IX_RefreshSessions_UserId {'UserId', 'RevokedAt'}
       IX_RefreshSessions_UserId_SignInId {'UserId', 'SignInId', 'CreatedAt'}

@@ -8,6 +8,7 @@ using MMCA.Common.Domain.Auth;
 using MMCA.Common.Domain.Auth.Credentials;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Shared.Abstractions;
+using MMCA.Common.Shared.Auth;
 using MMCA.Common.Shared.Auth.Requests;
 using MMCA.Common.Shared.Auth.Responses;
 using MMCA.Common.Shared.ValueObjects.Contact;
@@ -219,7 +220,7 @@ public abstract partial class RedeemSignInLinkHandlerBase<TUser, TCommand>(
     /// <param name="request">The redeem request.</param>
     /// <param name="repository">The tracked user repository the new account is added to.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The saved account, or the refusal.</returns>
+    /// <returns>The saved account, the refusal, or the email conflict when a concurrent redemption or registration created the account first.</returns>
     private async Task<Result<ResolvedAccount>> ProvisionAccountAsync(
         Email email,
         SignInLinkGrant grant,
@@ -247,12 +248,44 @@ public abstract partial class RedeemSignInLinkHandlerBase<TUser, TCommand>(
         }
 
         await repository.AddAsync(created, cancellationToken).ConfigureAwait(false);
-        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // Do not catch general exception types: the persistence exception is not visible from this layer (see below)
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            // The lookup in ResolveAccountAsync is a check-then-act: two redemptions of one invitation
+            // (a double tap, a retry), or an invitation racing a registration, both find no account and
+            // the loser only fails here, on the unique email index. The same recovery as RegisterAsync:
+            // re-check by address (CancellationToken.None, so a cancelled save can still be classified)
+            // and RETURN the conflict. Never continue on this unit of work: the failed insert stays
+            // tracked, and the session save that follows would re-issue it. Anything else rethrows.
+            if (await AddressNowHasAccountAsync(email).ConfigureAwait(false))
+            {
+                SignInLinkRejected(logger, "account created concurrently");
+                return Result.Failure<ResolvedAccount>(Error.Conflict(
+                    AuthErrorCodes.EmailAlreadyExists,
+                    "An account with this email already exists. Sign in instead.",
+                    HandlerName));
+            }
+
+            throw;
+        }
+
         await OnUserProvisionedAsync(created, cancellationToken).ConfigureAwait(false);
 
         AccountProvisioned(logger, created.Id);
         return Result.Success(new ResolvedAccount(created, wasUnconfirmed));
     }
+
+    private async Task<bool> AddressNowHasAccountAsync(Email email) =>
+        await unitOfWork
+            .GetReadRepository<TUser, UserIdentifierType>()
+            .FindUntrackedByEmailAsync(email, CancellationToken.None)
+            .ConfigureAwait(false) is not null;
 
     /// <summary>
     /// Confirms an existing, unconfirmed account and saves it. When the account holds password

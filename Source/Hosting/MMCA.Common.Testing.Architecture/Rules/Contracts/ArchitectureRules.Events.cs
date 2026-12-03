@@ -41,6 +41,38 @@ public static partial class ArchitectureRules
     }
 
     /// <summary>
+    /// No two event types declare the same <c>[EventName]</c>. The outbox's reverse lookup resolves a
+    /// stored name to the FIRST loaded type that declares it, so a duplicate silently routes every row
+    /// of one event to the other type, and the frozen contract snapshot (keyed by the name) collapses
+    /// the pair into one line instead of failing. Every class in every assembly of the map is
+    /// scanned, framework layers included, domain events as well as integration events, because a
+    /// collision with any type the host loads misroutes at runtime. Names compare ordinally, as the
+    /// lookup does.
+    /// </summary>
+    /// <param name="map">The repo's architecture map.</param>
+    public static void EventNamesAreUnique(IArchitectureMap map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+
+        var violations = map.Layers
+            .Select(l => l.Assembly)
+            .Distinct()
+            .SelectMany(a => a.ConcreteClasses)
+            .Distinct()
+            .Select(t => (Type: t, Name: DeclaredEventName(t)))
+            .Where(e => e.Name is not null)
+            .GroupBy(e => e.Name, StringComparer.Ordinal)
+            .Where(g => g.Skip(1).Any())
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => $"  - [EventName(\"{g.Key}\")] is declared by "
+                + string.Join(", ", g.Select(e => e.Type.FullName).Order(StringComparer.Ordinal)));
+
+        ArchitectureAssert.NoViolations(violations,
+            "every [EventName] must be unique: the outbox resolves a stored name to the first type that declares it, "
+            + "so a duplicate routes one event's rows to the other type. Give each event its own versioned name");
+    }
+
+    /// <summary>
     /// No integration event holds an entity on its wire shape, directly or through a nested payload
     /// type, a collection or a nullable: an entity is any class implementing the framework's
     /// <c>IBaseEntity&lt;TId&gt;</c>, wherever it is declared.
@@ -209,13 +241,21 @@ public static partial class ArchitectureRules
     /// event declares one (so a CLR rename or namespace move does not churn the snapshot, exactly as
     /// it does not churn the wire), otherwise the full type name the outbox falls back to.
     /// </summary>
-    private static string ContractKey(Type eventType)
+    private static string ContractKey(Type eventType) => DeclaredEventName(eventType) ?? eventType.FullName!;
+
+    /// <summary>
+    /// The <c>[EventName]</c> value a type declares on itself (the attribute is not inherited), read
+    /// from metadata because this package takes no reference on MMCA.Common.Domain.
+    /// </summary>
+    /// <param name="type">The type to inspect.</param>
+    /// <returns>The declared name, or <see langword="null"/> when the type declares none.</returns>
+    private static string? DeclaredEventName(Type type)
     {
-        var declared = eventType.GetCustomAttributesData()
+        var declared = type.GetCustomAttributesData()
             .FirstOrDefault(a => string.Equals(a.AttributeType.FullName, EventNameAttributeFullName, StringComparison.Ordinal));
         return declared?.ConstructorArguments.Count == 1 && declared.ConstructorArguments[0].Value is string name
             ? name
-            : eventType.FullName!;
+            : null;
     }
 
     /// <summary>

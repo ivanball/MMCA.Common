@@ -26,4 +26,22 @@ public sealed class SessionCookieSettings
     /// it here.
     /// </summary>
     public TimeSpan? Lifetime { get; set; }
+
+    /// <summary>
+    /// Gets or sets how long one server-side refresh call to the identity endpoint may take before it
+    /// is abandoned and answered as unavailable (the cookies are kept, the next navigation retries).
+    /// Defaults to 10 seconds. The call runs under a lock stripe shared with other users' refreshes, so
+    /// without its own bound a hung identity call would hold that stripe for as long as the HTTP
+    /// client's resilience pipeline allows (up to 90 seconds under the service defaults).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is zero or negative.</exception>
+    public TimeSpan RefreshTimeout
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(value, TimeSpan.Zero);
+            field = value;
+        }
+    } = TimeSpan.FromSeconds(10);
 }

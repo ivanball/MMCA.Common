@@ -134,6 +134,22 @@ public sealed class OwnsMoneyTests : IDisposable
         read.Total.Currency.Should().BeSameAs(Money.Zero().Currency, "the read leg falls back to the sentinel");
     }
 
+    // DOM-8 read leg (Q4): a NON-EMPTY code outside Currency.All is a value the write leg cannot
+    // produce, so the read throws naming it rather than turning a foreign amount currency-less. The
+    // empty code above keeps materializing the sentinel, because Store persists it on every new order.
+    [Fact]
+    public async Task OwnsMoney_ReadOfAnUnknownNonEmptyCode_ThrowsNamingTheCode()
+    {
+        await _dbContext.Database.ExecuteSqlRawAsync(
+            "INSERT INTO HelperOwners (Id, TotalAmount, TotalCurrency, UnitPriceAmount, UnitPriceCurrency, PriceAmount, PriceCurrency) "
+            + "VALUES (5, 1.00, 'GBP', 1.00, 'USD', 1.00, 'USD')",
+            TestContext.Current.CancellationToken);
+
+        var act = () => _dbContext.HelperOwners.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*'GBP'*Currency*");
+    }
+
     private static PropertyFacets Facets(IReadOnlyEntityType owned, string propertyName)
     {
         var property = owned.FindProperty(propertyName)!;

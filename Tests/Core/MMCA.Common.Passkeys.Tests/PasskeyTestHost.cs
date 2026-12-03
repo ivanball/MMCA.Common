@@ -16,6 +16,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.API.Controllers.Passkeys;
@@ -223,7 +224,7 @@ internal sealed class PasskeyTestAuthenticationService(PasskeyTestUsers users, I
         UnitOfWorkOver(users),
         Mock.Of<IPasswordHasher>(),
         Mock.Of<ILoginProtectionService>(),
-        new AuthenticationValidators(Valid<LoginRequest>(), Valid<RegisterRequest>(), Valid<RefreshTokenRequest>()),
+        new AuthenticationValidators(Valid<LoginRequest>(), Valid<RegisterRequest>(), Valid<RefreshTokenRequest>(), NullLoggerFactory.Instance),
         new AuthSessionIssuer(UnsignedJwtTokenService(), sessions, Options.Create(new RefreshSessionSettings()), timeProvider))
 {
     protected override Task<bool> EmailExistsAsync(Email? email, CancellationToken cancellationToken) =>

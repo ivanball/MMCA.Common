@@ -3,6 +3,7 @@ using System.Security.Claims;
 using AwesomeAssertions;
 using FluentValidation;
 using FluentValidation.Results;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.EmailConfirmation;
@@ -117,11 +118,11 @@ public sealed class AuthenticationServiceValidatorsTwoFactorTests
                 .ReturnsAsync(Result.Success());
 
             var validators = bundleTwoFactor is null
-                ? new AuthenticationValidators(AlwaysValid<LoginRequest>(), AlwaysValid<RegisterRequest>(), AlwaysValid<RefreshTokenRequest>())
+                ? new AuthenticationValidators(AlwaysValid<LoginRequest>(), AlwaysValid<RegisterRequest>(), AlwaysValid<RefreshTokenRequest>(), NullLoggerFactory.Instance)
                 : new AuthenticationValidators(
                     AlwaysValid<LoginRequest>(),
                     AlwaysValid<RegisterRequest>(),
-                    AlwaysValid<RefreshTokenRequest>(),
+                    AlwaysValid<RefreshTokenRequest>(), NullLoggerFactory.Instance,
                     legalAcceptance: null,
                     bundleTwoFactor);
 

@@ -34,6 +34,20 @@ The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the
 
 ## [Unreleased]
 
+## [1.330.0] - 2026-12-02
+
+**Breaking (MMCA.Common.Shared, money):** `Money.Create` refuses an amount with more decimal places than `Currency.MinorUnits` (`Money.ExcessScale`). Fix: round computed amounts to `currency.MinorUnits` before `Create`, and add the same scale rule to every validator of a request DTO that carries `Money` (JSON binding bypasses `Create`).
+
+**Breaking (removed surface):** `DomainHelper`: use the identifier type's own `TryParse`. `UsCityRules<T>`: use `RequiredStringRules<T>`. `IDbSeeder`: reference `DbSeeder`. `GetByIdOrFailAsync`: call `GetByIdAsync` and map null to `Error.NotFound`. `SoftDeletedUserCache.MarkDeletedAsync`: use `MarkDeletedForAsync`. `NullableEnumerationValueConverter<T>` / `NullableStronglyTypedIdValueConverter<TSelf, TValue>`: map an optional column with `.HasConversion((ValueConverter)new EnumerationValueConverter<T>()).IsRequired(false)` (EF lifts the strongly typed id converter over `Nullable<T>` itself). The contract-less `ApplyFilters`, `ValidateFilters`, `ApplySorting` and `Validate(fields, map, allowWriteableFields)` overloads: pass a `QueryFieldContract?` (the response contract, or `fieldContract: null` as an explicit opt-out when every key is server-authored). `GetSignedInUserIdsAsync`: call `GetSignedInFilterAsync<TUser>(signedIn)` and apply the returned predicate.
+
+**Breaking (abstract members):** implement `IRepository.TouchConcurrencyToken`, `IEntityQueryService.GetPageByCursorAsync` / `GetChangesSinceAsync` and the token, session-issuer and refresh-session store members in any hand-written implementation or test fake (the shipped implementations already do).
+
+**Breaking (constructors):** pass an `ILoggerFactory` as the fourth `AuthenticationValidators` argument when constructing it by hand (`NullLoggerFactory.Instance` in tests); DI registration is unchanged. Registration snapshot goldens gain `InboxSettings` options and the `InboxPosture` singleton: regenerate them.
+
+**Breaking (behavior):** a seeder or system job that writes tenant-owned rows with no resolved tenant runs inside `SetAllTenants`. Bulk updates that bypass soft delete name the filter: `IgnoreQueryFilters(["SoftDelete"])`. A test asserting a `Request.`-prefixed validation code drops the prefix. Clients and manual suites that expected 401 from the registration, forgot-password, email-confirmation or sign-in-link throttle expect 429 with `Retry-After`; OpenAPI documents drop the register 401 and add 503 (user lock) and 409 (role permission replace), so refresh contract baselines. A broker host that replays dead letters older than `Inbox:RetentionDays` (default 30) sees them dead-lettered again by design; raise the setting before such a replay.
+
+**Migration:** add `IX_RefreshSessions_ExpiresAt` (ExpiresAt) and `IX_RefreshSessions_RevokedAt` (RevokedAt) on `RefreshSessions` with `dotnet ef migrations add` against the database that holds the table.
+
 ## [1.329.0] - 2026-12-02
 
 **Breaking (binary only, MMCA.Common.Azure):** the type forwards for `AzureKeyVaultConfigurationExtensions`, `AzureMonitorExporterExtensions` and `AzureDataProtectionExtensions` are removed from `MMCA.Common.Azure` (13 forwarded PublicAPI entries). The three classes live in `MMCA.Common.Azure.Startup` under the same namespace `MMCA.Common.Azure`, and `MMCA.Common.Azure` still references that package, so source is unchanged. Only an assembly compiled against an `MMCA.Common.Azure` older than the move and run against this one without a rebuild loses them. Fix: rebuild the host against this version (every MMCA.Common package is upgraded in lockstep anyway).
@@ -171,7 +185,7 @@ Namespace map (apply it with the mechanical fix for a namespace move at the top 
 | a read of `ValidationFailure.ErrorCode` outside `ToErrors` | map the failures with `ToErrors(source)` and read `Error.Code` |
 | a field whose rules must answer under distinct codes | pass `codePrefix:` to the rule class instead of `errorCode:` (never both) |
 | `PasswordRules<T>` | `StrongPasswordRules<T>` |
-| `UsAddressValidator`, or a resolved `IValidator<Address>` relied on for its US rules | an app validator that includes `AddressValidator` and composes `UsCityRules<T>`, `UsStateRules<T>` and `UsZipCodeRules<T>` (each with an optional `codePrefix`) under the app's own US-country condition |
+| `UsAddressValidator`, or a resolved `IValidator<Address>` relied on for its US rules | an app validator that includes `AddressValidator` and composes `RequiredStringRules<T>` for the city (`UsCityRules<T>` was removed in 1.330.0), `UsStateRules<T>` and `UsZipCodeRules<T>` (each with an optional `codePrefix`) under the app's own US-country condition |
 | a test that expects `EmailRules<T>` or `OptionalEmailAttribute` to accept a loose address such as `a@b`, or the old default email code | the `Email` value object's rule applies; the default format code is `Email.InvalidFormat` |
 | `IRequiresMfa` on a command or query | delete the marker; where a step-up is required, check `User.HasMultiFactor()` in the API or UI |
 | `CosmosIntIdValueGenerator`, or `[IdValueGenerated]` on a Cosmos DB entity | remove the attribute and assign the id in the entity's factory (a Guid key is the usual choice) |

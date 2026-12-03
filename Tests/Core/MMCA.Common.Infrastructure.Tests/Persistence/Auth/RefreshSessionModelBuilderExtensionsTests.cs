@@ -167,6 +167,28 @@ public sealed class RefreshSessionModelBuilderExtensionsTests
         }
     }
 
+    // PER-103: the retention sweep's predicate (revoked before the cutoff, or never revoked and
+    // expired before it) gets one plain single-column index per leg, on every relational engine.
+    [Theory]
+    [InlineData(nameof(RefreshSession.ExpiresAt), RefreshSessionModelBuilderExtensions.ExpiresAtIndexName)]
+    [InlineData(nameof(RefreshSession.RevokedAt), RefreshSessionModelBuilderExtensions.RevokedAtIndexName)]
+    public void ApplyRefreshSessionConfiguration_IndexesEachLegOfTheRetentionSweep(string column, string indexName)
+    {
+        foreach (var context in new DbContext[] { new RefreshSessionOnlyContext(), new PostgreSqlContext(), new SqliteContext() })
+        {
+            using (context)
+            {
+                var index = context.Model.FindEntityType(typeof(RefreshSession))!
+                    .GetIndexes()
+                    .Single(i => i.GetDatabaseName() == indexName);
+
+                index.Properties.Select(p => p.Name).Should().Equal(column);
+                index.IsUnique.Should().BeFalse();
+                index.GetFilter().Should().BeNull("one configuration serves every relational engine");
+            }
+        }
+    }
+
     [Fact]
     public void ApplyRefreshSessionConfiguration_HonorsACustomSchema()
     {

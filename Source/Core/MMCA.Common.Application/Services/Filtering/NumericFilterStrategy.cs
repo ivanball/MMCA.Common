@@ -1,19 +1,29 @@
 using System.Collections.Frozen;
 using System.Globalization;
 using System.Linq.Dynamic.Core;
+using System.Numerics;
 
 namespace MMCA.Common.Application.Services.Filtering;
 
 /// <summary>
-/// Filter strategy for <see cref="int"/> and <see cref="Nullable{Int32}"/> properties.
-/// Supports equality and numeric comparison operators, the comma-separated IN set, an inclusive
-/// BETWEEN range, and the IS EMPTY / IS NOT EMPTY null checks. Uses
-/// <see cref="CultureInfo.InvariantCulture"/> for parsing, matching the decimal, long and date
-/// strategies, so the filter DSL means the same thing under every request culture. Silently returns
-/// the unfiltered query if the value cannot be parsed as an integer.
+/// Filter strategy for the numeric property types (<see cref="int"/>, <see cref="long"/> and
+/// <see cref="decimal"/>, each with its nullable twin). Supports equality and numeric comparison
+/// operators, the comma-separated IN set, an inclusive BETWEEN range, and the IS EMPTY /
+/// IS NOT EMPTY null checks. One generic type serves all three, so a new operator is written once.
 /// </summary>
-internal sealed class IntFilterStrategy : IFilterStrategy
+/// <remarks>
+/// Values parse through <see cref="IParsable{TSelf}"/> with <see cref="CultureInfo.InvariantCulture"/>,
+/// which keeps each type's own default number style (<see cref="NumberStyles.Integer"/> for
+/// <see cref="int"/> and <see cref="long"/>, <see cref="NumberStyles.Number"/> for
+/// <see cref="decimal"/>), so the filter DSL means the same thing under every request culture. An
+/// unparseable value leaves the query unfiltered; <c>QueryFilterService.ValidateFilters</c> refuses
+/// it first through <see cref="CanParseValue"/>.
+/// </remarks>
+/// <typeparam name="TNumber">The numeric value type the filtered property holds.</typeparam>
+internal sealed class NumericFilterStrategy<TNumber> : IFilterStrategy
+    where TNumber : struct, INumber<TNumber>
 {
+    /// <inheritdoc />
     public IReadOnlySet<string> SupportedOperators { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         "EQUALS", "NOT EQUALS", "GREATER THAN", "LESS THAN",
@@ -23,8 +33,9 @@ internal sealed class IntFilterStrategy : IFilterStrategy
 
     /// <inheritdoc />
     public bool CanParseValue(string op, string value) =>
-        FilterValueParser.CanParse(op, value, ParseInt);
+        FilterValueParser.CanParse(op, value, Parse);
 
+    /// <inheritdoc />
     public IQueryable<T> Apply<T>(IQueryable<T> query, string property, string op, string value)
         => op switch
         {
@@ -40,8 +51,8 @@ internal sealed class IntFilterStrategy : IFilterStrategy
             _ => ApplyInOrRange(query, property, op, value)
         };
 
-    private static bool TryParse(string value, out int result) =>
-        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out result);
+    private static bool TryParse(string value, out TNumber result) =>
+        TNumber.TryParse(value, CultureInfo.InvariantCulture, out result);
 
     private static IQueryable<T> ApplyInOrRange<T>(IQueryable<T> query, string property, string op, string value)
         => op switch
@@ -53,19 +64,19 @@ internal sealed class IntFilterStrategy : IFilterStrategy
 
     private static IQueryable<T> ApplyIn<T>(IQueryable<T> query, string property, string value)
     {
-        var values = FilterValueParser.ParseList(value, ParseInt);
+        var values = FilterValueParser.ParseList(value, Parse);
         return values.Count == 0 ? query : query.Where(DynamicQueryConfig.Parameterized, $"@0.Contains({property})", values);
     }
 
     private static IQueryable<T> ApplyBetween<T>(IQueryable<T> query, string property, string value)
     {
         // BETWEEN takes exactly two comma-separated bounds ("min,max"), inclusive on both ends.
-        var bounds = FilterValueParser.ParseList(value, ParseInt);
+        var bounds = FilterValueParser.ParseList(value, Parse);
         return bounds.Count == 2
             ? query.Where(DynamicQueryConfig.Parameterized, $"{property} >= @0 && {property} <= @1", bounds[0], bounds[1])
             : query;
     }
 
-    private static int? ParseInt(string s) =>
-        int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null;
+    private static TNumber? Parse(string s) =>
+        TryParse(s, out var v) ? v : null;
 }

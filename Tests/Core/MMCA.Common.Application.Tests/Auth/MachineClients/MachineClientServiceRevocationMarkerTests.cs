@@ -23,6 +23,11 @@ public sealed class MachineClientServiceRevocationMarkerTests
     private readonly Mock<ICacheService> _cache = new();
     private readonly Mock<ITokenService> _tokens = new();
 
+    // The marker write confirms itself in the shared store (SoftDeletedUserCache.MarkDeletedForAsync).
+    public MachineClientServiceRevocationMarkerTests() =>
+        _cache.Setup(c => c.GetFromSharedStoreAsync<bool?>(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
     [Fact]
     public async Task RevokeAsync_OnAHostWithARaisedAccessTokenLifetime_WritesAMarkerCoveringIt()
     {

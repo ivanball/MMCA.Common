@@ -24,11 +24,13 @@ namespace MMCA.Common.Application.Auth.Administration;
 /// must not lift.
 /// </para>
 /// <para>
-/// The marker write and clear are <b>best effort</b>, the convention the erasure workflow uses: the
-/// account change is already saved, so a cache fault is logged as a warning and the call still
-/// succeeds. A failed write leaves the lock to the refresh-session revocation and the sign-in and
-/// refresh gates (the account's access tokens then work until they expire); a failed clear keeps the
-/// unlocked account's tokens refused until the marker expires.
+/// <b>A failed marker write is surfaced, not swallowed.</b> The account change is already saved and
+/// stays saved. The writer confirms the marker in the shared store (a two-level cache does not report
+/// a failed shared-store write) and retries once; when it still fails, the lock logs a warning,
+/// revokes the sessions anyway and answers <see cref="LockMarkerNotWrittenCode"/> (503), because the
+/// account's access tokens keep working until they expire and the administrator must know to retry
+/// the lock. The marker clear on an unlock stays best effort: a failed clear only keeps the unlocked
+/// account's tokens refused until the marker expires, the safe direction.
 /// </para>
 /// <para>
 /// <b>One role, not a set.</b> The contract takes a role list because an app may hold several; this
@@ -65,6 +67,12 @@ public abstract partial class UserAdministrationServiceBase<TUser, TUserDto>(
     ILogger logger) : IUserAdministrationService<TUserDto>
     where TUser : AuditableAggregateRootEntity<UserIdentifierType>
 {
+    /// <summary>
+    /// Code of the 503 a lock answers when its deleted-or-locked marker did not reach the shared
+    /// store: the lock is saved and the sessions revoked, but already-issued access tokens still work.
+    /// </summary>
+    public const string LockMarkerNotWrittenCode = "UserAdministration.LockMarkerNotWritten";
+
     /// <inheritdoc />
     public async Task<Result<TUserDto>> GetAsync(
         UserIdentifierType userId,
@@ -131,9 +139,15 @@ public abstract partial class UserAdministrationServiceBase<TUser, TUserDto>(
         {
             // The marker first: it is what refuses the access tokens already issued, and the session
             // revocation below only stops new ones being minted.
-            await WriteMarkerAsync(userId, cancellationToken).ConfigureAwait(false);
+            var markerWritten = await WriteMarkerAsync(userId, cancellationToken).ConfigureAwait(false);
             await RefreshSessionRevocation.RevokeAllAsync(refreshSessions, timeProvider, userId, cancellationToken)
                 .ConfigureAwait(false);
+
+            if (!markerWritten)
+            {
+                LogLockChanged(logger, userId, locked);
+                return Result.Failure(LockMarkerNotWritten());
+            }
         }
         else if (wasLocked)
         {
@@ -261,16 +275,30 @@ public abstract partial class UserAdministrationServiceBase<TUser, TUserDto>(
     private static Error NotFound(string source) =>
         Error.NotFound.WithSource(source).WithTarget(typeof(TUser).Name);
 
-    private async Task WriteMarkerAsync(UserIdentifierType userId, CancellationToken cancellationToken)
+    /// <summary>
+    /// The answer to a lock whose marker did not reach the shared store: the lock is saved and the
+    /// sessions are revoked, but the access tokens the account already holds keep working until they
+    /// expire. A 503 (not a success) so the administrator learns it and retries the lock, which
+    /// re-writes the marker.
+    /// </summary>
+    private static Error LockMarkerNotWritten() =>
+        Error.Unavailable(
+            LockMarkerNotWrittenCode,
+            "The account is locked and signed out, but its current access tokens could not be revoked. Try locking it again.",
+            nameof(SetLockedAsync));
+
+    private async Task<bool> WriteMarkerAsync(UserIdentifierType userId, CancellationToken cancellationToken)
     {
         try
         {
             await markerWriter.MarkDeletedAsync(userId, cancellationToken).ConfigureAwait(false);
+            return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // The lock is saved: a cache fault must not report it as failed.
+            // The lock is saved, so the save is not undone; the caller surfaces the failed marker.
             LogMarkerWriteFailed(logger, userId, ex);
+            return false;
         }
     }
 
