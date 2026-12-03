@@ -46,7 +46,7 @@ internal static class IdempotencyMetrics
     private static readonly Counter<long> ConflictCounter = Meter.CreateCounter<long>(
         "idempotency.conflict",
         unit: "{request}",
-        description: "Duplicate requests rejected, tagged by kind (body_mismatch or in_flight).");
+        description: "Duplicate requests rejected, tagged by kind (body_mismatch, target_mismatch or in_flight).");
 
     private static readonly Counter<long> DegradedCounter = Meter.CreateCounter<long>(
         "idempotency.degraded",
