@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using MMCA.Common.Shared.Auth.Requests;
 using MMCA.Common.Shared.Auth.Responses;
 
@@ -94,7 +95,18 @@ public sealed class DirectApiTokenRefresher(
                 : TokenAcquisition.Unavailable;
         }
 
-        var result = await response.Content.ReadFromJsonAsync<AuthenticationResponse>(cancellationToken);
+        AuthenticationResponse result;
+        try
+        {
+            result = await response.Content.ReadFromJsonAsync<AuthenticationResponse>(cancellationToken);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            // A 2xx whose body is not the token document (a proxy or portal page, a truncated or
+            // version-skewed body) says nothing about the session: keep the pair and retry later.
+            return TokenAcquisition.Unavailable;
+        }
+
         if (string.IsNullOrWhiteSpace(result.AccessToken))
         {
             return TokenAcquisition.NoSession;

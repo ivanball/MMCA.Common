@@ -52,8 +52,6 @@ public sealed class ServerTokenStorageService(
     ITokenRefresher tokenRefresher,
     TimeProvider? timeProvider) : ISessionAwareTokenStorage
 {
-    private static readonly TimeSpan ExpirySkew = TimeSpan.FromSeconds(30);
-
     /// <summary>How long a "no session" answer is remembered on the circuit before the next hydrate.</summary>
     private static readonly TimeSpan AnonymousGrace = TimeSpan.FromSeconds(15);
 
@@ -95,7 +93,7 @@ public sealed class ServerTokenStorageService(
         }
 
         // Interactive circuit: in-memory token, re-acquired from the cookie via JS when missing/near-expiry.
-        if (JwtTokenInfo.IsFresh(_accessToken, ExpirySkew))
+        if (JwtTokenInfo.IsFresh(_accessToken, JwtTokenInfo.DefaultExpirySkew))
         {
             return _accessToken;
         }
@@ -332,7 +330,7 @@ public sealed class ServerTokenStorageService(
             _sessionHeld = true;
         }
 
-        return token is null || JwtTokenInfo.IsFresh(token, ExpirySkew);
+        return token is null || JwtTokenInfo.IsFresh(token, JwtTokenInfo.DefaultExpirySkew);
     }
 
     /// <summary>
