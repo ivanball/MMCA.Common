@@ -11,6 +11,8 @@
     <Compile Include="..\..\Build\DependencyInjection\ServiceCollectionDecoration.cs" Link="DependencyInjection\ServiceCollectionDecoration.cs" />
     <!-- The Redis fixed-window increment, shared with MMCA.Common.API's distributed rate limiter. -->
     <Compile Include="..\..\Build\Redis\RedisCounterScript.cs" Link="Redis\RedisCounterScript.cs" />
+    <!-- The open-circuit window both fail-soft Redis counters skip Redis through during an outage. -->
+    <Compile Include="..\..\Build\Redis\RedisOutageCircuit.cs" Link="Redis\RedisOutageCircuit.cs" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="MMCA.Common.Infrastructure.Tests" />

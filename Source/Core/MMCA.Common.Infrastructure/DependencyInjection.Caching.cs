@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.OutputCaching.StackExchangeRedis;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Hybrid;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -43,7 +42,13 @@ public static partial class DependencyInjection
             // calls the parameterless overload.
             if (configuration is not null)
             {
-                services.Configure<CacheKeyPrefixOptions>(configuration.GetSection(CacheKeyPrefixOptions.SectionName));
+                // A non-empty prefix must end in ':' (it is concatenated verbatim, so "adc" would
+                // yield keys like "adchc:..."), checked at startup like the rest of the section.
+                services.AddOptions<CacheKeyPrefixOptions>()
+                    .Bind(configuration.GetSection(CacheKeyPrefixOptions.SectionName))
+                    .ValidateOnStart();
+                services.TryAddEnumerable(
+                    ServiceDescriptor.Singleton<IValidateOptions<CacheKeyPrefixOptions>, CacheKeyPrefixOptionsValidator>());
 
                 services.AddOptions<CacheSettings>()
                     .Bind(configuration.GetSection(CacheSettings.SectionName))
@@ -92,10 +97,11 @@ public static partial class DependencyInjection
                         "paired with AddRedisCaching()) so ICacheService uses the shared store.");
                 }
 
-                // In-process: the keyspace is private to this process, so no prefix is needed.
-                return new MemoryCacheService(
-                    sp.GetRequiredService<IMemoryCache>(),
-                    sp.GetService<IOptions<CacheSettings>>());
+                // In-process: the keyspace is private to this process, so no prefix is needed. The
+                // store owns a size-limited cache instance (Cache:MemoryEntryLimit) rather than the
+                // shared IMemoryCache, whose other writers set no entry size and would throw under a
+                // limit; the container disposes the store and the store its instance.
+                return MemoryCacheService.CreateOwned(sp.GetService<IOptions<CacheSettings>>());
             });
 
             // Cross-replica mutual exclusion, registered alongside the cache because all five

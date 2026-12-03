@@ -39,6 +39,8 @@
     <Compile Include="..\..\Build\RateLimiting\RemainingWindowFixedWindowRateLimiter.cs" Link="RateLimiting\RemainingWindowFixedWindowRateLimiter.cs" />
     <!-- The Redis fixed-window increment, shared with MMCA.Common.Infrastructure's counter store. -->
     <Compile Include="..\..\Build\Redis\RedisCounterScript.cs" Link="Redis\RedisCounterScript.cs" />
+    <!-- The open-circuit window both fail-soft Redis counters skip Redis through during an outage. -->
+    <Compile Include="..\..\Build\Redis\RedisOutageCircuit.cs" Link="Redis\RedisOutageCircuit.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\README.md" Pack="true" PackagePath="\" />

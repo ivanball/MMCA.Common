@@ -173,9 +173,18 @@ public static class AiServiceCollectionExtensions
 
             // A cache the host never registered would make every call throw at resolve time, so the
             // opt-in needs both halves: the switch AND a store to write to.
+            // The store is wrapped so every key carries this application's namespace: the response
+            // cache keys on a hash of the request, so two applications on one Redis server sending
+            // the same prompt would otherwise share one entry.
             if (settings.EnableCache && services.Any(descriptor => descriptor.ServiceType == typeof(IDistributedCache)))
             {
-                builder = builder.UseDistributedCache();
+                builder = builder.Use((inner, serviceProvider) => new DistributedCachingChatClient(
+                    inner,
+                    new NamespacedDistributedCache(
+                        serviceProvider.GetRequiredService<IDistributedCache>(),
+                        NamespacedDistributedCache.ResolvePrefix(
+                            serviceProvider.GetService<IConfiguration>() ?? configuration,
+                            serviceProvider.GetService<IHostEnvironment>()))));
             }
 
             var enableSensitiveData = IsDevelopmentHost(services);

@@ -280,6 +280,35 @@ public sealed class RedisFixedWindowRateLimiterTests
         nextWindow.IsAcquired.Should().BeTrue("a window rollover resets the local count, as it resets the Redis key");
     }
 
+    // CA-8 / C7: after one fault the connection's circuit opens, so the following requests take the
+    // fault answer without waiting on Redis again until the window passes.
+    [Fact]
+    public async Task AcquireAsync_AfterAFault_SkipsRedisUntilTheCircuitWindowPasses()
+    {
+        var database = new Mock<IDatabase>();
+        database.SetupSequence(d => d.ScriptEvaluateAsync(It.IsAny<string>(), It.IsAny<RedisKey[]>(), It.IsAny<RedisValue[]>(), It.IsAny<CommandFlags>()))
+            .ThrowsAsync(new RedisConnectionException(ConnectionFailureType.UnableToConnect, CommandFlags.None, "down", innerException: null, CommandStatus.Unknown))
+            .ReturnsAsync(RedisResult.Create((RedisValue)1L));
+        var connection = new Mock<IConnectionMultiplexer>();
+        connection.Setup(c => c.GetDatabase(It.IsAny<int>(), It.IsAny<object?>())).Returns(database.Object);
+        var time = new FakeTimeProvider(FixedInstant);
+        await using var sut = new RedisFixedWindowRateLimiter(
+            connection.Object, "auth-ip:203.0.113.9", 1, NullLogger.Instance, time, countLocallyOnFault: true);
+
+        using var faulted = await sut.AcquireAsync();
+        using var skipped = await sut.AcquireAsync();
+
+        faulted.IsAcquired.Should().BeTrue("the fault is answered from the local count");
+        skipped.IsAcquired.Should().BeFalse("the open circuit answers from the same local count, now past the limit");
+        database.Invocations.Should().HaveCount(1, "only the request that faulted reached Redis");
+
+        time.Advance(TimeSpan.FromSeconds(11));
+        using var probe = await sut.AcquireAsync();
+
+        probe.IsAcquired.Should().BeTrue("the probe reached Redis, which counted 1");
+        database.Invocations.Should().HaveCount(2);
+    }
+
     // A request asking for more permits than the window can ever hold is rejected without a round
     // trip: incrementing for it would burn the whole window's allowance on a request that can
     // never be satisfied.

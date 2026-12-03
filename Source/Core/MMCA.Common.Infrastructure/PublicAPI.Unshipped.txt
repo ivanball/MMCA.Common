@@ -1,1 +1,6 @@
 #nullable enable
+*REMOVED*static MMCA.Common.Infrastructure.Caching.CacheOptions.Create(System.TimeSpan? expiration) -> Microsoft.Extensions.Caching.Distributed.DistributedCacheEntryOptions!
+*REMOVED*static MMCA.Common.Infrastructure.Caching.CacheOptions.DefaultExpiration.get -> Microsoft.Extensions.Caching.Distributed.DistributedCacheEntryOptions!
+const MMCA.Common.Infrastructure.Caching.CacheSettings.DefaultMemoryEntryLimit = 100000 -> int
+MMCA.Common.Infrastructure.Caching.CacheSettings.MemoryEntryLimit.get -> int
+MMCA.Common.Infrastructure.Caching.CacheSettings.MemoryEntryLimit.init -> void

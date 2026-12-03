@@ -55,6 +55,37 @@ public sealed class CacheKeyPrefixOptions
     public string CrossServiceKeyPrefix { get; init; } = string.Empty;
 }
 
+/// <summary>
+/// Refuses a <see cref="CacheKeyPrefixOptions"/> prefix that is set but does not end in <c>:</c>.
+/// Both prefixes are concatenated verbatim, so <c>"adc"</c> would yield keys like <c>adchc:...</c>
+/// and a prefix invalidation could never name the boundary.
+/// </summary>
+internal sealed class CacheKeyPrefixOptionsValidator : IValidateOptions<CacheKeyPrefixOptions>
+{
+    /// <inheritdoc />
+    public ValidateOptionsResult Validate(string? name, CacheKeyPrefixOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        List<string>? failures = null;
+        Check(options.KeyPrefix, "Cache:KeyPrefix", ref failures);
+        Check(options.CrossServiceKeyPrefix, "Cache:CrossServiceKeyPrefix", ref failures);
+
+        return failures is null ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
+
+    private static void Check(string? prefix, string key, ref List<string>? failures)
+    {
+        if (string.IsNullOrEmpty(prefix) || prefix[^1] == ':')
+        {
+            return;
+        }
+
+        (failures ??= []).Add(
+            $"{key} '{prefix}' must end with ':' (for example '{prefix}:'), or be left empty to take the framework default.");
+    }
+}
+
 /// <summary>Applies <see cref="CacheKeyPrefixOptions.KeyPrefix"/> to cache keys.</summary>
 internal sealed class CacheKeyNamespace(string prefix)
 {

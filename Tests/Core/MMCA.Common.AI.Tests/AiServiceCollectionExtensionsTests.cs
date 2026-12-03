@@ -1,4 +1,6 @@
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -163,6 +165,82 @@ public sealed class AiServiceCollectionExtensionsTests
 
         provider.GetRequiredService<IChatClient>()
             .GetService(typeof(DistributedCachingChatClient)).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task EnableCache_PrefixesEveryKeyWithTheApplicationNamespace()
+    {
+        var store = new RecordingDistributedCache();
+        using var inner = new StubChatClient();
+        await using var provider = BuildOverSharedStore(store, "app-a", inner);
+
+        await provider.GetRequiredService<IChatClient>().GetResponseAsync(
+            [new ChatMessage(ChatRole.User, "score this")],
+            options: null,
+            TestContext.Current.CancellationToken);
+
+        store.Keys.Should().NotBeEmpty();
+        store.Keys.Should().OnlyContain(key => key.StartsWith("app-a:ai:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task EnableCache_TwoApplicationsOnOneStore_DoNotShareACachedResponse()
+    {
+        var store = new RecordingDistributedCache();
+        using var innerA = new StubChatClient();
+        using var innerB = new StubChatClient();
+        await using var appA = BuildOverSharedStore(store, "app-a", innerA);
+        await using var appB = BuildOverSharedStore(store, "app-b", innerB);
+        List<ChatMessage> prompt = [new ChatMessage(ChatRole.User, "the same prompt")];
+
+        await appA.GetRequiredService<IChatClient>().GetResponseAsync(prompt, options: null, TestContext.Current.CancellationToken);
+        await appB.GetRequiredService<IChatClient>().GetResponseAsync(prompt, options: null, TestContext.Current.CancellationToken);
+
+        innerB.CallCount.Should().Be(1, because: "a response cached by another application must never be served here");
+    }
+
+    private static ServiceProvider BuildOverSharedStore(IDistributedCache store, string applicationNamespace, StubChatClient inner)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(store);
+        services.AddMmcaChatClient(
+            EnabledConfiguration(("Ai:EnableCache", "true"), ("Application:Namespace", applicationNamespace)),
+            _ => inner);
+        return services.BuildServiceProvider();
+    }
+
+    /// <summary>An in-memory store shared by two hosts that records every key written.</summary>
+    private sealed class RecordingDistributedCache : IDistributedCache
+    {
+        private readonly MemoryDistributedCache _inner = new(Options.Create(new MemoryDistributedCacheOptions()));
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> _keys = new();
+
+        public IReadOnlyCollection<string> Keys => _keys;
+
+        public byte[]? Get(string key) => _inner.Get(key);
+
+        public Task<byte[]?> GetAsync(string key, CancellationToken token = default) => _inner.GetAsync(key, token);
+
+        public void Set(string key, byte[] value, DistributedCacheEntryOptions options)
+        {
+            _keys.Enqueue(key);
+            _inner.Set(key, value, options);
+        }
+
+        public Task SetAsync(string key, byte[] value, DistributedCacheEntryOptions options, CancellationToken token = default)
+        {
+            _keys.Enqueue(key);
+            return _inner.SetAsync(key, value, options, token);
+        }
+
+        public void Refresh(string key) => _inner.Refresh(key);
+
+        public Task RefreshAsync(string key, CancellationToken token = default) => _inner.RefreshAsync(key, token);
+
+        public void Remove(string key) => _inner.Remove(key);
+
+        public Task RemoveAsync(string key, CancellationToken token = default) => _inner.RemoveAsync(key, token);
     }
 
     [Fact]
