@@ -10,8 +10,8 @@ namespace MMCA.Common.API.SessionCookies;
 
 /// <summary>
 /// Maps the session-cookie endpoints. <c>DELETE /auth/session-cookie</c> lets the browser clear the
-/// HttpOnly auth cookies at logout; <c>/auth/session/token</c> (POST) is the same-origin
-/// "validate-or-refresh" endpoint the browser polls to hydrate its in-memory claims, answered with a
+/// HttpOnly auth cookies (and a view-as overlay with them) at logout; <c>/auth/session/token</c> (POST)
+/// is the same-origin "validate-or-refresh" endpoint the browser polls to hydrate its in-memory claims, answered with a
 /// claims-only <see cref="SessionClaimsToken"/>, never the credential. The server is the only writer of
 /// the cookies (<see cref="ISessionCookieStore"/> and the server-side refresher): no endpoint takes a
 /// token from the browser. The cookies are read by <see cref="CookieTokenReader"/> during SSR prerender
@@ -39,7 +39,9 @@ public static class SessionCookieEndpoints
             // The DELETE clears the cookie jar at logout, so it runs whether or not a session is still
             // valid and declares anonymity explicitly: under the default fallback authorization policy
             // (SEC-Common-16) an undeclared endpoint requires an authenticated caller. A cross-site
-            // request is refused, so another site cannot sign the user out.
+            // request is refused, so another site cannot sign the user out. A view-as overlay (ADR-137)
+            // is expired with them: signing out ends the view too, so the next sign-in never opens on
+            // the viewed account.
             endpoints.MapDelete("/auth/session-cookie", (HttpContext httpContext, IWebHostEnvironment env, IOptions<SessionCookieSettings> settings) =>
             {
                 if (IsCrossSite(httpContext.Request))
@@ -48,6 +50,11 @@ public static class SessionCookieEndpoints
                 }
 
                 SessionCookieJar.Delete(httpContext, env, settings.Value.SameSite);
+                if (ViewAsOverlayCookie.IsPresent(httpContext.Request))
+                {
+                    ViewAsOverlayCookie.Delete(httpContext, settings.Value.SameSite);
+                }
+
                 return Results.NoContent();
             })
             .ExcludeFromDescription()
