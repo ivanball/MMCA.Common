@@ -155,7 +155,7 @@ public sealed class MultiSourceSqliteIntegrationTests : IDisposable
             order => order.CustomerId,
             customer => customer.Id,
             _unitOfWork.GetReadRepository<MultiSourceCustomer, int>(),
-            (order, customers) => order.Customer = customers.FirstOrDefault(),
+            (order, customer) => order.Customer = customer,
             CancellationToken.None);
 
         orders.Should().HaveCount(2);

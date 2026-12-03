@@ -32,6 +32,7 @@ public sealed class NotificationHubTests
         var groups = new Mock<IGroupManager>();
         var context = new Mock<HubCallerContext>();
         context.SetupGet(c => c.ConnectionId).Returns(ConnectionId);
+        context.SetupGet(c => c.Items).Returns(new Dictionary<object, object?>());
         context.SetupGet(c => c.User).Returns(new ClaimsPrincipal(
             new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "7")], authenticationType: "TestAuth")));
 
