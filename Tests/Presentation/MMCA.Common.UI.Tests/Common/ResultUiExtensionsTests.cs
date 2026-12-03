@@ -700,6 +700,27 @@ public sealed class ResultUiExtensionsTests
         spanish.Should().NotBe(englishMessage, "the timeout is localized by its code");
     }
 
+    // UI-403 residual: a 2xx body the client could not deserialize carries the raw serializer text as
+    // its message; it is localized by code so the user never reads that text.
+    [Theory]
+    [InlineData("en-US", "The server sent a response the app could not read. Please try again, or refresh the page.")]
+    [InlineData("es-ES", "El servidor envi\u00F3 una respuesta que la aplicaci\u00F3n no pudo leer. Int\u00E9ntelo de nuevo o actualice la p\u00E1gina.")]
+    public async Task AMalformedSuccessBody_IsLocalizedByCode_NotShownAsSerializerText(string culture, string expected)
+    {
+        using var response = new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent("<html>not json</html>"),
+        };
+        var result = await ProblemDetailsResultReader.ReadAsync<int[]>(response, cancellationToken: CancellationToken.None);
+        var error = result.Errors.Should().ContainSingle().Subject;
+        error.Code.Should().Be(ProblemDetailsResultReader.MalformedResponseCode);
+
+        var message = Under(culture, () => result.LocalizedErrorMessage(new PageLocalizer()));
+
+        message.Should().Be(expected);
+        message.Should().NotBe(error.Message, "the serializer's own text is diagnostic detail, not a user message");
+    }
+
     [Fact]
     public void AServerPhrasedMessage_IsStillShownVerbatim()
     {

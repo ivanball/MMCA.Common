@@ -176,6 +176,23 @@ public sealed class ChildEntityServiceBaseTests
         key.Should().BeNull("a DELETE is naturally idempotent");
     }
 
+    // UI-402: the join DELETE goes through the shared retry path like EntityServiceBase.DeleteAsync.
+    [Fact]
+    public async Task DeleteByIdAsync_WhenAnAttemptFails_RetriesThroughTheSharedPolicy()
+    {
+        var attempts = 0;
+        var (sut, _) = CreateSut(_ =>
+        {
+            attempts++;
+            return new HttpResponseMessage(attempts == 1 ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.NoContent);
+        });
+
+        var result = await sut.RemoveAsync("42", TestContext.Current.CancellationToken);
+
+        result.IsSuccess.Should().BeTrue("a DELETE is replay-safe, so a 503 is retried instead of failing the remove");
+        attempts.Should().Be(2);
+    }
+
     // == Bearer-token plumbing ==
     [Fact]
     public async Task PostAsyncAndDeleteByIdAsync_AttachBearerTokenToEveryRequest()

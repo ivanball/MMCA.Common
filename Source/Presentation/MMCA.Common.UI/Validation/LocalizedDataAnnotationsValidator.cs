@@ -7,15 +7,23 @@ using MMCA.Common.UI.Resources;
 namespace MMCA.Common.UI.Validation;
 
 /// <summary>
-/// Drop-in replacement for <c>&lt;DataAnnotationsValidator /&gt;</c> inside an <c>EditForm</c> that
-/// resolves every <c>ErrorMessage</c> as a resource key (ADR-027). It runs the same DataAnnotations
-/// rules through <see cref="DataAnnotationsModelValidator"/>, the localizing path the MudForm pages
-/// already use, and writes the results into the form's <see cref="EditContext"/>, so fields bound
-/// with <c>For</c> show the translated message. A message that is not a known key passes through
-/// unchanged, exactly as with the stock validator.
+/// Replacement for <c>&lt;DataAnnotationsValidator /&gt;</c> inside an <c>EditForm</c> whose model
+/// uses property-level attributes only, resolving every <c>ErrorMessage</c> as a resource key
+/// (ADR-027). It runs the DataAnnotations property rules through
+/// <see cref="DataAnnotationsModelValidator"/>, the localizing path the MudForm pages already use,
+/// and writes the results into the form's <see cref="EditContext"/>, so fields bound with <c>For</c>
+/// show the translated message. A message that is not a known key passes through unchanged, exactly
+/// as with the stock validator.
 /// <para>
 /// A field is re-validated when it changes, and every public property of the model is validated
 /// when the form is submitted.
+/// </para>
+/// <para>
+/// It is not a full drop-in: the submit pass validates property by property, so it does NOT run
+/// <see cref="System.ComponentModel.DataAnnotations.IValidatableObject.Validate"/> or a class-level
+/// <see cref="System.ComponentModel.DataAnnotations.ValidationAttribute"/>, both of which the stock
+/// validator runs. Express a cross-field rule as a property attribute (<c>[Compare]</c>, as the
+/// register and reset-password models do), or keep the stock validator for such a model.
 /// </para>
 /// </summary>
 public sealed class LocalizedDataAnnotationsValidator : ComponentBase, IDisposable
