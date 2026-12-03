@@ -79,6 +79,51 @@ public sealed class OAuthFlowStateStoreTests
             "a replayed completion must not find a live attempt waiting for it");
     }
 
+    // UI-205: one pending slot let a second tab overwrite the first, and let any completion with a
+    // wrong or missing state consume the legitimate attempt. Both are pinned here.
+    [Fact]
+    public async Task TryCompleteAsync_WithTwoAttemptsStarted_CompletesEachOnce()
+    {
+        var sut = new OAuthFlowStateStore(_store, _time);
+        var first = await sut.BeginAsync(TestContext.Current.CancellationToken);
+        var second = await sut.BeginAsync(TestContext.Current.CancellationToken);
+
+        (await sut.TryCompleteAsync(first, TestContext.Current.CancellationToken)).Should().BeTrue("the first tab's callback still belongs to this client");
+        (await sut.TryCompleteAsync(second, TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await sut.TryCompleteAsync(first, TestContext.Current.CancellationToken)).Should().BeFalse("each value is good once");
+        _store.Keys.Should().NotContain(OAuthFlowStateStore.StorageKey, "the key goes once no attempt is left");
+    }
+
+    [Theory]
+    [InlineData("a-stale-or-forged-state")]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task TryCompleteAsync_WithAStrayCompletion_RefusesWithoutConsumingThePendingAttempt(string? strayState)
+    {
+        var sut = new OAuthFlowStateStore(_store, _time);
+        var state = await sut.BeginAsync(TestContext.Current.CancellationToken);
+
+        (await sut.TryCompleteAsync(strayState, TestContext.Current.CancellationToken)).Should().BeFalse();
+
+        (await sut.TryCompleteAsync(state, TestContext.Current.CancellationToken)).Should().BeTrue(
+            "a stray completion must not burn the attempt the real callback is about to complete");
+    }
+
+    [Fact]
+    public async Task BeginAsync_PastTheCap_DropsTheOldestAttempt()
+    {
+        var sut = new OAuthFlowStateStore(_store, _time);
+        var states = new List<string?>();
+        for (var i = 0; i < 6; i++)
+        {
+            states.Add(await sut.BeginAsync(TestContext.Current.CancellationToken));
+        }
+
+        (await sut.TryCompleteAsync(states[0], TestContext.Current.CancellationToken)).Should().BeFalse("the list is bounded");
+        (await sut.TryCompleteAsync(states[1], TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await sut.TryCompleteAsync(states[5], TestContext.Current.CancellationToken)).Should().BeTrue();
+    }
+
     [Fact]
     public async Task TryCompleteAsync_AfterTheAttemptExpires_Refuses()
     {

@@ -4,8 +4,9 @@ namespace MMCA.Common.UI.Pages.Auth.Links;
 
 /// <summary>
 /// Reads the address and single-use token an emailed link carries (<c>email</c> and <c>token</c>
-/// pairs, in the URL fragment or, as a fallback, the query string) for the confirm-email and
-/// reset-password pages, whose links have the same shape. Pure: it holds no page state.
+/// pairs, in the URL fragment or, as a fallback, the query string) for the confirm-email,
+/// reset-password and sign-in link pages, whose links have the same shape, so a link with a duplicated
+/// pair resolves the same way on each (the first pair wins). Pure: it holds no page state.
 /// </summary>
 internal static class EmailedLinkReader
 {

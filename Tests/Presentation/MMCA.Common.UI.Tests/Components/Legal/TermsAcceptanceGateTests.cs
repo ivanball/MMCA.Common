@@ -292,6 +292,24 @@ public sealed class TermsAcceptanceGateTests : BunitTestBase
     private void StandingIs(Result<LegalAcceptanceDTO> standing) =>
         _legal.Setup(l => l.GetAsync(It.IsAny<CancellationToken>())).ReturnsAsync(standing);
 
+    // UI-505: under view-as the principal is the viewed user. Their standing is not the staff user's
+    // to accept, and the accept POST is a write view-as refuses, so the dialog could be neither
+    // satisfied nor dismissed. The gate never reads the standing and never opens.
+    [Fact]
+    public void WhenViewingAsAnotherUser_ShowsNoDialogAndNeverReadsTheStanding()
+    {
+        StandingIs(Result.Success(LegalAcceptanceDTO.Evaluate("v2", acceptedVersion: null, acceptedOn: null)));
+        var providers = RenderMudProviders();
+        var viewed = TestPrincipal.AuthenticatedUser(userId: "42", name: "Viewed User");
+        ((System.Security.Claims.ClaimsIdentity)viewed.Identity!).AddClaim(
+            new System.Security.Claims.Claim(MMCA.Common.Shared.Auth.AuthClaimTypes.ViewAsActor, "7"));
+
+        RenderAs<TermsAcceptanceGate>(viewed, _ => { });
+
+        providers.Dialog.FindAll("h2").Should().BeEmpty();
+        _legal.Verify(l => l.GetAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     private MudProviderHandles RenderSignedIn()
     {
         var providers = RenderMudProviders();
