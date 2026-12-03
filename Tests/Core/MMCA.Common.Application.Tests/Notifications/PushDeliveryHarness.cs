@@ -149,6 +149,9 @@ internal sealed class PushDeliveryHarness
     public SendPushNotificationHandler CreateSendHandler() =>
         new(UnitOfWork.Object, RecipientProvider.Object, Scheduler.Object, Mapper, new CapturingLogger<SendPushNotificationHandler>(Log));
 
+    public DeliverPushNotificationPageDeadLetterHandler CreateDeadLetterHandler() =>
+        new(UnitOfWork.Object, new CapturingLogger<DeliverPushNotificationPageDeadLetterHandler>(Log));
+
     public DeliverPushNotificationPageInternalCommandHandler CreatePageHandler() =>
         new(
             UnitOfWork.Object,

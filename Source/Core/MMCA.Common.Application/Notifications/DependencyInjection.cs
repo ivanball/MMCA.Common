@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
 using MMCA.Common.Application.Interfaces.Mapping;
+using MMCA.Common.Application.InternalCommands;
 using MMCA.Common.Application.Notifications.PushNotifications.DTOs;
 using MMCA.Common.Application.Notifications.PushNotifications.UseCases.GetHistory;
 using MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send;
@@ -81,6 +82,11 @@ public static class DependencyInjection
             // so the decorators wrap it and the internal-command processor finds it.
             services.TryAddScoped<ICommandHandler<DeliverPushNotificationPageInternalCommand, Result>,
                 DeliverPushNotificationPageInternalCommandHandler>();
+
+            // A dead-lettered page ends the walk; this marks the notification failed instead of
+            // leaving it pending forever (run by the internal-command processor after the stamp).
+            services.TryAddEnumerable(ServiceDescriptor.Scoped<IInternalCommandDeadLetterHandler<DeliverPushNotificationPageInternalCommand>,
+                DeliverPushNotificationPageDeadLetterHandler>());
 
             // No default recipient provider: the host registers its own (before or after this call),
             // and startup fails, naming the registration, when none is registered.

@@ -440,7 +440,7 @@ public sealed partial class InternalCommandProcessor(
         {
             // No handler registered in this host. A deployment fact, not a transient failure, so it
             // is terminal for the same reason an unresolvable type is.
-            await DeadLetterAsync(context, row, claimToken, $"No command handler is registered for {row.CommandType}", "handler_missing", cancellationToken)
+            await DeadLetterAsync(context, row, claimToken, $"No command handler is registered for {row.CommandType}", "handler_missing", cancellationToken, command)
                 .ConfigureAwait(false);
             LogHandlerMissing(logger, row.Id, row.CommandType);
             return true;
@@ -456,7 +456,7 @@ public sealed partial class InternalCommandProcessor(
 
         onFailedAttempt?.Invoke();
         return await RecordFailedAttemptAsync(
-            context, row, claimToken, result, failure, commandTypeTag, activity, cancellationToken)
+            context, row, claimToken, result, failure, commandTypeTag, activity, cancellationToken, command)
             .ConfigureAwait(false);
     }
 
@@ -467,6 +467,11 @@ public sealed partial class InternalCommandProcessor(
     /// the difference an operator cares about is WHY, not which mechanism reported it.
     /// </summary>
     /// <returns><see langword="true"/> when the row was dead-lettered, false when it will retry.</returns>
+    /// <remarks>
+    /// <paramref name="command"/> is the deserialized command when the caller has it; a caller that
+    /// charges an attempt without executing (a cooling lane) passes none, and a dead letter then
+    /// deserializes the row for its callbacks.
+    /// </remarks>
     internal async Task<bool> RecordFailedAttemptAsync(
         ApplicationDbContext context,
         InternalCommandMessage row,
@@ -475,7 +480,8 @@ public sealed partial class InternalCommandProcessor(
         Exception? failure,
         KeyValuePair<string, object?> commandTypeTag,
         Activity? activity,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IInternalCommand? command = null)
     {
         var reason = failure is null ? "result_failure" : "exception";
         var message = failure is null ? DescribeErrors(result!) : ExceptionChain.Describe(failure);
@@ -493,7 +499,7 @@ public sealed partial class InternalCommandProcessor(
         }
         if (attempts >= Settings.MaxAttempts)
         {
-            await DeadLetterAsync(context, row, claimToken, message, "attempts_exhausted", cancellationToken)
+            await DeadLetterAsync(context, row, claimToken, message, "attempts_exhausted", cancellationToken, command)
                 .ConfigureAwait(false);
             LogAttemptsExhausted(logger, row.Id, row.CommandType, attempts, message);
             return true;
@@ -560,7 +566,7 @@ public sealed partial class InternalCommandProcessor(
     }
 
     /// <summary>Stamps a completed row, guarded by this replica's claim token.</summary>
-    private Task CompleteAsync(
+    private Task<bool> CompleteAsync(
         ApplicationDbContext context,
         InternalCommandMessage row,
         Guid claimToken,
@@ -587,7 +593,7 @@ public sealed partial class InternalCommandProcessor(
     /// outright because the poll skips leased rows: parking the row under its own lease is what turns
     /// the backoff into an actual wait rather than an immediate re-attempt on the next signal.
     /// </summary>
-    private Task ScheduleRetryAsync(
+    private Task<bool> ScheduleRetryAsync(
         ApplicationDbContext context,
         InternalCommandMessage row,
         Guid claimToken,
@@ -609,20 +615,28 @@ public sealed partial class InternalCommandProcessor(
                 cancellationToken));
     }
 
-    /// <summary>Abandons a row, recording why, and releases its lease so nothing re-claims it.</summary>
+    /// <summary>
+    /// Abandons a row, recording why, and releases its lease so nothing re-claims it. When the stamp
+    /// matched (this replica still held the claim), runs the command type's dead-letter callbacks.
+    /// </summary>
+    /// <remarks>
+    /// The deserialized command is passed when the caller has it; otherwise the row is deserialized
+    /// for the callbacks, and a row that cannot be has none to run.
+    /// </remarks>
     private async Task DeadLetterAsync(
         ApplicationDbContext context,
         InternalCommandMessage row,
         Guid claimToken,
         string message,
         string reason,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IInternalCommand? command = null)
     {
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         var attempts = row.Attempts + 1;
         var truncated = ColumnWidth.Truncate(message, MaxErrorLength);
 
-        await StampAsync(
+        var stamped = await StampAsync(
             context,
             row.Id,
             claimToken,
@@ -638,6 +652,64 @@ public sealed partial class InternalCommandProcessor(
             1,
             new KeyValuePair<string, object?>("command_type", row.CommandType),
             new KeyValuePair<string, object?>("reason", reason));
+
+        if (stamped && (command ?? TryDeserialize(row)) is { } deadCommand)
+        {
+            await NotifyDeadLetterAsync(row, deadCommand, new InternalCommandDeadLetterNotice(row.Id, reason, truncated ?? message, attempts), cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>The row's command, or <see langword="null"/> when its type or payload cannot be read.</summary>
+    private static IInternalCommand? TryDeserialize(InternalCommandMessage row)
+    {
+        try
+        {
+            return row.DeserializeCommand();
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Runs the dead-letter callbacks (<see cref="IInternalCommandDeadLetterHandler{TCommand}"/>) in a
+    /// fresh scope with the row's origin restored, as the command itself ran. Best-effort: the row is
+    /// already dead-lettered, so a failing callback is logged and not retried.
+    /// </summary>
+    private async Task NotifyDeadLetterAsync(
+        InternalCommandMessage row,
+        IInternalCommand command,
+        InternalCommandDeadLetterNotice notice,
+        CancellationToken cancellationToken)
+    {
+        using var scope = scopeFactory.CreateScope();
+        using var origin = AmbientOrigin.Restore(
+            scope.ServiceProvider,
+            row.UserId,
+            row.UserRoles,
+            row.UserPermissions,
+            row.TenantId,
+            row.CorrelationId,
+            PrincipalAuthenticationType);
+
+        try
+        {
+            await InternalCommandDispatcher
+                .NotifyDeadLetterAsync(scope.ServiceProvider, command, notice, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+#pragma warning disable CA1031 // Best-effort callback after the row is already dead-lettered; the failure is logged, never retried
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            LogDeadLetterCallbackFailed(logger, row.Id, row.CommandType, ex);
+        }
     }
 
     /// <summary>
@@ -653,7 +725,8 @@ public sealed partial class InternalCommandProcessor(
     /// expression over EF's setter builder, so the callers below read as ordinary
     /// <c>ExecuteUpdateAsync</c> calls and this method owns only the guard and the lost-lease log.
     /// </param>
-    private async Task StampAsync(
+    /// <returns><see langword="true"/> when the row was stamped; false when the lease was lost.</returns>
+    private async Task<bool> StampAsync(
         ApplicationDbContext context,
         Guid id,
         Guid claimToken,
@@ -667,7 +740,10 @@ public sealed partial class InternalCommandProcessor(
         if (stamped == 0)
         {
             LogLeaseLost(logger, id);
+            return false;
         }
+
+        return true;
     }
 
     /// <summary>
@@ -768,4 +844,7 @@ public sealed partial class InternalCommandProcessor(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Internal command {CommandId} outlived its claim lease; its outcome was discarded because another replica now owns the row")]
     private static partial void LogLeaseLost(ILogger logger, Guid commandId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Internal command {CommandId} ({CommandType}) was dead-lettered, but a dead-letter callback failed; the row stays dead-lettered and the callback is not retried")]
+    private static partial void LogDeadLetterCallbackFailed(ILogger logger, Guid commandId, string commandType, Exception exception);
 }

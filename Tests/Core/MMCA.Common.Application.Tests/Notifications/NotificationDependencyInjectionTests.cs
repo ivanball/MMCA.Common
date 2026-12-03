@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
+using MMCA.Common.Application.InternalCommands;
 using MMCA.Common.Application.Notifications;
 using MMCA.Common.Application.Notifications.PushNotifications.DTOs;
 using MMCA.Common.Application.Notifications.PushNotifications.UseCases.GetHistory;
@@ -35,6 +36,18 @@ public sealed class NotificationDependencyInjectionTests
 
         descriptor.Should().NotBeNull();
         descriptor!.ImplementationType.Should().Be(expectedImplementation);
+    }
+
+    // NTF-2: the dead-letter callback that keeps a notification from staying pending forever.
+    [Fact]
+    public void AddNotificationApplicationServices_RegistersTheDeliveryPageDeadLetterHandler()
+    {
+        var services = new ServiceCollection();
+        services.AddNotificationApplicationServices();
+
+        services.Should().ContainSingle(d =>
+            d.ServiceType == typeof(IInternalCommandDeadLetterHandler<DeliverPushNotificationPageInternalCommand>)
+            && d.ImplementationType == typeof(DeliverPushNotificationPageDeadLetterHandler));
     }
 
     [Fact]
