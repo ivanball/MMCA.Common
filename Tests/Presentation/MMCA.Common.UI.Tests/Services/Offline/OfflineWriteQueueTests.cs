@@ -781,15 +781,22 @@ public sealed class OfflineWriteQueueTests : IDisposable
         Stored().Should().ContainSingle().Which.Attempts.Should().Be(1);
     }
 
-    // Rule 13: handler exceptions
-    [Fact]
-    public async Task Replay_HandlerThrows_TreatedAsTransient()
+    // Rule 13: handler exceptions. A transport-shaped throw (the faults HttpResultExecutor maps to a
+    // transport failure) stops the pass, since every later write would meet the same dead network;
+    // any other throw is about its own write, so it is kept like an unexpected error and the pass
+    // goes on (owner decision Q3, 09-16 second pass).
+    [Theory]
+    [InlineData(nameof(HttpRequestException))]
+    [InlineData(nameof(IOException))]
+    public async Task Replay_HandlerThrowsATransportFault_StopsThePass(string faultType)
     {
+        Exception transportFault = faultType == nameof(IOException)
+            ? new IOException("The stream broke mid-body.")
+            : new HttpRequestException("No connection.");
         var first = Write(WidgetKind, "7", TimeSpan.FromMinutes(10));
         var second = Write(WidgetKind, "7", TimeSpan.FromMinutes(5));
         Seed(first, second);
-        var boom = new InvalidOperationException("The handler broke.");
-        var handler = new ScriptedWriteHandler(WidgetKind, (_, _) => Task.FromException<Result>(boom));
+        var handler = new ScriptedWriteHandler(WidgetKind, (_, _) => Task.FromException<Result>(transportFault));
         var queue = CreateQueue(handler);
         var settled = new List<OfflineWriteSettledEventArgs>();
         queue.WriteSettled += (_, args) => settled.Add(args);
@@ -797,10 +804,42 @@ public sealed class OfflineWriteQueueTests : IDisposable
         var count = await queue.ReplayAsync(Ct);
 
         count.Should().Be(0);
-        handler.Calls.Should().ContainSingle("the pass stops at the first transient failure");
+        handler.Calls.Should().ContainSingle("the pass stops at the first transport failure");
         Stored().Single(w => w.Id == first.Id).Attempts.Should().Be(1);
         Stored().Single(w => w.Id == second.Id).Attempts.Should().Be(0);
         settled.Should().BeEmpty();
+        _logger.Verify(
+            l => l.Log(
+                It.IsAny<LogLevel>(),
+                It.IsAny<EventId>(),
+                It.IsAny<It.IsAnyType>(),
+                It.Is<Exception?>(e => ReferenceEquals(e, transportFault)),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.AtLeastOnce(),
+            "a handler exception is logged");
+    }
+
+    [Fact]
+    public async Task Replay_HandlerThrowsAnythingElse_KeepsTheWriteAndContinues()
+    {
+        var first = Write(WidgetKind, "7", TimeSpan.FromMinutes(10));
+        var second = Write(WidgetKind, "7", TimeSpan.FromMinutes(5));
+        Seed(first, second);
+        var boom = new InvalidOperationException("The handler broke.");
+        var handler = new ScriptedWriteHandler(
+            WidgetKind,
+            (write, _) => write.Id == first.Id ? Task.FromException<Result>(boom) : Task.FromResult(Result.Success()));
+        var queue = CreateQueue(handler);
+        var settled = new List<OfflineWriteSettledEventArgs>();
+        queue.WriteSettled += (_, args) => settled.Add(args);
+
+        var count = await queue.ReplayAsync(Ct);
+
+        count.Should().Be(1, "the write behind the throwing one is still replayed");
+        handler.Calls.Should().HaveCount(2);
+        Stored().Should().ContainSingle("the throwing write is kept for a later pass, bounded by MaxAge")
+            .Which.Should().Match<PendingWrite>(w => w.Id == first.Id && w.Attempts == 1);
+        settled.Should().ContainSingle().Which.Write.Id.Should().Be(second.Id);
         _logger.Verify(
             l => l.Log(
                 It.IsAny<LogLevel>(),
@@ -810,6 +849,52 @@ public sealed class OfflineWriteQueueTests : IDisposable
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.AtLeastOnce(),
             "a handler exception is logged");
+    }
+
+    // UI-307: subscribers are isolated. The settled entry is already gone from the store, so a
+    // throwing subscriber must not end the pass or replace the settled count.
+    [Fact]
+    public async Task Replay_AThrowingWriteSettledSubscriber_DoesNotEndThePassOrStarveOtherSubscribers()
+    {
+        var first = Write(WidgetKind, "7", TimeSpan.FromMinutes(10));
+        var second = Write(WidgetKind, "7", TimeSpan.FromMinutes(5));
+        Seed(first, second);
+        var handler = ScriptedWriteHandler.Returning(WidgetKind, Result.Success());
+        var queue = CreateQueue(handler);
+        var boom = new InvalidOperationException("The subscriber broke.");
+        var seenByTheSecondSubscriber = new List<Guid>();
+        queue.WriteSettled += (_, _) => throw boom;
+        queue.WriteSettled += (_, args) => seenByTheSecondSubscriber.Add(args.Write.Id);
+
+        var count = await queue.ReplayAsync(Ct);
+
+        count.Should().Be(2, "both writes settle although the first subscriber throws on each");
+        Stored().Should().BeEmpty();
+        seenByTheSecondSubscriber.Should().Equal(first.Id, second.Id);
+        _logger.Verify(
+            l => l.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.IsAny<It.IsAnyType>(),
+                It.Is<Exception?>(e => ReferenceEquals(e, boom)),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Exactly(2),
+            "each subscriber failure is logged");
+    }
+
+    [Fact]
+    public async Task Enqueue_AThrowingPendingChangedSubscriber_DoesNotFailTheEnqueue()
+    {
+        var queue = CreateQueue();
+        var raised = 0;
+        queue.PendingChanged += (_, _) => throw new InvalidOperationException("The subscriber broke.");
+        queue.PendingChanged += (_, _) => raised++;
+
+        var result = await queue.EnqueueAsync(WidgetKind, new WidgetPayload(1, "a"), cancellationToken: Ct);
+
+        result.IsSuccess.Should().BeTrue();
+        Stored().Should().ContainSingle();
+        raised.Should().Be(1, "the second subscriber is still told");
     }
 
     [Fact]
