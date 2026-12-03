@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Hosting;
-using MMCA.Common.API.Startup.Endpoints;
 using MMCA.Common.API.Startup.Pipeline;
 using MMCA.Common.Shared.Globalization;
 
@@ -15,26 +14,6 @@ namespace MMCA.Common.API.Startup;
 /// </summary>
 public static class WebApplicationExtensions
 {
-    /// <summary>
-    /// Key stored in <see cref="Microsoft.AspNetCore.Http.HttpContext.Items"/> before
-    /// <see cref="ForwardedHeadersExtensions.UseForwardedHeaders(IApplicationBuilder, ForwardedHeadersOptions)"/>
-    /// runs, holding the actual transport scheme rather than the forwarded one. Nothing in the
-    /// framework reads it today: <see cref="OidcDiscoveryEndpointExtensions"/> derives
-    /// <c>jwks_uri</c> from <c>Jwt:Issuer</c>, not from the request.
-    /// </summary>
-    internal const string PreForwardedSchemeKey = "PreForwardedScheme";
-
-    /// <summary>
-    /// Companion to <see cref="PreForwardedSchemeKey"/>. Stores the request Host header as
-    /// the connection actually saw it, before <c>UseForwardedHeaders</c> rewrites Request.Host
-    /// from <c>X-Forwarded-Host</c>. Aspire/DCP injects an <c>X-Forwarded-Host</c> pointing at
-    /// the canonical launchSettings URL (e.g. <c>localhost:56003</c>) which is unreachable to
-    /// internal callers (they reached the service via the Aspire-allocated DNS name). Like
-    /// <see cref="PreForwardedSchemeKey"/>, it has no reader today: the OIDC discovery endpoint
-    /// builds <c>jwks_uri</c> from <c>Jwt:Issuer</c>.
-    /// </summary>
-    internal const string PreForwardedHostKey = "PreForwardedHost";
-
     extension(WebApplication app)
     {
         /// <summary>
