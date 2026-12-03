@@ -252,6 +252,20 @@ public class DeliverPushNotificationPageInternalCommandHandlerTests
         harness.Inbox.Select(u => u.UserId).Should().Equal(3, 5, 7);
     }
 
+    // M2: each page reads only its own keyset page from the provider, and the send counts through
+    // the count member instead of loading the audience.
+    [Fact]
+    public async Task EachPage_ReadsOnlyItsKeysetPageFromTheProvider()
+    {
+        var harness = new PushDeliveryHarness(recipientCount: 5) { PageSize = 2 };
+
+        Result<PushNotificationDTO> result = await harness.SendAndDeliverAsync(CreateCommand());
+
+        harness.RecipientPageReads.Should().Equal((null, 2), (101, 2), (103, 2));
+        harness.RecipientProvider.Verify(x => x.CountRecipientsAsync(It.IsAny<CancellationToken>()), Times.Once);
+        result.Value!.RecipientCount.Should().Be(5);
+    }
+
     // -- At-least-once safety --
     [Fact]
     public async Task ARerunOfACommittedPage_WritesSendsAndSchedulesNothing()

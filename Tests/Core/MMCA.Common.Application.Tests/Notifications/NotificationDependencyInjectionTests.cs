@@ -107,8 +107,13 @@ public sealed class NotificationDependencyInjectionTests
 
     private sealed class StubRecipientProvider : INotificationRecipientProvider
     {
-        public Task<IReadOnlyList<UserIdentifierType>> GetRecipientUserIdsAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<UserIdentifierType>>([1]);
+        public Task<IReadOnlyList<UserIdentifierType>> GetRecipientPageAsync(
+            UserIdentifierType? afterUserId,
+            int take,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<UserIdentifierType>>(afterUserId is null ? [1] : []);
+
+        public Task<int> CountRecipientsAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
     }
 
     [Fact]

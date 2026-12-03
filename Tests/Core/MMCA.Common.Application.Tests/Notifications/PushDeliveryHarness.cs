@@ -68,8 +68,16 @@ internal sealed class PushDeliveryHarness
             .Callback<IEnumerable<UserNotification>, CancellationToken>((rows, _) => Inbox.AddRange(rows))
             .Returns(Task.CompletedTask);
 
-        RecipientProvider.Setup(x => x.GetRecipientUserIdsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => Recipients);
+        // The provider honors the page contract over the in-memory audience: distinct, ascending,
+        // after the cursor, at most one page.
+        RecipientProvider.Setup(x => x.GetRecipientPageAsync(It.IsAny<UserIdentifierType?>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((UserIdentifierType? after, int take, CancellationToken _) =>
+            {
+                RecipientPageReads.Add((after, take));
+                return [.. Recipients.Where(id => after is null || id > after).Distinct().Order().Take(take)];
+            });
+        RecipientProvider.Setup(x => x.CountRecipientsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => Recipients.Distinct().Count());
 
         LiveSender.Setup(x => x.SendToUsersAsync(
                 It.IsAny<IEnumerable<UserIdentifierType>>(),
@@ -116,6 +124,9 @@ internal sealed class PushDeliveryHarness
     public Mock<IInternalCommandScheduler> Scheduler { get; } = new();
 
     public IReadOnlyList<UserIdentifierType> Recipients { get; set; }
+
+    /// <summary>Every page read of the provider: the cursor and the page size asked for.</summary>
+    public List<(UserIdentifierType? After, int Take)> RecipientPageReads { get; } = [];
 
     public NativePushOutcome NativeOutcome { get; set; } = NativePushOutcome.None;
 

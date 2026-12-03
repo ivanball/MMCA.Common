@@ -75,12 +75,12 @@ public sealed partial class SendPushNotificationHandler(
             }
         }
 
-        // Counted here for the audit row and the no-recipients answer; the delivery pages resolve
-        // the recipients again, so a recipient added or removed meanwhile is delivered or skipped.
-        IReadOnlyList<UserIdentifierType> recipientIds = await recipientProvider
-            .GetRecipientUserIdsAsync(cancellationToken).ConfigureAwait(false);
+        // Counted here for the audit row and the no-recipients answer; the delivery pages read the
+        // recipients page by page, so a recipient added or removed meanwhile is delivered or skipped.
+        int recipientCount = await recipientProvider
+            .CountRecipientsAsync(cancellationToken).ConfigureAwait(false);
 
-        if (recipientIds.Count == 0)
+        if (recipientCount == 0)
         {
             return Result.Failure<PushNotificationDTO>(Error.Validation(
                 code: "PushNotification.NoRecipients",
@@ -92,7 +92,7 @@ public sealed partial class SendPushNotificationHandler(
             command.Request.Title,
             command.Request.Body,
             command.SentByUserId,
-            recipientIds.Count,
+            recipientCount,
             dedupKey,
             command.Request.ScopeKey);
         if (!createResult.TryGetValue(out var notification))
@@ -117,7 +117,7 @@ public sealed partial class SendPushNotificationHandler(
             return Result.Failure<PushNotificationDTO>(scheduled.Errors);
         }
 
-        LogDeliveryScheduled(logger, notification.Id, recipientIds.Count);
+        LogDeliveryScheduled(logger, notification.Id, recipientCount);
         return Result.Success(dtoMapper.MapToDTO(notification));
     }
 
