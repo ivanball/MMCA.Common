@@ -25,6 +25,12 @@ namespace MMCA.Common.Application.Auth.Administration;
 /// <c>PermissionGrant.UnknownPermission</c> when it names something outside
 /// <see cref="GetCatalogAsync"/>.
 /// </para>
+/// <para>
+/// A third guards privilege: when the caller supplies a ceiling predicate, a set that ADDS a permission
+/// the caller does not hold is refused as forbidden with <c>UserAdministration.PrivilegeCeiling</c>,
+/// the users-admin code. Only additions are checked, because the set replaces the whole stored list: an
+/// operator may keep or remove a permission they do not hold, never grant one.
+/// </para>
 /// </remarks>
 public interface IRoleAdministrationService
 {
@@ -66,12 +72,19 @@ public interface IRoleAdministrationService
     /// <see cref="GetCatalogAsync"/>, and none of them may be
     /// <c>AdministrationPermissions.ManageRoles</c>.
     /// </param>
+    /// <param name="callerHoldsPermission">
+    /// The privilege ceiling: answers whether the caller holds a permission. Every permission the set
+    /// adds to the role's stored list (the submitted set minus the stored one, computed under the
+    /// role's edit lock) must pass it. <see langword="null"/> applies no ceiling, which is for a trusted
+    /// caller with no principal (a seeder or an operations script); the HTTP surface always supplies it.
+    /// </param>
     /// <param name="changedBy">Optional principal name recorded on the rows this creates.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The role's state after the edit, or a failure.</returns>
     Task<Result<RolePermissionsResponse>> SetStoredPermissionsAsync(
         string role,
         IReadOnlyList<string> permissions,
+        Func<string, bool>? callerHoldsPermission = null,
         string? changedBy = null,
         CancellationToken cancellationToken = default);
 }

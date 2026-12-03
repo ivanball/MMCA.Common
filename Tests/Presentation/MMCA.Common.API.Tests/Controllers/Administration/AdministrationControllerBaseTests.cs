@@ -5,6 +5,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.API.Authorization;
 using MMCA.Common.API.Controllers.Administration;
 using MMCA.Common.API.Idempotency;
@@ -199,7 +200,7 @@ public sealed class AdministrationControllerBaseTests
     public async Task SetPermissionsAsync_RefusedSet_ReturnsBadRequestProblemDetails(string code)
     {
         _roles.Setup(x => x.SetStoredPermissionsAsync(
-                "Admin", It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                "Admin", It.IsAny<IReadOnlyList<string>>(), It.IsAny<Func<string, bool>?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<RolePermissionsResponse>(Error.Validation(code, "Refused.")));
         var sut = CreateRolesController();
 
@@ -213,7 +214,7 @@ public sealed class AdministrationControllerBaseTests
     {
         _currentUser.Setup(x => x.UserId).Returns(7);
         _roles.Setup(x => x.SetStoredPermissionsAsync(
-                "Admin", It.IsAny<IReadOnlyList<string>>(), "7", It.IsAny<CancellationToken>()))
+                "Admin", It.IsAny<IReadOnlyList<string>>(), It.IsAny<Func<string, bool>?>(), "7", It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(new RolePermissionsResponse("Admin", [], ["reports:read"])));
         var sut = CreateRolesController();
 
@@ -222,7 +223,7 @@ public sealed class AdministrationControllerBaseTests
         result.Result.Should().BeOfType<OkObjectResult>();
         _roles.Verify(
             x => x.SetStoredPermissionsAsync(
-                "Admin", It.IsAny<IReadOnlyList<string>>(), "7", It.IsAny<CancellationToken>()),
+                "Admin", It.IsAny<IReadOnlyList<string>>(), It.IsAny<Func<string, bool>?>(), "7", It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -231,13 +232,78 @@ public sealed class AdministrationControllerBaseTests
     {
         _currentUser.Setup(x => x.UserId).Returns((UserIdentifierType?)null);
         _roles.Setup(x => x.SetStoredPermissionsAsync(
-                "Admin", It.IsAny<IReadOnlyList<string>>(), null, It.IsAny<CancellationToken>()))
+                "Admin", It.IsAny<IReadOnlyList<string>>(), It.IsAny<Func<string, bool>?>(), null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(new RolePermissionsResponse("Admin", [], [])));
         var sut = CreateRolesController();
 
         var result = await sut.SetPermissionsAsync("Admin", new SetRolePermissionsRequest([]));
 
         result.Result.Should().BeOfType<OkObjectResult>();
+    }
+
+    // API-103: the controller hands the service the caller's holdings as the ceiling, evaluated the
+    // way the permission policy evaluates them (claims, registry roles), and no ceiling without a registry.
+    [Fact]
+    public async Task SetPermissionsAsync_WithAPermissionRegistry_PassesTheCallersHoldingsAsTheCeiling()
+    {
+        Func<string, bool>? ceiling = null;
+        _roles.Setup(x => x.SetStoredPermissionsAsync(
+                "Admin", It.IsAny<IReadOnlyList<string>>(), It.IsAny<Func<string, bool>?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Callback((string _, IReadOnlyList<string> _, Func<string, bool>? holds, string? _, CancellationToken _) => ceiling = holds)
+            .ReturnsAsync(Result.Success(new RolePermissionsResponse("Admin", [], [])));
+        var services = new ServiceCollection();
+        services.AddSingleton<IPermissionRegistry>(new PermissionRegistry(new Dictionary<string, IReadOnlySet<string>>
+        {
+            ["Support"] = new HashSet<string>(StringComparer.Ordinal) { "reports:read" },
+        }));
+        var caller = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "Support")], "Bearer"));
+        var sut = new TestRolesAdminController(_roles.Object, _currentUser.Object)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = caller,
+                    RequestServices = services.BuildServiceProvider(),
+                },
+            },
+        };
+
+        await sut.SetPermissionsAsync("Admin", new SetRolePermissionsRequest(["reports:read"]));
+
+        ceiling.Should().NotBeNull();
+        ceiling!("reports:read").Should().BeTrue("the caller's role grants it");
+        ceiling("roles:manage").Should().BeFalse("nothing the caller carries grants it");
+    }
+
+    [Fact]
+    public async Task SetPermissionsAsync_WithNoPermissionRegistry_AppliesNoCeiling()
+    {
+        _roles.Setup(x => x.SetStoredPermissionsAsync(
+                "Admin", It.IsAny<IReadOnlyList<string>>(), It.IsAny<Func<string, bool>?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(new RolePermissionsResponse("Admin", [], [])));
+        var sut = CreateRolesController();
+
+        await sut.SetPermissionsAsync("Admin", new SetRolePermissionsRequest(["reports:read"]));
+
+        _roles.Verify(
+            x => x.SetStoredPermissionsAsync(
+                "Admin", It.IsAny<IReadOnlyList<string>>(), null, It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task SetPermissionsAsync_ACeilingRefusal_Returns403()
+    {
+        _roles.Setup(x => x.SetStoredPermissionsAsync(
+                "Admin", It.IsAny<IReadOnlyList<string>>(), It.IsAny<Func<string, bool>?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<RolePermissionsResponse>(
+                Error.Forbidden("UserAdministration.PrivilegeCeiling", "You cannot grant this role a permission you do not hold.")));
+        var sut = CreateRolesController();
+
+        var result = await sut.SetPermissionsAsync("Admin", new SetRolePermissionsRequest(["reports:read"]));
+
+        (result.Result as ObjectResult)!.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
     }
 
     // ── The capability attributes are the protection ──
