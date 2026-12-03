@@ -38,8 +38,8 @@ outside this contract and outside the drift gate's reflection anchor.
   reaches a page and renders `NotFound` instead of failing somewhere downstream. A deep link whose id
   is well-formed but not present (a later page, a deleted row, another user's notification) degrades
   to the plain page silently, because the user cannot act on a toast about it. Build these links from
-  the `*RoutePaths` helpers (`NotificationRoutePaths.NotificationInboxItem`), never by string
-  concatenation, so the URL always matches the constraint.
+  the `*RoutePaths` helpers, never by string concatenation, so the URL always matches the
+  constraint.
 - **Route-level authorization, not UI hiding.** `Routes.razor` wraps routing in
   `AuthorizeRouteView`. Hiding a nav item is convenience only; the route itself is the boundary, and
   the API re-validates server-side (ADR-022/ADR-004) — UI hiding is never the security control.

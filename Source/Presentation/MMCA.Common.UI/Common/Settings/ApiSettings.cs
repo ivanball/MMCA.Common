@@ -7,7 +7,7 @@ namespace MMCA.Common.UI.Common.Settings;
 /// Its data annotations are validated at startup (<c>ValidateOnStart</c>) by the source-generated
 /// <c>ApiSettingsValidator</c>, to fail fast when the endpoint is missing.
 /// </summary>
-public sealed class ApiSettings : IApiSettings
+public sealed class ApiSettings
 {
     /// <summary>Configuration section name used for binding.</summary>
     public static readonly string SectionName = "Api";
@@ -16,7 +16,12 @@ public sealed class ApiSettings : IApiSettings
     [Required]
     public string? ApiEndpoint { get; init; }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// API endpoint served to the WebAssembly client via <c>/client-config</c>.
+    /// When set, allows the server to use an internal URL for <see cref="ApiEndpoint"/>
+    /// (faster, avoids public DNS) while the browser uses this external URL.
+    /// Falls back to <see cref="ApiEndpoint"/> when <see langword="null"/>.
+    /// </summary>
     public string? WasmApiEndpoint { get; init; }
 
     /// <summary>
