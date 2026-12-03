@@ -208,6 +208,40 @@ public sealed class AuthDelegatingHandlerTests
         recent.Should().OnlyContain(token => AuthDelegatingHandler.IsMarkedRenewed(token));
     }
 
+    // UI-1: tracking a bearer must not scan the maps on every call. The sweep is claimed by time, so
+    // one caller per interval sweeps and the rest skip both the Count read and the scan.
+    [Fact]
+    public void TryClaimSweep_AdmitsOneSweepPerInterval()
+    {
+        long lastSweepAt = 10_000;
+
+        AuthDelegatingHandler.TryClaimSweep(ref lastSweepAt, 10_000 + 59_999, 60_000).Should().BeFalse("the interval has not passed");
+        AuthDelegatingHandler.TryClaimSweep(ref lastSweepAt, 10_000 + 60_000, 60_000).Should().BeTrue();
+        lastSweepAt.Should().Be(70_000, "a won claim moves the stamp");
+        AuthDelegatingHandler.TryClaimSweep(ref lastSweepAt, 70_001, 60_000).Should().BeFalse("the next sweep waits a full interval");
+    }
+
+    [Fact]
+    public async Task TryClaimSweep_UnderConcurrentCallers_AdmitsExactlyOne()
+    {
+        long lastSweepAt = 0;
+        var wins = 0;
+        using var start = new ManualResetEventSlim();
+        var callers = Enumerable.Range(0, 16).Select(_ => Task.Run(() =>
+        {
+            start.Wait(TestContext.Current.CancellationToken);
+            if (AuthDelegatingHandler.TryClaimSweep(ref lastSweepAt, 120_000, 60_000))
+            {
+                Interlocked.Increment(ref wins);
+            }
+        })).ToArray();
+
+        start.Set();
+        await Task.WhenAll(callers);
+
+        wins.Should().Be(1);
+    }
+
     [Fact]
     public void TrackTokenOwner_IgnoresABlankTokenAndAStorageThatCannotRenew()
     {
@@ -309,6 +343,38 @@ public sealed class AuthDelegatingHandlerTests
         content.ReadAttempts.Should().Be(0, "without a subscriber the handler must return without reading the content");
     }
 
+    // UI-101: a 403 body that fails mid-read is the 401 path's best effort: the caller still gets the
+    // 403; only a cancellation propagates, and the response is disposed on that path.
+    [Fact]
+    public async Task SendAsync_On403WhoseBodyReadFails_ReturnsThe403WithoutRaising()
+    {
+        var content = new FailingReadContent(new IOException("connection reset"));
+        var (invoker, storage) = CreateForbiddenSut(() => content);
+        var raised = 0;
+        using var subscription = MultiFactorRequiredSignal.Subscribe(storage, () => raised++);
+        using var request = CreateRequest();
+
+        using var response = await invoker.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        raised.Should().Be(0);
+        content.IsDisposed.Should().BeFalse("the caller owns the response it received");
+    }
+
+    [Fact]
+    public async Task SendAsync_On403WhoseBodyReadIsCancelled_DisposesTheResponseAndRethrows()
+    {
+        var content = new FailingReadContent(new OperationCanceledException());
+        var (invoker, storage) = CreateForbiddenSut(() => content);
+        using var subscription = MultiFactorRequiredSignal.Subscribe(storage, () => { });
+        using var request = CreateRequest();
+
+        var send = () => invoker.SendAsync(request, TestContext.Current.CancellationToken);
+
+        await send.Should().ThrowAsync<OperationCanceledException>();
+        content.IsDisposed.Should().BeTrue("the caller never receives the response, so the handler releases it");
+    }
+
     [Fact]
     public async Task SendAsync_On403_AfterRaising_TheCallerCanStillReadTheSameBody()
     {
@@ -386,6 +452,35 @@ public sealed class AuthDelegatingHandlerTests
         {
             length = 0;
             return false;
+        }
+    }
+
+    /// <summary>A problem+json body whose read fails with a given exception and that records its disposal.</summary>
+    private sealed class FailingReadContent : HttpContent
+    {
+        private readonly Exception _failure;
+
+        public FailingReadContent(Exception failure)
+        {
+            _failure = failure;
+            Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/problem+json");
+        }
+
+        public bool IsDisposed { get; private set; }
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+            Task.FromException(_failure);
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            IsDisposed = true;
+            base.Dispose(disposing);
         }
     }
 

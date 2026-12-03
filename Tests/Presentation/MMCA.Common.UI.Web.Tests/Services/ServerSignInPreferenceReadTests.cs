@@ -51,7 +51,6 @@ public sealed class ServerSignInPreferenceReadTests
         var auth = new AuthUIService(
             httpClientFactory.Object,
             storage,
-            refresher.Object,
             Mock.Of<AuthenticationStateProvider>(),
             Mock.Of<IPushRegistrationService>());
         var reader = new ApiUserPreferenceReader(httpClientFactory.Object, storage);

@@ -55,9 +55,6 @@ internal sealed class NoOpAuthUIService : IAuthUIService
 
     public Task LogoutAsync() => Task.CompletedTask;
 
-    public Task<bool> TryRefreshTokenAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(false);
-
     public Task<Result> ChangePasswordAsync(string currentPassword, string newPassword, CancellationToken cancellationToken = default) =>
         Task.FromResult(Result.Failure(Unavailable));
 

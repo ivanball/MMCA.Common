@@ -352,7 +352,7 @@ public partial class TwoFactorAccount : IDisposable
     /// <param name="result">The failed result.</param>
     private void ShowRefusal(Result result)
     {
-        if (LoginRefusals.HasCode(result, LoginRefusals.RecentSignInRequiredCode))
+        if (LoginRefusals.HasCode(result, AuthErrorCodes.TwoFactorRecentSignInRequired))
         {
             _recentSignInRequired = true;
             return;

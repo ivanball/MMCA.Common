@@ -116,7 +116,35 @@ public sealed class SameOriginApiProxyOriginTests : IAsyncLifetime
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         _gateway.Seen.Should().ContainSingle();
+        RightmostForwardedFor(_gateway.Seen.Single()).Should().Be(
+            "203.0.113.7",
+            "the gateway's per-IP limiter reads the rightmost X-Forwarded-For entry, which must be the visitor");
     }
+
+    // UI-501 residual: the proxy forwards the visitor's address, and an address the browser planted
+    // ahead of the ingress-appended one never becomes the rightmost entry the gateway trusts
+    // (ForwardLimit 1 consumes only the last hop on the UI host).
+    [Fact]
+    public async Task BehindAReverseProxy_ASpoofedForwardedForEntry_NeverBecomesTheAddressTheGatewayReads()
+    {
+        using var host = await ProxyHost.StartAsync(_gateway, beforeRouting: app => app.UseCommonUiForwardedHeaders());
+        using var client = host.GetTestClient();
+        using var request = ProxyHost.Request(HttpMethod.Post, "http://internal-ui:8080/api/orders", csrf: true);
+        request.Headers.Add("X-Forwarded-For", "198.51.100.66, 203.0.113.7");
+        request.Headers.Add("X-Forwarded-Proto", "https");
+        request.Headers.Add("X-Forwarded-Host", "public.example.com");
+        request.Headers.Add("Origin", "https://public.example.com");
+        request.Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json");
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var seen = _gateway.Seen.Should().ContainSingle().Subject;
+        RightmostForwardedFor(seen).Should().Be("203.0.113.7", "the planted 198.51.100.66 must never be the entry the gateway reads");
+    }
+
+    private static string? RightmostForwardedFor(SeenRequest seen) =>
+        seen.ForwardedFor?.Split(',').Select(entry => entry.Trim()).LastOrDefault();
 
     [Fact]
     public async Task Upgrade_WithAForeignOrigin_Is403_AndNeverForwarded()

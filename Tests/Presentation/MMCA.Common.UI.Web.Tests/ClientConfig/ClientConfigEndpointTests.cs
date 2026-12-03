@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using MMCA.Common.UI.Common.Settings;
+using MMCA.Common.UI.Services.Auth.OAuth;
 using MMCA.Common.UI.Web.ClientConfig;
 
 namespace MMCA.Common.UI.Web.Tests.ClientConfig;
@@ -302,10 +303,56 @@ public sealed class ClientConfigEndpointTests
         root.EnumerateObject().Count(section => section.NameEquals("legal")).Should().Be(1);
     }
 
+    // UI-204: the head's own IOAuthUISettings is projected into the shape ConfigurationOAuthUISettings
+    // reads on the WebAssembly client, so the OIDC providers a server prerender lists survive hydration.
+    // Only availability crosses: never a client id, secret, authority or domain.
+    [Fact]
+    public async Task ProjectsTheHeadsSignInProviders_IntoTheShapeTheClientReads()
+    {
+        await using var app = CreateApp(
+            services => services.AddSingleton<IOAuthUISettings>(provider => new ConfigurationOAuthUISettings(provider.GetRequiredService<IConfiguration>())),
+            Gateway,
+            ("OAuth:Google:ClientId", "google-client-id-do-not-serve"),
+            ("OAuth:Google:ClientSecret", "google-secret-do-not-serve"),
+            ("OAuth:Oidc:Contoso:ClientId", "contoso-client-id-do-not-serve"),
+            ("OAuth:Oidc:Contoso:ClientSecret", "contoso-secret-do-not-serve"),
+            ("OAuth:Oidc:Contoso:Authority", "https://login.contoso.example"),
+            ("OAuth:Oidc:Contoso:DisplayName", "Contoso"),
+            ("OAuth:Oidc:Contoso:Domains:0", "contoso.example"),
+            ("OAuth:Oidc:Fabrikam:ClientId", "fabrikam-client-id-do-not-serve"));
+        app.MapClientConfigEndpoint();
+
+        using var document = await InvokeAsync(app);
+        await using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.RootElement.GetRawText()));
+        var client = new ConfigurationOAuthUISettings(new ConfigurationBuilder().AddJsonStream(stream).Build());
+        var server = app.Services.GetRequiredService<IOAuthUISettings>();
+
+        client.GoogleEnabled.Should().BeTrue();
+        client.GitHubEnabled.Should().BeFalse();
+        client.AppleEnabled.Should().BeFalse();
+        client.OidcProviders.Should().BeEquivalentTo(server.OidcProviders, options => options.WithStrictOrdering());
+        client.OidcProviders.Should().ContainEquivalentOf(new OidcProviderOption("Contoso", "Contoso", UsesDomains: true));
+        document.RootElement.GetRawText().Should().NotContain("do-not-serve").And.NotContain("contoso.example").And.NotContain("Authority");
+    }
+
+    [Fact]
+    public async Task WithNoOAuthSettingsRegistered_ServesNoOAuthSection()
+    {
+        await using var app = CreateApp(Gateway, ("OAuth:Google:ClientId", "id"));
+        app.MapClientConfigEndpoint();
+
+        using var document = await InvokeAsync(app);
+
+        document.RootElement.TryGetProperty("oAuth", out _).Should().BeFalse();
+    }
+
     private static IEnumerable<string> PropertyNames(JsonElement section) =>
         section.EnumerateObject().Select(property => property.Name);
 
-    private static WebApplication CreateApp(string? wasmApiEndpoint, params (string Key, string Value)[] extra)
+    private static WebApplication CreateApp(string? wasmApiEndpoint, params (string Key, string Value)[] extra) =>
+        CreateApp(_ => { }, wasmApiEndpoint, extra);
+
+    private static WebApplication CreateApp(Action<IServiceCollection> services, string? wasmApiEndpoint, params (string Key, string Value)[] extra)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
 
@@ -321,6 +368,7 @@ public sealed class ClientConfigEndpointTests
 
         builder.Configuration.AddInMemoryCollection(settings);
         builder.Services.AddOptions<ApiSettings>().Bind(builder.Configuration.GetSection(ApiSettings.SectionName));
+        services(builder.Services);
         return builder.Build();
     }
 

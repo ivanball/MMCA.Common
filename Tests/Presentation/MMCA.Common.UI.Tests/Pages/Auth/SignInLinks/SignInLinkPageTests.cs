@@ -70,6 +70,24 @@ public sealed class SignInLinkPageTests : SignInLinkPageTestsBase
         SignInLinks.Verify(x => x.RedeemSignInLinkAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Once());
     }
 
+    // UI-103: the page reads its fragment through EmailedLinkReader, the parser the confirm-email and
+    // reset-password pages use, so a link with a duplicated pair redeems the FIRST pair on every page.
+    [Fact]
+    public void ALinkWithDuplicatedPairs_RedeemsTheFirstPair()
+    {
+        var cut = RenderPage($"email={Uri.EscapeDataString(Email)}&token=tok-first&email=other%40example.com&token=tok-second");
+        cut.WaitForAssertion(() => cut.Find("[data-testid=sign-in-link-continue]"));
+
+        cut.Find("[data-testid=sign-in-link-continue]").Click();
+
+        cut.WaitForAssertion(() => SignInLinks.Verify(
+            x => x.RedeemSignInLinkAsync(Email, "tok-first", It.IsAny<bool>(), It.IsAny<CancellationToken>()),
+            Times.Once()));
+        SignInLinks.Verify(
+            x => x.RedeemSignInLinkAsync(It.IsAny<string>(), "tok-second", It.IsAny<bool>(), It.IsAny<CancellationToken>()),
+            Times.Never());
+    }
+
     private const string PagePath = "/auth/sign-in-link";
 
     private string Fragment(string token) => $"email={Uri.EscapeDataString(Email)}&token={token}";

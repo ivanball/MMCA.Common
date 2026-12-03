@@ -13,7 +13,7 @@ namespace MMCA.Common.UI.Web.ClientConfig;
 /// </summary>
 /// <remarks>
 /// Everything added here is served ANONYMOUSLY to every browser before sign-in. Add only values the
-/// public site would render anyway (feature flags for sign-in providers, public contact details),
+/// public site would render anyway (public contact details, public feature URLs),
 /// never a secret.
 /// </remarks>
 public sealed class ClientConfigBuilder
@@ -38,7 +38,7 @@ public sealed class ClientConfigBuilder
     /// defaults (camelCase members), and the WASM client reads it back through configuration binding,
     /// which is case-insensitive.
     /// </summary>
-    /// <param name="name">The section name, for example <c>OAuth</c>. <c>Api</c> and <c>Modules</c> are reserved.</param>
+    /// <param name="name">The section name, for example <c>Support</c>. <c>Api</c> and <c>Modules</c> are reserved; <c>OAuth</c> is written by the framework from <c>IOAuthUISettings</c>, so a host does not add it.</param>
     /// <param name="value">The section's value, typically an anonymous object.</param>
     /// <returns>This builder, for chaining.</returns>
     /// <exception cref="ArgumentException">

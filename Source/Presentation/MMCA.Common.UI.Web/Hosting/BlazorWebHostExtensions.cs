@@ -167,8 +167,9 @@ public static class BlazorWebHostExtensions
         /// headers, the UI rate limiter (ahead of the exception handler and the status-code re-execute,
         /// so a throttled request answers 429 without re-rendering a page), the Development callback or
         /// the <c>/Error</c> exception handler, the <c>/not-found</c> re-execute, the health endpoints,
-        /// HTTPS redirection, request localization, antiforgery, the authenticated no-store header, the
-        /// cookie session refresh, authentication and authorization; then the client-config, session
+        /// HTTPS redirection, request localization, the authenticated no-store header, the cookie session
+        /// refresh, authentication, authorization and antiforgery (after authentication, because an
+        /// antiforgery token is bound to the signed-in user); then the client-config, session
         /// cookie, same-origin proxy, culture, static-asset and service-worker endpoints.
         /// <para>
         /// The head maps its app-association documents and its own <c>MapRazorComponents</c> chain after
@@ -198,11 +199,14 @@ public static class BlazorWebHostExtensions
             app.MapDefaultEndpoints();
             app.UseHttpsRedirection();
             app.UseCommonRequestLocalization();
-            app.UseAntiforgery();
             app.UseAuthenticatedNoStore();
             app.UseCookieSessionRefresh();
             app.UseAuthentication();
             app.UseAuthorization();
+
+            // After authentication: an antiforgery token is bound to the signed-in user, so validating it
+            // against a principal not yet established refuses every form a signed-in user posts.
+            app.UseAntiforgery();
 
             app.MapClientConfigEndpoint(options?.ClientConfig);
             app.MapSessionCookieEndpoints();

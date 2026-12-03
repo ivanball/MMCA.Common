@@ -71,9 +71,11 @@ public abstract partial class ConfirmEmailHandlerBase<TUser, TCommand>(
             return Result.Failure(EmailConfirmationErrors.InvalidToken(HandlerName));
         }
 
-        // Already confirmed is a success that writes nothing: the caller's request is satisfied, and
-        // a confirmation link opened twice (a mail client prefetch, a double tap) is the most ordinary
-        // duplicate this feature has.
+        // Already confirmed is a success that writes nothing: the caller's request is satisfied. This
+        // covers a second, different token for an address already confirmed, and two concurrent
+        // redemptions of one link (a double tap: redemption takes no lock, so both can pass the token
+        // check). A sequential re-open of a link that already succeeded does NOT reach here: the first
+        // redemption consumed the token, so the repeat is refused above as an invalid token.
         if (user.IsEmailConfirmed)
         {
             EmailConfirmed(logger, userId);

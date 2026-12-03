@@ -64,6 +64,39 @@ public sealed class CultureEndpointTests
         response.Headers.TryGetValues("Set-Cookie", out _).Should().BeFalse();
     }
 
+    // UI-210: another site's link must not pin the visitor's language for a year. The cookie is
+    // skipped, the redirect still happens, and a same-origin or user-typed switch is unaffected.
+    [Fact]
+    public async Task MapCultureEndpoint_OnACrossSiteRequest_RedirectsWithoutWritingTheCookie()
+    {
+        await using var app = await StartAsync(static app => app.MapCultureEndpoint());
+        using var client = app.GetTestClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/culture/set?culture=es&redirectUri=%2Fsessions", UriKind.Relative));
+        request.Headers.Add("Sec-Fetch-Site", "cross-site");
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Headers.Location!.OriginalString.Should().Be("/sessions");
+        response.Headers.TryGetValues("Set-Cookie", out _).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("same-origin")]
+    [InlineData("same-site")]
+    [InlineData("none")]
+    public async Task MapCultureEndpoint_OnANonCrossSiteRequest_WritesTheCookie(string fetchSite)
+    {
+        await using var app = await StartAsync(static app => app.MapCultureEndpoint());
+        using var client = app.GetTestClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/culture/set?culture=es", UriKind.Relative));
+        request.Headers.Add("Sec-Fetch-Site", fetchSite);
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        CultureCookie(response).Should().Contain("c%3Des%7Cuic%3Des");
+    }
+
     // L63: a non-local redirectUri falls back to the root instead of throwing a 500.
     [Theory]
     [InlineData("https%3A%2F%2Fevil.example")]

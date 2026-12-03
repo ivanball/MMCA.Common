@@ -1,6 +1,6 @@
-using System.Collections.Frozen;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
+using MMCA.Common.Shared.Auth.ExternalProviders;
 
 namespace MMCA.Common.API.Authentication;
 
@@ -31,14 +31,6 @@ internal sealed partial record OidcProviderSettings(
     internal const string SectionPath = "OAuth:Oidc";
 
     private static readonly string[] DefaultScopes = ["openid", "profile", "email"];
-
-    /// <summary>
-    /// Names an OIDC section may not take: the three built-in providers, whose literal routes and
-    /// schemes already exist, and the controller's own literal routes, which would shadow the challenge.
-    /// </summary>
-    private static readonly FrozenSet<string> ReservedNames = FrozenSet.ToFrozenSet(
-        ["google", "github", "apple", "complete", "exchange", "discover"],
-        StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Reads every <c>OAuth:Oidc:&lt;Name&gt;</c> section whose <c>ClientId</c> is set (a section without
@@ -79,7 +71,7 @@ internal sealed partial record OidcProviderSettings(
         var name = section.Key;
         var prefix = $"{SectionPath}:{name}";
 
-        if (ReservedNames.Contains(name))
+        if (OidcReservedProviderNames.IsReserved(name))
         {
             throw new InvalidOperationException(
                 $"{prefix}: the name '{name}' is reserved for a built-in provider or route. Choose another section name.");

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using MMCA.Common.API.Controllers;
 using MMCA.Common.API.Middleware;
 using MMCA.Common.Application.Auth.ViewAs;
 using MMCA.Common.Application.Interfaces;
@@ -343,6 +344,32 @@ public sealed class ViewAsGuardMiddlewareTests
 
         context.Response.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
         _reachedEndpoint.Should().BeFalse();
+    }
+
+    // Check C5 (UI-502): a Blazor Server circuit holds the view-as token while the overlay is live, so
+    // its sign-out revoke reaches POST auth/revoke/current with that bearer. The action carries the
+    // metadata of neither exemption, so the guard refuses it 403 and the revoke never runs; the
+    // circuit's sign-out ends the view through the exempt end action instead.
+    [Fact]
+    public async Task RevokeCurrentSession_UnderAViewAsToken_IsRefused403_WhileTheEndActionPasses()
+    {
+        var revoke = typeof(AuthControllerBase).GetMethod(nameof(AuthControllerBase.RevokeCurrentSessionAsync))!;
+        var end = typeof(AuthControllerBase).GetMethod(nameof(AuthControllerBase.EndViewAsAsync))!;
+        revoke.GetCustomAttributes(typeof(ViewAsEndEndpointAttribute), inherit: true).Should().BeEmpty();
+        revoke.GetCustomAttributes(typeof(ViewAsReadOnlyEndpointAttribute), inherit: true).Should().BeEmpty();
+        end.GetCustomAttributes(typeof(ViewAsEndEndpointAttribute), inherit: true).Should().ContainSingle();
+
+        var grant = SeedLiveGrant();
+        var context = CreateContext("POST", ViewAsPrincipal(grant.Id));
+        context.SetEndpoint(new Endpoint(
+            _ => Task.CompletedTask,
+            new EndpointMetadataCollection(revoke.GetCustomAttributes(inherit: true)),
+            "auth/revoke/current"));
+
+        await InvokeAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        _reachedEndpoint.Should().BeFalse("the staff user's own session is never revoked under the view-as bearer");
     }
 
     private static Claim ExpiryClaim(DateTimeOffset expiresAt) =>

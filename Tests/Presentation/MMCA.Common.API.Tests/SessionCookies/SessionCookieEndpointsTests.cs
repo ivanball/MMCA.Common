@@ -65,6 +65,26 @@ public sealed class SessionCookieEndpointsTests
             "deletion is expressed as an epoch expiry");
     }
 
+    // UI-502: a sign-out that reaches only this endpoint (the Blazor Server circuit's) must end a
+    // view-as overlay too; left behind, it would still win for prerender, session/token and the token
+    // handoff after the staff user signs in again.
+    [Fact]
+    public async Task DeleteSessionCookie_WithAViewAsOverlay_ExpiresTheOverlayToo()
+    {
+        using var host = await CreateHostAsync(new StubRefresher(result: null));
+        using HttpClient client = host.GetTestClient();
+        using var request = new HttpRequestMessage(HttpMethod.Delete, "/auth/session-cookie");
+        request.Headers.Add("Cookie", $"{ViewAsOverlayCookie.Name}=protected-overlay");
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var setCookies = GetSetCookies(response);
+        setCookies.Should().HaveCount(3);
+        setCookies.Should().ContainSingle(c => c.StartsWith(ViewAsOverlayCookie.Name + "=;", StringComparison.Ordinal))
+            .Which.Should().ContainEquivalentOf("expires=Thu, 01 Jan 1970");
+    }
+
     // ── POST /auth/session/token ──
     [Fact]
     public async Task PostSessionToken_CrossSiteRequest_Returns403()

@@ -7,6 +7,7 @@ using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.UI.Common;
 using MMCA.Common.UI.Common.Settings;
 using MMCA.Common.UI.Components.Capabilities;
+using MMCA.Common.UI.Pages.Auth.Links;
 using MMCA.Common.UI.Resources;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Capabilities;
@@ -214,39 +215,16 @@ public sealed partial class SignInLink : IDisposable
             : await module.InvokeOrDefaultAsync<string?>("locationHashTake", [], CancellationToken.None);
     }
 
-    /// <summary>Reads the <c>email</c> and <c>token</c> pairs out of the URL fragment.</summary>
+    /// <summary>
+    /// Reads the <c>email</c> and <c>token</c> pairs out of the URL fragment through the one emailed-link
+    /// parser the confirm-email and reset-password pages use, so a duplicated pair resolves the same way
+    /// on every page (the first one wins).
+    /// </summary>
     /// <param name="fragment">The raw fragment, without its leading hash.</param>
     /// <returns>The address and the token, each empty when the fragment does not carry it.</returns>
     private static (string Email, string Token) ParseFragment(string? fragment)
     {
-        var email = string.Empty;
-        var token = string.Empty;
-        if (string.IsNullOrWhiteSpace(fragment))
-        {
-            return (email, token);
-        }
-
-        foreach (var pair in fragment.Split('&', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var separator = pair.IndexOf('=', StringComparison.Ordinal);
-            if (separator <= 0)
-            {
-                continue;
-            }
-
-            var name = pair[..separator];
-            var value = Uri.UnescapeDataString(pair[(separator + 1)..]);
-
-            if (string.Equals(name, "email", StringComparison.Ordinal))
-            {
-                email = value;
-            }
-            else if (string.Equals(name, "token", StringComparison.Ordinal))
-            {
-                token = value;
-            }
-        }
-
+        var (_, email, token) = EmailedLinkReader.MergeLinkFragment(fragment, replace: true, email: null, token: null);
         return (email, token);
     }
 

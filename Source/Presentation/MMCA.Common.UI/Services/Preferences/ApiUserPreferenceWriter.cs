@@ -31,9 +31,6 @@ public sealed class ApiUserPreferenceWriter(
     IHttpClientFactory httpClientFactory,
     ITokenStorageService tokenStorageService) : IUserPreferenceWriter
 {
-    /// <summary>Matches the token-storage skew, so this agrees with the layer that does the refreshing.</summary>
-    private static readonly TimeSpan ExpirySkew = TimeSpan.FromSeconds(30);
-
     private readonly Lock _gate = new();
 
     private sealed record UserPreferencesRequest(string? Culture, string? Theme);
@@ -90,7 +87,7 @@ public sealed class ApiUserPreferenceWriter(
         // Anonymous users have no profile to persist to, and an expired token cannot acquire one: the
         // cookie is the only channel either way. IsFresh covers null and unreadable tokens too, so this
         // is also the anonymous guard.
-        if (!JwtTokenInfo.IsFresh(token, ExpirySkew))
+        if (!JwtTokenInfo.IsFresh(token, JwtTokenInfo.DefaultExpirySkew))
         {
             return;
         }

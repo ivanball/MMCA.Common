@@ -51,4 +51,10 @@ public static class AuthErrorCodes
     /// not been confirmed. A client offers to send the confirmation link again.
     /// </summary>
     public const string EmailNotConfirmed = "Authentication.EmailNotConfirmed";
+
+    /// <summary>
+    /// Starting or confirming a two-factor enrollment was refused because the session's interactive
+    /// sign-in is older than the recent-sign-in window. A client sends the user to sign in again first.
+    /// </summary>
+    public const string TwoFactorRecentSignInRequired = "Authentication.TwoFactorRecentSignInRequired";
 }

@@ -159,7 +159,6 @@ public sealed class SessionBearerRenewalTests
                 _ = await new AuthUIService(
                     session.Factory,
                     session.Storage,
-                    session.Refresher.Object,
                     new Mock<AuthenticationStateProvider>().Object,
                     new Mock<IPushRegistrationService>().Object).GetSessionsAsync(Ct);
                 break;

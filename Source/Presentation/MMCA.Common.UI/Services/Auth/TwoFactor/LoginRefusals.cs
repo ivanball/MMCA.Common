@@ -34,12 +34,6 @@ internal static class LoginRefusals
     /// <summary>The <c>reason</c> the two-factor page sends when the session must be replaced by one with a code.</summary>
     internal const string TwoFactorRequiredReason = "two-factor-required";
 
-    /// <summary>
-    /// The code the two-factor endpoints refuse enrollment with when the session did not sign in
-    /// recently. Spelled here because the UI references the shared contracts only.
-    /// </summary>
-    internal const string RecentSignInRequiredCode = "Authentication.TwoFactorRecentSignInRequired";
-
     /// <summary>Classifies a refused sign-in by its single error code.</summary>
     /// <param name="result">The failed sign-in result.</param>
     /// <returns>The step the page should take.</returns>

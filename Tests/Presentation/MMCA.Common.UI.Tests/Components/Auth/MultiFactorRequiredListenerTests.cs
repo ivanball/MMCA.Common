@@ -71,6 +71,35 @@ public sealed class MultiFactorRequiredListenerTests : BunitTestBase
         Navigation.History.Count.Should().Be(before, "the user is already where the second factor is set up or used");
     }
 
+    // UI-506: the exemption is by whole segment, so a sibling route that merely shares the prefix still
+    // redirects instead of leaving the user on a page that keeps answering 403.
+    [Theory]
+    [InlineData("/login-help")]
+    [InlineData("/loginhistory")]
+    [InlineData("/profile/two-factor-faq")]
+    public async Task ARaise_OnASiblingRouteSharingThePrefix_Redirects(string at)
+    {
+        var cut = RenderListener(interactive: true, at: at);
+
+        await cut.InvokeAsync(() => MultiFactorRequiredSignal.Raise(_storage));
+
+        new Uri(Navigation.Uri).AbsolutePath.Should().Be("/profile/two-factor");
+    }
+
+    [Theory]
+    [InlineData("login", true)]
+    [InlineData("LOGIN?returnUrl=%2F", true)]
+    [InlineData("login#top", true)]
+    [InlineData("login/second-factor", true)]
+    [InlineData("profile/two-factor", true)]
+    [InlineData("profile/two-factor?required=true", true)]
+    [InlineData("login-help", false)]
+    [InlineData("profile/two-factors", false)]
+    [InlineData("orders", false)]
+    [InlineData("", false)]
+    public void IsExempt_ComparesWholeSegments(string relativePath, bool exempt) =>
+        MultiFactorRequiredListener.IsExempt(relativePath).Should().Be(exempt);
+
     [Fact]
     public async Task ARaiseForAnotherScopesStorage_DoesNotNavigate()
     {
