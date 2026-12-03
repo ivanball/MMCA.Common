@@ -8,3 +8,15 @@ const MMCA.Common.Shared.Notifications.NotificationScopeKey.Pattern = "^(event|s
 static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcConcurrentCallQueueLimit.get -> int
 static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcMaxConcurrentCalls.get -> int
 static MMCA.Common.Shared.Resilience.HttpResilienceDefaults.GrpcMaxMessageSize.get -> int
+MMCA.Common.Shared.Auth.Requests.EndSessionRequest
+MMCA.Common.Shared.Auth.Requests.EndSessionRequest.EndSessionRequest(string! RefreshToken) -> void
+MMCA.Common.Shared.Auth.Requests.EndSessionRequest.RefreshToken.get -> string!
+MMCA.Common.Shared.Auth.Requests.EndSessionRequest.RefreshToken.init -> void
+MMCA.Common.Shared.Auth.Requests.EndSessionRequest.<Clone>$() -> MMCA.Common.Shared.Auth.Requests.EndSessionRequest!
+MMCA.Common.Shared.Auth.Requests.EndSessionRequest.Deconstruct(out string! RefreshToken) -> void
+MMCA.Common.Shared.Auth.Requests.EndSessionRequest.Equals(MMCA.Common.Shared.Auth.Requests.EndSessionRequest? other) -> bool
+override MMCA.Common.Shared.Auth.Requests.EndSessionRequest.Equals(object? obj) -> bool
+override MMCA.Common.Shared.Auth.Requests.EndSessionRequest.GetHashCode() -> int
+override MMCA.Common.Shared.Auth.Requests.EndSessionRequest.ToString() -> string!
+static MMCA.Common.Shared.Auth.Requests.EndSessionRequest.operator !=(MMCA.Common.Shared.Auth.Requests.EndSessionRequest? left, MMCA.Common.Shared.Auth.Requests.EndSessionRequest? right) -> bool
+static MMCA.Common.Shared.Auth.Requests.EndSessionRequest.operator ==(MMCA.Common.Shared.Auth.Requests.EndSessionRequest? left, MMCA.Common.Shared.Auth.Requests.EndSessionRequest? right) -> bool

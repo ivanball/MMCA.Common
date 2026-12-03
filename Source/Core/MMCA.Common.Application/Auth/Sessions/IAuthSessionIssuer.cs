@@ -114,6 +114,17 @@ public interface IAuthSessionIssuer
     /// <returns>A task that completes once the revocation is saved.</returns>
     Task SignOutAsync(UserIdentifierType userId, string? refreshToken, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Signs one device out by its refresh token alone: revokes the session whose token hash matches
+    /// <paramref name="refreshToken"/> when that session is live. Possession of the token is the only
+    /// proof, so nothing else is ever revoked: an empty, unknown or already-revoked token is a no-op,
+    /// never a fall-back to the user's other sessions (contrast <see cref="SignOutAsync"/>).
+    /// </summary>
+    /// <param name="refreshToken">The device's refresh token, if the caller presented one.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task that completes once any revocation is saved.</returns>
+    Task SignOutByRefreshTokenAsync(string? refreshToken, CancellationToken cancellationToken);
+
     /// <summary>Revokes every live session the user holds and saves.</summary>
     /// <param name="userId">The signed-in user.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

@@ -219,6 +219,31 @@ public sealed partial class AuthSessionIssuer(
     }
 
     /// <inheritdoc />
+    public async Task SignOutByRefreshTokenAsync(string? refreshToken, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken))
+        {
+            return;
+        }
+
+        var session = await refreshSessions
+            .FindByTokenHashAsync(RefreshSession.HashToken(refreshToken), cancellationToken)
+            .ConfigureAwait(false);
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+
+        // The token is the only proof the anonymous caller holds, so only the one live session it
+        // names is revoked. A miss is a no-op, never a fall-back to the user's other sessions, and a
+        // revoked row is left alone so this path is never a reuse signal.
+        if (session is null || !session.IsActiveAt(now))
+        {
+            return;
+        }
+
+        session.Revoke(now, RefreshSession.ReasonSignedOut);
+        await refreshSessions.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task SignOutEverywhereAsync(UserIdentifierType userId, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
