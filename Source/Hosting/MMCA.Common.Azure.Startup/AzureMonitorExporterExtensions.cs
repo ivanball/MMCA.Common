@@ -32,6 +32,12 @@ public static class AzureMonitorExporterExtensions
         /// spans they un-record are exported anyway. Both exporters can be active simultaneously;
         /// each ships its own copy.
         /// </para>
+        /// <para>
+        /// The distro replaces the host's trace sampler with its own, so a configured
+        /// <c>Telemetry:TracesSampleRatio</c> is passed to it as <c>AzureMonitorOptions.SamplingRatio</c>
+        /// (fixed-percentage sampling instead of the distro's rate-limited default); without the key the
+        /// distro's default sampling applies.
+        /// </para>
         /// </summary>
         /// <returns>The same builder instance for chaining.</returns>
         /// <exception cref="InvalidOperationException">
@@ -62,7 +68,22 @@ public static class AzureMonitorExporterExtensions
             // without this call fails the host instead of starting it with no telemetry export.
             builder.Services.AddSingleton(new HostIntegrationMarker(HostIntegrationNames.AzureMonitorExporter));
 
-            builder.Services.AddOpenTelemetry().UseAzureMonitor();
+            // The distro installs its own trace sampler (rate-limited by default), which replaces the
+            // ParentBased ratio sampler AddServiceDefaults set from Telemetry:TracesSampleRatio, so the
+            // host's cost knob would be silently ignored in the one configuration where it matters.
+            // Hand the ratio to the distro instead; with no ratio its own default stands.
+            if (MMCA.Common.Aspire.Extensions.TryGetTraceSampleRatio(builder.Configuration, out var traceSampleRatio))
+            {
+                builder.Services.AddOpenTelemetry().UseAzureMonitor(options =>
+                {
+                    options.SamplingRatio = (float)traceSampleRatio;
+                    options.TracesPerSecond = null;
+                });
+            }
+            else
+            {
+                builder.Services.AddOpenTelemetry().UseAzureMonitor();
+            }
 
             return builder;
         }

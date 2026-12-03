@@ -1,1 +1,2 @@
 #nullable enable
+static MMCA.Common.Aspire.Extensions.FrameworkActivitySourceNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
