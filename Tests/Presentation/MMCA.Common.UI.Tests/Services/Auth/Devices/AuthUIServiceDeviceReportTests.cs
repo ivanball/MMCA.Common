@@ -24,7 +24,6 @@ namespace MMCA.Common.UI.Tests.Services.Auth.Devices;
 public sealed class AuthUIServiceDeviceReportTests : IDisposable
 {
     private readonly Mock<ITokenStorageService> _tokenStorage = new();
-    private readonly Mock<ITokenRefresher> _tokenRefresher = new();
     private readonly Mock<IDeviceMetadataReporter> _reporter = new();
     private readonly JwtAuthenticationStateProvider _authStateProvider;
     private readonly List<StubHttpMessageHandler> _handlers = [];
@@ -132,7 +131,6 @@ public sealed class AuthUIServiceDeviceReportTests : IDisposable
         return new AuthUIService(
             new StubHttpClientFactory(handler),
             _tokenStorage.Object,
-            _tokenRefresher.Object,
             _authStateProvider,
             Mock.Of<IPushRegistrationService>(),
             deviceMetadataReporter: _reporter.Object);

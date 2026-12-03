@@ -10,7 +10,6 @@ using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.Testing.UI;
 using MMCA.Common.UI.Components.Capabilities;
 using MMCA.Common.UI.Services.Auth;
-using MMCA.Common.UI.Services.Auth.Tokens;
 using MMCA.Common.UI.Services.Capabilities.Auth;
 using MMCA.Common.UI.Services.Capabilities.DeviceStatus;
 using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
@@ -236,7 +235,6 @@ public sealed class BiometricGateTests : BunitTestBase
         Services.AddSingleton<IAuthUIService>(new AuthUIService(
             new StubHttpClientFactory(handler),
             _tokenStorage,
-            Mock.Of<ITokenRefresher>(),
             authStateProvider,
             Mock.Of<IPushRegistrationService>(),
             localCache: localCache.Object));

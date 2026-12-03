@@ -1,7 +1,6 @@
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Requests;
 using MMCA.Common.Shared.Auth.Responses;
-using MMCA.Common.UI.Services.Auth.Tokens;
 
 namespace MMCA.Common.UI.Services.Auth;
 
@@ -38,17 +37,6 @@ public interface IAuthUIService
     /// because a user who asked to leave must never be kept signed in by a failed network call.
     /// </summary>
     Task LogoutAsync();
-
-    /// <summary>
-    /// Attempts to exchange the current refresh token for a new access token. Stays a
-    /// <see cref="bool"/>: it makes no API call of its own (the host's
-    /// <see cref="ITokenRefresher"/> owns the exchange) and its two states are "session still
-    /// live" and "session gone", neither of which is an error to render. One <see langword="false"/>
-    /// is not a sign-out: when an <see cref="ISessionAwareTokenRefresher"/> reports the attempt as
-    /// transient (<see cref="TokenAcquisition.IsUnavailable"/>), the stored credential is kept and a
-    /// later call tries again.
-    /// </summary>
-    Task<bool> TryRefreshTokenAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Changes the authenticated user's password via the <c>auth/password</c> endpoint.</summary>
     Task<Result> ChangePasswordAsync(string currentPassword, string newPassword, CancellationToken cancellationToken = default);

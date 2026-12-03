@@ -60,7 +60,6 @@ public sealed class AuthUIServiceTests : IDisposable
     private const string SessionsBody = """[ { "sessionId": "11111111-1111-1111-1111-111111111111", "createdAt": "2026-08-01T09:30:00Z", "expiresAt": "2026-09-01T09:30:00Z", "ipAddress": "203.0.113.7", "userAgent": "Mozilla/5.0 (Windows NT 10.0) Chrome/126.0.0.0", "isCurrent": true }, { "sessionId": "22222222-2222-2222-2222-222222222222", "createdAt": "2026-08-02T11:00:00Z", "expiresAt": "2026-09-02T11:00:00Z", "ipAddress": null, "userAgent": null, "isCurrent": false } ]""";
 
     private readonly Mock<ITokenStorageService> _tokenStorage = new();
-    private readonly Mock<ITokenRefresher> _tokenRefresher = new();
     private readonly Mock<IPushRegistrationService> _pushRegistration = new();
     private readonly Mock<ILocalCacheStore> _localCache = new();
     private readonly JwtAuthenticationStateProvider _authStateProvider;
@@ -93,7 +92,6 @@ public sealed class AuthUIServiceTests : IDisposable
         return new AuthUIService(
             new StubHttpClientFactory(_handler),
             _tokenStorage.Object,
-            _tokenRefresher.Object,
             _authStateProvider,
             _pushRegistration.Object,
             localCache: _localCache.Object);
@@ -343,7 +341,6 @@ public sealed class AuthUIServiceTests : IDisposable
         var sut = new AuthUIService(
             new StubHttpClientFactory(_handler),
             _tokenStorage.Object,
-            _tokenRefresher.Object,
             _authStateProvider,
             _pushRegistration.Object,
             localCache: _localCache.Object,
@@ -478,20 +475,6 @@ public sealed class AuthUIServiceTests : IDisposable
         await logout.Should().NotThrowAsync("a failing store must never strand a user inside a session");
     }
 
-    [Fact]
-    public async Task TryRefreshTokenAsync_WhenTheSessionIsGone_AlsoWipesTheDeviceLocalDocumentCache()
-    {
-        _tokenRefresher.Setup(r => r.AcquireAccessTokenAsync(It.IsAny<CancellationToken>())).ReturnsAsync((string?)null);
-        var sut = CreateSut(HttpStatusCode.Unauthorized);
-
-        await sut.TryRefreshTokenAsync(Ct);
-
-        _localCache.Verify(
-            c => c.ClearAsync(It.IsAny<CancellationToken>()),
-            Times.Once,
-            "an unrefreshable session IS a sign-out, so the snapshots belong to the session that ended");
-    }
-
     // ==================== List-page state does not survive sign-out (Store Run 3 D7) ====================
     // The search and filters a list page persisted (sessionStorage, mmca.lps:{route}) outlive the
     // session in the same tab, so the next account signing in saw the previous one's search applied.
@@ -511,17 +494,6 @@ public sealed class AuthUIServiceTests : IDisposable
         var (sut, listPageState, module) = CreateSutWithListPageState(HttpStatusCode.NoContent);
 
         await sut.RevokeAllSessionsAsync(Ct);
-
-        ShouldHaveForgottenTheListPageState(listPageState, module);
-    }
-
-    [Fact]
-    public async Task TryRefreshTokenAsync_WhenTheSessionIsGone_ForgetsTheListPageSearchAndFilters()
-    {
-        _tokenRefresher.Setup(r => r.AcquireAccessTokenAsync(It.IsAny<CancellationToken>())).ReturnsAsync((string?)null);
-        var (sut, listPageState, module) = CreateSutWithListPageState(HttpStatusCode.Unauthorized);
-
-        await sut.TryRefreshTokenAsync(Ct);
 
         ShouldHaveForgottenTheListPageState(listPageState, module);
     }
@@ -578,18 +550,6 @@ public sealed class AuthUIServiceTests : IDisposable
         module.Invocations["sessionRemoveByPrefix"].Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task TryRefreshTokenAsync_OnSuccess_KeepsTheListPageState()
-    {
-        _tokenRefresher.Setup(r => r.AcquireAccessTokenAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Jwt());
-        var (sut, listPageState, module) = CreateSutWithListPageState(HttpStatusCode.NoContent);
-
-        (await sut.TryRefreshTokenAsync(Ct)).Should().BeTrue();
-
-        listPageState.GetState(MyOrdersRoute).Should().NotBeNull("a refresh continues the same session");
-        module.Invocations["sessionRemoveByPrefix"].Should().BeEmpty();
-    }
-
     private (AuthUIService Sut, ListPageStateService ListPageState, BunitJSModuleInterop Module) CreateSutWithListPageState(
         HttpStatusCode statusCode) =>
         CreateSutWithListPageState(_ => StubHttpMessageHandler.CreateResponse(statusCode, null));
@@ -611,7 +571,6 @@ public sealed class AuthUIServiceTests : IDisposable
         var sut = new AuthUIService(
             new StubHttpClientFactory(_handler),
             _tokenStorage.Object,
-            _tokenRefresher.Object,
             _currentProvider,
             _pushRegistration.Object,
             localCache: _localCache.Object);
@@ -716,96 +675,108 @@ public sealed class AuthUIServiceTests : IDisposable
         _authStates[0].User.Identity!.IsAuthenticated.Should().BeFalse();
     }
 
-    // ==================== Refresh ====================
+    // UI-202: each remote step of a sign-out is bounded, so a hung push unregister or a hung token
+    // read (one that refreshes against an unresponsive backend) cannot hold the local sign-out.
     [Fact]
-    public async Task TryRefreshTokenAsync_WhenTheHostRefresherReturnsAToken_NotifiesAuthenticationAndReturnsTrue()
+    public async Task LogoutAsync_WhenThePushUnregisterHangs_StillSignsOutWithinTheStepBound()
     {
-        var refreshed = Jwt("refreshed@test.com");
-        _tokenRefresher.Setup(r => r.AcquireAccessTokenAsync(It.IsAny<CancellationToken>())).ReturnsAsync(refreshed);
-        var sut = CreateSut(HttpStatusCode.NoContent);
+        _pushRegistration
+            .Setup(p => p.UnregisterAsync(It.IsAny<CancellationToken>()))
+            .Returns(new TaskCompletionSource().Task);
+        var sut = CreateSutWithStepTimeout(TimeSpan.FromMilliseconds(100));
 
-        var refreshedOk = await sut.TryRefreshTokenAsync(Ct);
+        await sut.LogoutAsync().WaitAsync(TimeSpan.FromSeconds(10), Ct);
 
-        refreshedOk.Should().BeTrue();
-        _authStates.Should().ContainSingle();
-        _authStates[0].User.Identity!.IsAuthenticated.Should().BeTrue();
-        _tokenStorage.Verify(s => s.ClearTokensAsync(), Times.Never);
-    }
-
-    [Fact]
-    public async Task TryRefreshTokenAsync_WhenTheSessionIsGone_ClearsTokensNotifiesLogoutAndReturnsFalse()
-    {
-        _tokenRefresher.Setup(r => r.AcquireAccessTokenAsync(It.IsAny<CancellationToken>())).ReturnsAsync((string?)null);
-        var sut = CreateSut(HttpStatusCode.NoContent);
-
-        var refreshedOk = await sut.TryRefreshTokenAsync(Ct);
-
-        refreshedOk.Should().BeFalse();
         _tokenStorage.Verify(s => s.ClearTokensAsync(), Times.Once);
         _authStates.Should().ContainSingle();
-        _authStates[0].User.Identity!.IsAuthenticated.Should().BeFalse();
-    }
-
-    // The direct (MAUI) refresher answered 409: someone else rotated this client's refresh token
-    // inside the server's reuse grace. That is transient, not a sign-out: the stored pair must survive
-    // so the next attempt presents the same token again and trips the server's reuse detection.
-    [Fact]
-    public async Task TryRefreshTokenAsync_WithTheDirectRefresher_WhenTheRefreshIsSuperseded_KeepsTheStoredTokens()
-    {
-        var secureStore = SecureStoreHolding("r1-access", "r1-refresh");
-        var sut = CreateSutWithDirectRefresher(secureStore, HttpStatusCode.Conflict);
-
-        var refreshedOk = await sut.TryRefreshTokenAsync(Ct);
-
-        refreshedOk.Should().BeFalse("no token was acquired this time");
-        _tokenStorage.Verify(s => s.ClearTokensAsync(), Times.Never);
-        secureStore.Verify(s => s.ClearTokensAsync(), Times.Never);
-        secureStore.Verify(s => s.SetTokensAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-        (await secureStore.Object.GetRefreshTokenAsync()).Should().Be("r1-refresh");
-        _authStates.Should().BeEmpty("a transient refresh failure is not a sign-out");
     }
 
     [Fact]
-    public async Task TryRefreshTokenAsync_WithTheDirectRefresher_WhenTheRefreshIsRejected_ClearsTheTokens()
+    public async Task LogoutAsync_WhenTheTokenReadHangs_SkipsTheRevokeAndStillSignsOut()
     {
-        var secureStore = SecureStoreHolding("r1-access", "r1-refresh");
-        var sut = CreateSutWithDirectRefresher(secureStore, HttpStatusCode.Unauthorized);
+        _tokenStorage.Setup(s => s.GetAccessTokenAsync()).Returns(new TaskCompletionSource<string?>().Task);
+        var sut = CreateSutWithStepTimeout(TimeSpan.FromMilliseconds(100));
 
-        var refreshedOk = await sut.TryRefreshTokenAsync(Ct);
+        await sut.LogoutAsync().WaitAsync(TimeSpan.FromSeconds(10), Ct);
 
-        refreshedOk.Should().BeFalse();
+        _handler.CallCount.Should().Be(0, "no bearer was read in time, so nothing is revoked");
         _tokenStorage.Verify(s => s.ClearTokensAsync(), Times.Once);
-        secureStore.Verify(s => s.ClearTokensAsync(), Times.Once);
         _authStates.Should().ContainSingle();
-        _authStates[0].User.Identity!.IsAuthenticated.Should().BeFalse();
     }
 
-    private static Mock<ISecureTokenStore> SecureStoreHolding(string accessToken, string refreshToken)
+    [Fact]
+    public async Task LogoutAsync_WhenTheTokenReadThrows_SkipsTheRevokeAndStillSignsOut()
     {
-        var secureStore = new Mock<ISecureTokenStore>();
-        secureStore.Setup(s => s.GetAccessTokenAsync()).ReturnsAsync(accessToken);
-        secureStore.Setup(s => s.GetRefreshTokenAsync()).ReturnsAsync(refreshToken);
-        return secureStore;
+        _tokenStorage.Setup(s => s.GetAccessTokenAsync()).ThrowsAsync(new HttpRequestException("refresh failed"));
+        var sut = CreateSut(HttpStatusCode.NoContent);
+
+        await sut.LogoutAsync();
+
+        _handler.CallCount.Should().Be(0);
+        _tokenStorage.Verify(s => s.ClearTokensAsync(), Times.Once);
+        _authStates.Should().ContainSingle();
     }
 
-    /// <summary>
-    /// The MAUI composition: the real <see cref="DirectApiTokenRefresher"/> over a secure store, with
-    /// the token storage clearing that same store (as <c>MauiTokenStorageService</c> does).
-    /// </summary>
-    private AuthUIService CreateSutWithDirectRefresher(Mock<ISecureTokenStore> secureStore, HttpStatusCode refreshStatus)
+    // UI-502 / check C5: a Blazor Server circuit holds the view-as token while the overlay is live. The
+    // API refuses auth/revoke/current under it (403), and it must never revoke a session of the viewed
+    // account, so the sign-out ends the view through the exempt end endpoint instead.
+    [Fact]
+    public async Task LogoutAsync_WithAViewAsToken_EndsTheViewInsteadOfRevoking()
+    {
+        var viewAsToken = ViewAsJwt();
+        _tokenStorage.Setup(s => s.GetAccessTokenAsync()).ReturnsAsync(viewAsToken);
+        var sut = CreateSut(HttpStatusCode.NoContent);
+
+        await sut.LogoutAsync();
+
+        _handler.Requests.Should().ContainSingle()
+            .Which.Uri!.AbsolutePath.Should().Be("/auth/view-as/end");
+        _handler.LastRequest.Method.Should().Be(HttpMethod.Post);
+        _handler.LastRequest.Authorization!.Parameter.Should().Be(viewAsToken);
+        _tokenStorage.Verify(s => s.ClearTokensAsync(), Times.Once);
+        _authStates.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task LogoutAsync_WithAnOrdinaryJwt_RevokesTheCurrentSession()
+    {
+        var accessToken = Jwt();
+        _tokenStorage.Setup(s => s.GetAccessTokenAsync()).ReturnsAsync(accessToken);
+        var sut = CreateSut(HttpStatusCode.NoContent);
+
+        await sut.LogoutAsync();
+
+        _handler.Requests.Should().ContainSingle()
+            .Which.Uri!.AbsolutePath.Should().Be("/auth/revoke/current");
+    }
+
+    private AuthUIService CreateSutWithStepTimeout(TimeSpan stepTimeout)
     {
         _handler.Dispose();
-        _handler = new StubHttpMessageHandler(_ => StubHttpMessageHandler.CreateResponse(refreshStatus));
-        _tokenStorage.Setup(s => s.ClearTokensAsync()).Returns(() => secureStore.Object.ClearTokensAsync());
-        var factory = new StubHttpClientFactory(_handler);
-
+        _handler = StubHttpMessageHandler.RespondingWith(HttpStatusCode.NoContent);
         return new AuthUIService(
-            factory,
+            new StubHttpClientFactory(_handler),
             _tokenStorage.Object,
-            new DirectApiTokenRefresher(factory, secureStore.Object),
             _authStateProvider,
             _pushRegistration.Object,
-            localCache: _localCache.Object);
+            localCache: _localCache.Object)
+        {
+            LogoutStepTimeout = stepTimeout,
+        };
+    }
+
+    /// <summary>A view-as token: a JWT naming the viewed user and carrying the staff actor (act_sub).</summary>
+    private static string ViewAsJwt()
+    {
+        var credentials = new SigningCredentials(new SymmetricSecurityKey(new byte[32]), SecurityAlgorithms.HmacSha256);
+        var token = new JwtSecurityToken(
+            issuer: "test",
+            audience: "test",
+            claims: [new Claim("sub", "2"), new Claim("act_sub", "1"), new Claim("vag", Guid.NewGuid().ToString())],
+            expires: DateTime.UtcNow.AddMinutes(15),
+            signingCredentials: credentials);
+
+        return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
     // ==================== Password ====================
@@ -1104,7 +1075,6 @@ public sealed class AuthUIServiceTests : IDisposable
         return new AuthUIService(
             new StubHttpClientFactory(bearer),
             _tokenStorage.Object,
-            _tokenRefresher.Object,
             _authStateProvider,
             _pushRegistration.Object,
             localCache: _localCache.Object);
