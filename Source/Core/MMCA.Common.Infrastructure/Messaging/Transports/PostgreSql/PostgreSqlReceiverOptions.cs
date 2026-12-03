@@ -17,6 +17,17 @@ internal sealed record PostgreSqlReceiverOptions(
     TimeSpan RenewInterval,
     TimeSpan PollInterval)
 {
+    /// <summary>
+    /// The most claims of one row that no redelivery explains before the row is dead-lettered with
+    /// <see cref="PostgreSqlReceiver.DeliveryLimitReason"/>. A claim is explained when the pipeline asked
+    /// for a second-level redelivery (counted in <c>mmca-redelivery-count</c>); every other re-claim
+    /// means the previous claim ended without a decision: the process died or hung on the message (a
+    /// poison message that kills the host is re-claimed forever otherwise), the host stopped mid-message,
+    /// or a settle failed. Ten leaves room for a run of deploys and settle blips, which a healthy
+    /// message also sees.
+    /// </summary>
+    internal const int MaxUnexplainedClaims = 10;
+
     /// <summary>The default lease: long enough to ride out a renewal missed to a database blip.</summary>
     internal static readonly TimeSpan DefaultLease = TimeSpan.FromSeconds(60);
 

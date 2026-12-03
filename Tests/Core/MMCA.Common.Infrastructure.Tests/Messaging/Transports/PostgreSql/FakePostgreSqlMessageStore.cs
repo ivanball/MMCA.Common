@@ -33,18 +33,45 @@ internal sealed class FakePostgreSqlMessageStore : IPostgreSqlMessageStore
 
     public bool SettleResult { get; set; } = true;
 
-    public PostgreSqlClaimedMessage Enqueue(string eventName = "order-placed")
+    public bool ThrowOnRedeliver { get; set; }
+
+    public ConcurrentQueue<(string Queue, TimeSpan Retention, int Limit)> DeadLetterPurges { get; } = new();
+
+    /// <summary>The rows each successive purge call reports deleted; 0 once exhausted.</summary>
+    public Queue<int> PurgeResults { get; } = new();
+
+    public long DeadLetterDepth { get; set; }
+
+    public PostgreSqlClaimedMessage Enqueue(string eventName = "order-placed", int deliveryCount = 1, int? redeliveryCount = null)
     {
+        var headers = new Dictionary<string, string>(StringComparer.Ordinal) { [BrokerHeaders.EventName] = eventName };
+        if (redeliveryCount is { } redeliveries)
+        {
+            headers[BrokerHeaders.RedeliveryCount] = redeliveries.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         var message = new PostgreSqlClaimedMessage(
             Interlocked.Increment(ref _nextId),
             Guid.NewGuid(),
             Guid.NewGuid(),
-            new Dictionary<string, string>(StringComparer.Ordinal) { [BrokerHeaders.EventName] = eventName },
+            headers,
             [1, 2],
-            1);
+            deliveryCount);
         _pending.Enqueue(message);
         return message;
     }
+
+    public Task<int> PurgeDeadLettersAsync(string queue, TimeSpan retention, int limit, CancellationToken cancellationToken)
+    {
+        DeadLetterPurges.Enqueue((queue, retention, limit));
+        lock (PurgeResults)
+        {
+            return Task.FromResult(PurgeResults.Count > 0 ? PurgeResults.Dequeue() : 0);
+        }
+    }
+
+    public Task<long> CountDeadLettersAsync(string queue, CancellationToken cancellationToken) =>
+        Task.FromResult(DeadLetterDepth);
 
     public Task EnsureSchemaAsync(CancellationToken cancellationToken)
     {
@@ -83,6 +110,11 @@ internal sealed class FakePostgreSqlMessageStore : IPostgreSqlMessageStore
 
     public Task<bool> RedeliverAsync(PostgreSqlClaimedMessage message, TimeSpan delay, IReadOnlyDictionary<string, string> headers, CancellationToken cancellationToken)
     {
+        if (ThrowOnRedeliver)
+        {
+            throw new InvalidOperationException("redeliver failed");
+        }
+
         Redelivered.Enqueue((message, delay, headers));
         return Task.FromResult(SettleResult);
     }

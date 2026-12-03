@@ -33,6 +33,28 @@ internal static class BrokerMetrics
         description: "Number of integration events that exhausted retries and redeliveries and were dead-lettered, tagged by event type and queue.");
 
     /// <summary>
+    /// Messages whose settle failed after the pipeline decided (the ack, delete, redelivery or
+    /// dead-letter write did not go through), tagged by <c>transport</c> and <c>queue</c>. Each is
+    /// offered again after <c>BrokerTransportPolicies.SettleFailureBackoff</c>; a steady rate means the
+    /// transport cannot settle at all (a permission or dead-letter location problem), so the same
+    /// messages keep coming back.
+    /// </summary>
+    internal static readonly Counter<long> SettleFailureCounter = Meter.CreateCounter<long>(
+        "broker.settle.failure.count",
+        unit: "messages",
+        description: "Number of broker messages whose settle failed after the pipeline decided, tagged by transport and queue.");
+
+    /// <summary>
+    /// Dead letters held for a queue, tagged by <c>transport</c> and <c>queue</c>, recorded once per
+    /// retention sweep by a transport that keeps its own dead-letter store (the PostgreSQL transport's
+    /// <c>dead_letters</c> table). A depth that keeps rising is events nobody has triaged.
+    /// </summary>
+    internal static readonly Gauge<long> DeadLetterDepthGauge = Meter.CreateGauge<long>(
+        "broker.dead_letter.depth",
+        unit: "messages",
+        description: "Dead letters held for a queue, recorded on each retention sweep, tagged by transport and queue.");
+
+    /// <summary>
     /// Times the outbox broker-publish circuit breaker rejected a publish because the circuit was
     /// open, tagged by <c>event_type</c>. Distinct from a publish failure: these attempts never
     /// reached the broker at all, which is the whole point of the breaker (fail fast rather than

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Messaging.Broker;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using Npgsql;
@@ -25,7 +26,9 @@ namespace MMCA.Common.Infrastructure.Messaging.Transports.PostgreSql;
 /// <c>ConnectionStrings</c> fallbacks); a broker host without one fails at registration. The schema
 /// (<c>MessageBus:PostgreSql:Schema</c>, default <c>transport</c>) and its owning role
 /// (<c>MessageBus:PostgreSql:Role</c>, default <c>transport</c>) are created at startup ahead of the
-/// receiver; <c>MessageBus:PostgreSql:MigrateOnStartup=false</c> turns that off.
+/// receiver; <c>MessageBus:PostgreSql:MigrateOnStartup=false</c> turns that off. A consuming host also
+/// runs <see cref="PostgreSqlDeadLetterCleanupService"/> over its queue's dead letters
+/// (<c>MessageBus:PostgreSql:DeadLetterRetentionDays</c>, default 30).
 /// </para>
 /// <para>
 /// Authentication: when an <see cref="INpgsqlDataSourceConfigurator"/> is registered (an RDS, Cloud SQL
@@ -91,6 +94,17 @@ internal sealed class PostgreSqlBrokerTransport : IBrokerTransport
             sp.GetRequiredService<PostgreSqlMessageStore>(),
             options,
             sp.GetRequiredService<ILogger<PostgreSqlReceiver>>()));
+
+        // The host's own dead letters: retention and the depth gauge, on one replica per hour. The lock
+        // is resolved, not required, so a broker host that skipped AddInfrastructure still sweeps
+        // (on every replica).
+        services.AddHostedService(sp => new PostgreSqlDeadLetterCleanupService(
+            sp.GetRequiredService<PostgreSqlMessageStore>(),
+            topology.QueueName,
+            transportSettings.DeadLetterRetentionDays,
+            sp.GetService<IDistributedLock>(),
+            sp.GetService<TimeProvider>() ?? TimeProvider.System,
+            sp.GetRequiredService<ILogger<PostgreSqlDeadLetterCleanupService>>()));
     }
 
     /// <summary>Binds <c>MessageBus:PostgreSql</c>.</summary>
