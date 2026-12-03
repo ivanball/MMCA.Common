@@ -11,8 +11,11 @@
   <ItemGroup>
     <!-- The in-memory fixed window with a remaining-window Retry-After, shared as one source file with
          MMCA.Common.API, MMCA.Common.UI.Web and MMCA.Common.Gateway (see the type's remarks for why it
-         is not in Shared). -->
+         is not in Shared). The same goes for the per-IP partition key (ClientAddressKey) and the
+         Retry-After rejection wrapper (RetryAfterRejection). -->
     <Compile Include="..\..\Build\RateLimiting\RemainingWindowFixedWindowRateLimiter.cs" Link="RateLimiting\RemainingWindowFixedWindowRateLimiter.cs" />
+    <Compile Include="..\..\Build\RateLimiting\ClientAddressKey.cs" Link="RateLimiting\ClientAddressKey.cs" />
+    <Compile Include="..\..\Build\RateLimiting\RetryAfterRejection.cs" Link="RateLimiting\RetryAfterRejection.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- The dependency readiness checks are the framework's own IHealthCheck classes (Health/), one

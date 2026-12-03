@@ -406,6 +406,34 @@ public sealed class LoginProtectionServiceTests
         cache.Ttls[RegistrationKey].Should().Be(TimeSpan.FromMinutes(10), "the window opened by the first registration is never extended");
     }
 
+    // ASP-105 / M1: the cap counts a client the way the auth-ip throttle partitions it, so rotating the
+    // low 64 bits of an IPv6 address, or switching between the mapped and plain IPv4 spelling, does not
+    // open a fresh window.
+    [Theory]
+    [InlineData("2001:db8:5:6::1", "2001:db8:5:6:ffff:eeee:dddd:cccc")]
+    [InlineData("::ffff:203.0.113.7", "203.0.113.7")]
+    [InlineData(" 203.0.113.7 ", "203.0.113.7")]
+    public async Task IncrementRegistrationCountAsync_OneClientsAddressVariants_ShareOneWindow(string first, string second)
+    {
+        var (sut, cache) = CreateSut();
+
+        await sut.IncrementRegistrationCountAsync(first);
+        await sut.IncrementRegistrationCountAsync(second);
+
+        cache.Values.Should().ContainSingle().Which.Value.Should().Be(2L);
+    }
+
+    [Fact]
+    public async Task IncrementRegistrationCountAsync_DifferentSlash64s_CountSeparately()
+    {
+        var (sut, cache) = CreateSut();
+
+        await sut.IncrementRegistrationCountAsync("2001:db8:5:6::1");
+        await sut.IncrementRegistrationCountAsync("2001:db8:5:7::1");
+
+        cache.Values.Should().HaveCount(2);
+    }
+
     // ── Identity normalization ──
     // The counters must key off the same normalized address the user lookup resolves against.
     // Keying off raw request input let an attacker reset the ADR-029 backoff by varying case or
