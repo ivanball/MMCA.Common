@@ -1,8 +1,11 @@
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Shared.Abstractions;
+using MMCA.Common.Shared.Auth;
+using MMCA.Common.Shared.Auth.Requests;
 using MMCA.Common.Testing.UI.Pages;
 using MMCA.Common.UI.Services.Capabilities;
 using Moq;
@@ -226,6 +229,226 @@ public sealed class ConfirmEmailPageTests : ConfirmEmailPageTestsBase
         cut.Find("[data-testid=confirm-email-error]");
         cut.Find("input[data-testid=confirm-email-token]").GetAttribute("value").Should().Be("expired-1", "nothing replaced the form's values");
         navigation.Uri.Should().EndWith("/confirm-email?x=2", "nothing was taken out of the address bar");
+    }
+
+    // ConfirmWithPasswordAsync: an account that already holds a password answers the first confirm with
+    // EmailConfirmation.PasswordRequired. The token is still unspent, so the page asks for the current
+    // password (or a new one that claims the account) and posts the same address and token again with it.
+    [Fact]
+    public void PasswordRequired_ShowsThePasswordStep_WithoutPostingAPassword()
+    {
+        RequirePassword();
+
+        var cut = RenderPage(Email, "tok-123");
+
+        cut.WaitForAssertion(() => cut.Find("[data-testid=confirm-email-password-required]"));
+        cut.Find("input[data-testid=confirm-email-current-password]").GetAttribute("type").Should().Be("password");
+        cut.FindAll("[data-testid=confirm-email-error]").Should().BeEmpty("the password step is a prompt, not a refusal");
+        cut.FindAll("[data-testid=confirm-email-success]").Should().BeEmpty();
+        Confirmation.Verify(
+            x => x.ConfirmEmailWithPasswordAsync(It.IsAny<ConfirmEmailRequest>(), It.IsAny<CancellationToken>()),
+            Times.Never());
+    }
+
+    [Fact]
+    public void CurrentPassword_IsPostedWithTheSameAddressAndToken_AndConfirms()
+    {
+        RequirePassword();
+        PasswordAnswers(Result.Success());
+        var cut = RenderPasswordStep();
+
+        cut.Find("input[data-testid=confirm-email-current-password]").Input("Curr3nt!Pass");
+        cut.Find("[data-testid=confirm-email-password-submit]").Click();
+
+        cut.WaitForAssertion(() => cut.Find("[data-testid=confirm-email-success]"));
+        cut.FindAll("[data-testid=confirm-email-password-required]").Should().BeEmpty();
+        Confirmation.Verify(
+            x => x.ConfirmEmailWithPasswordAsync(
+                It.Is<ConfirmEmailRequest>(r => r.Email == Email && r.Token == "tok-123"
+                    && r.CurrentPassword == "Curr3nt!Pass" && r.NewPassword == null),
+                It.IsAny<CancellationToken>()),
+            Times.Once());
+    }
+
+    [Fact]
+    public void NewPassword_AfterSwitchingProof_IsPostedAsNewPassword_AndConfirms()
+    {
+        RequirePassword();
+        PasswordAnswers(Result.Success());
+        var cut = RenderPasswordStep();
+
+        cut.Find("[data-testid=confirm-email-switch-proof]").Click();
+        cut.WaitForAssertion(() => cut.Find("[data-testid=confirm-email-new-password-hint]"));
+        cut.FindAll("input[data-testid=confirm-email-current-password]").Should().BeEmpty("one proof is asked for at a time");
+        cut.Find("input[data-testid=confirm-email-new-password]").Input("N3w!Passw0rd");
+        cut.Find("[data-testid=confirm-email-password-submit]").Click();
+
+        cut.WaitForAssertion(() => cut.Find("[data-testid=confirm-email-success]"));
+        Confirmation.Verify(
+            x => x.ConfirmEmailWithPasswordAsync(
+                It.Is<ConfirmEmailRequest>(r => r.Email == Email && r.Token == "tok-123"
+                    && r.NewPassword == "N3w!Passw0rd" && r.CurrentPassword == null),
+                It.IsAny<CancellationToken>()),
+            Times.Once());
+    }
+
+    [Fact]
+    public void EmptyCurrentPassword_SaysItIsRequired_AndPostsNothing()
+    {
+        RequirePassword();
+        PasswordAnswers(Result.Success());
+        var cut = RenderPasswordStep();
+
+        cut.Find("[data-testid=confirm-email-password-submit]").Click();
+
+        cut.WaitForAssertion(() => cut.Find("[data-testid=confirm-email-error]").TextContent.Should().Contain("Password is required"));
+        cut.Find("[data-testid=confirm-email-password-required]");
+        Confirmation.Verify(
+            x => x.ConfirmEmailWithPasswordAsync(It.IsAny<ConfirmEmailRequest>(), It.IsAny<CancellationToken>()),
+            Times.Never());
+    }
+
+    // The proof on screen is the one checked: a current password typed before switching to "set a new
+    // one" does not stand in for the empty new-password field.
+    [Fact]
+    public void EmptyNewPassword_AfterSwitchingProof_SaysItIsRequired_AndPostsNothing()
+    {
+        RequirePassword();
+        PasswordAnswers(Result.Success());
+        var cut = RenderPasswordStep();
+        cut.Find("input[data-testid=confirm-email-current-password]").Input("Curr3nt!Pass");
+
+        cut.Find("[data-testid=confirm-email-switch-proof]").Click();
+        cut.WaitForAssertion(() => cut.Find("input[data-testid=confirm-email-new-password]"));
+        cut.Find("[data-testid=confirm-email-password-submit]").Click();
+
+        cut.WaitForAssertion(() => cut.Find("[data-testid=confirm-email-error]").TextContent.Should().Contain("Password is required"));
+        Confirmation.Verify(
+            x => x.ConfirmEmailWithPasswordAsync(It.IsAny<ConfirmEmailRequest>(), It.IsAny<CancellationToken>()),
+            Times.Never());
+    }
+
+    [Fact]
+    public void RefusedPassword_ShowsTheApisMessage_AndKeepsThePasswordStep()
+    {
+        RequirePassword();
+        PasswordAnswers(Result.Failure(Error.Unauthorized("Authentication.InvalidCredentials", "Wrong password.", "Test")));
+        var cut = RenderPasswordStep();
+
+        cut.Find("input[data-testid=confirm-email-current-password]").Input("wr0ng");
+        cut.Find("[data-testid=confirm-email-password-submit]").Click();
+
+        cut.WaitForAssertion(() => cut.Find("[data-testid=confirm-email-error]").TextContent.Should().Contain("Wrong password."));
+        cut.Find("[data-testid=confirm-email-password-required]");
+        cut.Find("input[data-testid=confirm-email-current-password]");
+        cut.Find("[data-testid=confirm-email-password-submit]").HasAttribute("disabled").Should().BeFalse("the visitor can try again");
+        cut.FindAll("[data-testid=confirm-email-success]").Should().BeEmpty();
+        cut.FindAll("[data-testid=confirm-email-resend]").Should().BeEmpty("the token is still good, so no new link is offered");
+        Confirmation.Verify(
+            x => x.ConfirmEmailWithPasswordAsync(It.IsAny<ConfirmEmailRequest>(), It.IsAny<CancellationToken>()),
+            Times.Once());
+    }
+
+    [Fact]
+    public void RefusedToken_AtThePasswordStep_ReturnsToTheFormWithTheMessageAndAResend()
+    {
+        RequirePassword();
+        PasswordAnswers(Result.Failure(Error.Unauthorized("Authentication.InvalidConfirmationToken", "Invalid token.", "Test")));
+        var cut = RenderPasswordStep();
+
+        cut.Find("input[data-testid=confirm-email-current-password]").Input("Curr3nt!Pass");
+        cut.Find("[data-testid=confirm-email-password-submit]").Click();
+
+        cut.WaitForAssertion(() => cut.Find("[data-testid=confirm-email-resend]"));
+        cut.Find("[data-testid=confirm-email-error]").TextContent.Should().Contain("Invalid token.");
+        cut.Find("[data-testid=confirm-email-submit]");
+        cut.FindAll("[data-testid=confirm-email-password-required]").Should().BeEmpty("a spent token cannot be redeemed with any password");
+    }
+
+    [Fact]
+    public void RefusalWithNoMessage_ShowsTheGenericError()
+    {
+        RequirePassword();
+        PasswordAnswers(Result.Failure(Error.Unauthorized("Authentication.Unknown", string.Empty, "Test")));
+        var cut = RenderPasswordStep();
+
+        cut.Find("input[data-testid=confirm-email-current-password]").Input("Curr3nt!Pass");
+        cut.Find("[data-testid=confirm-email-password-submit]").Click();
+
+        cut.WaitForAssertion(() => cut.Find("[data-testid=confirm-email-error]").TextContent.Should().Contain("That code could not be used"));
+        cut.Find("[data-testid=confirm-email-password-required]");
+    }
+
+    [Fact]
+    public void CancelledCall_ShowsNoError_AndLeavesThePasswordStepUsable()
+    {
+        RequirePassword();
+        Confirmation
+            .Setup(x => x.ConfirmEmailWithPasswordAsync(It.IsAny<ConfirmEmailRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException());
+        var cut = RenderPasswordStep();
+
+        cut.Find("input[data-testid=confirm-email-current-password]").Input("Curr3nt!Pass");
+        cut.Find("[data-testid=confirm-email-password-submit]").Click();
+
+        cut.WaitForAssertion(() => Confirmation.Verify(
+            x => x.ConfirmEmailWithPasswordAsync(It.IsAny<ConfirmEmailRequest>(), It.IsAny<CancellationToken>()),
+            Times.Once()));
+        cut.WaitForAssertion(() => cut.Find("[data-testid=confirm-email-password-submit]").HasAttribute("disabled").Should().BeFalse());
+        cut.FindAll("[data-testid=confirm-email-error]").Should().BeEmpty("a cancellation is not a refusal");
+        cut.FindAll("[data-testid=confirm-email-success]").Should().BeEmpty();
+        cut.Find("[data-testid=confirm-email-password-required]");
+    }
+
+    [Fact]
+    public async Task WhileThePasswordCallIsInFlight_TheSubmitIsDisabled_AndASecondClickPostsNothing()
+    {
+        RequirePassword();
+        var pending = new TaskCompletionSource<Result>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Confirmation
+            .Setup(x => x.ConfirmEmailWithPasswordAsync(It.IsAny<ConfirmEmailRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(pending.Task);
+        var cut = RenderPasswordStep();
+
+        await cut.Find("input[data-testid=confirm-email-current-password]").InputAsync(new ChangeEventArgs { Value = "Curr3nt!Pass" });
+
+        // Not awaited yet: each dispatch completes only when the page's handler does, which is after
+        // the pending call is answered below.
+        var firstClick = cut.Find("[data-testid=confirm-email-password-submit]").ClickAsync(new MouseEventArgs());
+        await cut.WaitForAssertionAsync(() =>
+        {
+            var submit = cut.Find("[data-testid=confirm-email-password-submit]");
+            submit.HasAttribute("disabled").Should().BeTrue();
+            submit.GetAttribute("aria-busy").Should().Be("true");
+        });
+        cut.Find("[data-testid=confirm-email-switch-proof]").HasAttribute("disabled").Should().BeTrue("the proof cannot change mid-call");
+        var secondClick = cut.Find("[data-testid=confirm-email-password-submit]").ClickAsync(new MouseEventArgs());
+
+        pending.SetResult(Result.Success());
+        await firstClick;
+        await secondClick;
+        await cut.WaitForAssertionAsync(() => cut.Find("[data-testid=confirm-email-success]"));
+        Confirmation.Verify(
+            x => x.ConfirmEmailWithPasswordAsync(It.IsAny<ConfirmEmailRequest>(), It.IsAny<CancellationToken>()),
+            Times.Once());
+    }
+
+    private void RequirePassword() =>
+        Confirmation
+            .Setup(x => x.ConfirmEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure(Error.Unauthorized(
+                AuthErrorCodes.EmailConfirmationPasswordRequired, "This account needs its password.", "Test")));
+
+    private void PasswordAnswers(Result result) =>
+        Confirmation
+            .Setup(x => x.ConfirmEmailWithPasswordAsync(It.IsAny<ConfirmEmailRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(result);
+
+    private IRenderedComponent<MMCA.Common.UI.Pages.Auth.ConfirmEmail> RenderPasswordStep()
+    {
+        var cut = RenderPage(Email, "tok-123");
+        cut.WaitForAssertion(() => cut.Find("input[data-testid=confirm-email-current-password]"));
+        return cut;
     }
 
     private JSRuntimeInvocationHandler<string?> UseFragmentHandler(string fragment)
