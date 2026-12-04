@@ -73,8 +73,10 @@ public static class DependencyInjection
             services.AddSingleton<ILocalNotificationService, MauiLocalNotificationService>();
             services.AddSingleton<IScreenshotService, MauiScreenshotService>();
             services.AddSingleton<IDevicePreferences, MauiDevicePreferences>();
+            // Encrypted at rest under a SecureStorage-held key, in a folder kept out of device backups;
+            // sign-out (ClearAsync) deletes both the documents and the key.
             services.AddSingleton<ILocalCacheStore>(_ => new MauiLocalCacheStore(
-                Path.Combine(FileSystem.AppDataDirectory, MauiLocalCacheStore.FolderName)));
+                LocalCacheLocation.Resolve(), new MauiLocalCacheKeyStore()));
             services.AddSingleton<IBiometricAuthenticator, MauiBiometricAuthenticator>();
             services.AddSingleton<ISpeechToTextService, MauiSpeechToTextService>();
 

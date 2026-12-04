@@ -4,7 +4,7 @@ namespace MMCA.Common.UI.Maui.Capabilities.Auth;
 
 /// <summary>
 /// Platform-direct <see cref="IBiometricAuthenticator"/> (ADR-042 Wave 4): Android uses the
-/// AndroidX <c>BiometricPrompt</c> (biometric OR device credential), iOS/MacCatalyst use
+/// AndroidX <c>BiometricPrompt</c> (a STRONG-class biometric OR the device credential), iOS/MacCatalyst use
 /// <c>LAContext</c> with <c>DeviceOwnerAuthentication</c> (Face ID / Touch ID with passcode
 /// fallback). Windows reports unavailable (the unpackaged WinUI head cannot present
 /// <c>UserConsentVerifier</c>). Every negative outcome — cancel, lockout, error — returns
@@ -13,9 +13,20 @@ namespace MMCA.Common.UI.Maui.Capabilities.Auth;
 public sealed class MauiBiometricAuthenticator : IBiometricAuthenticator
 {
 #if ANDROID
-    private const int AllowedAuthenticators =
-        AndroidX.Biometric.BiometricManager.Authenticators.BiometricWeak
-        | AndroidX.Biometric.BiometricManager.Authenticators.DeviceCredential;
+    private const int StrongBiometric = AndroidX.Biometric.BiometricManager.Authenticators.BiometricStrong;
+
+    private const int StrongBiometricOrDeviceCredential =
+        StrongBiometric | AndroidX.Biometric.BiometricManager.Authenticators.DeviceCredential;
+
+    /// <summary>
+    /// Only the STRONG (Class 3) biometric class or the device credential unlocks: a Class 2 sensor
+    /// (most camera face unlock) does not. Android 9 and 10 cannot combine the strong class with the
+    /// device credential in one prompt, so there the prompt takes the strong class alone.
+    /// </summary>
+    private static int AllowedAuthenticators =>
+        OperatingSystem.IsAndroidVersionAtLeast(28) && !OperatingSystem.IsAndroidVersionAtLeast(30)
+            ? StrongBiometric
+            : StrongBiometricOrDeviceCredential;
 
     /// <inheritdoc />
     public Task<bool> IsAvailableAsync(CancellationToken cancellationToken = default)
@@ -45,10 +56,18 @@ public sealed class MauiBiometricAuthenticator : IBiometricAuthenticator
             }
 
             var prompt = new AndroidX.Biometric.BiometricPrompt(activity, executor, new AuthenticationCallback(completion));
-            var promptInfo = new AndroidX.Biometric.BiometricPrompt.PromptInfo.Builder()
+            var allowed = AllowedAuthenticators;
+            var builder = new AndroidX.Biometric.BiometricPrompt.PromptInfo.Builder()
                 .SetTitle(reason)
-                .SetAllowedAuthenticators(AllowedAuthenticators)
-                .Build();
+                .SetAllowedAuthenticators(allowed);
+            if (allowed == StrongBiometric)
+            {
+                // Without the device credential the prompt needs its own way out (the builder throws
+                // otherwise); dismissing it is a declined unlock.
+                builder.SetNegativeButtonText(activity.GetString(Android.Resource.String.Cancel));
+            }
+
+            var promptInfo = builder.Build();
             prompt.Authenticate(promptInfo);
         });
 

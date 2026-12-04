@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
@@ -6,9 +7,20 @@ using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
 namespace MMCA.Common.UI.Maui.Capabilities.DeviceStorage;
 
 /// <summary>
-/// MAUI <see cref="ILocalCacheStore"/>: one JSON document per key in a dedicated folder (the
-/// registration puts it at <see cref="FolderName"/> under the app data directory). All IO is
-/// best-effort: a failed write or an unreadable file reads as <see langword="default"/>.
+/// MAUI <see cref="ILocalCacheStore"/>: one encrypted JSON document per key in a dedicated folder (the
+/// registration puts it at <see cref="FolderName"/> under a folder the platform keeps out of device
+/// backups). All IO is best-effort: a failed write or an unreadable file reads as
+/// <see langword="default"/>.
+/// <para>
+/// Every document is sealed with AES-256-GCM under a random key that lives in the platform secure
+/// storage (<see cref="ILocalCacheKeyStore"/>), never in the cache folder, with the document's file
+/// name as associated data so a document cannot be read back under another key's name. The key is
+/// created on first use; when it has to be created, every file already in the folder was written
+/// without it (plaintext from an earlier version, or a key the OS invalidated), so the folder is
+/// emptied first. A document that fails to open is deleted and reads as <see langword="default"/>.
+/// When no key can be kept, nothing is written: the cache never falls back to plaintext.
+/// <see cref="ClearAsync"/> (what sign-out calls) deletes the folder and the key.
+/// </para>
 /// <para>
 /// A write goes to a sibling temp file that then replaces the document in one rename, so a process
 /// kill or a cancelled token mid-write leaves the previous document intact rather than a truncated
@@ -25,20 +37,37 @@ namespace MMCA.Common.UI.Maui.Capabilities.DeviceStorage;
 /// </summary>
 public sealed class MauiLocalCacheStore : ILocalCacheStore
 {
-    /// <summary>The folder name the MAUI registration places under the app data directory.</summary>
+    /// <summary>The folder name the MAUI registration places the documents in.</summary>
     public const string FolderName = "mmca-cache";
 
     private const string DocumentExtension = ".json";
     private const string TempExtension = ".tmp";
 
+    // Sealed document layout: [format][nonce][tag][ciphertext]. The leading format byte is never the
+    // first byte of a JSON text, so a plaintext document from an earlier version never parses as one.
+    private const byte FormatVersion = 1;
+    private const int KeySizeInBytes = 32;
+    private const int NonceSizeInBytes = 12;
+    private const int TagSizeInBytes = 16;
+    private const int HeaderSizeInBytes = 1 + NonceSizeInBytes + TagSizeInBytes;
+
     private readonly string _directory;
+    private readonly ILocalCacheKeyStore _keyStore;
+    private readonly Lock _keySync = new();
+
+    // The one load of the document key every caller shares; reset by ClearAsync, and retried after a
+    // load that could not keep a key.
+    private Task<byte[]?>? _keyLoad;
 
     /// <summary>Initializes the store over <paramref name="directory"/>, created on the first write.</summary>
     /// <param name="directory">The folder that holds the documents and nothing else (<see cref="ClearAsync"/> deletes it).</param>
-    public MauiLocalCacheStore(string directory)
+    /// <param name="keyStore">Where the document key is kept, outside <paramref name="directory"/>.</param>
+    internal MauiLocalCacheStore(string directory, ILocalCacheKeyStore keyStore)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        ArgumentNullException.ThrowIfNull(keyStore);
         _directory = directory;
+        _keyStore = keyStore;
     }
 
     /// <inheritdoc />
@@ -50,14 +79,22 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
-        var json = JsonSerializer.Serialize(value);
-        var path = GetPath(key);
+        var documentKey = await GetKeyAsync(cancellationToken).ConfigureAwait(false);
+        if (documentKey is null)
+        {
+            // No key could be kept: skip the write rather than store the document readable.
+            return;
+        }
+
+        var fileName = ToFileName(key);
+        var sealedDocument = Seal(documentKey, fileName, JsonSerializer.SerializeToUtf8Bytes(value));
+        var path = Path.Combine(_directory, fileName);
         var tempPath = path + "." + Guid.NewGuid().ToString("N") + TempExtension;
 
         try
         {
             Directory.CreateDirectory(_directory);
-            await File.WriteAllTextAsync(tempPath, json, cancellationToken).ConfigureAwait(false);
+            await File.WriteAllBytesAsync(tempPath, sealedDocument, cancellationToken).ConfigureAwait(false);
             File.Move(tempPath, path, overwrite: true);
         }
         catch (IOException)
@@ -79,15 +116,31 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
+        var documentKey = await GetKeyAsync(cancellationToken).ConfigureAwait(false);
+        if (documentKey is null)
+        {
+            return default;
+        }
+
+        var fileName = ToFileName(key);
+        var path = Path.Combine(_directory, fileName);
         try
         {
-            var path = GetPath(key);
             if (!File.Exists(path))
             {
                 return default;
             }
 
-            var json = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
+            var sealedDocument = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+            var json = Open(documentKey, fileName, sealedDocument);
+            if (json is null)
+            {
+                // Plaintext from an earlier version, a torn file, or a document sealed under another
+                // key: it can never be read, so it is not kept.
+                DeleteQuietly(path);
+                return default;
+            }
+
             return JsonSerializer.Deserialize<T>(json);
         }
         catch (IOException)
@@ -109,30 +162,21 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
-        DeleteQuietly(GetPath(key));
+        DeleteQuietly(Path.Combine(_directory, ToFileName(key)));
         return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    public Task ClearAsync(CancellationToken cancellationToken = default)
+    /// <remarks>Deletes the folder and the document key, so nothing written before it can be opened again.</remarks>
+    public async Task ClearAsync(CancellationToken cancellationToken = default)
     {
-        try
+        // Key first: a load racing this sees no key and empties the folder itself.
+        await _keyStore.DeleteAsync().ConfigureAwait(false);
+        DeleteFolderQuietly();
+        lock (_keySync)
         {
-            if (Directory.Exists(_directory))
-            {
-                Directory.Delete(_directory, recursive: true);
-            }
+            _keyLoad = null;
         }
-        catch (IOException)
-        {
-            // Best-effort cache.
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Same disposition.
-        }
-
-        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -169,6 +213,47 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
     private static bool IsKeptAsIs(char character) =>
         char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character is '-' or '.';
 
+    /// <summary>Seals <paramref name="plaintext"/> under <paramref name="key"/>, bound to <paramref name="fileName"/>.</summary>
+    private static byte[] Seal(byte[] key, string fileName, byte[] plaintext)
+    {
+        var sealedDocument = new byte[HeaderSizeInBytes + plaintext.Length];
+        sealedDocument[0] = FormatVersion;
+        var nonce = sealedDocument.AsSpan(1, NonceSizeInBytes);
+        var tag = sealedDocument.AsSpan(1 + NonceSizeInBytes, TagSizeInBytes);
+        var ciphertext = sealedDocument.AsSpan(HeaderSizeInBytes);
+        RandomNumberGenerator.Fill(nonce);
+
+        using var aes = new AesGcm(key, TagSizeInBytes);
+        aes.Encrypt(nonce, plaintext, ciphertext, tag, Encoding.UTF8.GetBytes(fileName));
+        return sealedDocument;
+    }
+
+    /// <summary>Opens a sealed document, or returns <see langword="null"/> when it is not one this key sealed for <paramref name="fileName"/>.</summary>
+    private static byte[]? Open(byte[] key, string fileName, byte[] sealedDocument)
+    {
+        if (sealedDocument.Length < HeaderSizeInBytes || sealedDocument[0] != FormatVersion)
+        {
+            return null;
+        }
+
+        var plaintext = new byte[sealedDocument.Length - HeaderSizeInBytes];
+        try
+        {
+            using var aes = new AesGcm(key, TagSizeInBytes);
+            aes.Decrypt(
+                sealedDocument.AsSpan(1, NonceSizeInBytes),
+                sealedDocument.AsSpan(HeaderSizeInBytes),
+                sealedDocument.AsSpan(1 + NonceSizeInBytes, TagSizeInBytes),
+                plaintext,
+                Encoding.UTF8.GetBytes(fileName));
+            return plaintext;
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
     private static void DeleteQuietly(string path)
     {
         try
@@ -185,5 +270,69 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
         }
     }
 
-    private string GetPath(string key) => Path.Combine(_directory, ToFileName(key));
+    /// <summary>
+    /// The document key, read once per process. When none is stored (the first run of this version,
+    /// a sign-out, or a key the OS dropped), the folder is emptied before a new key is created, since
+    /// nothing in it can be opened. Returns <see langword="null"/> when the new key cannot be kept.
+    /// </summary>
+    private async Task<byte[]?> GetKeyAsync(CancellationToken cancellationToken)
+    {
+        Task<byte[]?> load;
+        lock (_keySync)
+        {
+            if (_keyLoad is null || _keyLoad.IsFaulted || _keyLoad.IsCanceled)
+            {
+                _keyLoad = LoadKeyAsync();
+            }
+
+            load = _keyLoad;
+        }
+
+        var key = await load.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (key is null)
+        {
+            // No key could be kept this time: the next call tries again.
+            lock (_keySync)
+            {
+                if (ReferenceEquals(_keyLoad, load))
+                {
+                    _keyLoad = null;
+                }
+            }
+        }
+
+        return key;
+    }
+
+    private async Task<byte[]?> LoadKeyAsync()
+    {
+        var stored = await _keyStore.ReadAsync().ConfigureAwait(false);
+        if (stored is { Length: KeySizeInBytes })
+        {
+            return stored;
+        }
+
+        DeleteFolderQuietly();
+        var created = RandomNumberGenerator.GetBytes(KeySizeInBytes);
+        return await _keyStore.WriteAsync(created).ConfigureAwait(false) ? created : null;
+    }
+
+    private void DeleteFolderQuietly()
+    {
+        try
+        {
+            if (Directory.Exists(_directory))
+            {
+                Directory.Delete(_directory, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+            // Best-effort cache.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Same disposition.
+        }
+    }
 }
