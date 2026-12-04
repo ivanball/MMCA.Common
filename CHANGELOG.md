@@ -6,6 +6,8 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 ## [Unreleased]
 
+## [1.332.0] - 2026-12-04
+
 Security hardening wave: account proof on email confirmation, crypto agility for token signing, a public edge and MAUI client hardening, and a release pipeline that attests its SBOMs.
 
 **Breaking (identity):** `ConfirmEmailHandlerBase` takes `(IUnitOfWork, IEmailConfirmationTokenService, ILogger, ICurrentUserService, IAccountClaimService)`; `IAccountClaimService` is new and registered by `AddEmailConfirmation`. Confirming an unconfirmed account that holds a password now needs proof of the account (signed in as it, its current password, or a new password that claims it and ends every session and second factor), else `EmailConfirmation.PasswordRequired` and nothing changes. `IEmailConfirmationTokenService` adds `ValidateAsync`; `IEmailConfirmationUIService` adds `ConfirmEmailWithPasswordAsync`. `IAuthenticationService.ExternalLoginAsync` gains `bool emailVerified` before the token and is abstract on `AuthenticationServiceBase` (CS0534 until an app implements it); `Auth.ExternalLoginNotSupported` is gone. `IMachineClientService.CreateAsync` / `RotateAsync` take an optional caller-permission predicate, and the admin endpoints answer 403 `UserAdministration.PrivilegeCeiling` when the client's role grants a permission the caller lacks.

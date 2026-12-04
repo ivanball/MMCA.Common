@@ -348,6 +348,8 @@ MMCA.Common.API.RateLimiting.RateLimitingSettings.McpPermitLimit.init -> void
 MMCA.Common.API.RateLimiting.RateLimitingSettings.RateLimitingSettings() -> void
 MMCA.Common.API.RateLimiting.RateLimitingSettings.SegmentsPerWindow.get -> int
 MMCA.Common.API.RateLimiting.RateLimitingSettings.SegmentsPerWindow.init -> void
+MMCA.Common.API.RateLimiting.RateLimitingSettings.WellKnownPermitLimit.get -> int
+MMCA.Common.API.RateLimiting.RateLimitingSettings.WellKnownPermitLimit.init -> void
 MMCA.Common.API.RateLimiting.RedisFixedWindowRateLimiter
 MMCA.Common.API.RateLimiting.RedisFixedWindowRateLimiter.RedisFixedWindowRateLimiter(StackExchange.Redis.IConnectionMultiplexer! connection, string! partitionKey, int permitLimit, Microsoft.Extensions.Logging.ILogger! logger, System.TimeProvider? timeProvider = null) -> void
 MMCA.Common.API.Resources.ErrorResources
@@ -574,6 +576,7 @@ const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.Cors = "Cors"
 const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.ExceptionHandler = "ExceptionHandler" -> string!
 const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.ForwardedHeaders = "ForwardedHeaders" -> string!
 const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.HttpsRedirection = "HttpsRedirection" -> string!
+const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.JsonBodySizeLimit = "JsonBodySizeLimit" -> string!
 const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.JwksEndpoint = "JwksEndpoint" -> string!
 const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.OidcDiscoveryEndpoint = "OidcDiscoveryEndpoint" -> string!
 const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.OutputCache = "OutputCache" -> string!
@@ -588,6 +591,7 @@ const MMCA.Common.API.Startup.WebApplicationBuilderExtensions.CorsPolicyAllowAll
 const MMCA.Common.API.Startup.WebApplicationBuilderExtensions.CorsPolicyAllowSpecificOrigins = "_allowSpecificOrigins" -> string!
 const MMCA.Common.API.Startup.WebApplicationBuilderExtensions.RateLimitPolicyAuthIp = "auth-ip" -> string!
 const MMCA.Common.API.Startup.WebApplicationBuilderExtensions.RateLimitPolicyMcp = "mcp" -> string!
+const MMCA.Common.API.Startup.WebApplicationBuilderExtensions.RateLimitPolicyWellKnown = "wellknown" -> string!
 const MMCA.Common.API.Startup.WebApplicationBuilderExtensions.RequireHttpsMetadataConfigKey = "Authentication:JwtBearer:RequireHttpsMetadata" -> string!
 override MMCA.Common.API.Controllers.EntityControllerBase<TEntity, TEntityDTO, TIdentifierType>.HandleFailure(System.Collections.Generic.IEnumerable<MMCA.Common.Shared.Abstractions.Error!>! errors) -> Microsoft.AspNetCore.Mvc.ObjectResult!
 override MMCA.Common.API.Controllers.ServiceInfoControllerBase.ServiceInfoResponse.Equals(object? obj) -> bool

@@ -1,5 +1,1 @@
 #nullable enable
-const MMCA.Common.API.Startup.Pipeline.MiddlewarePipelineStepNames.JsonBodySizeLimit = "JsonBodySizeLimit" -> string!
-const MMCA.Common.API.Startup.WebApplicationBuilderExtensions.RateLimitPolicyWellKnown = "wellknown" -> string!
-MMCA.Common.API.RateLimiting.RateLimitingSettings.WellKnownPermitLimit.get -> int
-MMCA.Common.API.RateLimiting.RateLimitingSettings.WellKnownPermitLimit.init -> void
