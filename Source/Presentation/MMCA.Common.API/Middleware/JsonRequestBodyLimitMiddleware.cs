@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Net.Http.Headers;
 
 namespace MMCA.Common.API.Middleware;
 
@@ -69,8 +70,19 @@ internal sealed class JsonRequestBodyLimitMiddleware(RequestDelegate next, IConf
     /// <param name="context">The request, after routing.</param>
     /// <returns><see langword="true"/> when the JSON ceiling applies.</returns>
     internal static bool IsInScope(HttpContext context) =>
-        context.Request.HasJsonContentType()
+        (context.Request.HasJsonContentType() || IsTextJson(context.Request.ContentType))
         && context.GetEndpoint()?.Metadata.GetMetadata<IRequestSizeLimitMetadata>() is null;
+
+    /// <summary>
+    /// Whether the content type is <c>text/json</c> (any parameters, such as a charset), which the
+    /// MVC JSON input formatter accepts and <see cref="HttpRequestJsonExtensions.HasJsonContentType(HttpRequest)"/>
+    /// does not match.
+    /// </summary>
+    /// <param name="contentType">The request's <c>Content-Type</c> header value.</param>
+    /// <returns><see langword="true"/> for <c>text/json</c>.</returns>
+    private static bool IsTextJson(string? contentType) =>
+        MediaTypeHeaderValue.TryParse(contentType, out var mediaType)
+        && mediaType.MediaType.Equals("text/json", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Reads <see cref="MaxJsonBodyBytesConfigKey"/>, falling back to <see cref="DefaultMaxJsonBodyBytes"/>.

@@ -41,8 +41,10 @@ public static partial class WebApplicationBuilderExtensions
     /// <see cref="RateLimitingSettings.WellKnownPermitLimit"/> requests per minute (default 60).
     /// <c>MapJwksEndpoint</c> and <c>MapOidcDiscoveryEndpoint</c> apply it, so a host that maps
     /// either one behind <c>UseRateLimiter</c> must register it through
-    /// <c>AddCommonRateLimiting</c>. A YARP gateway attaches the policy of the same name, which
-    /// <c>MMCA.Common.Gateway</c> registers, to its <c>/.well-known</c> routes with
+    /// <c>AddCommonRateLimiting</c>. <c>MMCA.Common.Gateway</c> does not register this policy itself:
+    /// a YARP gateway declares a policy of the same name under
+    /// <c>MmcaGateway:RateLimiterPolicies:wellknown</c> (which <c>AddMmcaGateway</c> registers from
+    /// configuration) and attaches it to its <c>/.well-known</c> routes with
     /// <c>"RateLimiterPolicy": "wellknown"</c>. The global limiter still exempts these paths; this
     /// policy is what bounds them.
     /// </summary>
