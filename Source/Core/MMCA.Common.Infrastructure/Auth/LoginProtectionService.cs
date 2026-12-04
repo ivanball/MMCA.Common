@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging;
@@ -47,6 +48,23 @@ public sealed partial class LoginProtectionService(
 {
     /// <summary>How many hex characters of the key's hash a lockout log line carries (48 bits).</summary>
     private const int LogKeyHashLength = 12;
+
+    /// <summary>
+    /// The authentication meter name, shared with the sign-in, refresh-reuse and administrative-action
+    /// counters declared in MMCA.Common.Application and MMCA.Common.API (duplicated as a literal: those
+    /// declare their instruments in the assembly that records them).
+    /// </summary>
+    private const string AuthMeterName = "MMCA.Common.Auth";
+
+    private static readonly Meter AuthMeter = new(AuthMeterName);
+
+    /// <summary>
+    /// One increment per account entering lockout, untagged: never an address, a key hash or a client IP.
+    /// </summary>
+    private static readonly Counter<long> Lockouts = AuthMeter.CreateCounter<long>(
+        "mmca.auth.lockout",
+        unit: "{event}",
+        description: "Count of accounts entering sign-in lockout.");
 
     private readonly LoginProtectionSettings _settings = settings.Value;
     private readonly ILogger _logger = logger ?? NullLogger<LoginProtectionService>.Instance;
@@ -162,12 +180,14 @@ public sealed partial class LoginProtectionService(
                     lockoutDuration,
                     cancellationToken).ConfigureAwait(false);
 
-                // Only the attempt that first reaches the threshold logs the lockout Warning, so a
-                // credential-stuffing run that keeps guessing past it adds one lockout line per locked
-                // account. Each failed attempt still writes its own Information line above.
+                // Only the attempt that first reaches the threshold logs the lockout Warning and counts
+                // it on mmca.auth.lockout, so a credential-stuffing run that keeps guessing past it adds
+                // one lockout line and one increment per locked account. Each failed attempt still
+                // writes its own Information line above.
                 if (newCount == _settings.MaxFailedAttempts)
                 {
                     LogLockoutTripped(_logger, LogKeyHash(email), lockoutSeconds);
+                    Lockouts.Add(1);
                 }
             }
         }

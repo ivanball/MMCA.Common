@@ -595,6 +595,116 @@ public sealed class LoginProtectionServiceTests
         await act.Should().ThrowAsync<OperationCanceledException>("the caller's own cancellation is never swallowed");
     }
 
+    // ── mmca.auth.lockout counter (security fix 2026-12-03, A4) ──
+    [Fact]
+    public async Task IncrementFailedAttemptsAsync_TheAttemptThatTripsTheLockout_CountsOneLockoutWithNoIdentifyingTag()
+    {
+        var (sut, cache) = CreateSut(maxFailedAttempts: 5);
+        cache.Seed(AttemptsKey, 4L);
+        using var recorder = new LockoutCounterRecorder();
+
+        await sut.IncrementFailedAttemptsAsync(TestEmail);
+
+        var measurement = recorder.Measurements.Should().ContainSingle("an account entering lockout is one increment").Subject;
+        measurement.Value.Should().Be(1);
+        foreach (var tag in measurement.Tags)
+        {
+            (tag.Value ?? string.Empty).Should().NotContainEquivalentOf("user@example.com");
+            (tag.Value ?? string.Empty).Should().NotContainEquivalentOf(EmailIdentity.KeySegment(TestEmail));
+        }
+    }
+
+    [Fact]
+    public async Task IncrementFailedAttemptsAsync_AFullFailureRun_CountsTheLockoutExactlyOnce()
+    {
+        var (sut, _) = CreateSut(maxFailedAttempts: 5);
+        using var recorder = new LockoutCounterRecorder();
+
+        for (int attempt = 0; attempt < 9; attempt++)
+        {
+            await sut.IncrementFailedAttemptsAsync(TestEmail);
+        }
+
+        recorder.Measurements.Should().ContainSingle("guesses past the threshold extend the lockout, they do not enter it again");
+    }
+
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(3L)]
+    [InlineData(5L)]
+    [InlineData(12L)]
+    public async Task IncrementFailedAttemptsAsync_AnyAttemptThatDoesNotEnterLockout_CountsNothing(long priorFailures)
+    {
+        var (sut, cache) = CreateSut(maxFailedAttempts: 5);
+        if (priorFailures > 0)
+        {
+            cache.Seed(AttemptsKey, priorFailures);
+        }
+
+        using var recorder = new LockoutCounterRecorder();
+
+        await sut.IncrementFailedAttemptsAsync(TestEmail);
+
+        recorder.Measurements.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// Listens to <c>mmca.auth.lockout</c> on the <c>MMCA.Common.Auth</c> meter, keeping only measurements
+    /// recorded in the async flow of the test that created it (the meter is process-wide).
+    /// </summary>
+    private sealed class LockoutCounterRecorder : IDisposable
+    {
+        private static readonly AsyncLocal<LockoutCounterRecorder?> Current = new();
+
+        private readonly System.Diagnostics.Metrics.MeterListener _listener = new();
+        private readonly List<(long Value, List<KeyValuePair<string, string?>> Tags)> _measurements = [];
+        private readonly Lock _gate = new();
+
+        public LockoutCounterRecorder()
+        {
+            Current.Value = this;
+            _listener.InstrumentPublished = (instrument, listener) =>
+            {
+                if (instrument.Meter.Name == "MMCA.Common.Auth" && instrument.Name == "mmca.auth.lockout")
+                {
+                    listener.EnableMeasurementEvents(instrument);
+                }
+            };
+            _listener.SetMeasurementEventCallback<long>((_, value, tags, _) =>
+            {
+                if (!ReferenceEquals(Current.Value, this))
+                {
+                    return;
+                }
+
+                var copied = new List<KeyValuePair<string, string?>>();
+                foreach (var tag in tags)
+                {
+                    copied.Add(new KeyValuePair<string, string?>(tag.Key, tag.Value?.ToString()));
+                }
+
+                lock (_gate)
+                {
+                    _measurements.Add((value, copied));
+                }
+            });
+            _listener.Start();
+        }
+
+        public IReadOnlyList<(long Value, List<KeyValuePair<string, string?>> Tags)> Measurements
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return [.. _measurements];
+                }
+            }
+        }
+
+        public void Dispose() => _listener.Dispose();
+    }
+
     // ── Helpers ──
     private static string HashedIp(string ip) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ip)));

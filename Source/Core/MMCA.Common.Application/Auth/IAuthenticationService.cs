@@ -140,11 +140,24 @@ public interface IAuthenticationService
     /// Authenticates a user via an external OAuth provider. Finds an existing account by
     /// provider+key or creates a new one from the OAuth claims.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="emailVerified"/> is the only proof of the address this call receives. An
+    /// implementation marks a NEW account's address confirmed, and links the login to an EXISTING
+    /// account found by address, only when it is <see langword="true"/>: otherwise a new account starts
+    /// unconfirmed, and an existing account with that address is never linked by the address alone.
+    /// The member has no default body, and <c>AuthenticationServiceBase</c> declares it abstract, so an
+    /// implementation whose signature drifts from this one fails to compile instead of being bypassed.
+    /// </remarks>
     /// <param name="loginProvider">The OAuth provider name (e.g., "Google", "GitHub").</param>
     /// <param name="providerKey">The provider-specific unique identifier.</param>
     /// <param name="email">Email from OAuth claims.</param>
     /// <param name="firstName">First name from OAuth claims.</param>
     /// <param name="lastName">Last name from OAuth claims.</param>
+    /// <param name="emailVerified">
+    /// Whether the provider asserted <paramref name="email"/> as verified (its <c>email_verified</c>
+    /// claim, as the framework's provider registrations map it); <see langword="false"/> when the
+    /// provider asserted nothing.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A result containing the authentication tokens, or an error.</returns>
     Task<Result<AuthenticationResponse>> ExternalLoginAsync(
@@ -153,9 +166,8 @@ public interface IAuthenticationService
         string email,
         string firstName,
         string lastName,
-        CancellationToken cancellationToken = default)
-        => Task.FromResult(Result.Failure<AuthenticationResponse>(
-            Error.Validation("Auth.ExternalLoginNotSupported", "External login is not supported.")));
+        bool emailVerified,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Opens a session for an account whose owner has just proved control of its email address by

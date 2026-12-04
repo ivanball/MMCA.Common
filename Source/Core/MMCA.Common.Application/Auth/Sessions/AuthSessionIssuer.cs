@@ -684,9 +684,10 @@ public sealed partial class AuthSessionIssuer(
 
     /// <summary>
     /// The BR-206 answer to a replayed refresh token: revokes every live session the user holds as
-    /// <see cref="RefreshSession.ReasonReuseDetected"/>, saves, and logs one Warning so an operator
-    /// sees the event. Both reuse paths (the lookup that lands on a rotated
-    /// row, and the loser of a rotation claim) end here, so each event logs exactly once.
+    /// <see cref="RefreshSession.ReasonReuseDetected"/>, saves, logs one Warning so an operator
+    /// sees the event, and counts it once on <c>mmca.auth.refresh_reuse</c>. Both reuse paths (the
+    /// lookup that lands on a rotated row, and the loser of a rotation claim) end here, so each event
+    /// logs and counts exactly once.
     /// </summary>
     private async Task RevokeFamilyOnReuseAsync(UserIdentifierType userId, DateTime now, CancellationToken cancellationToken)
     {
@@ -695,6 +696,7 @@ public sealed partial class AuthSessionIssuer(
         await refreshSessions.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         LogRefreshTokenReuseDetected(logger ?? NullLogger<AuthSessionIssuer>.Instance, userId, revoked);
+        AuthSecurityMetrics.RecordRefreshReuse();
     }
 
     /// <summary>Revokes every un-revoked session the user holds, without saving.</summary>

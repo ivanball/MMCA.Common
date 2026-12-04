@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.Infrastructure.Messaging.Broker;
 
@@ -38,6 +39,18 @@ internal sealed class RabbitMqBrokerTransport : IBrokerTransport
         var uri = ParseConnectionUri(context.ConnectionString);
         var topology = context.Topology;
         var provisionTopology = context.Settings.ProvisionTopology;
+
+        // Default credentials or a cleartext URI: one startup Warning outside Development, decided
+        // against the environment when the host starts. A host with an amqps:// URI and its own
+        // credentials registers nothing here.
+        var connectionFindings = RabbitMqConnectionSecurityNoticeService.Describe(uri);
+        if (connectionFindings is not null)
+        {
+            services.AddHostedService(sp => new RabbitMqConnectionSecurityNoticeService(
+                connectionFindings,
+                sp.GetService<IHostEnvironment>(),
+                sp.GetRequiredService<ILogger<RabbitMqConnectionSecurityNoticeService>>()));
+        }
 
         services.AddSingleton<IBrokerPublisher>(_ => new RabbitMqPublisher(
             new RabbitMqChannelOperations(new RabbitMqConnectionSource(uri, topology.QueueName + " (publish)"), ownsConnections: true),

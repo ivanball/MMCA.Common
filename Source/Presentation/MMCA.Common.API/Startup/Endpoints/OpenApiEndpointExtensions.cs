@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -17,24 +18,33 @@ namespace MMCA.Common.API.Startup.Endpoints;
 /// by <c>OpenApiBaselineTests</c> (Tests/Presentation/MMCA.Common.API.Tests/OpenApi), which fails on
 /// any change until the baseline is regenerated deliberately in the same pull request. Each
 /// consumer's concrete API surface stays the concern of that host's committed document and its
-/// contract-snapshot tests. Mapped <b>outside Production only</b>: these are internal services
-/// reached through the Gateway (which does not route the endpoint), so the spec is a dev/CI
-/// artifact, not a public production surface.
+/// contract-snapshot tests. Mapped <b>in Development only</b>, or wherever
+/// <c>OpenApi:ExposeOutsideDevelopment</c> is <see langword="true"/> (default
+/// <see langword="false"/>): the spec is a dev/CI artifact, not a surface for a Staging, UAT or
+/// Production environment that the internet can reach.
 /// </summary>
 public static class OpenApiEndpointExtensions
 {
     /// <summary>The document name plain <c>AddOpenApi()</c> registers and this endpoint serves.</summary>
     private const string DefaultDocumentName = "v1";
 
+    /// <summary>
+    /// The configuration switch that maps the document outside Development. Default
+    /// <see langword="false"/>; a test or tooling host that reads the live document under another
+    /// environment name sets it.
+    /// </summary>
+    internal const string ExposeOutsideDevelopmentConfigKey = "OpenApi:ExposeOutsideDevelopment";
+
     extension(WebApplication app)
     {
         /// <summary>
-        /// Maps the OpenAPI document endpoint (<c>/openapi/{documentName}.json</c>) <b>outside
-        /// Production</b>, matching the convention that these internal service specs are dev/CI
-        /// artifacts, not a public production surface. No-op in Production.
+        /// Maps the OpenAPI document endpoint (<c>/openapi/{documentName}.json</c>) <b>in
+        /// Development</b>, or in any environment when <c>OpenApi:ExposeOutsideDevelopment</c> is
+        /// <see langword="true"/>, matching the convention that these internal service specs are
+        /// dev/CI artifacts. A no-op everywhere else, so Staging and Production answer 404.
         /// <para>
         /// Requires the host to have registered the document itself with <c>services.AddOpenApi()</c>
-        /// (next to <c>AddCommonOpenApi()</c>, which registers none). Outside Production this throws
+        /// (next to <c>AddCommonOpenApi()</c>, which registers none). Wherever it maps, this throws
         /// <see cref="InvalidOperationException"/> when no <c>v1</c> document is registered, so a host
         /// that calls only the framework method fails at startup (and at build-time document
         /// generation) instead of serving no document.
@@ -45,11 +55,11 @@ public static class OpenApiEndpointExtensions
         /// and <c>/openapi</c> is not one of its exempt prefixes, so an undeclared mapping answers 401
         /// to the contract-snapshot tests and API tooling. The contract is the same shape every caller
         /// already reads from the controllers it describes, it must answer before a client holds a
-        /// token, and it is never mapped in Production.
+        /// token, and it is not mapped outside Development unless the switch says so.
         /// </para>
         /// </summary>
         /// <exception cref="InvalidOperationException">
-        /// Outside Production, when the host did not register the <c>v1</c> document with
+        /// Where the document is mapped, when the host did not register the <c>v1</c> document with
         /// <c>services.AddOpenApi()</c>.
         /// </exception>
         [SuppressMessage(
@@ -58,7 +68,8 @@ public static class OpenApiEndpointExtensions
             Justification = "False positive here: AV0030 fires because AddCommonApiVersioning's AddApiExplorer call is in this assembly, but no versioned OpenAPI registration exists (Asp.Versioning.OpenApi is not referenced, so WithDocumentPerVersion is not even available). The host registers the plain v1 document with AddOpenApi() so the OpenAPI XML-comment generator attaches its summaries.")]
         public WebApplication MapCommonOpenApi()
         {
-            if (!app.Environment.IsProduction())
+            if (app.Environment.IsDevelopment()
+                || app.Configuration.GetValue<bool>(ExposeOutsideDevelopmentConfigKey))
             {
                 IServiceProviderIsKeyedService? keyed = app.Services.GetService<IServiceProviderIsKeyedService>();
                 if (keyed?.IsKeyedService(typeof(IOpenApiDocumentProvider), DefaultDocumentName) != true)

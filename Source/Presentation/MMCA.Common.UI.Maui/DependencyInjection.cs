@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using MMCA.Common.UI.Maui.Capabilities.Accessibility;
 using MMCA.Common.UI.Maui.Capabilities.Auth;
 using MMCA.Common.UI.Maui.Capabilities.DeviceStatus;
@@ -73,8 +74,15 @@ public static class DependencyInjection
             services.AddSingleton<ILocalNotificationService, MauiLocalNotificationService>();
             services.AddSingleton<IScreenshotService, MauiScreenshotService>();
             services.AddSingleton<IDevicePreferences, MauiDevicePreferences>();
-            services.AddSingleton<ILocalCacheStore>(_ => new MauiLocalCacheStore(
-                Path.Combine(FileSystem.AppDataDirectory, MauiLocalCacheStore.FolderName)));
+            // Encrypted at rest under a SecureStorage-held key, in a folder kept out of device backups;
+            // sign-out (ClearAsync) deletes both the documents and the key.
+            // Plaintext documents an earlier version left (the offline write queue included) are moved
+            // into the encrypted store on first use, never dropped.
+            services.AddSingleton<ILocalCacheStore>(sp => new MauiLocalCacheStore(
+                LocalCacheLocation.Resolve(),
+                new MauiLocalCacheKeyStore(),
+                LocalCacheLocation.LegacyDirectory,
+                sp.GetService<ILogger<MauiLocalCacheStore>>()));
             services.AddSingleton<IBiometricAuthenticator, MauiBiometricAuthenticator>();
             services.AddSingleton<ISpeechToTextService, MauiSpeechToTextService>();
 

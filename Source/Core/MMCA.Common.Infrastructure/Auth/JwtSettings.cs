@@ -8,9 +8,12 @@ namespace MMCA.Common.Infrastructure.Auth;
 /// Issuer and audience are always required. The signing key requirement depends on
 /// <see cref="SigningAlgorithm"/>:
 /// <list type="bullet">
-///   <item><see cref="JwtSigningAlgorithm.RS256"/> (default): <see cref="RsaPrivateKeyPem"/> is required for issuers; <see cref="RsaPublicKeyPem"/> is required for in-process validators.</item>
+///   <item><see cref="JwtSigningAlgorithm.RS256"/> (default) and <see cref="JwtSigningAlgorithm.PS256"/>: <see cref="RsaPrivateKeyPem"/> is required for issuers; <see cref="RsaPublicKeyPem"/> is required for in-process validators.</item>
+///   <item><see cref="JwtSigningAlgorithm.ES384"/>: <see cref="EcPrivateKeyPem"/> is required for issuers; <see cref="EcPublicKeyPem"/> is required for in-process validators. Both are P-384 keys.</item>
 ///   <item><see cref="JwtSigningAlgorithm.HS256"/>: <see cref="SecretForKey"/> is required (Base64 HMAC key decoding to at least 32 bytes).</item>
 /// </list>
+/// Outside Development, host startup also refuses an RSA key below <see cref="MinimumRsaKeySizeBits"/>
+/// and an EC key not on P-384 (in Development it logs a warning instead).
 /// Implements <see cref="IValidatableObject"/> so key-material validation is
 /// conditional on the selected <see cref="SigningAlgorithm"/>.
 /// </summary>
@@ -42,16 +45,40 @@ public sealed class JwtSettings : IValidatableObject
 
     /// <summary>
     /// Gets the PEM-encoded RSA private key the issuer signs with when
-    /// <see cref="SigningAlgorithm"/> is <see cref="JwtSigningAlgorithm.RS256"/>.
+    /// <see cref="SigningAlgorithm"/> is <see cref="JwtSigningAlgorithm.RS256"/> or
+    /// <see cref="JwtSigningAlgorithm.PS256"/>.
     /// </summary>
     public string? RsaPrivateKeyPem { get; init; }
 
     /// <summary>
     /// Gets the PEM-encoded RSA public key an in-process validator verifies with when
-    /// <see cref="SigningAlgorithm"/> is <see cref="JwtSigningAlgorithm.RS256"/>. A service that
-    /// fetches the key through JWKS at runtime leaves this unset.
+    /// <see cref="SigningAlgorithm"/> is <see cref="JwtSigningAlgorithm.RS256"/> or
+    /// <see cref="JwtSigningAlgorithm.PS256"/>. A service that fetches the key through JWKS at runtime
+    /// leaves this unset.
     /// </summary>
     public string? RsaPublicKeyPem { get; init; }
+
+    /// <summary>
+    /// Gets the PEM-encoded ECDSA private key (P-384) the issuer signs with when
+    /// <see cref="SigningAlgorithm"/> is <see cref="JwtSigningAlgorithm.ES384"/>.
+    /// </summary>
+    public string? EcPrivateKeyPem { get; init; }
+
+    /// <summary>
+    /// Gets the PEM-encoded ECDSA public key (P-384) an in-process validator verifies with when
+    /// <see cref="SigningAlgorithm"/> is <see cref="JwtSigningAlgorithm.ES384"/>. A service that
+    /// fetches the key through JWKS at runtime leaves this unset.
+    /// </summary>
+    public string? EcPublicKeyPem { get; init; }
+
+    /// <summary>
+    /// Gets the smallest RSA modulus, in bits, startup accepts for the signing key, the validation key
+    /// and every JWKS key (<c>Jwt:MinimumRsaKeySizeBits</c>). Defaults to <c>3072</c>; values below
+    /// <c>2048</c> are rejected. Outside Development a shorter key fails host startup; in Development it
+    /// logs one warning.
+    /// </summary>
+    [Range(2048, int.MaxValue)]
+    public int MinimumRsaKeySizeBits { get; init; } = 3072;
 
     /// <summary>Gets the token issuer (<c>iss</c>), required for every algorithm.</summary>
     [Required]
@@ -77,8 +104,8 @@ public sealed class JwtSettings : IValidatableObject
     public int RefreshTokenExpirationDays { get; init; } = 7;
 
     /// <summary>
-    /// Algorithm-aware validation: RS256 (the default) requires <see cref="RsaPrivateKeyPem"/>,
-    /// HS256 requires <see cref="SecretForKey"/> to be Base64 that decodes to at least 32 bytes
+    /// Algorithm-aware validation: RS256 (the default) and PS256 require <see cref="RsaPrivateKeyPem"/>,
+    /// ES384 requires <see cref="EcPrivateKeyPem"/>, HS256 requires <see cref="SecretForKey"/> to be Base64 that decodes to at least 32 bytes
     /// (the check <see cref="DecodeHmacSigningKey"/> applies), so a short key fails host startup
     /// rather than the first sign-in.
     /// </summary>
@@ -91,11 +118,18 @@ public sealed class JwtSettings : IValidatableObject
                 [nameof(SecretForKey)]);
         }
 
-        if (SigningAlgorithm == JwtSigningAlgorithm.RS256 && string.IsNullOrWhiteSpace(RsaPrivateKeyPem))
+        if (SigningAlgorithm is JwtSigningAlgorithm.RS256 or JwtSigningAlgorithm.PS256 && string.IsNullOrWhiteSpace(RsaPrivateKeyPem))
         {
             yield return new ValidationResult(
-                "RsaPrivateKeyPem is required when SigningAlgorithm is RS256.",
+                $"RsaPrivateKeyPem is required when SigningAlgorithm is {SigningAlgorithm}.",
                 [nameof(RsaPrivateKeyPem)]);
+        }
+
+        if (SigningAlgorithm == JwtSigningAlgorithm.ES384 && string.IsNullOrWhiteSpace(EcPrivateKeyPem))
+        {
+            yield return new ValidationResult(
+                "EcPrivateKeyPem is required when SigningAlgorithm is ES384.",
+                [nameof(EcPrivateKeyPem)]);
         }
     }
 

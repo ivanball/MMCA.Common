@@ -1,4 +1,5 @@
 using MMCA.Common.Shared.Abstractions;
+using MMCA.Common.Shared.Auth.Requests;
 
 namespace MMCA.Common.UI.Services.Auth;
 
@@ -26,6 +27,17 @@ public interface IEmailConfirmationUIService
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Success, or the single generic rejection the endpoint returns for every bad token.</returns>
     Task<Result> ConfirmEmailAsync(string email, string token, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Redeems a confirmation token via <c>POST auth/confirm-email</c> with a password proof: the
+    /// request's <see cref="ConfirmEmailRequest.CurrentPassword"/> or
+    /// <see cref="ConfirmEmailRequest.NewPassword"/>, sent after the token alone was answered with
+    /// <c>EmailConfirmation.PasswordRequired</c>.
+    /// </summary>
+    /// <param name="request">The address, the token and one of the two passwords.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Success, or the API's refusal (a wrong password, a lockout, an invalid token).</returns>
+    Task<Result> ConfirmEmailWithPasswordAsync(ConfirmEmailRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Asks for a fresh confirmation link via <c>POST auth/send-email-confirmation</c>. The endpoint

@@ -50,7 +50,7 @@ internal sealed class NoOpAuthUIService : IAuthUIService
             ? Result.Success(RegistrationOutcome.ConfirmationPending)
             : Result.Failure<AuthenticationResponse>(Unavailable));
 
-    public Task<Result<AuthenticationResponse>> ExchangeOAuthCodeAsync(string code, CancellationToken cancellationToken = default) =>
+    public Task<Result<AuthenticationResponse>> ExchangeOAuthCodeAsync(string code, string? codeVerifier, CancellationToken cancellationToken = default) =>
         Task.FromResult(Result.Failure<AuthenticationResponse>(Unavailable));
 
     public Task LogoutAsync() => Task.CompletedTask;

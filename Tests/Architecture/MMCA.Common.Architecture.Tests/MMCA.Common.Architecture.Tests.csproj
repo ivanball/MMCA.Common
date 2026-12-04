@@ -62,6 +62,15 @@
     <EmbeddedResource Include="..\..\..\samples\deployment\OPERATIONS.md">
       <LogicalName>samples.deployment.OPERATIONS.md</LogicalName>
     </EmbeddedResource>
+    <!-- The two workflows whose security posture SampleDeploymentObservabilityTests pins: release.yml
+         (job permissions, the OIDC token only on the publish jobs, publish jobs that run no repository
+         code, provenance and SBOM) and ci.yml (pinned actions and the MAUI workload pin). -->
+    <EmbeddedResource Include="..\..\..\.github\workflows\release.yml">
+      <LogicalName>workflows.release.yml</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\..\.github\workflows\ci.yml">
+      <LogicalName>workflows.ci.yml</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
     <!-- Text fixtures for the AddForwardedJwtBearer audience rule: scanned as .cs TEXT by

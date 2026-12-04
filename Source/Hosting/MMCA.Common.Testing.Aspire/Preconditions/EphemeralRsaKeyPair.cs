@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 namespace MMCA.Common.Testing.Aspire.Preconditions;
 
 /// <summary>
-/// A throwaway RSA-2048 keypair in PEM form, plus the two environment-variable names the framework's
+/// A throwaway RSA-3072 keypair in PEM form, plus the two environment-variable names the framework's
 /// <c>WithE2eRsaKeys()</c> AppHost extension forwards to an Identity resource.
 /// <para>
 /// This closes the other half of the precondition problem. An Identity host normally takes its RS256
@@ -32,10 +32,11 @@ public sealed record EphemeralRsaKeyPair(string PrivateKeyPem, string PublicKeyP
     public const string PublicKeyVariable = "E2E_JWT_PUBLIC_KEY_PEM";
 
     /// <summary>
-    /// Key size. 2048 rather than 4096 on purpose: this key lives for one test collection, and key
-    /// generation is on the critical path of every AppHost boot that needs one.
+    /// Key size. 3072, the framework's <c>Jwt:MinimumRsaKeySizeBits</c> floor, so the Identity host
+    /// accepts the key in every environment; not larger on purpose, since this key lives for one test
+    /// collection and key generation is on the critical path of every AppHost boot that needs one.
     /// </summary>
-    public const int KeySizeInBits = 2048;
+    public const int KeySizeInBits = 3072;
 
     /// <summary>Generates a fresh keypair.</summary>
     /// <returns>The generated keypair.</returns>

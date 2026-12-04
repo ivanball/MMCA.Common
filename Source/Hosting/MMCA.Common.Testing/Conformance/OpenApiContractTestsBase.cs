@@ -8,7 +8,7 @@ namespace MMCA.Common.Testing.Conformance;
 
 /// <summary>
 /// Contract guard (rubric §9) for a service host's OpenAPI document. Each extracted service host
-/// serves <c>/openapi/v1.json</c> outside Production (wired in its <c>Program.cs</c> via
+/// serves <c>/openapi/v1.json</c> in Development or with <c>OpenApi:ExposeOutsideDevelopment</c> (wired via
 /// <c>MapCommonOpenApi()</c>). This boots the real host in-process and asserts the document is
 /// served, is a well-formed OpenAPI 3.x document that describes the API surface, and still exposes
 /// the core public resources, so an accidental controller/route removal, or a regression that stops
@@ -159,8 +159,8 @@ public abstract class OpenApiContractTestsBase<TFixture> : IntegrationTestBase<T
     }
 
     /// <summary>
-    /// Fetches the OpenAPI document (anonymously: the document itself is unauthenticated outside
-    /// Production) and asserts it is served, returning the raw JSON.
+    /// Fetches the OpenAPI document (anonymously: the document itself is unauthenticated wherever
+    /// it is mapped) and asserts it is served, returning the raw JSON.
     /// </summary>
     protected async Task<string> GetOpenApiJsonAsync()
     {
@@ -168,7 +168,7 @@ public abstract class OpenApiContractTestsBase<TFixture> : IntegrationTestBase<T
         using var response = await Client.GetAsync(OpenApiDocumentPath).ConfigureAwait(false);
         response.StatusCode.Should().Be(
             HttpStatusCode.OK,
-            "the service must serve its OpenAPI document at {0} outside Production",
+            "the service must serve its OpenAPI document at {0} in Development or with OpenApi:ExposeOutsideDevelopment set",
             OpenApiDocumentPath);
         return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
     }

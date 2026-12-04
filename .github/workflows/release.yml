@@ -6,6 +6,9 @@ on:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # The MAUI workload set pack-maui installs, pinned so the toolchain that builds the irreversible
+  # release is the one a PR verified. Keep it equal to MAUI_WORKLOAD_VERSION in ci.yml.
+  MAUI_WORKLOAD_VERSION: '11.0.100.1'
 
 # Two stages per package set. A `pack*` job holds `contents: read` only and does everything that
 # runs repository or package code: restore, build, the vulnerability audit, tests, pack and the
@@ -137,6 +140,8 @@ jobs:
         with:
           solution: MMCA.Common.slnx
           output-dir: ./sbom
+          # Distinct from the MAUI BOM's name: both are attached to the same GitHub release.
+          filename: mmca-common.cdx.json
 
       - name: Upload SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -175,13 +180,23 @@ jobs:
           name: nupkgs
           path: ./nupkgs
 
-      # Build provenance (ADR-038): a signed SLSA attestation binding each .nupkg to this workflow,
-      # this commit and this repository, stored by GitHub and verifiable by anyone with
-      # `gh attestation verify <file>.nupkg --owner ivanball`. Needs `attestations: write` above.
-      - name: Attest build provenance (nupkgs)
+      # The SBOM the pack job generated, attested below with the packages it describes and attached
+      # to the GitHub release by `github-release`.
+      - name: Download SBOM
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: sbom
+          path: ./sbom
+
+      # Build provenance (ADR-038): a signed SLSA attestation binding each .nupkg, and the SBOM, to
+      # this workflow, this commit and this repository, stored by GitHub and verifiable by anyone with
+      # `gh attestation verify <file> --owner ivanball`. Needs `attestations: write` above.
+      - name: Attest build provenance (nupkgs and SBOM)
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: ./nupkgs/*.nupkg
+          subject-path: |
+            ./nupkgs/*.nupkg
+            ./sbom/*.cdx.json
 
       # Installs the CLI that runs `dotnet nuget push`. Nothing is checked out in this job, so no
       # global.json, nuget.config or MSBuild file of the repository is read.
@@ -217,7 +232,8 @@ jobs:
   # keeps contents: read; this job alone can write releases, and it holds no id-token or packages
   # permission. It runs only after BOTH `publish` and `publish-maui` succeeded, so a release never
   # announces a version that did not reach the registries, nor a lockstep set still missing
-  # MMCA.Common.UI.Maui. A re-run on a tag whose release already exists skips.
+  # MMCA.Common.UI.Maui. The two CycloneDX SBOMs are attached to the release as assets. A re-run on
+  # a tag whose release already exists skips.
   github-release:
     needs: [publish, publish-maui]
     runs-on: ubuntu-latest
@@ -228,6 +244,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+
+      # Both CycloneDX SBOMs (the main set and MMCA.Common.UI.Maui), attached to the release below so
+      # they outlive the workflow artifact retention. The publish jobs attested these exact files.
+      - name: Download SBOMs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: sbom*
+          path: ./sbom
+          merge-multiple: true
 
       - name: Create the GitHub release from CHANGELOG.md
         env:
@@ -257,7 +282,13 @@ jobs:
             echo "::error::CHANGELOG.md has no section for $VERSION; stamp it before tagging."
             exit 1
           fi
-          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+          shopt -s nullglob
+          sboms=(./sbom/*.cdx.json)
+          if [ "${#sboms[@]}" -ne 2 ]; then
+            echo "::error::Expected the two CycloneDX SBOMs (main set and MMCA.Common.UI.Maui), found ${#sboms[@]}; refusing to create a release without them."
+            exit 1
+          fi
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md" "${sboms[@]}"
 
   # MMCA.Common.UI.Maui (the one MAUI-TFM package; the full id list lives in FACTS.md) cannot
   # build on ubuntu (its platform TFMs need the MAUI workloads), so it packs on windows, versioned
@@ -328,7 +359,7 @@ jobs:
             Directory.Packages.props
 
       - name: Install MAUI workload
-        run: dotnet workload install maui
+        run: dotnet workload install maui --version "$env:MAUI_WORKLOAD_VERSION"
 
       # Same rule as the main job's restore (SEC-ADC-34 / SEC-Common-63): the package pushed to
       # nuget.org is built from the committed packages.lock.json of this project (every MAUI TFM),
@@ -365,6 +396,7 @@ jobs:
         with:
           solution: Source/Presentation/MMCA.Common.UI.Maui/MMCA.Common.UI.Maui.csproj
           output-dir: ./sbom-maui
+          filename: mmca-common-ui-maui.cdx.json
 
       - name: Upload SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -403,13 +435,21 @@ jobs:
           name: nupkgs-maui
           path: ./nupkgs-maui
 
-      # Build provenance (ADR-038): a signed SLSA attestation binding each .nupkg to this workflow,
-      # this commit and this repository, stored by GitHub and verifiable by anyone with
-      # `gh attestation verify <file>.nupkg --owner ivanball`. Needs `attestations: write` above.
-      - name: Attest build provenance (nupkgs)
+      - name: Download SBOM
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: sbom-maui
+          path: ./sbom-maui
+
+      # Build provenance (ADR-038): a signed SLSA attestation binding each .nupkg, and the SBOM, to
+      # this workflow, this commit and this repository, stored by GitHub and verifiable by anyone with
+      # `gh attestation verify <file> --owner ivanball`. Needs `attestations: write` above.
+      - name: Attest build provenance (nupkgs and SBOM)
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: ./nupkgs-maui/*.nupkg
+          subject-path: |
+            ./nupkgs-maui/*.nupkg
+            ./sbom-maui/*.cdx.json
 
       # Installs the CLI that runs `dotnet nuget push`. Nothing is checked out in this job, so no
       # global.json, nuget.config or MSBuild file of the repository is read.

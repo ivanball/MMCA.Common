@@ -1,13 +1,14 @@
-﻿using System.Security.Cryptography;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using MMCA.Common.API.Authorization;
 using MMCA.Common.API.Startup.Auth;
+using MMCA.Common.Auth;
 using MMCA.Common.Infrastructure.Auth;
 using MMCA.Common.Infrastructure.Notifications.Push;
 
@@ -100,13 +101,14 @@ public static partial class WebApplicationBuilderExtensions
                         // internal Identity app URL in Azure), which need not equal the
                         // token's iss claim (the public gateway URL).
                         ValidAudience = audience,
-                        // Pin the signature algorithm to RS256. The JWKS path only ever
-                        // validates Identity's asymmetric (RS256) tokens, so this is
-                        // defense-in-depth against an algorithm-confusion swap (e.g.
-                        // forging an HS256 token using the RSA public key as the HMAC
-                        // secret), matching the explicit pin on the in-process
-                        // BuildValidationParameters path.
-                        ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
+                        // Pin the signature algorithms to the asymmetric list (RS256, PS256,
+                        // ES384). The JWKS path only ever validates Identity's asymmetric
+                        // tokens, and each published key carries its own alg, so a rotation
+                        // that changes the algorithm keeps validating. HS256 is never accepted
+                        // here: a token signed with HMAC under a public key as the secret is
+                        // refused, matching the in-process BuildValidationParameters path.
+                        ValidAlgorithms = JwtAlgorithms.Asymmetric,
+                        ClockSkew = JwtAlgorithms.ClockSkew,
                     };
 
                     // Same SignalR access_token query-string fallback as AddCommonAuthentication.
@@ -119,15 +121,22 @@ public static partial class WebApplicationBuilderExtensions
 
         /// <summary>
         /// Registers JWT Bearer authentication and authorization policies, supporting both
-        /// symmetric (HMAC-SHA256) and asymmetric (RSA-SHA256) signing modes selected via
+        /// symmetric (HMAC-SHA256) and asymmetric (RS256, PS256, ES384) signing modes selected via
         /// <see cref="JwtSettings.SigningAlgorithm"/>.
         /// <para>
-        /// In the default <see cref="JwtSigningAlgorithm.RS256"/> mode, the validator loads the
-        /// RSA public key from <see cref="JwtSettings.RsaPublicKeyPem"/>. In
+        /// In the default <see cref="JwtSigningAlgorithm.RS256"/> mode (and PS256), the validator loads
+        /// the RSA public key from <see cref="JwtSettings.RsaPublicKeyPem"/>; in ES384 mode the P-384 key
+        /// from <see cref="JwtSettings.EcPublicKeyPem"/>. In
         /// <see cref="JwtSigningAlgorithm.HS256"/> mode, a single-process monolith's validator uses
         /// the same Base64 HMAC secret as the issuer.
         /// For extracted services that should fetch the public key from the Identity
         /// service's JWKS endpoint at runtime, use <c>AddForwardedJwtBearer</c> instead.
+        /// </para>
+        /// <para>
+        /// Startup also holds every configured key to the strength floor: outside Development an RSA
+        /// key below <c>Jwt:MinimumRsaKeySizeBits</c> (default 3072) or an EC key not on P-384, as the
+        /// signing key, the validation key or any JWKS key, fails options validation; in Development it
+        /// logs one warning instead.
         /// </para>
         /// </summary>
         public IServiceCollection AddCommonAuthentication(IConfiguration configuration)
@@ -136,6 +145,10 @@ public static partial class WebApplicationBuilderExtensions
                 .Bind(configuration.GetSection(JwtSettings.SectionName))
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
+            services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<IValidateOptions<JwtSettings>, JwtKeyStrengthValidator>());
+            services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<IValidateOptions<JwksSettings>, JwksKeyStrengthValidator>());
 
             var hubPath = ResolveHubPath(configuration);
 
@@ -195,30 +208,32 @@ public static partial class WebApplicationBuilderExtensions
 
     /// <summary>
     /// Builds the <see cref="TokenValidationParameters"/> for the configured signing
-    /// algorithm. RS256 deployments (the default) load the public key from
-    /// <see cref="JwtSettings.RsaPublicKeyPem"/>; HS256 uses the Base64 HMAC secret. The validator pins
-    /// <see cref="TokenValidationParameters.ValidAlgorithms"/> so an attacker cannot swap
-    /// algorithms (e.g., signing an HS256 token with the RSA public key as the HMAC secret).
+    /// algorithm. Asymmetric deployments (RS256, the default, and PS256) load the public key from
+    /// <see cref="JwtSettings.RsaPublicKeyPem"/>, ES384 from <see cref="JwtSettings.EcPublicKeyPem"/>;
+    /// HS256 uses the Base64 HMAC secret. The validator pins
+    /// <see cref="TokenValidationParameters.ValidAlgorithms"/> to the asymmetric list or to HS256, never
+    /// both, so a token is only ever checked under its key's algorithm family (an HS256 token signed
+    /// with the public key as the HMAC secret is refused), and allows a 30-second clock skew.
     /// <para>
-    /// In RS256 mode every <see cref="JwksSettings.AdditionalKeys"/> entry is accepted alongside
+    /// In asymmetric mode every <see cref="JwksSettings.AdditionalKeys"/> entry is accepted alongside
     /// the current key, the same set <c>/.well-known/jwks.json</c> publishes, so a signing-key
-    /// rotation does not reject the tokens the previous key signed. HS256 has no published keys.
+    /// rotation (including one that changes the algorithm) does not reject the tokens the previous
+    /// key signed. HS256 has no published keys.
     /// </para>
     /// </summary>
     internal static TokenValidationParameters BuildValidationParameters(JwtSettings jwtSettings, JwksSettings? jwksSettings = null)
     {
-        if (jwtSettings.SigningAlgorithm == JwtSigningAlgorithm.RS256)
+        var algorithm = jwtSettings.SigningAlgorithm;
+        if (JwtAlgorithms.IsAsymmetric(algorithm))
         {
-            if (string.IsNullOrWhiteSpace(jwtSettings.RsaPublicKeyPem))
+            var usesEcKey = JwtAlgorithms.UsesEcKey(algorithm);
+            var publicKeyPem = usesEcKey ? jwtSettings.EcPublicKeyPem : jwtSettings.RsaPublicKeyPem;
+            if (string.IsNullOrWhiteSpace(publicKeyPem))
             {
                 throw new InvalidOperationException(
-                    "JwtSettings.RsaPublicKeyPem is required when SigningAlgorithm is RS256 and AddCommonAuthentication is used (in-process validation). For services that should fetch the public key via JWKS at runtime, use AddForwardedJwtBearer instead.");
+                    $"JwtSettings.{(usesEcKey ? nameof(JwtSettings.EcPublicKeyPem) : nameof(JwtSettings.RsaPublicKeyPem))} is required when SigningAlgorithm is {algorithm} and AddCommonAuthentication is used (in-process validation). For services that should fetch the public key via JWKS at runtime, use AddForwardedJwtBearer instead.");
             }
 
-#pragma warning disable CA2000 // The RSA instance is captured by RsaSecurityKey which is held by JwtBearerOptions for the app lifetime.
-            var validationRsa = RSA.Create();
-#pragma warning restore CA2000
-            validationRsa.ImportFromPem(jwtSettings.RsaPublicKeyPem);
             return new TokenValidationParameters
             {
                 ValidateIssuer = true,
@@ -227,9 +242,10 @@ public static partial class WebApplicationBuilderExtensions
                 ValidateIssuerSigningKey = true,
                 ValidIssuer = jwtSettings.Issuer,
                 ValidAudience = jwtSettings.Audience,
-                IssuerSigningKey = new RsaSecurityKey(validationRsa),
+                IssuerSigningKey = JwtKeyMaterial.CreatePublicKey(algorithm, publicKeyPem, keyId: null),
                 IssuerSigningKeys = jwksSettings?.CreateAdditionalValidationKeys() ?? [],
-                ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
+                ValidAlgorithms = JwtAlgorithms.Asymmetric,
+                ClockSkew = JwtAlgorithms.ClockSkew,
             };
         }
 
@@ -242,7 +258,8 @@ public static partial class WebApplicationBuilderExtensions
             ValidIssuer = jwtSettings.Issuer,
             ValidAudience = jwtSettings.Audience,
             IssuerSigningKey = new SymmetricSecurityKey(JwtSettings.DecodeHmacSigningKey(jwtSettings.SecretForKey)),
-            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            ValidAlgorithms = JwtAlgorithms.Symmetric,
+            ClockSkew = JwtAlgorithms.ClockSkew,
         };
     }
 }

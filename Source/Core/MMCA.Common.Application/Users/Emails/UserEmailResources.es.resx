@@ -92,7 +92,7 @@
     <value>Su código de confirmación es {0}. Caduca en {1} minutos y solo se puede usar una vez.</value>
   </data>
   <data name="EmailConfirmation.Ignore" xml:space="preserve">
-    <value>Si no creó una cuenta, puede ignorar este mensaje.</value>
+    <value>Si usted no creó esta cuenta, otra persona usó su dirección. Puede reclamarla: abra el enlace y elija establecer una contraseña nueva. Eso cierra la sesión de cualquier otra persona que use la cuenta.</value>
   </data>
   <data name="SignInLink.Subject" xml:space="preserve">
     <value>Su enlace de inicio de sesión</value>

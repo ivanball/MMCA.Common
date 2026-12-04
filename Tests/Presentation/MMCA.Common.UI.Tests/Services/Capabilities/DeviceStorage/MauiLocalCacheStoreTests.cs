@@ -18,7 +18,7 @@ public sealed class MauiLocalCacheStoreTests : IDisposable
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "mmca-cache-tests-" + Guid.NewGuid().ToString("N"));
     private readonly MauiLocalCacheStore _sut;
 
-    public MauiLocalCacheStoreTests() => _sut = new MauiLocalCacheStore(_directory);
+    public MauiLocalCacheStoreTests() => _sut = new MauiLocalCacheStore(_directory, new InMemoryKeyStore());
 
     [Fact]
     public async Task SetThenGet_RoundTripsTheDocument_CreatingTheFolderOnFirstWrite()
@@ -141,13 +141,33 @@ public sealed class MauiLocalCacheStoreTests : IDisposable
 
     [Fact]
     public void Constructor_RequiresAFolder() =>
-        FluentActions.Invoking(() => new MauiLocalCacheStore(" ")).Should().Throw<ArgumentException>();
+        FluentActions.Invoking(() => new MauiLocalCacheStore(" ", new InMemoryKeyStore())).Should().Throw<ArgumentException>();
 
     public void Dispose()
     {
         if (Directory.Exists(_directory))
         {
             Directory.Delete(_directory, recursive: true);
+        }
+    }
+
+    /// <summary>A key store that already holds a key, as on every run after the first.</summary>
+    private sealed class InMemoryKeyStore : ILocalCacheKeyStore
+    {
+        private byte[]? _key = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+
+        public Task<byte[]?> ReadAsync() => Task.FromResult(_key);
+
+        public Task<bool> WriteAsync(byte[] key)
+        {
+            _key = key;
+            return Task.FromResult(true);
+        }
+
+        public Task DeleteAsync()
+        {
+            _key = null;
+            return Task.CompletedTask;
         }
     }
 }

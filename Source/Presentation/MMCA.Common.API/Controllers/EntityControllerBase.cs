@@ -762,7 +762,7 @@ public abstract class EntityControllerBase<
             "Export of {EntityName} stopped after {RowCount} rows: {ErrorCode} - {ErrorMessage}",
             EntityName,
             rowsWritten,
-            firstError?.Code,
-            firstError?.Message);
+            SingleLine(firstError?.Code),
+            SingleLine(firstError?.Message));
     }
 }

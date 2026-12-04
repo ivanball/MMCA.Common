@@ -46,6 +46,7 @@ public abstract class MiddlewarePipelineOrderTestsBase
         MiddlewarePipelineStepNames.HttpsRedirection,
         MiddlewarePipelineStepNames.ResponseCompression,
         MiddlewarePipelineStepNames.Routing,
+        MiddlewarePipelineStepNames.JsonBodySizeLimit,
         MiddlewarePipelineStepNames.Cors,
         MiddlewarePipelineStepNames.Authentication,
         MiddlewarePipelineStepNames.TenantResolution,

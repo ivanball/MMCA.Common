@@ -97,9 +97,6 @@
   <data name="Auth.EmailAlreadyExists" xml:space="preserve">
     <value>An account with this email already exists.</value>
   </data>
-  <data name="Auth.ExternalLoginNotSupported" xml:space="preserve">
-    <value>External login is not supported.</value>
-  </data>
   <data name="Auth.InvalidCredentials" xml:space="preserve">
     <value>Invalid email or password.</value>
   </data>
@@ -144,6 +141,9 @@
   </data>
   <data name="Authentication.InvalidConfirmationToken" xml:space="preserve">
     <value>The confirmation link is invalid or has expired. Please request a new one.</value>
+  </data>
+  <data name="EmailConfirmation.PasswordRequired" xml:space="preserve">
+    <value>This account has a password. Enter it to confirm your address, or set a new password to claim the account.</value>
   </data>
   <data name="Authentication.TwoFactorAlreadyEnabled" xml:space="preserve">
     <value>Two-factor authentication is already enabled for this account. Disable it before enrolling again.</value>

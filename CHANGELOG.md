@@ -6,6 +6,41 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 ## [Unreleased]
 
+Security hardening wave: account proof on email confirmation, crypto agility for token signing, a public edge and MAUI client hardening, and a release pipeline that attests its SBOMs.
+
+**Breaking (identity):** `ConfirmEmailHandlerBase` takes `(IUnitOfWork, IEmailConfirmationTokenService, ILogger, ICurrentUserService, IAccountClaimService)`; `IAccountClaimService` is new and registered by `AddEmailConfirmation`. Confirming an unconfirmed account that holds a password now needs proof of the account (signed in as it, its current password, or a new password that claims it and ends every session and second factor), else `EmailConfirmation.PasswordRequired` and nothing changes. `IEmailConfirmationTokenService` adds `ValidateAsync`; `IEmailConfirmationUIService` adds `ConfirmEmailWithPasswordAsync`. `IAuthenticationService.ExternalLoginAsync` gains `bool emailVerified` before the token and is abstract on `AuthenticationServiceBase` (CS0534 until an app implements it); `Auth.ExternalLoginNotSupported` is gone. `IMachineClientService.CreateAsync` / `RotateAsync` take an optional caller-permission predicate, and the admin endpoints answer 403 `UserAdministration.PrivilegeCeiling` when the client's role grants a permission the caller lacks.
+
+**Breaking (tokens and keys):** outside Development, start-up fails on any configured RSA key (signing, JWKS or additional) below `Jwt:MinimumRsaKeySizeBits` (default 3072, never below 2048) and on any EC key not on P-384. Framework JWT validators allow 30 seconds of clock skew (was 5 minutes). `JwksAdditionalKey.CreateValidationKey()` returns `AsymmetricSecurityKey` and `JwksSettings.CreateAdditionalValidationKeys()` an `IReadOnlyList<AsymmetricSecurityKey>`; `RsaJwksProvider` gains an optional `IOptions<JwtSettings>?` constructor parameter (recompile). `JwtTokenGenerator.DefaultPrivateKeyPem` / `DefaultPublicKeyPem` are a new 3072-bit pair and `EphemeralRsaKeyPair.KeySizeInBits` is 3072.
+
+**Breaking (API edge):** `MapJwksEndpoint` and `MapOidcDiscoveryEndpoint` require the `wellknown` rate-limit policy, which `AddCommonRateLimiting` registers (`AddMmcaServiceHost` already calls it). `/openapi/v1.json` is served only in Development unless `OpenApi:ExposeOutsideDevelopment` is true. JSON bodies above `Api:MaxJsonBodyBytes` (1 MiB) to an endpoint without request-size metadata answer 413, through the new `JsonBodySizeLimit` pipeline step after `Routing`.
+
+**Breaking (UI):** `IAuthUIService.ExchangeOAuthCodeAsync` / `AuthUIService.ExchangeOAuthCodeAsync` gain `string? codeVerifier` before the token. `MauiLocalCacheStore` has no public constructor (register it through `AddMauiDeviceCapabilities`).
+
+Map and fix: UPGRADING.md, [Unreleased].
+
+### Added
+
+- **Token signing algorithms**: `Jwt:SigningAlgorithm` accepts `PS256` and `ES384` besides `RS256` (default) and `HS256`; ES384 reads P-384 keys from `Jwt:EcPrivateKeyPem` / `Jwt:EcPublicKeyPem` / `Jwks:EcPublicKeyPem`. Each `Jwks:AdditionalKeys` entry takes an optional `Algorithm` (default RS256) and `EcPublicKeyPem`, so a rotation can change the algorithm. Asymmetric validators accept exactly RS256, PS256 and ES384; the HMAC path exactly HS256.
+- **`CryptographyUsageTestsBase`** (MMCA.Common.Testing.Architecture): limits key-holding `System.Security.Cryptography` primitives to an allowlist of types.
+- **Proof key for the MAUI external sign-in** (RFC 7636, S256): the broker sends a challenge and presents the verifier at `/auth/oauth/exchange`; a flow started with a challenge redeems only with its verifier. `OAuthCodeExchangeRequest.CodeVerifier`, `OAuthFlowStateStore.BeginWithCodeVerifierAsync` / `FindCodeVerifierAsync`.
+- **Auth counters** on the `MMCA.Common.Auth` meter: `mmca.auth.refresh_reuse`, `mmca.auth.lockout`, `mmca.auth.admin_action` (tag `action`).
+- **Options**: `RateLimiting:WellKnownPermitLimit` (60 per minute per IP), `Api:MaxJsonBodyBytes` (1 MiB), `OpenApi:ExposeOutsideDevelopment` (false), `Jwt:MinimumRsaKeySizeBits` (3072).
+
+### Changed
+
+- **External sign-in**: Google and Apple pass their `email_verified` claim to `ExternalLoginAsync`; GitHub passes false. An app marks a new account confirmed, or links by address, only when it is true.
+- **JWKS and OIDC discovery** are serialized once and served with `Cache-Control: public, max-age=300`; JWKS publishes `alg`, `kty` and the RSA or EC members per key, and discovery advertises the distinct algorithms of the published keys in `id_token_signing_alg_values_supported` (RS256 when none).
+- **Tracing** replaces the value of any `access_token` query parameter with `REDACTED` in `url.query`, `url.full`, `http.target` and `http.url` before export.
+- **RabbitMQ transport** logs one start-up warning outside Development when its connection string is absent, uses the default guest credentials or uses cleartext `amqp://`.
+- **MAUI offline cache** is encrypted at rest (AES-256-GCM, random key in SecureStorage) in a folder left out of device backups; sign-out deletes documents and key. Documents and queued offline writes from earlier versions move into the encrypted store on first run.
+- **MAUI app lock**: while enabled, the Android window is secure (no screenshots or recording) and the iOS / Mac Catalyst window is covered in the app switcher; the Android prompt accepts only strong (Class 3) biometrics or the device credential (strong biometrics only on Android 9-10).
+- **Release pipeline**: both CycloneDX SBOMs are attested with build provenance beside the packages and attached to the GitHub release; the MAUI workload set is pinned (`MAUI_WORKLOAD_VERSION`); a non-required `workflow-lint` job runs actionlint at a pinned commit.
+- **Deployment sample**: Key Vault has purge protection and a default-deny network ACL; Key Vault and SQL audit records go to the workspace; a `signin-failures` alert and a Security signals runbook section.
+
+### Fixed
+
+- The export-stop log line in `EntityControllerBase` strips CR and LF from the error code and message.
+
 ## [1.331.0] - 2026-12-03
 
 Onboarding 09-16 second-pass hardening wave (caching, navigation, notifications, API pipeline, messaging, modules, UI authentication and UI client).

@@ -9,4 +9,12 @@ namespace MMCA.Common.Shared.Auth.Requests;
 /// </summary>
 /// <param name="Code">The opaque, single-use exchange code issued by the OAuth complete endpoint.</param>
 public readonly record struct OAuthCodeExchangeRequest(
-    string Code);
+    string Code)
+{
+    /// <summary>
+    /// The proof-key verifier (RFC 7636) whose S256 challenge the client sent when it started the
+    /// sign-in. Required, and checked, only for a flow that was started with a challenge (the native
+    /// heads' custom-scheme flow); <see langword="null"/> for a flow started without one.
+    /// </summary>
+    public string? CodeVerifier { get; init; }
+}

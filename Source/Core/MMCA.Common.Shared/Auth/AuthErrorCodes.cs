@@ -53,6 +53,13 @@ public static class AuthErrorCodes
     public const string EmailNotConfirmed = "Authentication.EmailNotConfirmed";
 
     /// <summary>
+    /// Email confirmation was refused because the token is valid but the account holds a password and
+    /// the request proved neither the account nor a claim on it. Nothing changed and the token is still
+    /// redeemable: a client asks for the current password or a new one and posts the same token again.
+    /// </summary>
+    public const string EmailConfirmationPasswordRequired = "EmailConfirmation.PasswordRequired";
+
+    /// <summary>
     /// Starting or confirming a two-factor enrollment was refused because the session's interactive
     /// sign-in is older than the recent-sign-in window. A client sends the user to sign in again first.
     /// </summary>

@@ -49,6 +49,20 @@ public static class MachineClientErrors
     public static Error RoleNotAllowed(string source) =>
         Error.Validation(RoleNotAllowedCode, "A role that grants viewing as users, managing users, managing roles or managing clients cannot back a machine client.", source, "role");
 
+    /// <summary>
+    /// The client's role grants a permission the caller does not hold, so the caller may neither create
+    /// a client with it nor rotate the secret of one that has it. Carries the users-administration code
+    /// <c>UserAdministration.PrivilegeCeiling</c> (403) and names no permission.
+    /// </summary>
+    /// <param name="source">The member that refused.</param>
+    /// <returns>The error.</returns>
+    public static Error PrivilegeCeiling(string source) =>
+        Error.Forbidden(
+            "UserAdministration.PrivilegeCeiling",
+            "You cannot create or rotate a machine client whose role carries permissions you do not hold.",
+            source,
+            "role");
+
     /// <summary>A role is required to create a client.</summary>
     /// <param name="source">The member that refused.</param>
     /// <returns>The error.</returns>

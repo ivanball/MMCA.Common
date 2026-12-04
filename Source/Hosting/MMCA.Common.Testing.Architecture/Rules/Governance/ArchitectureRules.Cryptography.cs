@@ -1,0 +1,190 @@
+using MMCA.Common.Testing.Architecture.Metadata;
+
+namespace MMCA.Common.Testing.Architecture;
+
+public static partial class ArchitectureRules
+{
+    /// <summary>
+    /// The cryptographic primitives only allowlisted types may name, as type full names: the RSA,
+    /// ECDSA, ECDH and DSA key types, the HMAC family, the AES family and the authenticated ciphers,
+    /// PBKDF2 (<c>Rfc2898DeriveBytes</c>), and the certificate extension classes that hand out a
+    /// certificate's key. <c>RandomNumberGenerator</c>, the SHA-2 hash types, <c>IncrementalHash</c> and
+    /// <c>CryptographicOperations</c> are deliberately absent: they hold no key.
+    /// </summary>
+    public static readonly IReadOnlyList<string> RestrictedCryptographyPrimitives =
+    [
+        "System.Security.Cryptography.RSA",
+        "System.Security.Cryptography.RSACng",
+        "System.Security.Cryptography.RSACryptoServiceProvider",
+        "System.Security.Cryptography.RSAOpenSsl",
+        "System.Security.Cryptography.ECDsa",
+        "System.Security.Cryptography.ECDsaCng",
+        "System.Security.Cryptography.ECDsaOpenSsl",
+        "System.Security.Cryptography.ECDiffieHellman",
+        "System.Security.Cryptography.ECDiffieHellmanCng",
+        "System.Security.Cryptography.ECDiffieHellmanOpenSsl",
+        "System.Security.Cryptography.DSA",
+        "System.Security.Cryptography.DSACng",
+        "System.Security.Cryptography.DSACryptoServiceProvider",
+        "System.Security.Cryptography.DSAOpenSsl",
+        "System.Security.Cryptography.HMAC",
+        "System.Security.Cryptography.HMACMD5",
+        "System.Security.Cryptography.HMACSHA1",
+        "System.Security.Cryptography.HMACSHA256",
+        "System.Security.Cryptography.HMACSHA384",
+        "System.Security.Cryptography.HMACSHA512",
+        "System.Security.Cryptography.HMACSHA3_256",
+        "System.Security.Cryptography.HMACSHA3_384",
+        "System.Security.Cryptography.HMACSHA3_512",
+        "System.Security.Cryptography.Aes",
+        "System.Security.Cryptography.AesCng",
+        "System.Security.Cryptography.AesCryptoServiceProvider",
+        "System.Security.Cryptography.AesManaged",
+        "System.Security.Cryptography.AesGcm",
+        "System.Security.Cryptography.AesCcm",
+        "System.Security.Cryptography.ChaCha20Poly1305",
+        "System.Security.Cryptography.Rfc2898DeriveBytes",
+        "System.Security.Cryptography.X509Certificates.RSACertificateExtensions",
+        "System.Security.Cryptography.X509Certificates.ECDsaCertificateExtensions",
+        "System.Security.Cryptography.X509Certificates.DSACertificateExtensions",
+    ];
+
+    private const string X509Certificate2Type = "System.Security.Cryptography.X509Certificates.X509Certificate2";
+
+    /// <summary>
+    /// The <c>X509Certificate2</c> members that read, attach or load a private key. <c>CreateFromPem</c>
+    /// counts only in its two-argument (certificate plus key) form.
+    /// </summary>
+    private static readonly string[] X509PrivateKeyMembers =
+    [
+        "get_PrivateKey",
+        "set_PrivateKey",
+        "CopyWithPrivateKey",
+        "GetECDiffieHellmanPrivateKey",
+        "CreateFromPem",
+        "CreateFromPemFile",
+        "CreateFromEncryptedPem",
+        "CreateFromEncryptedPemFile",
+    ];
+
+    /// <summary>
+    /// Key-holding cryptography stays in a reviewed set of types: no type outside
+    /// <paramref name="allowedTypes"/> may reference a <see cref="RestrictedCryptographyPrimitives"/>
+    /// type or an <c>X509Certificate2</c> private-key member. A new place that signs, encrypts, derives
+    /// a key or handles a certificate's private key then fails the build until someone reviews it and
+    /// adds it to the allowlist, so the inventory of key uses (what to re-check when an algorithm or a
+    /// key size has to change) stays complete.
+    /// </summary>
+    /// <remarks>
+    /// Every distinct assembly of the map is scanned with the <see cref="ArchitectureTypes"/> engine
+    /// (so its exclusions apply: compiler-generated code counts toward the type that wrote it, and
+    /// types declared in <c>System</c> or <c>Microsoft</c> namespaces are skipped). Each violation
+    /// names the type and the primitive. An allowlist entry is a type full name in reflection spelling
+    /// (<c>Namespace.Outer+Inner</c>); an entry also covers the types nested in it.
+    /// </remarks>
+    /// <param name="map">The repo's architecture map.</param>
+    /// <param name="allowedTypes">The type full names permitted to use the restricted primitives.</param>
+    public static void CryptographyStaysInAllowlistedTypes(
+        IArchitectureMap map,
+        IReadOnlyCollection<string> allowedTypes)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        ArgumentNullException.ThrowIfNull(allowedTypes);
+
+        var assemblies = map.Layers
+            .Select(layer => layer.Assembly)
+            .Where(assembly => !string.IsNullOrEmpty(assembly.Location) && File.Exists(assembly.Location))
+            .Distinct()
+            .ToList();
+
+        assemblies.Should().NotBeEmpty(
+            because: "the cryptography-usage rule found no assemblies in the map, so it would verify nothing");
+
+        var violations = new List<string>();
+        foreach (var assembly in assemblies)
+        {
+            violations.AddRange(CryptographyUsesIn(assembly, allowedTypes));
+        }
+
+        ArchitectureAssert.NoViolations(
+            violations.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal),
+            "Key-holding cryptography (RSA, ECDSA, ECDH, DSA, HMAC, AES, AES-GCM, ChaCha20-Poly1305, "
+                + "PBKDF2, certificate private keys) stays in the reviewed types of the allowlist, so every "
+                + "key use is inventoried. Route the work through an existing allowlisted type, or review "
+                + "the new use and add the type to the allowlist");
+    }
+
+    /// <summary>The restricted uses in one assembly outside the allowlist, one line per type and primitive.</summary>
+    private static IEnumerable<string> CryptographyUsesIn(Assembly assembly, IReadOnlyCollection<string> allowedTypes)
+    {
+        var handWritten = ArchitectureTypes.InAssembly(assembly);
+        var candidates = handWritten
+            .ShouldNot()
+            .HaveDependencyOnAny([.. RestrictedCryptographyPrimitives])
+            .FailingTypeNames
+            .Where(name => !IsAllowedCryptographyUser(name, allowedTypes))
+            .ToHashSet(StringComparer.Ordinal);
+
+        var inScope = handWritten.GetTypeNames().ToHashSet(StringComparer.Ordinal);
+        var module = MetadataModule.Load(assembly.Location);
+
+        foreach (var type in module.Types)
+        {
+            if (candidates.Contains(type.ReflectionFullName))
+            {
+                foreach (var primitive in PrimitivesNamedBy(type))
+                {
+                    yield return $"  - {type.ReflectionFullName} references {primitive}";
+                }
+            }
+
+            var owner = CryptographyOwner(type);
+            if (!inScope.Contains(owner.ReflectionFullName) || IsAllowedCryptographyUser(owner.ReflectionFullName, allowedTypes))
+            {
+                continue;
+            }
+
+            foreach (var member in X509PrivateKeyMembersCalledBy(type))
+            {
+                yield return $"  - {owner.ReflectionFullName} references X509Certificate2.{member}";
+            }
+        }
+    }
+
+    /// <summary>The restricted primitives one type depends on, each checked on its own so the report names it.</summary>
+    private static IEnumerable<string> PrimitivesNamedBy(MetadataType type) =>
+        RestrictedCryptographyPrimitives.Where(primitive =>
+            TypeDependencyScan.DependsOnAny(type, new DependencyNameTree([primitive])));
+
+    /// <summary>The <c>X509Certificate2</c> private-key members one type's own method bodies call.</summary>
+    private static IEnumerable<string> X509PrivateKeyMembersCalledBy(MetadataType type) =>
+        type.Methods
+            .Where(method => method.HasBody)
+            .SelectMany(method => method.Instructions)
+            .Select(instruction => instruction.Operand as MethodOperand)
+            .Where(callee => callee is not null
+                && string.Equals(callee.DeclaringType.FullName, X509Certificate2Type, StringComparison.Ordinal)
+                && X509PrivateKeyMembers.Contains(callee.Name, StringComparer.Ordinal)
+                && (!string.Equals(callee.Name, "CreateFromPem", StringComparison.Ordinal) || callee.ParameterTypes.Length >= 2))
+            .Select(callee => callee!.Name.StartsWith("get_", StringComparison.Ordinal) || callee.Name.StartsWith("set_", StringComparison.Ordinal)
+                ? callee.Name[4..]
+                : callee.Name);
+
+    /// <summary>The hand-written type a compiler-generated type (lambda closure, state machine) belongs to.</summary>
+    private static MetadataType CryptographyOwner(MetadataType type)
+    {
+        var owner = type;
+        while (owner.IsCompilerGenerated && owner.DeclaringType is not null)
+        {
+            owner = owner.DeclaringType;
+        }
+
+        return owner;
+    }
+
+    /// <summary>Whether a type (reflection spelling) is an allowlist entry or nested inside one.</summary>
+    private static bool IsAllowedCryptographyUser(string typeFullName, IReadOnlyCollection<string> allowedTypes) =>
+        allowedTypes.Any(entry =>
+            string.Equals(typeFullName, entry, StringComparison.Ordinal)
+            || typeFullName.StartsWith(entry + "+", StringComparison.Ordinal));
+}

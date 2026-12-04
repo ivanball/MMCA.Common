@@ -410,7 +410,7 @@ public sealed class AuthUIServiceTests : IDisposable
         var accessToken = Jwt();
         var sut = CreateSut(_ => AuthResponse(accessToken, "oauth-refresh"));
 
-        var result = await sut.ExchangeOAuthCodeAsync("single-use-code", Ct);
+        var result = await sut.ExchangeOAuthCodeAsync("single-use-code", null, Ct);
 
         result.IsSuccess.Should().BeTrue();
         _handler.LastRequest.Uri!.AbsolutePath.Should().Be("/auth/oauth/exchange");
@@ -426,7 +426,7 @@ public sealed class AuthUIServiceTests : IDisposable
     {
         var sut = CreateSut(_ => AuthResponse(Jwt()));
 
-        var result = await sut.ExchangeOAuthCodeAsync(code!, Ct);
+        var result = await sut.ExchangeOAuthCodeAsync(code!, null, Ct);
 
         result.IsFailure.Should().BeTrue();
         var error = result.Errors.Should().ContainSingle().Subject;
@@ -440,7 +440,7 @@ public sealed class AuthUIServiceTests : IDisposable
     {
         var sut = CreateSut(HttpStatusCode.Unauthorized, MmcaErrorBody);
 
-        var result = await sut.ExchangeOAuthCodeAsync("expired-code", Ct);
+        var result = await sut.ExchangeOAuthCodeAsync("expired-code", null, Ct);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle().Subject.Type.Should().Be(ErrorType.Unauthorized);
@@ -1084,7 +1084,7 @@ public sealed class AuthUIServiceTests : IDisposable
     {
         "login" => sut.LoginAsync(Credentials(), Ct),
         "register" => sut.RegisterAsync(Registration(), Ct),
-        "oauth-exchange" => sut.ExchangeOAuthCodeAsync("code-1", Ct),
+        "oauth-exchange" => sut.ExchangeOAuthCodeAsync("code-1", null, Ct),
         "sign-in-link-redeem" => sut.RedeemSignInLinkAsync("user@test.com", "link-token", acceptedTerms: true, Ct),
         "passkey-sign-in" => sut.SignInAsync(
             new PasskeySignInRequest("flow-1", System.Text.Json.JsonElement.Parse("{}")), Ct),

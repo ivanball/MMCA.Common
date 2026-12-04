@@ -1,4 +1,6 @@
+using MMCA.Common.UI.Maui.Capabilities.Auth;
 using MMCA.Common.UI.Services.Capabilities.DeviceStatus;
+using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
 
 namespace MMCA.Common.UI.Maui;
 
@@ -25,8 +27,10 @@ public static class WindowLifecycleExtensions
     {
         /// <summary>
         /// Forwards this window's <c>Stopped</c> and <c>Resumed</c> events to the app's
-        /// <see cref="IAppLifecycleNotifier"/>. Safe to call once per window; a host that
-        /// registered no notifier is a no-op.
+        /// <see cref="IAppLifecycleNotifier"/>, and keeps the window out of the app-switcher snapshot
+        /// while app lock is enabled (Android FLAG_SECURE; an opaque cover on iOS and Mac Catalyst
+        /// between resign-active and become-active). Safe to call once per window; a host that
+        /// registered no notifier gets only the snapshot protection.
         /// </summary>
         /// <param name="services">The app's service provider.</param>
         /// <returns>The same window, for chaining.</returns>
@@ -34,6 +38,16 @@ public static class WindowLifecycleExtensions
         {
             ArgumentNullException.ThrowIfNull(window);
             ArgumentNullException.ThrowIfNull(services);
+
+            // App-switcher snapshot protection while app lock is enabled: the Android window is
+            // marked secure, and the iOS window is covered from resign-active to become-active.
+            if (services.GetService<IDevicePreferences>() is { } preferences)
+            {
+                _ = AppSnapshotProtection.InitializeAsync(preferences);
+            }
+
+            window.Activated += (_, _) => AppSnapshotProtection.OnActivated(window);
+            window.Deactivated += (_, _) => AppSnapshotProtection.OnDeactivated(window);
 
             var notifier = services.GetService<IAppLifecycleNotifier>();
             if (notifier is null)

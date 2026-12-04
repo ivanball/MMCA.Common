@@ -7,7 +7,9 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.IdentityModel.Tokens;
 using MMCA.Common.API.Startup.Endpoints;
+using MMCA.Common.Infrastructure.Auth;
 
 namespace MMCA.Common.API.Tests.Startup.Endpoints;
 
@@ -70,6 +72,43 @@ public sealed class OidcDiscoveryEndpointTests
         root.TryGetProperty("responseTypesSupported", out _).Should().BeFalse();
     }
 
+    // ── Advertised algorithms follow the published keys ──
+    [Fact]
+    public async Task GetDiscovery_WithJwksProvider_AdvertisesDistinctAlgorithmsOfPublishedKeys()
+    {
+        var provider = new FixedJwksProvider(
+            new JsonWebKey { Kid = "current", Alg = SecurityAlgorithms.RsaSsaPssSha256 },
+            new JsonWebKey { Kid = "previous", Alg = SecurityAlgorithms.RsaSha256 },
+            new JsonWebKey { Kid = "older", Alg = SecurityAlgorithms.RsaSha256 });
+        using var host = await CreateHostAsync("https://gateway.example.com:6001", provider);
+        using HttpClient client = host.GetTestClient();
+
+        using var response = await client.GetAsync(
+            new Uri(OidcDiscoveryEndpointExtensions.DefaultOidcDiscoveryPath, UriKind.Relative));
+
+        string body = await response.Content.ReadAsStringAsync();
+        using var document = JsonDocument.Parse(body);
+        document.RootElement.GetProperty("id_token_signing_alg_values_supported").EnumerateArray()
+            .Select(e => e.GetString()).Should().Equal(
+                ["PS256", "RS256"],
+                "discovery must advertise every algorithm the JWKS publishes, current key first, without duplicates");
+    }
+
+    [Fact]
+    public async Task GetDiscovery_WithEmptyJwks_AdvertisesRs256()
+    {
+        using var host = await CreateHostAsync("https://gateway.example.com:6001", new FixedJwksProvider());
+        using HttpClient client = host.GetTestClient();
+
+        using var response = await client.GetAsync(
+            new Uri(OidcDiscoveryEndpointExtensions.DefaultOidcDiscoveryPath, UriKind.Relative));
+
+        string body = await response.Content.ReadAsStringAsync();
+        using var document = JsonDocument.Parse(body);
+        document.RootElement.GetProperty("id_token_signing_alg_values_supported").EnumerateArray()
+            .Select(e => e.GetString()).Should().Equal("RS256");
+    }
+
     // ── Issuer normalization ──
     [Fact]
     public async Task GetDiscovery_WithTrailingSlashIssuer_TrimsSlashForJwksUriButEchoesIssuerVerbatim()
@@ -92,7 +131,7 @@ public sealed class OidcDiscoveryEndpointTests
     }
 
     // ── Helpers ──
-    private static Task<IHost> CreateHostAsync(string? issuer) =>
+    private static Task<IHost> CreateHostAsync(string? issuer, IJwksProvider? jwksProvider = null) =>
         new HostBuilder()
             .ConfigureAppConfiguration(configurationBuilder =>
             {
@@ -107,11 +146,32 @@ public sealed class OidcDiscoveryEndpointTests
             .ConfigureWebHost(webBuilder => webBuilder
                 .UseTestServer()
                 .UseEnvironment(Environments.Production)
-                .ConfigureServices(services => services.AddRouting())
+                .ConfigureServices(services =>
+                {
+                    services.AddRouting();
+                    if (jwksProvider is not null)
+                    {
+                        services.AddSingleton(jwksProvider);
+                    }
+                })
                 .Configure(app =>
                 {
                     app.UseRouting();
                     app.UseEndpoints(endpoints => endpoints.MapOidcDiscoveryEndpoint());
                 }))
             .StartAsync();
+
+    private sealed class FixedJwksProvider(params JsonWebKey[] keys) : IJwksProvider
+    {
+        public JsonWebKeySet GetJsonWebKeySet()
+        {
+            var set = new JsonWebKeySet();
+            foreach (var key in keys)
+            {
+                set.Keys.Add(key);
+            }
+
+            return set;
+        }
+    }
 }
