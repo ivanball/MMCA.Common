@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using MMCA.Common.Infrastructure.Auth;
 
 namespace MMCA.Common.API.Startup.Endpoints;
 
@@ -28,7 +30,7 @@ public static class OidcDiscoveryEndpointExtensions
 
     private static readonly string[] ResponseTypesSupported = ["token"];
     private static readonly string[] SubjectTypesSupported = ["public"];
-    private static readonly string[] SigningAlgsSupported = ["RS256"];
+    private static readonly string[] DefaultSigningAlgsSupported = ["RS256"];
 
     /// <summary>
     /// OIDC discovery field names are snake_case per RFC 8414. Disabling the naming
@@ -49,7 +51,9 @@ public static class OidcDiscoveryEndpointExtensions
         /// Returns the JWT issuer and JWKS URI so downstream services can discover signing
         /// keys automatically. Anonymous access is required because the middleware fetches
         /// this document before any token is available. The document is serialized once per
-        /// configured issuer and reused, served with <c>Cache-Control: public, max-age=300</c>, and
+        /// configured issuer and reused, advertises in <c>id_token_signing_alg_values_supported</c> the
+        /// algorithms of the keys the registered <see cref="IJwksProvider"/> publishes (RS256 when none),
+        /// is served with <c>Cache-Control: public, max-age=300</c>, and
         /// the endpoint requires the <c>wellknown</c> rate-limit policy (<c>AddCommonRateLimiting</c>
         /// registers it), as <c>MapJwksEndpoint</c> does.
         /// </summary>
@@ -67,7 +71,9 @@ public static class OidcDiscoveryEndpointExtensions
                 }
 
                 context.Response.Headers.CacheControl = JwksEndpointExtensions.DiscoveryCacheControl;
-                return Results.Text(cache.Serialize(issuer), "application/json; charset=utf-8");
+                return Results.Text(
+                    cache.Serialize(issuer, context.RequestServices.GetService<IJwksProvider>()),
+                    "application/json; charset=utf-8");
             })
             .AllowAnonymous()
             .RequireRateLimiting(WebApplicationBuilderExtensions.RateLimitPolicyWellKnown);
@@ -84,7 +90,7 @@ public static class OidcDiscoveryEndpointExtensions
     {
         private Entry? _entry;
 
-        public string Serialize(string issuer)
+        public string Serialize(string issuer, IJwksProvider? jwksProvider)
         {
             var entry = Volatile.Read(ref _entry);
             if (entry is not null && string.Equals(entry.Issuer, issuer, StringComparison.Ordinal))
@@ -94,7 +100,7 @@ public static class OidcDiscoveryEndpointExtensions
 
             // A race between two first requests builds the document twice and keeps either result:
             // both are the same document.
-            entry = new Entry(issuer, BuildDocument(issuer));
+            entry = new Entry(issuer, BuildDocument(issuer, SigningAlgorithms(jwksProvider)));
             Volatile.Write(ref _entry, entry);
             return entry.Json;
         }
@@ -103,8 +109,9 @@ public static class OidcDiscoveryEndpointExtensions
         /// Builds the discovery document for <paramref name="issuer"/>.
         /// </summary>
         /// <param name="issuer">The configured, non-blank <c>Jwt:Issuer</c>.</param>
+        /// <param name="signingAlgorithms">The algorithms of the published signing keys.</param>
         /// <returns>The serialized document.</returns>
-        private static string BuildDocument(string issuer)
+        private static string BuildDocument(string issuer, string[] signingAlgorithms)
         {
             // Derive jwks_uri from the configured issuer (the canonical public URL of the
             // platform — typically the gateway, e.g. https://localhost:6001). Computing it
@@ -122,8 +129,25 @@ public static class OidcDiscoveryEndpointExtensions
                 jwks_uri = jwksUri,
                 response_types_supported = ResponseTypesSupported,
                 subject_types_supported = SubjectTypesSupported,
-                id_token_signing_alg_values_supported = SigningAlgsSupported,
+                id_token_signing_alg_values_supported = signingAlgorithms,
             }, OidcJsonOptions);
+        }
+
+        /// <summary>
+        /// The distinct <c>alg</c> values of the keys the JWKS publishes, current key first, so a
+        /// rotation to PS256 or ES384 is advertised; RS256 when no provider or no key is configured.
+        /// </summary>
+        /// <param name="jwksProvider">The host's JWKS provider, if registered.</param>
+        /// <returns>The algorithm names.</returns>
+        private static string[] SigningAlgorithms(IJwksProvider? jwksProvider)
+        {
+            var algorithms = jwksProvider?.GetJsonWebKeySet().Keys
+                .Select(key => key.Alg)
+                .Where(alg => !string.IsNullOrWhiteSpace(alg))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+
+            return algorithms is { Length: > 0 } ? algorithms : DefaultSigningAlgsSupported;
         }
 
         private sealed record Entry(string Issuer, string Json);
