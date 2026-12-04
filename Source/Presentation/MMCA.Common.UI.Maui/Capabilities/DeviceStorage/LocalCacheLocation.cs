@@ -5,24 +5,17 @@ namespace MMCA.Common.UI.Maui.Capabilities.DeviceStorage;
 /// device backups. Android uses the app's no-backup files folder, which Auto Backup never copies; iOS
 /// and Mac Catalyst use a parent folder marked excluded from iCloud and computer backups (the parent,
 /// because sign-out deletes the cache folder itself and a recreated folder would lose the mark).
-/// Windows keeps the app data folder. The folder earlier versions used under the app data folder is
-/// deleted when it is no longer the cache location, since it held the documents in plaintext.
+/// Windows keeps the app data folder. Earlier versions kept plaintext documents in
+/// <see cref="LegacyDirectory"/>; the store moves them into the new location under its key.
 /// </summary>
 internal static class LocalCacheLocation
 {
+    /// <summary>The folder earlier versions kept the plaintext documents in.</summary>
+    public static string LegacyDirectory => Path.Combine(FileSystem.AppDataDirectory, MauiLocalCacheStore.FolderName);
+
     /// <summary>Resolves the cache folder for this platform, preparing it as described above. Best effort.</summary>
     /// <returns>The folder to hand to <see cref="MauiLocalCacheStore"/>.</returns>
-    public static string Resolve()
-    {
-        var legacy = Path.Combine(FileSystem.AppDataDirectory, MauiLocalCacheStore.FolderName);
-        var directory = Path.Combine(GetNoBackupRoot(), MauiLocalCacheStore.FolderName);
-        if (!string.Equals(directory, legacy, StringComparison.Ordinal))
-        {
-            DeleteQuietly(legacy);
-        }
-
-        return directory;
-    }
+    public static string Resolve() => Path.Combine(GetNoBackupRoot(), MauiLocalCacheStore.FolderName);
 
 #if ANDROID
     private static string GetNoBackupRoot() =>
@@ -54,23 +47,4 @@ internal static class LocalCacheLocation
 #else
     private static string GetNoBackupRoot() => FileSystem.AppDataDirectory;
 #endif
-
-    private static void DeleteQuietly(string directory)
-    {
-        try
-        {
-            if (Directory.Exists(directory))
-            {
-                Directory.Delete(directory, recursive: true);
-            }
-        }
-        catch (IOException)
-        {
-            // Best effort; the store never reads this folder again.
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Same disposition.
-        }
-    }
 }

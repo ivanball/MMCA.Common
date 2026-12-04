@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
 
 namespace MMCA.Common.UI.Maui.Capabilities.DeviceStorage;
@@ -15,11 +16,19 @@ namespace MMCA.Common.UI.Maui.Capabilities.DeviceStorage;
 /// Every document is sealed with AES-256-GCM under a random key that lives in the platform secure
 /// storage (<see cref="ILocalCacheKeyStore"/>), never in the cache folder, with the document's file
 /// name as associated data so a document cannot be read back under another key's name. The key is
-/// created on first use; when it has to be created, every file already in the folder was written
-/// without it (plaintext from an earlier version, or a key the OS invalidated), so the folder is
-/// emptied first. A document that fails to open is deleted and reads as <see langword="default"/>.
-/// When no key can be kept, nothing is written: the cache never falls back to plaintext.
-/// <see cref="ClearAsync"/> (what sign-out calls) deletes the folder and the key.
+/// created on first use. A document that fails to open is deleted and reads as
+/// <see langword="default"/>. When no key can be kept, nothing is written: the cache never falls back
+/// to plaintext. <see cref="ClearAsync"/> (what sign-out calls) deletes the folder, the folder earlier
+/// versions used, and the key.
+/// </para>
+/// <para>
+/// <b>Plaintext documents from earlier versions are moved, not dropped</b>: the folder also holds the
+/// offline write queue, which is the user's pending work. Before the first read or write of a process,
+/// every plaintext document in the earlier folder and in this one is sealed under the key and written
+/// here, and the plaintext file is deleted only after its sealed copy is in place (in the same folder
+/// the sealed copy replaces it in one rename). A plaintext file that is not JSON is deleted, and the
+/// count of such files is logged once. A sealed document found when the key had to be created was
+/// sealed under a key the OS dropped and is deleted.
 /// </para>
 /// <para>
 /// A write goes to a sibling temp file that then replaces the document in one rename, so a process
@@ -51,23 +60,39 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
     private const int TagSizeInBytes = 16;
     private const int HeaderSizeInBytes = 1 + NonceSizeInBytes + TagSizeInBytes;
 
+    private static readonly Action<ILogger, int, Exception?> LogUnreadablePlaintextDropped = LoggerMessage.Define<int>(
+        LogLevel.Warning,
+        new EventId(1, nameof(LogUnreadablePlaintextDropped)),
+        "Deleted {Count} offline cache document(s) from an earlier version that were not readable JSON while moving the cache to encrypted storage.");
+
     private readonly string _directory;
+    private readonly string? _legacyDirectory;
     private readonly ILocalCacheKeyStore _keyStore;
+    private readonly ILogger? _logger;
     private readonly Lock _keySync = new();
 
-    // The one load of the document key every caller shares; reset by ClearAsync, and retried after a
-    // load that could not keep a key.
+    // The one load of the document key (and the plaintext move that goes with it) every caller
+    // shares; reset by ClearAsync, and retried after a load that could not keep a key.
     private Task<byte[]?>? _keyLoad;
 
     /// <summary>Initializes the store over <paramref name="directory"/>, created on the first write.</summary>
     /// <param name="directory">The folder that holds the documents and nothing else (<see cref="ClearAsync"/> deletes it).</param>
     /// <param name="keyStore">Where the document key is kept, outside <paramref name="directory"/>.</param>
-    internal MauiLocalCacheStore(string directory, ILocalCacheKeyStore keyStore)
+    /// <param name="legacyDirectory">
+    /// The folder earlier versions kept plaintext documents in, when it differs from
+    /// <paramref name="directory"/>; its documents are moved here and the folder removed.
+    /// </param>
+    /// <param name="logger">Optional logger for plaintext documents that could not be moved.</param>
+    internal MauiLocalCacheStore(string directory, ILocalCacheKeyStore keyStore, string? legacyDirectory = null, ILogger? logger = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
         ArgumentNullException.ThrowIfNull(keyStore);
         _directory = directory;
         _keyStore = keyStore;
+        _legacyDirectory = string.IsNullOrWhiteSpace(legacyDirectory) || IsSameFolder(legacyDirectory, directory)
+            ? null
+            : legacyDirectory;
+        _logger = logger;
     }
 
     /// <inheritdoc />
@@ -86,29 +111,8 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
             return;
         }
 
-        var fileName = ToFileName(key);
-        var sealedDocument = Seal(documentKey, fileName, JsonSerializer.SerializeToUtf8Bytes(value));
-        var path = Path.Combine(_directory, fileName);
-        var tempPath = path + "." + Guid.NewGuid().ToString("N") + TempExtension;
-
-        try
-        {
-            Directory.CreateDirectory(_directory);
-            await File.WriteAllBytesAsync(tempPath, sealedDocument, cancellationToken).ConfigureAwait(false);
-            File.Move(tempPath, path, overwrite: true);
-        }
-        catch (IOException)
-        {
-            // Best-effort cache: a failed write keeps the previous document.
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Same disposition.
-        }
-        finally
-        {
-            DeleteQuietly(tempPath);
-        }
+        await WriteSealedAsync(documentKey, ToFileName(key), JsonSerializer.SerializeToUtf8Bytes(value), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -135,8 +139,8 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
             var json = Open(documentKey, fileName, sealedDocument);
             if (json is null)
             {
-                // Plaintext from an earlier version, a torn file, or a document sealed under another
-                // key: it can never be read, so it is not kept.
+                // A torn file or a document sealed under another key: it can never be read, so it is
+                // not kept.
                 DeleteQuietly(path);
                 return default;
             }
@@ -167,12 +171,20 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
     }
 
     /// <inheritdoc />
-    /// <remarks>Deletes the folder and the document key, so nothing written before it can be opened again.</remarks>
+    /// <remarks>
+    /// Deletes the folder, the folder earlier versions used, and the document key, so nothing written
+    /// before it can be opened again.
+    /// </remarks>
     public async Task ClearAsync(CancellationToken cancellationToken = default)
     {
-        // Key first: a load racing this sees no key and empties the folder itself.
+        // Key first: a load racing this finds no key and starts over with a new one.
         await _keyStore.DeleteAsync().ConfigureAwait(false);
-        DeleteFolderQuietly();
+        DeleteFolderQuietly(_directory);
+        if (_legacyDirectory is not null)
+        {
+            DeleteFolderQuietly(_legacyDirectory);
+        }
+
         lock (_keySync)
         {
             _keyLoad = null;
@@ -213,8 +225,14 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
     private static bool IsKeptAsIs(char character) =>
         char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character is '-' or '.';
 
+    private static bool IsSameFolder(string first, string second) =>
+        string.Equals(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(first)),
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(second)),
+            StringComparison.Ordinal);
+
     /// <summary>Seals <paramref name="plaintext"/> under <paramref name="key"/>, bound to <paramref name="fileName"/>.</summary>
-    private static byte[] Seal(byte[] key, string fileName, byte[] plaintext)
+    private static byte[] Seal(byte[] key, string fileName, ReadOnlySpan<byte> plaintext)
     {
         var sealedDocument = new byte[HeaderSizeInBytes + plaintext.Length];
         sealedDocument[0] = FormatVersion;
@@ -254,6 +272,26 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
         }
     }
 
+    /// <summary>A plaintext document's JSON without a leading UTF-8 byte order mark, or <see langword="null"/> when it is not JSON.</summary>
+    private static ReadOnlyMemory<byte>? ReadPlaintextJson(byte[] content)
+    {
+        ReadOnlyMemory<byte> json = content.AsMemory();
+        if (json.Span.StartsWith(Encoding.UTF8.Preamble))
+        {
+            json = json[Encoding.UTF8.Preamble.Length..];
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return json;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     private static void DeleteQuietly(string path)
     {
         try
@@ -270,10 +308,99 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
         }
     }
 
+    private static void DeleteFolderQuietly(string directory)
+    {
+        try
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+            // Best-effort cache.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Same disposition.
+        }
+    }
+
+    /// <summary>Removes <paramref name="directory"/> when nothing is left in it.</summary>
+    private static void DeleteFolderIfEmpty(string directory)
+    {
+        try
+        {
+            if (Directory.Exists(directory) && !Directory.EnumerateFileSystemEntries(directory).Any())
+            {
+                Directory.Delete(directory);
+            }
+        }
+        catch (IOException)
+        {
+            // A file left behind (a document that could not be moved yet) keeps the folder for the next run.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Same disposition.
+        }
+    }
+
+    private static string[] ListFiles(string directory)
+    {
+        try
+        {
+            return Directory.Exists(directory) ? Directory.GetFiles(directory) : [];
+        }
+        catch (IOException)
+        {
+            return [];
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
     /// <summary>
-    /// The document key, read once per process. When none is stored (the first run of this version,
-    /// a sign-out, or a key the OS dropped), the folder is emptied before a new key is created, since
-    /// nothing in it can be opened. Returns <see langword="null"/> when the new key cannot be kept.
+    /// Seals <paramref name="plaintext"/> and puts it in place as <paramref name="fileName"/> through a
+    /// temp file and one rename. Returns <see langword="false"/> when the file system refused it (the
+    /// previous document, if any, stays); a cancellation propagates.
+    /// </summary>
+    private async Task<bool> WriteSealedAsync(byte[] key, string fileName, ReadOnlyMemory<byte> plaintext, CancellationToken cancellationToken)
+    {
+        var sealedDocument = Seal(key, fileName, plaintext.Span);
+        var path = Path.Combine(_directory, fileName);
+        var tempPath = path + "." + Guid.NewGuid().ToString("N") + TempExtension;
+
+        try
+        {
+            Directory.CreateDirectory(_directory);
+            await File.WriteAllBytesAsync(tempPath, sealedDocument, cancellationToken).ConfigureAwait(false);
+            File.Move(tempPath, path, overwrite: true);
+            return true;
+        }
+        catch (IOException)
+        {
+            // Best-effort cache: a failed write keeps the previous document.
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Same disposition.
+            return false;
+        }
+        finally
+        {
+            DeleteQuietly(tempPath);
+        }
+    }
+
+    /// <summary>
+    /// The document key, loaded once per process together with the move of plaintext documents (see
+    /// the class remarks). Returns <see langword="null"/> when no key can be kept; the next call then
+    /// tries again.
     /// </summary>
     private async Task<byte[]?> GetKeyAsync(CancellationToken cancellationToken)
     {
@@ -306,33 +433,97 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
 
     private async Task<byte[]?> LoadKeyAsync()
     {
-        var stored = await _keyStore.ReadAsync().ConfigureAwait(false);
-        if (stored is { Length: KeySizeInBytes })
+        var key = await _keyStore.ReadAsync().ConfigureAwait(false);
+        var keyCreated = false;
+        if (key is not { Length: KeySizeInBytes })
         {
-            return stored;
+            key = RandomNumberGenerator.GetBytes(KeySizeInBytes);
+            if (!await _keyStore.WriteAsync(key).ConfigureAwait(false))
+            {
+                // Plaintext documents stay where they are until a key can be kept.
+                return null;
+            }
+
+            keyCreated = true;
         }
 
-        DeleteFolderQuietly();
-        var created = RandomNumberGenerator.GetBytes(KeySizeInBytes);
-        return await _keyStore.WriteAsync(created).ConfigureAwait(false) ? created : null;
+        var dropped = 0;
+        if (_legacyDirectory is not null)
+        {
+            dropped += await MovePlaintextDocumentsAsync(_legacyDirectory, key, keyCreated).ConfigureAwait(false);
+            DeleteFolderIfEmpty(_legacyDirectory);
+        }
+
+        dropped += await MovePlaintextDocumentsAsync(_directory, key, keyCreated).ConfigureAwait(false);
+        if (dropped > 0 && _logger is not null)
+        {
+            LogUnreadablePlaintextDropped(_logger, dropped, null);
+        }
+
+        return key;
     }
 
-    private void DeleteFolderQuietly()
+    /// <summary>
+    /// Seals every plaintext document in <paramref name="folder"/> into this store's folder, deleting
+    /// each plaintext file only once its sealed copy is in place. Also removes leftover temp files and,
+    /// when <paramref name="keyCreated"/>, sealed documents no key can open any more.
+    /// </summary>
+    /// <returns>How many plaintext files were deleted because they were not JSON.</returns>
+    private async Task<int> MovePlaintextDocumentsAsync(string folder, byte[] key, bool keyCreated)
     {
-        try
+        var inPlace = IsSameFolder(folder, _directory);
+        var dropped = 0;
+        foreach (var file in ListFiles(folder))
         {
-            if (Directory.Exists(_directory))
+            var fileName = Path.GetFileName(file);
+            if (!fileName.EndsWith(DocumentExtension, StringComparison.Ordinal))
             {
-                Directory.Delete(_directory, recursive: true);
+                // A temp file a killed write left behind; no write of this process has started yet.
+                DeleteQuietly(file);
+                continue;
+            }
+
+            byte[] content;
+            try
+            {
+                content = await File.ReadAllBytesAsync(file).ConfigureAwait(false);
+            }
+            catch (IOException)
+            {
+                continue;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            if (content.Length > 0 && content[0] == FormatVersion)
+            {
+                // Already sealed. Kept in place under the current key; outside this folder, or under a
+                // key that had to be created just now, nothing can open it.
+                if (keyCreated || !inPlace)
+                {
+                    DeleteQuietly(file);
+                }
+
+                continue;
+            }
+
+            if (ReadPlaintextJson(content) is not { } json)
+            {
+                DeleteQuietly(file);
+                dropped++;
+                continue;
+            }
+
+            // In this folder the sealed copy replaces the plaintext file in one rename; from another
+            // folder the plaintext file goes only after its sealed copy is in place.
+            if (await WriteSealedAsync(key, fileName, json, CancellationToken.None).ConfigureAwait(false) && !inPlace)
+            {
+                DeleteQuietly(file);
             }
         }
-        catch (IOException)
-        {
-            // Best-effort cache.
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Same disposition.
-        }
+
+        return dropped;
     }
 }
