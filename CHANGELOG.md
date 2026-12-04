@@ -6,6 +6,10 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 ## [Unreleased]
 
+### Added
+
+- **`PagePermissionRouteAuthorizationTestsBase`** (MMCA.Common.Testing.Architecture): the permission twin of `RouteAuthorizationTestsBase`. A subclass maps each governed routable page to the permission it must state, and the gate fails a page that lacks `[HasPagePermission("<that permission>")]` or carries `[AllowAnonymous]`, with the same non-vacuity floor. Lets a UI move its admin pages from role gates to capability gates without losing the fitness rule.
+
 ## [1.332.0] - 2026-12-04
 
 Security hardening wave: account proof on email confirmation, crypto agility for token signing, a public edge and MAUI client hardening, and a release pipeline that attests its SBOMs.

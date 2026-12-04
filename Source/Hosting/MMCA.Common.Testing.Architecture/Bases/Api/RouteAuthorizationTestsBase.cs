@@ -26,10 +26,6 @@ namespace MMCA.Common.Testing.Architecture;
 /// </summary>
 public abstract class RouteAuthorizationTestsBase
 {
-    private const string RouteAttributeFullName = "Microsoft.AspNetCore.Components.RouteAttribute";
-    private const string AuthorizeAttributeFullName = "Microsoft.AspNetCore.Authorization.AuthorizeAttribute";
-    private const string AllowAnonymousAttributeFullName = "Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute";
-
     /// <summary>The module UI assembly whose routable pages are scanned.</summary>
     protected abstract Assembly TargetAssembly { get; }
 
@@ -80,7 +76,7 @@ public abstract class RouteAuthorizationTestsBase
     }
 
     /// <summary>Whether the type is a routable page (carries Blazor's <c>RouteAttribute</c>).</summary>
-    protected static bool IsRoutablePage(Type type) => AttributesOf(type, RouteAttributeFullName).Any();
+    protected static bool IsRoutablePage(Type type) => PageAttributeReflection.IsRoutablePage(type);
 
     /// <summary>
     /// Whether one of the page's <c>AuthorizeAttribute</c>s requires exactly <paramref name="role"/>
@@ -90,44 +86,23 @@ public abstract class RouteAuthorizationTestsBase
     /// role gate, and reflection does not promise which instance comes first.
     /// </summary>
     protected static bool RequiresRole(Type type, string role) =>
-        AttributesOf(type, AuthorizeAttributeFullName)
-            .Any(authorize => string.Equals(
-                authorize.GetType().GetProperty("Roles")?.GetValue(authorize) as string,
-                role,
-                StringComparison.Ordinal));
+        PageAttributeReflection.StringPropertyOf(type, PageAttributeReflection.AuthorizeAttributeFullName, "Roles")
+            .Any(declared => string.Equals(declared, role, StringComparison.Ordinal));
 
     /// <summary>
     /// Whether the page carries any <c>AuthorizeAttribute</c> at all: lets subclasses assert that a
     /// deliberately-public page set stays anonymous at the page level.
     /// </summary>
-    protected static bool HasAuthorizeAttribute(Type type) => AttributesOf(type, AuthorizeAttributeFullName).Any();
+    protected static bool HasAuthorizeAttribute(Type type) =>
+        PageAttributeReflection.AttributesOf(type, PageAttributeReflection.AuthorizeAttributeFullName).Any();
 
     /// <summary>
     /// Whether the page carries ASP.NET Core's <c>AllowAnonymousAttribute</c> (own or inherited). Both
     /// Blazor's <c>AuthorizeRouteView</c> and endpoint authorization honor it over every
     /// <c>[Authorize]</c>, so a governed page carrying it is anonymous whatever its role gate says.
     /// </summary>
-    private static bool AllowsAnonymous(Type type) => AttributesOf(type, AllowAnonymousAttributeFullName).Any();
+    private static bool AllowsAnonymous(Type type) => PageAttributeReflection.AllowsAnonymous(type);
 
     /// <summary>The page's route templates, for offender messages.</summary>
-    protected static string Routes(Type type) =>
-        string.Join(", ", AttributesOf(type, RouteAttributeFullName)
-            .Select(a => a.GetType().GetProperty("Template")?.GetValue(a) as string));
-
-    private static IEnumerable<object> AttributesOf(Type type, string attributeFullName) =>
-        type.GetCustomAttributes(inherit: true)
-            .Where(a => IsOrDerivesFrom(a.GetType(), attributeFullName));
-
-    private static bool IsOrDerivesFrom(Type attributeType, string fullName)
-    {
-        for (var current = attributeType; current is not null; current = current.BaseType)
-        {
-            if (string.Equals(current.FullName, fullName, StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    protected static string Routes(Type type) => PageAttributeReflection.Routes(type);
 }

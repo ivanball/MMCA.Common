@@ -1,1 +1,9 @@
 #nullable enable
+MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase
+MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.GovernedPageSet_IsNotEmpty() -> void
+MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.GovernedPages_RequireDeclaredPermission() -> void
+MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.PagePermissionRouteAuthorizationTestsBase() -> void
+abstract MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.RequiredPermissionFor(System.Type! pageType) -> string?
+abstract MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.TargetAssembly.get -> System.Reflection.Assembly!
+static MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.RequiresPermission(System.Type! type, string! permission) -> bool
+virtual MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.MinimumGovernedPages.get -> int
