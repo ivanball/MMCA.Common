@@ -97,9 +97,6 @@
   <data name="Auth.EmailAlreadyExists" xml:space="preserve">
     <value>Ya existe una cuenta con este correo electrónico.</value>
   </data>
-  <data name="Auth.ExternalLoginNotSupported" xml:space="preserve">
-    <value>No se admite el inicio de sesión externo.</value>
-  </data>
   <data name="Auth.InvalidCredentials" xml:space="preserve">
     <value>Correo electrónico o contraseña no válidos.</value>
   </data>

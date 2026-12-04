@@ -1,7 +1,5 @@
 using Microsoft.Extensions.Logging;
-using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.EmailConfirmation;
-using MMCA.Common.Application.Auth.TwoFactor;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.UseCases.Contracts;
@@ -56,23 +54,18 @@ namespace MMCA.Common.Application.Users.UseCases.EmailConfirmation;
 /// <param name="unitOfWork">The unit of work the user aggregate is loaded and saved through.</param>
 /// <param name="tokenService">Checks and redeems the single-use confirmation token.</param>
 /// <param name="logger">Logger for the confirmation audit lines.</param>
-/// <param name="passwordHasher">Verifies a current password and derives a new one.</param>
-/// <param name="loginProtection">The sign-in lockout the current-password proof is counted against.</param>
-/// <param name="refreshSessions">The refresh-session store a new-password claim revokes every session in.</param>
 /// <param name="currentUser">The request principal, for the signed-in-as-the-account proof.</param>
-/// <param name="twoFactorStore">
-/// The two-factor store a new-password claim removes an enrolled second factor through, or
-/// <see langword="null"/> on a host that has not adopted two-factor authentication.
+/// <param name="accountClaims">
+/// The account-proof steps: the current-password check under the sign-in lockout, and the
+/// new-password claim (session revocation, second-factor removal, password replacement). Registered by
+/// <c>AddEmailConfirmation</c>.
 /// </param>
 public abstract partial class ConfirmEmailHandlerBase<TUser, TCommand>(
     IUnitOfWork unitOfWork,
     IEmailConfirmationTokenService tokenService,
     ILogger logger,
-    IPasswordHasher passwordHasher,
-    ILoginProtectionService loginProtection,
-    IRefreshSessionStore refreshSessions,
     ICurrentUserService currentUser,
-    ITwoFactorStore? twoFactorStore = null) : ICommandHandler<TCommand, Result>
+    IAccountClaimService accountClaims) : ICommandHandler<TCommand, Result>
     where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IEmailConfirmableUser
     where TCommand : ICommandWithRequest<ConfirmEmailRequest>
 {
@@ -185,7 +178,7 @@ public abstract partial class ConfirmEmailHandlerBase<TUser, TCommand>(
         // A proved password (or a new one) ends any lockout the account was in, as a sign-in does.
         if (accountProof is AccountProof.CurrentPassword or AccountProof.NewPassword)
         {
-            await loginProtection.ResetFailedAttemptsAsync(request.Email, cancellationToken).ConfigureAwait(false);
+            await accountClaims.ClearFailedAttemptsAsync(request.Email, cancellationToken).ConfigureAwait(false);
         }
 
         EmailConfirmedWithProof(logger, userId, accountProof);
@@ -248,27 +241,19 @@ public abstract partial class ConfirmEmailHandlerBase<TUser, TCommand>(
         ConfirmEmailRequest request,
         CancellationToken cancellationToken)
     {
-        var lockout = await loginProtection.CheckLockoutAsync(request.Email, cancellationToken).ConfigureAwait(false);
-        if (lockout.IsFailure)
-        {
-            return Result.Failure<AccountProof>(lockout.Errors);
-        }
-
-        if (passwordHasher.VerifyPassword(request.CurrentPassword!, authUser.PasswordHash, authUser.PasswordSalt))
-        {
-            return Result.Success(AccountProof.CurrentPassword);
-        }
-
-        await loginProtection.IncrementFailedAttemptsAsync(request.Email, cancellationToken).ConfigureAwait(false);
-        return Result.Failure<AccountProof>(
-            Error.Unauthorized("Auth.InvalidCredentials", "The password is incorrect.", HandlerName));
+        var verified = await accountClaims
+            .VerifyCurrentPasswordAsync(authUser, request.Email, request.CurrentPassword!, cancellationToken)
+            .ConfigureAwait(false);
+        return verified.IsSuccess
+            ? Result.Success(AccountProof.CurrentPassword)
+            : Result.Failure<AccountProof>(verified.Errors);
     }
 
     /// <summary>
-    /// The mailbox owner claims the account: every refresh session is revoked (its own save, before the
-    /// account changes, the <c>ResetPasswordHandlerBase</c> order), any enrolled second factor is
-    /// removed (its own save), then the new password and the confirmation are applied to the tracked
-    /// account for the caller's save.
+    /// The mailbox owner claims the account: <see cref="IAccountClaimService.ClaimWithNewPasswordAsync"/>
+    /// revokes every refresh session and removes any second factor (their own saves, before the account
+    /// changes) and applies the new password; then the confirmation is applied to the tracked account
+    /// for the caller's save.
     /// </summary>
     /// <param name="user">The tracked, unconfirmed account (an <see cref="IPasswordChangeableUser"/>).</param>
     /// <param name="request">The confirm request carrying the new password.</param>
@@ -279,25 +264,9 @@ public abstract partial class ConfirmEmailHandlerBase<TUser, TCommand>(
         ConfirmEmailRequest request,
         CancellationToken cancellationToken)
     {
-        await RefreshSessionRevocation
-            .RevokeAllAsync(refreshSessions, timeProvider: null, user.Id, cancellationToken)
+        var changed = await accountClaims
+            .ClaimWithNewPasswordAsync(user.Id, (IPasswordChangeableUser)user, request.NewPassword!, cancellationToken)
             .ConfigureAwait(false);
-
-        if (twoFactorStore is not null)
-        {
-            var state = await twoFactorStore.GetAsync(user.Id, cancellationToken).ConfigureAwait(false);
-            if (state is not null && (state.IsTwoFactorEnabled || state.TwoFactorSecret is not null))
-            {
-                var disabled = await twoFactorStore.DisableAsync(user.Id, cancellationToken).ConfigureAwait(false);
-                if (disabled.IsFailure)
-                {
-                    return disabled;
-                }
-            }
-        }
-
-        var (newHash, newSalt) = passwordHasher.HashPassword(request.NewPassword!);
-        var changed = ((IPasswordChangeableUser)user).ChangePassword(newHash, newSalt);
         if (changed.IsFailure)
         {
             return changed;

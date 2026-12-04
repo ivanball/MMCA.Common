@@ -2,7 +2,6 @@ using System.Globalization;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.EmailConfirmation;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Mail;
@@ -529,7 +528,5 @@ public sealed class TestConfirmEmailHandler(IUnitOfWork unitOfWork, IEmailConfir
         unitOfWork,
         tokenService,
         NullLogger.Instance,
-        Mock.Of<IPasswordHasher>(),
-        Mock.Of<ILoginProtectionService>(),
-        Mock.Of<IRefreshSessionStore>(),
-        Mock.Of<ICurrentUserService>());
+        Mock.Of<ICurrentUserService>(),
+        Mock.Of<IAccountClaimService>());

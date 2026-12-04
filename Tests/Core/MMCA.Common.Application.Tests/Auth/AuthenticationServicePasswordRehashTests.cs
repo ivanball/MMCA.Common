@@ -290,6 +290,17 @@ public sealed class RehashTestAuthenticationService<TUser>(
         sessionIssuer)
     where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IAuthUser, IEmailIdentifiedUser
 {
+    // The external sign-in is app-level and these tests never reach it.
+    public override Task<Result<AuthenticationResponse>> ExternalLoginAsync(
+        string loginProvider,
+        string providerKey,
+        string email,
+        string firstName,
+        string lastName,
+        bool emailVerified,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
     public TUser? UntrackedUser
     {
         get => Lookup.Found;

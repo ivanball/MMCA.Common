@@ -44,8 +44,9 @@ namespace MMCA.Common.Application.Auth;
 ///     event, or re-fetch to pick up a linked aggregate id written by a domain-event handler) returning
 ///     the instance to mint the first token from.</item>
 /// </list>
-/// <c>ExternalLoginAsync</c> stays app-level (the interface's default member rejects it), since OAuth
-/// account linking is coupled to the app's <c>User</c> factory surface.
+/// <c>ExternalLoginAsync</c> stays app-level and is abstract here, since OAuth account linking is
+/// coupled to the app's <c>User</c> factory surface: an app with no external sign-in implements it as
+/// an explicit refusal, and a signature change is a compile error in every app, never a silent bypass.
 /// <para>
 /// <b>This class decides who is signed in; <see cref="IAuthSessionIssuer"/> decides what they are
 /// handed.</b> Once a caller is proved, the multi-device refresh sessions (hashed at rest), BR-205
@@ -534,6 +535,20 @@ public abstract class AuthenticationServiceBase<TUser>(
         Guid sessionId,
         CancellationToken cancellationToken = default) =>
         sessionIssuer.RevokeSessionAsync(userId, sessionId, cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Abstract: the app implements it (OAuth linking is coupled to its <c>User</c> factory), or refuses
+    /// it explicitly when it offers no external sign-in.
+    /// </remarks>
+    public abstract Task<Result<AuthenticationResponse>> ExternalLoginAsync(
+        string loginProvider,
+        string providerKey,
+        string email,
+        string firstName,
+        string lastName,
+        bool emailVerified,
+        CancellationToken cancellationToken = default);
 
     /// <inheritdoc />
     /// <remarks>

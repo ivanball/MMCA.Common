@@ -145,6 +145,8 @@ public interface IAuthenticationService
     /// implementation marks a NEW account's address confirmed, and links the login to an EXISTING
     /// account found by address, only when it is <see langword="true"/>: otherwise a new account starts
     /// unconfirmed, and an existing account with that address is never linked by the address alone.
+    /// The member has no default body, and <c>AuthenticationServiceBase</c> declares it abstract, so an
+    /// implementation whose signature drifts from this one fails to compile instead of being bypassed.
     /// </remarks>
     /// <param name="loginProvider">The OAuth provider name (e.g., "Google", "GitHub").</param>
     /// <param name="providerKey">The provider-specific unique identifier.</param>
@@ -165,9 +167,7 @@ public interface IAuthenticationService
         string firstName,
         string lastName,
         bool emailVerified,
-        CancellationToken cancellationToken = default)
-        => Task.FromResult(Result.Failure<AuthenticationResponse>(
-            Error.Validation("Auth.ExternalLoginNotSupported", "External login is not supported.")));
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Opens a session for an account whose owner has just proved control of its email address by

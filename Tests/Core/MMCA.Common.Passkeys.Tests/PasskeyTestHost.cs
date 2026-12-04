@@ -227,6 +227,17 @@ internal sealed class PasskeyTestAuthenticationService(PasskeyTestUsers users, I
         new AuthenticationValidators(Valid<LoginRequest>(), Valid<RegisterRequest>(), Valid<RefreshTokenRequest>(), NullLoggerFactory.Instance),
         new AuthSessionIssuer(UnsignedJwtTokenService(), sessions, Options.Create(new RefreshSessionSettings()), timeProvider))
 {
+    // The external sign-in is app-level and these tests never reach it.
+    public override Task<Result<AuthenticationResponse>> ExternalLoginAsync(
+        string loginProvider,
+        string providerKey,
+        string email,
+        string firstName,
+        string lastName,
+        bool emailVerified,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
     protected override Task<bool> EmailExistsAsync(Email? email, CancellationToken cancellationToken) =>
         Task.FromResult(false);
 
