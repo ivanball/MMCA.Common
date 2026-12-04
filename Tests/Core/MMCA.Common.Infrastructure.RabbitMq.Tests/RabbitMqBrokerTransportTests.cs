@@ -35,7 +35,8 @@ public sealed class RabbitMqBrokerTransportTests(RabbitMqBrokerFixture fixture)
         var queue = Name("billing");
         RegisterTransport(services, new MessageBusSettings(), new ConfigurationBuilder().Build(), new BrokerTopology("demo", queue, [new BrokerSubscription("e", typeof(object), Name("order-placed"), BrokerConsumerKind.Current)]));
         await using var provider = services.BuildServiceProvider();
-        var receiver = provider.GetServices<Microsoft.Extensions.Hosting.IHostedService>().Single();
+        // The container's amqp://guest URI also registers the connection notice; the receiver is the one under test.
+        var receiver = provider.GetServices<Microsoft.Extensions.Hosting.IHostedService>().OfType<RabbitMqReceiver>().Single();
         await receiver.StartAsync(Ct);
         try
         {

@@ -34,6 +34,13 @@ public static class MiddlewarePipelineStepNames
     /// <summary>Endpoint routing (<c>UseRouting</c>).</summary>
     public const string Routing = "Routing";
 
+    /// <summary>
+    /// The JSON request body ceiling (<c>Api:MaxJsonBodyBytes</c>, default 1 MiB) for endpoints that
+    /// carry no request size metadata of their own (<c>JsonRequestBodyLimitMiddleware</c>). Runs after
+    /// <see cref="Routing"/>, because it reads the selected endpoint's metadata.
+    /// </summary>
+    public const string JsonBodySizeLimit = "JsonBodySizeLimit";
+
     /// <summary>CORS policy selection (<c>UseCors</c>); the policy depends on the environment.</summary>
     public const string Cors = "Cors";
 

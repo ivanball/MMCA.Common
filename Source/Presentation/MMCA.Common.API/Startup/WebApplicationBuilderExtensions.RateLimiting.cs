@@ -36,6 +36,18 @@ public static partial class WebApplicationBuilderExtensions
     /// </summary>
     public const string RateLimitPolicyMcp = "mcp";
 
+    /// <summary>
+    /// Named rate-limit policy for the public discovery documents: one fixed window per client IP,
+    /// <see cref="RateLimitingSettings.WellKnownPermitLimit"/> requests per minute (default 60).
+    /// <c>MapJwksEndpoint</c> and <c>MapOidcDiscoveryEndpoint</c> apply it, so a host that maps
+    /// either one behind <c>UseRateLimiter</c> must register it through
+    /// <c>AddCommonRateLimiting</c>. A YARP gateway attaches the policy of the same name, which
+    /// <c>MMCA.Common.Gateway</c> registers, to its <c>/.well-known</c> routes with
+    /// <c>"RateLimiterPolicy": "wellknown"</c>. The global limiter still exempts these paths; this
+    /// policy is what bounds them.
+    /// </summary>
+    public const string RateLimitPolicyWellKnown = "wellknown";
+
     /// <summary>True for traffic that must bypass rate limiting: health/liveness probes, JWKS
     /// discovery, and gRPC inter-service calls — all legitimately high-frequency.</summary>
     /// <remarks>
@@ -333,6 +345,28 @@ public static partial class WebApplicationBuilderExtensions
                 countLocallyOnRedisFault: true);
     }
 
+    /// <summary>
+    /// Partition selector for <see cref="RateLimitPolicyWellKnown"/>: one window per client IP
+    /// (the shared <see cref="ClientAddressKey"/>), or no limiter when the IP is unattributable,
+    /// the same fail-open choice the <c>auth-ip</c> policy makes for an in-process host.
+    /// </summary>
+    /// <remarks>Internal so the key selection is unit-testable via <c>InternalsVisibleTo</c>.</remarks>
+    internal static RateLimitPartition<string> WellKnownRateLimitPartition(HttpContext httpContext, RateLimitingSettings settings)
+    {
+        var clientIp = ClientAddressKey.For(httpContext.Connection.RemoteIpAddress);
+
+        return clientIp is null
+            ? RateLimitPartition.GetNoLimiter("__unknown-ip")
+            : CreateLimitedPartition(
+                httpContext,
+                clientIp,
+                redisScope: "wellknown",
+                permitLimit: settings.WellKnownPermitLimit,
+                queueLimit: 0,
+                settings,
+                countLocallyOnRedisFault: false);
+    }
+
     extension(IServiceCollection services)
     {
         /// <summary>
@@ -395,7 +429,8 @@ public static partial class WebApplicationBuilderExtensions
 
         /// <summary>
         /// Registers rate limiting from an already-built <see cref="RateLimitingSettings"/>. The
-        /// policy names (<see cref="RateLimitPolicyAuthIp"/>, <see cref="RateLimitPolicyMcp"/>), the
+        /// policy names (<see cref="RateLimitPolicyAuthIp"/>, <see cref="RateLimitPolicyMcp"/>,
+        /// <see cref="RateLimitPolicyWellKnown"/>), the
         /// bypass list and every partition key are identical whatever the settings say; only the
         /// permit counts, the algorithm and the counter's location change.
         /// </summary>
@@ -431,6 +466,12 @@ public static partial class WebApplicationBuilderExtensions
                 options.AddPolicy(
                     RateLimitPolicyAuthIp,
                     httpContext => AuthIpRateLimitPartition(httpContext, settings));
+
+                // Per-IP window for the JWKS and OIDC discovery documents, which the endpoints
+                // themselves name, so it applies even though the global limiter bypasses /.well-known.
+                options.AddPolicy(
+                    RateLimitPolicyWellKnown,
+                    httpContext => WellKnownRateLimitPartition(httpContext, settings));
             });
         }
     }

@@ -20,6 +20,7 @@ public sealed class MiddlewarePipelineBuilderTests
         MiddlewarePipelineStepNames.HttpsRedirection,
         MiddlewarePipelineStepNames.ResponseCompression,
         MiddlewarePipelineStepNames.Routing,
+        MiddlewarePipelineStepNames.JsonBodySizeLimit,
         MiddlewarePipelineStepNames.Cors,
         MiddlewarePipelineStepNames.Authentication,
         MiddlewarePipelineStepNames.TenantResolution,
@@ -69,7 +70,7 @@ public sealed class MiddlewarePipelineBuilderTests
             .InsertAfter(MiddlewarePipelineStepNames.Routing, Step("Tracing"));
 
         builder.StepNames.Should().ContainInConsecutiveOrder(
-            MiddlewarePipelineStepNames.Routing, "Tracing", MiddlewarePipelineStepNames.Cors);
+            MiddlewarePipelineStepNames.Routing, "Tracing", MiddlewarePipelineStepNames.JsonBodySizeLimit);
     }
 
     [Fact]

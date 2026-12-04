@@ -170,6 +170,12 @@ public static partial class Extensions
                     // check it.
                     tracing.AddProcessor(new Telemetry.OutboxPollFilterProcessor());
 
+                    // A SignalR WebSocket client sends its bearer as ?access_token=, which the
+                    // ASP.NET Core and HttpClient instrumentation would record in the URL tags. Same
+                    // registration-order requirement: the tags are rewritten before any exporter
+                    // reads them. Always on; the hub's query-string authentication is unaffected.
+                    tracing.AddProcessor(new Telemetry.AccessTokenQueryRedactionProcessor());
+
                     if (filterProbeTelemetry)
                     {
                         // Same registration-order requirement, same reason: the inbound filter only

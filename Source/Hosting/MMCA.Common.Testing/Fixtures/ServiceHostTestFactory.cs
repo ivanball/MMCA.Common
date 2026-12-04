@@ -11,13 +11,14 @@ namespace MMCA.Common.Testing.Fixtures;
 /// <summary>
 /// The base for a per-service integration test factory, so every factory takes the same test defaults
 /// through two hooks instead of restating them: the <c>Testing</c> environment, relaxed JWT metadata,
-/// in-process token validation when the host validates a forwarded bearer, and a neutralized global
-/// rate limiter.
+/// the OpenAPI document mapped (<c>OpenApi:ExposeOutsideDevelopment</c>, so the contract tests can
+/// read it under the <c>Testing</c> environment), in-process token validation when the host
+/// validates a forwarded bearer, and a neutralized global rate limiter.
 /// <para>
 /// The defaults are applied in a fixed order: the environment, the
-/// <see cref="WebApplicationBuilderExtensions.RequireHttpsMetadataConfigKey"/> setting,
-/// <see cref="ConfigureHost"/>, then one test-services callback that re-points the bearer scheme
-/// (when <see cref="Audience"/> is set), neutralizes the global limiter (when
+/// <see cref="WebApplicationBuilderExtensions.RequireHttpsMetadataConfigKey"/> setting, the
+/// <c>OpenApi:ExposeOutsideDevelopment</c> setting, <see cref="ConfigureHost"/>, then one
+/// test-services callback that re-points the bearer scheme (when <see cref="Audience"/> is set), neutralizes the global limiter (when
 /// <see cref="RateLimiterPartitionName"/> is set) and finally calls
 /// <see cref="ConfigureTestServices"/>. That callback runs after the host's own service registrations,
 /// so a fake registered there wins.
@@ -33,6 +34,11 @@ public abstract class ServiceHostTestFactory<TProgram> : WebApplicationFactory<T
 {
     /// <summary>The environment name every host built by this factory runs under.</summary>
     public const string TestingEnvironmentName = "Testing";
+
+    /// <summary>
+    /// The switch <c>MapCommonOpenApi</c> reads to map the OpenAPI document outside Development.
+    /// </summary>
+    private const string OpenApiExposeOutsideDevelopmentConfigKey = "OpenApi:ExposeOutsideDevelopment";
 
     /// <summary>
     /// The audience the host validates. When set, the host's <c>Bearer</c> scheme is re-pointed at the
@@ -80,6 +86,7 @@ public abstract class ServiceHostTestFactory<TProgram> : WebApplicationFactory<T
     {
         builder.UseEnvironment(TestingEnvironmentName);
         builder.UseSetting(WebApplicationBuilderExtensions.RequireHttpsMetadataConfigKey, "false");
+        builder.UseSetting(OpenApiExposeOutsideDevelopmentConfigKey, "true");
 
         ConfigureHost(builder);
 
