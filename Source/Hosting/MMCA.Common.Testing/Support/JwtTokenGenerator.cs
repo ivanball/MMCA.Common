@@ -4,6 +4,8 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using MMCA.Common.Auth;
+using MMCA.Common.Infrastructure.Auth;
 
 namespace MMCA.Common.Testing.Support;
 
@@ -41,24 +43,27 @@ public static class JwtTokenGenerator
     public const string DefaultKeyId = "mmca-test-key";
 
     /// <summary>
-    /// PEM-encoded RSA-2048 PUBLIC key paired with the private key used for signing tokens.
+    /// PEM-encoded RSA-3072 PUBLIC key paired with the private key used for signing tokens.
     /// Expose this to test host appsettings via <c>Jwt:RsaPublicKeyPem</c> /
     /// <c>Jwks:RsaPublicKeyPem</c> so the host validates signatures against the same key that
     /// <see cref="GenerateToken"/> signs with.
     /// </summary>
     public const string DefaultPublicKeyPem =
         "-----BEGIN PUBLIC KEY-----\n" +
-        "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnnbSkwyzrgJ7cs+wlLrq\n" +
-        "akfrCvbOIiDM4+AtwLfRT7ImZkJAQYK+dDRU8SXdZ1Uy9sPj1yvBshFfAKOYf2b0\n" +
-        "rEcjZvU/JnieRecNDYkuecq7splXsxrRdKBv9y1lRMgQcu1Nox8rmEDERLEgExLp\n" +
-        "V4yT3s9GKPFolP+aV7RJtV5YmWGBjPSnzAoykiYlKCwxEjRVVqjTQx/Z7IKxWlDF\n" +
-        "+lzlr/XnmDCie4G5tihhF+QEvyNBl5e3LQs5/fGfO/e2FI7FX1weNNr1/kPXVcJ9\n" +
-        "lOakfvLpvaWYGYY7I90KBfHs2vqBvwKjhyE/aRiDpQy3FNYB5BkfJrtUWulBjYd4\n" +
-        "jQIDAQAB\n" +
+        "MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAz/7Fad5e823crsFodYn3\n" +
+        "iGxKnx+Z9HylcMeKIRu+y2sVGj5fWFquoS5E67VxTaFwGB8iOJTklO+5s6NVgimQ\n" +
+        "mg7lTux3HPJDi8CTetaZ3DzT5sYplRU0nRiUe5GNgj2e+y1osVyS942h9VOIsyNO\n" +
+        "FlxHz0lx7KY0iWMV03y99KUAZy1v4ehIJLmvZ4ckX03TLjA7NHRFr7Gswq1MjckU\n" +
+        "vs6JF3m/LtyqzL67VAlMCXS9kZrCkrY+F1CUDbbKWm+kL3PFC9fcHODdaPQZhfkf\n" +
+        "wcV9fuhP2GXlPoFrXNBRD9IyeCzgG+5+cRHVjbzfSjAHkN2m3cStfKm0rTxuNL20\n" +
+        "i7DSxmfyNyz0avnK2Jwjn4nhcXnP36hed/xyosqGnr0Cw0Tj68DzeF2cjCWTTmwl\n" +
+        "W401Mh8t91HHBxDrn5O7iaAZRR5El96ZTU/zxvPqDCPxmVpNblaarGKDUq2zIkp5\n" +
+        "hQgCCXP/B5Sz3gLRTAhFoQjFNBkvQE7jpOS/y36sxLaTAgMBAAE=\n" +
         "-----END PUBLIC KEY-----";
 
     /// <summary>
-    /// PEM-encoded RSA-2048 PRIVATE key used to sign test tokens. Exposed as public so test
+    /// PEM-encoded RSA-3072 PRIVATE key used to sign test tokens (3072 bits, so a host holding the
+    /// pair passes the framework's <c>Jwt:MinimumRsaKeySizeBits</c> floor in every environment). Exposed as public so test
     /// host configuration (e.g., <c>TestWebApplicationFactory</c> injecting
     /// <c>Jwt:RsaPrivateKeyPem</c>) can reference it — required because <c>JwtSettings.Validate</c>
     /// insists on a non-empty private key when <c>SigningAlgorithm=RS256</c>. See the class
@@ -67,32 +72,44 @@ public static class JwtTokenGenerator
     /// </summary>
     public const string DefaultPrivateKeyPem =
         "-----BEGIN PRIVATE KEY-----\n" +
-        "MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQCedtKTDLOuAnty\n" +
-        "z7CUuupqR+sK9s4iIMzj4C3At9FPsiZmQkBBgr50NFTxJd1nVTL2w+PXK8GyEV8A\n" +
-        "o5h/ZvSsRyNm9T8meJ5F5w0NiS55yruymVezGtF0oG/3LWVEyBBy7U2jHyuYQMRE\n" +
-        "sSATEulXjJPez0Yo8WiU/5pXtEm1XliZYYGM9KfMCjKSJiUoLDESNFVWqNNDH9ns\n" +
-        "grFaUMX6XOWv9eeYMKJ7gbm2KGEX5AS/I0GXl7ctCzn98Z8797YUjsVfXB402vX+\n" +
-        "Q9dVwn2U5qR+8um9pZgZhjsj3QoF8eza+oG/AqOHIT9pGIOlDLcU1gHkGR8mu1Ra\n" +
-        "6UGNh3iNAgMBAAECggEAJ3pEtZu5e8VkidLSFAuI8Ndf6AhajEgNo0urOlLRE4C3\n" +
-        "bkxdA7UVy49qBfW/9clU/AMLVQSyqbEIMPmQuVSl6fGDEVhR1jzAeXu5VcDyUic+\n" +
-        "oZzwK0+oFN0PZ83oZ71L08XozJWsX67q9o4GBpp0hXohMKYEvZh+zHftNKJWppco\n" +
-        "1G6Lto3ELzlShhbOosoNce1Y8jByY2cc617MO1S/I6tB3NPsiZMRKgC/j3ATWimD\n" +
-        "x9ElTIc3lsT+aopol95pkGsIvfh3tCXeaUuCZ+rWEX4xtVtPpm+f1hjDxZcGHwL4\n" +
-        "DxGZKtTAmkbA9u2beMEhtCYE6fwVKDzD/K4ZF8HzYQKBgQDbZD9t7i3EYTuF4Ej2\n" +
-        "LoDeRIG1g7eXBcHqWWeBZnQa/fqlFnzqkphVOKxzVB9s9HDK0Ku3khe9wJI5XHFx\n" +
-        "tDWUaIMTdAGUIXs9aMPbRz1RKXXuKDGdDlyoNhziy21NI6wJiwQh8ul4mImZ3AzV\n" +
-        "9kcleRwrscRhgVVBONcg6LVBhQKBgQC45+/SSC/Z8mlrhizzHfjm9bsb40o5Lz9b\n" +
-        "DOTJF7y0o1FXaXMSSotKuEo8TE8PastMmcRmArtx69gcmESn+7VglMCOW6m554Jd\n" +
-        "M3T7dEbU9Dl8WOciWphplOkGljOQco4HR9iEQttCDxMmlTyvuyYt0bsLBVy0K636\n" +
-        "RiXrLcgFaQKBgFy1WhBsK67mn66M/of5Ur+aF23KwVPyPOV47kJCNyII3VfRzuuZ\n" +
-        "EwJANq9thvIVwWwTDd0+wQWQULoolE/GJTYXi/w2c0xTca6bjNgmnISljo4bMgv6\n" +
-        "O7FhXIeCCygjwNkvg4mNCpfJbaw0zr/DmID/UqYsMp45dvtet5nSfHW5AoGACD5/\n" +
-        "GNcTGxqNzLd8xZIuiM2n/ARUSNxsbLjUcorWZQ9rDwSqlsQwFbLFzI5yb/OJAO9S\n" +
-        "LGIuzVOAnTXEyeCVI6s+MpqvpJRH4bProVJ73f7NmVe1Zni3lu2Gvj5wKh6Rao2v\n" +
-        "f6YjdHyLlArPW95yQ1S4jDM/AOF5rlD2W9f8tRECgYB4i3qu1eOUP8ND29qpiz3Z\n" +
-        "kX0Kz8MJF/W8SI3EuWR06iOtnEQvUA19GGl+eP31+eeOLEDyJceGGGMHH42ERxq0\n" +
-        "NLZaLd5FHebRvFwxbzD24nYBU8q/WawRmyG/u2TEGZ09jvtzX/XgkrxCFNFQpEoZ\n" +
-        "DuIPM0H4W9l7v/kASh6DKQ==\n" +
+        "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\n" +
+        "JR/YcgdRGKKmJR4Sw8vIBmNW\n" +
         "-----END PRIVATE KEY-----";
 
     /// <summary>
@@ -128,7 +145,7 @@ public static class JwtTokenGenerator
         }
 
         var key = new RsaSecurityKey(parameters) { KeyId = keyId };
-        var credentials = new SigningCredentials(key, SecurityAlgorithms.RsaSha256);
+        var credentials = new SigningCredentials(key, JwtAlgorithms.ToSecurityAlgorithm(JwtSigningAlgorithm.RS256));
 
         // NameIdentifier is what the JWT bearer handler produces for a real token's `sub` under its
         // default inbound mapping, so a test token carrying it reaches every reader the same way a
@@ -189,5 +206,6 @@ public static class JwtTokenGenerator
         options.TokenValidationParameters.ValidIssuer = DefaultIssuer;
         options.TokenValidationParameters.ValidateAudience = true;
         options.TokenValidationParameters.ValidAudience = audience;
+        options.TokenValidationParameters.ValidAlgorithms = JwtAlgorithms.Asymmetric;
     }
 }

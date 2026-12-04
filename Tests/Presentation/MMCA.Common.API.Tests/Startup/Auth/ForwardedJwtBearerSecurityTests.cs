@@ -13,7 +13,7 @@ namespace MMCA.Common.API.Tests.Startup.Auth;
 /// <summary>
 /// Executable security invariants for
 /// <see cref="WebApplicationBuilderExtensions.AddForwardedJwtBearer(IServiceCollection, string, string, IConfiguration, IHostEnvironment, bool?)"/>:
-/// the signature algorithm stays pinned to RS256, and <c>RequireHttpsMetadata</c> resolves
+/// the signature algorithms stay pinned to the asymmetric list (RS256, PS256, ES384, never HS256), and <c>RequireHttpsMetadata</c> resolves
 /// secure-by-default (explicit argument, then
 /// <see cref="WebApplicationBuilderExtensions.RequireHttpsMetadataConfigKey"/>, then true everywhere
 /// except Development). The registration code is executed for real and the resulting options are
@@ -22,12 +22,12 @@ namespace MMCA.Common.API.Tests.Startup.Auth;
 public sealed class ForwardedJwtBearerSecurityTests
 {
     [Fact]
-    public void AddForwardedJwtBearer_PinsTheSignatureAlgorithmToRs256()
+    public void AddForwardedJwtBearer_PinsTheSignatureAlgorithmsToTheAsymmetricList()
     {
         var options = BuildJwtBearerOptions(Environments.Production);
 
         options.TokenValidationParameters.ValidAlgorithms.Should().BeEquivalentTo(
-            [SecurityAlgorithms.RsaSha256],
+            [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.RsaSsaPssSha256, SecurityAlgorithms.EcdsaSha384],
             "an unpinned validator accepts an HS256 token forged with the RSA public key as the HMAC secret");
     }
 

@@ -57,4 +57,15 @@ public sealed class EphemeralRsaKeyPairTests
         EphemeralRsaKeyPair.PrivateKeyVariable.Should().Be("E2E_JWT_PRIVATE_KEY_PEM");
         EphemeralRsaKeyPair.PublicKeyVariable.Should().Be("E2E_JWT_PUBLIC_KEY_PEM");
     }
+
+    // Security spec 2026-12-03, B2: an AppHost-tier host runs outside Development, so its signing key
+    // must meet the framework's default 3072-bit floor.
+    [Fact]
+    public void Create_ProducesA3072BitKey()
+    {
+        using var privateKey = RSA.Create();
+        privateKey.ImportFromPem(EphemeralRsaKeyPair.Create().PrivateKeyPem);
+
+        privateKey.KeySize.Should().Be(3072);
+    }
 }

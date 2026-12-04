@@ -1,2 +1,22 @@
 #nullable enable
 MMCA.Common.Infrastructure.Auth.EmailConfirmationTokenService.ValidateAsync(string! email, string! token, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<int>!>!
+*REMOVED*MMCA.Common.Infrastructure.Auth.JwksAdditionalKey.CreateValidationKey() -> Microsoft.IdentityModel.Tokens.RsaSecurityKey!
+*REMOVED*MMCA.Common.Infrastructure.Auth.JwksSettings.CreateAdditionalValidationKeys() -> System.Collections.Generic.IReadOnlyList<Microsoft.IdentityModel.Tokens.RsaSecurityKey!>!
+*REMOVED*MMCA.Common.Infrastructure.Auth.RsaJwksProvider.RsaJwksProvider(Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Auth.JwksSettings!>! options) -> void
+MMCA.Common.Infrastructure.Auth.JwksAdditionalKey.Algorithm.get -> MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm
+MMCA.Common.Infrastructure.Auth.JwksAdditionalKey.Algorithm.init -> void
+MMCA.Common.Infrastructure.Auth.JwksAdditionalKey.CreateValidationKey() -> Microsoft.IdentityModel.Tokens.AsymmetricSecurityKey!
+MMCA.Common.Infrastructure.Auth.JwksAdditionalKey.EcPublicKeyPem.get -> string?
+MMCA.Common.Infrastructure.Auth.JwksAdditionalKey.EcPublicKeyPem.init -> void
+MMCA.Common.Infrastructure.Auth.JwksSettings.CreateAdditionalValidationKeys() -> System.Collections.Generic.IReadOnlyList<Microsoft.IdentityModel.Tokens.AsymmetricSecurityKey!>!
+MMCA.Common.Infrastructure.Auth.JwksSettings.EcPublicKeyPem.get -> string?
+MMCA.Common.Infrastructure.Auth.JwksSettings.EcPublicKeyPem.init -> void
+MMCA.Common.Infrastructure.Auth.JwtSettings.EcPrivateKeyPem.get -> string?
+MMCA.Common.Infrastructure.Auth.JwtSettings.EcPrivateKeyPem.init -> void
+MMCA.Common.Infrastructure.Auth.JwtSettings.EcPublicKeyPem.get -> string?
+MMCA.Common.Infrastructure.Auth.JwtSettings.EcPublicKeyPem.init -> void
+MMCA.Common.Infrastructure.Auth.JwtSettings.MinimumRsaKeySizeBits.get -> int
+MMCA.Common.Infrastructure.Auth.JwtSettings.MinimumRsaKeySizeBits.init -> void
+MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm.ES384 = 3 -> MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm
+MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm.PS256 = 2 -> MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm
+MMCA.Common.Infrastructure.Auth.RsaJwksProvider.RsaJwksProvider(Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Auth.JwksSettings!>! options, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Auth.JwtSettings!>? jwtOptions = null) -> void

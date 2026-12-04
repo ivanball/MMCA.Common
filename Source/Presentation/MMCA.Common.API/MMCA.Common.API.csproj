@@ -44,6 +44,10 @@
     <Compile Include="..\..\Build\Redis\RedisCounterScript.cs" Link="Redis\RedisCounterScript.cs" />
     <!-- The open-circuit window both fail-soft Redis counters skip Redis through during an outage. -->
     <Compile Include="..\..\Build\Redis\RedisOutageCircuit.cs" Link="Redis\RedisOutageCircuit.cs" />
+    <!-- The JWT algorithm lists and the PEM-by-algorithm key loader, shared with the issuer in
+         MMCA.Common.Infrastructure. -->
+    <Compile Include="..\..\Build\Auth\JwtAlgorithms.cs" Link="Auth\JwtAlgorithms.cs" />
+    <Compile Include="..\..\Build\Auth\JwtKeyMaterial.cs" Link="Auth\JwtKeyMaterial.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\README.md" Pack="true" PackagePath="\" />

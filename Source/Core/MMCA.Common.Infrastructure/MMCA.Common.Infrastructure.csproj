@@ -16,6 +16,10 @@
     <Compile Include="..\..\Build\RateLimiting\ClientAddressKey.cs" Link="RateLimiting\ClientAddressKey.cs" />
     <!-- The open-circuit window both fail-soft Redis counters skip Redis through during an outage. -->
     <Compile Include="..\..\Build\Redis\RedisOutageCircuit.cs" Link="Redis\RedisOutageCircuit.cs" />
+    <!-- The JWT algorithm lists and the PEM-by-algorithm key loader, shared with MMCA.Common.API's
+         validators (the algorithm lists also with MMCA.Common.Testing), so no site keeps its own copy. -->
+    <Compile Include="..\..\Build\Auth\JwtAlgorithms.cs" Link="Auth\JwtAlgorithms.cs" />
+    <Compile Include="..\..\Build\Auth\JwtKeyMaterial.cs" Link="Auth\JwtKeyMaterial.cs" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="MMCA.Common.Infrastructure.Tests" />

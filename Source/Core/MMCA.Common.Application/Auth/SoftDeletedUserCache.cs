@@ -18,7 +18,10 @@ namespace MMCA.Common.Application.Auth;
 /// </remarks>
 public static class SoftDeletedUserCache
 {
-    /// <summary>The JWT bearer library's default clock skew, which the framework never overrides.</summary>
+    /// <summary>
+    /// The JWT bearer library's default clock skew, the fallback when the host's skew is unknown. The
+    /// framework's own validators set 30 seconds, so this fallback errs on the long side.
+    /// </summary>
     private static readonly TimeSpan DefaultClockSkew = TimeSpan.FromMinutes(5);
 
     /// <summary>
@@ -29,10 +32,10 @@ public static class SoftDeletedUserCache
     /// not run Identity registers no validator query, and the Identity host's query checks deletion
     /// only, so the marker is the only thing that rejects a deleted user's still-valid token on the
     /// first and a locked user's on any host; if it expired first, that token would be served
-    /// again until it lapsed. A token is accepted until its expiry plus the JWT bearer clock skew,
-    /// and the framework sets no <c>ClockSkew</c>, so the library default of 5 minutes applies:
-    /// the marker therefore lasts the default access-token lifetime (15 minutes) plus that skew,
-    /// 20 minutes. This is a constant rather than a read of the JWT settings because the marker
+    /// again until it lapsed. A token is accepted until its expiry plus the JWT bearer clock skew.
+    /// The framework's validators set a 30-second <c>ClockSkew</c>, but a host may configure its own
+    /// bearer validator, so the marker covers the library default of 5 minutes: the default
+    /// access-token lifetime (15 minutes) plus that skew, 20 minutes. This is a constant rather than a read of the JWT settings because the marker
     /// is written through this static helper, where those settings are not reachable; a host that
     /// raises the access-token lifetime or the clock skew writes a longer marker through
     /// <see cref="MarkerDurationFor"/>. Only positive markers are written: the middleware never caches

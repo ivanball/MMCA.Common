@@ -46,6 +46,11 @@
     <ProjectReference Include="..\..\Presentation\MMCA.Common.API\MMCA.Common.API.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The JWT algorithm lists the framework's issuer and validators use, so the test token
+         generator signs and validates with the same values. -->
+    <Compile Include="..\..\Build\Auth\JwtAlgorithms.cs" Link="Auth\JwtAlgorithms.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="..\..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 </Project>
