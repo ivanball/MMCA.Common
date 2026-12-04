@@ -30,6 +30,10 @@ env:
   # actions/cache can carry it between runs (see the ui-e2e "Cache Playwright browsers" step). Both
   # the install and the test run read this, so it must be workflow-level, not step-level.
   PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.ms-playwright
+  # The MAUI workload set build-maui installs, pinned so the toolchain only moves in a reviewed PR.
+  # Keep it equal to MAUI_WORKLOAD_VERSION in release.yml, and move it when the SDK feature band that
+  # global.json resolves to on the runner moves (a workload set belongs to one band).
+  MAUI_WORKLOAD_VERSION: '11.0.100'
 
 # Supersede an older still-running check set when a PR is pushed again; a stale run's result is
 # never actionable. Guarded on event_name so a future non-PR trigger cannot cancel itself.
@@ -302,7 +306,7 @@ jobs:
       # install below (~380s).
       - name: Install MAUI workload
         if: needs.changes.outputs.code == 'true'
-        run: dotnet workload install maui
+        run: dotnet workload install maui --version "$env:MAUI_WORKLOAD_VERSION"
 
       - name: Build (android + ios + maccatalyst + windows, per .NET version)
         if: needs.changes.outputs.code == 'true'
@@ -875,7 +879,7 @@ jobs:
       - name: Assert migrations were recorded and the schema exists
         if: needs.changes.outputs.code == 'true'
         run: |
-          # Read the job env var directly rather than interpolating ${{ env.* }} into the script:
+          # Read the job env var directly rather than interpolating an env expression into the script:
           # same quoting hazard as HEAD_REF above (SEC-Common-60).
           db="$HELPDESK_TICKETS_DB"
           query() {
@@ -981,6 +985,30 @@ jobs:
   # templates (declarations, resource API versions, param wiring) with no cloud credentials and
   # fails the job on any error; warnings surface in the log. A real what-if/deploy stays a
   # consumer-side concern (ADC/Store deploy.yml are the production-proven versions).
+  # Static checks of the workflow files themselves (actionlint): expression types, the job graph,
+  # needs and outputs, runner labels and action inputs. Not a required check, and it runs on every PR
+  # because it is cheap. actionlint's shellcheck and pyflakes integrations are switched off: they
+  # lint the scripts inside run blocks, a separate concern from workflow structure.
+  workflow-lint:
+    name: workflow-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # Built from source at a pinned commit through the Go module proxy, whose checksum database
+      # makes the fetched source verifiable, so no unpinned binary or install script runs here.
+      - name: Install actionlint
+        env:
+          ACTIONLINT_REF: 914e7df21a07ef503a81201c76d2b11c789d3fca # v1.7.12
+        run: go install "github.com/rhysd/actionlint/cmd/actionlint@$ACTIONLINT_REF"
+
+      - name: Lint .github/workflows
+        run: |
+          "$(go env GOPATH)/bin/actionlint" -color -shellcheck= -pyflakes=
+
   sample-deployment-validate:
     name: Validate samples/deployment Bicep
     needs: changes

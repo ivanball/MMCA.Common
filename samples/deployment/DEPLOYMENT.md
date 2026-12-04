@@ -82,6 +82,12 @@ endpoint or virtual network rule for the app subnet (preferred, then set `public
 `Disabled`), or a firewall rule for the environment's fixed egress address. For the one-time T-SQL
 above, a temporary firewall rule for your own client address is enough; remove it afterwards.
 
+The Key Vault follows the same posture: its network ACL is default-deny with the trusted Azure
+services bypass, so the Container App cannot resolve its Key Vault secret reference until you add a
+private endpoint, a virtual network rule for the app subnet, or an IP rule for the fixed egress address
+(the commented placeholder next to the vault in `main.bicep`). The vault also has purge protection: a
+deleted vault stays recoverable, and its name reserved, for the 90-day soft-delete retention.
+
 Step 3 is also the only grant `AddAzureKeyVaultConfiguration()` (MMCA.Common.Azure) needs: the app opts
 in by referencing MMCA.Common.Azure, calling `builder.AddAzureKeyVaultConfiguration()` and setting
 `KeyVault:Uri` to the vault URI, and the same managed identity reads the secrets as configuration. A
@@ -128,7 +134,8 @@ jobs:
 ## Alerting and its runbook
 
 `main.bicep` provisions four SLO log-search alerts (failed requests, server response time,
-availability, and language-model token spend) over the Log Analytics workspace, wired to the action
+availability, and language-model token spend) and one security-signal alert (failed password sign-ins
+from the `mmca.auth.signin` counter) over the Log Analytics workspace, wired to the action
 group when `alertEmail` is set. Each one has a triage section in `OPERATIONS.md` next to this file:
 what it means, what to look at first, how to recover, when to escalate. The pairing is a build gate,
 not a convention: `ObservabilityConventionTestsBase` (`MMCA.Common.Testing.Architecture`) parses

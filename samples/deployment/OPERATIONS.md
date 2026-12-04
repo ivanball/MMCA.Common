@@ -1,7 +1,7 @@
 # Operations Runbook
 
-The triage half of the deployment sample. `main.bicep` provisions four SLO log-search alerts over
-the Log Analytics workspace; each one has a section below saying what it means, what to look at
+The triage half of the deployment sample. `main.bicep` provisions four SLO log-search alerts and one
+security-signal alert over the Log Analytics workspace; each one has a section below saying what it means, what to look at
 first, how to recover, and when to escalate. An alert nobody knows how to answer gets muted, and a
 muted alert is worse than no alert, so the two files are kept in step by a build gate rather than by
 discipline: `ObservabilityConventionTestsBase` (in `MMCA.Common.Testing.Architecture`) parses the
@@ -132,6 +132,60 @@ one window. The rule is inert unless the app added the optional `MMCA.Common.AI`
 
 **Escalate.** Spend keeps climbing after the prompt rollback, or one window's spend is a large
 fraction of the monthly budget.
+
+### `<prefix>-alert-signin-failures` (sev 2): failed password sign-ins above the ceiling over 15 minutes
+
+**Symptom.** The `mmca.auth.signin` counter recorded more than `signInFailureAlertThreshold` attempts
+with outcome `invalid_credentials`, `locked_out` or `second_factor_failed` in one window. The counter
+is a metric, so it is not trace-sampled: the number is the real attempt count.
+
+**First checks.**
+- `AppMetrics | where Name == "mmca.auth.signin" | summarize sum(Sum) by tostring(Properties["outcome"]), bin(TimeGenerated, 5m)`:
+  `invalid_credentials` climbing alone is guessing; `locked_out` climbing means accounts are being shut
+  out, which hurts real users as much as it slows an attacker; `second_factor_failed` means the
+  password half already succeeded for those accounts.
+- `AppRequests | where Name has "login" and ResultCode in ("401", "429") | summarize count() by ClientIP`
+  over the same window: one address or one small range is a single source; a wide spread is a botnet.
+- `AppTraces | where Message has "Refresh token reuse detected"` in the same window: reuse points at
+  stolen refresh tokens rather than guessed passwords (the framework already revoked that user's live
+  sessions when it logged the line).
+
+**Recovery.**
+- Single source: block it at the edge (WAF or ingress IP restriction); the framework's auth rate
+  limiter slows a source down but does not stop a patient one.
+- Wide spread: keep the lockout policy as configured. The counter carries no account, so find the
+  targeted accounts from the sign-in logs, and ask those whose password may have been guessed (any
+  `second_factor_failed` in the window means at least one was) to reset it.
+- A release that broke sign-in for everyone shows the same counter: check whether `success` dropped to
+  zero at a deploy before treating it as an attack.
+
+**Escalate.** `second_factor_failed` is non-zero in the window (a password was guessed correctly), or
+failures continue past two windows after the edge block.
+
+## Security signals
+
+Three security records land in the Log Analytics workspace, beside the sign-in alert above:
+
+- **Sign-in outcomes**: the `mmca.auth.signin` counter (meter `MMCA.Common.Auth`), tagged by `outcome`
+  only, never by user, address or IP. The `signin-failures` alert reads it.
+- **Key Vault audit**: the vault's `AuditEvent` diagnostic setting records every secret get, set and
+  delete with the calling identity. A read is expected at each app revision start and at each deploy;
+  any other caller, or a read outside those times, is worth a look:
+  `AzureDiagnostics | where ResourceProvider == "MICROSOFT.KEYVAULT" and OperationName startswith "Secret" | summarize count() by OperationName, CallerIPAddress, bin(TimeGenerated, 1h)`,
+  then read the `identity_claim_*` columns of the rows that stand out for the calling identity.
+- **SQL audit**: the server's `SQLSecurityAuditEvents` diagnostic setting records every successful and
+  failed sign-in to the server:
+  `AzureDiagnostics | where Category == "SQLSecurityAuditEvents" | where action_name_s == "DATABASE AUTHENTICATION FAILED" | summarize count() by server_principal_name_s, client_ip_s`.
+  The app signs in as its managed identity, so a failed sign-in is either a person or a misconfigured
+  deployment.
+
+**Suspected credential exposure.** Rotate first, investigate second:
+- A leaked secret in the vault: set a new value (a new secret version), then restart the app revision
+  so it reads it; the Key Vault audit shows who read the old version and when.
+- A leaked JWT signing key: rotate it the way the JWKS rotation works (new current key, old key kept
+  as an additional validation key until issued tokens expire, then removed), and revoke refresh
+  sessions if the old key may have signed tokens you did not issue.
+- A compromised account: lock it from user administration, which also revokes its refresh sessions.
 
 ## Copying this into a consumer
 

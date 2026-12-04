@@ -42,6 +42,8 @@ param monthlyBudgetAmount int = 200
 param alertEmail string = ''
 @description('Tokens per 15 min across the MMCA.Common.AI meter that should page (0 disables nothing: the rule is always created). Size it from your own baseline; 200k is a placeholder.')
 param aiTokenAlertThreshold int = 200000
+@description('Failed password sign-ins per 15 min (mmca.auth.signin) that should page. Size it from your own baseline; 25 is a placeholder.')
+param signInFailureAlertThreshold int = 25
 
 var resourceToken = toLower(uniqueString(resourceGroup().id, environmentName))
 var prefix = 'myapp-${environmentName}'
@@ -77,6 +79,22 @@ resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
 
 // Runtime secrets live in Key Vault (RBAC-authorized); the app reads them via its UAMI (Key Vault
 // Secrets User, granted out of band). No plaintext Container App secrets.
+//
+// Purge protection: a deleted vault, and every secret in it, stays recoverable for the full
+// soft-delete retention and cannot be purged early by anyone, whatever role they hold. It cannot be
+// switched off once on, and the vault name stays reserved until the retention ends, so a teardown and
+// redeploy under the same environmentName waits for that window (or recovers the vault instead).
+//
+// Network: the data plane is default-deny. AzureServices bypass admits trusted Azure services only;
+// the deployment's own secret write below goes through Azure Resource Manager, not the data plane, so
+// it is unaffected. Nothing else reaches the vault until you add the rule for YOUR network, the same
+// posture as the SQL server below. PLACEHOLDER, pick one:
+//   - Preferred: run the Container Apps environment in a VNet and give the vault a private endpoint.
+//   - Or allow the app subnet (it needs the Microsoft.KeyVault service endpoint):
+//       virtualNetworkRules: [ { id: '<app subnet resource id>' } ]
+//   - Or allow the environment's fixed egress address (for example a NAT gateway public IP):
+//       ipRules: [ { value: '<egress ip>' } ]
+// Until one of these is in place, the Container App cannot resolve its Key Vault secret reference.
 resource keyVault 'Microsoft.KeyVault/vaults@2023-07-01' = {
   name: 'myapp${resourceToken}'
   location: location
@@ -85,6 +103,32 @@ resource keyVault 'Microsoft.KeyVault/vaults@2023-07-01' = {
     sku: { family: 'A', name: 'standard' }
     tenantId: subscription().tenantId
     enableRbacAuthorization: true
+    enableSoftDelete: true
+    softDeleteRetentionInDays: 90
+    enablePurgeProtection: true
+    networkAcls: {
+      defaultAction: 'Deny'
+      bypass: 'AzureServices'
+      ipRules: []
+      virtualNetworkRules: []
+    }
+  }
+}
+
+// Key Vault audit trail to the workspace: every secret get/set/delete with the calling identity, so a
+// secret read that is neither an app start nor a deploy is visible after the fact. AuditEvent only:
+// AllMetrics carries no security signal. diagnosticSettings is an extension resource scoped to the vault.
+resource keyVaultDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+  scope: keyVault
+  name: 'kv-audit-to-log-analytics'
+  properties: {
+    workspaceId: logAnalytics.id
+    logs: [
+      {
+        category: 'AuditEvent'
+        enabled: true
+      }
+    ]
   }
 }
 
@@ -147,6 +191,48 @@ resource kvSqlConn 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
 //         name: 'app-egress'
 //         properties: { startIpAddress: '<egress ip>', endIpAddress: '<egress ip>' }
 //       }
+
+// SQL server audit to the workspace, so every sign-in to the server, failed or not, is recorded outside
+// the database where no SQL principal can rewrite it. Two resources, both required:
+//   1. a diagnosticSettings on the server's MASTER database carrying SQLSecurityAuditEvents (server
+//      audit events for every database surface through master), and
+//   2. auditingSettings with isAzureMonitorTargetEnabled, which turns auditing on and routes it to that
+//      setting. The dependsOn makes the sink exist before auditing is switched on.
+// Only the two authentication groups are audited: they are the security signal, and they keep workspace
+// ingestion small. Add BATCH_COMPLETED_GROUP if you also need a statement trail, and size the
+// workspace's daily cap for it.
+resource sqlMasterDatabase 'Microsoft.Sql/servers/databases@2023-08-01-preview' existing = {
+  parent: sqlServer
+  name: 'master'
+}
+
+resource sqlAuditDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+  scope: sqlMasterDatabase
+  name: 'sql-audit-to-log-analytics'
+  properties: {
+    workspaceId: logAnalytics.id
+    logs: [
+      {
+        category: 'SQLSecurityAuditEvents'
+        enabled: true
+      }
+    ]
+  }
+}
+
+resource sqlAuditingSettings 'Microsoft.Sql/servers/auditingSettings@2023-08-01-preview' = {
+  parent: sqlServer
+  name: 'default'
+  properties: {
+    state: 'Enabled'
+    isAzureMonitorTargetEnabled: true
+    auditActionsAndGroups: [
+      'SUCCESSFUL_DATABASE_AUTHENTICATION_GROUP'
+      'FAILED_DATABASE_AUTHENTICATION_GROUP'
+    ]
+  }
+  dependsOn: [ sqlAuditDiagnostics ]
+}
 
 resource caEnv 'Microsoft.App/managedEnvironments@2024-03-01' = {
   name: '${prefix}-cae-${resourceToken}'
@@ -216,8 +302,9 @@ resource actionGroup 'Microsoft.Insights/actionGroups@2023-01-01' = if (!empty(a
   }
 }
 
-// SLO log-search alerts over the Log Analytics workspace (§13). Log-search rules rather than metric
-// alerts because a metric alert cannot express a status-code or URL predicate, and at low traffic
+// SLO and security-signal log-search alerts over the Log Analytics workspace (§13). Log-search
+// rules rather than metric alerts because a metric alert cannot express a status-code or URL
+// predicate, and at low traffic
 // the un-predicated rules page on routine, non-incident requests: a 401 from an expired token and a
 // 499 from a client that navigated away both count as failed requests. Every rule here has a
 // matching triage section in OPERATIONS.md, and ObservabilityConventionTestsBase fails the build if
@@ -263,6 +350,19 @@ var sloAlertSpecs = [
     metricMeasureColumn: 'AggregatedValue'
     threshold: aiTokenAlertThreshold
     severity: 3
+  }
+  {
+    // Security signal, not an SLO: failed password sign-ins from the framework's own counter
+    // (mmca.auth.signin on the MMCA.Common.Auth meter, one increment per LoginAsync, tag outcome).
+    // Metrics are not trace-sampled, so the sum is the real number of failed attempts. Kept in this
+    // array so it shares the action group, the workbook tile and the runbook pairing gate.
+    key: 'signin-failures'
+    description: 'Failed password sign-ins (mmca.auth.signin outcome invalid_credentials, locked_out or second_factor_failed) above the ceiling over 15 min: credential stuffing, password spraying, second-factor guessing, or a lockout storm.'
+    query: 'AppMetrics | where Name == "mmca.auth.signin" | where tostring(Properties["outcome"]) in ("invalid_credentials", "locked_out", "second_factor_failed") | summarize AggregatedValue = sum(Sum) | where isnotnull(AggregatedValue)'
+    timeAggregation: 'Total'
+    metricMeasureColumn: 'AggregatedValue'
+    threshold: signInFailureAlertThreshold
+    severity: 2
   }
 ]
 
@@ -315,7 +415,7 @@ resource sloAlerts 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' =
   }
 ]
 
-// SLO workbook (§13): the operator-facing view of the same four signals. Every tile is generated
+// SLO workbook (§13): the operator-facing view of the same alert signals. Every tile is generated
 // from sloAlertSpecs and runs that spec's own KQL against the same workspace the rules scope to, so
 // adding an alert adds its tile and a tile cannot drift from the query that pages. The time range
 // defaults to the 15-minute window the rules evaluate; widen it in the portal to see the trend.
