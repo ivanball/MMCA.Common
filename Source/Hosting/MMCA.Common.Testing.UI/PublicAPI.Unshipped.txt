@@ -1,2 +1,1 @@
 #nullable enable
-virtual MMCA.Common.Testing.UI.Navigation.NavigationContractTestsBase.PermissionConstantsTypes.get -> System.Collections.Generic.IReadOnlyCollection<System.Type!>!
