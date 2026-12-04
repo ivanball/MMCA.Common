@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.API.Authorization;
+using MMCA.Common.API.Controllers.Administration;
 using MMCA.Common.API.Idempotency;
 using MMCA.Common.Application.Auth.MachineClients;
 using MMCA.Common.Shared.Auth.MachineClients;
@@ -31,7 +32,9 @@ namespace MMCA.Common.API.Controllers.MachineClients;
 /// <para>
 /// <b>Refusals a client has to expect:</b> <c>MachineClients.RoleNotAllowed</c> (400) for a role that
 /// grants <c>users:view-as</c>, <c>users:manage</c>, <c>roles:manage</c> or <c>clients:manage</c>,
-/// <c>MachineClients.NotFound</c> (404),
+/// <c>UserAdministration.PrivilegeCeiling</c> (403) on create and rotate when the client's role grants
+/// a permission the caller does not hold (evaluated as the permission authorization handler evaluates
+/// it; a host with no permission registry applies no ceiling), <c>MachineClients.NotFound</c> (404),
 /// <c>MachineClients.Revoked</c> and <c>MachineClients.NoSecondarySecret</c> (409).
 /// </para>
 /// </remarks>
@@ -82,8 +85,14 @@ public abstract class MachineClientsControllerBase : ApiControllerBase
             return NotFound();
         }
 
-        var result = await machineClients.CreateAsync(request, cancellationToken).ConfigureAwait(false);
-        return result.IsFailure ? HandleFailure(result.Errors) : Ok(result.Value);
+        var result = await machineClients.CreateAsync(request, CallerHoldsPermission(), cancellationToken).ConfigureAwait(false);
+        if (result.IsFailure)
+        {
+            return HandleFailure(result.Errors);
+        }
+
+        AdminActionMetrics.Record(AdminActionMetrics.MachineClientCreate);
+        return Ok(result.Value);
     }
 
     /// <summary>Issues a secondary secret, returned once; both secrets work until it is promoted.</summary>
@@ -104,8 +113,14 @@ public abstract class MachineClientsControllerBase : ApiControllerBase
             return NotFound();
         }
 
-        var result = await machineClients.RotateAsync(id, cancellationToken).ConfigureAwait(false);
-        return result.IsFailure ? HandleFailure(result.Errors) : Ok(result.Value);
+        var result = await machineClients.RotateAsync(id, CallerHoldsPermission(), cancellationToken).ConfigureAwait(false);
+        if (result.IsFailure)
+        {
+            return HandleFailure(result.Errors);
+        }
+
+        AdminActionMetrics.Record(AdminActionMetrics.MachineClientRotate);
+        return Ok(result.Value);
     }
 
     /// <summary>Makes the secondary secret the primary one; the old primary stops working.</summary>
@@ -152,5 +167,22 @@ public abstract class MachineClientsControllerBase : ApiControllerBase
 
         var result = await machineClients.RevokeAsync(id, cancellationToken).ConfigureAwait(false);
         return result.IsFailure ? HandleFailure(result.Errors) : Ok(result.Value);
+    }
+
+    /// <summary>
+    /// The privilege ceiling create and rotate run under: whether the caller holds a permission,
+    /// evaluated as the permission authorization handler evaluates it. <see langword="null"/> (no
+    /// ceiling) only on a host with no permission registry, the users-admin rule.
+    /// </summary>
+    /// <returns>The predicate, or <see langword="null"/>.</returns>
+    private Func<string, bool>? CallerHoldsPermission()
+    {
+        if (HttpContext?.RequestServices?.GetService<IPermissionRegistry>() is not { } registry)
+        {
+            return null;
+        }
+
+        var caller = User;
+        return permission => PermissionAuthorizationHandler.Holds(caller, registry, permission);
     }
 }

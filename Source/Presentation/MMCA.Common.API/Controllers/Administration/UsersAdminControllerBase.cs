@@ -188,8 +188,13 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
         var result = await viewAs
             .StartAsync(staffUserId, userId, request?.Reason, cancellationToken)
             .ConfigureAwait(false);
+        if (result.IsFailure)
+        {
+            return HandleFailure(result.Errors);
+        }
 
-        return result.IsFailure ? HandleFailure(result.Errors) : Ok(result.Value);
+        AdminActionMetrics.Record(AdminActionMetrics.ViewAsStart);
+        return Ok(result.Value);
     }
 
     /// <summary>
@@ -240,7 +245,7 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
 
         var result = await Administration.SetLockedAsync(userId, locked: true, cancellationToken).ConfigureAwait(false);
 
-        return Completed(result, "lock", userId);
+        return Completed(result, "lock", AdminActionMetrics.Lock, userId);
     }
 
     /// <summary>
@@ -272,7 +277,7 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
 
         var result = await Administration.SetLockedAsync(userId, locked: false, cancellationToken).ConfigureAwait(false);
 
-        return Completed(result, "unlock", userId);
+        return Completed(result, "unlock", AdminActionMetrics.Unlock, userId);
     }
 
     /// <summary>
@@ -312,6 +317,7 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
                 ? Completed(
                     await Administration.SetRolesAsync(userId, request.Roles, cancellationToken).ConfigureAwait(false),
                     "set-roles",
+                    AdminActionMetrics.RoleChange,
                     userId)
                 : HandleFailure(ceiling.Errors);
         }
@@ -326,7 +332,7 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
             .SetRolesAsync(userId, request.Roles, cancellationToken)
             .ConfigureAwait(false);
 
-        return Completed(result, "set-roles", userId);
+        return Completed(result, "set-roles", AdminActionMetrics.RoleChange, userId);
     }
 
     /// <summary>
@@ -472,18 +478,22 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
 
     /// <summary>
     /// Maps the service result to the response and, on success, logs one line naming the action, the
-    /// target account and the acting administrator.
+    /// target account and the acting administrator, and counts the action once on
+    /// <c>mmca.auth.admin_action</c>.
     /// </summary>
     /// <param name="result">The service result.</param>
     /// <param name="action">The action applied.</param>
+    /// <param name="metricAction">The <c>action</c> tag the counter records (an <see cref="AdminActionMetrics"/> constant).</param>
     /// <param name="userId">The account the request targeted.</param>
     /// <returns>No content, or a Problem Details failure.</returns>
-    private ActionResult Completed(Result result, string action, UserIdentifierType userId)
+    private ActionResult Completed(Result result, string action, string metricAction, UserIdentifierType userId)
     {
         if (result.IsFailure)
         {
             return HandleFailure(result.Errors);
         }
+
+        AdminActionMetrics.Record(metricAction);
 
         if (HttpContext?.RequestServices?.GetService<ILoggerFactory>()?.CreateLogger(GetType()) is { } logger)
         {

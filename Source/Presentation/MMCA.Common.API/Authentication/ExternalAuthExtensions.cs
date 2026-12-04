@@ -26,6 +26,14 @@ namespace MMCA.Common.API.Authentication;
 /// <c>OAuthReturnUrls.RedirectRemoteFailureAsync</c>, never as a 500.
 /// </para>
 /// <para>
+/// <b>The provider's email-verified assertion reaches the app.</b> Google (its userinfo
+/// <c>email_verified</c>, or the legacy <c>verified_email</c>) and Apple (its ID token's
+/// <c>email_verified</c>) map onto one <c>email_verified</c> claim, which
+/// <c>OAuthControllerBase</c> passes to <c>ExternalLoginAsync</c>; GitHub asserts nothing, so its logins
+/// read as unverified. An OIDC provider's assertion passes only under <c>TrustEmail</c>
+/// (<see cref="OidcClaimNormalizer"/>).
+/// </para>
+/// <para>
 /// Any OIDC provider (Entra ID, Okta, ...) joins by configuration: each <c>OAuth:Oidc:&lt;Name&gt;</c>
 /// section with a <c>ClientId</c> (plus <c>Authority</c>, <c>ClientSecret</c>, and optionally
 /// <c>Scopes</c>, <c>DisplayName</c>, <c>Domains</c>, <c>TrustEmail</c>) becomes an OpenID Connect
@@ -177,6 +185,10 @@ public static class ExternalAuthExtensions
             options.CallbackPath = "/auth/callback/google";
             options.Events.OnRemoteFailure = OAuthReturnUrls.RedirectRemoteFailureAsync;
             options.SaveTokens = true;
+
+            // The v3 userinfo payload asserts "email_verified", the legacy v2 shape "verified_email".
+            options.ClaimActions.MapJsonKey(OidcClaimNormalizer.EmailVerifiedClaimType, "email_verified");
+            options.ClaimActions.MapJsonKey(OidcClaimNormalizer.EmailVerifiedClaimType, "verified_email");
         });
 
     private static void AddGitHubProvider(AuthenticationBuilder authBuilder, IConfigurationSection oauth, string clientId) =>
@@ -220,6 +232,9 @@ public static class ExternalAuthExtensions
             options.CallbackPath = "/auth/callback/apple";
             options.Events.OnRemoteFailure = OAuthReturnUrls.RedirectRemoteFailureAsync;
             options.SaveTokens = true;
+
+            // The ID token asserts "email_verified" (relay and real addresses alike).
+            options.ClaimActions.MapJsonKey(OidcClaimNormalizer.EmailVerifiedClaimType, "email_verified");
 
             // The handler reads only the ID token, which never carries the name; Apple posts it once,
             // in the callback's "user" form field, on the first authorization (AppleUserNameClaims).

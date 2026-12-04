@@ -24,6 +24,12 @@ namespace MMCA.Common.Application.Auth.MachineClients;
 /// permission after the client was created): a role granting <c>users:view-as</c>,
 /// <c>users:manage</c>, <c>roles:manage</c> or <c>clients:manage</c> never backs a client.
 /// </para>
+/// <para>
+/// <b>No operator hands a client more than they hold.</b> Create and rotate take the caller's
+/// privilege ceiling (whether the caller holds a permission; the HTTP surface always supplies it) and
+/// refuse with <c>UserAdministration.PrivilegeCeiling</c> when the client's role grants a permission
+/// the caller does not hold, the rule users and roles administration already apply.
+/// </para>
 /// </remarks>
 /// <param name="store">The client rows.</param>
 /// <param name="provisioner">The consumer's service-account reader and creator.</param>
@@ -129,11 +135,13 @@ public sealed class MachineClientService(
     /// <inheritdoc />
     /// <remarks>
     /// The role is checked BEFORE the service account is provisioned, so a refused create leaves no
-    /// orphaned account behind. The client row's own validation (the name, the expiry) also runs
-    /// first, on a throwaway hash.
+    /// orphaned account behind: first the four refused permissions, then the caller's privilege
+    /// ceiling. The client row's own validation (the name, the expiry) also runs first, on a throwaway
+    /// hash.
     /// </remarks>
     public async Task<Result<MachineClientSecretResponse>> CreateAsync(
         CreateMachineClientRequest request,
+        Func<string, bool>? callerHoldsPermission = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -146,6 +154,11 @@ public sealed class MachineClientService(
         if (IsForbiddenRole(request.Role))
         {
             return Result.Failure<MachineClientSecretResponse>(MachineClientErrors.RoleNotAllowed(nameof(CreateAsync)));
+        }
+
+        if (!CallerHoldsEveryPermissionOf(request.Role, callerHoldsPermission))
+        {
+            return Result.Failure<MachineClientSecretResponse>(MachineClientErrors.PrivilegeCeiling(nameof(CreateAsync)));
         }
 
         var now = UtcNow;
@@ -170,12 +183,28 @@ public sealed class MachineClientService(
     }
 
     /// <inheritdoc />
-    public async Task<Result<MachineClientSecretResponse>> RotateAsync(Guid clientId, CancellationToken cancellationToken = default)
+    /// <remarks>
+    /// With a ceiling, the client's role is read from its service account before anything changes; a
+    /// client whose account can no longer be read has no role to measure, and is refused.
+    /// </remarks>
+    public async Task<Result<MachineClientSecretResponse>> RotateAsync(
+        Guid clientId,
+        Func<string, bool>? callerHoldsPermission = null,
+        CancellationToken cancellationToken = default)
     {
         var client = await store.FindAsync(clientId, cancellationToken).ConfigureAwait(false);
         if (client is null)
         {
             return Result.Failure<MachineClientSecretResponse>(MachineClientErrors.NotFound(nameof(RotateAsync)));
+        }
+
+        if (callerHoldsPermission is not null)
+        {
+            var account = await provisioner.FindAsync(client.ServiceAccountUserId, cancellationToken).ConfigureAwait(false);
+            if (account is null || !CallerHoldsEveryPermissionOf(account.Role, callerHoldsPermission))
+            {
+                return Result.Failure<MachineClientSecretResponse>(MachineClientErrors.PrivilegeCeiling(nameof(RotateAsync)));
+            }
         }
 
         var secret = MachineClientSecret.Generate();
@@ -252,4 +281,15 @@ public sealed class MachineClientService(
         var granted = permissions.GetPermissions(role);
         return ForbiddenPermissions.Any(granted.Contains);
     }
+
+    /// <summary>
+    /// The privilege ceiling: whether the caller holds every permission <paramref name="role"/> grants,
+    /// read from the same registry the users-administration ceiling reads. With no predicate (a trusted
+    /// caller with no principal) it is always true.
+    /// </summary>
+    /// <param name="role">The client's role.</param>
+    /// <param name="callerHoldsPermission">Whether the caller holds a permission, or <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when the caller holds them all.</returns>
+    private bool CallerHoldsEveryPermissionOf(string role, Func<string, bool>? callerHoldsPermission) =>
+        callerHoldsPermission is null || permissions.GetPermissions(role).All(callerHoldsPermission);
 }

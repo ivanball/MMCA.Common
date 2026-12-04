@@ -1109,7 +1109,10 @@ internal static class AuthSignInMetrics
     /// <summary>The password verified and the app gate (or the issuance) refused the account.</summary>
     internal const string Rejected = "rejected";
 
-    private static readonly Meter Meter = new(MeterName);
+    /// <summary>
+    /// This assembly's <see cref="MeterName"/> meter instance, shared with <see cref="AuthSecurityMetrics"/>.
+    /// </summary>
+    internal static readonly Meter Meter = new(MeterName);
 
     /// <summary>Password sign-in attempts, one per <c>LoginAsync</c> call, tagged by <c>outcome</c>.</summary>
     internal static readonly Counter<long> SignIns = Meter.CreateCounter<long>(
@@ -1131,4 +1134,23 @@ internal static class AuthSignInMetrics
     /// <param name="outcome">One of the outcome constants on this type.</param>
     internal static void Record(string outcome) =>
         SignIns.Add(1, new KeyValuePair<string, object?>("outcome", outcome));
+}
+
+/// <summary>
+/// The refresh-token reuse counter on the <see cref="AuthSignInMetrics.MeterName"/> meter, beside
+/// <c>mmca.auth.signin</c>. The same meter name also carries <c>mmca.auth.lockout</c> (recorded by the
+/// Infrastructure login protection) and <c>mmca.auth.admin_action</c> (recorded by the API
+/// administration controllers), each declared in the assembly that records it, so an exporter
+/// subscribed to the name sees all three. No tag: never an address, a user id or a client IP.
+/// </summary>
+internal static class AuthSecurityMetrics
+{
+    /// <summary>A presented refresh token had already been rotated, so its whole family was revoked (BR-206).</summary>
+    internal static readonly Counter<long> RefreshReuse = AuthSignInMetrics.Meter.CreateCounter<long>(
+        "mmca.auth.refresh_reuse",
+        unit: "{event}",
+        description: "Count of refresh-token reuse detections.");
+
+    /// <summary>Records one refresh-token reuse detection.</summary>
+    internal static void RecordRefreshReuse() => RefreshReuse.Add(1);
 }

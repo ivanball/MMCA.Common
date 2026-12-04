@@ -41,15 +41,35 @@ public interface IMachineClientService
     /// with a new primary secret, which is returned once.
     /// </summary>
     /// <param name="request">The name, role and optional secret expiry.</param>
+    /// <param name="callerHoldsPermission">
+    /// The privilege ceiling: answers whether the caller holds a permission. Every permission the
+    /// requested role grants must pass it, or the create is refused with
+    /// <c>UserAdministration.PrivilegeCeiling</c>. <see langword="null"/> applies no ceiling, which is for
+    /// a trusted caller with no principal; the HTTP surface always supplies it.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The client and its secret, or a refusal (<c>MachineClients.RoleNotAllowed</c> among others).</returns>
-    Task<Result<MachineClientSecretResponse>> CreateAsync(CreateMachineClientRequest request, CancellationToken cancellationToken = default);
+    /// <returns>
+    /// The client and its secret, or a refusal (<c>MachineClients.RoleNotAllowed</c> and
+    /// <c>UserAdministration.PrivilegeCeiling</c> among others).
+    /// </returns>
+    Task<Result<MachineClientSecretResponse>> CreateAsync(
+        CreateMachineClientRequest request,
+        Func<string, bool>? callerHoldsPermission = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Issues a secondary secret, returned once; both secrets work until it is promoted.</summary>
     /// <param name="clientId">The client.</param>
+    /// <param name="callerHoldsPermission">
+    /// The privilege ceiling, as for <see cref="CreateAsync"/>: every permission the client's role
+    /// grants must pass it, or the rotation is refused with <c>UserAdministration.PrivilegeCeiling</c>.
+    /// <see langword="null"/> applies no ceiling.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The client and the new secret, or a refusal.</returns>
-    Task<Result<MachineClientSecretResponse>> RotateAsync(Guid clientId, CancellationToken cancellationToken = default);
+    Task<Result<MachineClientSecretResponse>> RotateAsync(
+        Guid clientId,
+        Func<string, bool>? callerHoldsPermission = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Makes the secondary secret the primary one; the old primary stops working at once.</summary>
     /// <param name="clientId">The client.</param>

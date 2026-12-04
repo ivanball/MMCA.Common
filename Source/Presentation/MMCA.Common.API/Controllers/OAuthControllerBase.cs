@@ -202,7 +202,7 @@ public abstract class OAuthControllerBase(
         var (returnUrl, clientState) = ReadChallengeState(authenticateResult.Properties);
         var mobileReturnUrl = OAuthReturnUrls.GetAllowedMobileReturnUrl(configuration, returnUrl);
 
-        var (providerName, providerKey, email, firstName, lastName) = ExtractClaims(authenticateResult.Principal);
+        var (providerName, providerKey, email, firstName, lastName, emailVerified) = ExtractClaims(authenticateResult.Principal);
 
         if (string.IsNullOrEmpty(providerKey) || string.IsNullOrEmpty(email))
         {
@@ -210,7 +210,7 @@ public abstract class OAuthControllerBase(
         }
 
         var result = await authenticationService.ExternalLoginAsync(
-            providerName, providerKey, email, firstName, lastName).ConfigureAwait(false);
+            providerName, providerKey, email, firstName, lastName, emailVerified).ConfigureAwait(false);
 
         if (result.IsFailure)
         {
@@ -330,14 +330,18 @@ public abstract class OAuthControllerBase(
             Detail = "The sign-in code is invalid or has expired.",
         });
 
-    private static (string ProviderName, string? ProviderKey, string? Email, string FirstName, string LastName)
+    private static (string ProviderName, string? ProviderKey, string? Email, string FirstName, string LastName, bool EmailVerified)
         ExtractClaims(ClaimsPrincipal claims)
     {
         var providerName = claims.Identity?.AuthenticationType ?? "Unknown";
         var providerKey = claims.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         var email = claims.FindFirst(ClaimTypes.Email)?.Value;
         var (firstName, lastName) = ExtractName(claims);
-        return (providerName, providerKey, email, firstName, lastName);
+
+        // Fail closed: an absent or unparseable assertion reads as unverified.
+        var emailVerified = bool.TryParse(claims.FindFirst(OidcClaimNormalizer.EmailVerifiedClaimType)?.Value, out var verified)
+            && verified;
+        return (providerName, providerKey, email, firstName, lastName, emailVerified);
     }
 
     private static (string FirstName, string LastName) ExtractName(ClaimsPrincipal claims)
