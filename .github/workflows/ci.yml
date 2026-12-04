@@ -33,7 +33,7 @@ env:
   # The MAUI workload set build-maui installs, pinned so the toolchain only moves in a reviewed PR.
   # Keep it equal to MAUI_WORKLOAD_VERSION in release.yml, and move it when the SDK feature band that
   # global.json resolves to on the runner moves (a workload set belongs to one band).
-  MAUI_WORKLOAD_VERSION: '11.0.100'
+  MAUI_WORKLOAD_VERSION: '11.0.100.1'
 
 # Supersede an older still-running check set when a PR is pushed again; a stale run's result is
 # never actionable. Guarded on event_name so a future non-PR trigger cannot cancel itself.

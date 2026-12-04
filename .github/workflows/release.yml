@@ -8,7 +8,7 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   # The MAUI workload set pack-maui installs, pinned so the toolchain that builds the irreversible
   # release is the one a PR verified. Keep it equal to MAUI_WORKLOAD_VERSION in ci.yml.
-  MAUI_WORKLOAD_VERSION: '11.0.100'
+  MAUI_WORKLOAD_VERSION: '11.0.100.1'
 
 # Two stages per package set. A `pack*` job holds `contents: read` only and does everything that
 # runs repository or package code: restore, build, the vulnerability audit, tests, pack and the
