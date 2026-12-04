@@ -93,4 +93,14 @@ public sealed class RateLimitingSettings
     /// </summary>
     [Range(1, 1_000_000)]
     public int AnonymousHubPermitLimit { get; init; } = 60;
+
+    /// <summary>
+    /// Requests per minute per client IP for the <c>wellknown</c> policy that the JWKS
+    /// (<c>/.well-known/jwks.json</c>) and OpenID discovery (<c>/.well-known/openid-configuration</c>)
+    /// endpoints carry, whether the caller is anonymous or not. Generous, because validators cache
+    /// both documents and a fleet of replicas behind one address refreshes them together. A caller
+    /// with no resolvable client IP is not limited.
+    /// </summary>
+    [Range(1, 1_000_000)]
+    public int WellKnownPermitLimit { get; init; } = 60;
 }

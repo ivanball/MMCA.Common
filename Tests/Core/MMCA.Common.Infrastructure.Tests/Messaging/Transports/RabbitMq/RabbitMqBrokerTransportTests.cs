@@ -16,6 +16,10 @@ namespace MMCA.Common.Infrastructure.Tests.Messaging.Transports.RabbitMq;
 /// </summary>
 public sealed class RabbitMqBrokerTransportTests
 {
+    // A TLS URI with its own credentials: the transport adds no connection notice for it, so the
+    // hosted services below are exactly the ones the subscriptions call for.
+    private const string SecureConnectionString = "amqps://app:secret@localhost:5671";
+
     private static readonly BrokerSubscription Subscription =
         new("order-placed", typeof(object), "demo-order-placed", BrokerConsumerKind.Current);
 
@@ -46,7 +50,7 @@ public sealed class RabbitMqBrokerTransportTests
     [Fact]
     public async Task Register_WithSubscriptions_AddsThePublisherAndOneReceiver()
     {
-        await using var provider = Register(Context("amqp://guest:guest@localhost:5672", Subscription));
+        await using var provider = Register(Context(SecureConnectionString, Subscription));
 
         provider.GetRequiredService<IBrokerPublisher>().Should().BeOfType<RabbitMqPublisher>();
         provider.GetServices<IHostedService>().Should().ContainSingle().Which.Should().BeOfType<RabbitMqReceiver>();
@@ -55,7 +59,7 @@ public sealed class RabbitMqBrokerTransportTests
     [Fact]
     public async Task Register_WithoutSubscriptions_AddsNoReceiver()
     {
-        await using var provider = Register(Context(connectionString: null));
+        await using var provider = Register(Context(SecureConnectionString));
 
         provider.GetRequiredService<IBrokerPublisher>().Should().BeOfType<RabbitMqPublisher>();
         provider.GetServices<IHostedService>().Should().BeEmpty("a host that consumes nothing has no queue");
@@ -64,7 +68,7 @@ public sealed class RabbitMqBrokerTransportTests
     [Fact]
     public void Register_AContainerDisposedSynchronously_DisposesThePublisherAndReceiver()
     {
-        var provider = Register(Context("amqp://guest:guest@localhost:5672", Subscription));
+        var provider = Register(Context(SecureConnectionString, Subscription));
         provider.GetRequiredService<IBrokerPublisher>();
         provider.GetServices<IHostedService>().Should().ContainSingle();
 

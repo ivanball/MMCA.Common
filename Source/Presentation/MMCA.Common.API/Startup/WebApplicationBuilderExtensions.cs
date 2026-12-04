@@ -98,7 +98,8 @@ public static partial class WebApplicationBuilderExtensions
         /// the host's controller summaries by intercepting the <c>AddOpenApi</c> call sites of the
         /// project being compiled, and a registration made inside this assembly carries none of them.
         /// Register as <c>services.AddOpenApi(); services.AddCommonOpenApi();</c> (either order) and
-        /// map with <c>MapCommonOpenApi()</c>, which fails at startup outside Production when no
+        /// map with <c>MapCommonOpenApi()</c>, which fails at startup wherever it maps the document
+        /// (Development, or <c>OpenApi:ExposeOutsideDevelopment</c>) when no
         /// <c>v1</c> document was registered. Configures every registered document with the
         /// strongly-typed-identifier schema and parameter transformers (ADR-115; inert in a host that
         /// declares no wrappers) and installs <see cref="ApiParameterDescriptorBackfillProvider"/>, so

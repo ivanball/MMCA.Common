@@ -392,6 +392,46 @@ public sealed class EntityControllerBaseExportTests : IDisposable
         BodyLines(BodyText())[^1].Should().Be("# export incomplete after 2 rows");
     }
 
+    [Fact]
+    public async Task ExportAsync_LaterPageFailureWithLineBreaks_LogsTheStopAsOneLineWithCodeAndMessage()
+    {
+        SetupPages()
+            .ReturnsAsync(Result.Success(Page([Dto(1), Dto(2)], totalItemCount: 10)))
+            .ReturnsAsync(Result.Failure<PagedCollectionResult<object>>(
+                Error.Validation("Test.\r\nFailure", "Query blew up\r\nFORGED LINE\nsecond\rthird")));
+        var logger = new LineRecordingLogger();
+        var sut = new ExportTestController(_queryServiceMock.Object, logger)
+        {
+            ControllerContext = CreateControllerContext(maxPageSize: 2, maxExportRows: 100_000)
+        };
+
+        await sut.ExportAsync(cancellationToken: CancellationToken.None);
+
+        string stopLine = logger.Warnings.Should().ContainSingle(line => line.Contains("stopped after", StringComparison.Ordinal)).Subject;
+        stopLine.Should().NotContain("\r").And.NotContain("\n");
+        stopLine.Should().Contain("Test.Failure", "the error code is written, with its line break removed");
+        stopLine.Should().Contain("Query blew up").And.Contain("FORGED LINE").And.Contain("second").And.Contain("third");
+    }
+
+    /// <summary>Records the formatted text of every Warning the controller logs.</summary>
+    private sealed class LineRecordingLogger : ILogger<EntityControllerBase<ExportTestEntity, ExportTestDTO, int>>
+    {
+        public List<string> Warnings { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning)
+            {
+                Warnings.Add(formatter(state, exception));
+            }
+        }
+    }
+
     // ── Query surface pass-through ──
     [Fact]
     public async Task ExportAsync_PassesFiltersSortAndIncludesToTheQueryService()

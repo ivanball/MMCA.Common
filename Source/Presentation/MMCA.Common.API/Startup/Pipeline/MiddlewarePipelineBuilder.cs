@@ -80,6 +80,12 @@ public sealed class MiddlewarePipelineBuilder
                 static app => app.UseRouting()),
 
             new MiddlewarePipelineStep(
+                MiddlewarePipelineStepNames.JsonBodySizeLimit,
+                // After routing: the ceiling applies only to an endpoint that states no request size
+                // of its own, which is endpoint metadata. Ahead of everything that reads the body.
+                static app => app.UseMiddleware<JsonRequestBodyLimitMiddleware>()),
+
+            new MiddlewarePipelineStep(
                 MiddlewarePipelineStepNames.Cors,
                 static app => app.UseCors(app.Environment.IsDevelopment()
                     ? WebApplicationBuilderExtensions.CorsPolicyAllowAll
