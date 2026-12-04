@@ -37,6 +37,65 @@
                 </MudCardActions>
                 break;
 
+            case ConfirmationState.PasswordProof:
+                <MudCardContent Class="pa-6">
+                    @if (_errorMessage is { Length: > 0 })
+                    {
+                        <MudAlert Severity="Severity.Error" Class="mb-4" Dense="true" role="alert" data-testid="confirm-email-error">@_errorMessage</MudAlert>
+                    }
+
+                    @* The token was valid and is still unspent: the account holds a password, so the
+                       confirmation needs that password, or a new one that claims the account. *@
+                    <MudAlert Severity="Severity.Info" Class="mb-4" Dense="true" role="status" aria-live="polite" data-testid="confirm-email-password-required">@L["Auth.Confirm.PasswordRequired"]</MudAlert>
+
+                    @if (_claimWithNewPassword)
+                    {
+                        <MudText Typo="Typo.body2" Class="mb-2" data-testid="confirm-email-new-password-hint">@L["Auth.Confirm.NewPasswordHint"]</MudText>
+                        <MudTextField @bind-Value="_newPassword"
+                                      Label="@L["Auth.Reset.NewPassword"].Value"
+                                      InputType="InputType.Password"
+                                      Required="true"
+                                      RequiredError="@L["Auth.Field.Password.Required"].Value"
+                                      Immediate="true"
+                                      Variant="Variant.Outlined"
+                                      Class="mb-2"
+                                      autocomplete="new-password"
+                                      data-testid="confirm-email-new-password" />
+                    }
+                    else
+                    {
+                        <MudTextField @bind-Value="_currentPassword"
+                                      Label="@L["Auth.Field.Password"].Value"
+                                      InputType="InputType.Password"
+                                      Required="true"
+                                      RequiredError="@L["Auth.Field.Password.Required"].Value"
+                                      Immediate="true"
+                                      Variant="Variant.Outlined"
+                                      Class="mb-2"
+                                      autocomplete="current-password"
+                                      data-testid="confirm-email-current-password" />
+                    }
+                </MudCardContent>
+                <MudCardActions Class="d-flex flex-column pa-6 pt-0 mmca-auth-actions">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+                               Disabled="_isBusy" OnClick="ConfirmWithPasswordAsync" Size="Size.Large"
+                               aria-busy="@(_isBusy ? "true" : "false")"
+                               data-testid="confirm-email-password-submit">
+                        @if (_isBusy)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                        }
+                        @L["Auth.Confirm.Submit"]
+                    </MudButton>
+                    <MudDivider Class="my-1" />
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" FullWidth="true"
+                               Disabled="_isBusy" OnClick="ToggleProof" Size="Size.Medium"
+                               data-testid="confirm-email-switch-proof">
+                        @(_claimWithNewPassword ? L["Auth.Confirm.UseCurrentPassword"] : L["Auth.Confirm.UseNewPassword"])
+                    </MudButton>
+                </MudCardActions>
+                break;
+
             default:
                 <MudCardContent Class="pa-6">
                     @* Both alerts appear after an async call with no navigation, so nothing else tells a

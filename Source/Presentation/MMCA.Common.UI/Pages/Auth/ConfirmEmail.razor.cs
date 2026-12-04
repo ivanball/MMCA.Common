@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using MMCA.Common.Shared.Auth;
+using MMCA.Common.Shared.Auth.Requests;
 using MMCA.Common.UI.Common;
 using MMCA.Common.UI.Pages.Auth.Links;
 using MMCA.Common.UI.Resources;
@@ -34,9 +36,18 @@ namespace MMCA.Common.UI.Pages.Auth;
 /// Anonymous by necessity: an account whose address is unconfirmed may not be able to sign in at
 /// all when the host requires confirmed email.
 /// </para>
+/// <para>
+/// <b>An account that holds a password asks for one.</b> When the API answers
+/// <see cref="AuthErrorCodes.EmailConfirmationPasswordRequired"/>, the token is still unspent and the
+/// page offers the account's current password or a new one (which claims the account and signs out
+/// every other session), then posts the same address and token again with it.
+/// </para>
 /// </remarks>
 public sealed partial class ConfirmEmail : IDisposable
 {
+    /// <summary>The API's single invalid-token code: the token is gone, so only a new link helps.</summary>
+    private const string InvalidConfirmationTokenCode = "Authentication.InvalidConfirmationToken";
+
     private readonly CancellationTokenSource _cts = new();
 
     private ConfirmationState _state = ConfirmationState.Working;
@@ -48,6 +59,9 @@ public sealed partial class ConfirmEmail : IDisposable
     private bool _attempted;
     private bool _disposed;
     private bool _locationHandlerRegistered;
+    private bool _claimWithNewPassword;
+    private string _currentPassword = string.Empty;
+    private string _newPassword = string.Empty;
 
     /// <summary>What the page is showing.</summary>
     private enum ConfirmationState
@@ -60,6 +74,9 @@ public sealed partial class ConfirmEmail : IDisposable
 
         /// <summary>The address is confirmed.</summary>
         Confirmed,
+
+        /// <summary>The token is valid, and the account's password (or a new one) is needed to use it.</summary>
+        PasswordProof,
     }
 
     /// <summary>Gets or sets the address from the emailed link's query string, when it carries one.</summary>
@@ -246,6 +263,12 @@ public sealed partial class ConfirmEmail : IDisposable
                 return;
             }
 
+            if (HasErrorCode(result, AuthErrorCodes.EmailConfirmationPasswordRequired))
+            {
+                ShowPasswordProof();
+                return;
+            }
+
             // Every rejection collapses to one error on the server (unknown, expired, mismatched or
             // attempt-capped token, and a vanished account are indistinguishable), so the page shows
             // the API's own wording and offers a fresh link.
@@ -265,6 +288,76 @@ public sealed partial class ConfirmEmail : IDisposable
                 StateHasChanged();
 #pragma warning restore BL0012
             }
+        }
+    }
+
+    private static bool HasErrorCode(MMCA.Common.Shared.Abstractions.Result result, string code) =>
+        result.Errors.Any(e => string.Equals(e.Code, code, StringComparison.Ordinal));
+
+    private void ShowPasswordProof()
+    {
+        _errorMessage = null;
+        _claimWithNewPassword = false;
+        _currentPassword = string.Empty;
+        _newPassword = string.Empty;
+        _state = ConfirmationState.PasswordProof;
+    }
+
+    private void ToggleProof()
+    {
+        _errorMessage = null;
+        _claimWithNewPassword = !_claimWithNewPassword;
+    }
+
+    /// <summary>
+    /// Posts the same address and token again with the password the visitor chose to give: the
+    /// current one, or a new one that claims the account. A refused token returns to the form with a
+    /// resend; any other refusal (a wrong password, a lockout, a password the policy refuses) keeps
+    /// the password step with the API's message.
+    /// </summary>
+    private async Task ConfirmWithPasswordAsync()
+    {
+        _errorMessage = null;
+
+        var password = _claimWithNewPassword ? _newPassword : _currentPassword;
+        if (string.IsNullOrEmpty(password))
+        {
+            _errorMessage = L["Auth.Field.Password.Required"].Value;
+            return;
+        }
+
+        var request = _claimWithNewPassword
+            ? new ConfirmEmailRequest(_email.Trim(), _token.Trim()) { NewPassword = password }
+            : new ConfirmEmailRequest(_email.Trim(), _token.Trim()) { CurrentPassword = password };
+
+        _isBusy = true;
+
+        try
+        {
+            var result = await ConfirmationService.ConfirmEmailWithPasswordAsync(request, _cts.LifetimeToken());
+            if (result.IsSuccess)
+            {
+                _currentPassword = string.Empty;
+                _newPassword = string.Empty;
+                _state = ConfirmationState.Confirmed;
+                return;
+            }
+
+            _errorMessage = result.LocalizedErrorMessage(L) ?? L["Auth.Confirm.GenericError"].Value;
+            if (HasErrorCode(result, InvalidConfirmationTokenCode))
+            {
+                _currentPassword = string.Empty;
+                _newPassword = string.Empty;
+                _state = ConfirmationState.Form;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected during component disposal or an InteractiveAuto render-mode transition.
+        }
+        finally
+        {
+            _isBusy = false;
         }
     }
 

@@ -754,6 +754,18 @@
   <data name="Auth.Confirm.EmailAndTokenRequired" xml:space="preserve">
     <value>Enter your email address and the confirmation code.</value>
   </data>
+  <data name="Auth.Confirm.PasswordRequired" xml:space="preserve">
+    <value>This account already has a password. Enter it to confirm your address, or set a new password to claim the account.</value>
+  </data>
+  <data name="Auth.Confirm.NewPasswordHint" xml:space="preserve">
+    <value>Setting a new password makes the account yours and signs out every other session on it.</value>
+  </data>
+  <data name="Auth.Confirm.UseCurrentPassword" xml:space="preserve">
+    <value>Enter my password instead</value>
+  </data>
+  <data name="Auth.Confirm.UseNewPassword" xml:space="preserve">
+    <value>Set a new password instead</value>
+  </data>
   <data name="Auth.Field.FirstName.Required" xml:space="preserve">
     <value>First name is required</value>
   </data>

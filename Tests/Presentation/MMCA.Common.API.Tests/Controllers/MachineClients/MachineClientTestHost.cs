@@ -138,7 +138,9 @@ internal sealed class MachineClientTestHost : IAsyncDisposable
             .Grant(SupportRole, OrdersRead, AdministrationPermissions.ViewAsUsers)
             .Grant(UserAdminRole, AdministrationPermissions.ManageUsers)
             .Grant(RoleAdminRole, AdministrationPermissions.ManageRoles)
-            .Grant(OperatorRole, AdministrationPermissions.ManageClients));
+            // The operator also holds the integration permissions: creating or rotating a client is
+            // capped at the permissions its caller holds.
+            .Grant(OperatorRole, AdministrationPermissions.ManageClients, OrdersRead, OrdersWrite));
         builder.Services.AddControllers().ConfigureApplicationPartManager(manager =>
         {
             for (var i = manager.FeatureProviders.Count - 1; i >= 0; i--)

@@ -238,6 +238,41 @@ public sealed class EmailConfirmationTokenServiceTests
             "the expiry is the injected clock's instant plus the configured lifetime");
     }
 
+    // ── Non-consuming check (security fix 2026-12-03, A1) ──
+    // The confirm handler checks the token first and spends it only once the request will complete,
+    // so a request refused for want of a password proof leaves the link redeemable.
+    [Fact]
+    public async Task ValidateAsync_ResolvesTheAccount_WithoutSpendingTheToken()
+    {
+        var (sut, cache) = CreateSut();
+        Result<string> issued = await sut.IssueAsync(TestEmail, TestUserId);
+
+        Result<UserIdentifierType> checkedOnce = await sut.ValidateAsync(TestEmail, issued.Value!);
+        Result<UserIdentifierType> checkedTwice = await sut.ValidateAsync(TestEmail, issued.Value!);
+
+        checkedOnce.IsSuccess.Should().BeTrue();
+        checkedOnce.Value.Should().Be(TestUserId);
+        checkedTwice.IsSuccess.Should().BeTrue("a check alone never spends the token");
+        cache.Values.Should().ContainKey(TokenKey);
+        (await sut.ValidateAndConsumeAsync(TestEmail, issued.Value!)).IsSuccess.Should()
+            .BeTrue("the token is still redeemable after any number of checks");
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WithAWrongToken_CountsAgainstTheAttemptCap()
+    {
+        var (sut, _) = CreateSut(maxValidationAttempts: 3);
+        Result<string> issued = await sut.IssueAsync(TestEmail, TestUserId);
+
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            (await sut.ValidateAsync(TestEmail, "wrong")).IsFailure.Should().BeTrue();
+        }
+
+        (await sut.ValidateAsync(TestEmail, issued.Value!)).IsFailure.Should()
+            .BeTrue("a non-consuming check must not open an unlimited guessing window");
+    }
+
     // ── Helpers ──
     private static (EmailConfirmationTokenService Sut, FakeConfirmationCacheService Cache) CreateSut(
         int tokenLifetimeMinutes = 1440,

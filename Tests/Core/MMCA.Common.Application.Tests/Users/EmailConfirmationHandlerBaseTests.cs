@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth.EmailConfirmation;
+using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Mail;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.InternalCommands;
@@ -401,6 +402,9 @@ public sealed class EmailConfirmationHandlerBaseTests
         mocks.UnitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
         mocks.TokenService
+            .Setup(x => x.ValidateAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(TestUserId));
+        mocks.TokenService
             .Setup(x => x.ValidateAndConsumeAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(TestUserId));
 
@@ -520,4 +524,9 @@ public sealed class TestSendConfirmationHandler(
 
 /// <summary>Concrete subclass standing in for an app's <c>ConfirmEmailHandler</c>.</summary>
 public sealed class TestConfirmEmailHandler(IUnitOfWork unitOfWork, IEmailConfirmationTokenService tokenService)
-    : ConfirmEmailHandlerBase<ConfirmableUser, TestConfirmEmailCommand>(unitOfWork, tokenService, NullLogger.Instance);
+    : ConfirmEmailHandlerBase<ConfirmableUser, TestConfirmEmailCommand>(
+        unitOfWork,
+        tokenService,
+        NullLogger.Instance,
+        Mock.Of<ICurrentUserService>(),
+        Mock.Of<IAccountClaimService>());

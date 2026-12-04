@@ -88,10 +88,33 @@ public sealed class EmailConfirmationTokenService(
     }
 
     /// <inheritdoc />
-    public async Task<Result<UserIdentifierType>> ValidateAndConsumeAsync(
+    public Task<Result<UserIdentifierType>> ValidateAsync(
         string email,
         string token,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ValidateCoreAsync(email, token, consume: false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<UserIdentifierType>> ValidateAndConsumeAsync(
+        string email,
+        string token,
+        CancellationToken cancellationToken = default) =>
+        ValidateCoreAsync(email, token, consume: true, cancellationToken);
+
+    /// <summary>
+    /// The check both redemption members share: a wrong token counts against the attempt cap; a right
+    /// one is consumed only when <paramref name="consume"/> is set.
+    /// </summary>
+    /// <param name="email">The address the token was issued for.</param>
+    /// <param name="token">The raw token supplied by the caller.</param>
+    /// <param name="consume">Whether a matching token is removed.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The account the token belongs to, or the generic failure.</returns>
+    private async Task<Result<UserIdentifierType>> ValidateCoreAsync(
+        string email,
+        string token,
+        bool consume,
+        CancellationToken cancellationToken)
     {
         string key = TokenKey(email);
 
@@ -119,6 +142,11 @@ public sealed class EmailConfirmationTokenService(
         {
             await RecordFailedAttemptAsync(key, entry, cancellationToken).ConfigureAwait(false);
             return InvalidToken();
+        }
+
+        if (!consume)
+        {
+            return Result.Success(entry.UserId);
         }
 
         // Consume: the token and the address's request counter both go, so a confirmed address is not

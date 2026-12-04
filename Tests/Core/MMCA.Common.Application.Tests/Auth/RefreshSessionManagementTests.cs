@@ -453,6 +453,17 @@ public sealed class SessionAwareAuthenticationService(
         validators,
         new AuthSessionIssuer(tokenService, refreshSessions, refreshSessionSettings, timeProvider))
 {
+    // The external sign-in is app-level and these tests never reach it.
+    public override Task<Result<AuthenticationResponse>> ExternalLoginAsync(
+        string loginProvider,
+        string providerKey,
+        string email,
+        string firstName,
+        string lastName,
+        bool emailVerified,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
     /// <summary>The user the login lookup returns.</summary>
     public TestAuthUser? UntrackedUser
     {

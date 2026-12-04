@@ -754,6 +754,18 @@
   <data name="Auth.Confirm.EmailAndTokenRequired" xml:space="preserve">
     <value>Escriba su dirección de correo y el código de confirmación.</value>
   </data>
+  <data name="Auth.Confirm.PasswordRequired" xml:space="preserve">
+    <value>Esta cuenta ya tiene una contraseña. Escríbala para confirmar su dirección, o establezca una contraseña nueva para reclamar la cuenta.</value>
+  </data>
+  <data name="Auth.Confirm.NewPasswordHint" xml:space="preserve">
+    <value>Establecer una contraseña nueva hace suya la cuenta y cierra todas las demás sesiones abiertas en ella.</value>
+  </data>
+  <data name="Auth.Confirm.UseCurrentPassword" xml:space="preserve">
+    <value>Escribir mi contraseña</value>
+  </data>
+  <data name="Auth.Confirm.UseNewPassword" xml:space="preserve">
+    <value>Establecer una contraseña nueva</value>
+  </data>
   <data name="Auth.Field.FirstName.Required" xml:space="preserve">
     <value>El nombre es obligatorio</value>
   </data>

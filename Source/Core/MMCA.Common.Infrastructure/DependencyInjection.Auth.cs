@@ -90,6 +90,11 @@ public static partial class DependencyInjection
             // Scoped, matching the password-reset token service it shares a cache and a shape with.
             services.TryAddScoped<IEmailConfirmationTokenService, EmailConfirmationTokenService>();
 
+            // The account-proof steps ConfirmEmailHandlerBase runs for an account that holds a
+            // password. Scoped, like the refresh-session and two-factor stores it writes through; the
+            // app's ITwoFactorStore is optional (no second factor to remove without one).
+            services.TryAddScoped<IAccountClaimService, AccountClaimService>();
+
             // The token service stamps expiries from the injected clock. AddServices registers it
             // too; TryAdd keeps this call self-sufficient without displacing a host's own clock.
             services.TryAddSingleton(TimeProvider.System);

@@ -229,6 +229,7 @@ public sealed class OAuthControllerBaseTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<AuthenticationResponse>(
             [
@@ -258,7 +259,7 @@ public sealed class OAuthControllerBaseTests
         AuthenticationResponse authResponse = CreateAuthResponse();
         mocks.AuthService
             .Setup(x => x.ExternalLoginAsync(
-                "Google", "provider-key-1", "user@example.com", "Jane", "Doe", It.IsAny<CancellationToken>()))
+                "Google", "provider-key-1", "user@example.com", "Jane", "Doe", It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(authResponse));
 
         string? cachedKey = null;
@@ -320,6 +321,7 @@ public sealed class OAuthControllerBaseTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(CreateAuthResponse()));
 
@@ -371,6 +373,7 @@ public sealed class OAuthControllerBaseTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<AuthenticationResponse>(Error.Validation("Test.Stop", "stop here")));
 
@@ -383,6 +386,7 @@ public sealed class OAuthControllerBaseTests
                 "user@example.com",
                 expectedFirstName,
                 expectedLastName,
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -461,9 +465,10 @@ public sealed class OAuthControllerBaseTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<string, string, string, string, string, CancellationToken>(
-                (_, _, _, firstName, lastName, _) => captured.Add((firstName, lastName)))
+            .Callback<string, string, string, string, string, bool, CancellationToken>(
+                (_, _, _, firstName, lastName, _, _) => captured.Add((firstName, lastName)))
             .ReturnsAsync(Result.Failure<AuthenticationResponse>(Error.Validation("Test.Stop", "stop here")));
         return captured;
     }
@@ -481,6 +486,7 @@ public sealed class OAuthControllerBaseTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<AuthenticationResponse>(Error.Validation("Test.Stop", "stop here")));
 
@@ -493,6 +499,7 @@ public sealed class OAuthControllerBaseTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -511,6 +518,7 @@ public sealed class OAuthControllerBaseTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(CreateAuthResponse()));
 
@@ -539,6 +547,7 @@ public sealed class OAuthControllerBaseTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(CreateAuthResponse()));
 
@@ -563,6 +572,7 @@ public sealed class OAuthControllerBaseTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(CreateAuthResponse()));
 
@@ -587,6 +597,7 @@ public sealed class OAuthControllerBaseTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(CreateAuthResponse()));
 
@@ -609,6 +620,7 @@ public sealed class OAuthControllerBaseTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<AuthenticationResponse>(
                 Error.Conflict("Auth.AccountLocked", "Account is locked")));
@@ -662,6 +674,7 @@ public sealed class OAuthControllerBaseTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(CreateAuthResponse()));
 

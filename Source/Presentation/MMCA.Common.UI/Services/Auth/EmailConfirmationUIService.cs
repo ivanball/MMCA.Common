@@ -28,6 +28,10 @@ public sealed class EmailConfirmationUIService(IHttpClientFactory httpClientFact
         PostOnceAsync("auth/confirm-email", new ConfirmEmailRequest(email, token), cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result> ConfirmEmailWithPasswordAsync(ConfirmEmailRequest request, CancellationToken cancellationToken = default) =>
+        PostOnceAsync("auth/confirm-email", request, cancellationToken);
+
+    /// <inheritdoc />
     public Task<Result> ResendEmailConfirmationAsync(string email, CancellationToken cancellationToken = default) =>
         PostOnceAsync("auth/send-email-confirmation", new SendEmailConfirmationRequest(email), cancellationToken);
 

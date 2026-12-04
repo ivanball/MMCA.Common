@@ -426,6 +426,17 @@ public sealed class ConfirmableAuthenticationService(
         twoFactor,
         emailConfirmationSettings)
 {
+    // The external sign-in is app-level and these tests never reach it.
+    public override Task<Result<AuthenticationResponse>> ExternalLoginAsync(
+        string loginProvider,
+        string providerKey,
+        string email,
+        string firstName,
+        string lastName,
+        bool emailVerified,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
     public ConfirmableAuthUser? UntrackedUser
     {
         get => Lookup.Found;

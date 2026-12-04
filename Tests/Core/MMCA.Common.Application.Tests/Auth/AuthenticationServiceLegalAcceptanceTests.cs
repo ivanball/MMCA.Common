@@ -190,6 +190,17 @@ public sealed class TermsAwareAuthenticationService(
         validators,
         new AuthSessionIssuer(tokenService, refreshSessions, refreshSessionSettings, timeProvider))
 {
+    // The external sign-in is app-level and these tests never reach it.
+    public override Task<Result<AuthenticationResponse>> ExternalLoginAsync(
+        string loginProvider,
+        string providerKey,
+        string email,
+        string firstName,
+        string lastName,
+        bool emailVerified,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
     public int CreateUserCalls { get; private set; }
 
     public string? TermsVersionSeenByCreateUser { get; private set; }

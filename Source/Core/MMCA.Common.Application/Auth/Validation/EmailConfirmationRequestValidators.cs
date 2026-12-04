@@ -1,4 +1,6 @@
+using System.Globalization;
 using FluentValidation;
+using MMCA.Common.Application.Validation;
 using MMCA.Common.Shared.Auth.Requests;
 
 namespace MMCA.Common.Application.Auth.Validation;
@@ -20,7 +22,11 @@ public class SendEmailConfirmationRequestValidator : AbstractValidator<SendEmail
 /// <summary>
 /// Validates a confirmation redemption. Shape only, matching
 /// <see cref="ResetPasswordRequestValidator"/>: an unknown or expired token is the handler's single
-/// generic rejection, not a 400 that would tell a caller their token was at least well formed.
+/// generic rejection, not a 400 that would tell a caller their token was at least well formed. A
+/// supplied <see cref="ConfirmEmailRequest.NewPassword"/> goes through the same
+/// <see cref="StrongPasswordRules{T}"/> a reset does, a supplied
+/// <see cref="ConfirmEmailRequest.CurrentPassword"/> through the sign-in length cap, and the two are
+/// never combined.
 /// </summary>
 public class ConfirmEmailRequestValidator : AbstractValidator<ConfirmEmailRequest>
 {
@@ -33,5 +39,18 @@ public class ConfirmEmailRequestValidator : AbstractValidator<ConfirmEmailReques
 
         RuleFor(x => x.Token)
             .NotEmpty().WithMessage("A confirmation token is required.");
+
+        RuleFor(x => x.CurrentPassword)
+            .MaximumLength(LoginRequestValidator.PasswordMaxLength)
+            .WithMessage(string.Create(CultureInfo.InvariantCulture, $"Password cannot be longer than {LoginRequestValidator.PasswordMaxLength} characters."))
+            .When(x => x.CurrentPassword is not null);
+
+        RuleFor(x => x.NewPassword)
+            .Empty().WithMessage("Enter either your current password or a new password, not both.")
+            .When(x => !string.IsNullOrEmpty(x.CurrentPassword));
+
+        When(
+            x => !string.IsNullOrEmpty(x.NewPassword) && string.IsNullOrEmpty(x.CurrentPassword),
+            () => Include(new StrongPasswordRules<ConfirmEmailRequest>(x => x.NewPassword!)));
     }
 }

@@ -1,1 +1,3 @@
 #nullable enable
+MMCA.Common.UI.Services.Auth.EmailConfirmationUIService.ConfirmEmailWithPasswordAsync(MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
+MMCA.Common.UI.Services.Auth.IEmailConfirmationUIService.ConfirmEmailWithPasswordAsync(MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
