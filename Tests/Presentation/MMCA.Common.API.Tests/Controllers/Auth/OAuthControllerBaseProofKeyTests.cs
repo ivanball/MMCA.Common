@@ -224,6 +224,7 @@ public sealed class OAuthControllerBaseProofKeyTests
                     It.IsAny<string>(),
                     It.IsAny<string>(),
                     It.IsAny<string>(),
+                    It.IsAny<bool>(),
                     It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Result.Success(TokenPair));
 
