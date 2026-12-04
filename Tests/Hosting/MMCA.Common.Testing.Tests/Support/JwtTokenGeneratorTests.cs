@@ -1,5 +1,6 @@
 ﻿using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Protocols;
@@ -100,4 +101,24 @@ public class JwtTokenGeneratorTests
 
         configure.Should().Throw<ArgumentNullException>();
     }
+
+    // -- Security spec 2026-12-03, B2: the committed test pair meets the 3072-bit floor --
+    [Fact]
+    public void DefaultKeyPair_Is3072BitsAndPaired()
+    {
+        using var privateKey = RSA.Create();
+        using var publicKey = RSA.Create();
+        privateKey.ImportFromPem(JwtTokenGenerator.DefaultPrivateKeyPem);
+        publicKey.ImportFromPem(JwtTokenGenerator.DefaultPublicKeyPem);
+
+        privateKey.KeySize.Should().Be(3072, "test hosts outside Development must pass the default Jwt:MinimumRsaKeySizeBits floor");
+        publicKey.ExportParameters(includePrivateParameters: false).Modulus.Should().Equal(
+            privateKey.ExportParameters(includePrivateParameters: false).Modulus);
+    }
+
+    // -- Security spec 2026-12-03, B1: the test validator accepts exactly the asymmetric list --
+    [Fact]
+    public void ConfigureInProcessTokenValidation_AcceptsExactlyTheAsymmetricAlgorithms() =>
+        ConfiguredOptions().TokenValidationParameters.ValidAlgorithms.Should().BeEquivalentTo(
+            SecurityAlgorithms.RsaSha256, SecurityAlgorithms.RsaSsaPssSha256, SecurityAlgorithms.EcdsaSha384);
 }
