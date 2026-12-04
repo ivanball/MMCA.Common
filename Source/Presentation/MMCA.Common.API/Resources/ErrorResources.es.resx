@@ -145,6 +145,9 @@
   <data name="Authentication.InvalidConfirmationToken" xml:space="preserve">
     <value>El enlace de confirmación no es válido o ha caducado. Solicite uno nuevo.</value>
   </data>
+  <data name="EmailConfirmation.PasswordRequired" xml:space="preserve">
+    <value>Esta cuenta tiene una contraseña. Escríbala para confirmar su dirección, o establezca una contraseña nueva para reclamar la cuenta.</value>
+  </data>
   <data name="Authentication.TwoFactorAlreadyEnabled" xml:space="preserve">
     <value>La autenticación en dos pasos ya está habilitada para esta cuenta. Deshabilítela antes de volver a inscribirse.</value>
   </data>

@@ -145,6 +145,9 @@
   <data name="Authentication.InvalidConfirmationToken" xml:space="preserve">
     <value>The confirmation link is invalid or has expired. Please request a new one.</value>
   </data>
+  <data name="EmailConfirmation.PasswordRequired" xml:space="preserve">
+    <value>This account has a password. Enter it to confirm your address, or set a new password to claim the account.</value>
+  </data>
   <data name="Authentication.TwoFactorAlreadyEnabled" xml:space="preserve">
     <value>Two-factor authentication is already enabled for this account. Disable it before enrolling again.</value>
   </data>

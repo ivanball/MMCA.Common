@@ -1,4 +1,5 @@
 using MMCA.Common.Shared.Abstractions;
+using MMCA.Common.Shared.Auth.Requests;
 using MMCA.Common.UI.Services.Auth;
 
 namespace MMCA.Common.UI.Gallery.Stubs;
@@ -11,6 +12,9 @@ namespace MMCA.Common.UI.Gallery.Stubs;
 internal sealed class StubEmailConfirmationUIService : IEmailConfirmationUIService
 {
     public Task<Result> ConfirmEmailAsync(string email, string token, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Failure(Error.Validation("Gallery.ConfirmationUnavailable", "The gallery has no backend.")));
+
+    public Task<Result> ConfirmEmailWithPasswordAsync(ConfirmEmailRequest request, CancellationToken cancellationToken = default) =>
         Task.FromResult(Result.Failure(Error.Validation("Gallery.ConfirmationUnavailable", "The gallery has no backend.")));
 
     public Task<Result> ResendEmailConfirmationAsync(string email, CancellationToken cancellationToken = default) =>

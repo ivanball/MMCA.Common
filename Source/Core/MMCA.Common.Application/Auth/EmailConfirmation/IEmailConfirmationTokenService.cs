@@ -29,6 +29,21 @@ public interface IEmailConfirmationTokenService
 
     /// <summary>
     /// Validates <paramref name="token"/> against the outstanding token for <paramref name="email"/>
+    /// WITHOUT consuming it, so a redemption that then needs more from the caller (a password proof)
+    /// leaves the token redeemable. A wrong token counts against the attempt cap exactly as it does in
+    /// <see cref="ValidateAndConsumeAsync"/>.
+    /// </summary>
+    /// <param name="email">The address the token was issued for.</param>
+    /// <param name="token">The raw token supplied by the caller.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>
+    /// A success result carrying the account the token belongs to, or the same single generic failure
+    /// <see cref="ValidateAndConsumeAsync"/> returns.
+    /// </returns>
+    Task<Result<UserIdentifierType>> ValidateAsync(string email, string token, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Validates <paramref name="token"/> against the outstanding token for <paramref name="email"/>
     /// and consumes it on success. Sequential redemptions of one token succeed once. Redemption takes no
     /// lock, so two CONCURRENT redemptions can both read the entry before either removes it and both
     /// succeed; that only confirms the same address twice, an idempotent outcome (see the

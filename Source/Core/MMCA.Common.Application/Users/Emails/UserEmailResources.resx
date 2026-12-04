@@ -92,7 +92,7 @@
     <value>Your confirmation code is {0}. It expires in {1} minutes and can be used once.</value>
   </data>
   <data name="EmailConfirmation.Ignore" xml:space="preserve">
-    <value>If you did not create an account, you can ignore this message.</value>
+    <value>If you did not create this account, someone else used your address. You can claim it: open the link and choose to set a new password. That signs out everyone else using the account.</value>
   </data>
   <data name="SignInLink.Subject" xml:space="preserve">
     <value>Your sign-in link</value>
