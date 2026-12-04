@@ -1,1 +1,3 @@
 #nullable enable
+MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.CodeVerifier.get -> string?
+MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.CodeVerifier.init -> void

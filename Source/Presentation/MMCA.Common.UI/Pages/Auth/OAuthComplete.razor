@@ -72,6 +72,10 @@
             return;
         }
 
+        // Read before the attempt is consumed: a native head started the attempt with a proof-key
+        // verifier, and the exchange must present it (a web attempt has none and sends none).
+        var codeVerifier = await OAuthFlowState.FindCodeVerifierAsync(State);
+
         if (!await OAuthFlowState.TryCompleteAsync(State))
         {
             // No attempt was started on this client, it expired, or the value came back different:
@@ -83,7 +87,7 @@
 
         try
         {
-            var result = await AuthService.ExchangeOAuthCodeAsync(Code);
+            var result = await AuthService.ExchangeOAuthCodeAsync(Code, codeVerifier);
             if (result.IsFailure)
             {
                 _error = result.LocalizedErrorMessage(L) ?? L["Auth.OAuth.CompleteFailed"];

@@ -1,4 +1,7 @@
-﻿using System.Diagnostics;
+﻿using System.Buffers.Text;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -79,12 +82,19 @@ public sealed partial class MauiExternalAuthBroker : IExternalAuthBroker
             // SECURITY: the completion page refuses a code that does not belong to an attempt started
             // on this device (a deep link carrying someone else's code would otherwise sign the app in
             // as them), so the brokered flow starts one too and round-trips its value.
-            var flowState = await _flowState.BeginAsync(cancellationToken).ConfigureAwait(false);
+            //
+            // SECURITY: another app can register the same custom scheme and receive the completion
+            // redirect, code included. A per-attempt proof-key verifier stays on this device (kept with
+            // the flow state) and only its S256 challenge goes out, so the server redeems the code only
+            // for the holder of the verifier: the completion page presents it at the exchange.
+            var codeVerifier = CreateCodeVerifier();
+            var flowState = await _flowState.BeginWithCodeVerifierAsync(codeVerifier, cancellationToken).ConfigureAwait(false);
             var stateQuery = string.IsNullOrEmpty(flowState)
                 ? string.Empty
                 : $"&state={Uri.EscapeDataString(flowState)}";
+            var challengeQuery = $"&code_challenge={CreateCodeChallenge(codeVerifier)}&code_challenge_method=S256";
             var authorizeUrl = new Uri(
-                $"{apiBase}/auth/oauth/{Uri.EscapeDataString(provider)}?returnUrl={Uri.EscapeDataString(callbackUrl.OriginalString)}{stateQuery}");
+                $"{apiBase}/auth/oauth/{Uri.EscapeDataString(provider)}?returnUrl={Uri.EscapeDataString(callbackUrl.OriginalString)}{stateQuery}{challengeQuery}");
 
             var result = await WebAuthenticator.Default.AuthenticateAsync(
                 new WebAuthenticatorOptions
@@ -158,6 +168,13 @@ public sealed partial class MauiExternalAuthBroker : IExternalAuthBroker
             && error.All(static c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-')
                 ? error
                 : null;
+
+    /// <summary>A fresh RFC 7636 verifier: 32 random bytes, base64url without padding (43 characters).</summary>
+    private static string CreateCodeVerifier() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
+
+    /// <summary>The S256 challenge of <paramref name="codeVerifier"/>: base64url of its SHA-256, without padding.</summary>
+    private static string CreateCodeChallenge(string codeVerifier) =>
+        Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(codeVerifier)));
 
     private ExternalSignInResult Exit(string provider, string exit, long started, ExternalSignInResult result)
     {
