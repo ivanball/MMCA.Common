@@ -347,6 +347,32 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
         }
     }
 
+    /// <summary>Deletes every sealed document in <paramref name="directory"/>, leaving plaintext ones to be moved.</summary>
+    private static void DeleteSealedDocuments(string directory)
+    {
+        foreach (var file in ListFiles(directory).Where(IsSealed))
+        {
+            DeleteQuietly(file);
+        }
+    }
+
+    private static bool IsSealed(string path)
+    {
+        try
+        {
+            using var stream = File.OpenRead(path);
+            return stream.ReadByte() == FormatVersion;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private static string[] ListFiles(string directory)
     {
         try
@@ -447,14 +473,21 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
             keyCreated = true;
         }
 
+        if (keyCreated)
+        {
+            // Sealed documents already here were sealed under a key the OS dropped. They go BEFORE
+            // anything is sealed under the new key, so no document this run writes is ever removed.
+            DeleteSealedDocuments(_directory);
+        }
+
         var dropped = 0;
         if (_legacyDirectory is not null)
         {
-            dropped += await MovePlaintextDocumentsAsync(_legacyDirectory, key, keyCreated).ConfigureAwait(false);
+            dropped += await MovePlaintextDocumentsAsync(_legacyDirectory, key).ConfigureAwait(false);
             DeleteFolderIfEmpty(_legacyDirectory);
         }
 
-        dropped += await MovePlaintextDocumentsAsync(_directory, key, keyCreated).ConfigureAwait(false);
+        dropped += await MovePlaintextDocumentsAsync(_directory, key).ConfigureAwait(false);
         if (dropped > 0 && _logger is not null)
         {
             LogUnreadablePlaintextDropped(_logger, dropped, null);
@@ -465,11 +498,11 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
 
     /// <summary>
     /// Seals every plaintext document in <paramref name="folder"/> into this store's folder, deleting
-    /// each plaintext file only once its sealed copy is in place. Also removes leftover temp files and,
-    /// when <paramref name="keyCreated"/>, sealed documents no key can open any more.
+    /// each plaintext file only once its sealed copy is in place. Also removes leftover temp files, and
+    /// sealed documents outside this store's folder (nothing seals there, so no key opens them).
     /// </summary>
     /// <returns>How many plaintext files were deleted because they were not JSON.</returns>
-    private async Task<int> MovePlaintextDocumentsAsync(string folder, byte[] key, bool keyCreated)
+    private async Task<int> MovePlaintextDocumentsAsync(string folder, byte[] key)
     {
         var inPlace = IsSameFolder(folder, _directory);
         var dropped = 0;
@@ -499,9 +532,9 @@ public sealed class MauiLocalCacheStore : ILocalCacheStore
 
             if (content.Length > 0 && content[0] == FormatVersion)
             {
-                // Already sealed. Kept in place under the current key; outside this folder, or under a
-                // key that had to be created just now, nothing can open it.
-                if (keyCreated || !inPlace)
+                // Already sealed: kept in this folder (under the current key, since stale ones were
+                // removed before the key was used); outside it, nothing can open it.
+                if (!inPlace)
                 {
                     DeleteQuietly(file);
                 }
