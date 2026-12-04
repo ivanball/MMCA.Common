@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.IdentityModel.Tokens;
+using MMCA.Common.Auth;
 
 namespace MMCA.Common.Infrastructure.Auth;
 
@@ -12,14 +13,18 @@ namespace MMCA.Common.Infrastructure.Auth;
 /// and the <c>/.well-known/jwks.json</c> endpoint returns <c>{"keys":[]}</c>.
 /// <para>
 /// To enable JWKS publishing, set <see cref="Enabled"/> to <see langword="true"/> and provide
-/// either an inline <see cref="RsaPublicKeyPem"/> value or a path via <see cref="RsaPublicKeyPath"/>.
+/// either an inline <see cref="RsaPublicKeyPem"/> value or a path via <see cref="RsaPublicKeyPath"/>
+/// (or, when <c>Jwt:SigningAlgorithm</c> is ES384, an inline <see cref="EcPublicKeyPem"/>). The
+/// current key is published with the <c>alg</c> of <c>Jwt:SigningAlgorithm</c>, since it is the key
+/// tokens are signed with.
 /// The <see cref="KeyId"/> is published as the JWK <c>kid</c> claim and must match the
 /// <c>kid</c> header of any token signed by the Identity service.
 /// </para>
 /// <para>
 /// <see cref="AdditionalKeys"/> publishes further public keys after the current one (the next key
-/// staged for a rotation, or the previous key while its tokens are still live). Signing always
-/// uses the current key; every local validator accepts all of them.
+/// staged for a rotation, or the previous key while its tokens are still live), each with its own
+/// <see cref="JwksAdditionalKey.Algorithm"/>. Signing always uses the current key; every local
+/// validator accepts all of them, so a rotation can also change the signing algorithm.
 /// </para>
 /// </summary>
 public sealed class JwksSettings : IValidatableObject
@@ -55,6 +60,12 @@ public sealed class JwksSettings : IValidatableObject
     public string? RsaPublicKeyPath { get; init; }
 
     /// <summary>
+    /// Gets the inline PEM-encoded ECDSA public key (P-384) published as the current key when
+    /// <c>Jwt:SigningAlgorithm</c> is ES384. Ignored for the RSA algorithms.
+    /// </summary>
+    public string? EcPublicKeyPem { get; init; }
+
+    /// <summary>
     /// Gets the public keys published after the current one and accepted by every local validator,
     /// none of which is ever used to sign. Empty by default. Each <see cref="JwksAdditionalKey.KeyId"/>
     /// must differ from <see cref="KeyId"/> and from every other entry, and every entry must load
@@ -71,8 +82,9 @@ public sealed class JwksSettings : IValidatableObject
 
     /// <summary>
     /// Validates <see cref="AdditionalKeys"/>, which property-level annotations do not reach: every
-    /// entry needs a key id of at most 64 characters and key material, and no key id may repeat
-    /// (including the current <see cref="KeyId"/>), since a validator selects a key by its id.
+    /// entry needs a key id of at most 64 characters, an asymmetric algorithm and the key material that
+    /// algorithm reads, and no key id may repeat (including the current <see cref="KeyId"/>), since a
+    /// validator selects a key by its id.
     /// </summary>
     /// <param name="validationContext">The validation context.</param>
     /// <returns>The validation failures, if any.</returns>
@@ -98,11 +110,9 @@ public sealed class JwksSettings : IValidatableObject
                     [nameof(AdditionalKeys)]);
             }
 
-            if (string.IsNullOrWhiteSpace(key.RsaPublicKeyPem) && string.IsNullOrWhiteSpace(key.RsaPublicKeyPath))
+            if (ConfigurationFailure(key, member) is { } configurationFailure)
             {
-                yield return new ValidationResult(
-                    $"{member} has no key material: set {nameof(JwksAdditionalKey.RsaPublicKeyPem)} or {nameof(JwksAdditionalKey.RsaPublicKeyPath)}.",
-                    [nameof(AdditionalKeys)]);
+                yield return new ValidationResult(configurationFailure, [nameof(AdditionalKeys)]);
             }
             else if (LoadFailure(key) is { } failure)
             {
@@ -116,6 +126,32 @@ public sealed class JwksSettings : IValidatableObject
     }
 
     /// <summary>
+    /// Reports an additional key whose algorithm is not asymmetric, or that lacks the key material its
+    /// algorithm reads; <see langword="null"/> when both are in place.
+    /// </summary>
+    /// <param name="key">The additional key.</param>
+    /// <param name="member">The entry's display name (<c>AdditionalKeys[0]</c>).</param>
+    /// <returns>The failure message, or <see langword="null"/>.</returns>
+    private static string? ConfigurationFailure(JwksAdditionalKey key, string member)
+    {
+        if (!JwtAlgorithms.IsAsymmetric(key.Algorithm))
+        {
+            return $"{member}.{nameof(JwksAdditionalKey.Algorithm)} must be an asymmetric algorithm (RS256, PS256 or ES384); a published key never validates {key.Algorithm}.";
+        }
+
+        if (JwtAlgorithms.UsesEcKey(key.Algorithm))
+        {
+            return string.IsNullOrWhiteSpace(key.EcPublicKeyPem)
+                ? $"{member} has no key material: set {nameof(JwksAdditionalKey.EcPublicKeyPem)} for {key.Algorithm}."
+                : null;
+        }
+
+        return string.IsNullOrWhiteSpace(key.RsaPublicKeyPem) && string.IsNullOrWhiteSpace(key.RsaPublicKeyPath)
+            ? $"{member} has no key material: set {nameof(JwksAdditionalKey.RsaPublicKeyPem)} or {nameof(JwksAdditionalKey.RsaPublicKeyPath)}."
+            : null;
+    }
+
+    /// <summary>
     /// Loads an additional key the way every validator will (resolve the PEM or read the path,
     /// import it) and reports why that failed, or <see langword="null"/> when it loads.
     /// </summary>
@@ -125,7 +161,12 @@ public sealed class JwksSettings : IValidatableObject
     {
         try
         {
-            _ = key.CreateValidationKey();
+            // An ECDSA key owns its ECDsa instance; this probe keeps nothing, so it releases it.
+            if (key.CreateValidationKey() is ECDsaSecurityKey ecKey)
+            {
+                ecKey.ECDsa.Dispose();
+            }
+
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or CryptographicException or NotSupportedException or InvalidOperationException)
@@ -138,8 +179,8 @@ public sealed class JwksSettings : IValidatableObject
     /// Builds the validation keys for <see cref="AdditionalKeys"/>, in order. Used by every local
     /// validator so a token signed with any published key validates.
     /// </summary>
-    /// <returns>One public key per additional key, stamped with its key id.</returns>
-    public IReadOnlyList<RsaSecurityKey> CreateAdditionalValidationKeys() =>
+    /// <returns>One public key per additional key (RSA or ECDSA, by its algorithm), stamped with its key id.</returns>
+    public IReadOnlyList<AsymmetricSecurityKey> CreateAdditionalValidationKeys() =>
         [.. AdditionalKeys.Select(key => key.CreateValidationKey())];
 }
 
@@ -155,9 +196,10 @@ public sealed class JwksSettings : IValidatableObject
 /// </summary>
 /// <remarks>
 /// Key material follows the same rules as the current key on <see cref="JwksSettings"/>: an inline
-/// <see cref="RsaPublicKeyPem"/> wins over <see cref="RsaPublicKeyPath"/>, and the file is read
-/// when the key is first used, not at startup. Unlike the current key, an entry with neither is a
-/// configuration error, since a listed key that publishes nothing can only be a mistake.
+/// <see cref="RsaPublicKeyPem"/> wins over <see cref="RsaPublicKeyPath"/> for the RSA algorithms,
+/// and <see cref="EcPublicKeyPem"/> carries an ES384 key. Unlike the current key, an entry without the
+/// material its <see cref="Algorithm"/> reads is a configuration error, since a listed key that
+/// publishes nothing can only be a mistake.
 /// </remarks>
 public sealed class JwksAdditionalKey
 {
@@ -169,26 +211,37 @@ public sealed class JwksAdditionalKey
     [StringLength(64)]
     public string KeyId { get; init; } = string.Empty;
 
+    /// <summary>
+    /// Gets the algorithm tokens signed by this key use, published as its JWK <c>alg</c>. Defaults to
+    /// <see cref="JwtSigningAlgorithm.RS256"/>; must be asymmetric. RS256 and PS256 read the RSA key
+    /// material, ES384 reads <see cref="EcPublicKeyPem"/>.
+    /// </summary>
+    public JwtSigningAlgorithm Algorithm { get; init; } = JwtSigningAlgorithm.RS256;
+
     /// <summary>Gets the inline PEM-encoded RSA public key. Wins over <see cref="RsaPublicKeyPath"/>.</summary>
     public string? RsaPublicKeyPem { get; init; }
 
     /// <summary>Gets the absolute path to a PEM-encoded RSA public-key file.</summary>
     public string? RsaPublicKeyPath { get; init; }
 
+    /// <summary>Gets the inline PEM-encoded ECDSA public key (P-384), read when <see cref="Algorithm"/> is ES384.</summary>
+    public string? EcPublicKeyPem { get; init; }
+
     /// <summary>
-    /// Builds the public validation key, stamped with <see cref="KeyId"/>. Only the public
-    /// parameters are kept, so the key holds no <see cref="RSA"/> instance and needs no disposal,
-    /// and a private PEM supplied by mistake still yields only the public half.
+    /// Builds the public validation key for <see cref="Algorithm"/>, stamped with <see cref="KeyId"/>.
+    /// Only the public parameters are kept, so a private PEM supplied by mistake still yields only the
+    /// public half.
     /// </summary>
     /// <returns>The key a validator accepts tokens signed by.</returns>
-    /// <exception cref="InvalidOperationException">Neither <see cref="RsaPublicKeyPem"/> nor <see cref="RsaPublicKeyPath"/> is set.</exception>
-    public RsaSecurityKey CreateValidationKey()
+    /// <exception cref="InvalidOperationException">The key material <see cref="Algorithm"/> reads is not set.</exception>
+    public AsymmetricSecurityKey CreateValidationKey()
     {
-        var pem = JwksKeyMaterial.ResolvePem(RsaPublicKeyPem, RsaPublicKeyPath)
-            ?? throw new InvalidOperationException(
-                $"JWKS additional key '{KeyId}' has no key material: set RsaPublicKeyPem or RsaPublicKeyPath.");
+        var pem = JwksKeyMaterial.ResolvePem(Algorithm, RsaPublicKeyPem, RsaPublicKeyPath, EcPublicKeyPem)
+            ?? throw new InvalidOperationException(JwtAlgorithms.UsesEcKey(Algorithm)
+                ? $"JWKS additional key '{KeyId}' has no key material: set EcPublicKeyPem."
+                : $"JWKS additional key '{KeyId}' has no key material: set RsaPublicKeyPem or RsaPublicKeyPath.");
 
-        return JwksKeyMaterial.CreatePublicKey(pem, KeyId);
+        return JwksKeyMaterial.CreatePublicKey(Algorithm, pem, KeyId);
     }
 }
 
@@ -210,18 +263,30 @@ internal static class JwksKeyMaterial
         return string.IsNullOrWhiteSpace(path) ? null : File.ReadAllText(path);
     }
 
-    /// <summary>Imports a PEM and keeps only its public parameters, stamped with a key id.</summary>
-    /// <param name="pem">An RSA PEM (public, or private by mistake: only the public half survives).</param>
+    /// <summary>
+    /// Returns the PEM the algorithm reads: the inline EC PEM for ES384, otherwise the RSA PEM or the
+    /// contents of the RSA path; <see langword="null"/> when that material is not configured.
+    /// </summary>
+    /// <param name="algorithm">The key's algorithm.</param>
+    /// <param name="rsaPem">The inline RSA PEM.</param>
+    /// <param name="rsaPath">The path to an RSA PEM file.</param>
+    /// <param name="ecPem">The inline EC PEM.</param>
+    /// <returns>The PEM text, or <see langword="null"/>.</returns>
+    internal static string? ResolvePem(JwtSigningAlgorithm algorithm, string? rsaPem, string? rsaPath, string? ecPem)
+    {
+        if (!JwtAlgorithms.UsesEcKey(algorithm))
+        {
+            return ResolvePem(rsaPem, rsaPath);
+        }
+
+        return string.IsNullOrWhiteSpace(ecPem) ? null : ecPem;
+    }
+
+    /// <summary>Imports a PEM by algorithm and keeps only its public parameters, stamped with a key id.</summary>
+    /// <param name="algorithm">The key's algorithm (RS256 and PS256 read RSA, ES384 reads a P-384 key).</param>
+    /// <param name="pem">The PEM (public, or private by mistake: only the public half survives).</param>
     /// <param name="keyId">The <c>kid</c> to stamp on the key.</param>
     /// <returns>The public key.</returns>
-    internal static RsaSecurityKey CreatePublicKey(string pem, string keyId)
-    {
-        using var rsa = RSA.Create();
-        rsa.ImportFromPem(pem);
-
-        return new RsaSecurityKey(rsa.ExportParameters(includePrivateParameters: false))
-        {
-            KeyId = keyId,
-        };
-    }
+    internal static AsymmetricSecurityKey CreatePublicKey(JwtSigningAlgorithm algorithm, string pem, string keyId) =>
+        JwtKeyMaterial.CreatePublicKey(algorithm, pem, keyId);
 }

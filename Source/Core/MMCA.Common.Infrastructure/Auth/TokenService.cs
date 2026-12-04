@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
+using MMCA.Common.Auth;
 using MMCA.Common.Shared.Auth;
 using MMCA.Common.Shared.Auth.Permissions;
 
@@ -13,15 +14,16 @@ namespace MMCA.Common.Infrastructure.Auth;
 
 /// <summary>
 /// JWT token service that creates access tokens, refresh tokens, and validates expired tokens
-/// for the refresh flow. Supports both symmetric (HMAC-SHA256) and asymmetric (RSA-SHA256)
+/// for the refresh flow. Supports symmetric (HMAC-SHA256) and asymmetric (RS256, PS256, ES384)
 /// signing, selected via <see cref="JwtSettings.SigningAlgorithm"/>.
 /// <para>
-/// The default <see cref="JwtSigningAlgorithm.RS256"/> signs with
-/// <see cref="JwtSettings.RsaPrivateKeyPem"/> and validates with
-/// <see cref="JwtSettings.RsaPublicKeyPem"/>; other services validate via the JWKS endpoint
-/// exposing the same public key, which is what an extracted service needs. A single-process
-/// monolith can select <see cref="JwtSigningAlgorithm.HS256"/> instead, which reuses
-/// <see cref="JwtSettings.SecretForKey"/> (Base64-encoded HMAC key).
+/// The default <see cref="JwtSigningAlgorithm.RS256"/> (and <see cref="JwtSigningAlgorithm.PS256"/>)
+/// signs with <see cref="JwtSettings.RsaPrivateKeyPem"/> and validates with
+/// <see cref="JwtSettings.RsaPublicKeyPem"/>; <see cref="JwtSigningAlgorithm.ES384"/> uses the P-384
+/// pair <see cref="JwtSettings.EcPrivateKeyPem"/> and <see cref="JwtSettings.EcPublicKeyPem"/>. Other
+/// services validate via the JWKS endpoint exposing the same public key, which is what an extracted
+/// service needs. A single-process monolith can select <see cref="JwtSigningAlgorithm.HS256"/>
+/// instead, which reuses <see cref="JwtSettings.SecretForKey"/> (Base64-encoded HMAC key).
 /// </para>
 /// </summary>
 public sealed partial class TokenService : ITokenService, IDisposable
@@ -33,12 +35,12 @@ public sealed partial class TokenService : ITokenService, IDisposable
     private readonly SigningCredentials _signingCredentials;
     private readonly SecurityKey _validationKey;
     private readonly IReadOnlyList<SecurityKey> _additionalValidationKeys = [];
-    private readonly string _validationAlgorithm;
+    private readonly IReadOnlyList<string> _validationAlgorithms;
 
-    // Owned RSA instances kept alive for the service's lifetime. The RsaSecurityKey wrappers
+    // Owned RSA or ECDsa instances kept alive for the service's lifetime. The security-key wrappers
     // do not dispose them; disposing the service releases the underlying handles.
-    private readonly RSA? _ownedSigningRsa;
-    private readonly RSA? _ownedValidationRsa;
+    private readonly AsymmetricAlgorithm? _ownedSigningKey;
+    private readonly AsymmetricAlgorithm? _ownedValidationKey;
 
     /// <summary>
     /// Initializes the token service. The signing and validation keys are materialized once
@@ -65,7 +67,7 @@ public sealed partial class TokenService : ITokenService, IDisposable
     /// </param>
     /// <param name="jwksSettings">
     /// The bound <see cref="JwksSettings"/>, whose <see cref="JwksSettings.KeyId"/> becomes the
-    /// <c>kid</c> header of every RS256 token this service signs, so a validator reading the
+    /// <c>kid</c> header of every asymmetric token this service signs, so a validator reading the
     /// published JWKS document picks the right key by name instead of guessing. Optional so the
     /// service can be constructed directly in tests; when absent the JWKS default key id is used.
     /// </param>
@@ -85,11 +87,15 @@ public sealed partial class TokenService : ITokenService, IDisposable
         _timeProvider = timeProvider;
         _logger = logger;
 
-        if (jwtSettings.SigningAlgorithm == JwtSigningAlgorithm.RS256)
+        // An asymmetric issuer's refresh flow accepts every asymmetric algorithm, because a key
+        // rotation may change the algorithm and a token the previous key signed stays valid while
+        // that key is published. The HMAC issuer accepts HS256 only; the two lists never mix.
+        _validationAlgorithms = JwtAlgorithms.AcceptedFor(jwtSettings.SigningAlgorithm);
+
+        if (JwtAlgorithms.IsAsymmetric(jwtSettings.SigningAlgorithm))
         {
-            (_signingCredentials, _validationKey, _ownedSigningRsa, _ownedValidationRsa) =
-                BuildRsaCredentials(jwtSettings, jwksSettings?.Value.KeyId ?? new JwksSettings().KeyId);
-            _validationAlgorithm = SecurityAlgorithms.RsaSha256;
+            (_signingCredentials, _validationKey, _ownedSigningKey, _ownedValidationKey) =
+                BuildAsymmetricCredentials(jwtSettings, jwksSettings?.Value.KeyId ?? new JwksSettings().KeyId);
 
             // The previous (or staged next) keys published next to the current one. The refresh flow
             // validates a token this service signed, possibly with the key in force before a
@@ -100,7 +106,6 @@ public sealed partial class TokenService : ITokenService, IDisposable
         else
         {
             (_signingCredentials, _validationKey) = BuildHmacCredentials(jwtSettings);
-            _validationAlgorithm = SecurityAlgorithms.HmacSha256;
         }
     }
 
@@ -198,8 +203,9 @@ public sealed partial class TokenService : ITokenService, IDisposable
     /// <remarks>
     /// Validates everything except lifetime — this is intentional because the method's purpose
     /// is to extract claims from an expired access token during the refresh flow.
-    /// The algorithm is explicitly verified to prevent token substitution attacks (an attacker
-    /// cannot swap an HS256 token signed with the public key for an RS256 token).
+    /// The algorithm is explicitly verified against the one list this issuer's key type accepts
+    /// (asymmetric or HMAC, never both), so an HS256 token signed with a public key as the secret is
+    /// refused by an asymmetric issuer.
     /// </remarks>
     public ClaimsPrincipal? GetPrincipalFromExpiredToken(string token)
     {
@@ -215,7 +221,7 @@ public sealed partial class TokenService : ITokenService, IDisposable
             ValidAudience = _jwtSettings.Audience,
             IssuerSigningKey = _validationKey,
             IssuerSigningKeys = _additionalValidationKeys,
-            ValidAlgorithms = [_validationAlgorithm],
+            ValidAlgorithms = _validationAlgorithms,
         };
 
         var tokenHandler = new JwtSecurityTokenHandler();
@@ -225,7 +231,7 @@ public sealed partial class TokenService : ITokenService, IDisposable
             var principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out var securityToken);
 
             if (securityToken is not JwtSecurityToken jwtSecurityToken ||
-                !jwtSecurityToken.Header.Alg.Equals(_validationAlgorithm, StringComparison.Ordinal))
+                !_validationAlgorithms.Contains(jwtSecurityToken.Header.Alg, StringComparer.Ordinal))
             {
                 return null;
             }
@@ -252,8 +258,8 @@ public sealed partial class TokenService : ITokenService, IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        _ownedSigningRsa?.Dispose();
-        _ownedValidationRsa?.Dispose();
+        _ownedSigningKey?.Dispose();
+        _ownedValidationKey?.Dispose();
     }
 
     private static (SigningCredentials Signing, SecurityKey Validation) BuildHmacCredentials(JwtSettings jwtSettings)
@@ -265,62 +271,74 @@ public sealed partial class TokenService : ITokenService, IDisposable
         return (signing, symmetricKey);
     }
 
-    private static (SigningCredentials Signing, SecurityKey Validation, RSA SigningRsa, RSA ValidationRsa) BuildRsaCredentials(
+    private static (SigningCredentials Signing, SecurityKey Validation, AsymmetricAlgorithm SigningKey, AsymmetricAlgorithm ValidationKey) BuildAsymmetricCredentials(
         JwtSettings jwtSettings,
         string keyId)
     {
-        if (string.IsNullOrWhiteSpace(jwtSettings.RsaPrivateKeyPem))
+        var algorithm = jwtSettings.SigningAlgorithm;
+        var usesEcKey = JwtAlgorithms.UsesEcKey(algorithm);
+        var privateKeyPem = usesEcKey ? jwtSettings.EcPrivateKeyPem : jwtSettings.RsaPrivateKeyPem;
+        var publicKeyPem = usesEcKey ? jwtSettings.EcPublicKeyPem : jwtSettings.RsaPublicKeyPem;
+
+        if (string.IsNullOrWhiteSpace(privateKeyPem))
         {
             throw new InvalidOperationException(
-                "JwtSettings.RsaPrivateKeyPem is required when SigningAlgorithm is RS256.");
+                $"JwtSettings.{(usesEcKey ? nameof(JwtSettings.EcPrivateKeyPem) : nameof(JwtSettings.RsaPrivateKeyPem))} is required when SigningAlgorithm is {algorithm}.");
         }
 
-        var signingRsa = RSA.Create();
+        var signingKeyMaterial = ImportKey(usesEcKey, privateKeyPem);
         try
         {
-            signingRsa.ImportFromPem(jwtSettings.RsaPrivateKeyPem);
-
             // The key id travels into every token's `kid` header, and it is the same value
             // RsaJwksProvider stamps on the key it publishes at /.well-known/jwks.json. A validator
             // fetching that document can then select the key by name; without a kid it has to try
             // every published key, which silently stops working the moment a rotation publishes two.
-            var signingKey = new RsaSecurityKey(signingRsa) { KeyId = keyId };
-            var signingCredentials = new SigningCredentials(signingKey, SecurityAlgorithms.RsaSha256);
+            var signingKey = WrapKey(signingKeyMaterial, keyId);
+            var signingCredentials = new SigningCredentials(signingKey, JwtAlgorithms.ToSecurityAlgorithm(algorithm));
 
             // Validation key: prefer the configured public key. Fall back to deriving the
             // public key from the private key parameters so issuers without an explicit
-            // RsaPublicKeyPem still self-validate (refresh-token flow).
-            var validationRsa = RSA.Create();
+            // public key still self-validate (refresh-token flow).
+            var validationKeyMaterial = string.IsNullOrWhiteSpace(publicKeyPem)
+                ? PublicHalfOf(signingKeyMaterial)
+                : ImportKey(usesEcKey, publicKeyPem);
             try
             {
-                if (!string.IsNullOrWhiteSpace(jwtSettings.RsaPublicKeyPem))
-                {
-                    validationRsa.ImportFromPem(jwtSettings.RsaPublicKeyPem);
-                }
-                else
-                {
-                    var publicParameters = signingRsa.ExportParameters(includePrivateParameters: false);
-                    validationRsa.ImportParameters(publicParameters);
-                }
-
                 // Same key id on the validation key: the refresh flow validates this service's own
                 // tokens, and a key whose id matches the token's kid resolves on the first attempt
                 // instead of falling through the "try every configured key" path.
-                var validationKey = new RsaSecurityKey(validationRsa) { KeyId = keyId };
-                return (signingCredentials, validationKey, signingRsa, validationRsa);
+                var validationKey = WrapKey(validationKeyMaterial, keyId);
+                return (signingCredentials, validationKey, signingKeyMaterial, validationKeyMaterial);
             }
             catch
             {
-                validationRsa.Dispose();
+                validationKeyMaterial.Dispose();
                 throw;
             }
         }
         catch
         {
-            signingRsa.Dispose();
+            signingKeyMaterial.Dispose();
             throw;
         }
     }
+
+    private static AsymmetricAlgorithm ImportKey(bool usesEcKey, string pem) =>
+        usesEcKey ? JwtKeyMaterial.ImportP384(pem) : JwtKeyMaterial.ImportRsa(pem);
+
+    private static AsymmetricSecurityKey WrapKey(AsymmetricAlgorithm keyMaterial, string keyId) => keyMaterial switch
+    {
+        ECDsa ecdsa => new ECDsaSecurityKey(ecdsa) { KeyId = keyId },
+        RSA rsa => new RsaSecurityKey(rsa) { KeyId = keyId },
+        _ => throw new NotSupportedException($"Unsupported key type {keyMaterial.GetType().Name}."),
+    };
+
+    private static AsymmetricAlgorithm PublicHalfOf(AsymmetricAlgorithm keyMaterial) => keyMaterial switch
+    {
+        ECDsa ecdsa => ECDsa.Create(ecdsa.ExportParameters(includePrivateParameters: false)),
+        RSA rsa => RSA.Create(rsa.ExportParameters(includePrivateParameters: false)),
+        _ => throw new NotSupportedException($"Unsupported key type {keyMaterial.GetType().Name}."),
+    };
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Expired-token validation failed with an unexpected exception; the token is refused as if it were invalid.")]
     private static partial void LogUnexpectedValidationFailure(ILogger logger, Exception exception);
