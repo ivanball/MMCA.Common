@@ -9,6 +9,7 @@ and are the git release tags (see [the published versioning policy](https://ivan
 ### Added
 
 - **`PagePermissionRouteAuthorizationTestsBase`** (MMCA.Common.Testing.Architecture): the permission twin of `RouteAuthorizationTestsBase`. A subclass maps each governed routable page to the permission it must state, and the gate fails a page that lacks `[HasPagePermission("<that permission>")]` or carries `[AllowAnonymous]`, with the same non-vacuity floor. Lets a UI move its admin pages from role gates to capability gates without losing the fitness rule.
+- **`NavigationContractTestsBase.PermissionConstantsTypes`** (MMCA.Common.Testing.UI): the permission form of the navigation contract now accepts several permission constants classes, for an application whose pages draw on more than one module's permissions. It defaults to `PermissionConstantsType` alone, so a subclass overriding only the single type behaves as before.
 
 ## [1.332.0] - 2026-12-04
 

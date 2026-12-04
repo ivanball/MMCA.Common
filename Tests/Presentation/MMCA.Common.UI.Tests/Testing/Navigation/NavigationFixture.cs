@@ -19,6 +19,15 @@ public static class FixturePermissions
 }
 
 /// <summary>
+/// A second permission constants class, as a module of a multi-module application declares its own:
+/// listed in <c>PermissionConstantsTypes</c> alongside <see cref="FixturePermissions"/>.
+/// </summary>
+public static class FixtureAuditPermissions
+{
+    public const string AuditView = "audit:view";
+}
+
+/// <summary>
 /// A UI module the guard gate finds through REFLECTION: the fixture tree holds a source file
 /// declaring a class of this name inside a folder whose project file is named after this test
 /// assembly, so the gate loads this type instead of reading the text. <see cref="Items"/> is what

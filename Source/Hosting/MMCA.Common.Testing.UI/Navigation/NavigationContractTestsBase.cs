@@ -21,7 +21,7 @@ namespace MMCA.Common.Testing.UI.Navigation;
 /// The contract has four access forms, one per page: <c>[AllowAnonymous]</c> (Access
 /// <see cref="AnonymousAccess"/>), a bare <c>[Authorize]</c> (<see cref="AuthenticatedAccess"/>),
 /// <c>[Authorize(Roles = RoleNames.X)]</c> (the role's value, which must be one of
-/// <see cref="PageRoles"/>), and, only when <see cref="PermissionConstantsType"/> is set,
+/// <see cref="PageRoles"/>), and, only when <see cref="PermissionConstantsTypes"/> is not empty,
 /// <c>[HasPagePermission(Permissions.X)]</c> (<see cref="PermissionAccessPrefix"/> plus the
 /// permission's value).
 /// </para>
@@ -83,6 +83,18 @@ public abstract partial class NavigationContractTestsBase
     /// switches the permission form off: a page guarded that way is then not a contract form.
     /// </summary>
     protected virtual Type? PermissionConstantsType => null;
+
+    /// <summary>
+    /// Every permission constants class a <c>[HasPagePermission(...)]</c> guard may name, for an
+    /// application whose pages draw on several modules' permissions (for example
+    /// <c>[typeof(CatalogPermissions), typeof(SalesPermissions), typeof(AdministrationPermissions)]</c>).
+    /// Defaults to <see cref="PermissionConstantsType"/> alone (empty when that is unset), so a
+    /// subclass overriding only the single type behaves exactly as before. A guard resolves through
+    /// the class whose simple name it uses; an Access cell is valid when any listed class declares
+    /// its value. Empty switches the permission form off.
+    /// </summary>
+    protected virtual IReadOnlyCollection<Type> PermissionConstantsTypes =>
+        PermissionConstantsType is { } single ? [single] : [];
 
     /// <summary>The repo-relative folder holding the <c>.razor</c> pages.</summary>
     protected virtual string SourceRoot => "Source";
@@ -361,41 +373,43 @@ public abstract partial class NavigationContractTestsBase
         return value is not null && PageRoles.Contains(value, StringComparer.Ordinal) ? value : null;
     }
 
-    // "Permissions.X", resolved through PermissionConstantsType; off when that type is not set.
+    // "Permissions.X", resolved through the listed permission class whose simple name the guard uses;
+    // off when PermissionConstantsTypes is empty.
     private string? ResolvePermission(string arguments)
     {
-        var permissionType = PermissionConstantsType;
-        if (permissionType is null || ConstantArgumentRegex.Match(arguments) is not { Success: true } match || !NamesType(match.Groups["type"].Value, permissionType))
+        if (ConstantArgumentRegex.Match(arguments) is not { Success: true } match)
         {
             return null;
         }
 
-        return ReadConstant(permissionType, match.Groups["member"].Value);
+        var permissionType = PermissionConstantsTypes.FirstOrDefault(type => NamesType(match.Groups["type"].Value, type));
+        return permissionType is null ? null : ReadConstant(permissionType, match.Groups["member"].Value);
     }
 
     // An Access cell is Anonymous, Authenticated, one of the page roles, or "Permission: " followed by
-    // a real permission value when the permission form is on.
+    // a value one of the listed permission classes declares, when the permission form is on.
     private bool IsValidAccess(string access) =>
         string.Equals(access, AnonymousAccess, StringComparison.Ordinal)
         || string.Equals(access, AuthenticatedAccess, StringComparison.Ordinal)
         || PageRoles.Contains(access, StringComparer.Ordinal)
-        || PermissionConstantsType is { } permissionType
-            && access.StartsWith(PermissionAccessPrefix, StringComparison.Ordinal)
-            && ReadConstants(permissionType).Contains(access[PermissionAccessPrefix.Length..], StringComparer.Ordinal);
+        || access.StartsWith(PermissionAccessPrefix, StringComparison.Ordinal)
+            && PermissionConstantsTypes.Any(type => ReadConstants(type).Contains(access[PermissionAccessPrefix.Length..], StringComparer.Ordinal));
+
+    private string PermissionTypeNames() => string.Join("|", PermissionConstantsTypes.Select(type => type.Name));
 
     private string DescribeForms()
     {
         var forms = $"[AllowAnonymous], [Authorize], [Authorize(Roles = {RoleNamesType.Name}.X)] for a role in [{string.Join(", ", PageRoles)}]";
-        return PermissionConstantsType is { } permissionType
-            ? $"{forms} or [HasPagePermission({permissionType.Name}.X)]"
+        return PermissionConstantsTypes.Count > 0
+            ? $"{forms} or [HasPagePermission({PermissionTypeNames()}.X)]"
             : forms;
     }
 
     private string DescribeAccessWords()
     {
         var words = $"{AnonymousAccess}, {AuthenticatedAccess}, {string.Join(", ", PageRoles)}";
-        return PermissionConstantsType is { } permissionType
-            ? $"{words} or {PermissionAccessPrefix}<a {permissionType.Name} value>"
+        return PermissionConstantsTypes.Count > 0
+            ? $"{words} or {PermissionAccessPrefix}<a {PermissionTypeNames()} value>"
             : words;
     }
 
