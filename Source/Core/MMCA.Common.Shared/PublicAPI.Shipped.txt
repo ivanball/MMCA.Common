@@ -308,10 +308,14 @@ MMCA.Common.Shared.Auth.Requests.ChangePreferencesRequest.Theme.init -> void
 MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest
 MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.ConfirmEmailRequest() -> void
 MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.ConfirmEmailRequest(string! Email, string! Token) -> void
+MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.CurrentPassword.get -> string?
+MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.CurrentPassword.init -> void
 MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.Deconstruct(out string! Email, out string! Token) -> void
 MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.Email.get -> string!
 MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.Email.init -> void
 MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.Equals(MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest other) -> bool
+MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.NewPassword.get -> string?
+MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.NewPassword.init -> void
 MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.Token.get -> string!
 MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.Token.init -> void
 MMCA.Common.Shared.Auth.Requests.EndSessionRequest
@@ -342,6 +346,8 @@ MMCA.Common.Shared.Auth.Requests.LoginRequest.TwoFactorCode.init -> void
 MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest
 MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.Code.get -> string!
 MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.Code.init -> void
+MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.CodeVerifier.get -> string?
+MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.CodeVerifier.init -> void
 MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.Deconstruct(out string! Code) -> void
 MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.Equals(MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest other) -> bool
 MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.OAuthCodeExchangeRequest() -> void
@@ -1064,6 +1070,7 @@ const MMCA.Common.Shared.Auth.AuthClaimTypes.TokenUseMachine = "machine" -> stri
 const MMCA.Common.Shared.Auth.AuthClaimTypes.ViewAsActor = "act_sub" -> string!
 const MMCA.Common.Shared.Auth.AuthClaimTypes.ViewAsGrant = "vag" -> string!
 const MMCA.Common.Shared.Auth.AuthErrorCodes.EmailAlreadyExists = "Auth.EmailAlreadyExists" -> string!
+const MMCA.Common.Shared.Auth.AuthErrorCodes.EmailConfirmationPasswordRequired = "EmailConfirmation.PasswordRequired" -> string!
 const MMCA.Common.Shared.Auth.AuthErrorCodes.EmailNotConfirmed = "Authentication.EmailNotConfirmed" -> string!
 const MMCA.Common.Shared.Auth.AuthErrorCodes.MultiFactorRequired = "Authorization.MultiFactorRequired" -> string!
 const MMCA.Common.Shared.Auth.AuthErrorCodes.TermsNotAccepted = "Auth.TermsNotAccepted" -> string!

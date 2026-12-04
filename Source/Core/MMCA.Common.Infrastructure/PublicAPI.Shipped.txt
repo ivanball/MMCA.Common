@@ -4,10 +4,15 @@ MMCA.Common.Infrastructure.Auth.EmailConfirmationTokenService
 MMCA.Common.Infrastructure.Auth.EmailConfirmationTokenService.EmailConfirmationTokenService(MMCA.Common.Application.Interfaces.ICacheService! cacheService, MMCA.Common.Application.Interfaces.ICounterStore! counterStore, Microsoft.Extensions.Options.IOptions<MMCA.Common.Application.Auth.EmailConfirmation.EmailConfirmationSettings!>! settings, System.TimeProvider! timeProvider) -> void
 MMCA.Common.Infrastructure.Auth.EmailConfirmationTokenService.IssueAsync(string! email, int userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<string!>!>!
 MMCA.Common.Infrastructure.Auth.EmailConfirmationTokenService.ValidateAndConsumeAsync(string! email, string! token, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<int>!>!
+MMCA.Common.Infrastructure.Auth.EmailConfirmationTokenService.ValidateAsync(string! email, string! token, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<int>!>!
 MMCA.Common.Infrastructure.Auth.IJwksProvider
 MMCA.Common.Infrastructure.Auth.IJwksProvider.GetJsonWebKeySet() -> Microsoft.IdentityModel.Tokens.JsonWebKeySet!
 MMCA.Common.Infrastructure.Auth.JwksAdditionalKey
-MMCA.Common.Infrastructure.Auth.JwksAdditionalKey.CreateValidationKey() -> Microsoft.IdentityModel.Tokens.RsaSecurityKey!
+MMCA.Common.Infrastructure.Auth.JwksAdditionalKey.Algorithm.get -> MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm
+MMCA.Common.Infrastructure.Auth.JwksAdditionalKey.Algorithm.init -> void
+MMCA.Common.Infrastructure.Auth.JwksAdditionalKey.CreateValidationKey() -> Microsoft.IdentityModel.Tokens.AsymmetricSecurityKey!
+MMCA.Common.Infrastructure.Auth.JwksAdditionalKey.EcPublicKeyPem.get -> string?
+MMCA.Common.Infrastructure.Auth.JwksAdditionalKey.EcPublicKeyPem.init -> void
 MMCA.Common.Infrastructure.Auth.JwksAdditionalKey.JwksAdditionalKey() -> void
 MMCA.Common.Infrastructure.Auth.JwksAdditionalKey.KeyId.get -> string!
 MMCA.Common.Infrastructure.Auth.JwksAdditionalKey.KeyId.init -> void
@@ -18,7 +23,9 @@ MMCA.Common.Infrastructure.Auth.JwksAdditionalKey.RsaPublicKeyPem.init -> void
 MMCA.Common.Infrastructure.Auth.JwksSettings
 MMCA.Common.Infrastructure.Auth.JwksSettings.AdditionalKeys.get -> System.Collections.Generic.IReadOnlyList<MMCA.Common.Infrastructure.Auth.JwksAdditionalKey!>!
 MMCA.Common.Infrastructure.Auth.JwksSettings.AdditionalKeys.init -> void
-MMCA.Common.Infrastructure.Auth.JwksSettings.CreateAdditionalValidationKeys() -> System.Collections.Generic.IReadOnlyList<Microsoft.IdentityModel.Tokens.RsaSecurityKey!>!
+MMCA.Common.Infrastructure.Auth.JwksSettings.CreateAdditionalValidationKeys() -> System.Collections.Generic.IReadOnlyList<Microsoft.IdentityModel.Tokens.AsymmetricSecurityKey!>!
+MMCA.Common.Infrastructure.Auth.JwksSettings.EcPublicKeyPem.get -> string?
+MMCA.Common.Infrastructure.Auth.JwksSettings.EcPublicKeyPem.init -> void
 MMCA.Common.Infrastructure.Auth.JwksSettings.Enabled.get -> bool
 MMCA.Common.Infrastructure.Auth.JwksSettings.Enabled.init -> void
 MMCA.Common.Infrastructure.Auth.JwksSettings.JwksSettings() -> void
@@ -34,9 +41,15 @@ MMCA.Common.Infrastructure.Auth.JwtSettings.AccessTokenExpirationMinutes.get -> 
 MMCA.Common.Infrastructure.Auth.JwtSettings.AccessTokenExpirationMinutes.init -> void
 MMCA.Common.Infrastructure.Auth.JwtSettings.Audience.get -> string!
 MMCA.Common.Infrastructure.Auth.JwtSettings.Audience.init -> void
+MMCA.Common.Infrastructure.Auth.JwtSettings.EcPrivateKeyPem.get -> string?
+MMCA.Common.Infrastructure.Auth.JwtSettings.EcPrivateKeyPem.init -> void
+MMCA.Common.Infrastructure.Auth.JwtSettings.EcPublicKeyPem.get -> string?
+MMCA.Common.Infrastructure.Auth.JwtSettings.EcPublicKeyPem.init -> void
 MMCA.Common.Infrastructure.Auth.JwtSettings.Issuer.get -> string!
 MMCA.Common.Infrastructure.Auth.JwtSettings.Issuer.init -> void
 MMCA.Common.Infrastructure.Auth.JwtSettings.JwtSettings() -> void
+MMCA.Common.Infrastructure.Auth.JwtSettings.MinimumRsaKeySizeBits.get -> int
+MMCA.Common.Infrastructure.Auth.JwtSettings.MinimumRsaKeySizeBits.init -> void
 MMCA.Common.Infrastructure.Auth.JwtSettings.RefreshTokenExpirationDays.get -> int
 MMCA.Common.Infrastructure.Auth.JwtSettings.RefreshTokenExpirationDays.init -> void
 MMCA.Common.Infrastructure.Auth.JwtSettings.RsaPrivateKeyPem.get -> string?
@@ -49,7 +62,9 @@ MMCA.Common.Infrastructure.Auth.JwtSettings.SigningAlgorithm.get -> MMCA.Common.
 MMCA.Common.Infrastructure.Auth.JwtSettings.SigningAlgorithm.init -> void
 MMCA.Common.Infrastructure.Auth.JwtSettings.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
 MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm
+MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm.ES384 = 3 -> MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm
 MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm.HS256 = 0 -> MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm
+MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm.PS256 = 2 -> MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm
 MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm.RS256 = 1 -> MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm
 MMCA.Common.Infrastructure.Auth.LoginProtectionService
 MMCA.Common.Infrastructure.Auth.LoginProtectionService.CheckLockoutAsync(string! email, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
@@ -81,7 +96,7 @@ MMCA.Common.Infrastructure.Auth.PasswordResetTokenService.PasswordResetTokenServ
 MMCA.Common.Infrastructure.Auth.PasswordResetTokenService.ValidateAndConsumeAsync(string! email, string! token, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<int>!>!
 MMCA.Common.Infrastructure.Auth.RsaJwksProvider
 MMCA.Common.Infrastructure.Auth.RsaJwksProvider.GetJsonWebKeySet() -> Microsoft.IdentityModel.Tokens.JsonWebKeySet!
-MMCA.Common.Infrastructure.Auth.RsaJwksProvider.RsaJwksProvider(Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Auth.JwksSettings!>! options) -> void
+MMCA.Common.Infrastructure.Auth.RsaJwksProvider.RsaJwksProvider(Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Auth.JwksSettings!>! options, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Auth.JwtSettings!>? jwtOptions = null) -> void
 MMCA.Common.Infrastructure.Auth.SignInLinks.SignInLinkTokenService
 MMCA.Common.Infrastructure.Auth.SignInLinks.SignInLinkTokenService.IssueAsync(string! email, MMCA.Common.Application.Auth.SignInLinks.SignInLinkPurpose purpose, MMCA.Common.Application.Auth.SignInLinks.SignInLinkProfile? profile = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<string!>!>!
 MMCA.Common.Infrastructure.Auth.SignInLinks.SignInLinkTokenService.SignInLinkTokenService(MMCA.Common.Application.Interfaces.ICacheService! cacheService, MMCA.Common.Application.Interfaces.ICounterStore! counterStore, Microsoft.Extensions.Options.IOptions<MMCA.Common.Application.Auth.SignInLinks.SignInLinkSettings!>! settings, System.TimeProvider! timeProvider) -> void
