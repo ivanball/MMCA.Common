@@ -235,6 +235,7 @@ virtual MMCA.Common.Testing.UI.Navigation.NavItemGuardContractTestsBase.SourceRo
 virtual MMCA.Common.Testing.UI.Navigation.NavigationContractTestsBase.DefaultDocPath.get -> string!
 virtual MMCA.Common.Testing.UI.Navigation.NavigationContractTestsBase.PageRoles.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.UI.Navigation.NavigationContractTestsBase.PermissionConstantsType.get -> System.Type?
+virtual MMCA.Common.Testing.UI.Navigation.NavigationContractTestsBase.PermissionConstantsTypes.get -> System.Collections.Generic.IReadOnlyCollection<System.Type!>!
 virtual MMCA.Common.Testing.UI.Navigation.NavigationContractTestsBase.SourceRoot.get -> string!
 virtual MMCA.Common.Testing.UI.Pages.ConfirmEmailPageTestsBase.Email.get -> string!
 virtual MMCA.Common.Testing.UI.Pages.DataGridListPageTestsBase<TPage, TDto>.FirstRowHref.get -> string?

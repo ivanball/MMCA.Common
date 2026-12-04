@@ -341,6 +341,10 @@ MMCA.Common.Testing.Architecture.PageE2ECoverageTestsBase.RouteInventory_ShouldN
 MMCA.Common.Testing.Architecture.PageHeadingTestsBase
 MMCA.Common.Testing.Architecture.PageHeadingTestsBase.EveryRoutablePage_RendersExactlyOneH1() -> void
 MMCA.Common.Testing.Architecture.PageHeadingTestsBase.PageHeadingTestsBase() -> void
+MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase
+MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.GovernedPageSet_IsNotEmpty() -> void
+MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.GovernedPages_RequireDeclaredPermission() -> void
+MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.PagePermissionRouteAuthorizationTestsBase() -> void
 MMCA.Common.Testing.Architecture.PermissionCoverageTestsBase
 MMCA.Common.Testing.Architecture.PermissionCoverageTestsBase.NamedPermissions_ShouldBe_GrantedToARole() -> void
 MMCA.Common.Testing.Architecture.PermissionCoverageTestsBase.PermissionCoverageTestsBase() -> void
@@ -503,6 +507,8 @@ abstract MMCA.Common.Testing.Architecture.NamingConventionTestsBase.Map.get -> M
 abstract MMCA.Common.Testing.Architecture.PageE2ECoverageTestsBase.RepoRoot.get -> string!
 abstract MMCA.Common.Testing.Architecture.PageHeadingTestsBase.MinimumRoutablePages.get -> int
 abstract MMCA.Common.Testing.Architecture.PageHeadingTestsBase.RepoRoot.get -> string!
+abstract MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.RequiredPermissionFor(System.Type! pageType) -> string?
+abstract MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.TargetAssembly.get -> System.Reflection.Assembly!
 abstract MMCA.Common.Testing.Architecture.PermissionCoverageTestsBase.DeclaredPermissions.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 abstract MMCA.Common.Testing.Architecture.PermissionCoverageTestsBase.TargetAssemblies.get -> System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>!
 abstract MMCA.Common.Testing.Architecture.PiiConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
@@ -720,6 +726,7 @@ static MMCA.Common.Testing.Architecture.LayerRef.operator ==(MMCA.Common.Testing
 static MMCA.Common.Testing.Architecture.MessageBusBackpressureTestsBase.Check(string! service, string! appSettingsJson) -> System.Collections.Generic.IReadOnlyList<string!>!
 static MMCA.Common.Testing.Architecture.ObservabilityConventionTestsBase.HeadingNamesAlert(string! heading, string! key) -> bool
 static MMCA.Common.Testing.Architecture.PageHeadingTestsBase.FrameworkHeadingComponents.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.RequiresPermission(System.Type! type, string! permission) -> bool
 static MMCA.Common.Testing.Architecture.RouteAuthorizationTestsBase.HasAuthorizeAttribute(System.Type! type) -> bool
 static MMCA.Common.Testing.Architecture.RouteAuthorizationTestsBase.IsRoutablePage(System.Type! type) -> bool
 static MMCA.Common.Testing.Architecture.RouteAuthorizationTestsBase.RequiresRole(System.Type! type, string! role) -> bool
@@ -807,6 +814,7 @@ virtual MMCA.Common.Testing.Architecture.PageHeadingTestsBase.BranchedHeadingPag
 virtual MMCA.Common.Testing.Architecture.PageHeadingTestsBase.HeadingComponents.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.PageHeadingTestsBase.MarkupRoots.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.PageHeadingTestsBase.PagesWithoutHeading.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+virtual MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.MinimumGovernedPages.get -> int
 virtual MMCA.Common.Testing.Architecture.PermissionCoverageTestsBase.AdditionalReferencedPermissions.get -> System.Collections.Generic.IEnumerable<string!>!
 virtual MMCA.Common.Testing.Architecture.PermissionCoverageTestsBase.MinimumNamedPermissions.get -> int
 virtual MMCA.Common.Testing.Architecture.PiiConventionTestsBase.AnonymizableSamples.get -> System.Collections.Generic.IReadOnlyDictionary<System.Type!, System.Func<object!>!>!

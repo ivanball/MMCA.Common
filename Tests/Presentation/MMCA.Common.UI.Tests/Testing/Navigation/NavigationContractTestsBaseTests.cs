@@ -111,6 +111,49 @@ public sealed class NavigationContractTestsBaseTests : IDisposable
     }
 
     [Fact]
+    public void PermissionConstantsTypes_DefaultsToTheSingleType()
+    {
+        new FixtureContract(_fixture).ListedPermissionTypes.Should().Equal(typeof(FixturePermissions));
+        new FixtureContract(_fixture, permissions: false).ListedPermissionTypes.Should().BeEmpty(
+            "with no single type the permission form stays off");
+    }
+
+    [Fact]
+    public void SeveralPermissionTypes_EachResolveTheirOwnGuards_AndDocumentRows()
+    {
+        WriteAuditPage("FixtureAuditPermissions.AuditView");
+        var gate = new FixtureContract(_fixture, permissionTypes: [typeof(FixturePermissions), typeof(FixtureAuditPermissions)]);
+
+        RunAll(gate).Should().BeEmpty("a guard naming either listed class resolves, and a row naming either class's value is valid");
+        gate.DiscoverPageRoutes().Single(page => page.Route == "/audit").Access.Should().Be(
+            NavigationContractTestsBase.PermissionAccessPrefix + FixtureAuditPermissions.AuditView);
+    }
+
+    [Fact]
+    public void AGuardNamingAnUnlistedPermissionType_IsNotAContractForm()
+    {
+        WriteAuditPage("FixtureAuditPermissions.AuditView");
+        var gate = new FixtureContract(_fixture);
+
+        var act = gate.EveryRoutablePage_DeclaresARecognizedAccessAttribute;
+
+        act.Should().Throw<Exception>().WithMessage("*/audit*not one of the contract forms*",
+            "only the listed classes resolve a guard, so a module whose permissions are not listed cannot slip through");
+    }
+
+    [Fact]
+    public void AGuardResolves_ThroughTheClassItNames_NotAnyListedClass()
+    {
+        WriteAuditPage("FixturePermissions.AuditView");
+        var gate = new FixtureContract(_fixture, permissionTypes: [typeof(FixturePermissions), typeof(FixtureAuditPermissions)]);
+
+        var act = gate.EveryRoutablePage_DeclaresARecognizedAccessAttribute;
+
+        act.Should().Throw<Exception>().WithMessage("*/audit*not one of the contract forms*FixturePermissions|FixtureAuditPermissions*",
+            "FixturePermissions declares no AuditView, and the member is looked up on the class the guard names");
+    }
+
+    [Fact]
     public void AnUnknownPermissionInTheDocument_FailsTheTableFact()
     {
         _fixture.WriteContract(NavigationFixture.CleanContract.Replace(
@@ -265,6 +308,15 @@ public sealed class NavigationContractTestsBaseTests : IDisposable
         act.Should().Throw<Exception>().WithMessage("*at least 5 routable pages*");
     }
 
+    private void WriteAuditPage(string permissionExpression)
+    {
+        _fixture.WritePage("Audit", $"@page \"/audit\"\n@attribute [HasPagePermission({permissionExpression})]\n<h1>Audit</h1>\n");
+        _fixture.WriteContract(NavigationFixture.CleanContract.Replace(
+            "| `/reports/{Id:int}` | Reports | Permission: reports:view |",
+            "| `/reports/{Id:int}` | Reports | Permission: reports:view |\n| `/audit` | Audit | Permission: audit:view |",
+            StringComparison.Ordinal));
+    }
+
     private static List<string> RunAll(NavigationContractTestsBase gate)
     {
         Action[] facts =
@@ -296,6 +348,7 @@ public sealed class NavigationContractTestsBaseTests : IDisposable
     private sealed class FixtureContract(
         NavigationFixture fixture,
         bool permissions = true,
+        IReadOnlyCollection<Type>? permissionTypes = null,
         IReadOnlyCollection<string>? pageRoles = null,
         int minimumRoutes = 4) : NavigationContractTestsBase
     {
@@ -316,5 +369,9 @@ public sealed class NavigationContractTestsBaseTests : IDisposable
         protected override IReadOnlyCollection<string> PageRoles => pageRoles ?? base.PageRoles;
 
         protected override Type? PermissionConstantsType => permissions ? typeof(FixturePermissions) : null;
+
+        protected override IReadOnlyCollection<Type> PermissionConstantsTypes => permissionTypes ?? base.PermissionConstantsTypes;
+
+        public IReadOnlyCollection<Type> ListedPermissionTypes => PermissionConstantsTypes;
     }
 }
