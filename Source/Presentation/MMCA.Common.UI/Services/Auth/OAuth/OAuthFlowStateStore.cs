@@ -53,7 +53,45 @@ public sealed class OAuthFlowStateStore(ILocalCacheStore store, TimeProvider? ti
     /// blocked, private mode). The completion would then refuse the flow one redirect later with no
     /// diagnostic, so the failure is raised here, before the redirect, for the page to explain.
     /// </exception>
-    public async Task<string?> BeginAsync(CancellationToken cancellationToken = default)
+    public Task<string?> BeginAsync(CancellationToken cancellationToken = default) =>
+        BeginCoreAsync(codeVerifier: null, cancellationToken);
+
+    /// <summary>
+    /// Starts an attempt as <see cref="BeginAsync"/> does, and keeps <paramref name="codeVerifier"/>
+    /// with it: the proof-key verifier (RFC 7636) whose S256 challenge the caller sends on the
+    /// challenge URL, read back at the completion through <see cref="FindCodeVerifierAsync"/> and
+    /// presented at the code exchange. The native heads use it, since another app can receive their
+    /// custom-scheme completion redirect.
+    /// </summary>
+    /// <param name="codeVerifier">The verifier the caller generated for this attempt.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The state value, or <see langword="null"/> when the host has no durable storage.</returns>
+    /// <exception cref="InvalidOperationException">As for <see cref="BeginAsync"/>.</exception>
+    public Task<string?> BeginWithCodeVerifierAsync(string codeVerifier, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(codeVerifier);
+        return BeginCoreAsync(codeVerifier, cancellationToken);
+    }
+
+    /// <summary>
+    /// The proof-key verifier kept with the live attempt <paramref name="returnedState"/> names, without
+    /// consuming the attempt (<see cref="TryCompleteAsync"/> does that).
+    /// </summary>
+    /// <param name="returnedState">The state the completion redirect carried, if any.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The verifier, or <see langword="null"/> when no live attempt matches or it was started without one.</returns>
+    public async Task<string?> FindCodeVerifierAsync(string? returnedState, CancellationToken cancellationToken = default)
+    {
+        if (!store.IsAvailable || string.IsNullOrEmpty(returnedState))
+        {
+            return null;
+        }
+
+        var live = await ReadLiveAttemptsAsync(_timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        return live.Find(attempt => string.Equals(attempt.State, returnedState, StringComparison.Ordinal))?.CodeVerifier;
+    }
+
+    private async Task<string?> BeginCoreAsync(string? codeVerifier, CancellationToken cancellationToken)
     {
         if (!store.IsAvailable)
         {
@@ -63,7 +101,7 @@ public sealed class OAuthFlowStateStore(ILocalCacheStore store, TimeProvider? ti
         var state = RandomNumberGenerator.GetHexString(32, lowercase: true);
         var now = _timeProvider.GetUtcNow();
         var live = await ReadLiveAttemptsAsync(now, cancellationToken).ConfigureAwait(false);
-        List<PendingAttempt> attempts = [.. live.TakeLast(MaxPendingAttempts - 1), new PendingAttempt(state, now)];
+        List<PendingAttempt> attempts = [.. live.TakeLast(MaxPendingAttempts - 1), new PendingAttempt(state, now, codeVerifier)];
         await store.SetAsync(StorageKey, new PendingAttempts(attempts), cancellationToken).ConfigureAwait(false);
 
         // Read back: the browser store swallows a failed write, and an attempt that was never kept
@@ -131,7 +169,7 @@ public sealed class OAuthFlowStateStore(ILocalCacheStore store, TimeProvider? ti
             ? store.RemoveAsync(StorageKey, cancellationToken)
             : store.SetAsync(StorageKey, new PendingAttempts(attempts), cancellationToken);
 
-    private sealed record PendingAttempt(string State, DateTimeOffset StartedAt);
+    private sealed record PendingAttempt(string State, DateTimeOffset StartedAt, string? CodeVerifier = null);
 
     private sealed record PendingAttempts(IReadOnlyList<PendingAttempt>? Attempts);
 }

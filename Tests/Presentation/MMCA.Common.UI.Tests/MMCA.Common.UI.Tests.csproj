@@ -35,6 +35,7 @@
     <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\Files\MauiSensitiveFileSaver.cs" Link="Linked\MauiSensitiveFileSaver.cs" />
     <!-- Same reason: the device JSON cache, which the offline write queue persists through (MauiLocalCacheStoreTests). -->
     <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\DeviceStorage\MauiLocalCacheStore.cs" Link="Linked\MauiLocalCacheStore.cs" />
+    <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\DeviceStorage\ILocalCacheKeyStore.cs" Link="Linked\ILocalCacheKeyStore.cs" />
     <!-- Same reason: the notification-tap route rule, applied at schedule time and on tap (NotificationTapRouteTests). -->
     <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\Notifications\NotificationTapRoute.cs" Link="Linked\NotificationTapRoute.cs" />
   </ItemGroup>

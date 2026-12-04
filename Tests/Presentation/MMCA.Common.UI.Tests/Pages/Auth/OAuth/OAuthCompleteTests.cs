@@ -65,13 +65,13 @@ public sealed class OAuthCompleteTests : BunitTestBase
     public async Task BoundCode_IsExchanged_AndLandsOnTheReturnUrl()
     {
         var state = await _flowState.BeginAsync(Xunit.TestContext.Current.CancellationToken);
-        _auth.Setup(a => a.ExchangeOAuthCodeAsync("c-1", It.IsAny<CancellationToken>()))
+        _auth.Setup(a => a.ExchangeOAuthCodeAsync("c-1", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(Signed));
 
         var cut = RenderAt($"/auth/oauth-complete?code=c-1&state={state}&returnUrl=%2Forders%3Fpage%3D2");
 
         await cut.WaitForAssertionAsync(() => CurrentPathAndQuery().Should().Be("/orders?page=2"));
-        _auth.Verify(a => a.ExchangeOAuthCodeAsync("c-1", It.IsAny<CancellationToken>()), Times.Once());
+        _auth.Verify(a => a.ExchangeOAuthCodeAsync("c-1", It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once());
         cut.FindAll("[role=alert]").Should().BeEmpty();
     }
 
@@ -79,7 +79,7 @@ public sealed class OAuthCompleteTests : BunitTestBase
     public async Task BoundCode_WithAnOffSiteReturnUrl_LandsOnTheRoot()
     {
         var state = await _flowState.BeginAsync(Xunit.TestContext.Current.CancellationToken);
-        _auth.Setup(a => a.ExchangeOAuthCodeAsync("c-1", It.IsAny<CancellationToken>()))
+        _auth.Setup(a => a.ExchangeOAuthCodeAsync("c-1", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(Signed));
 
         var cut = RenderAt($"/auth/oauth-complete?code=c-1&state={state}&returnUrl=https%3A%2F%2Fevil.example%2F");
@@ -91,7 +91,7 @@ public sealed class OAuthCompleteTests : BunitTestBase
     public async Task ExchangeRefused_ShowsTheApisMessage_AndStays()
     {
         var state = await _flowState.BeginAsync(Xunit.TestContext.Current.CancellationToken);
-        _auth.Setup(a => a.ExchangeOAuthCodeAsync("c-1", It.IsAny<CancellationToken>()))
+        _auth.Setup(a => a.ExchangeOAuthCodeAsync("c-1", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<AuthenticationResponse>(
                 Error.Unauthorized("Authentication.InvalidExchangeCode", "The code was already used.", "Test")));
 
@@ -106,7 +106,7 @@ public sealed class OAuthCompleteTests : BunitTestBase
     public async Task ExchangeThrowing_ShowsTheGenericFailure_AndStays()
     {
         var state = await _flowState.BeginAsync(Xunit.TestContext.Current.CancellationToken);
-        _auth.Setup(a => a.ExchangeOAuthCodeAsync("c-1", It.IsAny<CancellationToken>()))
+        _auth.Setup(a => a.ExchangeOAuthCodeAsync("c-1", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new HttpRequestException("network down"));
 
         var cut = RenderAt($"/auth/oauth-complete?code=c-1&state={state}");
@@ -136,5 +136,5 @@ public sealed class OAuthCompleteTests : BunitTestBase
     private string CurrentPathAndQuery() => new Uri(Services.GetRequiredService<NavigationManager>().Uri).PathAndQuery;
 
     private void VerifyNoExchange() =>
-        _auth.Verify(a => a.ExchangeOAuthCodeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never());
+        _auth.Verify(a => a.ExchangeOAuthCodeAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never());
 }

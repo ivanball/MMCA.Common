@@ -27,7 +27,13 @@ public interface IAuthUIService
     /// authentication token pair via <c>auth/oauth/exchange</c>, stores the tokens, and notifies
     /// auth state. Keeps tokens out of the address bar.
     /// </summary>
-    Task<Result<AuthenticationResponse>> ExchangeOAuthCodeAsync(string code, CancellationToken cancellationToken = default);
+    /// <param name="code">The single-use completion code.</param>
+    /// <param name="codeVerifier">
+    /// The proof-key verifier kept with the attempt (<c>OAuthFlowStateStore.FindCodeVerifierAsync</c>), required when the
+    /// sign-in was started with its S256 challenge (the native heads); <see langword="null"/> for a flow started without one.
+    /// </param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<Result<AuthenticationResponse>> ExchangeOAuthCodeAsync(string code, string? codeVerifier, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Signs out this device: revokes this device's server-side refresh session through

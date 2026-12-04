@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MMCA.Common.UI.Maui.Capabilities.Auth;
 using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
 
 namespace MMCA.Common.UI.Maui.Capabilities.DeviceStorage;
@@ -41,6 +42,12 @@ public sealed class MauiDevicePreferences : IDevicePreferences
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
         Preferences.Default.Set(KeyPrefix + key, JsonSerializer.Serialize(value));
+        if (string.Equals(key, DevicePreferenceKeys.AppLockEnabled, StringComparison.Ordinal))
+        {
+            // Snapshot protection follows app lock from this write on, not from the next launch.
+            AppSnapshotProtection.SetEnabled(value is true);
+        }
+
         return Task.CompletedTask;
     }
 
@@ -50,6 +57,11 @@ public sealed class MauiDevicePreferences : IDevicePreferences
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
         Preferences.Default.Remove(KeyPrefix + key);
+        if (string.Equals(key, DevicePreferenceKeys.AppLockEnabled, StringComparison.Ordinal))
+        {
+            AppSnapshotProtection.SetEnabled(false);
+        }
+
         return Task.CompletedTask;
     }
 }

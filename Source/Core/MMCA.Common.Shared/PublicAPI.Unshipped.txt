@@ -4,3 +4,5 @@ MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.CurrentPassword.init -> voi
 MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.NewPassword.get -> string?
 MMCA.Common.Shared.Auth.Requests.ConfirmEmailRequest.NewPassword.init -> void
 const MMCA.Common.Shared.Auth.AuthErrorCodes.EmailConfirmationPasswordRequired = "EmailConfirmation.PasswordRequired" -> string!
+MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.CodeVerifier.get -> string?
+MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.CodeVerifier.init -> void
