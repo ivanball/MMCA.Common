@@ -13,8 +13,10 @@ namespace MMCA.Common.Architecture.Tests.Governance;
 /// It also pins the security posture of the sample and of the release pipeline: Entra-only SQL with no
 /// allow-all rule, a purge-protected default-deny Key Vault, audit diagnostics and the sign-in alert,
 /// and the release workflow's per-job permissions, publish jobs that run no repository code, pinned
-/// actions, provenance and the attached SBOM. Those are the properties a contributor could otherwise
-/// remove with every other gate staying green.
+/// actions, provenance and the attached SBOM, and the controls in front of the irreversible publish:
+/// the <c>release</c> environment on both publish jobs, which need both pack jobs, the
+/// vMAJOR.MINOR.PATCH tag gate and the merged-main ancestry check. Those are the properties a
+/// contributor could otherwise remove with every other gate staying green.
 /// </para>
 /// </summary>
 public sealed partial class SampleDeploymentObservabilityTests : ObservabilityConventionTestsBase
@@ -23,8 +25,14 @@ public sealed partial class SampleDeploymentObservabilityTests : ObservabilityCo
     private const string CiWorkflowResource = "workflows.ci.yml";
     private const string LoadTestsWorkflowResource = "workflows.load-tests.yml";
 
+    // The one accepted release tag shape, exactly as the bash gate spells it.
+    private const string TagGate = """[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]""";
+
     // The release jobs that hold the nuget.org OIDC identity. Everything else runs without it.
     private static readonly string[] PublishJobs = ["publish", "publish-maui"];
+
+    // The release jobs that build, test and pack; every publish job needs both.
+    private static readonly string[] PackJobs = ["pack", "pack-maui"];
 
     protected override string BicepResource => "samples.deployment.main.bicep";
 
@@ -133,6 +141,59 @@ public sealed partial class SampleDeploymentObservabilityTests : ObservabilityCo
         jobs["github-release"].Should().MatchRegex(@"gh release create [^\r\n]*\$\{sboms\[@\]\}", because: "the CycloneDX SBOMs must be attached to the GitHub release, not left to expire as workflow artifacts");
     }
 
+    [Fact]
+    public void ReleaseWorkflow_PublishJobsWaitOnTheReleaseEnvironment_AndNeedBothPackJobs()
+    {
+        var jobs = Jobs(Read(ReleaseWorkflowResource));
+
+        foreach (var name in PublishJobs)
+        {
+            ReleaseEnvironmentRegex.IsMatch(jobs[name]).Should().BeTrue(
+                because: $"'{name}' pushes to nuget.org, where a version can never be withdrawn, so it must wait on the release environment's protection rules");
+            NeedsOf(jobs[name]).Should().BeEquivalentTo(
+                PackJobs,
+                because: $"'{name}' must not push any package of the lockstep set until every gate of both pack jobs has passed");
+        }
+    }
+
+    [Fact]
+    public void ReleaseWorkflow_GatesTheTagShapeBeforeAnythingElse()
+    {
+        var jobs = Jobs(Read(ReleaseWorkflowResource));
+
+        foreach (var name in PackJobs)
+        {
+            var body = jobs[name];
+            var gate = body.IndexOf(TagGate, StringComparison.Ordinal);
+
+            gate.Should().BeGreaterThanOrEqualTo(0, because: $"'{name}' must refuse any tag that is not exactly vMAJOR.MINOR.PATCH");
+            gate.Should().BeLessThan(
+                body.IndexOf("actions/checkout", StringComparison.Ordinal),
+                because: $"'{name}' must validate the tag before it checks out or runs anything");
+        }
+
+        jobs["github-release"].Should().Contain(TagGate, because: "the release job re-validates the tag it names the release after");
+    }
+
+    [Fact]
+    public void ReleaseWorkflow_PackJobsRefuseATagNotOnMergedMain()
+    {
+        var jobs = Jobs(Read(ReleaseWorkflowResource));
+
+        foreach (var name in PackJobs)
+        {
+            var body = jobs[name];
+
+            body.Should().MatchRegex(@"(?m)^\s*fetch-depth:\s*0\b", because: $"'{name}' needs full history to prove the tagged commit is reachable from main");
+            body.Should().Contain(
+                "git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+                because: $"'{name}' must compare against the real main tip");
+            body.Should().Contain(
+                """git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main""",
+                because: $"a tag is pushed outside the PR flow, so '{name}' must refuse a commit that did not land on main through a PR");
+        }
+    }
+
     [Theory]
     [InlineData(ReleaseWorkflowResource)]
     [InlineData(CiWorkflowResource)]
@@ -201,6 +262,15 @@ public sealed partial class SampleDeploymentObservabilityTests : ObservabilityCo
         return jobs;
     }
 
+    /// <summary>The job ids one job body names under <c>needs:</c>, in either the list or the single-id form.</summary>
+    private static List<string> NeedsOf(string jobBody)
+    {
+        var needs = NeedsRegex.Match(jobBody);
+        needs.Success.Should().BeTrue(because: "the job must declare what it needs");
+
+        return [.. needs.Groups["list"].Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+    }
+
     /// <summary>Every top-level bicep resource of the given type, from its declaration to its closing brace.</summary>
     private static List<string> ResourceBlocks(string bicep, string resourceType)
     {
@@ -242,6 +312,12 @@ public sealed partial class SampleDeploymentObservabilityTests : ObservabilityCo
 
     [GeneratedRegex(@"^  (?<job>[A-Za-z0-9_-]+):\s*$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
     private static partial Regex JobHeaderRegex { get; }
+
+    [GeneratedRegex(@"(?m)^    environment:\s*release\s*$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex ReleaseEnvironmentRegex { get; }
+
+    [GeneratedRegex(@"(?m)^    needs:\s*(\[(?<list>[^\]]*)\]|(?<list>[A-Za-z0-9_-]+))\s*$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex NeedsRegex { get; }
 
     [GeneratedRegex(@"(?m)^\s*id-token:\s*write\b", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
     private static partial Regex IdTokenWriteRegex { get; }
