@@ -1,4 +1,6 @@
 using AwesomeAssertions;
+using Azure;
+using Azure.Identity;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -83,4 +85,58 @@ public sealed class AzureBlobFileStorageServiceTests
 
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
+
+    // TI-1102 + CLD-3: a service error, and a token the credential could not acquire (thrown before
+    // any request reaches the service), are the failed Result the interface promises on both calls.
+    public static TheoryData<string> ReportedFailures => ["service", "credential", "credential-unavailable", "timeout"];
+
+    private static Exception Failure(string kind) => kind switch
+    {
+        "service" => new RequestFailedException(403, "AuthorizationPermissionMismatch"),
+        "credential" => new AuthenticationFailedException("ManagedIdentityCredential authentication failed."),
+        "credential-unavailable" => new CredentialUnavailableException("No managed identity endpoint found."),
+        _ => new TimeoutException("The operation has timed out"),
+    };
+
+    [Theory]
+    [MemberData(nameof(ReportedFailures))]
+    public async Task UploadAsync_AReportedFailure_IsTheUploadFailedResult(string failure)
+    {
+        _blob.Setup(b => b.UploadAsync(It.IsAny<Stream>(), It.IsAny<BlobUploadOptions>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(Failure(failure));
+        await using var content = new MemoryStream([1]);
+
+        var result = await CreateSut().UploadAsync("a.png", content, "image/png", FileUploadOptions.None, TestContext.Current.CancellationToken);
+
+        result.Errors.Should().ContainSingle().Which.Code.Should().Be("FileStorage.UploadFailed");
+    }
+
+    [Theory]
+    [MemberData(nameof(ReportedFailures))]
+    public async Task DeleteAsync_AReportedFailure_IsTheDeleteFailedResult(string failure)
+    {
+        SetupDelete().ThrowsAsync(Failure(failure));
+
+        var result = await CreateSut().DeleteAsync("a.png", TestContext.Current.CancellationToken);
+
+        result.IsFailure.Should().BeTrue();
+        result.Errors.Should().ContainSingle().Which.Code.Should().Be("FileStorage.DeleteFailed");
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_ACredentialFailureDuringTheCallersCancellation_Propagates()
+    {
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        SetupDelete().ThrowsAsync(new AuthenticationFailedException("aborted"));
+
+        var act = () => CreateSut().DeleteAsync("a.png", cancellation.Token);
+
+        await act.Should().ThrowAsync<AuthenticationFailedException>();
+    }
+
+    private Moq.Language.Flow.ISetup<BlobContainerClient, Task<Response<bool>>> SetupDelete() =>
+        _container.Setup(c => c.DeleteBlobIfExistsAsync(
+            It.IsAny<string>(), It.IsAny<DeleteSnapshotsOption>(), It.IsAny<BlobRequestConditions>(), It.IsAny<CancellationToken>()));
 }

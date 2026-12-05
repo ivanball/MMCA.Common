@@ -18,9 +18,11 @@ namespace MMCA.Common.Gcp.Telemetry;
 /// The refresh interval is one minute for the reason the Cloud SQL sibling gives: Google's credential
 /// returns its cached token until fewer than 225 seconds remain (refreshing in the background) and
 /// fetches a new one only under 60, so a token read once a minute is always still valid when used.
-/// The first token is fetched while the host starts, so the first export already carries one. A host
-/// without credentials still starts: the failure is logged, the refresh retries every 30 seconds, and
-/// until it succeeds the handler refuses each export locally instead of sending it unauthenticated.
+/// The first token is fetched while the host starts, so the first export already carries one, but the
+/// start waits for it at most <see cref="StartupFetchTimeout"/>: a metadata server or token endpoint
+/// that never answers must not hold the host's start, so the fetch then finishes in the background. A
+/// host without credentials still starts: the failure is logged, the refresh retries every 30 seconds,
+/// and until it succeeds the handler refuses each export locally instead of sending it unauthenticated.
 /// </para>
 /// </summary>
 /// <param name="tokenSource">Where the tokens come from.</param>
@@ -39,14 +41,31 @@ internal sealed partial class GoogleCloudTelemetryAccessToken(
     private volatile string? _current;
     private Task? _refreshLoop;
 
+    /// <summary>How long the host start waits for the first token before carrying on without it.</summary>
+    internal TimeSpan StartupFetchTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
     /// <summary>The current access token, or <see langword="null"/> before the first successful refresh.</summary>
     public string? Current => _current;
 
     /// <inheritdoc />
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        var refreshed = await RefreshAsync(cancellationToken).ConfigureAwait(false);
-        _refreshLoop = RefreshLoopAsync(refreshed, _stopping.Token);
+        var first = RefreshAsync(_stopping.Token);
+        _refreshLoop = RefreshLoopAsync(first, _stopping.Token);
+        try
+        {
+            await first.WaitAsync(StartupFetchTimeout, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            LogFirstFetchPending(logger, StartupFetchTimeout.TotalSeconds);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The host gave up starting: stop the fetch and the loop with it.
+            await _stopping.CancelAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     /// <inheritdoc />
@@ -91,10 +110,11 @@ internal sealed partial class GoogleCloudTelemetryAccessToken(
         }
     }
 
-    private async Task RefreshLoopAsync(bool lastSucceeded, CancellationToken stoppingToken)
+    private async Task RefreshLoopAsync(Task<bool> first, CancellationToken stoppingToken)
     {
         try
         {
+            var lastSucceeded = await first.ConfigureAwait(false);
             while (!stoppingToken.IsCancellationRequested)
             {
                 await Task.Delay(lastSucceeded ? RefreshInterval : FailureRetryInterval, stoppingToken).ConfigureAwait(false);
@@ -109,4 +129,7 @@ internal sealed partial class GoogleCloudTelemetryAccessToken(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Reading the Google Cloud telemetry access token failed; traces and logs are not exported until a refresh succeeds (retrying in {RetrySeconds} seconds)")]
     private static partial void LogRefreshFailed(ILogger logger, Exception exception, double retrySeconds);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The Google Cloud telemetry access token was not read within {TimeoutSeconds} seconds of the host starting; the host starts without it and the read finishes in the background")]
+    private static partial void LogFirstFetchPending(ILogger logger, double timeoutSeconds);
 }

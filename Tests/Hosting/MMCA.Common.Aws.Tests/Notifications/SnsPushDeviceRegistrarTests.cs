@@ -293,6 +293,33 @@ public sealed class SnsPushDeviceRegistrarTests
         result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
     }
 
+    // CLD-3: a credential chain that cannot resolve throws AmazonClientException before any request
+    // reaches DynamoDB or SNS; it is the failed Result the interface promises, not a 500.
+    [Fact]
+    public async Task UpsertAsync_ACredentialFailure_ReturnsAFailureResult()
+    {
+        _dynamoDb.Setup(x => x.GetItemAsync(It.IsAny<GetItemRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new Amazon.Runtime.AmazonClientException("Failed to resolve AWS credentials."));
+
+        var result = await CreateSut().UpsertAsync(Owner, Request(), TestContext.Current.CancellationToken);
+
+        result.Errors.Should().ContainSingle().Which.Code.Should().Be("PushDevice.UpsertFailed");
+        result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
+    }
+
+    [Fact]
+    public async Task UpsertAsync_ACredentialFailureDuringTheCallersCancellation_Propagates()
+    {
+        using var cts = new CancellationTokenSource();
+        _dynamoDb.Setup(x => x.GetItemAsync(It.IsAny<GetItemRequest>(), It.IsAny<CancellationToken>()))
+            .Callback(cts.Cancel)
+            .ThrowsAsync(new Amazon.Runtime.AmazonClientException("aborted"));
+
+        var act = () => CreateSut().UpsertAsync(Owner, Request(), cts.Token);
+
+        await act.Should().ThrowAsync<Amazon.Runtime.AmazonClientException>();
+    }
+
     [Fact]
     public async Task DeleteAsync_ByTheOwner_RemovesEndpointAndRow()
     {

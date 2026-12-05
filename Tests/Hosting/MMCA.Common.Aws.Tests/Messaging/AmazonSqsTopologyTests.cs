@@ -66,9 +66,14 @@ public sealed class AmazonSqsTopologyTests
     }
 
     [Fact]
-    public void QueueAttributes_SetTheHeartbeatVisibility_AndTheErrorQueueKeepsMessages14Days()
+    public void QueueAttributes_SetTheHeartbeatVisibility_AndBothQueuesKeepMessages14Days()
     {
-        AmazonSqsTopologyProvisioner.QueueAttributes().Should().Equal(new Dictionary<string, string> { ["VisibilityTimeout"] = "60" });
+        // CLD-1: the host queue keeps messages as long as SQS allows, not the 4-day default.
+        AmazonSqsTopologyProvisioner.QueueAttributes().Should().Equal(new Dictionary<string, string>
+        {
+            ["VisibilityTimeout"] = "60",
+            ["MessageRetentionPeriod"] = "1209600",
+        });
         AmazonSqsTopologyProvisioner.ErrorQueueAttributes().Should().Equal(new Dictionary<string, string> { ["MessageRetentionPeriod"] = "1209600" });
     }
 
