@@ -175,7 +175,8 @@ public static class AiServiceCollectionExtensions
             // opt-in needs both halves: the switch AND a store to write to.
             // The store is wrapped so every key carries this application's namespace: the response
             // cache keys on a hash of the request, so two applications on one Redis server sending
-            // the same prompt would otherwise share one entry.
+            // the same prompt would otherwise share one entry. The wrapper also gives every entry the
+            // Ai:CacheTtl lifetime, because the caching client writes with no expiry at all.
             if (settings.EnableCache && services.Any(descriptor => descriptor.ServiceType == typeof(IDistributedCache)))
             {
                 builder = builder.Use((inner, serviceProvider) => new DistributedCachingChatClient(
@@ -184,7 +185,8 @@ public static class AiServiceCollectionExtensions
                         serviceProvider.GetRequiredService<IDistributedCache>(),
                         NamespacedDistributedCache.ResolvePrefix(
                             serviceProvider.GetService<IConfiguration>() ?? configuration,
-                            serviceProvider.GetService<IHostEnvironment>()))));
+                            serviceProvider.GetService<IHostEnvironment>()),
+                        serviceProvider.GetRequiredService<IOptions<AiSettings>>().Value.CacheTtl)));
             }
 
             var enableSensitiveData = IsDevelopmentHost(services);

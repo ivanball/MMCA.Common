@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
@@ -161,87 +160,20 @@ public sealed partial class PiiRedactionGuardrail : IChatRequestRedactor, IChatG
     private static object? RedactArgument(object? value) => value switch
     {
         string text => RedactText(text),
-        JsonElement element => RedactJson(element),
+        JsonElement element => JsonStringValues.Rewrite(element, RedactText),
         _ => value,
     };
 
     private static bool ArgumentHasContactDetails(object? value) => value switch
     {
         string text => HasContactDetails(text),
-        JsonElement element => JsonHasContactDetails(element),
+        JsonElement element => JsonStringValues.Enumerate(element).Any(HasContactDetails),
         _ => false,
     };
-
-    /// <summary>Whether any string VALUE in the JSON would be redacted (the same values <see cref="WriteRedacted"/> rewrites).</summary>
-    private static bool JsonHasContactDetails(JsonElement element)
-    {
-        if (element.ValueKind == JsonValueKind.Object)
-        {
-            return element.EnumerateObject().Any(property => JsonHasContactDetails(property.Value));
-        }
-
-        if (element.ValueKind == JsonValueKind.Array)
-        {
-            return element.EnumerateArray().Any(JsonHasContactDetails);
-        }
-
-        return element.ValueKind == JsonValueKind.String && HasContactDetails(element.GetString()!);
-    }
 
     private static bool HasContactDetails(string value) =>
         !string.Equals(RedactText(value), value, StringComparison.Ordinal);
 
     private static string RedactText(string value) =>
         PhonePattern.Replace(EmailPattern.Replace(value, EmailPlaceholder), PhonePlaceholder);
-
-    /// <summary>
-    /// Rebuilds a JSON value with every string VALUE redacted. Property names, numbers, booleans and
-    /// nulls are copied as they are: running the patterns over the raw JSON text would turn a bare
-    /// 10-digit number (a Unix timestamp) into a phone placeholder and break the document.
-    /// </summary>
-    private static JsonElement RedactJson(JsonElement element)
-    {
-        var buffer = new ArrayBufferWriter<byte>();
-        using (var writer = new Utf8JsonWriter(buffer))
-        {
-            WriteRedacted(writer, element);
-        }
-
-        using var document = JsonDocument.Parse(buffer.WrittenMemory);
-        return document.RootElement.Clone();
-    }
-
-    private static void WriteRedacted(Utf8JsonWriter writer, JsonElement element)
-    {
-        if (element.ValueKind == JsonValueKind.Object)
-        {
-            writer.WriteStartObject();
-            foreach (var property in element.EnumerateObject())
-            {
-                writer.WritePropertyName(property.Name);
-                WriteRedacted(writer, property.Value);
-            }
-
-            writer.WriteEndObject();
-        }
-        else if (element.ValueKind == JsonValueKind.Array)
-        {
-            writer.WriteStartArray();
-            foreach (var item in element.EnumerateArray())
-            {
-                WriteRedacted(writer, item);
-            }
-
-            writer.WriteEndArray();
-        }
-        else if (element.ValueKind == JsonValueKind.String)
-        {
-            writer.WriteStringValue(RedactText(element.GetString()!));
-        }
-        else
-        {
-            // Numbers, booleans and nulls are copied verbatim.
-            element.WriteTo(writer);
-        }
-    }
 }

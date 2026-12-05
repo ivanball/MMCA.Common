@@ -199,6 +199,28 @@ public sealed class AiServiceCollectionExtensionsTests
         innerB.CallCount.Should().Be(1, because: "a response cached by another application must never be served here");
     }
 
+    [Fact]
+    public async Task EnableCache_WritesEveryEntryWithTheConfiguredLifetime()
+    {
+        var store = new RecordingDistributedCache();
+        using var inner = new StubChatClient();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IDistributedCache>(store);
+        services.AddMmcaChatClient(
+            EnabledConfiguration(("Ai:EnableCache", "true"), ("Ai:CacheTtl", "00:10:00")),
+            _ => inner);
+        await using var provider = services.BuildServiceProvider();
+
+        await provider.GetRequiredService<IChatClient>().GetResponseAsync(
+            [new ChatMessage(ChatRole.User, "score this")],
+            options: null,
+            TestContext.Current.CancellationToken);
+
+        store.Lifetimes.Should().NotBeEmpty();
+        store.Lifetimes.Should().OnlyContain(lifetime => lifetime == TimeSpan.FromMinutes(10));
+    }
+
     private static ServiceProvider BuildOverSharedStore(IDistributedCache store, string applicationNamespace, StubChatClient inner)
     {
         var services = new ServiceCollection();
@@ -215,8 +237,12 @@ public sealed class AiServiceCollectionExtensionsTests
     {
         private readonly MemoryDistributedCache _inner = new(Options.Create(new MemoryDistributedCacheOptions()));
         private readonly System.Collections.Concurrent.ConcurrentQueue<string> _keys = new();
+        private readonly System.Collections.Concurrent.ConcurrentQueue<TimeSpan?> _lifetimes = new();
 
         public IReadOnlyCollection<string> Keys => _keys;
+
+        /// <summary>The relative expiry each write asked for.</summary>
+        public IReadOnlyCollection<TimeSpan?> Lifetimes => _lifetimes;
 
         public byte[]? Get(string key) => _inner.Get(key);
 
@@ -225,12 +251,14 @@ public sealed class AiServiceCollectionExtensionsTests
         public void Set(string key, byte[] value, DistributedCacheEntryOptions options)
         {
             _keys.Enqueue(key);
+            _lifetimes.Enqueue(options.AbsoluteExpirationRelativeToNow);
             _inner.Set(key, value, options);
         }
 
         public Task SetAsync(string key, byte[] value, DistributedCacheEntryOptions options, CancellationToken token = default)
         {
             _keys.Enqueue(key);
+            _lifetimes.Enqueue(options.AbsoluteExpirationRelativeToNow);
             return _inner.SetAsync(key, value, options, token);
         }
 

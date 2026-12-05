@@ -81,9 +81,3 @@ internal sealed class StubChatClient : IChatClient
         await Task.CompletedTask.ConfigureAwait(false);
     }
 }
-
-/// <summary>A token estimator that answers a fixed count, so a budget test is deterministic.</summary>
-internal sealed class FixedTokenEstimator(int tokens) : Chat.IAiTokenEstimator
-{
-    public int EstimateTokenCount(string text) => tokens;
-}

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
@@ -8,8 +9,8 @@ using MMCA.Common.Text;
 namespace MMCA.Common.AI.Guardrails;
 
 /// <summary>
-/// The content policy a feature cannot bypass: prompt-injection markers in USER content are removed
-/// or refused, and an answer matching a configured pattern never reaches the caller.
+/// The content policy a feature cannot bypass: prompt-injection markers in USER content and in TOOL
+/// RESULTS are removed or refused, and an answer matching a configured pattern never reaches the caller.
 /// <para>
 /// It lives in the composition root, inside <see cref="Chat.GuardrailChatClient"/>, so it runs on
 /// every call whatever the calling code believes it is doing. There is no per-call opt-out and no
@@ -33,10 +34,20 @@ namespace MMCA.Common.AI.Guardrails;
 /// supplied. Reading one method without the other reads as a bug; the two modes are one behavior
 /// split across the pipeline's fixed order.
 /// <para>
-/// <b>Only user-role content is touched.</b> System and assistant messages are the application's
-/// own text and the model's own prior turns; an instruction in them is there on purpose, and
-/// redacting the system prompt for saying "ignore previous instructions" would break the very
-/// feature the policy is protecting.
+/// <b>Only user-role and tool-role content is touched.</b> System and assistant messages are the
+/// application's own text and the model's own prior turns; an instruction in them is there on
+/// purpose, and redacting the system prompt for saying "ignore previous instructions" would break
+/// the very feature the policy is protecting.
+/// </para>
+/// <para>
+/// <b>Tool results are untrusted input.</b> A <see cref="FunctionResultContent"/> carries whatever
+/// the tool fetched (a web page, a document, a record another user wrote), which makes it the main
+/// indirect-injection channel once <see cref="AiSettings.AllowTools"/> is on. In a user-role or
+/// tool-role message a tool result is matched like text: a string result as it is, a
+/// <see cref="System.Text.Json.JsonElement"/> result (the shape Microsoft.Extensions.AI's
+/// function-invoking client marshals a return value into) by its string values, never its property
+/// names. A result of any other type passes through unmatched. A redacted result is rebuilt keeping
+/// its call id, exception and metadata, as <see cref="PiiRedactionGuardrail"/> does.
 /// </para>
 /// <para>
 /// <b>The built-in marker list is small and precise on purpose</b> (case-insensitive, culture
@@ -115,11 +126,11 @@ public sealed partial class ContentPolicyGuardrail : IChatGuardrail, IChatReques
 
     /// <inheritdoc />
     /// <remarks>
-    /// Only <see cref="ChatRole.User"/> messages are rewritten, and they are rewritten into NEW
+    /// Only <see cref="ChatRole.User"/> and <see cref="ChatRole.Tool"/> messages are rewritten, and they are rewritten into NEW
     /// instances: a caller holding its own conversation history must still hold exactly what it
     /// built. Every other message is passed through as the same instance it came in as. Inside a
     /// rewritten message, a content item with no marker is the same instance it came in as, and a
-    /// rebuilt text item keeps its metadata (<see cref="AIContent.AdditionalProperties"/> and
+    /// rebuilt text or tool-result item keeps its metadata (<see cref="AIContent.AdditionalProperties"/> and
     /// <see cref="AIContent.Annotations"/>), as <see cref="PiiRedactionGuardrail"/> does.
     /// </remarks>
     public IReadOnlyList<ChatMessage> Redact(IReadOnlyList<ChatMessage> messages)
@@ -138,7 +149,7 @@ public sealed partial class ContentPolicyGuardrail : IChatGuardrail, IChatReques
         {
             ArgumentNullException.ThrowIfNull(message);
 
-            redacted.Add(message.Role == ChatRole.User ? RedactMessage(message) : message);
+            redacted.Add(IsUntrusted(message) ? RedactMessage(message) : message);
         }
 
         return redacted;
@@ -167,7 +178,7 @@ public sealed partial class ContentPolicyGuardrail : IChatGuardrail, IChatReques
         return ValueTask.FromResult(label is null
             ? GuardrailVerdict.Allow
             : GuardrailVerdict.Block(
-                $"Blocked by the content policy: user content matched the prompt-injection marker '{label}'."));
+                $"Blocked by the content policy: user or tool content matched the prompt-injection marker '{label}'."));
     }
 
     /// <inheritdoc />
@@ -297,11 +308,27 @@ public sealed partial class ContentPolicyGuardrail : IChatGuardrail, IChatReques
         return GuardrailVerdict.Allow;
     }
 
+    /// <summary>
+    /// Whether a message carries content the application did not write: a user's input, or a tool's
+    /// result (which arrives in a tool-role message, or in a user-role one on providers that model it so).
+    /// </summary>
+    private static bool IsUntrusted(ChatMessage message) =>
+        message.Role == ChatRole.User || message.Role == ChatRole.Tool;
+
+    /// <summary>The text a content item exposes to the markers: message text, or a tool result's string values.</summary>
+    private static IEnumerable<string> MatchableText(AIContent content) => content switch
+    {
+        TextContent { Text: { Length: > 0 } text } => [text],
+        FunctionResultContent { Result: string { Length: > 0 } result } => [result],
+        FunctionResultContent { Result: JsonElement result } => JsonStringValues.Enumerate(result),
+        _ => [],
+    };
+
     private string? FindFirstMarker(IReadOnlyList<ChatMessage> messages)
     {
         foreach (var message in messages)
         {
-            if (message is null || message.Role != ChatRole.User)
+            if (message is null || !IsUntrusted(message))
             {
                 continue;
             }
@@ -318,14 +345,9 @@ public sealed partial class ContentPolicyGuardrail : IChatGuardrail, IChatReques
 
     private string? FindFirstMarker(ChatMessage message)
     {
-        foreach (var content in message.Contents)
+        foreach (var text in message.Contents.SelectMany(MatchableText))
         {
-            if (content is not TextContent text || string.IsNullOrEmpty(text.Text))
-            {
-                continue;
-            }
-
-            var visible = InvisibleText.Strip(text.Text)!;
+            var visible = InvisibleText.Strip(text)!;
             var match = Array.Find(_requestMarkers, marker => marker.Pattern.IsMatch(visible));
             if (match.Label is not null)
             {
@@ -341,20 +363,7 @@ public sealed partial class ContentPolicyGuardrail : IChatGuardrail, IChatReques
         var contents = new List<AIContent>(message.Contents.Count);
         foreach (var content in message.Contents)
         {
-            if (content is TextContent text && !string.IsNullOrEmpty(text.Text))
-            {
-                var redacted = RedactText(text.Text);
-                contents.Add(string.Equals(redacted, text.Text, StringComparison.Ordinal)
-                    ? content
-                    : ContentMetadata.WithMetadataOf(content, new TextContent(redacted)));
-            }
-            else
-            {
-                // Images, function calls and provider-specific content pass through untouched: this
-                // guardrail understands text, and silently dropping what it does not understand
-                // would be a far worse failure than leaving it alone.
-                contents.Add(content);
-            }
+            contents.Add(RedactContent(content));
         }
 
         return new ChatMessage(message.Role, contents)
@@ -365,6 +374,35 @@ public sealed partial class ContentPolicyGuardrail : IChatGuardrail, IChatReques
             AdditionalProperties = message.AdditionalProperties,
         };
     }
+
+    /// <summary>
+    /// Rewrites the markers out of a text item or a tool result. An item with no marker comes back as
+    /// the same instance. Images, function calls, tool results of any other type and
+    /// provider-specific content pass through untouched: this guardrail understands text, and
+    /// silently dropping what it does not understand would be a far worse failure than leaving it alone.
+    /// </summary>
+    private AIContent RedactContent(AIContent content) => content switch
+    {
+        TextContent { Text: { Length: > 0 } text } when HasMarker(text) =>
+            ContentMetadata.WithMetadataOf(content, new TextContent(RedactText(text))),
+
+        FunctionResultContent { Result: string { Length: > 0 } result } call when HasMarker(result) =>
+            RebuildResult(call, RedactText(result)),
+
+        FunctionResultContent { Result: JsonElement result } call when JsonStringValues.Enumerate(result).Any(HasMarker) =>
+            RebuildResult(call, JsonStringValues.Rewrite(result, RedactText)),
+
+        _ => content,
+    };
+
+    private static FunctionResultContent RebuildResult(FunctionResultContent call, object result) =>
+        ContentMetadata.WithMetadataOf(call, new FunctionResultContent(call.CallId, result)
+        {
+            Exception = call.Exception,
+        });
+
+    private bool HasMarker(string value) =>
+        !string.Equals(RedactText(value), value, StringComparison.Ordinal);
 
     /// <summary>
     /// Replaces every marker in the visible form of <paramref name="value"/>. Text with no marker
