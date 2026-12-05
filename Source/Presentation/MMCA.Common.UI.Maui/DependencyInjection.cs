@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.UI.Maui.Capabilities.Accessibility;
 using MMCA.Common.UI.Maui.Capabilities.Auth;
@@ -12,6 +13,7 @@ using MMCA.Common.UI.Maui.Services;
 using MMCA.Common.UI.Maui.Theme;
 using MMCA.Common.UI.Services.Auth.Devices;
 using MMCA.Common.UI.Services.Auth.Tokens;
+using MMCA.Common.UI.Services.Auth.Transitions;
 using MMCA.Common.UI.Services.Capabilities.Accessibility;
 using MMCA.Common.UI.Services.Capabilities.Auth;
 using MMCA.Common.UI.Services.Capabilities.DeviceStatus;
@@ -52,11 +54,14 @@ public static class DependencyInjection
         public IServiceCollection AddMauiDeviceCapabilities(string sensitiveFileStagingFolderName)
         {
             // Sensitive file hand-off (the personal-data export): staged in the head's dedicated
-            // folder, emptied before each write and purged at app start, then shared. The folder is
+            // folder, emptied before each write and purged at app start and on every identity
+            // transition (so the next account on this device never finds it), then shared. The folder is
             // validated here, at composition, rather than on the first export.
             services.AddSingleton(new SensitiveFileStagingFolder(sensitiveFileStagingFolderName));
             services.AddSingleton<ISensitiveFileSaver, MauiSensitiveFileSaver>();
             services.AddSingleton<IMauiInitializeService, SensitiveFileStagingPurgeInitializer>();
+            services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<IIdentityTransitionParticipant, SensitiveFileStagingTransitionParticipant>());
 
             // Singletons throughout: a MAUI head is single-user, and the stateful services
             // (connectivity, battery) wrap app-global platform events.

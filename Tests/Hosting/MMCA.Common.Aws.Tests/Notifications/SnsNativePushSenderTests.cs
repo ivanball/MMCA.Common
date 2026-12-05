@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
@@ -26,7 +27,9 @@ public sealed class SnsNativePushSenderTests
 
     private readonly Mock<IAmazonDynamoDB> _dynamoDb = new();
     private readonly Mock<IAmazonSimpleNotificationService> _sns = new();
-    private readonly List<PublishRequest> _published = [];
+
+    // Concurrent: users are sent to in parallel (CLD-2).
+    private readonly ConcurrentQueue<PublishRequest> _published = new();
 
     public SnsNativePushSenderTests()
     {
@@ -35,7 +38,7 @@ public sealed class SnsNativePushSenderTests
         _dynamoDb.Setup(x => x.DeleteItemAsync(It.IsAny<DeleteItemRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DeleteItemResponse());
         _sns.Setup(x => x.PublishAsync(It.IsAny<PublishRequest>(), It.IsAny<CancellationToken>()))
-            .Callback<PublishRequest, CancellationToken>((request, _) => _published.Add(request))
+            .Callback<PublishRequest, CancellationToken>((request, _) => _published.Enqueue(request))
             .ReturnsAsync(new PublishResponse { MessageId = "m-1" });
     }
 
@@ -320,6 +323,63 @@ public sealed class SnsNativePushSenderTests
         var act = () => CreateSut().SendToUsersAsync([1], "Hello", "World", cancellationToken: cts.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    // CLD-2: users are sent to in parallel, never more than MaxConcurrentUsers at once.
+    [Fact]
+    public async Task SendToUsersAsync_SendsToUsersInParallel_UpToTheBound()
+    {
+        const int users = SnsNativePushSender.MaxConcurrentUsers + 4;
+        _dynamoDb.Setup(x => x.QueryAsync(It.IsAny<QueryRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((QueryRequest r, CancellationToken _) =>
+            {
+                var user = r.ExpressionAttributeValues[":user"].S;
+                return new QueryResponse { Items = [Row($"i{user}", user, $"e{user}")] };
+            });
+        var inFlight = 0;
+        var maxInFlight = 0;
+        var saturated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _sns.Setup(x => x.PublishAsync(It.IsAny<PublishRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(async (PublishRequest request, CancellationToken ct) =>
+            {
+                var now = Interlocked.Increment(ref inFlight);
+                InterlockedMax(ref maxInFlight, now);
+                if (now == SnsNativePushSender.MaxConcurrentUsers)
+                {
+                    saturated.TrySetResult();
+                }
+
+                // Holds every publish until the bound is reached; a serial sender never gets there.
+                await saturated.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+                Interlocked.Decrement(ref inFlight);
+                _published.Enqueue(request);
+                return new PublishResponse { MessageId = "m" };
+            });
+
+        var outcome = await CreateSut().SendToUsersAsync(
+            Enumerable.Range(1, users),
+            "Hello",
+            "World",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        maxInFlight.Should().Be(SnsNativePushSender.MaxConcurrentUsers);
+        _published.Should().HaveCount(users);
+        outcome.Android.Should().Be(new NativePushPlatformCounts(Sent: users, Failed: 0));
+    }
+
+    private static void InterlockedMax(ref int target, int value)
+    {
+        var current = Volatile.Read(ref target);
+        while (current < value)
+        {
+            var seen = Interlocked.CompareExchange(ref target, value, current);
+            if (seen == current)
+            {
+                return;
+            }
+
+            current = seen;
+        }
     }
 
     [Fact]

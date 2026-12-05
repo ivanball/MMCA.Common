@@ -122,6 +122,48 @@ public sealed class GoogleCloudTelemetryAuthHandlerTests
         await withoutCredentials.StopAsync(CancellationToken.None);
     }
 
+    // CLD-104: a metadata server that never answers must not hold the host's start.
+    [Fact]
+    public async Task StartAsync_WhenTheFirstTokenNeverArrives_StartsWithinTheBound_AndStopsCleanly()
+    {
+        var source = new HangingTokenSource();
+        using var accessToken = new GoogleCloudTelemetryAccessToken(source, NullLogger<GoogleCloudTelemetryAccessToken>.Instance)
+        {
+            StartupFetchTimeout = TimeSpan.FromMilliseconds(50),
+        };
+
+        var start = accessToken.StartAsync(TestContext.Current.CancellationToken);
+        var finished = await Task.WhenAny(start, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+
+        finished.Should().BeSameAs(start, "the start waits for the first token only up to the bound");
+        await start;
+        accessToken.Current.Should().BeNull();
+        source.Calls.Should().Be(1);
+
+        var stop = () => accessToken.StopAsync(TestContext.Current.CancellationToken);
+        await stop.Should().NotThrowAsync("stopping cancels the pending first read");
+    }
+
+    [Fact]
+    public async Task StartAsync_WhenTheFirstTokenArrivesAfterTheBound_HoldsItOnceItArrives()
+    {
+        var source = new HangingTokenSource();
+        using var accessToken = new GoogleCloudTelemetryAccessToken(source, NullLogger<GoogleCloudTelemetryAccessToken>.Instance)
+        {
+            StartupFetchTimeout = TimeSpan.FromMilliseconds(50),
+        };
+
+        await accessToken.StartAsync(TestContext.Current.CancellationToken);
+        source.Complete("late-token");
+        for (var wait = 0; accessToken.Current is null && wait < 500; wait++)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        accessToken.Current.Should().Be("late-token", "the read finishes in the background");
+        await accessToken.StopAsync(TestContext.Current.CancellationToken);
+    }
+
     /// <summary>
     /// The synchronous send path, deliberately: it is the one the OTLP/HTTP exporter uses on .NET,
     /// so it is the path that has to carry the headers.
@@ -135,6 +177,23 @@ public sealed class GoogleCloudTelemetryAuthHandlerTests
             new FakeTelemetryTokenSource(token), NullLogger<GoogleCloudTelemetryAccessToken>.Instance);
         await accessToken.RefreshAsync(CancellationToken.None);
         return accessToken;
+    }
+
+    /// <summary>A token source whose first read answers only when the test says so, honoring cancellation.</summary>
+    private sealed class HangingTokenSource : IGoogleCloudTelemetryTokenSource
+    {
+        private readonly TaskCompletionSource<string> _token = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _calls;
+
+        public int Calls => _calls;
+
+        public void Complete(string token) => _token.SetResult(token);
+
+        public Task<string> GetTokenAsync(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _calls);
+            return _token.Task.WaitAsync(cancellationToken);
+        }
     }
 
     private sealed class SwitchableTokenSource(string? token) : IGoogleCloudTelemetryTokenSource

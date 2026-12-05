@@ -15,9 +15,10 @@ public sealed class MauiAccessibilityAnnouncer : IAccessibilityAnnouncer
         {
             SemanticScreenReader.Default.Announce(message);
         }
-        catch (FeatureNotSupportedException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // No screen-reader integration on this platform — drop the announcement.
+            // No screen-reader integration on this platform, or any other platform fault: drop the
+            // announcement rather than fail the caller over an assistive extra.
         }
 
         return Task.CompletedTask;

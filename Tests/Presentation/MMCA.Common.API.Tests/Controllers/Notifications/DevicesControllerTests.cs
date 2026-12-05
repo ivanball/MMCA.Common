@@ -145,4 +145,48 @@ public sealed class DevicesControllerTests
         result.Should().BeOfType<ObjectResult>()
             .Which.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
     }
+
+    // CLD-101: one shape check on both entry points, before any vendor adapter builds an address
+    // from the id (the DELETE route value never passes through the request record).
+    [Theory]
+    [InlineData("..")]
+    [InlineData("../x")]
+    [InlineData("a/b")]
+    [InlineData("a%2Fb")]
+    [InlineData("a?b=c")]
+    [InlineData("id with space")]
+    [InlineData("")]
+    public async Task DeviceAction_WithAnUnsafeInstallationId_IsRefusedBeforeTheRegistrar(string installationId)
+    {
+        var controller = CreateController();
+
+        var upsert = await controller.UpsertAsync(CreateRequest() with { InstallationId = installationId }, TestContext.Current.CancellationToken);
+        var delete = await controller.DeleteAsync(installationId, TestContext.Current.CancellationToken);
+
+        foreach (var result in new[] { upsert, delete })
+        {
+            var problem = result.Should().BeOfType<ObjectResult>().Subject;
+            problem.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
+        }
+
+        _registrar.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task DeviceAction_WithAnIdOverTheMaximumLength_IsRefused()
+    {
+        var controller = CreateController();
+
+        var result = await controller.DeleteAsync(new string('a', DeviceInstallationId.MaxLength + 1), TestContext.Current.CancellationToken);
+
+        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
+        _registrar.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("3f0c2f9c1e8b4b6c9d3a5e7f0a1b2c3d")]
+    [InlineData("3F0C2F9C-1E8B-4B6C-9D3A-5E7F0A1B2C3D")]
+    [InlineData("device_1")]
+    public void DeviceInstallationId_AcceptsGuidsAndTheSafeCharset(string installationId) =>
+        DeviceInstallationId.IsValid(installationId).Should().BeTrue();
 }

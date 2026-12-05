@@ -132,6 +132,47 @@ public sealed class FcmPushDeviceRegistrarTests
         result.Errors[0].Type.Should().Be(ErrorType.Unavailable);
     }
 
+    // CLD-102: the same transport-failure set the SNS and Notification Hubs registrars report.
+    public static TheoryData<string> TransportFailures => ["http", "io", "timeout", "client-timeout"];
+
+    [Theory]
+    [MemberData(nameof(TransportFailures))]
+    public async Task EveryOperation_ATransportFailure_ReturnsAFailureResult(string kind)
+    {
+        Exception failure = kind switch
+        {
+            "http" => new HttpRequestException("connection refused"),
+            "io" => new IOException("connection reset"),
+            "timeout" => new TimeoutException("deadline"),
+            _ => new TaskCanceledException("client timeout"),
+        };
+        AddInstallation("42", "token");
+        _registry.ClaimException = failure;
+        _registry.DeleteException = failure;
+        _registry.QueryException = failure;
+        var sut = CreateSut();
+
+        var upsert = await sut.UpsertAsync(Owner, Request(), TestContext.Current.CancellationToken);
+        var delete = await sut.DeleteAsync(Owner, InstallationId, TestContext.Current.CancellationToken);
+        var deleteAll = await sut.DeleteAllForUserAsync(Owner, TestContext.Current.CancellationToken);
+
+        upsert.Errors.Should().ContainSingle().Which.Code.Should().Be("PushDevice.UpsertFailed");
+        delete.Errors.Should().ContainSingle().Which.Code.Should().Be("PushDevice.DeleteFailed");
+        deleteAll.Errors.Should().ContainSingle().Which.Code.Should().Be("PushDevice.DeleteFailed");
+    }
+
+    [Fact]
+    public async Task UpsertAsync_ATransportFailureDuringTheCallersCancellation_Propagates()
+    {
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        _registry.ClaimException = new IOException("aborted");
+
+        var act = () => CreateSut().UpsertAsync(Owner, Request(), cts.Token);
+
+        await act.Should().ThrowAsync<IOException>();
+    }
+
     [Fact]
     public async Task DeleteAsync_ByTheOwner_Deletes()
     {

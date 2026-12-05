@@ -58,17 +58,10 @@ public sealed class MauiGeolocationService : IGeolocationService
             var current = await Geolocation.Default.GetLocationAsync(request, cancellationToken).ConfigureAwait(false);
             return current is null ? null : new GeoPoint(current.Latitude, current.Longitude);
         }
-        catch (FeatureNotSupportedException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return null;
-        }
-        catch (FeatureNotEnabledException)
-        {
-            // Location services switched off at the OS level.
-            return null;
-        }
-        catch (PermissionException)
-        {
+            // Unsupported, location services off, permission refused, or any other platform
+            // failure: the contract answers null and the caller omits the proximity hint.
             return null;
         }
     }

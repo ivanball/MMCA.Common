@@ -1,10 +1,8 @@
-using Amazon.Runtime;
 using Amazon.SimpleNotificationService;
 using Amazon.SimpleNotificationService.Model;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
-using MMCA.Common.Infrastructure.Diagnostics;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Notifications.PushNotifications;
 
@@ -69,7 +67,7 @@ internal sealed class SnsPushDeviceRegistrar(
         {
             return await RegisterAsync(SnsInstallationRegistry.UserKey(userId), platform, applicationArn, request, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is AmazonServiceException || TransportFailure.IsTransient(ex, cancellationToken))
+        catch (Exception ex) when (AwsCallFailure.IsReported(ex, cancellationToken))
         {
             logger.LogError(ex, "Device installation upsert failed");
             return Result.Failure(Error.Unavailable(
@@ -109,7 +107,7 @@ internal sealed class SnsPushDeviceRegistrar(
             await registry.DeleteOwnedAsync(installationId, owner, cancellationToken).ConfigureAwait(false);
             return Result.Success();
         }
-        catch (Exception ex) when (ex is AmazonServiceException || TransportFailure.IsTransient(ex, cancellationToken))
+        catch (Exception ex) when (AwsCallFailure.IsReported(ex, cancellationToken))
         {
             logger.LogError(ex, "Device installation delete failed");
             return Result.Failure(Error.Unavailable(
@@ -144,7 +142,7 @@ internal sealed class SnsPushDeviceRegistrar(
 
             return Result.Success();
         }
-        catch (Exception ex) when (ex is AmazonServiceException || TransportFailure.IsTransient(ex, cancellationToken))
+        catch (Exception ex) when (AwsCallFailure.IsReported(ex, cancellationToken))
         {
             logger.LogError(ex, "Deleting a user's device installations failed");
             return Result.Failure(Error.Unavailable(
@@ -267,7 +265,7 @@ internal sealed class SnsPushDeviceRegistrar(
         {
             await registry.RemoveEndpointAsync(endpointArn, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is AmazonServiceException || TransportFailure.IsTransient(ex, cancellationToken))
+        catch (Exception ex) when (AwsCallFailure.IsReported(ex, cancellationToken))
         {
             // The registration outcome stands; an orphaned endpoint is waste, not a correctness problem.
             logger.LogWarning(ex, "Removing an SNS endpoint no installation accounts for failed");

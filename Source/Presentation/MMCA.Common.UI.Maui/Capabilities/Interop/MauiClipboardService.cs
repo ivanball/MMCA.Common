@@ -13,8 +13,11 @@ public sealed class MauiClipboardService : IClipboardService
             await Clipboard.Default.SetTextAsync(text).ConfigureAwait(false);
             return true;
         }
-        catch (FeatureNotSupportedException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // The contract reports a failed write as false; an unsupported feature, clipboard
+            // contention or a background restriction all mean exactly that (Y3: adapters answer,
+            // never throw).
             return false;
         }
     }

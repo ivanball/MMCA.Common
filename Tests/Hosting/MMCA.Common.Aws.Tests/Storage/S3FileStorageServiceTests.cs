@@ -167,4 +167,34 @@ public sealed class S3FileStorageServiceTests : FileStorageServiceFailureTestsBa
 
         await act.Should().ThrowAsync<IOException>();
     }
+
+    // CLD-3: a credential chain that cannot resolve throws AmazonClientException before any request
+    // reaches S3; it is the failed Result the interface promises, on both calls.
+    [Fact]
+    public async Task EveryCall_ACredentialFailure_IsAFailedResult()
+    {
+        var failure = new Amazon.Runtime.AmazonClientException("Failed to resolve AWS credentials.");
+        _s3.Setup(s => s.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>())).ThrowsAsync(failure);
+        _s3.Setup(s => s.DeleteObjectAsync(It.IsAny<DeleteObjectRequest>(), It.IsAny<CancellationToken>())).ThrowsAsync(failure);
+        await using var content = new MemoryStream([1]);
+
+        var upload = await CreateSut().UploadAsync("a.png", content, "image/png", TestContext.Current.CancellationToken);
+        var delete = await CreateSut().DeleteAsync("a.png", TestContext.Current.CancellationToken);
+
+        upload.Errors.Should().ContainSingle().Which.Code.Should().Be("FileStorage.UploadFailed");
+        delete.Errors.Should().ContainSingle().Which.Code.Should().Be("FileStorage.DeleteFailed");
+    }
+
+    [Fact]
+    public async Task DeleteAsync_ACredentialFailureDuringTheCallersCancellation_Propagates()
+    {
+        using var cts = new CancellationTokenSource();
+        _s3.Setup(s => s.DeleteObjectAsync(It.IsAny<DeleteObjectRequest>(), It.IsAny<CancellationToken>()))
+            .Callback(cts.Cancel)
+            .ThrowsAsync(new Amazon.Runtime.AmazonClientException("aborted"));
+
+        var act = () => CreateSut().DeleteAsync("a.png", cts.Token);
+
+        await act.Should().ThrowAsync<Amazon.Runtime.AmazonClientException>();
+    }
 }

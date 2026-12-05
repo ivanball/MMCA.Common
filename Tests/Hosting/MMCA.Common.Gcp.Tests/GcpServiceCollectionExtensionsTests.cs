@@ -78,6 +78,40 @@ public sealed class GcpServiceCollectionExtensionsTests
         provider.GetRequiredService<IFileStorageService>().Should().BeOfType<GcsFileStorageService>();
     }
 
+    // CLD-3: a client that cannot be built fails host start, not every upload.
+    [Fact]
+    public void AddGoogleCloudStorage_AClientThatCannotBeBuilt_FailsTheStartupValidation()
+    {
+        var services = new ServiceCollection().AddLogging();
+        services.AddSingleton<StorageClient>(_ => throw new InvalidOperationException("Application Default Credentials are not available."));
+
+        services.AddGoogleCloudStorage(ConfigurationWith(new() { ["FileStorage:GcsBucket"] = "avatars" }));
+
+        using var provider = services.BuildServiceProvider();
+        var act = () => provider.GetRequiredService<IStartupValidator>().Validate();
+        act.Should().Throw<InvalidOperationException>().WithMessage("*Application Default Credentials*");
+    }
+
+    [Fact]
+    public void AddGoogleCloudStorage_BuildsTheClientDuringTheStartupValidation()
+    {
+        var built = 0;
+        var hostClient = new Mock<StorageClient>().Object;
+        var services = new ServiceCollection().AddLogging();
+        services.AddSingleton(_ =>
+        {
+            built++;
+            return hostClient;
+        });
+
+        services.AddGoogleCloudStorage(ConfigurationWith(new() { ["FileStorage:GcsBucket"] = "avatars" }));
+
+        using var provider = services.BuildServiceProvider();
+        built.Should().Be(0);
+        provider.GetRequiredService<IStartupValidator>().Validate();
+        built.Should().Be(1, "the startup validation resolves the client before any upload does");
+    }
+
     [Fact]
     public void AddGoogleCloudStorage_BindsEverySetting()
     {

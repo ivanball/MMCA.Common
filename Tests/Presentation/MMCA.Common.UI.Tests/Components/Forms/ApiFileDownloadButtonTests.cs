@@ -8,6 +8,7 @@ using MMCA.Common.Testing.UI;
 using MMCA.Common.UI.Common.Interfaces;
 using MMCA.Common.UI.Common.Settings;
 using MMCA.Common.UI.Components.Forms;
+using MMCA.Common.UI.Services.Capabilities.Files;
 using MMCA.Common.UI.Services.Capabilities.Interop;
 using Moq;
 
@@ -16,28 +17,29 @@ namespace MMCA.Common.UI.Tests.Components.Forms;
 /// <summary>
 /// bUnit tests for <see cref="ApiFileDownloadButton"/> (ADR-042): browsers get a plain download
 /// link built on the browser-reachable API base, while native heads (link-intercepting hosts) fetch
-/// the bytes, stage a temp file, and open the share sheet with the caller's content type. Every
-/// failure path has to toast rather than escape: on the native heads an unhandled exception in an
-/// OnClick callback is fatal to the host.
+/// the bytes and hand them to the head's <see cref="ISensitiveFileSaver"/> (which stages them in its
+/// purged folder and opens the share sheet; MauiSensitiveFileSaverTests covers that half) with the
+/// caller's file name, content type and title. Every failure path has to toast rather than escape:
+/// on the native heads an unhandled exception in an OnClick callback is fatal to the host.
 /// </summary>
 public sealed class ApiFileDownloadButtonTests : BunitTestBase
 {
     private static readonly byte[] PayloadBytes = "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"u8.ToArray();
 
-    // The native-head tests stage real files in the shared temp directory. The net10.0 and net11.0
-    // builds of this assembly run as two processes at the same time, so every staged name carries
-    // the runtime it ran on; without it the two runs overwrite and delete each other's files.
-    private static readonly string Tfm = "net" + Environment.Version.Major.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
+    private readonly Mock<ISensitiveFileSaver> _saver = new();
     private int _requestsSeen;
 
     public ApiFileDownloadButtonTests()
     {
         // The button injects both capabilities unconditionally (it branches on InterceptsLinks at
-        // render time), so the shared null fallbacks stand in for the web head; the native-head
-        // arrangements below override them with plain Adds (last registration wins).
+        // render time), so the null fallback stands in for the web head; the native-head
+        // arrangements below override it with a plain Add (last registration wins).
         Services.AddSingleton<IExternalLinkService, NullExternalLinkService>();
-        Services.AddSingleton<IShareService, NullShareService>();
+        Services.AddSingleton(_saver.Object);
+        _saver
+            .Setup(x => x.SaveAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
     }
 
     [Fact]
@@ -92,14 +94,16 @@ public sealed class ApiFileDownloadButtonTests : BunitTestBase
 
         var cut = RenderUnderTest<ApiFileDownloadButton>(p => p
             .Add(c => c.RelativeApiPath, "Sessions/42/ics")
-            .Add(c => c.FileName, $"session-42-{Tfm}.ics")
+            .Add(c => c.FileName, "session-42.ics")
             .Add(c => c.ShareTitle, "Intro to Blazor"));
 
         cut.Find("a").GetAttribute("aria-label").Should().Be("Download");
     }
 
+    // DEV-4: the native head stages through the one ISensitiveFileSaver (the head's dedicated,
+    // purged folder) instead of a second staging path of its own.
     [Fact]
-    public async Task OnNativeHead_FetchesTheFileAndOpensTheShareSheet()
+    public async Task OnNativeHead_FetchesTheFileAndHandsItToTheSaver()
     {
         ArrangeWebHead();
         ArrangeLinkInterceptingHead();
@@ -110,27 +114,19 @@ public sealed class ApiFileDownloadButtonTests : BunitTestBase
         });
         Services.AddSingleton(HttpTestDoubles.ClientFactory(handler));
 
-        string? sharedPath = null;
-        var share = new Mock<IShareService>();
-        share
-            .Setup(x => x.ShareFileAsync("Intro to Blazor", It.IsAny<string>(), "text/calendar", It.IsAny<CancellationToken>()))
-            .Callback((string _, string path, string _, CancellationToken _) => sharedPath = path)
-            .ReturnsAsync(true);
-        Services.AddSingleton(share.Object);
-
         var cut = RenderButton();
         await cut.Find("button").ClickAsync(new MouseEventArgs());
 
         handler.Requests.Should().ContainSingle()
             .Which.Uri!.AbsoluteUri.Should().Be("https://gateway.test/Sessions/42/ics");
-        share.Verify(
-            x => x.ShareFileAsync("Intro to Blazor", It.IsAny<string>(), "text/calendar", It.IsAny<CancellationToken>()),
+        _saver.Verify(
+            x => x.SaveAsync(
+                "session-42.ics",
+                "text/calendar",
+                It.Is<byte[]>(b => b.SequenceEqual(PayloadBytes)),
+                "Intro to Blazor",
+                It.IsAny<CancellationToken>()),
             Times.Once);
-
-        // The staged temp file carries the downloaded document.
-        sharedPath.Should().NotBeNull();
-        (await File.ReadAllBytesAsync(sharedPath!, Xunit.TestContext.Current.CancellationToken)).Should().Equal(PayloadBytes);
-        File.Delete(sharedPath!);
     }
 
     [Fact]
@@ -140,29 +136,25 @@ public sealed class ApiFileDownloadButtonTests : BunitTestBase
         {
             Content = new ByteArrayContent(PayloadBytes),
         });
-
-        var share = new Mock<IShareService>();
-        share
-            .Setup(x => x.ShareFileAsync(
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        _saver
+            .Setup(x => x.SaveAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
-        Services.AddSingleton(share.Object);
 
         var cut = RenderUnderTest<ApiFileDownloadButton>(p => p
             .Add(c => c.RelativeApiPath, "Sessions/43/ics")
-            .Add(c => c.FileName, $"session-43-{Tfm}.ics")
+            .Add(c => c.FileName, "session-43.ics")
             .Add(c => c.ShareTitle, "Intro to Blazor")
             .Add(c => c.UnavailableMessage, "Calendar export is not available on this device"));
         await cut.Find("button").ClickAsync(new MouseEventArgs());
 
         VerifyToast(toast, "Calendar export is not available on this device");
-        File.Delete(Path.Combine(Path.GetTempPath(), $"session-43-{Tfm}.ics"));
     }
 
     [Fact]
     public async Task OnNativeHead_WhenTheDownloadTimesOut_WarnsInsteadOfKillingTheHost()
     {
-        // No token is passed to GetByteArrayAsync, so an HttpClient timeout surfaces as an
+        // No token is passed to the download, so an HttpClient timeout surfaces as an
         // OperationCanceledException. This is an OnClick callback, and on the native heads an
         // escaping exception is fatal to the host.
         var toast = ArrangeNativeHead(_ => throw new TaskCanceledException("timeout"));
@@ -187,58 +179,45 @@ public sealed class ApiFileDownloadButtonTests : BunitTestBase
     [Fact]
     public async Task OnNativeHead_WhenStagingOrSharingFails_WarnsInsteadOfKillingTheHost()
     {
-        // An IOException from the staging write or the share sheet escaped the
-        // HttpRequestException-only catch. The file name can no longer be the failure injection
-        // (directory segments are stripped now), so the share surface throws instead.
+        // The saver throws on a failed staging write (ISensitiveFileSaver's contract), and the share
+        // sheet runs inside it too.
         var toast = ArrangeNativeHead(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new ByteArrayContent(PayloadBytes),
         });
+        _saver
+            .Setup(x => x.SaveAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("the staging write failed"));
 
-        var share = new Mock<IShareService>();
-        share
-            .Setup(x => x.ShareFileAsync(
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new IOException("the share surface failed"));
-        Services.AddSingleton(share.Object);
+        var cut = RenderButton();
+        await cut.Find("button").ClickAsync(new MouseEventArgs());
+
+        VerifyToast(toast, "Could not download the file");
+    }
+
+    // The FileName parameter is caller-supplied and a consumer may build it from entity data, so
+    // the saver only ever sees the reduced name.
+    [Theory]
+    [InlineData("../../evil.ics")]
+    [InlineData("/tmp/sub/evil.ics")]
+    public async Task OnNativeHead_HandsTheSaverOnlyTheReducedFileName(string fileName)
+    {
+        ArrangeNativeHead(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(PayloadBytes),
+        });
 
         var cut = RenderUnderTest<ApiFileDownloadButton>(p => p
             .Add(c => c.RelativeApiPath, "Sessions/42/ics")
-            .Add(c => c.FileName, $"staging-failure-{Tfm}.ics")
+            .Add(c => c.FileName, fileName)
             .Add(c => c.ShareTitle, "Intro to Blazor"));
-        try
-        {
-            await cut.Find("button").ClickAsync(new MouseEventArgs());
+        await cut.Find("button").ClickAsync(new MouseEventArgs());
 
-            VerifyToast(toast, "Could not download the file");
-        }
-        finally
-        {
-            File.Delete(Path.Combine(Path.GetTempPath(), $"staging-failure-{Tfm}.ics"));
-        }
-    }
-
-    // The FileName parameter is caller-supplied and a consumer may build it from entity data, so it
-    // must never steer the staging write: Path.Combine drops the temp root for a rooted second
-    // argument, and ".." segments walk out of it.
-    [Fact]
-    public async Task OnNativeHead_StripsDirectoryTraversalFromTheFileName()
-    {
-        var sharedPath = await ShareWithFileNameAsync($"../../evil-{Tfm}.ics");
-
-        sharedPath.Should().Be(Path.Combine(Path.GetTempPath(), $"evil-{Tfm}.ics"));
-        File.Delete(sharedPath!);
-    }
-
-    [Fact]
-    public async Task OnNativeHead_IgnoresARootedFileName()
-    {
-        var rooted = Path.Combine(Path.GetTempPath(), "sub", $"escaped-{Tfm}.ics");
-
-        var sharedPath = await ShareWithFileNameAsync(rooted);
-
-        sharedPath.Should().Be(Path.Combine(Path.GetTempPath(), $"escaped-{Tfm}.ics"));
-        File.Delete(sharedPath!);
+        _saver.Verify(
+            x => x.SaveAsync(
+                "evil.ics", It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Theory]
@@ -254,9 +233,6 @@ public sealed class ApiFileDownloadButtonTests : BunitTestBase
             Content = new ByteArrayContent(PayloadBytes),
         });
 
-        var share = new Mock<IShareService>();
-        Services.AddSingleton(share.Object);
-
         var cut = RenderUnderTest<ApiFileDownloadButton>(p => p
             .Add(c => c.RelativeApiPath, "Sessions/42/ics")
             .Add(c => c.FileName, fileName)
@@ -264,71 +240,11 @@ public sealed class ApiFileDownloadButtonTests : BunitTestBase
         await cut.Find("button").ClickAsync(new MouseEventArgs());
 
         VerifyToast(toast, "Could not download the file");
-        _requestsSeen.Should().Be(0, "a name that cannot be staged must not cost a download");
-        share.Verify(
-            x => x.ShareFileAsync(
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+        _requestsSeen.Should().Be(0, "a name that cannot be saved must not cost a download");
+        _saver.Verify(
+            x => x.SaveAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never);
-    }
-
-    private async Task<string?> ShareWithFileNameAsync(string fileName)
-    {
-        ArrangeNativeHead(_ => new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new ByteArrayContent(PayloadBytes),
-        });
-
-        string? sharedPath = null;
-        var share = new Mock<IShareService>();
-        share
-            .Setup(x => x.ShareFileAsync(
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Callback((string _, string path, string _, CancellationToken _) => sharedPath = path)
-            .ReturnsAsync(true);
-        Services.AddSingleton(share.Object);
-
-        var cut = RenderUnderTest<ApiFileDownloadButton>(p => p
-            .Add(c => c.RelativeApiPath, "Sessions/42/ics")
-            .Add(c => c.FileName, fileName)
-            .Add(c => c.ShareTitle, "Intro to Blazor"));
-        await cut.Find("button").ClickAsync(new MouseEventArgs());
-
-        sharedPath.Should().NotBeNull();
-        return sharedPath;
-    }
-
-    [Fact]
-    public async Task OnNativeHead_ReplacesAStaleStagedFileBeforeSharing()
-    {
-        // Every tap writes to the same per-entity path, so a leftover from a previous tap must not
-        // survive into the share. Deleting AFTER the share is deliberately not done: on Android
-        // the intent returns as soon as it launches and the delete would race the receiving app.
-        var stalePath = Path.Combine(Path.GetTempPath(), $"session-99-{Tfm}.ics");
-        await File.WriteAllBytesAsync(stalePath, "STALE"u8.ToArray(), Xunit.TestContext.Current.CancellationToken);
-
-        ArrangeNativeHead(_ => new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new ByteArrayContent(PayloadBytes),
-        });
-
-        string? sharedPath = null;
-        var share = new Mock<IShareService>();
-        share
-            .Setup(x => x.ShareFileAsync(
-                "Intro to Blazor", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Callback((string _, string path, string _, CancellationToken _) => sharedPath = path)
-            .ReturnsAsync(true);
-        Services.AddSingleton(share.Object);
-
-        var cut = RenderUnderTest<ApiFileDownloadButton>(p => p
-            .Add(c => c.RelativeApiPath, "Sessions/99/ics")
-            .Add(c => c.FileName, $"session-99-{Tfm}.ics")
-            .Add(c => c.ShareTitle, "Intro to Blazor"));
-        await cut.Find("button").ClickAsync(new MouseEventArgs());
-
-        sharedPath.Should().Be(stalePath);
-        (await File.ReadAllBytesAsync(stalePath, Xunit.TestContext.Current.CancellationToken)).Should().Equal(PayloadBytes);
-        File.Delete(stalePath);
     }
 
     [Fact]
@@ -339,29 +255,22 @@ public sealed class ApiFileDownloadButtonTests : BunitTestBase
             Content = new ByteArrayContent(PayloadBytes),
         });
 
-        string? contentType = null;
-        var share = new Mock<IShareService>();
-        share
-            .Setup(x => x.ShareFileAsync(
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Callback((string _, string _, string type, CancellationToken _) => contentType = type)
-            .ReturnsAsync(true);
-        Services.AddSingleton(share.Object);
-
         var cut = RenderUnderTest<ApiFileDownloadButton>(p => p
             .Add(c => c.RelativeApiPath, "Exports/44")
-            .Add(c => c.FileName, $"export-44-{Tfm}.bin")
+            .Add(c => c.FileName, "export-44.bin")
             .Add(c => c.ShareTitle, "Export"));
         await cut.Find("button").ClickAsync(new MouseEventArgs());
 
-        contentType.Should().Be("application/octet-stream");
-        File.Delete(Path.Combine(Path.GetTempPath(), $"export-44-{Tfm}.bin"));
+        _saver.Verify(
+            x => x.SaveAsync(
+                It.IsAny<string>(), "application/octet-stream", It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     private IRenderedComponent<ApiFileDownloadButton> RenderButton() =>
         RenderUnderTest<ApiFileDownloadButton>(p => p
             .Add(c => c.RelativeApiPath, "Sessions/42/ics")
-            .Add(c => c.FileName, $"session-42-{Tfm}.ics")
+            .Add(c => c.FileName, "session-42.ics")
             .Add(c => c.ShareTitle, "Intro to Blazor")
             .Add(c => c.ContentType, "text/calendar")
             .Add(c => c.AriaLabel, "Add to calendar"));

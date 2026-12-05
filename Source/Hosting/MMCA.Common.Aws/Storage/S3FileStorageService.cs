@@ -1,10 +1,8 @@
-using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Storage;
-using MMCA.Common.Infrastructure.Diagnostics;
 using MMCA.Common.Shared.Abstractions;
 
 namespace MMCA.Common.Aws.Storage;
@@ -17,9 +15,10 @@ namespace MMCA.Common.Aws.Storage;
 /// type and the <see cref="FileUploadOptions"/> headers are stored with the object, an upload returns
 /// the object's URL, a delete of a missing object succeeds, and a service failure is a
 /// <see cref="Result"/> failure with the <c>FileStorage.UploadFailed</c> / <c>FileStorage.DeleteFailed</c>
-/// codes rather than an exception. So is a transport failure that never produced a service response
-/// (an <see cref="HttpRequestException"/>, an <see cref="IOException"/>, or a timeout the caller did
-/// not request); the caller's own cancellation still propagates.
+/// codes rather than an exception. So is a failure that never produced a service response: a
+/// credential chain that cannot resolve (an <c>AmazonClientException</c>), an
+/// <see cref="HttpRequestException"/>, an <see cref="IOException"/>, or a timeout the caller did not
+/// request; the caller's own cancellation still propagates.
 /// </summary>
 public sealed class S3FileStorageService(
     IAmazonS3 s3Client,
@@ -77,15 +76,7 @@ public sealed class S3FileStorageService(
             await s3Client.PutObjectAsync(request, cancellationToken).ConfigureAwait(false);
             return Result.Success(objectUri);
         }
-        catch (AmazonServiceException ex)
-        {
-            logger.LogError(ex, "S3 object upload failed");
-            return Result.Failure<Uri>(Error.Unavailable(
-                code: "FileStorage.UploadFailed",
-                message: "The file could not be stored.",
-                source: nameof(S3FileStorageService)));
-        }
-        catch (Exception ex) when (TransportFailure.IsTransient(ex, cancellationToken))
+        catch (Exception ex) when (AwsCallFailure.IsReported(ex, cancellationToken))
         {
             logger.LogError(ex, "S3 object upload failed");
             return Result.Failure<Uri>(Error.Unavailable(
@@ -107,15 +98,7 @@ public sealed class S3FileStorageService(
                 cancellationToken).ConfigureAwait(false);
             return Result.Success();
         }
-        catch (AmazonServiceException ex)
-        {
-            logger.LogError(ex, "S3 object delete failed");
-            return Result.Failure(Error.Unavailable(
-                code: "FileStorage.DeleteFailed",
-                message: "The file could not be deleted.",
-                source: nameof(S3FileStorageService)));
-        }
-        catch (Exception ex) when (TransportFailure.IsTransient(ex, cancellationToken))
+        catch (Exception ex) when (AwsCallFailure.IsReported(ex, cancellationToken))
         {
             logger.LogError(ex, "S3 object delete failed");
             return Result.Failure(Error.Unavailable(
