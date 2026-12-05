@@ -21,6 +21,7 @@ public sealed partial class SampleDeploymentObservabilityTests : ObservabilityCo
 {
     private const string ReleaseWorkflowResource = "workflows.release.yml";
     private const string CiWorkflowResource = "workflows.ci.yml";
+    private const string LoadTestsWorkflowResource = "workflows.load-tests.yml";
 
     // The release jobs that hold the nuget.org OIDC identity. Everything else runs without it.
     private static readonly string[] PublishJobs = ["publish", "publish-maui"];
@@ -135,6 +136,7 @@ public sealed partial class SampleDeploymentObservabilityTests : ObservabilityCo
     [Theory]
     [InlineData(ReleaseWorkflowResource)]
     [InlineData(CiWorkflowResource)]
+    [InlineData(LoadTestsWorkflowResource)]
     public void Workflow_PinsEveryActionToACommitSha(string workflowResource)
     {
         var unpinned = UsesRegex.Matches(Read(workflowResource))
