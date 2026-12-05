@@ -93,7 +93,7 @@ public sealed class AnonymousEndpointTests : AnonymousEndpointTestsBase
     // noticing a missing attribute.
     protected override bool RequireExplicitAuthorizationDecision => true;
 
-    // A floor, not an equality: 12 API controller types plus the routable UI pages. Removing a
-    // scanned type is a failure rather than a quietly smaller scan.
-    protected override int MinimumScannedTypes => 21;
+    // A floor, not an equality, at the measured count (41 controller and routable component types on
+    // 2026-12-05). Removing a scanned type is a failure rather than a quietly smaller scan.
+    protected override int MinimumScannedTypes => 41;
 }
