@@ -134,8 +134,10 @@ public sealed class MauiPushRegistrationServiceTests : IDisposable
         _handler.Methods.Should().Equal(HttpMethod.Delete);
         _tokenProvider.Verify(x => x.GetTokenAsync(It.IsAny<CancellationToken>()), Times.Never());
 
-        prompt.SetResult();
+        // Queue the PUT's answer BEFORE releasing the prompt: the registration resumes on another
+        // thread at SetResult and can reach the handler before a later Enqueue runs.
         _handler.Responses.Enqueue(HttpStatusCode.NoContent);
+        prompt.SetResult();
         (await register).Should().BeTrue();
     }
 
