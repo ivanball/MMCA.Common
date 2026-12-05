@@ -20,10 +20,10 @@ internal sealed class FixedAssemblyProvider : IEntityConfigurationAssemblyProvid
 }
 
 /// <summary>
-/// Stands in for the in-process dispatcher: the outbox routing only needs the call to succeed,
-/// and a handler of its own would test the dispatcher rather than the provider.
+/// Stands in for the in-process dispatcher and does nothing: the outbox routing only needs the call
+/// to succeed, and a handler of its own would test the dispatcher rather than the provider.
 /// </summary>
-internal sealed class RecordingDomainEventDispatcher : IDomainEventDispatcher
+internal sealed class NoOpDomainEventDispatcher : IDomainEventDispatcher
 {
     public Task DispatchAsync(IEnumerable<IDomainEvent> domainEvents, CancellationToken cancellationToken = default)
         => Task.CompletedTask;

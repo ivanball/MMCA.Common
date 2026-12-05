@@ -77,7 +77,6 @@ public static class GalleryHost
         // pages (rubric §25) are scanned signed-in via the cookie-toggled fake scheme below.
         builder.Services.AddScoped<IAuthUIService, NoOpAuthUIService>();
         builder.Services.AddScoped<ITokenStorageService, NullTokenStorageService>();
-        builder.Services.AddScoped<ITokenRefresher, NullTokenRefresher>();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<AuthenticationStateProvider, GalleryAuthenticationStateProvider>();
 

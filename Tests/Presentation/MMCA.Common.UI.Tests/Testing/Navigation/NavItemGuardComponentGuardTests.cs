@@ -45,8 +45,8 @@ public sealed class NavItemGuardComponentGuardTests
         guard.Problem.Should().BeNull();
         guard.RequiresAuthentication.Should().BeTrue();
         guard.Roles.Should().Equal("Admin", "Member", "Owner");
-        guard.ClaimType.Should().BeNull();
-        guard.Permission.Should().BeNull();
+        guard.ClaimTypes.Should().BeEmpty();
+        guard.Permissions.Should().BeEmpty();
     }
 
     [Fact]
@@ -55,8 +55,8 @@ public sealed class NavItemGuardComponentGuardTests
         var guard = ReadGuard(typeof(PermissionClaimComponent), Policies());
 
         guard.Problem.Should().BeNull();
-        guard.Permission.Should().Be("reports:view");
-        guard.ClaimType.Should().BeNull();
+        guard.Permissions.Should().Equal("reports:view");
+        guard.ClaimTypes.Should().BeEmpty();
     }
 
     [Fact]
@@ -65,8 +65,8 @@ public sealed class NavItemGuardComponentGuardTests
         var guard = ReadGuard(typeof(PermissionClaimAnyOfComponent), Policies());
 
         guard.Problem.Should().BeNull();
-        guard.ClaimType.Should().Be(AuthClaimTypes.Permission);
-        guard.Permission.Should().BeNull();
+        guard.ClaimTypes.Should().Equal(AuthClaimTypes.Permission);
+        guard.Permissions.Should().BeEmpty();
     }
 
     [Fact]
@@ -75,17 +75,49 @@ public sealed class NavItemGuardComponentGuardTests
         var guard = ReadGuard(typeof(ClaimComponent), Policies());
 
         guard.Problem.Should().BeNull();
-        guard.ClaimType.Should().Be("tenant");
+        guard.ClaimTypes.Should().Equal("tenant");
+    }
+
+    // TI-1103: every policy on a page is enforced, so two claim requirements are two claims the item
+    // must carry, never only the last one read.
+    [Fact]
+    public void TwoClaimPolicies_AreBothKept()
+    {
+        var guard = ReadGuard(typeof(TwoClaimsComponent), Policies());
+
+        guard.Problem.Should().BeNull();
+        guard.ClaimTypes.Should().Equal("tenant", "region");
     }
 
     [Fact]
-    public void APagePermissionRequirement_IsThePermission_AndANotificationPermissionDoesNotOverrideIt()
+    public void AGuardWithTwoClaims_IsNotMatchedByAnItemCarryingOne()
+    {
+        var item = new NavItem("Tenants", "/tenants", string.Empty, typeof(NavItemGuardComponentGuardTests), RequiredClaim: "tenant");
+
+        CompareClaim(item, "tenant", "region").Should().Be(
+            "the page requires every one of the claims [tenant, region] but the item requires claim 'tenant'");
+    }
+
+    [Fact]
+    public void AGuardWithTwoPermissions_IsNotMatchedByAnItemCarryingOne()
+    {
+        var item = new NavItem("Reports", "/reports", string.Empty, typeof(NavItemGuardComponentGuardTests), RequiredPermission: "pages:view");
+
+        ComparePermission(item, "pages:view", "notifications:read").Should().Be(
+            "the page requires every one of the permissions [pages:view, notifications:read] but the item requires permission 'pages:view'");
+        ComparePermission(item, "pages:view").Should().BeNull();
+    }
+
+    [Fact]
+    public void APagePermissionRequirement_AndANotificationPermission_AreBothKept()
     {
         var guard = ReadGuard(typeof(PagePermissionComponent), Policies());
 
         guard.Problem.Should().BeNull();
         guard.RequiresAuthentication.Should().BeTrue();
-        guard.Permission.Should().Be("pages:view", "a PagePermissionRequirement sets the permission and a NotificationPageRequirement only fills one that is unset");
+        guard.Permissions.Should().Equal(
+            ["pages:view", "notifications:read"],
+            "both policies are enforced, so a caller needs both permissions and so does the item");
     }
 
     [Fact]
@@ -94,7 +126,7 @@ public sealed class NavItemGuardComponentGuardTests
         var guard = ReadGuard(typeof(NotificationComponent), Policies());
 
         guard.Problem.Should().BeNull();
-        guard.Permission.Should().Be("notifications:read");
+        guard.Permissions.Should().Equal("notifications:read");
     }
 
     [Fact]
@@ -140,6 +172,7 @@ public sealed class NavItemGuardComponentGuardTests
         options.AddPolicy("PermissionClaim", policy => policy.RequireClaim(AuthClaimTypes.Permission, "reports:view"));
         options.AddPolicy("PermissionClaimAnyOf", policy => policy.RequireClaim(AuthClaimTypes.Permission, "reports:view", "reports:edit"));
         options.AddPolicy("Claim", policy => policy.RequireClaim("tenant"));
+        options.AddPolicy("RegionClaim", policy => policy.RequireClaim("region"));
         options.AddPolicy("PagePermission", policy => policy.AddRequirements(new PagePermissionRequirement("pages:view")));
         options.AddPolicy("Notification", policy => policy.AddRequirements(new NotificationPageRequirement("notifications:read")));
         options.AddPolicy("Unknown", policy => policy.AddRequirements(new UnknownRequirement()));
@@ -153,28 +186,34 @@ public sealed class NavItemGuardComponentGuardTests
         var problem = (string?)result[1];
         if (result[0] is not { } guard)
         {
-            return new GuardReading(null, [], null, null, null, problem);
+            return new GuardReading(null, [], [], [], null, problem);
         }
 
         T Read<T>(string name) => (T)guard.GetType().GetProperty(name)!.GetValue(guard)!;
         return new GuardReading(
             Read<bool>("RequiresAuthentication"),
             Read<IReadOnlyList<string>>("AnyOfRoles"),
-            (string?)guard.GetType().GetProperty("ClaimType")!.GetValue(guard),
-            (string?)guard.GetType().GetProperty("Permission")!.GetValue(guard),
+            Read<IReadOnlyList<string>>("ClaimTypes"),
+            Read<IReadOnlyList<string>>("Permissions"),
             Read<string>("Description"),
             problem);
     }
 
-    private static string? CompareClaim(NavItem item, string claimType)
+    private static string? CompareClaim(NavItem item, params string[] claimTypes) =>
+        Compare("CompareClaim", item, claimTypes, []);
+
+    private static string? ComparePermission(NavItem item, params string[] permissions) =>
+        Compare("ComparePermission", item, [], permissions);
+
+    private static string? Compare(string comparison, NavItem item, string[] claimTypes, string[] permissions)
     {
         var guardType = typeof(NavItemGuardContractTestsBase).GetNestedType("PageGuard", BindingFlags.NonPublic)!;
-        var guard = Activator.CreateInstance(guardType, [true, Array.Empty<string>(), claimType, null, "[Authorize(Policy = Claim)]"]);
-        var method = typeof(NavItemGuardContractTestsBase).GetMethod("CompareClaim", PrivateStatic)!;
+        var guard = Activator.CreateInstance(guardType, [true, Array.Empty<string>(), claimTypes, permissions, "[Authorize(Policy = Claim)]"]);
+        var method = typeof(NavItemGuardContractTestsBase).GetMethod(comparison, PrivateStatic)!;
         return (string?)method.Invoke(null, [item, guard]);
     }
 
-    private sealed record GuardReading(bool? RequiresAuthentication, IReadOnlyList<string> Roles, string? ClaimType, string? Permission, string? Description, string? Problem);
+    private sealed record GuardReading(bool? RequiresAuthentication, IReadOnlyList<string> Roles, IReadOnlyList<string> ClaimTypes, IReadOnlyList<string> Permissions, string? Description, string? Problem);
 
     [AllowAnonymous]
     private sealed class AnonymousComponent;
@@ -193,6 +232,10 @@ public sealed class NavItemGuardComponentGuardTests
 
     [Authorize(Policy = "Claim")]
     private sealed class ClaimComponent;
+
+    [Authorize(Policy = "Claim")]
+    [Authorize(Policy = "RegionClaim")]
+    private sealed class TwoClaimsComponent;
 
     [Authorize(Policy = "PagePermission")]
     [Authorize(Policy = "Notification")]
