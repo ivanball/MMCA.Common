@@ -25,14 +25,14 @@ public sealed class RawQueryableConventionTests : RawQueryableConventionTestsBas
     protected override IReadOnlyList<string> AllowedFiles =>
     [
         // The generic entity-query pipeline is the framework's deliberate IQueryable composition root.
-        "EntityQueryService.cs",
+        "Source/Core/MMCA.Common.Application/Services/Query/EntityQueryService.cs",
 
         // Notifications handlers: cross-entity joins/projections over the notification store are the
         // framework's documented raw-queryable exception (they never cross a module boundary).
-        "GetNotificationHistoryHandler.cs",
-        "GetMyNotificationsHandler.cs",
-        "GetUnreadNotificationCountHandler.cs",
-        "MarkNotificationReadHandler.cs",
-        "MarkAllNotificationsReadHandler.cs",
+        "Source/Core/MMCA.Common.Application/Notifications/PushNotifications/UseCases/GetHistory/GetNotificationHistoryHandler.cs",
+        "Source/Core/MMCA.Common.Application/Notifications/UserNotifications/UseCases/GetInbox/GetMyNotificationsHandler.cs",
+        "Source/Core/MMCA.Common.Application/Notifications/UserNotifications/UseCases/GetUnreadCount/GetUnreadNotificationCountHandler.cs",
+        "Source/Core/MMCA.Common.Application/Notifications/UserNotifications/UseCases/MarkRead/MarkNotificationReadHandler.cs",
+        "Source/Core/MMCA.Common.Application/Notifications/UserNotifications/UseCases/MarkAllRead/MarkAllNotificationsReadHandler.cs",
     ];
 }

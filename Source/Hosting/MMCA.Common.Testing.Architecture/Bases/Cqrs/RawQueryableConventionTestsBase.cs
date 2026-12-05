@@ -20,11 +20,12 @@ namespace MMCA.Common.Testing.Architecture;
 /// (<c>var q = repo.TableNoTracking;</c> is caught, but an interface alias re-exposing the
 /// queryable is not), and it skips only whole-line <c>//</c> comments, so a match inside a string
 /// literal or trailing comment is a (rare) false positive — record such files in
-/// <see cref="AllowedFiles"/> with a justifying comment in the subclass.
+/// <see cref="AllowedFiles"/> with a justifying comment in the subclass. Entries and report lines
+/// are repo-relative paths, so an entry exempts one file and never a same-named file elsewhere.
 /// </para>
 /// <para>
 /// Adoption in a repo with existing violations: subclass, run once, and move the reported file
-/// names into <see cref="AllowedFiles"/> as a ratchet — new files stay clean while the allowlist
+/// paths into <see cref="AllowedFiles"/> as a ratchet — new files stay clean while the allowlist
 /// shrinks over time.
 /// </para>
 /// </summary>
@@ -33,12 +34,20 @@ public abstract partial class RawQueryableConventionTestsBase
     protected abstract IArchitectureMap Map { get; }
 
     /// <summary>
-    /// File names (e.g. <c>"GetEventsHandler.cs"</c>) exempted from the rule — the adoption
-    /// ratchet for repos with existing raw-queryable handlers. Empty by default. An entry that names
-    /// no scanned file, or only files with no raw-queryable use left, fails the rule as stale, so the
-    /// ratchet can only tighten.
+    /// Files exempted from the rule, as paths relative to <see cref="RepoRoot"/> with forward slashes
+    /// (e.g. <c>"Source/Modules/Conference/MMCA.X.Conference.Application/Events/GetEventsHandler.cs"</c>)
+    /// — the adoption ratchet for repos with existing raw-queryable handlers. Empty by default. A path,
+    /// not a bare file name, so an entry exempts exactly one file. An entry that names no scanned
+    /// file, or a file with no raw-queryable use left, fails the rule as stale, so the ratchet can
+    /// only tighten.
     /// </summary>
     protected virtual IReadOnlyList<string> AllowedFiles => [];
+
+    /// <summary>
+    /// The directory <see cref="AllowedFiles"/> entries and report lines are relative to. Defaults to
+    /// the repo root (the directory holding <c>{RepoToken}.slnx</c>).
+    /// </summary>
+    protected virtual string RepoRoot => ArchitectureMapBase.FindRepoRoot($"{Map.RepoToken}.slnx");
 
     /// <summary>
     /// The Application source directories to scan. Defaults to each declared module's Application
@@ -47,8 +56,7 @@ public abstract partial class RawQueryableConventionTestsBase
     /// </summary>
     protected virtual IEnumerable<string> ApplicationSourceDirectories()
     {
-        var repoRoot = ArchitectureMapBase.FindRepoRoot($"{Map.RepoToken}.slnx");
-        var sourceRoot = Path.Combine(repoRoot, "Source");
+        var sourceRoot = Path.Combine(RepoRoot, "Source");
 
         foreach (var module in Map.ModuleNames)
         {
@@ -68,6 +76,7 @@ public abstract partial class RawQueryableConventionTestsBase
         directories.Should().NotBeEmpty(
             because: "the raw-queryable scan found no Application source directories — the map declares no modules or the project folders moved; override ApplicationSourceDirectories() (a vacuous scan would verify nothing)");
 
+        var repoRoot = RepoRoot;
         var allowed = AllowedFiles.ToHashSet(StringComparer.Ordinal);
         var allowedInUse = new HashSet<string>(StringComparer.Ordinal);
         var offenders = new List<string>();
@@ -81,15 +90,15 @@ public abstract partial class RawQueryableConventionTestsBase
                     continue;
                 }
 
-                var fileName = Path.GetFileName(file);
-                var hits = ScanFile(file).ToList();
-                if (!allowed.Contains(fileName))
+                var relativePath = Path.GetRelativePath(repoRoot, file).Replace(Path.DirectorySeparatorChar, '/');
+                var hits = ScanFile(file, relativePath).ToList();
+                if (!allowed.Contains(relativePath))
                 {
                     offenders.AddRange(hits);
                 }
                 else if (hits.Count > 0)
                 {
-                    allowedInUse.Add(fileName);
+                    allowedInUse.Add(relativePath);
                 }
             }
         }
@@ -97,13 +106,13 @@ public abstract partial class RawQueryableConventionTestsBase
         offenders.AddRange(allowed
             .Where(entry => !allowedInUse.Contains(entry))
             .Order(StringComparer.Ordinal)
-            .Select(entry => $"  - {entry} is in AllowedFiles but no scanned file of that name uses a raw IQueryable surface (stale: remove it)"));
+            .Select(entry => $"  - {entry} is in AllowedFiles but names no scanned file that uses a raw IQueryable surface (stale: remove it)"));
 
         ArchitectureAssert.NoViolations(offenders,
-            "Application-layer code must not use the raw IQueryable repository surfaces (Table/TableNoTracking/TableNoTrackingSingleQuery/TableNoTrackingSplitQuery): raw-queryable handlers are EF-coupled and cannot move behind a gRPC boundary; use the focused repository methods, or record the file in AllowedFiles as a ratchet (and remove the entry once the file no longer needs it)");
+            "Application-layer code must not use the raw IQueryable repository surfaces (Table/TableNoTracking/TableNoTrackingSingleQuery/TableNoTrackingSplitQuery): raw-queryable handlers are EF-coupled and cannot move behind a gRPC boundary; use the focused repository methods, or record the file's repo-relative path in AllowedFiles as a ratchet (and remove the entry once the file no longer needs it)");
     }
 
-    private static IEnumerable<string> ScanFile(string file)
+    private static IEnumerable<string> ScanFile(string file, string relativePath)
     {
         var lines = File.ReadAllLines(file);
         for (var i = 0; i < lines.Length; i++)
@@ -113,7 +122,7 @@ public abstract partial class RawQueryableConventionTestsBase
             {
                 yield return string.Create(
                     System.Globalization.CultureInfo.InvariantCulture,
-                    $"  - {Path.GetFileName(file)}:{i + 1}: {lines[i].Trim()}");
+                    $"  - {relativePath}:{i + 1}: {lines[i].Trim()}");
             }
         }
     }
