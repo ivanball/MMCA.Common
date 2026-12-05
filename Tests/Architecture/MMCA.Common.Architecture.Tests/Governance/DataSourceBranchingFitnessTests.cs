@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Testing.Architecture;
 
 namespace MMCA.Common.Architecture.Tests.Governance;
@@ -17,6 +18,13 @@ namespace MMCA.Common.Architecture.Tests.Governance;
 public sealed partial class DataSourceBranchingFitnessTests
 {
     private const string Remedy = "route engine-specific behavior through IDataSourceEngine (ADR-130)";
+
+    /// <summary>
+    /// The <c>DataSource</c> members the detector names, as its regex alternation. A generated regex
+    /// needs a constant pattern, so the list is spelled here and pinned to the enum by
+    /// <see cref="Detector_NamesEveryDataSourceMember"/>: a new engine fails that fact until it is added.
+    /// </summary>
+    private const string DataSourceMembers = "CosmosDB|Sqlite|SQLServer|PostgreSQL";
 
     /// <summary>
     /// Files under <c>Source/</c> (forward slashes) that may name a concrete engine, each with its reason.
@@ -100,6 +108,19 @@ public sealed partial class DataSourceBranchingFitnessTests
     public void Detector_Flags_ConcreteEngineBranching(string line) =>
         EngineReference.IsMatch(line).Should().BeTrue("the line names a concrete engine");
 
+    [Fact]
+    public void Detector_NamesEveryDataSourceMember()
+    {
+        DataSourceMembers.Split('|').Should().BeEquivalentTo(
+            Enum.GetNames<DataSource>(),
+            "a DataSource member the detector does not name could be branched on outside the engine strategies and pass silently; extend DataSourceMembers (and the context-type names) with the new engine");
+
+        foreach (var member in Enum.GetNames<DataSource>())
+        {
+            EngineReference.IsMatch($"if (engine == DataSource.{member})").Should().BeTrue($"DataSource.{member} names a concrete engine");
+        }
+    }
+
     [Theory]
     [InlineData("var engine = dataSourceEngines.Resolve(key.Engine);")]
     [InlineData("public DataSource DataSource { get; init; }")]
@@ -138,7 +159,7 @@ public sealed partial class DataSourceBranchingFitnessTests
     }
 
     [GeneratedRegex(
-        @"DataSource\.(CosmosDB|Sqlite|SQLServer|PostgreSQL)|is (not )?\w*(SQLServer|Cosmos|Sqlite|PostgreSQL|Npgsql)\w*DbContext",
+        @"DataSource\.(" + DataSourceMembers + @")|is (not )?\w*(SQLServer|Cosmos|Sqlite|PostgreSQL|Npgsql)\w*DbContext",
         RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex EngineReference { get; }

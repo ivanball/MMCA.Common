@@ -7,14 +7,20 @@ namespace MMCA.Common.Testing.Architecture;
 /// so the code alone says where it came from.
 /// <para>
 /// Codes are read out of IL, at the <c>Error</c> factory call sites (<c>Validation</c>,
-/// <c>NotFoundError</c>, <c>Conflict</c>, <c>Unexpected</c>, and the rest), across the repo's
-/// per-module Domain and Application assemblies. A code that is not a literal cannot be judged
-/// statically and is listed as UNVERIFIABLE in the failure message rather than passed or failed.
+/// <c>NotFoundError</c>, <c>Conflict</c>, <c>Unexpected</c>, and the rest), across every module layer
+/// of the map except UI: the per-module Domain, Application, Shared, API and Infrastructure
+/// assemblies, since a shared value type, a controller, an MCP reader or an infrastructure adapter
+/// hands its code to a client exactly as a handler does (UI layers consume codes, and test projects
+/// are never in a map; framework layers are not the consumer's catalog). A code that is not
+/// a literal cannot be judged statically and is listed as UNVERIFIABLE in the failure message rather
+/// than passed or failed.
 /// </para>
 /// <para>
 /// Adoption: subclass and supply <see cref="Map"/>. Override <see cref="AllowedCodePrefixes"/> when
 /// the catalog is namespaced by aggregate rather than by module name, or
-/// <see cref="IsCodePrefixAllowed"/> for a convention a prefix list cannot express.
+/// <see cref="IsCodePrefixAllowed"/> for a convention a prefix list cannot express. A code a shipped
+/// client switches on is recorded (in <see cref="AllowedSharedCodes"/> or as a prefix) rather than
+/// renamed, because an installed client lags the server.
 /// </para>
 /// </summary>
 public abstract class ErrorCatalogTestsBase
@@ -54,7 +60,7 @@ public abstract class ErrorCatalogTestsBase
     public void ErrorCodeCatalog_ShouldNotBe_Empty() =>
         ArchitectureRules.DistinctErrorCodeCount(Map).Should().BeGreaterThanOrEqualTo(
             MinimumErrorCodes,
-            because: "the catalog rules must actually read a module's codes; finding none means the map registers no module Domain/Application assemblies and both gates are vacuous");
+            because: "the catalog rules must actually read a module's codes; finding none means the map registers no module Domain/Application/Shared/API/Infrastructure assemblies and both gates are vacuous");
 
     /// <summary>True when a code carries one of <see cref="AllowedCodePrefixes"/>.</summary>
     /// <param name="code">The machine-readable error code, e.g. <c>Sales.OrderNotFound</c>.</param>

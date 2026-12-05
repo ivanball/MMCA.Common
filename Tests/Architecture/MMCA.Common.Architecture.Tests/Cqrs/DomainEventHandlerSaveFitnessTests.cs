@@ -106,6 +106,77 @@ public sealed class DomainEventHandlerSaveFitnessTests
             "the two-hop save sits beyond a depth bound of one, which is the documented limit of the walk");
     }
 
+    [Fact]
+    public void Base_DefaultsToNoRepoEntries()
+    {
+        var probe = new BaseProbe(new FrameworkAssemblyMap());
+
+        probe.RepoEntries.Should().BeEmpty(
+            "the framework's exclusions are applied by the base whatever a repo lists, so the default must not restate them as a bare MMCA.Common entry that hides every framework save");
+    }
+
+    [Fact]
+    public void Base_ExcludesTheOutboxEventBuses()
+    {
+        var unfiltered = () => ArchitectureRules.DomainEventHandlersDoNotSave(new FrameworkAssemblyMap(), []);
+        unfiltered.Should().Throw<XunitException>()
+            .Which.Message.Should().Contain(
+                nameof(IntegrationEventPublishingHandler),
+                "without the exclusions the walk reaches the event bus outbox save, which proves the fixture is not vacuous");
+
+        var act = new BaseProbe(new FrameworkAssemblyMap()).DomainEventHandlers_ShouldNotReach_SaveChanges;
+
+        act.Should().Throw<XunitException>()
+            .Which.Message.Should().NotContain(
+                nameof(IntegrationEventPublishingHandler),
+                "publishing an integration event writes the outbox by design and is not the defect the rule hunts");
+    }
+
+    [Fact]
+    public void Base_ExcludesTheProcessStepBase()
+    {
+        var unfiltered = () => ArchitectureRules.DomainEventHandlersDoNotSave(new FrameworkAssemblyMap(), []);
+        unfiltered.Should().Throw<XunitException>()
+            .Which.Message.Should().Contain(
+                "ProcessDomainEventHandlerBase",
+                "the process step base runs its own transaction, which the walk reaches when nothing excludes it");
+
+        var act = new BaseProbe(new FrameworkAssemblyMap()).DomainEventHandlers_ShouldNotReach_SaveChanges;
+
+        act.Should().Throw<XunitException>()
+            .Which.Message.Should().NotContain(
+                "ProcessDomainEventHandlerBase",
+                "each process step is an own-scope transactional write by design, owned by the framework rather than by every consumer's list");
+    }
+
+    [Fact]
+    public void Base_StillWalksEveryOtherFrameworkType()
+    {
+        var act = new BaseProbe(new FrameworkAssemblyMap()).DomainEventHandlers_ShouldNotReach_SaveChanges;
+
+        act.Should().Throw<XunitException>()
+            .Which.Message.Should().Contain(
+                $"{nameof(InternalCommandSchedulingHandler)}:",
+                "outside a transaction the internal-command scheduler saves the shared context, and only the event buses are excluded");
+    }
+
+    [Fact]
+    public void FrameworkWalkExclusions_NameRealFrameworkTypes()
+    {
+        var frameworkTypes = new[]
+            {
+                typeof(MMCA.Common.Infrastructure.Messaging.BrokerEventBus).Assembly,
+                typeof(MMCA.Common.Application.ProcessManagers.ProcessDomainEventHandlerBase<,,>).Assembly,
+            }
+            .SelectMany(assembly => assembly.GetTypes())
+            .Select(type => type.FullName ?? string.Empty)
+            .ToHashSet(StringComparer.Ordinal);
+
+        DomainEventHandlerSaveTestsBase.FrameworkWalkExclusions
+            .Where(entry => !frameworkTypes.Any(type => type == entry || type.StartsWith(entry + "`", StringComparison.Ordinal)))
+            .Should().BeEmpty("an exclusion naming no type would silently cover a later type that reuses the name");
+    }
+
     /// <summary>A map whose single layer is this test assembly, so the rule scans the fixtures above.</summary>
     private sealed class FixtureAssemblyMap : ArchitectureMapBase
     {
@@ -115,5 +186,30 @@ public sealed class DomainEventHandlerSaveFitnessTests
         [
             Framework(Layer.Application, typeof(FixtureDomainEvent).Assembly),
         ];
+    }
+
+    /// <summary>
+    /// The fixtures plus the real framework Application and Infrastructure assemblies (the shape of a
+    /// consumer map), so the walk can resolve the interfaces the fixtures call to the event buses and
+    /// the internal-command scheduler that implement them.
+    /// </summary>
+    private sealed class FrameworkAssemblyMap : ArchitectureMapBase
+    {
+        public override string RepoToken => "MMCA.Common";
+
+        protected override IEnumerable<LayerRef> DefineLayers() =>
+        [
+            Framework(Layer.Application, typeof(FixtureDomainEvent).Assembly),
+            Framework(Layer.Application, typeof(MMCA.Common.Application.Interfaces.Events.IEventBus).Assembly),
+            Framework(Layer.Infrastructure, typeof(MMCA.Common.Infrastructure.Messaging.BrokerEventBus).Assembly),
+        ];
+    }
+
+    /// <summary>The base under test with its default repo entries.</summary>
+    private sealed class BaseProbe(IArchitectureMap map) : DomainEventHandlerSaveTestsBase
+    {
+        protected override IArchitectureMap Map { get; } = map;
+
+        internal IReadOnlyCollection<string> RepoEntries => AllowedSavingTypes;
     }
 }

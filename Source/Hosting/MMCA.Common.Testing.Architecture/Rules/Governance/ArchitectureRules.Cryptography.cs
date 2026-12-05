@@ -7,9 +7,13 @@ public static partial class ArchitectureRules
     /// <summary>
     /// The cryptographic primitives only allowlisted types may name, as type full names: the RSA,
     /// ECDSA, ECDH and DSA key types, the HMAC family, the AES family and the authenticated ciphers,
-    /// PBKDF2 (<c>Rfc2898DeriveBytes</c>), and the certificate extension classes that hand out a
-    /// certificate's key. <c>RandomNumberGenerator</c>, the SHA-2 hash types, <c>IncrementalHash</c> and
-    /// <c>CryptographicOperations</c> are deliberately absent: they hold no key.
+    /// the key derivation functions (PBKDF2 as <c>Rfc2898DeriveBytes</c>, and <c>HKDF</c>), the KMAC
+    /// family, the post-quantum key types (ML-KEM, ML-DSA, SLH-DSA and Composite ML-DSA), and the
+    /// certificate extension classes that hand out a certificate's key. Matching is on whole name
+    /// segments, so each platform subclass (<c>Cng</c>, <c>OpenSsl</c>) and each KMAC XOF variant is
+    /// listed by its own name. <c>RandomNumberGenerator</c>, the SHA-2 and SHA-3 hash types,
+    /// <c>IncrementalHash</c> and <c>CryptographicOperations</c> are deliberately absent: they hold no
+    /// key.
     /// </summary>
     public static readonly IReadOnlyList<string> RestrictedCryptographyPrimitives =
     [
@@ -44,6 +48,22 @@ public static partial class ArchitectureRules
         "System.Security.Cryptography.AesCcm",
         "System.Security.Cryptography.ChaCha20Poly1305",
         "System.Security.Cryptography.Rfc2898DeriveBytes",
+        "System.Security.Cryptography.HKDF",
+        "System.Security.Cryptography.Kmac128",
+        "System.Security.Cryptography.Kmac256",
+        "System.Security.Cryptography.KmacXof128",
+        "System.Security.Cryptography.KmacXof256",
+        "System.Security.Cryptography.MLKem",
+        "System.Security.Cryptography.MLKemCng",
+        "System.Security.Cryptography.MLKemOpenSsl",
+        "System.Security.Cryptography.MLDsa",
+        "System.Security.Cryptography.MLDsaCng",
+        "System.Security.Cryptography.MLDsaOpenSsl",
+        "System.Security.Cryptography.SlhDsa",
+        "System.Security.Cryptography.SlhDsaCng",
+        "System.Security.Cryptography.SlhDsaOpenSsl",
+        "System.Security.Cryptography.CompositeMLDsa",
+        "System.Security.Cryptography.CompositeMLDsaCng",
         "System.Security.Cryptography.X509Certificates.RSACertificateExtensions",
         "System.Security.Cryptography.X509Certificates.ECDsaCertificateExtensions",
         "System.Security.Cryptography.X509Certificates.DSACertificateExtensions",
@@ -61,6 +81,10 @@ public static partial class ArchitectureRules
         "set_PrivateKey",
         "CopyWithPrivateKey",
         "GetECDiffieHellmanPrivateKey",
+        "GetMLDsaPrivateKey",
+        "GetMLKemPrivateKey",
+        "GetSlhDsaPrivateKey",
+        "GetCompositeMLDsaPrivateKey",
         "CreateFromPem",
         "CreateFromPemFile",
         "CreateFromEncryptedPem",
@@ -76,11 +100,24 @@ public static partial class ArchitectureRules
     /// key size has to change) stays complete.
     /// </summary>
     /// <remarks>
-    /// Every distinct assembly of the map is scanned with the <see cref="ArchitectureTypes"/> engine
-    /// (so its exclusions apply: compiler-generated code counts toward the type that wrote it, and
-    /// types declared in <c>System</c> or <c>Microsoft</c> namespaces are skipped). Each violation
-    /// names the type and the primitive. An allowlist entry is a type full name in reflection spelling
+    /// <para>
+    /// <b>Scope.</b> A map that declares business modules is scanned over its module layers only: the
+    /// framework (<c>MMCA.Common</c>) layers are skipped, because MMCA.Common's own subclass already
+    /// inventories the framework's key uses, so a consumer lists only its own types and never restates
+    /// framework internals. A map with no modules (MMCA.Common itself) is scanned over every layer.
+    /// </para>
+    /// <para>
+    /// Each scanned assembly is read with the <see cref="ArchitectureTypes"/> engine (so its
+    /// exclusions apply: compiler-generated code counts toward the type that wrote it, and types
+    /// declared in <c>System</c> or <c>Microsoft</c> namespaces are skipped). Each violation names the
+    /// type and the primitive. An allowlist entry is a type full name in reflection spelling
     /// (<c>Namespace.Outer+Inner</c>); an entry also covers the types nested in it.
+    /// </para>
+    /// <para>
+    /// <b>Stale entries.</b> An entry that names no scanned type (neither the type itself nor a type
+    /// nested in it) fails too, so a renamed or deleted type cannot leave a dead entry that silently
+    /// pre-approves a later type reusing the name.
+    /// </para>
     /// </remarks>
     /// <param name="map">The repo's architecture map.</param>
     /// <param name="allowedTypes">The type full names permitted to use the restricted primitives.</param>
@@ -91,33 +128,62 @@ public static partial class ArchitectureRules
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(allowedTypes);
 
-        var assemblies = map.Layers
-            .Select(layer => layer.Assembly)
-            .Where(assembly => !string.IsNullOrEmpty(assembly.Location) && File.Exists(assembly.Location))
-            .Distinct()
-            .ToList();
+        var assemblies = CryptographyScanAssemblies(map);
 
         assemblies.Should().NotBeEmpty(
             because: "the cryptography-usage rule found no assemblies in the map, so it would verify nothing");
 
         var violations = new List<string>();
+        var scannedTypes = new HashSet<string>(StringComparer.Ordinal);
         foreach (var assembly in assemblies)
         {
-            violations.AddRange(CryptographyUsesIn(assembly, allowedTypes));
+            var handWritten = ArchitectureTypes.InAssembly(assembly);
+            var inScope = handWritten.GetTypeNames().ToHashSet(StringComparer.Ordinal);
+            scannedTypes.UnionWith(inScope);
+            violations.AddRange(CryptographyUsesIn(assembly, handWritten, inScope, allowedTypes));
         }
+
+        violations.AddRange(StaleCryptographyEntries(allowedTypes, scannedTypes));
 
         ArchitectureAssert.NoViolations(
             violations.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal),
-            "Key-holding cryptography (RSA, ECDSA, ECDH, DSA, HMAC, AES, AES-GCM, ChaCha20-Poly1305, "
-                + "PBKDF2, certificate private keys) stays in the reviewed types of the allowlist, so every "
-                + "key use is inventoried. Route the work through an existing allowlisted type, or review "
-                + "the new use and add the type to the allowlist");
+            "Key-holding cryptography (RSA, ECDSA, ECDH, DSA, HMAC, KMAC, AES, AES-GCM, ChaCha20-Poly1305, "
+                + "PBKDF2, HKDF, ML-KEM, ML-DSA, SLH-DSA, certificate private keys) stays in the reviewed "
+                + "types of the allowlist, so every key use is inventoried. Route the work through an "
+                + "existing allowlisted type, or review the new use and add the type to the allowlist; "
+                + "remove an entry that names no scanned type");
     }
 
-    /// <summary>The restricted uses in one assembly outside the allowlist, one line per type and primitive.</summary>
-    private static IEnumerable<string> CryptographyUsesIn(Assembly assembly, IReadOnlyCollection<string> allowedTypes)
+    /// <summary>
+    /// The assemblies the cryptography rule reads: the module layers when the map declares modules
+    /// (framework layers carry an empty module name), otherwise every layer, de-duplicated and on disk.
+    /// </summary>
+    private static List<Assembly> CryptographyScanAssemblies(IArchitectureMap map)
     {
-        var handWritten = ArchitectureTypes.InAssembly(assembly);
+        var declaresModules = map.ModuleNames.Count > 0;
+        return [.. map.Layers
+            .Where(layer => !declaresModules || layer.Module.Length > 0)
+            .Select(layer => layer.Assembly)
+            .Where(assembly => !string.IsNullOrEmpty(assembly.Location) && File.Exists(assembly.Location))
+            .Distinct()];
+    }
+
+    /// <summary>The allowlist entries that name no scanned type, nested types included, one line each.</summary>
+    private static IEnumerable<string> StaleCryptographyEntries(
+        IReadOnlyCollection<string> allowedTypes,
+        HashSet<string> scannedTypes) =>
+        allowedTypes
+            .Where(entry => !scannedTypes.Contains(entry)
+                && !scannedTypes.Any(name => name.StartsWith(entry + "+", StringComparison.Ordinal)))
+            .Select(entry => $"  - allowlist entry {entry} names no scanned type (stale: remove it)");
+
+    /// <summary>The restricted uses in one assembly outside the allowlist, one line per type and primitive.</summary>
+    private static IEnumerable<string> CryptographyUsesIn(
+        Assembly assembly,
+        ArchitectureTypes handWritten,
+        HashSet<string> inScope,
+        IReadOnlyCollection<string> allowedTypes)
+    {
         var candidates = handWritten
             .ShouldNot()
             .HaveDependencyOnAny([.. RestrictedCryptographyPrimitives])
@@ -125,7 +191,6 @@ public static partial class ArchitectureRules
             .Where(name => !IsAllowedCryptographyUser(name, allowedTypes))
             .ToHashSet(StringComparer.Ordinal);
 
-        var inScope = handWritten.GetTypeNames().ToHashSet(StringComparer.Ordinal);
         var module = MetadataModule.Load(assembly.Location);
 
         foreach (var type in module.Types)
