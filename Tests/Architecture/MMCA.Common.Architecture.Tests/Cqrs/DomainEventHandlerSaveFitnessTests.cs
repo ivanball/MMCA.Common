@@ -133,6 +133,23 @@ public sealed class DomainEventHandlerSaveFitnessTests
     }
 
     [Fact]
+    public void Base_ExcludesTheProcessStepBase()
+    {
+        var unfiltered = () => ArchitectureRules.DomainEventHandlersDoNotSave(new FrameworkAssemblyMap(), []);
+        unfiltered.Should().Throw<XunitException>()
+            .Which.Message.Should().Contain(
+                "ProcessDomainEventHandlerBase",
+                "the process step base runs its own transaction, which the walk reaches when nothing excludes it");
+
+        var act = new BaseProbe(new FrameworkAssemblyMap()).DomainEventHandlers_ShouldNotReach_SaveChanges;
+
+        act.Should().Throw<XunitException>()
+            .Which.Message.Should().NotContain(
+                "ProcessDomainEventHandlerBase",
+                "each process step is an own-scope transactional write by design, owned by the framework rather than by every consumer's list");
+    }
+
+    [Fact]
     public void Base_StillWalksEveryOtherFrameworkType()
     {
         var act = new BaseProbe(new FrameworkAssemblyMap()).DomainEventHandlers_ShouldNotReach_SaveChanges;
@@ -149,14 +166,14 @@ public sealed class DomainEventHandlerSaveFitnessTests
         var frameworkTypes = new[]
             {
                 typeof(MMCA.Common.Infrastructure.Messaging.BrokerEventBus).Assembly,
-                typeof(MMCA.Common.Application.DomainEvents.SafeDomainEventHandler<>).Assembly,
+                typeof(MMCA.Common.Application.ProcessManagers.ProcessDomainEventHandlerBase<,,>).Assembly,
             }
             .SelectMany(assembly => assembly.GetTypes())
             .Select(type => type.FullName ?? string.Empty)
             .ToHashSet(StringComparer.Ordinal);
 
         DomainEventHandlerSaveTestsBase.FrameworkWalkExclusions
-            .Where(entry => !frameworkTypes.Contains(entry) && !frameworkTypes.Contains(entry + "`1"))
+            .Where(entry => !frameworkTypes.Any(type => type == entry || type.StartsWith(entry + "`", StringComparison.Ordinal)))
             .Should().BeEmpty("an exclusion naming no type would silently cover a later type that reuses the name");
     }
 

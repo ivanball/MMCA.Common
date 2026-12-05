@@ -55,8 +55,9 @@ public static partial class ArchitectureRules
     /// reading of "we accept what happens in there". That is why
     /// <see cref="DomainEventHandlerSaveTestsBase"/> always adds
     /// <see cref="DomainEventHandlerSaveTestsBase.FrameworkWalkExclusions"/>: the framework's two
-    /// outbox event buses save by design, and a handler publishing an integration event is not the
-    /// defect this rule hunts. Every other framework type is walked like the repo's own. A handler
+    /// outbox event buses and its process-step base save by design, and a handler publishing an
+    /// integration event is not the defect this rule hunts. Every other framework type is walked like
+    /// the repo's own. A handler
     /// calling a save DIRECTLY is still reported, because detection happens at the call site and
     /// needs no descent.
     /// </para>

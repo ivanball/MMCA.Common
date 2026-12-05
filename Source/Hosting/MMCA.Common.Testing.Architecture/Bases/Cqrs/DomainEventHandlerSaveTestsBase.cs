@@ -25,19 +25,20 @@ public abstract class DomainEventHandlerSaveTestsBase
 
     /// <summary>
     /// The framework types the walk never descends into, whatever the repo lists; the fact unions them
-    /// with <see cref="AllowedSavingTypes"/>. Exactly the two <c>IEventBus</c> implementations, whose
-    /// outbox write IS the integration-event publish (a handler publishing an event is not the defect
-    /// this rule hunts), and the framework's handler base <c>SafeDomainEventHandler</c>, whose only
-    /// reach is into its subclasses' own overrides, which the rule walks as handlers in their own
-    /// right. Every other framework type is walked, so a handler that reaches a save through a
-    /// framework helper (the internal-command scheduler, the audit-trail writer, the inbox store) is
-    /// reported like any other.
+    /// with <see cref="AllowedSavingTypes"/>. Exactly the framework's by-design writes: the two
+    /// <c>IEventBus</c> implementations, whose outbox write IS the integration-event publish (a handler
+    /// publishing an event is not the defect this rule hunts), and the process-manager step base
+    /// <c>ProcessDomainEventHandlerBase</c>, which opens its own scope and runs each step in its own
+    /// transaction (its subclasses' step overrides are still walked as handlers in their own right).
+    /// Every other framework type is walked, so a handler that reaches a save through a framework
+    /// helper (the internal-command scheduler, the audit-trail writer, the inbox store) is reported
+    /// like any other.
     /// </summary>
     public static IReadOnlyList<string> FrameworkWalkExclusions { get; } =
     [
         "MMCA.Common.Infrastructure.Messaging.BrokerEventBus",
         "MMCA.Common.Infrastructure.Messaging.InProcessEventBus",
-        "MMCA.Common.Application.DomainEvents.SafeDomainEventHandler",
+        "MMCA.Common.Application.ProcessManagers.ProcessDomainEventHandlerBase",
     ];
 
     /// <summary>
