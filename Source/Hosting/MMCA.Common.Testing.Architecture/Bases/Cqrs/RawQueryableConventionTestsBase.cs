@@ -25,7 +25,7 @@ namespace MMCA.Common.Testing.Architecture;
 /// </para>
 /// <para>
 /// Adoption in a repo with existing violations: subclass, run once, and move the reported file
-/// paths into <see cref="AllowedFiles"/> as a ratchet — new files stay clean while the allowlist
+/// paths into <see cref="AllowedFiles"/> as a ratchet: new files stay clean while the allowlist
 /// shrinks over time.
 /// </para>
 /// </summary>
@@ -35,8 +35,8 @@ public abstract partial class RawQueryableConventionTestsBase
 
     /// <summary>
     /// Files exempted from the rule, as paths relative to <see cref="RepoRoot"/> with forward slashes
-    /// (e.g. <c>"Source/Modules/Conference/MMCA.X.Conference.Application/Events/GetEventsHandler.cs"</c>)
-    /// — the adoption ratchet for repos with existing raw-queryable handlers. Empty by default. A path,
+    /// (e.g. <c>"Source/Modules/Conference/MMCA.X.Conference.Application/Events/GetEventsHandler.cs"</c>):
+    /// the adoption ratchet for repos with existing raw-queryable handlers. Empty by default. A path,
     /// not a bare file name, so an entry exempts exactly one file. An entry that names no scanned
     /// file, or a file with no raw-queryable use left, fails the rule as stale, so the ratchet can
     /// only tighten.
