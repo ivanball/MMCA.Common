@@ -2,8 +2,8 @@ name: Workflow lint (pinned actions, no expressions in run bodies, explicit chec
 description: >-
   Runs lint-workflows.ps1 (beside this file) over a directory of GitHub Actions workflows and fails
   on any violation of three rules: every `uses:` is pinned to a 40-hex commit SHA (or a local ./
-  path, or a docker:// image pinned by sha256 digest); no `${{` expression appears inside a `run:`
-  body, comment lines included (route the value through the step's env: block and read the
+  path, or a docker:// image pinned by sha256 digest); no GitHub expression (dollar sign plus double
+  opening brace) appears inside a `run:` body, comment lines included (route the value through the step's env: block and read the
   variable); every actions/checkout step sets `persist-credentials: false`, or
   `persist-credentials: true # needs-git-credentials: <reason>` on the same line. Each violation is
   an `::error::` annotation naming file:line. Fails closed on a missing directory or one with no
