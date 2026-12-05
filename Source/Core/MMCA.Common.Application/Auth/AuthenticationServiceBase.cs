@@ -352,7 +352,7 @@ public abstract class AuthenticationServiceBase<TUser>(
         {
             // The email lookup above is a check-then-act: two concurrent registrations for the same
             // address both pass it, and the loser only fails here, on the insert. Every consumer
-            // puts a unique index on Email (ADC unfiltered, Store filtered on IsDeleted), so this
+            // puts a unique index on Email (filtered on IsDeleted, so only live accounts collide), so this
             // save is where the race actually surfaces, and without this catch it surfaces as a
             // generic 500 instead of the 409 a serialized pair of requests would have produced.
             //

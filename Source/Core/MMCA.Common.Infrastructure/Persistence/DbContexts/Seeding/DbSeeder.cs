@@ -58,8 +58,9 @@ public abstract class DbSeeder
     /// to write. On such a violation every pending entry of each context the failed save touched is
     /// detached (a failed save rolls back as a whole, so everything still pending there belongs to it;
     /// left tracked, the scoped context would replay the same rejected insert on the next save and fail
-    /// again), and the method returns <see langword="false"/> so the caller can log the skip and carry
-    /// on. Every other save failure propagates.
+    /// again), and the method returns <see langword="false"/>: the rows are the concurrent run's, and the
+    /// caller carries on (the flag is informational; a lost race is benign by design, so no caller has to
+    /// act on it). Every other save failure propagates.
     /// </para>
     /// <para>
     /// The violation is classified by the unit of work's registered
