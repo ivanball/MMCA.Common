@@ -1505,8 +1505,10 @@ jobs:
         #
         # MMCA_APPHOST_TESTS is the opt-in AppHostEnvironmentGate reads. Without it the whole
         # collection skips with a named reason, which is exactly what happens on a developer machine
-        # and is why the unit loop never pays for an orchestrator. --minimum-expected-tests makes a
-        # silently skipped tier visible here rather than passing as a no-op.
+        # and is why the unit loop never pays for an orchestrator. --minimum-expected-tests keeps a run
+        # that discovered no tests at all red; it does not catch skips, which count toward the floor.
+        # With the opt-in set, only a missing Docker or developer certificate skips a test here, and
+        # ADR-117 keeps that a skip with a named reason.
         if: needs.changes.outputs.code == 'true'
         env:
           MMCA_APPHOST_TESTS: '1'

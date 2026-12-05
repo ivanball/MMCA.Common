@@ -2,10 +2,12 @@ namespace MMCA.Common.Testing.Architecture;
 
 /// <summary>
 /// Handler test-coverage fitness function (ADR-147): every command and query handler in the repo's
-/// per-module Application assemblies is named, as a whole word, in at least one test source file, so
-/// a new use case cannot ship without a test that at least constructs its handler. The check reads
-/// source text under <see cref="TestsRoots"/> rather than test assemblies, which keeps it fast and
-/// needs no extra references; the coverage ratchet catches what a name match cannot.
+/// per-module Application assemblies is named, as a whole word, in at least one <c>*.cs</c> file
+/// under <see cref="TestsRoots"/>. The match is textual and approximate (ADR-147 trade-offs): a name
+/// in a comment, a string or an architecture-test allowlist counts too, so the rule proves that every
+/// use case is named by some test source, not that a test constructs or runs its handler. It reads
+/// source text rather than test assemblies, which keeps it fast and needs no extra references; the
+/// coverage ratchet catches what a name match cannot.
 /// <para>
 /// Adoption: subclass, supply <see cref="Map"/> and <see cref="RepoRoot"/>, run once, write the missing
 /// tests, and freeze what genuinely needs none in <see cref="AllowedUntestedHandlers"/>, grouped by

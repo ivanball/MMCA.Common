@@ -22,7 +22,9 @@ public sealed class AnonymousEndpointTests : AnonymousEndpointTestsBase
     protected override IReadOnlyCollection<string> AllowedAnonymousEndpoints =>
     [
         // Login, register and refresh mint or rotate the token pair, so requiring one would be
-        // circular; all three are throttled by the auth-ip rate-limit policy instead.
+        // circular. Login and register are throttled by the auth-ip rate-limit policy instead;
+        // refresh deliberately is not (ADR-019): renewal is automatic and periodic, Blazor Server
+        // circuits issue it from the UI host's one IP, and the refresh token is high-entropy.
         "MMCA.Common.API.Controllers.AuthControllerBase.LoginAsync",
         "MMCA.Common.API.Controllers.AuthControllerBase.RegisterAsync",
         "MMCA.Common.API.Controllers.AuthControllerBase.RefreshAsync",

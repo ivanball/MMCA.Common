@@ -75,7 +75,9 @@ internal static class McpToolGovernance
 
             if (settings.Tools.TryGetValue(name, out var tool)
                 && tool.PermitsPerMinute is int permitsPerMinute
-                && !services.GetRequiredService<McpToolRateLimiter>().TryAcquire(name, CallerKey(services, context.User), permitsPerMinute))
+                && !await services.GetRequiredService<McpToolRateLimiter>()
+                    .TryAcquireAsync(name, CallerKey(services, context.User), permitsPerMinute, cancellationToken)
+                    .ConfigureAwait(false))
             {
                 return Refused(
                     "Mcp.RateLimited",

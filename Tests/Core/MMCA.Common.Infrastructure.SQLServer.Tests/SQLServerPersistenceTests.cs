@@ -98,7 +98,7 @@ public sealed class SQLServerPersistenceTests : IAsyncLifetime
             .AddSingleton(TimeProvider.System)
             .AddSingleton<ILoggerFactory, NullLoggerFactory>()
             .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>))
-            .AddSingleton<IDomainEventDispatcher, RecordingDomainEventDispatcher>()
+            .AddSingleton<IDomainEventDispatcher, NoOpDomainEventDispatcher>()
             .AddSingleton<IOutboxSignal, OutboxSignal>()
             .AddSingleton<AuditSaveChangesInterceptor>()
             .AddSingleton<DomainEventSaveChangesInterceptor>()
