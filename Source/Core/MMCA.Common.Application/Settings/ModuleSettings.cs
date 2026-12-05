@@ -17,8 +17,8 @@ public sealed class ModuleSettings
     /// <para>
     /// The host is responsible for actually wiring the cross-process replacement (e.g.,
     /// <c>services.AddCatalogProductVariantClient()</c> after <c>ModuleLoader.DiscoverAndRegister</c>
-    /// returns). The disabled module's <c>RegisterDisabledStubs</c> still runs first so the
-    /// contract type is in DI; the host then <c>Replace</c>s it with the real adapter.
+    /// returns). A disabled module registers nothing, so the host's adapter is the only registration
+    /// of the contract type.
     /// </para>
     /// <para>
     /// Example monolith config after Catalog has been extracted as a separate service:

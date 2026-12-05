@@ -18,7 +18,8 @@ public interface IModule
 
     /// <summary>
     /// When true, the module will not start if any of its declared dependencies are disabled.
-    /// When false (default), disabled dependencies are tolerated and stub services are used.
+    /// When false (default), disabled dependencies are tolerated: the module starts and any contract of the
+    /// disabled dependency it resolves must be registered by the host (for example a remote client).
     /// </summary>
     bool RequiresDependencies => false;
 
@@ -26,10 +27,4 @@ public interface IModule
     /// Registers module services, configuration, and infrastructure into the DI container.
     /// </summary>
     void Register(IServiceCollection services, IConfigurationBuilder configuration, ApplicationSettings applicationSettings);
-
-    /// <summary>
-    /// Registers stub services when this module is disabled.
-    /// Other modules that depend on this module's cross-module services will receive these stubs.
-    /// </summary>
-    void RegisterDisabledStubs(IServiceCollection services) { }
 }

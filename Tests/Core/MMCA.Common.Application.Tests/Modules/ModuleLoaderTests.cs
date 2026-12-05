@@ -97,21 +97,22 @@ public sealed class ModuleLoaderTests
             .Which.Message.Should().ContainAll("FakeStrict", "FakeAlpha", "RemoteDependencies");
     }
 
-    // ── Disabled module: stubs registered and name recorded ──
+    // ── Disabled module: nothing registered, name recorded ──
     [Fact]
-    public void DiscoverAndRegister_DisabledModule_RegistersStubsAndRecordsName()
+    public void DiscoverAndRegister_DisabledModule_RegistersNothingAndRecordsName()
     {
         var loader = new ModuleLoader();
         var services = new ServiceCollection();
-        var modulesSettings = CreateModulesSettings(("FakeStubbed", false));
+        var modulesSettings = CreateModulesSettings(("FakeExporting", false));
 
         Discover(loader, services, modulesSettings);
 
-        loader.DisabledModuleNames.Should().Contain("FakeStubbed");
-        loader.EnabledModules.Should().NotContain(m => m.Name == "FakeStubbed");
-        FakeModuleTracker.RegistrationOrder.Should().NotContain("FakeStubbed", "disabled modules must not Register()");
-        services.Should().Contain(d =>
-            d.ServiceType == typeof(IFakeRemoteContract) && d.ImplementationType == typeof(FakeRemoteContractStub));
+        loader.DisabledModuleNames.Should().Contain("FakeExporting");
+        loader.EnabledModules.Should().NotContain(m => m.Name == "FakeExporting");
+        FakeModuleTracker.RegistrationOrder.Should().NotContain("FakeExporting", "disabled modules must not Register()");
+        services.Should().NotContain(
+            d => d.ServiceType == typeof(IFakeRemoteContract),
+            "a disabled module registers none of its services; the host registers any remote adapter");
     }
 
     // ── Remote dependency satisfies a strict module (no throw) ──
@@ -119,8 +120,8 @@ public sealed class ModuleLoaderTests
     public void DiscoverAndRegister_RequiredDependencyDeclaredRemote_DoesNotThrow()
     {
         var loader = new ModuleLoader();
-        var modulesSettings = CreateModulesSettings(("FakeConsumer", true), ("FakeStubbed", false));
-        modulesSettings["FakeConsumer"].RemoteDependencies = ["FakeStubbed"];
+        var modulesSettings = CreateModulesSettings(("FakeConsumer", true), ("FakeExporting", false));
+        modulesSettings["FakeConsumer"].RemoteDependencies = ["FakeExporting"];
 
         var act = () => Discover(loader, new ServiceCollection(), modulesSettings);
 
@@ -365,11 +366,11 @@ internal static class FakeModuleTracker
     public static void Reset() => RegistrationOrder.Clear();
 }
 
-/// <summary>Cross-module contract stubbed by <see cref="FakeStubbedModule"/> when disabled.</summary>
+/// <summary>Cross-module contract <see cref="FakeExportingModule"/> registers when enabled.</summary>
 public interface IFakeRemoteContract;
 
-/// <summary>The disabled-module stub implementation.</summary>
-public sealed class FakeRemoteContractStub : IFakeRemoteContract;
+/// <summary>The in-process implementation of <see cref="IFakeRemoteContract"/>.</summary>
+public sealed class FakeRemoteContractService : IFakeRemoteContract;
 
 // Deliberately declared before its dependencies so discovery order differs from dependency
 // order and only a real topological sort passes the ordering test.
@@ -426,16 +427,16 @@ public sealed class FakeStrictModule : IModule
         FakeModuleTracker.RegistrationOrder.Add(Name);
 }
 
-/// <summary>A module whose disabled stub registers <see cref="IFakeRemoteContract"/>.</summary>
-public sealed class FakeStubbedModule : IModule
+/// <summary>A module that exports <see cref="IFakeRemoteContract"/> when enabled.</summary>
+public sealed class FakeExportingModule : IModule
 {
-    public string Name => "FakeStubbed";
+    public string Name => "FakeExporting";
 
-    public void Register(IServiceCollection services, IConfigurationBuilder configuration, ApplicationSettings applicationSettings) =>
+    public void Register(IServiceCollection services, IConfigurationBuilder configuration, ApplicationSettings applicationSettings)
+    {
         FakeModuleTracker.RegistrationOrder.Add(Name);
-
-    public void RegisterDisabledStubs(IServiceCollection services) =>
-        services.AddScoped<IFakeRemoteContract, FakeRemoteContractStub>();
+        services.AddScoped<IFakeRemoteContract, FakeRemoteContractService>();
+    }
 }
 
 /// <summary>A strict consumer whose dependency is declared remote in the RemoteDependencies test.</summary>
@@ -443,7 +444,7 @@ public sealed class FakeConsumerModule : IModule
 {
     public string Name => "FakeConsumer";
 
-    public IReadOnlyList<string> Dependencies => ["FakeStubbed"];
+    public IReadOnlyList<string> Dependencies => ["FakeExporting"];
 
     public bool RequiresDependencies => true;
 
