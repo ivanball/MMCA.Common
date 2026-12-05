@@ -61,7 +61,8 @@ internal sealed record NotificationHubRegistrationPage(
     string? ContinuationToken);
 
 /// <summary>
-/// A failed hub request: a non-success status, or a transport failure before any status arrived.
+/// A failed hub request: a non-success status, a transport failure before any status arrived, or a
+/// success response whose body this client cannot read.
 /// <see cref="IsEntityNotFound"/> is the not-found answer the registrar treats as "already gone";
 /// <see cref="IsTransient"/> and <see cref="RetryAfter"/> drive the client's retry.
 /// </summary>

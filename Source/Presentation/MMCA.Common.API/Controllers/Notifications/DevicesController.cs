@@ -16,7 +16,8 @@ namespace MMCA.Common.API.Controllers.Notifications;
 /// manages THEIR device registrations: PUT upserts the installation (called after login and on
 /// token rotation), DELETE removes it (called before logout). Installation ids are
 /// client-generated GUIDs, so they are not enumerable; ownership is stamped server-side from
-/// the authenticated user.
+/// the authenticated user. Both actions refuse an id that fails <see cref="DeviceInstallationId.IsValid"/>
+/// with 400 before any registrar call, because every vendor adapter builds an address from it.
 /// </summary>
 [ApiController]
 [Route("Notifications/Devices")]
@@ -46,6 +47,11 @@ public sealed class DevicesController(
             return HandleFailure([Error.Unauthorized("PushDevice.Unauthorized", "User is not authenticated.")]);
         }
 
+        if (!DeviceInstallationId.IsValid(request.InstallationId))
+        {
+            return InvalidInstallationId();
+        }
+
         Result result = await registrar.UpsertAsync(userId.Value, request, cancellationToken).ConfigureAwait(false);
         return result.IsFailure ? HandleFailure(result.Errors) : NoContent();
     }
@@ -59,6 +65,7 @@ public sealed class DevicesController(
     /// </summary>
     [HttpDelete("{installationId}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(ProblemDetails))]
     public async Task<ActionResult> DeleteAsync(
         string installationId,
@@ -70,7 +77,18 @@ public sealed class DevicesController(
             return HandleFailure([Error.Unauthorized("PushDevice.Unauthorized", "User is not authenticated.")]);
         }
 
+        if (!DeviceInstallationId.IsValid(installationId))
+        {
+            return InvalidInstallationId();
+        }
+
         Result result = await registrar.DeleteAsync(userId.Value, installationId, cancellationToken).ConfigureAwait(false);
         return result.IsFailure ? HandleFailure(result.Errors) : NoContent();
     }
+
+    private ObjectResult InvalidInstallationId() =>
+        HandleFailure([Error.Validation(
+            "PushDevice.InvalidInstallationId",
+            "The installation id must be 1 to 128 letters, digits, '-' or '_'.",
+            nameof(DevicesController))]);
 }

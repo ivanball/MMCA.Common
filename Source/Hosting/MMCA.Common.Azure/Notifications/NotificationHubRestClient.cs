@@ -114,7 +114,14 @@ internal sealed class NotificationHubRestClient : INotificationHubRestClient
                 using var request = CreateRequest(HttpMethod.Get, requestUri.Uri, out var trackingId);
                 using var response = await SendAsync(request, trackingId, OkOnly, ct).ConfigureAwait(false);
                 var content = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-                return NotificationHubWireFormat.ReadInstallation(content);
+                try
+                {
+                    return NotificationHubWireFormat.ReadInstallation(content);
+                }
+                catch (Exception ex) when (NotificationHubWireFormat.IsUnreadableResponse(ex))
+                {
+                    throw NotificationHubWireFormat.TranslateUnreadableResponse(ex, response.StatusCode, trackingId);
+                }
             },
             _timeProvider,
             cancellationToken);
@@ -162,7 +169,16 @@ internal sealed class NotificationHubRestClient : INotificationHubRestClient
         var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         await using (stream.ConfigureAwait(false))
         {
-            var registrationTags = await NotificationHubWireFormat.ReadRegistrationTagsAsync(stream).ConfigureAwait(false);
+            List<IReadOnlySet<string>> registrationTags;
+            try
+            {
+                registrationTags = await NotificationHubWireFormat.ReadRegistrationTagsAsync(stream).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (NotificationHubWireFormat.IsUnreadableResponse(ex))
+            {
+                throw NotificationHubWireFormat.TranslateUnreadableResponse(ex, response.StatusCode, trackingId);
+            }
+
             var nextToken = response.Headers.TryGetValues("x-ms-continuationtoken", out var values)
                 ? values.First()
                 : null;

@@ -5,6 +5,7 @@ using System.Text;
 using AwesomeAssertions;
 using MMCA.Common.Azure.Notifications;
 using MMCA.Common.Infrastructure.Notifications.Push;
+using MMCA.Common.Shared.Notifications.PushNotifications;
 
 namespace MMCA.Common.Azure.Tests.Notifications;
 
@@ -534,5 +535,53 @@ public sealed class NotificationHubRestClientRequestShapeTests
 
         error.Should().BeOfType<TaskCanceledException>();
         handler.Requests.Should().HaveCount(attempts);
+    }
+
+    // CLD-101: the client builds the path from the id unescaped (the captured SDK shape, which signs
+    // the resulting path), so a ".." segment is normalized out of the installations collection. The
+    // defence is the API's one shape check (DeviceInstallationId), which refuses such an id before any
+    // registrar call; this pins why it has to.
+    [Fact]
+    public async Task GetInstallation_ADotDotId_LeavesTheInstallationsPath_SoTheApiMustRefuseIt()
+    {
+        var handler = new RecordingHandler(_ => Status(HttpStatusCode.OK, "{}"));
+
+        await Client(handler).GetInstallationAsync("../x", TestContext.Current.CancellationToken);
+
+        handler.Requests.Should().ContainSingle().Which.AbsoluteUri.Should().StartWith(
+            "https://mmca-ns.servicebus.windows.net/mmca-hub/x?", "the dot-dot segment climbs out of installations/");
+        DeviceInstallationId.IsValid("../x").Should().BeFalse();
+    }
+
+    // CLD-103: the interface promises a NotificationHubException for every failure, so a success
+    // response with a body this client cannot read is one too (permanent, not retried), never the
+    // parser's own exception escaping the registrar's Result contract.
+    [Theory]
+    [InlineData("[1,2]")]
+    [InlineData("{\"tags\":\"not-an-array\"}")]
+    [InlineData("{not json")]
+    public async Task GetInstallation_AnUnreadableBody_IsAPermanentHubFailure(string body)
+    {
+        var handler = new RecordingHandler(_ => Status(HttpStatusCode.OK, body));
+
+        var error = await Run("get", Client(handler), TestContext.Current.CancellationToken);
+
+        Classify(error).Should().Be("permanent");
+        error!.InnerException.Should().BeAssignableTo<System.Text.Json.JsonException>();
+        handler.Requests.Should().ContainSingle("the same body would fail the same way");
+    }
+
+    [Theory]
+    [InlineData("<notfeed/>", typeof(FormatException))]
+    [InlineData("<feed><entry>", typeof(System.Xml.XmlException))]
+    public async Task GetRegistrationsByTag_AnUnreadableFeed_IsAPermanentHubFailure(string body, Type parserException)
+    {
+        var handler = new RecordingHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/atom+xml") });
+
+        var error = await Run("list", Client(handler), TestContext.Current.CancellationToken);
+
+        Classify(error).Should().Be("permanent");
+        error!.InnerException.Should().BeOfType(parserException);
     }
 }
