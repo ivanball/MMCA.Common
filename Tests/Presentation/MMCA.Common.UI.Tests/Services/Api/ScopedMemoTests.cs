@@ -141,6 +141,51 @@ public sealed class ScopedMemoTests
         _fetchCount.Should().Be(1);
     }
 
+    // -- T1: an identity transition can invalidate from off the renderer's thread (MAUI SessionEnded) --
+    [Fact]
+    public async Task Invalidate_FromABackgroundThread_MakesTheNextReadFetchAgain()
+    {
+        var memo = Memo(() => Task.FromResult(Result.Success("previous account")));
+        await memo.GetAsync(TestContext.Current.CancellationToken);
+
+        await Task.Run(memo.Invalidate, TestContext.Current.CancellationToken);
+        await memo.GetAsync(TestContext.Current.CancellationToken);
+
+        _fetchCount.Should().Be(2, "an invalidation from any thread drops the previous account's lookup");
+    }
+
+    [Fact]
+    public async Task InvalidateRacingReads_LeavesAConsistentMemo()
+    {
+        var fetches = 0;
+        var memo = new ScopedMemo<string>(
+            () =>
+            {
+                Interlocked.Increment(ref fetches);
+                return Task.FromResult(Result.Success("lookup"));
+            },
+            Ttl,
+            _clock);
+
+        await Task.WhenAll(
+            Task.Run(() => Parallel.For(0, 500, _ => memo.Invalidate()), TestContext.Current.CancellationToken),
+            Task.Run(
+                async () =>
+                {
+                    for (var i = 0; i < 500; i++)
+                    {
+                        (await memo.GetAsync()).IsSuccess.Should().BeTrue();
+                    }
+                },
+                TestContext.Current.CancellationToken));
+
+        var settled = Volatile.Read(ref fetches);
+        (await memo.GetAsync(TestContext.Current.CancellationToken)).Value.Should().Be("lookup");
+        (await memo.GetAsync(TestContext.Current.CancellationToken)).Value.Should().Be("lookup");
+        Volatile.Read(ref fetches).Should().BeLessThanOrEqualTo(
+            settled + 1, "once the invalidations stop, a success is memoized again rather than refetched");
+    }
+
     [Fact]
     public void Constructor_RefusesANonPositiveTimeToLive()
     {

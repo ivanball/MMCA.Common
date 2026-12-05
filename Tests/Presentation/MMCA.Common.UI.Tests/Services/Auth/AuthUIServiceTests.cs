@@ -15,6 +15,7 @@ using MMCA.Common.UI.Services;
 using MMCA.Common.UI.Services.Api;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.Tokens;
+using MMCA.Common.UI.Services.Auth.Transitions;
 using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
 using MMCA.Common.UI.Services.Capabilities.Notifications;
 using MMCA.Common.UI.Tests.Infrastructure;
@@ -77,13 +78,18 @@ public sealed class AuthUIServiceTests : IDisposable
         // The real provider, not a stub: the service only notifies when the registered
         // AuthenticationStateProvider IS a JwtAuthenticationStateProvider, so a double would pass a
         // test the app cannot.
-        _authStateProvider = new JwtAuthenticationStateProvider(_tokenStorage.Object);
+        _authStateProvider = new JwtAuthenticationStateProvider(_tokenStorage.Object, participants: LocalCacheParticipant());
         _authStateProvider.AuthenticationStateChanged += task => _authStates.Add(task.GetAwaiter().GetResult());
     }
 
     public void Dispose() => _handler.Dispose();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    // The framework's own participant over the mocked store: the cache wipe now runs through the
+    // provider's identity transitions, so the service tests reach it the way the app does.
+    private IIdentityTransitionParticipant[] LocalCacheParticipant() =>
+        [new LocalCacheIdentityTransitionParticipant(_localCache.Object)];
 
     private AuthUIService CreateSut(Func<HttpRequestMessage, HttpResponseMessage> responder)
     {
@@ -93,8 +99,7 @@ public sealed class AuthUIServiceTests : IDisposable
             new StubHttpClientFactory(_handler),
             _tokenStorage.Object,
             _authStateProvider,
-            _pushRegistration.Object,
-            localCache: _localCache.Object);
+            _pushRegistration.Object);
     }
 
     private AuthUIService CreateSut(HttpStatusCode statusCode, string? json = null) =>
@@ -343,7 +348,6 @@ public sealed class AuthUIServiceTests : IDisposable
             _tokenStorage.Object,
             _authStateProvider,
             _pushRegistration.Object,
-            localCache: _localCache.Object,
             deviceMetadataReporter: reporter.Object);
 
         var result = await sut.RegisterAsync(Registration(), Ct);
@@ -447,7 +451,7 @@ public sealed class AuthUIServiceTests : IDisposable
         _authStates.Should().BeEmpty();
     }
 
-    // ==================== Offline snapshots do not survive sign-out (SEC-Common-86) ====================
+    // ==================== Offline snapshots do not survive sign-out or sign-in (SEC-Common-86, T1) ====================
     [Fact]
     public async Task LogoutAsync_WipesTheDeviceLocalDocumentCache()
     {
@@ -460,6 +464,20 @@ public sealed class AuthUIServiceTests : IDisposable
             Times.Once,
             "offline snapshots are plaintext, survive restarts, and are keyed by surface rather than by "
             + "user, so leaving them would show the previous account's rows to whoever signs in next");
+    }
+
+    [Fact]
+    public async Task LoginAsync_OnSuccess_WipesTheDeviceLocalDocumentCache()
+    {
+        var sut = CreateSut(_ => AuthResponse(Jwt()));
+
+        await sut.LoginAsync(Credentials(), Ct);
+
+        _localCache.Verify(
+            c => c.ClearAsync(It.IsAny<CancellationToken>()),
+            Times.Once,
+            "a sign-in is not always preceded by a sign-out (a session revoked while a WASM tab was not "
+            + "running), so the previous account's snapshots must also go here");
     }
 
     [Fact]
@@ -567,13 +585,12 @@ public sealed class AuthUIServiceTests : IDisposable
 
         _handler.Dispose();
         _handler = new StubHttpMessageHandler(responder);
-        _currentProvider = new JwtAuthenticationStateProvider(_tokenStorage.Object, listPageState);
+        _currentProvider = new JwtAuthenticationStateProvider(_tokenStorage.Object, listPageState, LocalCacheParticipant());
         var sut = new AuthUIService(
             new StubHttpClientFactory(_handler),
             _tokenStorage.Object,
             _currentProvider,
-            _pushRegistration.Object,
-            localCache: _localCache.Object);
+            _pushRegistration.Object);
         return (sut, listPageState, module);
     }
 
@@ -758,8 +775,7 @@ public sealed class AuthUIServiceTests : IDisposable
             new StubHttpClientFactory(_handler),
             _tokenStorage.Object,
             _authStateProvider,
-            _pushRegistration.Object,
-            localCache: _localCache.Object)
+            _pushRegistration.Object)
         {
             LogoutStepTimeout = stepTimeout,
         };
@@ -1076,8 +1092,7 @@ public sealed class AuthUIServiceTests : IDisposable
             new StubHttpClientFactory(bearer),
             _tokenStorage.Object,
             _authStateProvider,
-            _pushRegistration.Object,
-            localCache: _localCache.Object);
+            _pushRegistration.Object);
     }
 
     private static Task InvokeAnonymousAsync(AuthUIService sut, string call) => call switch

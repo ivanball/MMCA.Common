@@ -17,6 +17,7 @@ using MMCA.Common.UI.Services.Administration;
 using MMCA.Common.UI.Services.Auditing;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.OAuth;
+using MMCA.Common.UI.Services.Auth.Transitions;
 using MMCA.Common.UI.Services.Capabilities;
 using MMCA.Common.UI.Services.Culture;
 using MMCA.Common.UI.Services.Legal;
@@ -194,6 +195,11 @@ public static class DependencyInjection
 
             // TryAdd prevents duplicate registration when called from multiple hosts
             services.TryAddScoped<IAuthUIService, AuthUIService>();
+
+            // The framework's identity-transition participant: JwtAuthenticationStateProvider wipes the
+            // device-local document cache (offline snapshots, the offline write queue) on every sign-in,
+            // sign-out and session ended on the server. Apps add their own participants the same way.
+            services.TryAddEnumerable(ServiceDescriptor.Scoped<IIdentityTransitionParticipant, LocalCacheIdentityTransitionParticipant>());
 
             // Sign out and land on a chosen page in one navigation, without RedirectToLogin racing it.
             services.TryAddScoped<SignOutNavigator>();

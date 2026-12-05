@@ -17,14 +17,16 @@ namespace MMCA.Common.UI.Services.Api;
 /// <para>
 /// The fetch is started WITHOUT a caller token and each caller awaits it under its own, so a page
 /// disposing mid-load abandons only its own await, never the fetch the other pages share.
-/// <see cref="Invalidate"/> drops the entry (call it from the scope's own write services); a fetch
-/// already in flight then completes unobserved and does not stamp the entry that replaced it.
+/// <see cref="Invalidate"/> drops the entry (call it from the scope's own write services, and from an
+/// <c>IIdentityTransitionParticipant</c> so a sign-in, sign-out or ended session never serves the
+/// previous account's lookup); a fetch already in flight then completes unobserved and does not
+/// stamp the entry that replaced it.
 /// </para>
 /// <para>
-/// No lock guards the state. Hold one instance per Scoped service: Blazor's renderer dispatches
-/// every component callback for one scope (a server circuit, or the WASM app) on a single logical
-/// thread, so the read-modify-write never interleaves with itself. A Singleton holder would share
-/// one user's lookup with every other user and needs its own synchronization.
+/// Hold one instance per Scoped service: a Singleton holder would share one user's lookup with every
+/// other user. The state is guarded by a short lock, so <see cref="Invalidate"/> is safe from any
+/// thread: an identity transition can arrive off the renderer's thread (on MAUI a session ended on
+/// the server is raised from a background continuation), while reads run on the renderer's.
 /// </para>
 /// </remarks>
 /// <typeparam name="T">The memoized value.</typeparam>
@@ -33,6 +35,9 @@ public sealed class ScopedMemo<T>
     private readonly Func<Task<Result<T>>> _fetch;
     private readonly TimeSpan _timeToLive;
     private readonly TimeProvider _timeProvider;
+
+    /// <summary>Guards <see cref="_cached"/>, <see cref="_cachedUntil"/> and <see cref="_generation"/>.</summary>
+    private readonly Lock _gate = new();
 
     /// <summary>The shared fetch: in flight, or completed and possibly still fresh.</summary>
     private Task<Result<T>>? _cached;
@@ -77,13 +82,13 @@ public sealed class ScopedMemo<T>
     /// <returns>The value, or the failure the fetch returned.</returns>
     public Task<Result<T>> GetAsync(CancellationToken cancellationToken = default)
     {
-        var entry = _cached;
+        Task<Result<T>> entry;
 
-        if (entry is null || entry.IsCompleted && _timeProvider.GetUtcNow() >= _cachedUntil)
+        lock (_gate)
         {
-            _cachedUntil = DateTimeOffset.MinValue;
-            entry = FetchAsync();
-            _cached = entry;
+            entry = _cached is { } cached && (!cached.IsCompleted || _timeProvider.GetUtcNow() < _cachedUntil)
+                ? cached
+                : StartFetch();
         }
 
         return cancellationToken.CanBeCanceled ? entry.WaitAsync(cancellationToken) : entry;
@@ -91,25 +96,42 @@ public sealed class ScopedMemo<T>
 
     /// <summary>
     /// Drops the memoized value so the next <see cref="GetAsync"/> reads again. A fetch in flight
-    /// completes unobserved.
+    /// completes unobserved. Safe to call from any thread.
     /// </summary>
     public void Invalidate()
     {
-        _generation++;
-        _cached = null;
-        _cachedUntil = DateTimeOffset.MinValue;
+        lock (_gate)
+        {
+            _generation++;
+            _cached = null;
+            _cachedUntil = DateTimeOffset.MinValue;
+        }
     }
 
-    private async Task<Result<T>> FetchAsync()
+    // Called under the gate: replaces the entry with a fresh fetch tagged with the current generation.
+    private Task<Result<T>> StartFetch()
     {
-        var generation = _generation;
+        _cachedUntil = DateTimeOffset.MinValue;
+        var entry = FetchAsync(_generation);
+        _cached = entry;
+        return entry;
+    }
+
+    private async Task<Result<T>> FetchAsync(int generation)
+    {
         var result = await _fetch();
 
         // Stamped only on success, and only after the payload is in hand, so the time-to-live
         // measures the age of the data rather than the age of the attempt.
-        if (result.IsSuccess && generation == _generation)
+        if (result.IsSuccess)
         {
-            _cachedUntil = _timeProvider.GetUtcNow().Add(_timeToLive);
+            lock (_gate)
+            {
+                if (generation == _generation)
+                {
+                    _cachedUntil = _timeProvider.GetUtcNow().Add(_timeToLive);
+                }
+            }
         }
 
         return result;

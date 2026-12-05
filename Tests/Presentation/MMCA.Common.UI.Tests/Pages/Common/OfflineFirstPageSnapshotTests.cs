@@ -131,6 +131,35 @@ public sealed class OfflineFirstPageSnapshotTests
         cached.Should().NotBeNull("scoping must not break the offline path it protects");
     }
 
+    // ── Audience scoping: a privileged reader passes its subject, everyone else the shared key ──
+    [Fact]
+    public async Task ASubjectScopedSnapshot_IsNotServedToASharedAudienceRead()
+    {
+        var store = new FakeLocalCacheStore();
+        await Build(store, online: false, userScope: "7")
+            .RememberAsync((Page, 7), page: 1, Xunit.TestContext.Current.CancellationToken);
+
+        var cached = await Build(store, online: false)
+            .TryReadAsync(page: 1, Xunit.TestContext.Current.CancellationToken);
+
+        cached.Should().BeNull("a privileged reader's wider projection must never reach the shared audience");
+    }
+
+    [Fact]
+    public async Task ASharedAudienceSnapshot_IsServedWhateverTheReaderNowLooksLike()
+    {
+        // Written while signed in as an ordinary reader, read after the access token expired offline
+        // (the reader now looks anonymous): both use the shared key, so the programme is still there.
+        var store = new FakeLocalCacheStore();
+        await Build(store, online: false)
+            .RememberAsync((Page, 7), page: 1, Xunit.TestContext.Current.CancellationToken);
+
+        var cached = await Build(store, online: false, userScope: " ")
+            .TryReadAsync(page: 1, Xunit.TestContext.Current.CancellationToken);
+
+        cached.Should().NotBeNull("a blank scope is the shared audience key, so an expired token does not strand the snapshot");
+    }
+
     private static OfflineFirstPageSnapshot<string> Build(ILocalCacheStore store, bool online, string? userScope = null) =>
         new(store, new FakeConnectivity(online), CacheKey, userScope);
 
