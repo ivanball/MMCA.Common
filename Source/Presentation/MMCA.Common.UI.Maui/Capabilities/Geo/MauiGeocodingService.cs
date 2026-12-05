@@ -23,13 +23,11 @@ public sealed class MauiGeocodingService : IGeocodingService
             var first = locations?.FirstOrDefault();
             return first is null ? null : new GeoPoint(first.Latitude, first.Longitude);
         }
-        catch (FeatureNotSupportedException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return null;
-        }
-        catch (Exception ex) when (ex is TimeoutException or InvalidOperationException or IOException)
-        {
-            // Geocoder unavailable/offline — the proximity hint is simply omitted.
+            // Unsupported, offline or any other platform failure (Android may surface a geocoder network
+            // failure as Java.IO.IOException, outside the System.IO family): the proximity hint is
+            // simply omitted.
             return null;
         }
     }

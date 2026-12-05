@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using MMCA.Common.UI.Maui.Capabilities.Files;
+using MMCA.Common.UI.Services.Auth.Transitions;
 using MMCA.Common.UI.Services.Capabilities.Interop;
 using Moq;
 
@@ -91,6 +92,30 @@ public sealed class MauiSensitiveFileSaverTests : IDisposable
         _folder.Purge();
 
         Directory.Exists(_folder.FolderPath).Should().BeFalse();
+    }
+
+    // DEV-5: the staged export must not outlive the account that made it while the process stays alive.
+    [Theory]
+    [InlineData(IdentityTransition.SignedIn)]
+    [InlineData(IdentityTransition.SignedOut)]
+    [InlineData(IdentityTransition.SessionEnded)]
+    public async Task TransitionParticipant_OnEveryIdentityTransition_PurgesTheFolder(IdentityTransition transition)
+    {
+        await _folder.StageAsync("user-data-42.json", Payload);
+        var participant = new SensitiveFileStagingTransitionParticipant(_folder);
+
+        await participant.OnIdentityTransitionAsync(transition, CancellationToken.None);
+
+        Directory.Exists(_folder.FolderPath).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TransitionParticipant_WhenNothingWasStaged_DoesNotThrow()
+    {
+        var participant = new SensitiveFileStagingTransitionParticipant(_folder);
+
+        await FluentActions.Awaiting(() => participant.OnIdentityTransitionAsync(IdentityTransition.SignedOut, CancellationToken.None))
+            .Should().NotThrowAsync();
     }
 
     [Fact]

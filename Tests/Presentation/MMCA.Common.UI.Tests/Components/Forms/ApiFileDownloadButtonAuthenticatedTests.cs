@@ -9,6 +9,7 @@ using MMCA.Common.UI.Common.Interfaces;
 using MMCA.Common.UI.Common.Settings;
 using MMCA.Common.UI.Components.Forms;
 using MMCA.Common.UI.Services.Auth;
+using MMCA.Common.UI.Services.Capabilities.Files;
 using MMCA.Common.UI.Services.Capabilities.Interop;
 using Moq;
 
@@ -19,8 +20,8 @@ namespace MMCA.Common.UI.Tests.Components.Forms;
 /// browser link carries cookies but never a bearer token, so on a Blazor Server circuit (no
 /// same-origin proxy) an authenticated endpoint answered 401. With <c>RequiresAuthentication</c> the
 /// browser branch fetches through the authenticated API client and saves through the shipped
-/// <c>saveFile</c> module instead; without it the plain link is kept. Also covers the opt-in native
-/// staging folder, purged before each write.
+/// <c>saveFile</c> module (through the browser <see cref="BrowserSensitiveFileSaver"/>) instead; without it
+/// the plain link is kept.
 /// </summary>
 public sealed class ApiFileDownloadButtonAuthenticatedTests : BunitTestBase
 {
@@ -34,7 +35,7 @@ public sealed class ApiFileDownloadButtonAuthenticatedTests : BunitTestBase
     public ApiFileDownloadButtonAuthenticatedTests()
     {
         Services.AddSingleton<IExternalLinkService, NullExternalLinkService>();
-        Services.AddSingleton<IShareService, NullShareService>();
+        Services.AddScoped<ISensitiveFileSaver, BrowserSensitiveFileSaver>();
         Services.AddSingleton(_toast.Object);
 
         // A Blazor Server head: no SameOriginApiEndpoint, so a link would reach the gateway bare.
@@ -158,59 +159,8 @@ public sealed class ApiFileDownloadButtonAuthenticatedTests : BunitTestBase
         _requestsSeen.Should().Be(0, "the anonymous path streams through the browser, not the client");
     }
 
-    [Fact]
-    public async Task StagingFolder_OnNativeHead_PurgesTheFolderBeforeWritingTheFile()
-    {
-        // Per-runtime folder name: both target frameworks run this class at the same time on one machine.
-        var folderName = "mmca-download-button-tests-net" + Environment.Version.Major.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var folder = Path.Combine(Path.GetTempPath(), folderName);
-        Directory.CreateDirectory(folder);
-        var stale = Path.Combine(folder, "previous-export.csv");
-        await File.WriteAllBytesAsync(stale, "STALE"u8.ToArray(), Xunit.TestContext.Current.CancellationToken);
-        try
-        {
-            ArrangeLinkInterceptingHead();
-            ArrangeClient(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(PayloadBytes) });
-            string? sharedPath = null;
-            var share = new Mock<IShareService>();
-            share
-                .Setup(x => x.ShareFileAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .Callback((string _, string path, string _, CancellationToken _) => sharedPath = path)
-                .ReturnsAsync(true);
-            Services.AddSingleton(share.Object);
-
-            var cut = RenderButton(requiresAuthentication: true, stagingFolderName: folderName);
-            await cut.Find("button").ClickAsync(new MouseEventArgs());
-
-            sharedPath.Should().Be(Path.Combine(folder, "roster.csv"));
-            File.Exists(stale).Should().BeFalse("the staging folder is purged before each write");
-            (await File.ReadAllBytesAsync(sharedPath!, Xunit.TestContext.Current.CancellationToken)).Should().Equal(PayloadBytes);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-    }
-
-    [Theory]
-    [InlineData("..")]
-    [InlineData(".")]
-    [InlineData("   ")]
-    public async Task StagingFolder_WhenUnusable_WarnsWithoutFetching(string stagingFolderName)
-    {
-        ArrangeLinkInterceptingHead();
-        ArrangeClient(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(PayloadBytes) });
-
-        var cut = RenderButton(requiresAuthentication: false, stagingFolderName: stagingFolderName);
-        await cut.Find("button").ClickAsync(new MouseEventArgs());
-
-        _toast.Verify(t => t.Warning("Could not download the file"), Times.Once);
-        _requestsSeen.Should().Be(0, "a folder that cannot be staged in must not cost a download");
-    }
-
     private IRenderedComponent<ApiFileDownloadButton> RenderButton(
         bool requiresAuthentication,
-        string? stagingFolderName = null,
         long maxBytes = ApiFileDownloadButton.DefaultMaxBytes) =>
         RenderUnderTest<ApiFileDownloadButton>(p => p
             .Add(c => c.RelativeApiPath, "Tickets/roster.csv")
@@ -218,7 +168,6 @@ public sealed class ApiFileDownloadButtonAuthenticatedTests : BunitTestBase
             .Add(c => c.ShareTitle, "Ticket roster")
             .Add(c => c.ContentType, "text/csv")
             .Add(c => c.RequiresAuthentication, requiresAuthentication)
-            .Add(c => c.StagingFolderName, stagingFolderName)
             .Add(c => c.MaxBytes, maxBytes));
 
     /// <summary>A body with no <c>Content-Length</c>, the shape of a chunked response.</summary>
@@ -243,12 +192,5 @@ public sealed class ApiFileDownloadButtonAuthenticatedTests : BunitTestBase
         });
         Services.AddSingleton(HttpTestDoubles.ClientFactory(handler));
         return handler;
-    }
-
-    private void ArrangeLinkInterceptingHead()
-    {
-        var externalLink = new Mock<IExternalLinkService>();
-        externalLink.SetupGet(x => x.InterceptsLinks).Returns(true);
-        Services.AddSingleton(externalLink.Object);
     }
 }

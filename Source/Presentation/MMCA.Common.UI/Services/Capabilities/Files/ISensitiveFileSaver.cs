@@ -11,9 +11,9 @@ namespace MMCA.Common.UI.Services.Capabilities.Files;
 ///   <item>MAUI heads (<c>UseMauiDeviceCapabilities</c> in MMCA.Common.UI.Maui) cannot download
 ///     through the WebView, so they stage the file in the head's own dedicated temp folder and open
 ///     the share sheet, which is where "save to Files" lives on both platforms. That folder is purged
-///     of every file before each write and wholesale at app start; the staged copy is never deleted
-///     after the share, because Android's share request returns when the intent launches and a delete
-///     then would race the receiving app reading the file.</item>
+///     of every file before each write, and wholesale at app start and on every identity transition;
+///     the staged copy is never deleted after the share, because Android's share request returns when
+///     the intent launches and a delete then would race the receiving app reading the file.</item>
 ///   <item>The default (<see cref="NullSensitiveFileSaver"/>) presents nothing.</item>
 /// </list>
 /// </summary>

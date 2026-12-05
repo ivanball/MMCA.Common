@@ -25,6 +25,12 @@ public sealed partial class MauiPushRegistrationService(
 
     private readonly SemaphoreSlim _registration = new(1, 1);
 
+    /// <summary>
+    /// How long <see cref="UnregisterAsync"/> waits for a registration in flight before it sends the
+    /// DELETE anyway. Kept well under the sign-out step budget (10 s) so the DELETE itself still fits.
+    /// </summary>
+    internal TimeSpan UnregisterLockWait { get; init; } = TimeSpan.FromSeconds(5);
+
     /// <inheritdoc />
     public bool IsSupported => true;
 
@@ -35,11 +41,17 @@ public sealed partial class MauiPushRegistrationService(
     /// the Keychain session but not the preferences) both passes used to create an installation id
     /// and PUT it, leaving two server rows for one device. A lock around the id creation alone would
     /// still let both passes PUT, one with a stale id.
+    /// <para>
+    /// The interactive permission prompt runs BEFORE the lock and has no time bound, so a user still
+    /// reading the dialog never holds up a sign-out; everything inside the lock is non-interactive and
+    /// bounded (the token providers time out their platform wait).
+    /// </para>
     /// </remarks>
     public async Task<bool> RegisterAsync(CancellationToken cancellationToken = default)
     {
         try
         {
+            await tokenProvider.RequestPermissionAsync(cancellationToken).ConfigureAwait(false);
             await _registration.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
@@ -111,19 +123,33 @@ public sealed partial class MauiPushRegistrationService(
     /// (a Firebase <c>OnNewToken</c> pass) could otherwise PUT after this DELETE and leave a live
     /// device row bound to the signed-out user; waiting for it also means the delete names the id
     /// that registration settled on, including one it minted after a 409.
+    /// <para>
+    /// The wait is bounded by <see cref="UnregisterLockWait"/>: a registration stuck on the platform
+    /// must not stop sign-out from deleting the server row. On timeout the DELETE still goes out for
+    /// the stored installation id, without the lock. Deleting the row a stuck pass may still touch is
+    /// the lesser risk than leaving it bound to the signed-out user.
+    /// </para>
     /// </remarks>
     public async Task UnregisterAsync(CancellationToken cancellationToken = default)
     {
         try
         {
-            await _registration.WaitAsync(cancellationToken).ConfigureAwait(false);
+            var locked = await _registration.WaitAsync(UnregisterLockWait, cancellationToken).ConfigureAwait(false);
+            if (!locked)
+            {
+                LogUnregistrationLockTimedOut(logger, UnregisterLockWait.TotalSeconds);
+            }
+
             try
             {
                 await UnregisterCoreAsync(cancellationToken).ConfigureAwait(false);
             }
             finally
             {
-                _registration.Release();
+                if (locked)
+                {
+                    _registration.Release();
+                }
             }
         }
 #pragma warning disable CA1031 // Do not catch general exception types — unregistration is best-effort
@@ -171,6 +197,9 @@ public sealed partial class MauiPushRegistrationService(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Push device registration failed")]
     private static partial void LogRegistrationFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Push registration still held the lock after {Seconds} s; deleting the stored installation without it")]
+    private static partial void LogUnregistrationLockTimedOut(ILogger logger, double seconds);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Push device unregistration failed")]
     private static partial void LogUnregistrationFailed(ILogger logger, Exception exception);

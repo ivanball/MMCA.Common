@@ -26,13 +26,10 @@ public sealed class MauiHapticFeedbackService : IHapticFeedbackService
         {
             Vibration.Default.Vibrate(duration);
         }
-        catch (FeatureNotSupportedException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // No vibration motor / platform support — decoration only.
-        }
-        catch (PermissionException)
-        {
-            // VIBRATE permission missing from the host manifest — decoration only.
+            // No vibration motor, VIBRATE missing from the host manifest, or any other platform
+            // fault: decoration only, so every failure is swallowed as the summary promises.
         }
     }
 
@@ -42,13 +39,10 @@ public sealed class MauiHapticFeedbackService : IHapticFeedbackService
         {
             HapticFeedback.Default.Perform(type);
         }
-        catch (FeatureNotSupportedException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // No haptics on this platform — decoration only.
-        }
-        catch (PermissionException)
-        {
-            // Feedback blocked by the platform — decoration only.
+            // No haptics on this platform, feedback blocked, or any other platform fault:
+            // decoration only.
         }
     }
 }

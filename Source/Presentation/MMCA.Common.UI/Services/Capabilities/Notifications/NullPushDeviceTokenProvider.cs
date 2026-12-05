@@ -9,6 +9,9 @@ namespace MMCA.Common.UI.Services.Capabilities.Notifications;
 public sealed class NullPushDeviceTokenProvider : IPushDeviceTokenProvider
 {
     /// <inheritdoc />
+    public Task RequestPermissionAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    /// <inheritdoc />
     public Task<PushDeviceToken?> GetTokenAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<PushDeviceToken?>(null);
 }

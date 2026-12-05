@@ -117,6 +117,84 @@ public sealed class MauiPushRegistrationServiceTests : IDisposable
         _handler.DeletedPaths.Should().Equal($"/Notifications/Devices/{TakenId}");
     }
 
+    // DEV-1: the interactive permission prompt runs outside the lock, so a user still reading the
+    // dialog never stops sign-out from deleting the server row.
+    [Fact]
+    public async Task UnregisterAsync_WhileThePermissionPromptIsOpen_DeletesWithoutWaiting()
+    {
+        await _preferences.SetAsync(InstallationIdKey, TakenId, TestContext.Current.CancellationToken);
+        var prompt = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _tokenProvider.Setup(x => x.RequestPermissionAsync(It.IsAny<CancellationToken>())).Returns(prompt.Task);
+        _handler.Responses.Enqueue(HttpStatusCode.NoContent);
+
+        var register = _sut.RegisterAsync(TestContext.Current.CancellationToken);
+        await _sut.UnregisterAsync(TestContext.Current.CancellationToken);
+
+        register.IsCompleted.Should().BeFalse("the prompt is still open and has no time bound");
+        _handler.Methods.Should().Equal(HttpMethod.Delete);
+        _tokenProvider.Verify(x => x.GetTokenAsync(It.IsAny<CancellationToken>()), Times.Never());
+
+        prompt.SetResult();
+        _handler.Responses.Enqueue(HttpStatusCode.NoContent);
+        (await register).Should().BeTrue();
+    }
+
+    // DEV-1: a registration stuck inside the lock must not stop sign-out from deleting the stored
+    // installation; after the bounded wait the DELETE goes out without the lock.
+    [Fact]
+    public async Task UnregisterAsync_WhenARegistrationHoldsTheLockPastTheBound_StillDeletesTheStoredId()
+    {
+        await _preferences.SetAsync(InstallationIdKey, TakenId, TestContext.Current.CancellationToken);
+        var neverCompletes = new TaskCompletionSource<PushDeviceToken?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _tokenProvider.Setup(x => x.GetTokenAsync(It.IsAny<CancellationToken>())).Returns(neverCompletes.Task);
+        _handler.Responses.Enqueue(HttpStatusCode.NoContent);
+        using var sut = CreateSut(TimeSpan.FromMilliseconds(50));
+
+        var register = sut.RegisterAsync(TestContext.Current.CancellationToken);
+        await sut.UnregisterAsync(TestContext.Current.CancellationToken);
+
+        _handler.Methods.Should().Equal(HttpMethod.Delete);
+        _handler.DeletedPaths.Should().Equal($"/Notifications/Devices/{TakenId}");
+        register.IsCompleted.Should().BeFalse();
+
+        // The stuck pass still owns the lock and releases it normally once the token arrives.
+        neverCompletes.SetResult(null);
+        (await register).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RegisterAsync_RequestsPermissionBeforeFetchingTheToken()
+    {
+        var order = new List<string>();
+        _tokenProvider.Setup(x => x.RequestPermissionAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("permission"))
+            .Returns(Task.CompletedTask);
+        _tokenProvider.Setup(x => x.GetTokenAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("token"))
+            .ReturnsAsync((PushDeviceToken?)null);
+
+        var registered = await _sut.RegisterAsync(TestContext.Current.CancellationToken);
+
+        registered.Should().BeFalse();
+        order.Should().Equal("permission", "token");
+    }
+
+    private MauiPushRegistrationService CreateSut(TimeSpan unregisterLockWait)
+    {
+        var httpClientFactory = new Mock<IHttpClientFactory>();
+        httpClientFactory
+            .Setup(x => x.CreateClient("APIClient"))
+            .Returns(() => new HttpClient(_handler, disposeHandler: false) { BaseAddress = new Uri("https://api.test/") });
+        return new MauiPushRegistrationService(
+            _tokenProvider.Object,
+            httpClientFactory.Object,
+            _preferences,
+            NullLogger<MauiPushRegistrationService>.Instance)
+        {
+            UnregisterLockWait = unregisterLockWait,
+        };
+    }
+
     public void Dispose()
     {
         _sut.Dispose();
