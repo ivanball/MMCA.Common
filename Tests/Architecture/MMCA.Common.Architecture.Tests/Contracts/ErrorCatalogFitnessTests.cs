@@ -11,7 +11,7 @@ namespace MMCA.Common.Architecture.Tests.Contracts;
 /// behaviour: a cross-type collision fails, one code reused across two branches of a single type does
 /// not, an unprefixed code fails, an allowlisted shared code is exempt, and a code built at run time
 /// is reported as UNVERIFIABLE rather than passed or failed, and the scan reads the module Domain,
-/// Application, API and Infrastructure layers but not a module UI layer or a framework layer.
+/// Application, Shared, API and Infrastructure layers but not a module UI layer or a framework layer.
 /// </summary>
 public sealed class ErrorCatalogFitnessTests
 {
@@ -159,6 +159,7 @@ public sealed class ErrorCatalogFitnessTests
     [Theory]
     [InlineData(Layer.Domain)]
     [InlineData(Layer.Application)]
+    [InlineData(Layer.Shared)]
     [InlineData(Layer.Api)]
     [InlineData(Layer.Infrastructure)]
     public void ModuleLayersThatHandCodesToClients_AreRead(Layer layer) =>
@@ -174,6 +175,7 @@ public sealed class ErrorCatalogFitnessTests
 
     [Theory]
     [InlineData(Layer.Application)]
+    [InlineData(Layer.Shared)]
     [InlineData(Layer.Api)]
     [InlineData(Layer.Infrastructure)]
     public void FrameworkLayers_AreNotRead(Layer layer) =>
@@ -186,8 +188,8 @@ public sealed class ErrorCatalogFitnessTests
 
     /// <summary>
     /// A map registering this test assembly as a MODULE Application layer: the catalog rules read the
-    /// per-module Domain, Application, API and Infrastructure assemblies, deliberately skipping UI and
-    /// framework layers.
+    /// per-module Domain, Application, Shared, API and Infrastructure assemblies, deliberately
+    /// skipping UI and framework layers.
     /// </summary>
     private sealed class FixtureModuleMap : ArchitectureMapBase
     {

@@ -23,11 +23,12 @@ public static partial class ArchitectureRules
 
     /// <summary>
     /// The module layers whose code the catalog reads: every layer that can hand a code to a client
-    /// (the domain and application layers, the API layer's controllers and MCP readers, and the
-    /// infrastructure adapters whose failures surface as results). UI layers consume codes rather than
-    /// own them, and test projects are never in a map.
+    /// (the domain and application layers, the shared layer's value types and validators, the API
+    /// layer's controllers and MCP readers, and the infrastructure adapters whose failures surface as
+    /// results). UI layers consume codes rather than own them, and test projects are never in a map.
     /// </summary>
-    private static readonly Layer[] ErrorCatalogLayers = [Layer.Domain, Layer.Application, Layer.Api, Layer.Infrastructure];
+    private static readonly Layer[] ErrorCatalogLayers =
+        [Layer.Domain, Layer.Application, Layer.Shared, Layer.Api, Layer.Infrastructure];
 
     /// <summary>
     /// The <c>Error</c> members whose first argument is the machine-readable code: the static
@@ -54,14 +55,15 @@ public static partial class ArchitectureRules
     /// Error codes are the module's public vocabulary: a client switches on <c>Order.NotFound</c>, and
     /// a support ticket quotes it. Two modules that both ship <c>Item.Invalid</c> make that vocabulary
     /// ambiguous, and the ambiguity only surfaces in production. This rule fails when the same literal
-    /// code is constructed by more than one type across the repo's module Domain, Application, API and
-    /// Infrastructure assemblies.
+    /// code is constructed by more than one type across the repo's module Domain, Application, Shared,
+    /// API and Infrastructure assemblies.
     /// </summary>
     /// <remarks>
     /// <para>
     /// <b>Scope.</b> Every module layer of the map except UI is read: the per-module Domain,
-    /// Application, API and Infrastructure assemblies, because a controller, an MCP reader or an
-    /// infrastructure adapter hands its code to a client exactly as a handler does. UI layers consume
+    /// Application, Shared, API and Infrastructure assemblies, because a shared value type, a
+    /// controller, an MCP reader or an infrastructure adapter hands its code to a client exactly as a
+    /// handler does. UI layers consume
     /// codes rather than own them, test projects are never in a map, and framework layers (an empty
     /// module name) are not the consumer's catalog.
     /// </para>
@@ -159,7 +161,7 @@ public static partial class ArchitectureRules
     /// assemblies would otherwise let both catalog rules pass without reading anything.
     /// </summary>
     /// <param name="map">The repo's architecture map.</param>
-    /// <returns>The count of distinct literal codes across the module Domain, Application, API and Infrastructure assemblies.</returns>
+    /// <returns>The count of distinct literal codes across the module Domain, Application, Shared, API and Infrastructure assemblies.</returns>
     public static int DistinctErrorCodeCount(IArchitectureMap map)
     {
         ArgumentNullException.ThrowIfNull(map);
@@ -183,7 +185,7 @@ public static partial class ArchitectureRules
                 + $"passed nor failed):{Environment.NewLine}{string.Join(Environment.NewLine, unverifiable)}";
 
     /// <summary>
-    /// Every literal error code constructed in the repo's module Domain, Application, API and
+    /// Every literal error code constructed in the repo's module Domain, Application, Shared, API and
     /// Infrastructure assemblies,
     /// paired with the type that owns it, plus the sites whose code could not be read statically.
     /// </summary>

@@ -8,9 +8,10 @@ namespace MMCA.Common.Testing.Architecture;
 /// <para>
 /// Codes are read out of IL, at the <c>Error</c> factory call sites (<c>Validation</c>,
 /// <c>NotFoundError</c>, <c>Conflict</c>, <c>Unexpected</c>, and the rest), across every module layer
-/// of the map except UI: the per-module Domain, Application, API and Infrastructure assemblies, since
-/// a controller, an MCP reader or an infrastructure adapter hands its code to a client exactly as a
-/// handler does (UI layers consume codes, and test projects are never in a map). A code that is not
+/// of the map except UI: the per-module Domain, Application, Shared, API and Infrastructure
+/// assemblies, since a shared value type, a controller, an MCP reader or an infrastructure adapter
+/// hands its code to a client exactly as a handler does (UI layers consume codes, and test projects
+/// are never in a map; framework layers are not the consumer's catalog). A code that is not
 /// a literal cannot be judged statically and is listed as UNVERIFIABLE in the failure message rather
 /// than passed or failed.
 /// </para>
@@ -59,7 +60,7 @@ public abstract class ErrorCatalogTestsBase
     public void ErrorCodeCatalog_ShouldNotBe_Empty() =>
         ArchitectureRules.DistinctErrorCodeCount(Map).Should().BeGreaterThanOrEqualTo(
             MinimumErrorCodes,
-            because: "the catalog rules must actually read a module's codes; finding none means the map registers no module Domain/Application/API/Infrastructure assemblies and both gates are vacuous");
+            because: "the catalog rules must actually read a module's codes; finding none means the map registers no module Domain/Application/Shared/API/Infrastructure assemblies and both gates are vacuous");
 
     /// <summary>True when a code carries one of <see cref="AllowedCodePrefixes"/>.</summary>
     /// <param name="code">The machine-readable error code, e.g. <c>Sales.OrderNotFound</c>.</param>
