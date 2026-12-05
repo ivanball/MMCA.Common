@@ -30,11 +30,13 @@ internal static class AuthorizationGate
     /// shape the failure.
     /// </returns>
     /// <remarks>
-    /// The capability check grants on EITHER source, exactly as the HTTP policy handler does: a role
-    /// the host's registry maps to the permission, or an <see cref="AuthClaimTypes.Permission"/>
-    /// claim on the principal itself. The claim is what carries a stored grant across a service
-    /// boundary, since only the minting host reads the grant table, so checking the registry alone
-    /// would deny in one service what the endpoint policy allows in another.
+    /// The capability check is <see cref="ClaimsPrincipalExtensions.HoldsPermission"/>, the rule the HTTP
+    /// policy handler evaluates: an authenticated principal holding a role the host's registry maps to
+    /// the permission, or carrying an <see cref="AuthClaimTypes.Permission"/> claim itself.
+    /// The claim is what carries a stored grant across a service boundary, since only the minting host
+    /// reads the grant table, so checking the registry alone would deny in one service what the endpoint
+    /// policy allows in another. A restored outbox or broker origin is an authenticated principal
+    /// (<c>AmbientOrigin</c>), so deferred work passes the authentication leg as the request did.
     /// </remarks>
     internal static Error? Evaluate(
         object? request,
@@ -43,8 +45,7 @@ internal static class AuthorizationGate
         string requestTypeName)
     {
         if (request is IRequiresPermission requiresPermission
-            && !permissionRegistry.HasPermission(currentUser.Roles, requiresPermission.Permission)
-            && !currentUser.User.HasPermissionClaim(requiresPermission.Permission))
+            && !currentUser.User.HoldsPermission(permissionRegistry, requiresPermission.Permission))
         {
             CqrsMetrics.RecordAuthorizationDenied(requestTypeName);
 

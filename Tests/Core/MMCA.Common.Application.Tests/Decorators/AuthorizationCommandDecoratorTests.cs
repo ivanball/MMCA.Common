@@ -19,14 +19,14 @@ public sealed class AuthorizationCommandDecoratorTests : AuthorizationDecoratorT
 
     protected override Result SuccessResult => Result.Success();
 
-    // ── Command only: the caller's roles, not a hard-coded set, are what the registry is asked about ──
+    // ── Command only: the caller's role claims, not a hard-coded set, are what the registry is asked about ──
     [Fact]
     public async Task HandleAsync_ChecksThePermissionAgainstTheCurrentUsersRoles()
     {
         var inner = new Mock<ICommandHandler<GuardedCommand, Result>>();
         inner.Setup(x => x.HandleAsync(It.IsAny<GuardedCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
-        CurrentUser.Setup(x => x.Roles).Returns(MultipleRoles);
+        WithPrincipal(authenticated: true, roles: MultipleRoles);
         PermissionRegistry.Setup(x => x.HasPermission(It.IsAny<IEnumerable<string>>(), It.IsAny<string>()))
             .Returns(true);
 

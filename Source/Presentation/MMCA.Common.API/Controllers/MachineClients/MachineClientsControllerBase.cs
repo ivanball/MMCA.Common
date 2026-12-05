@@ -5,6 +5,7 @@ using MMCA.Common.API.Authorization;
 using MMCA.Common.API.Controllers.Administration;
 using MMCA.Common.API.Idempotency;
 using MMCA.Common.Application.Auth.MachineClients;
+using MMCA.Common.Shared.Auth;
 using MMCA.Common.Shared.Auth.MachineClients;
 using MMCA.Common.Shared.Auth.Permissions;
 
@@ -183,6 +184,6 @@ public abstract class MachineClientsControllerBase : ApiControllerBase
         }
 
         var caller = User;
-        return permission => PermissionAuthorizationHandler.Holds(caller, registry, permission);
+        return permission => caller.HoldsPermission(registry, permission);
     }
 }

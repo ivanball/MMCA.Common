@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.API.Authorization;
 using MMCA.Common.Application.Auth.Administration;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
+using MMCA.Common.Shared.Auth;
 using MMCA.Common.Shared.Auth.Permissions;
 using MMCA.Common.Shared.Auth.Requests;
 using MMCA.Common.Shared.Auth.Responses;
@@ -185,6 +186,6 @@ public abstract class RolesAdminControllerBase(
         }
 
         var caller = User;
-        return permission => PermissionAuthorizationHandler.Holds(caller, registry, permission);
+        return permission => caller.HoldsPermission(registry, permission);
     }
 }

@@ -1,1 +1,2 @@
 #nullable enable
+static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.HoldsPermission(this System.Security.Claims.ClaimsPrincipal? principal, MMCA.Common.Shared.Auth.Permissions.IPermissionRegistry? permissionRegistry, string! permission) -> bool

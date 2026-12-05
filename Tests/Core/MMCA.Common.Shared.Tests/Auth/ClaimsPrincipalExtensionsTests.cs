@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using AwesomeAssertions;
 using MMCA.Common.Shared.Auth;
+using MMCA.Common.Shared.Auth.Permissions;
 
 namespace MMCA.Common.Shared.Tests.Auth;
 
@@ -139,6 +140,46 @@ public sealed class ClaimsPrincipalExtensionsTests
             new Claim("scope", "D"));
 
         principal.GetRoleValues().Should().Equal("A", "B", "C");
+    }
+
+    // -- HoldsPermission: the one registry-OR-claim rule every gate shares --
+    private static readonly IPermissionRegistry ManagerCanWrite =
+        new PermissionRegistryBuilder().Grant("Manager", "orders.write").Build();
+
+    [Fact]
+    public void HoldsPermission_ThroughARoleTheRegistryGrants_IsTrue() =>
+        Principal(new Claim(ClaimTypes.Role, "Manager"))
+            .HoldsPermission(ManagerCanWrite, "orders.write").Should().BeTrue();
+
+    [Fact]
+    public void HoldsPermission_ThroughAPermissionClaimAlone_IsTrue() =>
+        Principal(new Claim(AuthClaimTypes.Permission, "orders.write"))
+            .HoldsPermission(ManagerCanWrite, "orders.write").Should().BeTrue(
+                "the claim is how a stored grant reaches a service that does not own the grant table");
+
+    [Fact]
+    public void HoldsPermission_WithNoRegistry_DecidesOnTheClaimAlone()
+    {
+        Principal(new Claim(AuthClaimTypes.Permission, "orders.write"))
+            .HoldsPermission(null, "orders.write").Should().BeTrue();
+        Principal(new Claim(ClaimTypes.Role, "Manager"))
+            .HoldsPermission(null, "orders.write").Should().BeFalse();
+    }
+
+    [Fact]
+    public void HoldsPermission_WhenNeitherSourceGrantsIt_IsFalse() =>
+        Principal(new Claim(ClaimTypes.Role, "Member"), new Claim(AuthClaimTypes.Permission, "orders.read"))
+            .HoldsPermission(ManagerCanWrite, "orders.write").Should().BeFalse();
+
+    [Fact]
+    public void HoldsPermission_ForAnUnauthenticatedPrincipal_IsFalse()
+    {
+        var anonymous = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.Role, "Manager"), new Claim(AuthClaimTypes.Permission, "orders.write")]));
+
+        anonymous.HoldsPermission(ManagerCanWrite, "orders.write").Should().BeFalse(
+            "an unauthenticated principal holds nothing, whatever claims it carries");
+        ((ClaimsPrincipal?)null).HoldsPermission(ManagerCanWrite, "orders.write").Should().BeFalse();
     }
 
     private static ClaimsPrincipal Principal(params Claim[] claims) =>

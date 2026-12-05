@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
-using MMCA.Common.API.Authorization;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Shared.Auth;
 using MMCA.Common.Shared.Auth.Permissions;
@@ -254,6 +253,6 @@ public sealed class PublicEndpointOutputCachePolicy : IOutputCachePolicy
         // The same evaluation the permission handler grants the elevated payload by, so a caller the
         // endpoint answers with that payload is never served from, or stored into, the shared entry.
         var registry = httpContext.RequestServices?.GetService<IPermissionRegistry>();
-        return Array.Exists(_bypassPermissions, permission => PermissionAuthorizationHandler.Holds(user, registry, permission));
+        return Array.Exists(_bypassPermissions, permission => user.HoldsPermission(registry, permission));
     }
 }
