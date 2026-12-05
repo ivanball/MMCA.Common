@@ -12,7 +12,6 @@ using MMCA.Common.Shared.Http;
 using MMCA.Common.UI.Services.Api;
 using MMCA.Common.UI.Services.Auth.Devices;
 using MMCA.Common.UI.Services.Auth.Tokens;
-using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
 using MMCA.Common.UI.Services.Capabilities.Notifications;
 
 namespace MMCA.Common.UI.Services.Auth;
@@ -33,12 +32,6 @@ namespace MMCA.Common.UI.Services.Auth;
 /// <param name="tokenStorageService">Store the access/refresh tokens are persisted in.</param>
 /// <param name="authStateProvider">Blazor's auth-state provider, notified on sign-in and sign-out.</param>
 /// <param name="pushRegistration">Native push registration, unregistered on sign-out (ADR-044).</param>
-/// <param name="localCache">
-/// Optional device-local document cache (offline list snapshots), wiped on sign-out. Snapshots are
-/// written in plaintext, survive process restarts, and are keyed by surface rather than by user, so
-/// leaving them behind would show the previous account's rows to whoever signs in next on this
-/// device the first time the network is unavailable.
-/// </param>
 /// <param name="deviceMetadataReporter">
 /// Optional per-session device reporter, called best-effort after every sign-in
 /// (<see cref="IDeviceMetadataReporter"/>). The registered default is a
@@ -51,7 +44,6 @@ public sealed class AuthUIService(
     ITokenStorageService tokenStorageService,
     AuthenticationStateProvider authStateProvider,
     IPushRegistrationService pushRegistration,
-    ILocalCacheStore? localCache = null,
     IDeviceMetadataReporter? deviceMetadataReporter = null,
     ILogger<AuthUIService>? logger = null) : IAuthUIService, ISignInLinkUIService, IPasskeyUIService
 {
@@ -555,8 +547,9 @@ public sealed class AuthUIService(
 
     /// <summary>
     /// The local half of a sign-out, shared by Logout, Sign out everywhere and an unrefreshable
-    /// session: clears the stored tokens and the device-local cache, then lets the
-    /// auth state provider forget the list-page state and flip to anonymous.
+    /// session: clears the stored tokens, then lets the auth state provider run the identity-transition
+    /// participants (the framework's wipes the device-local document cache), forget the list-page state
+    /// and flip to anonymous.
     /// </summary>
     private async Task SignOutLocallyAsync()
     {
@@ -568,8 +561,6 @@ public sealed class AuthUIService(
         {
             // JS interop not available
         }
-
-        await ClearLocalCacheAsync().ConfigureAwait(false);
 
         if (authStateProvider is JwtAuthenticationStateProvider jwtProvider)
         {
@@ -611,26 +602,6 @@ public sealed class AuthUIService(
             // JS interop not available during SSR prerender: proceed without a token and let the
             // API answer 401, which the caller renders like any other failure.
             return null;
-        }
-    }
-
-    // Wipes the device-local document cache. Best-effort for the same reason the token clear is:
-    // a store that cannot be reached (JS interop gone, disk error) must not strand a user inside a
-    // session they asked to leave.
-    private async Task ClearLocalCacheAsync()
-    {
-        if (localCache is null)
-        {
-            return;
-        }
-
-        try
-        {
-            await localCache.ClearAsync().ConfigureAwait(false);
-        }
-        catch (InvalidOperationException)
-        {
-            // JS interop not available (SSR prerender / disconnected circuit).
         }
     }
 }

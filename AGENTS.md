@@ -117,7 +117,7 @@ An optional `Profiling` pair (`AddApplicationProfiling()`) wraps the closed pipe
 
 ### Module System
 
-A leaf `IModule` is `Name` plus `Register()` (the other members are defaulted), discovered by reflection and registered in topological order by `ModuleLoader` (ADR-059). **Seeding is a separate contract** (`IModuleSeeder.SeedAsync`), not an `IModule` member. A module disabled in `ModulesSettings` gets `RegisterDisabledStubs()` registrations so cross-module interfaces stay resolvable. `ScanModuleApplicationServices<TAssemblyMarker>()` auto-registers event handlers, mappers, handlers and validators.
+A leaf `IModule` is `Name` plus `Register()` (the other members are defaulted), discovered by reflection and registered in topological order by `ModuleLoader` (ADR-059). **Seeding is a separate contract** (`IModuleSeeder.SeedAsync`), not an `IModule` member. A module disabled in `ModulesSettings` registers nothing; a contract of it that an enabled module still resolves is the host's to register (typically a remote client; see `ModuleSettings.RemoteDependencies`). `ScanModuleApplicationServices<TAssemblyMarker>()` auto-registers event handlers, mappers, handlers and validators.
 
 ### Entity Model
 

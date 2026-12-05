@@ -4,6 +4,28 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [1.334.0] - 2026-12-05
+
+Onboarding 17-25 second-pass wave: disabled modules register nothing, one permission rule, and client state cleared on every identity transition.
+
+**Breaking (modules):** `IModule.RegisterDisabledStubs` is removed: a module disabled in `ModulesSettings` now registers nothing. A contract an enabled module still resolves is registered by the host (a remote client; list the module in `RemoteDependencies` when the consumer sets `RequiresDependencies`). `ModuleConformanceTestsBase.Module_ShouldRegister_ExpectedDisabledStubs` and `AssertDisabledStubs` are removed.
+
+**Breaking (UI):** `AuthUIService` loses its `ILocalCacheStore? localCache` constructor parameter. The device-local cache is wiped by `JwtAuthenticationStateProvider` through the new `IIdentityTransitionParticipant` on sign-in, sign-out and a session ended on the server.
+
+Map and fix: UPGRADING.md, [1.334.0].
+
+### Added
+
+- **`IIdentityTransitionParticipant`** and **`IdentityTransition`** (MMCA.Common.UI): an app registers a participant with `services.TryAddEnumerable(ServiceDescriptor.Scoped<IIdentityTransitionParticipant, T>())` to clear its own client state when the signed-in identity changes. `JwtAuthenticationStateProvider` runs every participant on `SignInAsync`, `SignOutAsync` and a server-ended session, never on an observed anonymous state (an access token expiring offline also reads as anonymous). Each participant is isolated (a throw or a hang is logged and skipped) and bounded to 5 s, and may run off the renderer's thread.
+- **`ClaimsPrincipal.HoldsPermission(IPermissionRegistry?, string)`** (MMCA.Common.Shared): the single permission rule, authenticated AND (the permission claim OR a role the registry grants it). The policy handler, the MFA role handler, the Roles, Users and MachineClients admin ceilings and the output-cache bypass all call it.
+
+### Changed
+
+- **The CQRS `AuthorizationGate`** evaluates `HoldsPermission` on the current principal: an unauthenticated principal is denied even when it carries a permission claim or a granting role, and roles come from the principal's role claims (`ICurrentUserService.Roles` is no longer consulted).
+- **Device-local cache wipe** runs on sign-in and on a server-ended session as well as on sign-out, so the offline write queue and offline snapshots never carry over to the next account. A write queued offline does not survive a server-ended session, and the sign-in wipe also drops OAuth flow attempts still pending in another tab.
+- **`ScopedMemo<T>`** is lock-guarded, so `Invalidate` is safe from any thread.
+- **`OfflineFirstPageSnapshot`** documents audience scoping: pass a `userScope` only for a privileged reader whose rows differ from the public projection.
+
 ## [1.333.0] - 2026-12-04
 
 ### Added

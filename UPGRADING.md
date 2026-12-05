@@ -34,6 +34,19 @@ The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the
 
 ## [Unreleased]
 
+## [1.334.0] - 2026-12-05
+
+**Breaking (modules):** `IModule.RegisterDisabledStubs` is removed: a module disabled in `ModulesSettings` now registers nothing. A contract an enabled module still resolves is registered by the host (a remote client; list the module in `RemoteDependencies` when the consumer sets `RequiresDependencies`). `ModuleConformanceTestsBase.Module_ShouldRegister_ExpectedDisabledStubs` and `AssertDisabledStubs` are removed.
+
+**Breaking (UI):** `AuthUIService` loses its `ILocalCacheStore? localCache` constructor parameter. The device-local cache is wiped by `JwtAuthenticationStateProvider` through the new `IIdentityTransitionParticipant` on sign-in, sign-out and a session ended on the server.
+
+Mechanical fixes:
+
+1. Delete every `RegisterDisabledStubs` override, every `AssertDisabledStubs` override in `ModuleConformanceTestsBase` subclasses, the `Disabled*` stub types they registered and those types' tests. A host that loads a module disabled and still resolves its contract registers the remote client itself.
+2. Drop any `localCache:` argument passed to `AuthUIService`; providers built through DI need no change.
+3. To clear app-owned client state (memoized lookups, scheduled local notifications, per-user preferences) when the identity changes, implement `IIdentityTransitionParticipant` and register it with `services.TryAddEnumerable(ServiceDescriptor.Scoped<IIdentityTransitionParticipant, T>())`. It may run off the renderer's thread.
+4. Tests that drive `AuthorizationGate`, or code that calls `HoldsPermission`, give the principal an authenticated identity and role claims; mocking `ICurrentUserService.Roles` no longer grants anything.
+
 ## [1.332.0] - 2026-12-04
 
 **Breaking (identity):** `ConfirmEmailHandlerBase` takes `(IUnitOfWork, IEmailConfirmationTokenService, ILogger, ICurrentUserService, IAccountClaimService)`; `IAccountClaimService` is new and registered by `AddEmailConfirmation`. Confirming an unconfirmed account that holds a password now needs proof of the account (signed in as it, its current password, or a new password that claims it and ends every session and second factor), else `EmailConfirmation.PasswordRequired` and nothing changes. `IEmailConfirmationTokenService` adds `ValidateAsync`; `IEmailConfirmationUIService` adds `ConfirmEmailWithPasswordAsync`. `IAuthenticationService.ExternalLoginAsync` gains `bool emailVerified` before the token and is abstract on `AuthenticationServiceBase` (CS0534 until an app implements it); `Auth.ExternalLoginNotSupported` is gone. `IMachineClientService.CreateAsync` / `RotateAsync` take an optional caller-permission predicate, and the admin endpoints answer 403 `UserAdministration.PrivilegeCeiling` when the client's role grants a permission the caller lacks.

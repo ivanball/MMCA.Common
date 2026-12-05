@@ -4,9 +4,9 @@ namespace MMCA.Common.Testing.Architecture;
 /// Per-module conformance fitness function (ADR-015): a module's <c>Name</c>, <c>Dependencies</c> and
 /// <c>RequiresDependencies</c> are the whole contract <c>ModuleLoader</c> registers on. It resolves the
 /// topological (Kahn) registration order from <c>Dependencies</c>, matches <c>ModulesSettings</c> entries by
-/// <c>Name</c>, and decides between a hard start failure and stub registration from
-/// <c>RequiresDependencies</c>. Drift in any of the three does not throw: it silently reorders registration,
-/// leaves a module permanently enabled, or swaps a real service for a disabled stub. Authored once here and
+/// <c>Name</c>, and decides from <c>RequiresDependencies</c> whether a disabled dependency fails startup or is
+/// tolerated. Drift in any of the three does not throw: it silently reorders registration, leaves a module
+/// permanently enabled, or lets a module start without a dependency it cannot run without. Authored once here and
 /// re-run as a thin subclass per module, each supplying only its expectations.
 /// <para>
 /// The three members are read through the <c>IModule</c> contract by reflection rather than a compile-time
@@ -31,7 +31,7 @@ public abstract class ModuleConformanceTestsBase<TModule>
 
     /// <summary>
     /// Whether the module refuses to start when a declared dependency is disabled. Defaults to
-    /// <see langword="false"/>: disabled dependencies are tolerated and their stub services are used instead.
+    /// <see langword="false"/>: disabled dependencies are tolerated and the host registers any contract of theirs this module resolves.
     /// </summary>
     protected virtual bool ExpectedRequiresDependencies => false;
 
@@ -58,25 +58,11 @@ public abstract class ModuleConformanceTestsBase<TModule>
     public void Module_ShouldDeclare_ExpectedRequiresDependencies() =>
         ReadContractMember("RequiresDependencies").Should().Be(
             ExpectedRequiresDependencies,
-            because: "this flag is the only thing that turns a disabled dependency into a startup failure instead of a silently substituted stub");
-
-    [Fact]
-    public void Module_ShouldRegister_ExpectedDisabledStubs() => AssertDisabledStubs(CreateModule());
+            because: "this flag is the only thing that turns a disabled dependency into a startup failure instead of a module that starts without the services it resolves from that dependency");
 
     /// <summary>Creates the module under test. Override when the module has no parameterless constructor.</summary>
     /// <returns>A new module instance.</returns>
     protected virtual TModule CreateModule() => new();
-
-    /// <summary>
-    /// Asserts what <c>RegisterDisabledStubs</c> puts in the container. Deliberately vacuous by default:
-    /// a module that exports no cross-module contract registers no stubs. Override for a module that does
-    /// (build a <c>ServiceCollection</c>, call <c>RegisterDisabledStubs</c>, assert the descriptor), so the
-    /// contract other modules resolve stays available while this one is disabled.
-    /// </summary>
-    /// <param name="module">The module under test.</param>
-    protected virtual void AssertDisabledStubs(TModule module)
-    {
-    }
 
     private object? ReadContractMember(string memberName)
     {

@@ -10,6 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.Testing.UI;
 using MMCA.Common.UI.Components.Capabilities;
 using MMCA.Common.UI.Services.Auth;
+using MMCA.Common.UI.Services.Auth.Transitions;
 using MMCA.Common.UI.Services.Capabilities.Auth;
 using MMCA.Common.UI.Services.Capabilities.DeviceStatus;
 using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
@@ -228,7 +229,8 @@ public sealed class BiometricGateTests : BunitTestBase
         await EnableAppLockAsync();
         _biometrics.NextResult = false;
         var localCache = new Mock<ILocalCacheStore>();
-        var authStateProvider = new JwtAuthenticationStateProvider(_tokenStorage);
+        var authStateProvider = new JwtAuthenticationStateProvider(
+            _tokenStorage, participants: [new LocalCacheIdentityTransitionParticipant(localCache.Object)]);
         var notifications = new List<Task<AuthenticationState>>();
         authStateProvider.AuthenticationStateChanged += notifications.Add;
         using var handler = StubHttpMessageHandler.RespondingWith(HttpStatusCode.NoContent);
@@ -236,8 +238,7 @@ public sealed class BiometricGateTests : BunitTestBase
             new StubHttpClientFactory(handler),
             _tokenStorage,
             authStateProvider,
-            Mock.Of<IPushRegistrationService>(),
-            localCache: localCache.Object));
+            Mock.Of<IPushRegistrationService>()));
         var cut = RenderUnderTest<BiometricGate>(_ => { });
         await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("Sign out instead"));
 

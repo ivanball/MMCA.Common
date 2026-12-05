@@ -52,7 +52,9 @@ namespace MMCA.Common.UI.Services.Offline;
 /// offline device holds none. A retry is refused like any other replay while one is running.
 /// </para>
 /// <para>
-/// Signing out clears the local store (<see cref="ILocalCacheStore.ClearAsync"/>), and with it the queue.
+/// Every identity transition (sign-in, sign-out, a session ended on the server) clears the local store
+/// (<see cref="ILocalCacheStore.ClearAsync"/>), and with it the queue: a write queued under one account
+/// never replays under the next.
 /// </para>
 /// </remarks>
 public sealed partial class OfflineWriteQueue : IOfflineWriteQueue, IDisposable

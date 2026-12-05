@@ -21,11 +21,16 @@ namespace MMCA.Common.UI.Pages.Common;
 /// serve another page's rows.
 /// </param>
 /// <param name="userScope">
-/// Optional identifier of the signed-in subject, folded into the stored key. A device is shared, so
-/// a snapshot written for one account must not be readable by the next one: sign-out wipes the store
-/// (<see cref="ILocalCacheStore.ClearAsync"/>) and this scope is the defence in depth for the paths
-/// that never reach sign-out (an app killed mid-session, a token that simply expired). Pass the
-/// authenticated subject id on any surface whose rows depend on who is signed in.
+/// Optional scope folded into the stored key; <see langword="null"/> or blank keeps the shared key.
+/// A device is shared, so a snapshot written for one audience must not be readable by another: every
+/// definitive identity transition (sign-in, sign-out, a session ended on the server) wipes the store
+/// (<c>LocalCacheIdentityTransitionParticipant</c>), and this scope is the defence in depth for the
+/// paths that never reach one (an app killed mid-session, a token that simply expired). Scope by
+/// AUDIENCE, not by identity: pass the authenticated subject id only when the rows depend on who is
+/// signed in (a privileged reader's wider projection), and leave it null when anonymous readers and
+/// ordinary signed-in readers receive the identical projection. An expired access token reads as
+/// anonymous while the device is offline (the refresh cannot run), so a per-subject key for an
+/// ordinary reader would strand that reader's own snapshot exactly when it is needed.
 /// </param>
 public sealed class OfflineFirstPageSnapshot<TItem>(
     ILocalCacheStore store,

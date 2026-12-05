@@ -302,7 +302,6 @@ MMCA.Common.Testing.Architecture.ModuleConformanceTestsBase<TModule>.ModuleConfo
 MMCA.Common.Testing.Architecture.ModuleConformanceTestsBase<TModule>.Module_ShouldDeclare_ExpectedDependencies() -> void
 MMCA.Common.Testing.Architecture.ModuleConformanceTestsBase<TModule>.Module_ShouldDeclare_ExpectedName() -> void
 MMCA.Common.Testing.Architecture.ModuleConformanceTestsBase<TModule>.Module_ShouldDeclare_ExpectedRequiresDependencies() -> void
-MMCA.Common.Testing.Architecture.ModuleConformanceTestsBase<TModule>.Module_ShouldRegister_ExpectedDisabledStubs() -> void
 MMCA.Common.Testing.Architecture.ModuleIsolationTestsBase
 MMCA.Common.Testing.Architecture.ModuleIsolationTestsBase.ModuleApis_ShouldBe_Isolated() -> void
 MMCA.Common.Testing.Architecture.ModuleIsolationTestsBase.ModuleApplications_ShouldBe_Isolated() -> void
@@ -796,7 +795,6 @@ virtual MMCA.Common.Testing.Architecture.ManualCaseTraitTestsBase.TestsRoot.get 
 virtual MMCA.Common.Testing.Architecture.McpToolAccessDeclarationTestsBase.MinimumMcpTools.get -> int
 virtual MMCA.Common.Testing.Architecture.MessageBusBackpressureTestsBase.AppSettingsResource(string! service) -> string!
 virtual MMCA.Common.Testing.Architecture.MessageBusBackpressureTestsBase.ResourceAssembly.get -> System.Reflection.Assembly!
-virtual MMCA.Common.Testing.Architecture.ModuleConformanceTestsBase<TModule>.AssertDisabledStubs(TModule! module) -> void
 virtual MMCA.Common.Testing.Architecture.ModuleConformanceTestsBase<TModule>.CreateModule() -> TModule!
 virtual MMCA.Common.Testing.Architecture.ModuleConformanceTestsBase<TModule>.ExpectedDependencies.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.ModuleConformanceTestsBase<TModule>.ExpectedRequiresDependencies.get -> bool

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using MMCA.Common.Shared.Auth.Permissions;
 
 namespace MMCA.Common.Shared.Auth;
 
@@ -129,6 +130,34 @@ public static class ClaimsPrincipalExtensions
         !string.IsNullOrEmpty(permission)
         && principal is not null
         && principal.HasClaim(AuthClaimTypes.Permission, permission);
+
+    /// <summary>
+    /// Whether the principal holds <paramref name="permission"/>: it is authenticated AND either carries
+    /// the permission as a claim (<see cref="HasPermissionClaim"/>) or holds a role
+    /// <paramref name="permissionRegistry"/> grants it to (stored grants included, when the host layers
+    /// them into its registry).
+    /// </summary>
+    /// <remarks>
+    /// SECURITY: this is the framework's ONE registry-OR-claim rule. The HTTP permission policy handler,
+    /// the CQRS authorization gate, the admin privilege ceilings and the output-cache bypass all evaluate
+    /// it, and an app that gates in code (a gRPC service, a handler that widens a read for a privileged
+    /// caller) calls it rather than re-spelling the two legs, so a grant honored at one boundary cannot
+    /// be denied at another. An unauthenticated principal holds nothing, whatever claims it carries.
+    /// </remarks>
+    /// <param name="principal">The principal to read; a null principal holds no permission.</param>
+    /// <param name="permissionRegistry">
+    /// The host's role-to-permission registry, or <see langword="null"/> when the host registered none
+    /// (the permission claim alone then decides).
+    /// </param>
+    /// <param name="permission">The permission name to look for.</param>
+    /// <returns><see langword="true"/> when the principal holds <paramref name="permission"/>.</returns>
+    public static bool HoldsPermission(
+        this ClaimsPrincipal? principal,
+        IPermissionRegistry? permissionRegistry,
+        string permission) =>
+        principal?.Identity?.IsAuthenticated == true
+        && (principal.HasPermissionClaim(permission)
+            || permissionRegistry?.HasPermission(principal.GetRoleValues(), permission) == true);
 
     /// <summary>
     /// Returns the refresh-session identifier the token was minted for (the <c>sid</c> claim), or

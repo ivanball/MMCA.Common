@@ -1090,7 +1090,7 @@ MMCA.Common.UI.Services.Auditing.IAuditHistoryUIService.GetPageAsync(string! rou
 MMCA.Common.UI.Services.Auth.AuthDelegatingHandler
 MMCA.Common.UI.Services.Auth.AuthDelegatingHandler.AuthDelegatingHandler(MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService! tokenStorageService) -> void
 MMCA.Common.UI.Services.Auth.AuthUIService
-MMCA.Common.UI.Services.Auth.AuthUIService.AuthUIService(System.Net.Http.IHttpClientFactory! httpClientFactory, MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService! tokenStorageService, Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider! authStateProvider, MMCA.Common.UI.Services.Capabilities.Notifications.IPushRegistrationService! pushRegistration, MMCA.Common.UI.Services.Capabilities.DeviceStorage.ILocalCacheStore? localCache = null, MMCA.Common.UI.Services.Auth.Devices.IDeviceMetadataReporter? deviceMetadataReporter = null, Microsoft.Extensions.Logging.ILogger<MMCA.Common.UI.Services.Auth.AuthUIService!>? logger = null) -> void
+MMCA.Common.UI.Services.Auth.AuthUIService.AuthUIService(System.Net.Http.IHttpClientFactory! httpClientFactory, MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService! tokenStorageService, Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider! authStateProvider, MMCA.Common.UI.Services.Capabilities.Notifications.IPushRegistrationService! pushRegistration, MMCA.Common.UI.Services.Auth.Devices.IDeviceMetadataReporter? deviceMetadataReporter = null, Microsoft.Extensions.Logging.ILogger<MMCA.Common.UI.Services.Auth.AuthUIService!>? logger = null) -> void
 MMCA.Common.UI.Services.Auth.AuthUIService.BeginRegistrationAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Auth.Passkeys.PasskeyOptionsResponse!>!>!
 MMCA.Common.UI.Services.Auth.AuthUIService.BeginSignInAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Auth.Passkeys.PasskeyOptionsResponse!>!>!
 MMCA.Common.UI.Services.Auth.AuthUIService.ChangePasswordAsync(string! currentPassword, string! newPassword, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
@@ -1157,7 +1157,7 @@ MMCA.Common.UI.Services.Auth.JsFetchSessionCookieSync.ClearAsync() -> System.Thr
 MMCA.Common.UI.Services.Auth.JsFetchSessionCookieSync.JsFetchSessionCookieSync(Microsoft.JSInterop.IJSRuntime! jsRuntime) -> void
 MMCA.Common.UI.Services.Auth.JsFetchSessionCookieSync.SyncAsync(string! accessToken, string! refreshToken) -> System.Threading.Tasks.Task<bool>!
 MMCA.Common.UI.Services.Auth.JwtAuthenticationStateProvider
-MMCA.Common.UI.Services.Auth.JwtAuthenticationStateProvider.JwtAuthenticationStateProvider(MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService! tokenStorageService, MMCA.Common.UI.Services.ListPageStateService? listPageState = null) -> void
+MMCA.Common.UI.Services.Auth.JwtAuthenticationStateProvider.JwtAuthenticationStateProvider(MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService! tokenStorageService, MMCA.Common.UI.Services.ListPageStateService? listPageState = null, System.Collections.Generic.IEnumerable<MMCA.Common.UI.Services.Auth.Transitions.IIdentityTransitionParticipant!>? participants = null, Microsoft.Extensions.Logging.ILogger<MMCA.Common.UI.Services.Auth.JwtAuthenticationStateProvider!>? logger = null) -> void
 MMCA.Common.UI.Services.Auth.JwtAuthenticationStateProvider.NotifyUserAuthentication(string! token) -> void
 MMCA.Common.UI.Services.Auth.JwtAuthenticationStateProvider.NotifyUserLogout() -> void
 MMCA.Common.UI.Services.Auth.OAuth.ConfigurationOAuthUISettings
@@ -1239,6 +1239,12 @@ MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.RenewRejectedAccessT
 MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.SessionEnded -> System.EventHandler?
 MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.SetTokensAsync(string! accessToken, string! refreshToken) -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.WasmTokenStorageService(MMCA.Common.UI.Services.Auth.ISessionCookieSync! sessionCookieSync, MMCA.Common.UI.Services.Auth.Tokens.ITokenRefresher! tokenRefresher, System.TimeProvider? timeProvider) -> void
+MMCA.Common.UI.Services.Auth.Transitions.IIdentityTransitionParticipant
+MMCA.Common.UI.Services.Auth.Transitions.IIdentityTransitionParticipant.OnIdentityTransitionAsync(MMCA.Common.UI.Services.Auth.Transitions.IdentityTransition transition, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+MMCA.Common.UI.Services.Auth.Transitions.IdentityTransition
+MMCA.Common.UI.Services.Auth.Transitions.IdentityTransition.SessionEnded = 2 -> MMCA.Common.UI.Services.Auth.Transitions.IdentityTransition
+MMCA.Common.UI.Services.Auth.Transitions.IdentityTransition.SignedIn = 0 -> MMCA.Common.UI.Services.Auth.Transitions.IdentityTransition
+MMCA.Common.UI.Services.Auth.Transitions.IdentityTransition.SignedOut = 1 -> MMCA.Common.UI.Services.Auth.Transitions.IdentityTransition
 MMCA.Common.UI.Services.Auth.TwoFactor.ITwoFactorUIService
 MMCA.Common.UI.Services.Auth.TwoFactor.ITwoFactorUIService.BeginEnrollmentAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Auth.Responses.TwoFactorSetupResponse>!>!
 MMCA.Common.UI.Services.Auth.TwoFactor.ITwoFactorUIService.ConfirmEnrollmentAsync(string! code, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Auth.Responses.TwoFactorRecoveryCodesResponse!>!>!

@@ -53,7 +53,7 @@ internal sealed class MultiFactorRoleAuthorizationHandler(
             return Task.CompletedTask;
         }
 
-        var holds = PermissionAuthorizationHandler.Holds(user, permissionRegistry, requirement.Permission);
+        var holds = user.HoldsPermission(permissionRegistry, requirement.Permission);
         if (holds ? HoldsThroughAnUnwithheldListedRole(user) : WasWithheld(user, requirement.Permission))
         {
             context.Fail(new AuthorizationFailureReason(this, AuthErrorCodes.MultiFactorRequired));

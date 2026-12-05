@@ -10,8 +10,8 @@ namespace MMCA.Common.Application.Modules;
 
 /// <summary>
 /// Discovers <see cref="IModule"/> implementations via reflection and registers them in
-/// dependency order. Disabled modules receive stub service registrations so that
-/// cross-module interfaces (e.g. <c>IProductVariantService</c>) remain resolvable.
+/// dependency order. A disabled module registers nothing: its name is recorded, and any contract of it
+/// that an enabled module resolves is the host's to register (for example a remote client).
 /// </summary>
 public sealed partial class ModuleLoader
 {
@@ -34,7 +34,7 @@ public sealed partial class ModuleLoader
     /// <summary>
     /// Scans the given assemblies for <see cref="IModule"/> implementations, sorts them in
     /// dependency order via topological sort, and registers each enabled module into the DI
-    /// container. Disabled modules receive stub registrations instead.
+    /// container. Disabled modules are skipped and recorded in <see cref="DisabledModuleNames"/>.
     /// </summary>
     /// <param name="services">The service collection to register module services into.</param>
     /// <param name="configurationBuilder">
@@ -116,7 +116,6 @@ public sealed partial class ModuleLoader
             if (!modulesSettings.IsModuleEnabled(module.Name))
             {
                 LogModuleDisabled(Logger, module.Name);
-                module.RegisterDisabledStubs(services);
                 _disabledModuleNames.Add(module.Name);
                 continue;
             }
@@ -307,7 +306,7 @@ public sealed partial class ModuleLoader
     [LoggerMessage(Level = LogLevel.Information, Message = "Module '{ModuleName}' registered in {DurationMs}ms")]
     private static partial void LogModuleRegistered(ILogger logger, string moduleName, long durationMs);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Module '{ModuleName}' depends on '{DependencyName}' which is disabled — stub services will be used")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Module '{ModuleName}' depends on '{DependencyName}' which is disabled; the host must register any of its contracts this module resolves")]
     private static partial void LogDependencyDisabledWarning(ILogger logger, string moduleName, string dependencyName);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Module '{ModuleName}' depends on '{DependencyName}' which is satisfied by a remote service (declared in RemoteDependencies)")]

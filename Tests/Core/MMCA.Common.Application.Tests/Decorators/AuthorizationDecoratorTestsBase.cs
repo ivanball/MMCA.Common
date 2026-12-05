@@ -19,8 +19,7 @@ namespace MMCA.Common.Application.Tests.Decorators;
 public abstract class AuthorizationDecoratorTestsBase<TResult>
     where TResult : Result
 {
-    protected AuthorizationDecoratorTestsBase() =>
-        CurrentUser.Setup(x => x.Roles).Returns(["Member"]);
+    protected AuthorizationDecoratorTestsBase() => WithPrincipal(authenticated: true, roles: ["Member"]);
 
     /// <summary>Which request type the subclass builds the decorator for.</summary>
     protected enum RequestKind
@@ -176,6 +175,30 @@ public abstract class AuthorizationDecoratorTestsBase<TResult>
         calls.Should().Be(0);
     }
 
+    // ── An unauthenticated principal holds nothing, even with a granting role and claim: the gate is the
+    // shared HoldsPermission rule the HTTP policy handler evaluates ──
+    [Fact]
+    public async Task HandleAsync_WhenThePrincipalIsNotAuthenticated_ReturnsForbidden()
+    {
+        var calls = 0;
+        PermissionRegistry.Setup(x => x.HasPermission(It.IsAny<IEnumerable<string>>(), It.IsAny<string>()))
+            .Returns(true);
+        WithPrincipal(authenticated: false, roles: ["Member"], permissions: [GuardedPermission]);
+        var handle = CreateSut(
+            RequestKind.Guarded,
+            () =>
+            {
+                calls++;
+                return Task.FromResult(SuccessResult);
+            });
+
+        var result = await handle();
+
+        result.IsFailure.Should().BeTrue();
+        result.Errors.Should().ContainSingle().Which.Code.Should().Be("Authorization.PermissionDenied");
+        calls.Should().Be(0);
+    }
+
     // Scrutor's TryDecorate is unconditional, so a handler whose TResult is neither Result nor
     // Result<T> gets decorated too. Building the failure delegate eagerly would turn that into a
     // TypeInitializationException at RESOLVE time, even for a request that is never denied.
@@ -189,10 +212,20 @@ public abstract class AuthorizationDecoratorTestsBase<TResult>
         result.Should().Be("handled");
     }
 
-    /// <summary>Gives the current user a principal holding one permission claim per entry.</summary>
+    /// <summary>Gives the current user an authenticated "Member" principal holding one permission claim per entry.</summary>
     protected void WithPermissionClaims(params string[] permissions) =>
+        WithPrincipal(authenticated: true, roles: ["Member"], permissions: permissions);
+
+    /// <summary>
+    /// Gives the current user a principal with the given role and permission claims, authenticated (an
+    /// authentication type is set) or anonymous.
+    /// </summary>
+    protected void WithPrincipal(bool authenticated, IEnumerable<string> roles, IEnumerable<string>? permissions = null)
+    {
+        var claims = roles.Select(role => new Claim(ClaimTypes.Role, role))
+            .Concat((permissions ?? []).Select(permission => new Claim(AuthClaimTypes.Permission, permission)));
+
         CurrentUser.Setup(x => x.User).Returns(
-            new ClaimsPrincipal(new ClaimsIdentity(
-                permissions.Select(permission => new Claim(AuthClaimTypes.Permission, permission)),
-                "TestAuth")));
+            new ClaimsPrincipal(new ClaimsIdentity(claims, authenticated ? "TestAuth" : null)));
+    }
 }

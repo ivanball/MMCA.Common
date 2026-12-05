@@ -84,6 +84,7 @@ MMCA.Common.UI.Common.Interfaces.IToastService [Scoped] type MMCA.Common.UI.Serv
 MMCA.Common.UI.Common.Interfaces.IAppDialogService [Scoped] type MMCA.Common.UI.Services.MudAppDialogService
 MMCA.Common.UI.Common.Interfaces.IPendingToastService [Scoped] type MMCA.Common.UI.Services.PendingToastService
 MMCA.Common.UI.Services.Auth.IAuthUIService [Scoped] type MMCA.Common.UI.Services.Auth.AuthUIService
+MMCA.Common.UI.Services.Auth.Transitions.IIdentityTransitionParticipant [Scoped] type MMCA.Common.UI.Services.Auth.Transitions.LocalCacheIdentityTransitionParticipant
 MMCA.Common.UI.Services.Navigation.SignOutNavigator [Scoped] type MMCA.Common.UI.Services.Navigation.SignOutNavigator
 MMCA.Common.UI.Services.Auth.IEmailConfirmationUIService [Scoped] type MMCA.Common.UI.Services.Auth.EmailConfirmationUIService
 MMCA.Common.UI.Services.Auth.ISignInLinkUIService [Scoped] type MMCA.Common.UI.Services.Auth.AuthUIService

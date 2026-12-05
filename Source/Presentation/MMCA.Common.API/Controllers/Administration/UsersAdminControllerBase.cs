@@ -430,7 +430,7 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
     /// <returns><see langword="true"/> when the caller holds them all.</returns>
     private bool CallerHoldsEveryPermissionOf(string role) =>
         PermissionRegistry is not { } registry
-        || registry.GetPermissions(role).All(permission => PermissionAuthorizationHandler.Holds(User, registry, permission));
+        || registry.GetPermissions(role).All(permission => User.HoldsPermission(registry, permission));
 
     /// <summary>
     /// The enrollment check for a role change: refuses when a requested role is listed under

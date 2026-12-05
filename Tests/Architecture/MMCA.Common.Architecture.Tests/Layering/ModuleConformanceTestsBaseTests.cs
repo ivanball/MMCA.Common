@@ -21,13 +21,7 @@ public sealed class FakeLeafModule : IModule
     }
 }
 
-/// <summary>Cross-module export contract used to prove the disabled-stub hook reaches the real container.</summary>
-public interface IFakeExportService;
-
-/// <summary>The stub a disabled <see cref="FakeDependentModule"/> leaves behind.</summary>
-public sealed class DisabledFakeExportService : IFakeExportService;
-
-/// <summary>A dependent module fixture: declares dependencies, requires them, and registers a disabled stub.</summary>
+/// <summary>A dependent module fixture: declares dependencies and requires them.</summary>
 public sealed class FakeDependentModule : IModule
 {
     public string Name => "FakeDependent";
@@ -39,9 +33,6 @@ public sealed class FakeDependentModule : IModule
     public void Register(IServiceCollection services, IConfigurationBuilder configuration, ApplicationSettings applicationSettings)
     {
     }
-
-    public void RegisterDisabledStubs(IServiceCollection services) =>
-        services.AddSingleton<IFakeExportService, DisabledFakeExportService>();
 }
 
 /// <summary>
@@ -54,7 +45,7 @@ public sealed class FakeLeafModuleConformanceTests : ModuleConformanceTestsBase<
 }
 
 /// <summary>
-/// Runs the shared base against a module that declares dependencies, requires them, and exports a stub,
+/// Runs the shared base against a module that declares dependencies and requires them,
 /// i.e. the two consumer subclasses (Store Sales, ADC Notification) that are not leaves.
 /// </summary>
 public sealed class FakeDependentModuleConformanceTests : ModuleConformanceTestsBase<FakeDependentModule>
@@ -64,18 +55,6 @@ public sealed class FakeDependentModuleConformanceTests : ModuleConformanceTests
     protected override IReadOnlyCollection<string> ExpectedDependencies => ["FakeOther", "FakeLeaf"];
 
     protected override bool ExpectedRequiresDependencies => true;
-
-    protected override void AssertDisabledStubs(FakeDependentModule module)
-    {
-        var services = new ServiceCollection();
-
-        module.RegisterDisabledStubs(services);
-
-        var descriptor = services.SingleOrDefault(d => d.ServiceType == typeof(IFakeExportService));
-        descriptor.Should().NotBeNull();
-        descriptor.ImplementationType.Should().Be<DisabledFakeExportService>();
-        descriptor.Lifetime.Should().Be(ServiceLifetime.Singleton);
-    }
 }
 
 /// <summary>
@@ -118,14 +97,6 @@ public class ModuleConformanceTestsBaseTests
 
         conformance.Module_ShouldDeclare_ExpectedDependencies();
         conformance.Module_ShouldDeclare_ExpectedRequiresDependencies();
-    }
-
-    [Fact]
-    public void Base_DisabledStubHook_IsVacuous_ByDefault()
-    {
-        var assert = new FakeLeafModuleConformanceTests().Module_ShouldRegister_ExpectedDisabledStubs;
-
-        assert.Should().NotThrow();
     }
 
     private sealed class DriftedTests : ModuleConformanceTestsBase<FakeDependentModule>

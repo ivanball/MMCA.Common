@@ -1,7 +1,9 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.Extensions.Logging;
 using MMCA.Common.UI.Services.Auth.Tokens;
+using MMCA.Common.UI.Services.Auth.Transitions;
 
 namespace MMCA.Common.UI.Services.Auth;
 
@@ -20,6 +22,13 @@ namespace MMCA.Common.UI.Services.Auth;
 /// <c>SignOutAsync</c>, a session ended on the server through the event above), so it is the one
 /// place that forgets the list pages' persisted search and filters (<see cref="ListPageStateService"/>).
 /// </para>
+/// <para>
+/// For the same reason it runs the registered <see cref="IIdentityTransitionParticipant"/>s, on the
+/// three DEFINITIVE identity transitions only (<see cref="IdentityTransition"/>: sign-in, sign-out, a
+/// session ended on the server), never on an observed anonymous state: an access token that expires
+/// while the device is offline also reads as anonymous, and clearing there would delete offline data
+/// exactly when it is needed.
+/// </para>
 /// </summary>
 public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
 {
@@ -28,6 +37,8 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
 
     private readonly ITokenStorageService _tokenStorageService;
     private readonly ListPageStateService? _listPageState;
+    private readonly IIdentityTransitionParticipant[] _participants;
+    private readonly ILogger<JwtAuthenticationStateProvider>? _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="JwtAuthenticationStateProvider"/> class.
@@ -38,13 +49,23 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
     /// to <c>sessionStorage</c>, which outlives the session in the same tab, so without the clear the
     /// next account signing in on that tab saw the previous account's search applied.
     /// </param>
+    /// <param name="participants">
+    /// The identity-transition participants (registered with <c>TryAddEnumerable</c>), run on every
+    /// sign-in, sign-out and session ended on the server, each isolated and bounded
+    /// (<see cref="IIdentityTransitionParticipant"/>). <see langword="null"/> runs none.
+    /// </param>
+    /// <param name="logger">Optional logger for a participant that failed.</param>
     public JwtAuthenticationStateProvider(
         ITokenStorageService tokenStorageService,
-        ListPageStateService? listPageState = null)
+        ListPageStateService? listPageState = null,
+        IEnumerable<IIdentityTransitionParticipant>? participants = null,
+        ILogger<JwtAuthenticationStateProvider>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(tokenStorageService);
         _tokenStorageService = tokenStorageService;
         _listPageState = listPageState;
+        _participants = participants is null ? [] : [.. participants];
+        _logger = logger;
 
         // Same DI scope and lifetime as the storage, so the subscription never outlives either.
         if (tokenStorageService is ISessionAwareTokenStorage sessionAware)
@@ -113,20 +134,28 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
         NotifyAuthenticationStateChanged(Task.FromResult(AnonymousState));
 
     /// <summary>
+    /// The longest one participant may hold a transition. Participants clear local state, so they
+    /// normally take milliseconds; the bound only caps a hung store.
+    /// </summary>
+    internal TimeSpan ParticipantTimeout { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
     /// The sign-out every <see cref="AuthUIService"/> path ends in (Logout, Sign out everywhere, an
-    /// unrefreshable session): forgets the per-tab list-page state, then resets auth state to
-    /// anonymous. Awaited, so the <c>sessionStorage</c> removal lands before the caller's
-    /// <c>forceLoad</c> navigation to the sign-in page tears the page down.
+    /// unrefreshable session): runs the identity-transition participants, forgets the per-tab
+    /// list-page state, then resets auth state to anonymous. Awaited, so the removals land before the
+    /// caller's <c>forceLoad</c> navigation to the sign-in page tears the page down.
     /// </summary>
     internal async Task SignOutAsync()
     {
+        await RunParticipantsAsync(IdentityTransition.SignedOut);
         await ForgetListPageStateAsync().ConfigureAwait(false);
         NotifyUserLogout();
     }
 
     /// <summary>
     /// The sign-in <see cref="AuthUIService"/> completes (login, register, passkey, OAuth exchange):
-    /// forgets the per-tab list-page state, then pushes the new authenticated state. A sign-out does
+    /// runs the identity-transition participants, forgets the per-tab list-page state, then pushes the
+    /// new authenticated state. A sign-out does
     /// not always run before it: in WASM a session revoked from another device while the tab was not
     /// running ends without <see cref="ISessionAwareTokenStorage.SessionEnded"/> (the next boot never
     /// held it), and a different account can sign in over a tab that still looks signed in, so the
@@ -138,6 +167,7 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
     /// <param name="token">The new session's access token.</param>
     internal async Task SignInAsync(string token)
     {
+        await RunParticipantsAsync(IdentityTransition.SignedIn);
         await ForgetListPageStateAsync().ConfigureAwait(false);
         NotifyUserAuthentication(token);
     }
@@ -145,10 +175,18 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
     private void OnSessionEnded(object? sender, EventArgs e)
     {
         // An event handler cannot await. The in-memory list state clears synchronously inside the
-        // call; the sessionStorage removal finishes on its own and swallows its own failures.
+        // call; the sessionStorage removal finishes on its own and swallows its own failures. The
+        // participants run in the background the same way (the runner never throws); on MAUI this
+        // handler is raised off the renderer's thread, which the participant contract states.
+        _ = RunParticipantsAsync(IdentityTransition.SessionEnded);
         _ = ForgetListPageStateAsync();
         NotifyUserLogout();
     }
+
+    private Task RunParticipantsAsync(IdentityTransition transition) =>
+        _participants.Length == 0
+            ? Task.CompletedTask
+            : IdentityTransitionRunner.RunAsync(_participants, transition, ParticipantTimeout, _logger);
 
     private Task ForgetListPageStateAsync() =>
         _listPageState is null ? Task.CompletedTask : _listPageState.ClearAsync().AsTask();
