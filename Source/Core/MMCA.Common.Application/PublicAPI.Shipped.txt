@@ -953,7 +953,6 @@ MMCA.Common.Application.Modules.IModule
 MMCA.Common.Application.Modules.IModule.Dependencies.get -> System.Collections.Generic.IReadOnlyList<string!>!
 MMCA.Common.Application.Modules.IModule.Name.get -> string!
 MMCA.Common.Application.Modules.IModule.Register(Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfigurationBuilder! configuration, MMCA.Common.Application.Settings.ApplicationSettings! applicationSettings) -> void
-MMCA.Common.Application.Modules.IModule.RegisterDisabledStubs(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> void
 MMCA.Common.Application.Modules.IModule.RequiresDependencies.get -> bool
 MMCA.Common.Application.Modules.IModuleSeeder
 MMCA.Common.Application.Modules.IModuleSeeder.ModuleName.get -> string!

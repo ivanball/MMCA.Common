@@ -1,2 +1,1 @@
 #nullable enable
-*REMOVED*MMCA.Common.Application.Modules.IModule.RegisterDisabledStubs(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> void
