@@ -4,6 +4,12 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+### Added
+
+- **`WebAssetsRestoreTestsBase`** (MMCA.Common.Testing.Architecture), over `ArchitectureRules.LockedBlazorProjectsStateWebAssets`: a Web or BlazorWebAssembly project with `.razor` files and a committed `packages.lock.json` must state `<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>`. Without it a Docker restore from a layer holding only project and lock files drops the implicit `Microsoft.AspNetCore.App.Internal.Assets` package and fails `--locked-mode` with NU1004, a failure PR CI does not see because it does not build images. Subclass it with the repo root; stating the property changes no lock file.
+
 ## [1.335.0] - 2026-12-05
 
 Onboarding 26-29 and DevOps second-pass wave: device and cloud adapters that fail as Results, tighter architecture gates, and a shared workflow lint action.

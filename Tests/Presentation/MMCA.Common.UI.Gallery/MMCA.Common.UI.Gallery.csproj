@@ -7,6 +7,9 @@
     <!-- The shared layout/pages have unannotated members, but this host has no public API surface
          worth documenting, so it emits no XML doc file (and therefore no CS1591). -->
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Stated rather than inferred from .razor Content, so a restore that evaluates the project
+         without its sources still resolves the lock file (WebAssetsRestoreTests). -->
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
   </PropertyGroup>
 
   <ItemGroup>
