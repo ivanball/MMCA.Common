@@ -69,6 +69,29 @@ jobs:
           fi
           echo "Tagged commit $GITHUB_SHA is an ancestor of origin/main."
 
+      # The release notes are checked here, before any registry write, not only in `github-release`:
+      # that job runs after both publish jobs, so a missing or unstamped section would surface only
+      # once the version sits on nuget.org, where it can never be withdrawn (ADR-053), and a re-run
+      # of it reads the same tagged commit, so it cannot recover. Both publish jobs need this job,
+      # so one check here blocks every push, the MAUI one included. Same extraction as
+      # `github-release`, which keeps its own copy because it still needs the notes.
+      - name: Assert CHANGELOG.md has a section for this version
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: |
+          set -euo pipefail
+          # The lines after the "## [VERSION]" heading, up to the next "## [" heading.
+          awk -v heading="## [$VERSION]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/release-notes.md"; then
+            echo "::error::CHANGELOG.md has no section for $VERSION; stamp it before tagging. Nothing was published."
+            exit 1
+          fi
+          echo "CHANGELOG.md has a non-empty section for $VERSION."
+
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           # SDK 11 builds both target frameworks (global.json pins it); the 10.0 line is installed
@@ -204,8 +227,12 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
+      # Both keys reach the command through env, never spliced into the script text (the
+      # lint-workflows rule this repository's ci.yml runs over its own workflows).
       - name: Push to GitHub Packages
-        run: dotnet nuget push ./nupkgs/*.nupkg --source "https://nuget.pkg.github.com/ivanball/index.json" --api-key ${{ secrets.GITHUB_TOKEN }} --skip-duplicate
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: dotnet nuget push ./nupkgs/*.nupkg --source "https://nuget.pkg.github.com/ivanball/index.json" --api-key "$GITHUB_PACKAGES_TOKEN" --skip-duplicate
 
       # nuget.org is the public install path (ADR-053). GitHub Packages' NuGet registry requires a
       # PAT with read:packages even for public packages, so a stranger following the README could
@@ -225,7 +252,9 @@ jobs:
 
       - name: Push to nuget.org
         if: github.repository_owner == 'ivanball'
-        run: dotnet nuget push ./nupkgs/*.nupkg --source "https://api.nuget.org/v3/index.json" --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }} --skip-duplicate
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push ./nupkgs/*.nupkg --source "https://api.nuget.org/v3/index.json" --api-key "$NUGET_API_KEY" --skip-duplicate
 
   # One GitHub release per tag, its notes taken from that version's CHANGELOG.md section (the feed
   # PackageReleaseNotes in Directory.Build.props points at). A separate job so the OIDC publish job
@@ -272,7 +301,8 @@ jobs:
             exit 0
           fi
           VERSION="${TAG#v}"
-          # The lines after the "## [VERSION]" heading, up to the next "## [" heading.
+          # The lines after the "## [VERSION]" heading, up to the next "## [" heading. The `pack` job
+          # already refused an empty section before any registry write; this is the second guard.
           awk -v heading="## [$VERSION]" '
             index($0, heading) == 1 { found = 1; next }
             found && /^## \[/ { exit }
@@ -457,8 +487,11 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
+      # Keys through env, as in the `publish` job.
       - name: Push to GitHub Packages
-        run: dotnet nuget push ./nupkgs-maui/*.nupkg --source "https://nuget.pkg.github.com/ivanball/index.json" --api-key ${{ secrets.GITHUB_TOKEN }} --skip-duplicate
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: dotnet nuget push ./nupkgs-maui/*.nupkg --source "https://nuget.pkg.github.com/ivanball/index.json" --api-key "$GITHUB_PACKAGES_TOKEN" --skip-duplicate
 
       # Same dual-registry policy and same trusted-publishing exchange as the main job (ADR-053).
       # One nuget.org policy covers both jobs because it is keyed on the workflow FILE, but each job
@@ -473,4 +506,6 @@ jobs:
 
       - name: Push to nuget.org
         if: github.repository_owner == 'ivanball'
-        run: dotnet nuget push ./nupkgs-maui/*.nupkg --source "https://api.nuget.org/v3/index.json" --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }} --skip-duplicate
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push ./nupkgs-maui/*.nupkg --source "https://api.nuget.org/v3/index.json" --api-key "$NUGET_API_KEY" --skip-duplicate

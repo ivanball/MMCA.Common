@@ -1,0 +1,32 @@
+name: Workflow lint (pinned actions, no expressions in run bodies, explicit checkout credentials)
+description: >-
+  Runs lint-workflows.ps1 (beside this file) over a directory of GitHub Actions workflows and fails
+  on any violation of three rules: every `uses:` is pinned to a 40-hex commit SHA (or a local ./
+  path, or a docker:// image pinned by sha256 digest); no `${{` expression appears inside a `run:`
+  body, comment lines included (route the value through the step's env: block and read the
+  variable); every actions/checkout step sets `persist-credentials: false`, or
+  `persist-credentials: true # needs-git-credentials: <reason>` on the same line. Each violation is
+  an `::error::` annotation naming file:line. Fails closed on a missing directory or one with no
+  workflow file. Needs pwsh 7 (present on GitHub-hosted runners) and the repository checked out.
+  Shared by MMCA.Common, MMCA.ADC, MMCA.Store and MMCA.Helpdesk so the rules have one copy; the
+  rationale for each rule is in the script header.
+
+inputs:
+  path:
+    description: >-
+      Directory to lint, relative to the workspace (or absolute). Every *.yml / *.yaml file under
+      it is checked, recursively.
+    required: false
+    default: .github/workflows
+
+runs:
+  using: composite
+  steps:
+    - name: Lint workflows (${{ inputs.path }})
+      shell: pwsh
+      # The input reaches the script through env, never spliced into the script text.
+      env:
+        LW_PATH: ${{ inputs.path }}
+      run: |
+        & (Join-Path $env:GITHUB_ACTION_PATH 'lint-workflows.ps1') -Path $env:LW_PATH
+        exit $LASTEXITCODE
