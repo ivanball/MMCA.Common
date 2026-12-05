@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.AI;
 using MMCA.Common.AI.Chat;
 using MMCA.Common.AI.Guardrails;
@@ -13,6 +14,9 @@ namespace MMCA.Common.AI.Tests;
 public sealed class BoundedChatClientTests
 {
     private static readonly IReadOnlyList<ChatMessage> Prompt = [new(ChatRole.User, "score this")];
+
+    /// <summary>A user prompt the four-characters-per-token estimate reads as <paramref name="tokens"/> tokens.</summary>
+    private static List<ChatMessage> PromptOf(int tokens) => [new(ChatRole.User, new string('x', tokens * 4))];
 
     private static AiSettings Settings(
         int maxOutputTokens = 256,
@@ -163,10 +167,10 @@ public sealed class BoundedChatClientTests
     [Fact]
     public async Task GetResponseAsync_RefusesARequestOverTheInputBudget()
     {
-        using var inner = new StubChatClient(service: new FixedTokenEstimator(5_000));
+        using var inner = new StubChatClient();
         using var client = new BoundedChatClient(inner, Settings(budget: 1_000));
 
-        var act = async () => await client.GetResponseAsync(Prompt, options: null, TestContext.Current.CancellationToken);
+        var act = async () => await client.GetResponseAsync(PromptOf(5_000), options: null, TestContext.Current.CancellationToken);
 
         (await act.Should().ThrowAsync<InvalidOperationException>())
             .WithMessage("*PerCallInputTokenBudget*");
@@ -176,10 +180,10 @@ public sealed class BoundedChatClientTests
     [Fact]
     public async Task GetResponseAsync_AllowsARequestInsideTheInputBudget()
     {
-        using var inner = new StubChatClient(service: new FixedTokenEstimator(10));
+        using var inner = new StubChatClient();
         using var client = new BoundedChatClient(inner, Settings(budget: 1_000));
 
-        await client.GetResponseAsync(Prompt, options: null, TestContext.Current.CancellationToken);
+        await client.GetResponseAsync(PromptOf(10), options: null, TestContext.Current.CancellationToken);
 
         inner.CallCount.Should().Be(1);
     }
@@ -187,10 +191,10 @@ public sealed class BoundedChatClientTests
     [Fact]
     public async Task GetResponseAsync_SkipsTheBudgetCheckWhenNoBudgetIsConfigured()
     {
-        using var inner = new StubChatClient(service: new FixedTokenEstimator(int.MaxValue));
+        using var inner = new StubChatClient();
         using var client = new BoundedChatClient(inner, Settings(budget: null));
 
-        await client.GetResponseAsync(Prompt, options: null, TestContext.Current.CancellationToken);
+        await client.GetResponseAsync(PromptOf(1_000_000), options: null, TestContext.Current.CancellationToken);
 
         inner.CallCount.Should().Be(1);
     }
@@ -220,10 +224,10 @@ public sealed class BoundedChatClientTests
     [Fact]
     public async Task GetStreamingResponseAsync_RefusesOverBudgetBeforeEnumerationStarts()
     {
-        using var inner = new StubChatClient(service: new FixedTokenEstimator(5_000));
+        using var inner = new StubChatClient();
         using var client = new BoundedChatClient(inner, Settings(budget: 1_000));
 
-        var act = () => client.GetStreamingResponseAsync(Prompt, options: null, TestContext.Current.CancellationToken);
+        var act = () => client.GetStreamingResponseAsync(PromptOf(5_000), options: null, TestContext.Current.CancellationToken);
 
         act.Should().Throw<InvalidOperationException>();
         await Task.CompletedTask;
@@ -234,7 +238,7 @@ public sealed class BoundedChatClientTests
     {
         var messages = new List<ChatMessage> { new(ChatRole.User, new string('x', 40)) };
 
-        BoundedChatClient.EstimateInputTokens(messages, options: null, estimator: null).Should().Be(10);
+        BoundedChatClient.EstimateInputTokens(messages, options: null).Should().Be(10);
     }
 
     [Fact]
@@ -243,15 +247,66 @@ public sealed class BoundedChatClientTests
         var messages = new List<ChatMessage> { new(ChatRole.User, new string('x', 40)) };
         var options = new ChatOptions { Instructions = new string('y', 40) };
 
-        BoundedChatClient.EstimateInputTokens(messages, options, estimator: null).Should().Be(20);
+        BoundedChatClient.EstimateInputTokens(messages, options).Should().Be(20);
+    }
+
+    // AI-2: a tool result is input like any other, and with tools on it is usually the largest part
+    // of the request. Each content kind below carries exactly 40 characters on the wire.
+    [Theory]
+    [InlineData("tool result as a string")]
+    [InlineData("tool result as JSON")]
+    [InlineData("tool result as an object")]
+    [InlineData("tool-call arguments")]
+    [InlineData("reasoning text")]
+    public void EstimateInputTokens_CountsNonTextContent(string kind)
+    {
+        AIContent content = kind switch
+        {
+            "tool result as a string" => new FunctionResultContent("call-1", new string('r', 40)),
+            "tool result as JSON" => new FunctionResultContent("call-2", JsonElement.Parse($"\"{new string('j', 38)}\"")),
+            "tool result as an object" => new FunctionResultContent("call-3", new ToolPayload(new string('o', 28))),
+            "tool-call arguments" => new FunctionCallContent("call-4", "lookup", new Dictionary<string, object?> { ["q"] = new string('a', 32) }),
+            _ => new TextReasoningContent(new string('t', 40)),
+        };
+        var messages = new List<ChatMessage> { new(ChatRole.Tool, [content]) };
+
+        BoundedChatClient.EstimateInputTokens(messages, options: null).Should().Be(10, because: $"{kind} is sent to the provider");
     }
 
     [Fact]
-    public void EstimateInputTokens_PrefersASuppliedEstimator()
+    public void EstimateInputTokens_FallsBackToToStringForAResultThatDoesNotSerialize()
     {
-        var messages = new List<ChatMessage> { new(ChatRole.User, "anything") };
+        var messages = new List<ChatMessage> { new(ChatRole.Tool, [new FunctionResultContent("call-1", new UnserializablePayload())]) };
 
-        BoundedChatClient.EstimateInputTokens(messages, options: null, new FixedTokenEstimator(7)).Should().Be(7);
+        BoundedChatClient.EstimateInputTokens(messages, options: null).Should().Be(10);
+    }
+
+    [Fact]
+    public async Task GetResponseAsync_RefusesAToolResultOverTheInputBudget()
+    {
+        using var inner = new StubChatClient();
+        using var client = new BoundedChatClient(inner, Settings(budget: 1_000));
+        List<ChatMessage> messages =
+        [
+            new(ChatRole.User, "summarize the record"),
+            new(ChatRole.Tool, [new FunctionResultContent("call-1", new string('r', 5_000 * 4))]),
+        ];
+
+        var act = async () => await client.GetResponseAsync(messages, options: null, TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage("*PerCallInputTokenBudget*");
+        inner.CallCount.Should().Be(0, because: "a large tool payload counts against the budget like typed text");
+    }
+
+    /// <summary>Serializes as <c>{"Value":"..."}</c>: 12 characters of JSON around the value.</summary>
+    public sealed record ToolPayload(string Value);
+
+    /// <summary>A result whose property throws on read, so serialization fails; its ToString is 40 characters.</summary>
+    public sealed class UnserializablePayload
+    {
+        public string Value => throw new NotSupportedException("not serializable");
+
+        public override string ToString() => new('u', 40);
     }
 
     [Fact]

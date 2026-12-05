@@ -1,4 +1,5 @@
 using Azure;
+using Azure.Identity;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Microsoft.Extensions.Logging;
@@ -12,10 +13,11 @@ namespace MMCA.Common.Azure.Storage;
 /// Azure Blob Storage implementation of <see cref="IFileStorageService"/> (ADR-045). Works
 /// against the single container configured in <c>FileStorage:ContainerName</c>; the container
 /// itself (and its public-access level) is provisioned by infrastructure, not created here.
-/// A service failure (<see cref="RequestFailedException"/>) and a transport failure that never
-/// produced a service response (an <see cref="HttpRequestException"/>, an <see cref="IOException"/>,
+/// A service failure (<see cref="RequestFailedException"/>), a token the credential could not acquire
+/// (<see cref="AuthenticationFailedException"/>), and a transport failure that never produced a
+/// service response (an <see cref="HttpRequestException"/>, an <see cref="IOException"/>,
 /// or a timeout after the retry policy, which Azure.Core surfaces as a cancellation the caller did not
-/// request) are both a <see cref="Result"/> failure with the <c>FileStorage.UploadFailed</c> /
+/// request) are each a <see cref="Result"/> failure with the <c>FileStorage.UploadFailed</c> /
 /// <c>FileStorage.DeleteFailed</c> codes; the caller's own cancellation still propagates.
 /// </summary>
 public sealed class AzureBlobFileStorageService(
@@ -54,15 +56,7 @@ public sealed class AzureBlobFileStorageService(
 
             return Result.Success(blobClient.Uri);
         }
-        catch (RequestFailedException ex)
-        {
-            logger.LogError(ex, "Blob upload failed");
-            return Result.Failure<Uri>(Error.Unavailable(
-                code: "FileStorage.UploadFailed",
-                message: "The file could not be stored.",
-                source: nameof(AzureBlobFileStorageService)));
-        }
-        catch (Exception ex) when (TransportFailure.IsTransient(ex, cancellationToken))
+        catch (Exception ex) when (IsReported(ex, cancellationToken))
         {
             logger.LogError(ex, "Blob upload failed");
             return Result.Failure<Uri>(Error.Unavailable(
@@ -81,15 +75,7 @@ public sealed class AzureBlobFileStorageService(
                 blobName, cancellationToken: cancellationToken).ConfigureAwait(false);
             return Result.Success();
         }
-        catch (RequestFailedException ex)
-        {
-            logger.LogError(ex, "Blob delete failed");
-            return Result.Failure(Error.Unavailable(
-                code: "FileStorage.DeleteFailed",
-                message: "The file could not be deleted.",
-                source: nameof(AzureBlobFileStorageService)));
-        }
-        catch (Exception ex) when (TransportFailure.IsTransient(ex, cancellationToken))
+        catch (Exception ex) when (IsReported(ex, cancellationToken))
         {
             logger.LogError(ex, "Blob delete failed");
             return Result.Failure(Error.Unavailable(
@@ -98,4 +84,16 @@ public sealed class AzureBlobFileStorageService(
                 source: nameof(AzureBlobFileStorageService)));
         }
     }
+
+    /// <summary>
+    /// Whether a failed call is reported as a failed result: a service error
+    /// (<see cref="RequestFailedException"/>), a token the credential could not acquire
+    /// (<see cref="AuthenticationFailedException"/>, <see cref="CredentialUnavailableException"/>
+    /// included, thrown before any request reaches the service), or a transport failure. The caller's
+    /// own cancellation still propagates.
+    /// </summary>
+    private static bool IsReported(Exception exception, CancellationToken cancellationToken) =>
+        exception is RequestFailedException
+        || exception is AuthenticationFailedException && !cancellationToken.IsCancellationRequested
+        || TransportFailure.IsTransient(exception, cancellationToken);
 }

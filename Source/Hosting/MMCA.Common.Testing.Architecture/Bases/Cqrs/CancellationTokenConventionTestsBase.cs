@@ -27,11 +27,15 @@ public abstract class CancellationTokenConventionTestsBase
     /// exactly one argument. Adding a parameter would change that wire contract for a token the hub
     /// already has: both methods pass <c>Context.ConnectionAborted</c> straight into the group calls, so
     /// the work IS cancellable, just not through a parameter the rule can see.
+    /// <para>
+    /// The entries name the hub by its FULL type name, so a consumer type that happens to be called
+    /// <c>NotificationHub</c> is checked like any other type rather than exempted without review.
+    /// </para>
     /// </summary>
     private static readonly string[] FrameworkExemptMethods =
     [
-        "NotificationHub.JoinChannelAsync",
-        "NotificationHub.LeaveChannelAsync",
+        "MMCA.Common.Infrastructure.Notifications.NotificationHub.JoinChannelAsync",
+        "MMCA.Common.Infrastructure.Notifications.NotificationHub.LeaveChannelAsync",
     ];
 
     /// <summary>The repo's architecture map.</summary>

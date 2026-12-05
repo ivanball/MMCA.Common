@@ -10,6 +10,10 @@ namespace MMCA.Common.Architecture.Tests.Governance;
 /// </summary>
 public sealed class SpanishAccentTests : SpanishAccentTestsBase
 {
+    // A floor at the measured count (20 Spanish resource files on 2026-12-05): a resource set that
+    // moves out of the scanned root fails here instead of quietly shrinking the check.
+    protected override int MinimumResourceFileCount => 20;
+
     protected override string ResourceRoot { get; } =
         Path.Combine(ArchitectureMapBase.FindRepoRoot("MMCA.Common.slnx"), "Source");
 }

@@ -61,9 +61,9 @@ public sealed class ExemptableFixtureService
 }
 
 /// <summary>
-/// Same simple name and method names as MMCA.Common's SignalR hub: offenders to the bare rule, exempt
-/// under <see cref="MMCA.Common.Testing.Architecture.CancellationTokenConventionTestsBase"/>, which
-/// always applies the framework's own hub exemptions.
+/// Same simple name and method names as MMCA.Common's SignalR hub: offenders to the bare rule AND under
+/// <see cref="MMCA.Common.Testing.Architecture.CancellationTokenConventionTestsBase"/>, whose framework
+/// hub exemptions name the real hub by its full type name, so a look-alike is never exempted by name.
 /// </summary>
 public sealed class NotificationHub
 {

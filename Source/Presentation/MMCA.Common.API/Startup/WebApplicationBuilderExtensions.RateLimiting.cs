@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -225,10 +226,43 @@ public static partial class WebApplicationBuilderExtensions
     }
 
     /// <summary>
+    /// Builds one limited partition for <paramref name="partitionKey"/> from the request's services;
+    /// see the <see cref="IServiceProvider"/> overload.
+    /// </summary>
+    private static RateLimitPartition<string> CreateLimitedPartition(
+        HttpContext httpContext,
+        string partitionKey,
+        string redisScope,
+        int permitLimit,
+        int queueLimit,
+        RateLimitingSettings settings,
+        bool countLocallyOnRedisFault)
+    {
+        // RequestServices is declared non-nullable but is genuinely null outside a request
+        // pipeline (a bare DefaultHttpContext in a unit test), so it is read through a nullable
+        // local rather than dereferenced.
+        IServiceProvider? requestServices = httpContext.RequestServices;
+        return CreateLimitedPartition(
+            requestServices,
+            partitionKey,
+            redisScope,
+            permitLimit,
+            queueLimit,
+            settings,
+            countLocallyOnRedisFault);
+    }
+
+    /// <summary>
     /// Builds one limited partition for <paramref name="partitionKey"/>, choosing between the
     /// shared Redis counter and the in-memory fixed or sliding window.
     /// </summary>
-    /// <param name="httpContext">The request, used only to resolve services.</param>
+    /// <remarks>
+    /// Internal so <c>MMCA.Common.Mcp</c> routes its per-tool limit through the same choice as the
+    /// endpoint-wide <c>mcp</c> policy: with <see cref="RateLimitingSettings.Distributed"/> and a
+    /// registered Redis client every replica counts one caller's calls to one tool against one
+    /// shared allowance.
+    /// </remarks>
+    /// <param name="services">The services the Redis client, logger and key namespace resolve from; <see langword="null"/> means in memory.</param>
     /// <param name="partitionKey">The partition key, unchanged from what the caller computed.</param>
     /// <param name="redisScope">
     /// Prefix applied to the Redis key only, so two limiters keyed on the same user or IP never share
@@ -243,8 +277,9 @@ public static partial class WebApplicationBuilderExtensions
     /// for the outage, which the <c>auth-ip</c> policy takes because a login throttle that fails open
     /// for an outage's length is a worse trade than one that stays local.
     /// </param>
-    private static RateLimitPartition<string> CreateLimitedPartition(
-        HttpContext httpContext,
+    /// <returns>The partition.</returns>
+    internal static RateLimitPartition<string> CreateLimitedPartition(
+        IServiceProvider? services,
         string partitionKey,
         string redisScope,
         int permitLimit,
@@ -252,17 +287,15 @@ public static partial class WebApplicationBuilderExtensions
         RateLimitingSettings settings,
         bool countLocallyOnRedisFault)
     {
+        ArgumentNullException.ThrowIfNull(settings);
+
         if (settings.Distributed)
         {
-            // RequestServices is declared non-nullable but is genuinely null outside a request
-            // pipeline (a bare DefaultHttpContext in a unit test), so it is read through a nullable
-            // local rather than dereferenced.
-            IServiceProvider? requestServices = httpContext.RequestServices;
-            var connection = requestServices?.GetService<IConnectionMultiplexer>();
+            var connection = services?.GetService<IConnectionMultiplexer>();
 
             if (connection is not null)
             {
-                var logger = (ILogger?)requestServices?.GetService<ILogger<RedisFixedWindowRateLimiter>>()
+                var logger = (ILogger?)services?.GetService<ILogger<RedisFixedWindowRateLimiter>>()
                     ?? NullLogger<RedisFixedWindowRateLimiter>.Instance;
 
                 // The application namespace keeps two MMCA apps on one Redis from sharing counters,
@@ -272,7 +305,7 @@ public static partial class WebApplicationBuilderExtensions
                     partitionKey,
                     key => new RedisFixedWindowRateLimiter(
                         connection,
-                        $"{RateLimitKeyNamespace(requestServices!)}:{redisScope}:{key}",
+                        $"{RateLimitKeyNamespace(services!)}:{redisScope}:{key}",
                         permitLimit,
                         logger,
                         timeProvider: null,
@@ -442,6 +475,10 @@ public static partial class WebApplicationBuilderExtensions
         {
             ArgumentNullException.ThrowIfNull(settings);
 
+            // The same settings instance the policies below close over, for the per-tool MCP limit,
+            // which is not an HTTP policy but must count where the mcp policy counts.
+            services.TryAddSingleton(new RegisteredRateLimitingSettings(settings));
+
             return services.AddRateLimiter(options =>
             {
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -477,4 +514,12 @@ public static partial class WebApplicationBuilderExtensions
             });
         }
     }
+
+    /// <summary>
+    /// The settings <c>AddCommonRateLimiting</c> registered its policies with, resolvable by a limiter
+    /// that is not an HTTP policy (the per-tool limit in <c>MMCA.Common.Mcp</c>). Absent when the
+    /// host never called <c>AddCommonRateLimiting</c>.
+    /// </summary>
+    /// <param name="Settings">The registered settings.</param>
+    internal sealed record RegisteredRateLimitingSettings(RateLimitingSettings Settings);
 }

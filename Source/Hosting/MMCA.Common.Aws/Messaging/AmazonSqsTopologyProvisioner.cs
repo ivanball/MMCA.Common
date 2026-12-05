@@ -23,8 +23,12 @@ namespace MMCA.Common.Aws.Messaging;
 /// </summary>
 internal sealed partial class AmazonSqsTopologyProvisioner
 {
-    /// <summary>How long a dead-lettered message stays in the error queue: 14 days, the SQS maximum.</summary>
-    internal const int ErrorQueueRetentionSeconds = 1_209_600;
+    /// <summary>
+    /// How long a message stays in the host queue, and a dead-lettered one in the error queue: 14 days,
+    /// the SQS maximum. Without it the host queue gets the 4-day SQS default, so a consumer down longer
+    /// than that lost messages SQS expired.
+    /// </summary>
+    internal const int QueueRetentionSeconds = 1_209_600;
 
     private readonly IAmazonSQS _sqs;
     private readonly IAmazonSimpleNotificationService _sns;
@@ -181,19 +185,21 @@ internal sealed partial class AmazonSqsTopologyProvisioner
 
     /// <summary>
     /// The attributes the host's queue is created with: the visibility timeout the heartbeat renews
-    /// (each receive asks for it as well, so a queue created elsewhere behaves the same).
+    /// (each receive asks for it as well, so a queue created elsewhere behaves the same) and the longest
+    /// retention SQS allows. A queue that already exists keeps the attributes it was created with.
     /// </summary>
     /// <returns>The attributes.</returns>
     internal static Dictionary<string, string> QueueAttributes() => new(StringComparer.Ordinal)
     {
         [QueueAttributeName.VisibilityTimeout] = AmazonSqsDeliveryHandler.VisibilityTimeoutSeconds.ToString(CultureInfo.InvariantCulture),
+        [QueueAttributeName.MessageRetentionPeriod] = QueueRetentionSeconds.ToString(CultureInfo.InvariantCulture),
     };
 
     /// <summary>The attributes the error queue is created with: the longest retention SQS allows.</summary>
     /// <returns>The attributes.</returns>
     internal static Dictionary<string, string> ErrorQueueAttributes() => new(StringComparer.Ordinal)
     {
-        [QueueAttributeName.MessageRetentionPeriod] = ErrorQueueRetentionSeconds.ToString(CultureInfo.InvariantCulture),
+        [QueueAttributeName.MessageRetentionPeriod] = QueueRetentionSeconds.ToString(CultureInfo.InvariantCulture),
     };
 
     /// <summary>

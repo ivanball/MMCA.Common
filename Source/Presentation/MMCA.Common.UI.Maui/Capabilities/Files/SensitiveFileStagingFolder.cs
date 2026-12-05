@@ -9,9 +9,10 @@ namespace MMCA.Common.UI.Maui.Capabilities.Files;
 /// purging them after adopting this type.
 /// <para>
 /// The folder is dedicated so it can be emptied wholesale: of every file before each write
-/// (<see cref="StageAsync"/>), and entirely at app start (<see cref="Purge"/>, run by
-/// <c>SensitiveFileStagingPurgeInitializer</c>), so an export never followed by another one
-/// does not outlive the app session. A staged file is never deleted after the share: Android's share
+/// (<see cref="StageAsync"/>), and entirely at app start and on every identity transition
+/// (<see cref="Purge"/>, run by <c>SensitiveFileStagingPurgeInitializer</c> and
+/// <see cref="SensitiveFileStagingTransitionParticipant"/>), so an export never followed by another
+/// one outlives neither the app session nor the signed-in account. A staged file is never deleted after the share: Android's share
 /// request returns when the intent launches, so a delete then would race the receiving app reading
 /// the file.
 /// </para>

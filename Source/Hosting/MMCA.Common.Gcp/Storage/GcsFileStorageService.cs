@@ -66,15 +66,7 @@ public sealed class GcsFileStorageService(
             await storageClient.UploadObjectAsync(destination, content, options: null, cancellationToken).ConfigureAwait(false);
             return Result.Success(objectUri);
         }
-        catch (GoogleApiException ex)
-        {
-            logger.LogError(ex, "Cloud Storage object upload failed");
-            return Result.Failure<Uri>(Error.Unavailable(
-                code: "FileStorage.UploadFailed",
-                message: "The file could not be stored.",
-                source: nameof(GcsFileStorageService)));
-        }
-        catch (Exception ex) when (TransportFailure.IsTransient(ex, cancellationToken))
+        catch (Exception ex) when (ex is GoogleApiException || TransportFailure.IsTransient(ex, cancellationToken))
         {
             logger.LogError(ex, "Cloud Storage object upload failed");
             return Result.Failure<Uri>(Error.Unavailable(
@@ -98,15 +90,7 @@ public sealed class GcsFileStorageService(
             // DeleteBlobIfExists semantics of the Blob store.
             return Result.Success();
         }
-        catch (GoogleApiException ex)
-        {
-            logger.LogError(ex, "Cloud Storage object delete failed");
-            return Result.Failure(Error.Unavailable(
-                code: "FileStorage.DeleteFailed",
-                message: "The file could not be deleted.",
-                source: nameof(GcsFileStorageService)));
-        }
-        catch (Exception ex) when (TransportFailure.IsTransient(ex, cancellationToken))
+        catch (Exception ex) when (ex is GoogleApiException || TransportFailure.IsTransient(ex, cancellationToken))
         {
             logger.LogError(ex, "Cloud Storage object delete failed");
             return Result.Failure(Error.Unavailable(

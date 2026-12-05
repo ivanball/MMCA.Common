@@ -24,7 +24,26 @@ public sealed class AiSettingsTests
         settings.Timeout.Should().Be(TimeSpan.FromSeconds(30));
         settings.AllowTools.Should().BeFalse();
         settings.EnableCache.Should().BeFalse();
+        settings.CacheTtl.Should().Be(TimeSpan.FromHours(1), "a cached answer expires on its own rather than when Redis evicts it");
         settings.PerCallInputTokenBudget.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Enabled_RejectsANonPositiveCacheTtl(int minutes)
+    {
+        var results = Validate(new AiSettings
+        {
+            Enabled = true,
+            Provider = "Anthropic",
+            Model = "claude-haiku-4-5",
+            ApiKey = "key",
+            CacheTtl = TimeSpan.FromMinutes(minutes),
+        });
+
+        results.Should().ContainSingle()
+            .Which.MemberNames.Should().Contain(nameof(AiSettings.CacheTtl));
     }
 
     [Fact]

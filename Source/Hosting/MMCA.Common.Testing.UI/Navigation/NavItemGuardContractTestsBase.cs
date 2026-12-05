@@ -163,15 +163,20 @@ public abstract partial class NavItemGuardContractTestsBase
     private static bool RequiresOneOfTheRoles(NavItem item, PageGuard guard) =>
         item.RequiredRole is not null && guard.AnyOfRoles.Contains(item.RequiredRole, StringComparer.Ordinal);
 
+    // Every claim type the page's policies demand must be the one the item requires: the policies are
+    // all enforced, and an item names one claim, so a page demanding two is never matched by one.
     private static string? CompareClaim(NavItem item, PageGuard guard) =>
-        guard.ClaimType is not null && !string.Equals(item.RequiredClaim, guard.ClaimType, StringComparison.Ordinal)
-            ? $"the page requires the claim '{guard.ClaimType}' but the item requires claim '{item.RequiredClaim ?? "<none>"}'"
+        guard.ClaimTypes.Any(claimType => !string.Equals(item.RequiredClaim, claimType, StringComparison.Ordinal))
+            ? $"the page requires {DescribeAll("claim", guard.ClaimTypes)} but the item requires claim '{item.RequiredClaim ?? "<none>"}'"
             : null;
 
     private static string? ComparePermission(NavItem item, PageGuard guard) =>
-        guard.Permission is not null && !string.Equals(item.RequiredPermission, guard.Permission, StringComparison.Ordinal)
-            ? $"the page requires the permission '{guard.Permission}' but the item requires permission '{item.RequiredPermission ?? "<none>"}'"
+        guard.Permissions.Any(permission => !string.Equals(item.RequiredPermission, permission, StringComparison.Ordinal))
+            ? $"the page requires {DescribeAll("permission", guard.Permissions)} but the item requires permission '{item.RequiredPermission ?? "<none>"}'"
             : null;
+
+    private static string DescribeAll(string kind, IReadOnlyList<string> values) =>
+        values.Count == 1 ? $"the {kind} '{values[0]}'" : $"every one of the {kind}s [{string.Join(", ", values)}]";
 
     private static string? PositionalName(int position) =>
         position < PositionalRequirementNames.Length ? PositionalRequirementNames[position] : null;
@@ -223,13 +228,13 @@ public abstract partial class NavItemGuardContractTestsBase
     {
         if (component.IsDefined(typeof(AllowAnonymousAttribute), inherit: true))
         {
-            return (new PageGuard(false, [], null, null, "[AllowAnonymous]"), null);
+            return (new PageGuard(false, [], [], [], "[AllowAnonymous]"), null);
         }
 
         var authorize = component.GetCustomAttributes<AuthorizeAttribute>(inherit: true).ToList();
         if (authorize.Count == 0)
         {
-            return (new PageGuard(false, [], null, null, "no [Authorize]"), null);
+            return (new PageGuard(false, [], [], [], "no [Authorize]"), null);
         }
 
         var guard = new GuardBuilder(ReadAttributeRoles(authorize));
@@ -242,7 +247,7 @@ public abstract partial class NavItemGuardContractTestsBase
         }
 
         var description = string.Join(" ", authorize.Select(attribute => $"[Authorize(Roles = {attribute.Roles ?? "-"}, Policy = {attribute.Policy ?? "-"})]"));
-        return (new PageGuard(true, guard.Roles, guard.ClaimType, guard.Permission, description), null);
+        return (new PageGuard(true, guard.Roles, guard.ClaimTypes, guard.Permissions, description), null);
     }
 
     private static List<string> ReadAttributeRoles(List<AuthorizeAttribute> authorize)
@@ -292,17 +297,18 @@ public abstract partial class NavItemGuardContractTestsBase
     }
 
     // A permission claim with exactly one allowed value is that permission; any other claim is a claim type.
+    // Every requirement is kept, never only the last one read: all of a page's policies are enforced.
     private static void ApplyClaimsRequirement(ClaimsAuthorizationRequirement requirement, GuardBuilder guard)
     {
         if (string.Equals(requirement.ClaimType, AuthClaimTypes.Permission, StringComparison.Ordinal)
             && requirement.AllowedValues is { } values
             && values.Take(2).Count() == 1)
         {
-            guard.Permission = values.Single();
+            guard.AddPermission(values.Single());
         }
         else
         {
-            guard.ClaimType = requirement.ClaimType;
+            guard.AddClaimType(requirement.ClaimType);
         }
     }
 
@@ -314,7 +320,7 @@ public abstract partial class NavItemGuardContractTestsBase
         {
             // [HasPagePermission(X)]: the caller's token carries the permission claim X
             // (PagePermissionRequirement's own contract).
-            guard.Permission = ReadPermissionProperty(requirement);
+            guard.AddPermission(ReadPermissionProperty(requirement));
             return true;
         }
 
@@ -322,7 +328,7 @@ public abstract partial class NavItemGuardContractTestsBase
         {
             // [Authorize] semantics plus its Permission when set (NotificationPageRequirement's
             // own contract, evaluated by NotificationPageAuthorizationHandler).
-            guard.Permission ??= ReadPermissionProperty(requirement);
+            guard.AddPermission(ReadPermissionProperty(requirement));
             return true;
         }
 
@@ -561,12 +567,12 @@ public abstract partial class NavItemGuardContractTestsBase
     {
         null => new GuardedPage(page.Route, page.RelativePath, null, page.Violation ?? "unrecognized guard"),
         NavigationContractTestsBase.AnonymousAccess
-            => new GuardedPage(page.Route, page.RelativePath, new PageGuard(false, [], null, null, "[AllowAnonymous]"), null),
+            => new GuardedPage(page.Route, page.RelativePath, new PageGuard(false, [], [], [], "[AllowAnonymous]"), null),
         NavigationContractTestsBase.AuthenticatedAccess
-            => new GuardedPage(page.Route, page.RelativePath, new PageGuard(true, [], null, null, "[Authorize]"), null),
+            => new GuardedPage(page.Route, page.RelativePath, new PageGuard(true, [], [], [], "[Authorize]"), null),
         { } access when access.StartsWith(NavigationContractTestsBase.PermissionAccessPrefix, StringComparison.Ordinal)
-            => new GuardedPage(page.Route, page.RelativePath, new PageGuard(true, [], null, access[NavigationContractTestsBase.PermissionAccessPrefix.Length..], $"[HasPagePermission({access})]"), null),
-        { } role => new GuardedPage(page.Route, page.RelativePath, new PageGuard(true, [role], null, null, $"[Authorize(Roles = {role})]"), null),
+            => new GuardedPage(page.Route, page.RelativePath, new PageGuard(true, [], [], [access[NavigationContractTestsBase.PermissionAccessPrefix.Length..]], $"[HasPagePermission({access})]"), null),
+        { } role => new GuardedPage(page.Route, page.RelativePath, new PageGuard(true, [role], [], [], $"[Authorize(Roles = {role})]"), null),
     };
 
     [GeneratedRegex(@"\bclass\s+(?<name>\w+)\s*:\s*(?:[\w.<>]+\s*,\s*)*IUIModule\b", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
@@ -591,15 +597,28 @@ public abstract partial class NavItemGuardContractTestsBase
 
     private sealed record GuardedPage(string Route, string Source, PageGuard? Guard, string? Problem);
 
-    private sealed record PageGuard(bool RequiresAuthentication, IReadOnlyList<string> AnyOfRoles, string? ClaimType, string? Permission, string Description);
+    private sealed record PageGuard(bool RequiresAuthentication, IReadOnlyList<string> AnyOfRoles, IReadOnlyList<string> ClaimTypes, IReadOnlyList<string> Permissions, string Description);
 
     // What a component's [Authorize] attributes and their policies add up to, while they are read.
+    // Roles are any-of; claim types and permissions are all-of, so each distinct one is kept.
     private sealed class GuardBuilder(List<string> roles)
     {
         public List<string> Roles { get; } = roles;
 
-        public string? ClaimType { get; set; }
+        public List<string> ClaimTypes { get; } = [];
 
-        public string? Permission { get; set; }
+        public List<string> Permissions { get; } = [];
+
+        public void AddClaimType(string claimType) => AddDistinct(ClaimTypes, claimType);
+
+        public void AddPermission(string? permission) => AddDistinct(Permissions, permission);
+
+        private static void AddDistinct(List<string> values, string? value)
+        {
+            if (value is not null && !values.Contains(value, StringComparer.Ordinal))
+            {
+                values.Add(value);
+            }
+        }
     }
 }

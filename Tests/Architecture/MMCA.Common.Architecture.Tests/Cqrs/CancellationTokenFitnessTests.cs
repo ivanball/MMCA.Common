@@ -45,13 +45,19 @@ public sealed class CancellationTokenFitnessTests
         var exempted = RunRule([$"{nameof(ExemptableFixtureService)}.LegacyAsync"]);
 
         exempted.Should().NotContain($"{nameof(ExemptableFixtureService)}.LegacyAsync");
+        RunRule([$"{typeof(ExemptableFixtureService).FullName}.LegacyAsync"]).Should().NotContain(
+            $"{nameof(ExemptableFixtureService)}.LegacyAsync",
+            "a full-type-name entry exempts that one type");
         exempted.Should().NotContain(
             "MoveNextAsync",
             "an implicit implementation of an interface declared outside the map is auto-exempt: the signature is externally fixed");
     }
 
+    // TI-204: the framework exemption names MMCA.Common's hub by its full type name. The real hub is
+    // exempt under the base (CancellationTokenConventionTests runs it over CommonArchitectureMap); a
+    // fixture that only shares its simple name is checked like any other type.
     [Fact]
-    public void Base_AlwaysExemptsTheFrameworkHubMethods_OnTopOfTheSubclassList()
+    public void Base_ExemptsOnlyTheFrameworkHub_NotATypeSharingItsSimpleName()
     {
         RunRule().Should().Contain(
             $"{nameof(NotificationHub)}.JoinChannelAsync",
@@ -60,8 +66,10 @@ public sealed class CancellationTokenFitnessTests
         var act = new BaseProbe().AsyncMethods_ShouldDeclare_TrailingCancellationToken;
 
         var message = act.Should().Throw<Exception>("the other fixtures still offend").Which.Message;
-        message.Should().NotContain($"{nameof(NotificationHub)}.JoinChannelAsync", "the base applies the framework exemptions itself");
-        message.Should().NotContain($"{nameof(NotificationHub)}.LeaveChannelAsync");
+        message.Should().Contain(
+            $"{typeof(NotificationHub).FullName}.JoinChannelAsync",
+            "the framework exemption is keyed on the framework hub's full name, not on the simple name");
+        message.Should().Contain($"{typeof(NotificationHub).FullName}.LeaveChannelAsync");
         message.Should().NotContain($"{nameof(ExemptableFixtureService)}.LegacyAsync", "the subclass list still applies alongside them");
         message.Should().Contain($"{nameof(MissingTokenFixtureService)}.RunAsync");
     }

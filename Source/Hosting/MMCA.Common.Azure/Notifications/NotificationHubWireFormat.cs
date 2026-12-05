@@ -224,6 +224,24 @@ internal static partial class NotificationHubWireFormat
             innerException: exception);
 
     /// <summary>
+    /// Maps a success response whose body this client cannot read (a <see cref="JsonException"/> from
+    /// <see cref="ReadInstallation"/>, a <see cref="FormatException"/> or <see cref="XmlException"/>
+    /// from <see cref="ReadRegistrationTagsAsync"/>) to a permanent failure, so the interface's promise
+    /// that every failure is a <see cref="NotificationHubException"/> holds and the registrar maps it
+    /// like any other. Not retried: the same response would fail the same way.
+    /// </summary>
+    internal static NotificationHubException TranslateUnreadableResponse(Exception exception, HttpStatusCode statusCode, string trackingId) =>
+        new(
+            $"The notification hub returned a response this client cannot read. TrackingId:{trackingId}",
+            statusCode,
+            isTransient: false,
+            innerException: exception);
+
+    /// <summary>Whether <paramref name="exception"/> is a body this client cannot read.</summary>
+    internal static bool IsUnreadableResponse(Exception exception) =>
+        exception is JsonException or FormatException or XmlException;
+
+    /// <summary>
     /// Writes a JSON string the way the SDK's serializer did: <c>"</c>, <c>\</c> and the control
     /// characters escaped (the common ones by letter, the rest as lower-case <c>\u00xx</c>), plus
     /// U+0085, U+2028 and U+2029; every other character, non-ASCII included, written as is.

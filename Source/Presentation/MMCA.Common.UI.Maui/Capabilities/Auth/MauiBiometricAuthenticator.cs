@@ -31,9 +31,17 @@ public sealed class MauiBiometricAuthenticator : IBiometricAuthenticator
     /// <inheritdoc />
     public Task<bool> IsAvailableAsync(CancellationToken cancellationToken = default)
     {
-        var manager = AndroidX.Biometric.BiometricManager.From(Android.App.Application.Context);
-        return Task.FromResult(
-            manager.CanAuthenticate(AllowedAuthenticators) == AndroidX.Biometric.BiometricManager.BiometricSuccess);
+        try
+        {
+            var manager = AndroidX.Biometric.BiometricManager.From(Android.App.Application.Context);
+            return Task.FromResult(
+                manager.CanAuthenticate(AllowedAuthenticators) == AndroidX.Biometric.BiometricManager.BiometricSuccess);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Fail closed: a platform fault reads as unavailable, so the caller keeps credential login.
+            return Task.FromResult(false);
+        }
     }
 
     /// <inheritdoc />
@@ -46,7 +54,26 @@ public sealed class MauiBiometricAuthenticator : IBiometricAuthenticator
 
         var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        await MainThread.InvokeOnMainThreadAsync(() =>
+        try
+        {
+            await ShowPromptAsync(activity, reason, completion);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Fail closed (Y3: adapters answer, never throw): a prompt that could not be shown is a
+            // declined unlock, never an unhandled error on the lock screen.
+            return false;
+        }
+
+        await using var registration = cancellationToken.Register(() => completion.TrySetResult(false));
+        return await completion.Task;
+    }
+
+    private static Task ShowPromptAsync(
+        AndroidX.Fragment.App.FragmentActivity activity,
+        string reason,
+        TaskCompletionSource<bool> completion) =>
+        MainThread.InvokeOnMainThreadAsync(() =>
         {
             var executor = AndroidX.Core.Content.ContextCompat.GetMainExecutor(activity);
             if (executor is null)
@@ -71,10 +98,6 @@ public sealed class MauiBiometricAuthenticator : IBiometricAuthenticator
             prompt.Authenticate(promptInfo);
         });
 
-        await using var registration = cancellationToken.Register(() => completion.TrySetResult(false));
-        return await completion.Task;
-    }
-
     private sealed class AuthenticationCallback(TaskCompletionSource<bool> completion)
         : AndroidX.Biometric.BiometricPrompt.AuthenticationCallback
     {
@@ -90,24 +113,40 @@ public sealed class MauiBiometricAuthenticator : IBiometricAuthenticator
     /// <inheritdoc />
     public Task<bool> IsAvailableAsync(CancellationToken cancellationToken = default)
     {
-        using var context = new LocalAuthentication.LAContext();
-        return Task.FromResult(
-            context.CanEvaluatePolicy(LocalAuthentication.LAPolicy.DeviceOwnerAuthentication, out _));
+        try
+        {
+            using var context = new LocalAuthentication.LAContext();
+            return Task.FromResult(
+                context.CanEvaluatePolicy(LocalAuthentication.LAPolicy.DeviceOwnerAuthentication, out _));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Fail closed: a platform fault reads as unavailable.
+            return Task.FromResult(false);
+        }
     }
 
     /// <inheritdoc />
     public async Task<bool> AuthenticateAsync(string reason, CancellationToken cancellationToken = default)
     {
-        using var context = new LocalAuthentication.LAContext();
-        if (!context.CanEvaluatePolicy(LocalAuthentication.LAPolicy.DeviceOwnerAuthentication, out _))
+        try
         {
+            using var context = new LocalAuthentication.LAContext();
+            if (!context.CanEvaluatePolicy(LocalAuthentication.LAPolicy.DeviceOwnerAuthentication, out _))
+            {
+                return false;
+            }
+
+            var (success, _) = await context
+                .EvaluatePolicyAsync(LocalAuthentication.LAPolicy.DeviceOwnerAuthentication, reason)
+                .ConfigureAwait(false);
+            return success;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Fail closed: any platform fault is a declined unlock.
             return false;
         }
-
-        var (success, _) = await context
-            .EvaluatePolicyAsync(LocalAuthentication.LAPolicy.DeviceOwnerAuthentication, reason)
-            .ConfigureAwait(false);
-        return success;
     }
 #else
     /// <inheritdoc />

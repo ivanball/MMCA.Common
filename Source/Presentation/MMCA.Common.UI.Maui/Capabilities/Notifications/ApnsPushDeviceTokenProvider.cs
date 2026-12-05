@@ -32,6 +32,32 @@ public sealed partial class ApnsPushDeviceTokenProvider(
     private static readonly TimeSpan RegistrationTimeout = TimeSpan.FromSeconds(10);
 
     /// <inheritdoc />
+    /// <remarks>
+    /// A denial does not block registration (silent pushes still deliver); alerts simply will not
+    /// display. Skipped once a token exists, since the prompt then has already been answered.
+    /// </remarks>
+    public async Task RequestPermissionAsync(CancellationToken cancellationToken = default)
+    {
+        if (!configuration.GetValue<bool>(EnabledConfigKey) || ApnsTokenBridge.CurrentToken is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            _ = await UNUserNotificationCenter.Current.RequestAuthorizationAsync(
+                    UNAuthorizationOptions.Alert | UNAuthorizationOptions.Badge | UNAuthorizationOptions.Sound)
+                .ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // The permission prompt is best-effort; a throw here would break the registration caller.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            LogPermissionFailed(logger, ex);
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<PushDeviceToken?> GetTokenAsync(CancellationToken cancellationToken = default)
     {
         if (!configuration.GetValue<bool>(EnabledConfigKey))
@@ -46,12 +72,6 @@ public sealed partial class ApnsPushDeviceTokenProvider(
             {
                 return new PushDeviceToken(Platform: "apns", Token: existing);
             }
-
-            // Interface contract: request permission as needed. A denial does not block
-            // registration (silent pushes still deliver); alerts simply will not display.
-            _ = await UNUserNotificationCenter.Current.RequestAuthorizationAsync(
-                    UNAuthorizationOptions.Alert | UNAuthorizationOptions.Badge | UNAuthorizationOptions.Sound)
-                .ConfigureAwait(false);
 
             // Taken BEFORE RegisterForRemoteNotifications: the bridge re-arms its rendezvous on each
             // published callback, so this is the handle for the attempt started on the next line
@@ -76,6 +96,9 @@ public sealed partial class ApnsPushDeviceTokenProvider(
             return null;
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Notification authorization request failed; push registration continues without it.")]
+    private static partial void LogPermissionFailed(ILogger logger, Exception ex);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "APNs registration failed; push registration stays inert.")]
     private static partial void LogTokenFailed(ILogger logger, Exception ex);

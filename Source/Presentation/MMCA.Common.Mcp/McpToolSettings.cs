@@ -11,7 +11,9 @@ public sealed class McpToolSettings
 
     /// <summary>
     /// Gets or sets the calls per minute one caller (keyed as the endpoint-wide mcp policy keys it: user id, else identity name, else client IP, else one shared bucket) may make to this tool,
-    /// counted in memory per instance. The call after the limit returns an error result.
+    /// counted where the endpoint-wide mcp policy counts: across every replica on the shared Redis counter
+    /// when <c>RateLimiting:Distributed</c> is on and Redis is registered, otherwise in memory per instance.
+    /// The call after the limit returns an error result.
     /// <see langword="null"/> (the default) sets no per-tool limit.
     /// </summary>
     public int? PermitsPerMinute { get; set; }

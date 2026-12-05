@@ -62,14 +62,18 @@
     <EmbeddedResource Include="..\..\..\samples\deployment\OPERATIONS.md">
       <LogicalName>samples.deployment.OPERATIONS.md</LogicalName>
     </EmbeddedResource>
-    <!-- The two workflows whose security posture SampleDeploymentObservabilityTests pins: release.yml
+    <!-- The workflows whose security posture SampleDeploymentObservabilityTests pins: release.yml
          (job permissions, the OIDC token only on the publish jobs, publish jobs that run no repository
-         code, provenance and SBOM) and ci.yml (pinned actions and the MAUI workload pin). -->
+         code, provenance and SBOM), ci.yml (pinned actions and the MAUI workload pin) and
+         load-tests.yml (pinned actions). -->
     <EmbeddedResource Include="..\..\..\.github\workflows\release.yml">
       <LogicalName>workflows.release.yml</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="..\..\..\.github\workflows\ci.yml">
       <LogicalName>workflows.ci.yml</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\..\.github\workflows\load-tests.yml">
+      <LogicalName>workflows.load-tests.yml</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>

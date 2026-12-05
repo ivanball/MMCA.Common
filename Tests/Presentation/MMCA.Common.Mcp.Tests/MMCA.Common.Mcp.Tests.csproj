@@ -9,6 +9,8 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="AwesomeAssertions" />
+    <!-- The shared Redis counter the per-tool limit counts on, faked: no test here reaches a server. -->
+    <PackageReference Include="Moq" />
     <!-- In-memory TestServer: the tests drive the real /mcp endpoint with the SDK's own client. -->
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>

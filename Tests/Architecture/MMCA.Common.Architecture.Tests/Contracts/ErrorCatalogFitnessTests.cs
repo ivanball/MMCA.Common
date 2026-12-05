@@ -10,7 +10,8 @@ namespace MMCA.Common.Architecture.Tests.Contracts;
 /// assembly, whose <c>ErrorCodeFixtures</c> compile the catalog they must judge, and pins each
 /// behaviour: a cross-type collision fails, one code reused across two branches of a single type does
 /// not, an unprefixed code fails, an allowlisted shared code is exempt, and a code built at run time
-/// is reported as UNVERIFIABLE rather than passed or failed.
+/// is reported as UNVERIFIABLE rather than passed or failed, and the scan reads the module Domain,
+/// Application, Shared, API and Infrastructure layers but not a module UI layer or a framework layer.
 /// </summary>
 public sealed class ErrorCatalogFitnessTests
 {
@@ -155,12 +156,40 @@ public sealed class ErrorCatalogFitnessTests
             "the five literal factory codes plus Tickets.Subject.Empty, Tickets.Subject.TooLong, TicketIdMissing and SubjectOverLimit");
     }
 
+    [Theory]
+    [InlineData(Layer.Domain)]
+    [InlineData(Layer.Application)]
+    [InlineData(Layer.Shared)]
+    [InlineData(Layer.Api)]
+    [InlineData(Layer.Infrastructure)]
+    public void ModuleLayersThatHandCodesToClients_AreRead(Layer layer) =>
+        ArchitectureRules.DistinctErrorCodeCount(new SingleLayerMap(layer, isModule: true)).Should().BeGreaterThanOrEqualTo(
+            9,
+            $"a module {layer} assembly hands its codes to a client, so the catalog reads it");
+
+    [Fact]
+    public void ModuleUiLayer_IsNotRead() =>
+        ArchitectureRules.DistinctErrorCodeCount(new SingleLayerMap(Layer.Ui, isModule: true)).Should().Be(
+            0,
+            "a UI layer consumes codes rather than owning them");
+
+    [Theory]
+    [InlineData(Layer.Application)]
+    [InlineData(Layer.Shared)]
+    [InlineData(Layer.Api)]
+    [InlineData(Layer.Infrastructure)]
+    public void FrameworkLayers_AreNotRead(Layer layer) =>
+        ArchitectureRules.DistinctErrorCodeCount(new SingleLayerMap(layer, isModule: false)).Should().Be(
+            0,
+            "framework layers are not the consumer's catalog");
+
     /// <summary>The fixture catalog's prefix convention, standing in for a consumer's module names.</summary>
     private static bool IsTicketsCode(string code) => code.StartsWith("Tickets.", StringComparison.Ordinal);
 
     /// <summary>
     /// A map registering this test assembly as a MODULE Application layer: the catalog rules read the
-    /// per-module Domain and Application assemblies, deliberately skipping framework layers.
+    /// per-module Domain, Application, Shared, API and Infrastructure assemblies, deliberately
+    /// skipping UI and framework layers.
     /// </summary>
     private sealed class FixtureModuleMap : ArchitectureMapBase
     {
@@ -169,6 +198,19 @@ public sealed class ErrorCatalogFitnessTests
         protected override IEnumerable<LayerRef> DefineLayers() =>
         [
             Module("Tickets", Layer.Application, typeof(TicketErrors).Assembly),
+        ];
+    }
+
+    /// <summary>This test assembly registered once, as one module or framework layer.</summary>
+    private sealed class SingleLayerMap(Layer layer, bool isModule) : ArchitectureMapBase
+    {
+        public override string RepoToken => "MMCA.Common";
+
+        protected override IEnumerable<LayerRef> DefineLayers() =>
+        [
+            isModule
+                ? Module("Tickets", layer, typeof(TicketErrors).Assembly)
+                : Framework(layer, typeof(TicketErrors).Assembly),
         ];
     }
 }

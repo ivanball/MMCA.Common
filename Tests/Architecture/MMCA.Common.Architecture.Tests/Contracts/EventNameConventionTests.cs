@@ -10,7 +10,7 @@ namespace MMCA.Common.Architecture.Tests.Contracts;
 /// assembly, whose fixtures include an event without <c>[EventName]</c> beside one that declares it:
 /// the first must be named and the second must not. A pair of fixture domain events sharing one name serves
 /// for <see cref="ArchitectureRules.EventNamesAreUnique"/>. The framework's own events are covered by
-/// <see cref="EventVersioningConventionTests"/>, which inherits the same facts.
+/// <see cref="EventVersioningConventionTests"/>, which inherits the same facts, so they are not re-run here.
 /// </summary>
 public sealed class EventNameConventionTests
 {
@@ -37,11 +37,6 @@ public sealed class EventNameConventionTests
     }
 
     [Fact]
-    public void FrameworkEvents_AllDeclareEventName() =>
-        FluentActions.Invoking(() => ArchitectureRules.IntegrationEventsDeclareEventName(new CommonArchitectureMap()))
-            .Should().NotThrow("every integration event MMCA.Common ships declares its [EventName]");
-
-    [Fact]
     public void DuplicateEventName_IsFlagged_NamingBothTypes()
     {
         var act = () => ArchitectureRules.EventNamesAreUnique(new FixtureProbeMap());
@@ -63,11 +58,6 @@ public sealed class EventNameConventionTests
                 nameof(FixtureEventNameDeclaredEvent),
                 "an event whose [EventName] no other type declares is exactly what the rule asks for");
     }
-
-    [Fact]
-    public void FrameworkEvents_HaveUniqueEventNames() =>
-        FluentActions.Invoking(() => ArchitectureRules.EventNamesAreUnique(new CommonArchitectureMap()))
-            .Should().NotThrow("no two events MMCA.Common ships share an [EventName]");
 
     /// <summary>A module-less map over this test assembly, so every fixture event is scanned.</summary>
     private sealed class FixtureProbeMap : ArchitectureMapBase

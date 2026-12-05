@@ -17,9 +17,12 @@ public sealed record DeviceInstallationRequest
     /// <summary>Platform value for Apple (APNs) delivery.</summary>
     public const string ApnsPlatform = "apns";
 
-    /// <summary>Client-generated stable installation identifier.</summary>
+    /// <summary>
+    /// Client-generated stable installation identifier; the API refuses one that fails
+    /// <see cref="DeviceInstallationId.IsValid"/>.
+    /// </summary>
     [Required]
-    [MaxLength(128)]
+    [MaxLength(DeviceInstallationId.MaxLength)]
     public required string InstallationId { get; init; }
 
     /// <summary>Push platform: <see cref="FcmV1Platform"/> or <see cref="ApnsPlatform"/>.</summary>

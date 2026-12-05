@@ -29,8 +29,9 @@ public static partial class ArchitectureRules
     /// <param name="map">The repo's architecture map.</param>
     /// <param name="exemptMethods">
     /// Additional exemptions in <c>"TypeName.MethodName"</c> form (simple type name, generic arity
-    /// stripped). Use only where adding the parameter would be a breaking change to a shipped public API,
-    /// and record the reason next to the entry.
+    /// stripped), or <c>"Namespace.TypeName.MethodName"</c> (the type's full name) to exempt one type
+    /// and not every type sharing its simple name. Use only where adding the parameter would be a
+    /// breaking change to a shipped public API, and record the reason next to the entry.
     /// </param>
     public static void AsyncMethodsDeclareTrailingCancellationToken(
         IArchitectureMap map,
@@ -75,7 +76,8 @@ public static partial class ArchitectureRules
         {
             if (!IsCandidateMethod(method)
                 || externallyFixed.Contains(method)
-                || exempt.Contains($"{type.SimpleName}.{method.Name}"))
+                || exempt.Contains($"{type.SimpleName}.{method.Name}")
+                || exempt.Contains($"{type.FullName}.{method.Name}"))
             {
                 continue;
             }

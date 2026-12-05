@@ -38,6 +38,9 @@ public sealed class AiSettings : IValidatableObject
     /// </summary>
     public static readonly TimeSpan MaxTimeout = TimeSpan.FromHours(1);
 
+    /// <summary>The default lifetime of a cached response, applied when the section names none.</summary>
+    public static readonly TimeSpan DefaultCacheTtl = TimeSpan.FromHours(1);
+
     /// <summary>
     /// Whether this host talks to a language model at all. <see langword="false"/> by default, and
     /// when it is false <c>AddMmcaChatClient</c> registers no <c>IChatClient</c>: resolving one
@@ -128,6 +131,18 @@ public sealed class AiSettings : IValidatableObject
     public bool EnableCache { get; init; }
 
     /// <summary>
+    /// How long a cached response lives when <see cref="EnableCache"/> is on; one hour by default.
+    /// <para>
+    /// The response cache keys on a hash of the request, which carries the pinned model id, so a
+    /// changed <see cref="Model"/> already misses. What the key cannot see is a change behind it: a
+    /// re-pointed <see cref="Endpoint"/>, or a provider moving a model alias to new weights. The
+    /// lifetime bounds how long such a stale answer is served, and how long an entry occupies the
+    /// shared store. It applies only to an entry written without an expiry of its own.
+    /// </para>
+    /// </summary>
+    public TimeSpan CacheTtl { get; init; } = DefaultCacheTtl;
+
+    /// <summary>
     /// An optional pre-flight ceiling on estimated input tokens. <see langword="null"/> (the
     /// default) leaves input unbounded. The check is an ESTIMATE, never a billing figure: see
     /// <see cref="Chat.BoundedChatClient"/> for what it can and cannot see.
@@ -200,6 +215,13 @@ public sealed class AiSettings : IValidatableObject
             yield return new ValidationResult(
                 $"{SectionName}:{nameof(Timeout)} must be at most {MaxTimeout} (a TimeSpan such as 00:00:30; a bare number binds as days).",
                 [nameof(Timeout)]);
+        }
+
+        if (CacheTtl <= TimeSpan.Zero)
+        {
+            yield return new ValidationResult(
+                $"{SectionName}:{nameof(CacheTtl)} must be greater than zero.",
+                [nameof(CacheTtl)]);
         }
     }
 

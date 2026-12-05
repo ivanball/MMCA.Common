@@ -36,7 +36,8 @@ public static class GcpServiceCollectionExtensions
         /// <c>GcsServiceUrl</c> (an endpoint override such as the fake-gcs-server emulator, called
         /// without credentials when it is plain HTTP); and <c>GcsProjectId</c> (the quota project for
         /// user credentials). The client authenticates with Application Default Credentials; there
-        /// are no HMAC keys. A section without a <c>GcsBucket</c> makes this a no-op, even when it
+        /// are no HMAC keys. It is built when the host starts (<c>ValidateOnStart</c>), so a host with
+        /// no usable credentials fails its boot rather than every upload. A section without a <c>GcsBucket</c> makes this a no-op, even when it
         /// carries the S3 <c>Bucket</c> or the Azure <c>ContainerName</c>, so hosts register it
         /// unconditionally. A <see cref="StorageClient"/> the host registered first is used as is
         /// (the same TryAdd posture as the Azure and S3 adapters), so it must point at the same
@@ -60,6 +61,13 @@ public static class GcpServiceCollectionExtensions
             }
 
             services.TryAddSingleton(_ => GcsStorageClientFactory.Create(settings));
+
+            // Built at host start (ValidateOnStart), not on the first upload: a client that cannot be
+            // built (no Application Default Credentials, an unusable endpoint) fails the boot instead of
+            // surfacing on every request, as the native push tripwire does for its sender.
+            services.AddOptions<GcsFileStorageSettings>()
+                .Validate<StorageClient>(static (_, client) => client is not null, "The Cloud Storage client could not be built.")
+                .ValidateOnStart();
             services.AddTransient<IFileStorageService, GcsFileStorageService>();
 
             return services;

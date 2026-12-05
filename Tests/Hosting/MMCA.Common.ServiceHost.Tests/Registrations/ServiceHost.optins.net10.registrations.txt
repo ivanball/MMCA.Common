@@ -15,6 +15,7 @@ Microsoft.AspNetCore.Mvc.ApiExplorer.IApiDescriptionProvider [Transient] type MM
 Microsoft.Extensions.Options.IOptionsChangeTokenSource<MMCA.Common.API.RateLimiting.RateLimitingSettings> [Singleton] instance Microsoft.Extensions.Options.ConfigurationChangeTokenSource<MMCA.Common.API.RateLimiting.RateLimitingSettings>
 Microsoft.Extensions.Options.IConfigureOptions<MMCA.Common.API.RateLimiting.RateLimitingSettings> [Singleton] instance Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<MMCA.Common.API.RateLimiting.RateLimitingSettings>
 Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.API.RateLimiting.RateLimitingSettings> [Singleton] instance Microsoft.Extensions.Options.DataAnnotationValidateOptions<MMCA.Common.API.RateLimiting.RateLimitingSettings>
+MMCA.Common.API.Startup.WebApplicationBuilderExtensions.RegisteredRateLimitingSettings [Singleton] instance MMCA.Common.API.Startup.WebApplicationBuilderExtensions.RegisteredRateLimitingSettings
 Microsoft.AspNetCore.Authorization.IAuthorizationHandler [Singleton] type MMCA.Common.API.Authorization.PermissionAuthorizationHandler
 Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider [Transient] type MMCA.Common.API.Authorization.PermissionPolicyProvider
 MMCA.Common.Shared.Auth.Permissions.PermissionRegistryBuilder [Singleton] instance MMCA.Common.Shared.Auth.Permissions.PermissionRegistryBuilder

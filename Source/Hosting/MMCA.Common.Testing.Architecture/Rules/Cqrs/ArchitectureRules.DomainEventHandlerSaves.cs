@@ -52,11 +52,14 @@ public static partial class ArchitectureRules
     /// (<c>Some.Ns.Points</c>), matched exactly as
     /// <see cref="HardDeletesOnlyInAllowedTypes"/> matches them. An entry does two things: it silences
     /// a handler it names, AND it stops the walk from descending into the type, which is the correct
-    /// reading of "we accept what happens in there". That is why the default in
-    /// <see cref="DomainEventHandlerSaveTestsBase"/> allowlists <c>MMCA.Common</c>: the framework's own
-    /// outbox event bus saves by design, and a handler publishing an integration event is not the
-    /// defect this rule hunts. A handler calling a save DIRECTLY is still reported, because detection
-    /// happens at the call site and needs no descent.
+    /// reading of "we accept what happens in there". That is why
+    /// <see cref="DomainEventHandlerSaveTestsBase"/> always adds
+    /// <see cref="DomainEventHandlerSaveTestsBase.FrameworkWalkExclusions"/>: the framework's two
+    /// outbox event buses and its process-step base save by design, and a handler publishing an
+    /// integration event is not the defect this rule hunts. Every other framework type is walked like
+    /// the repo's own. A handler
+    /// calling a save DIRECTLY is still reported, because detection happens at the call site and
+    /// needs no descent.
     /// </para>
     /// <para>
     /// <b>Limits.</b> (1) The walk is bounded by <paramref name="maxCallDepth"/>; a save further away

@@ -15,6 +15,7 @@
    nothing. *@
 
 @code {
+    private readonly CancellationTokenSource _lifetime = new();
     private bool _subscribed;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -24,13 +25,15 @@
             return;
         }
 
+        // Read before the first await: the component may be disposed while it waits.
+        var lifetime = _lifetime.Token;
         AuthStateProvider.AuthenticationStateChanged += OnAuthenticationStateChanged;
         _subscribed = true;
 
         var state = await AuthStateProvider.GetAuthenticationStateAsync();
         if (state.User.Identity?.IsAuthenticated == true)
         {
-            await PushRegistration.RegisterAsync();
+            await PushRegistration.RegisterAsync(lifetime);
         }
     }
 
@@ -40,6 +43,10 @@
         {
             AuthStateProvider.AuthenticationStateChanged -= OnAuthenticationStateChanged;
         }
+
+        // Cancels a registration still waiting on the lock or the network when the layout goes away.
+        _lifetime.Cancel();
+        _lifetime.Dispose();
     }
 
     private async void OnAuthenticationStateChanged(Task<AuthenticationState> task)
@@ -49,7 +56,7 @@
             var state = await task;
             if (state.User.Identity?.IsAuthenticated == true)
             {
-                await InvokeAsync(() => PushRegistration.RegisterAsync());
+                await InvokeAsync(() => PushRegistration.RegisterAsync(_lifetime.Token));
             }
         }
         catch (ObjectDisposedException)

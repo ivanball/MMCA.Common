@@ -1,6 +1,7 @@
 using Grpc.Core;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
+using MMCA.Common.Infrastructure.Diagnostics;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Notifications.PushNotifications;
 
@@ -16,6 +17,11 @@ namespace MMCA.Common.Gcp.Notifications;
 /// Only FCM registration tokens are accepted. FCM delivers to iOS too, so an iOS client registers
 /// the FCM token its Firebase SDK hands out (platform <c>fcmv1</c>); a raw APNs device token is
 /// refused, since this adapter has no direct APNs sender.
+/// </para>
+/// <para>
+/// A Firestore failure (an <see cref="RpcException"/>) and a transport failure that never produced a
+/// response (the set the SNS and Notification Hubs registrars report, see <c>TransportFailure</c>) are
+/// a failed <see cref="Result"/>, never an exception; the caller's own cancellation still propagates.
 /// </para>
 /// </summary>
 /// <param name="registry">The installation registry.</param>
@@ -59,7 +65,7 @@ internal sealed class FcmPushDeviceRegistrar(
                     message: "The installation id is registered to another device. Generate a new installation id and retry.",
                     source: nameof(FcmPushDeviceRegistrar)));
         }
-        catch (RpcException ex)
+        catch (Exception ex) when (ex is RpcException || TransportFailure.IsTransient(ex, cancellationToken))
         {
             logger.LogError(ex, "Device installation upsert failed");
             return Result.Failure(Error.Unavailable(
@@ -87,7 +93,7 @@ internal sealed class FcmPushDeviceRegistrar(
             await registry.DeleteOwnedAsync(installationId, owner, cancellationToken).ConfigureAwait(false);
             return Result.Success();
         }
-        catch (RpcException ex)
+        catch (Exception ex) when (ex is RpcException || TransportFailure.IsTransient(ex, cancellationToken))
         {
             logger.LogError(ex, "Device installation delete failed");
             return DeleteFailed();
@@ -112,7 +118,7 @@ internal sealed class FcmPushDeviceRegistrar(
 
             return Result.Success();
         }
-        catch (RpcException ex)
+        catch (Exception ex) when (ex is RpcException || TransportFailure.IsTransient(ex, cancellationToken))
         {
             logger.LogError(ex, "Deleting a user's device installations failed");
             return DeleteFailed();

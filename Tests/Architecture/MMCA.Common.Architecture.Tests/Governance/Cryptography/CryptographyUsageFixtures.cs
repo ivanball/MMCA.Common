@@ -75,3 +75,28 @@ internal sealed class AllowlistedKeyOwnerFixture
         }
     }
 }
+
+/// <summary>Derives a key with HKDF: a key derivation function, restricted like PBKDF2.</summary>
+internal sealed class PlantedHkdfFixture
+{
+    public byte[] Derive(byte[] secret) => HKDF.DeriveKey(HashAlgorithmName.SHA256, secret, outputLength: 32);
+}
+
+/// <summary>Names the post-quantum ML-DSA signature type.</summary>
+internal sealed class PlantedMlDsaFixture
+{
+    public bool Available() => MLDsa.IsSupported;
+}
+
+/// <summary>Reads a certificate's ML-DSA private key.</summary>
+internal sealed class PlantedMlDsaCertificateKeyFixture
+{
+    public bool HasKey(X509Certificate2 certificate)
+    {
+        // The getter is still marked for evaluation (SYSLIB5006) on net10.0; the rule only reads the call.
+#pragma warning disable SYSLIB5006
+        using var key = certificate.GetMLDsaPrivateKey();
+#pragma warning restore SYSLIB5006
+        return key is not null;
+    }
+}

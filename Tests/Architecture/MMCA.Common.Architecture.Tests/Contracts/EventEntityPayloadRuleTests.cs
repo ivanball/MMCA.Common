@@ -40,11 +40,6 @@ public sealed class EventEntityPayloadRuleTests
                 "an event whose payload is primitives only is exactly what the rule asks for");
     }
 
-    [Fact]
-    public void FrameworkEvents_HoldNoEntities() =>
-        FluentActions.Invoking(() => ArchitectureRules.IntegrationEventPayloadsHoldNoEntities(new CommonArchitectureMap()))
-            .Should().NotThrow("every integration event MMCA.Common ships carries primitives only");
-
     /// <summary>A module-less map over this test assembly, so every fixture event is scanned.</summary>
     private sealed class FixtureProbeMap : ArchitectureMapBase
     {

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using AwesomeAssertions;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.UI.Components.Capabilities;
@@ -70,6 +71,26 @@ public sealed class PushRegistrationListenerTests : BunitTestBase
         cut.Render();
 
         _push.Verify(p => p.RegisterAsync(It.IsAny<CancellationToken>()), Times.Never());
+    }
+
+    // DEV-1: the listener passes a token that its disposal cancels, so a registration still waiting
+    // on the lock or the network does not outlive the layout.
+    [Fact]
+    public async Task Register_PassesATokenThatDisposalCancels()
+    {
+        _push.SetupGet(p => p.IsSupported).Returns(true);
+        var passed = CancellationToken.None;
+        _push.Setup(p => p.RegisterAsync(It.IsAny<CancellationToken>()))
+            .Callback<CancellationToken>(token => passed = token)
+            .ReturnsAsync(true);
+        RenderAs<PushRegistrationListener>(SignedIn, _ => { });
+
+        passed.CanBeCanceled.Should().BeTrue();
+        passed.IsCancellationRequested.Should().BeFalse();
+
+        await DisposeComponentsAsync();
+
+        passed.IsCancellationRequested.Should().BeTrue();
     }
 
     [Fact]

@@ -1,20 +1,20 @@
 @using Microsoft.Extensions.Options
 @using MMCA.Common.UI.Common.Settings
+@using MMCA.Common.UI.Services.Capabilities.Files
 @using MMCA.Common.UI.Services.Capabilities.Interop
 @inject IExternalLinkService ExternalLink
-@inject IShareService Share
+@inject ISensitiveFileSaver FileSaver
 @inject IHttpClientFactory HttpClientFactory
 @inject IOptions<ApiSettings> ApiOptions
 @inject IToastService Toast
-@inject IJSRuntime JS
 @inject IStringLocalizer<ApiFileDownloadButton> L
 
 @* Downloads a file produced by an API endpoint (ADR-042). Browsers get a plain download link to
    the endpoint (the response's attachment disposition does the rest). Native heads cannot download
-   through the WebView, so they fetch the bytes over the API client, stage a temp file, and open the
-   share sheet, which is where "save to Files", "open in Calendar" and the rest live on both
-   platforms. An endpoint that needs the caller's bearer token opts in with RequiresAuthentication:
-   the browser then fetches through the same API client and saves the bytes through file-download.js.
+   through the WebView, so they fetch the bytes over the API client and hand them to the head's
+   ISensitiveFileSaver, which stages them in its purged folder and opens the share sheet, where
+   "save to Files", "open in Calendar" and the rest live on both platforms. An endpoint that needs the caller's bearer token opts in with RequiresAuthentication:
+   the browser then fetches through the same API client and saves the bytes through the saver.
    Callers supply the endpoint, the file name, the MIME type and the labels; the button itself knows
    nothing about what the payload is. *@
 

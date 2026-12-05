@@ -837,6 +837,7 @@ MMCA.Common.Shared.Messaging.MessageHeaders
 MMCA.Common.Shared.Notifications.NotificationFeatures
 MMCA.Common.Shared.Notifications.NotificationPermissions
 MMCA.Common.Shared.Notifications.NotificationScopeKey
+MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationId
 MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationRequest
 MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationRequest.<Clone>$() -> MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationRequest!
 MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationRequest.DeviceInstallationRequest() -> void
@@ -1131,6 +1132,7 @@ const MMCA.Common.Shared.Notifications.NotificationScopeKey.EventPrefix = "event
 const MMCA.Common.Shared.Notifications.NotificationScopeKey.MetadataKey = "scopeKey" -> string!
 const MMCA.Common.Shared.Notifications.NotificationScopeKey.Pattern = "^(event|session):[0-9]+\\z" -> string!
 const MMCA.Common.Shared.Notifications.NotificationScopeKey.SessionPrefix = "session" -> string!
+const MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationId.MaxLength = 128 -> int
 const MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationRequest.ApnsPlatform = "apns" -> string!
 const MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationRequest.FcmV1Platform = "fcmv1" -> string!
 const MMCA.Common.Shared.Notifications.PushNotifications.SendPushNotificationRequest.BodyMaxLength = 2000 -> int
@@ -1578,6 +1580,7 @@ static MMCA.Common.Shared.Legal.LegalAcceptanceDTO.operator ==(MMCA.Common.Share
 static MMCA.Common.Shared.Notifications.NotificationScopeKey.ForEvent(long eventId) -> string!
 static MMCA.Common.Shared.Notifications.NotificationScopeKey.ForSession(long sessionId) -> string!
 static MMCA.Common.Shared.Notifications.NotificationScopeKey.IsValid(string? scopeKey) -> bool
+static MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationId.IsValid(string? value) -> bool
 static MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationRequest.operator !=(MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationRequest? left, MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationRequest? right) -> bool
 static MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationRequest.operator ==(MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationRequest? left, MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationRequest? right) -> bool
 static MMCA.Common.Shared.Notifications.PushNotifications.PushNotificationDTO.operator !=(MMCA.Common.Shared.Notifications.PushNotifications.PushNotificationDTO? left, MMCA.Common.Shared.Notifications.PushNotifications.PushNotificationDTO? right) -> bool

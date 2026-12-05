@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.AI;
 using MMCA.Common.AI.Guardrails;
 
@@ -52,12 +52,14 @@ namespace MMCA.Common.AI.Chat;
 /// </description></item>
 /// </list>
 /// <para>
-/// <b>The input estimate is an estimate.</b> It asks the inner pipeline for an
-/// <see cref="IAiTokenEstimator"/> and falls back to one token per four characters, the usual rough
-/// rule for English prose. It reads only the text of the messages plus the instructions, so images,
-/// tool schemas, provider-side system additions and non-Latin scripts are all under-counted. Use it
-/// as a runaway-input guardrail with headroom, never as a billing figure: the authoritative counts
-/// are the provider's, recorded after the fact by <see cref="UsageRecordingChatClient"/>.
+/// <b>The input estimate is an estimate.</b> It counts one token per four characters, the usual
+/// rough rule for English prose, over the instructions and every message's text, reasoning text,
+/// tool results and tool-call arguments (a result or argument that is not a string is counted in
+/// its serialized JSON form, the shape it is sent in). A tool returning a large payload therefore
+/// counts against the budget like the same text typed by a user. Images, tool schemas,
+/// provider-side system additions and non-Latin scripts are still under-counted. Use it as a
+/// runaway-input guardrail with headroom, never as a billing figure: the authoritative counts are
+/// the provider's, recorded after the fact by <see cref="UsageRecordingChatClient"/>.
 /// </para>
 /// <para>
 /// The options a caller passes are never mutated: each call works on a clone, so a caller reusing
@@ -67,6 +69,12 @@ namespace MMCA.Common.AI.Chat;
 /// </summary>
 public sealed class BoundedChatClient : DelegatingChatClient
 {
+    /// <summary>
+    /// The options Microsoft.Extensions.AI marshals tool values with, minus the indentation: a
+    /// provider receives compact JSON, so indented whitespace would only inflate the estimate.
+    /// </summary>
+    private static readonly JsonSerializerOptions CompactToolJson = new(AIJsonUtilities.DefaultOptions) { WriteIndented = false };
+
     private readonly AiSettings _settings;
     private readonly IChatToolPolicy[] _toolPolicies;
 
@@ -156,32 +164,67 @@ public sealed class BoundedChatClient : DelegatingChatClient
     /// </summary>
     /// <param name="messages">The messages about to be sent.</param>
     /// <param name="options">The options about to be sent, whose instructions count too.</param>
-    /// <param name="estimator">An estimator, or <see langword="null"/> for the character heuristic.</param>
     /// <returns>The estimated input token count.</returns>
     public static int EstimateInputTokens(
         IEnumerable<ChatMessage> messages,
-        ChatOptions? options,
-        IAiTokenEstimator? estimator)
+        ChatOptions? options)
     {
         ArgumentNullException.ThrowIfNull(messages);
 
-        var builder = new StringBuilder();
-        if (!string.IsNullOrEmpty(options?.Instructions))
-        {
-            builder.Append(options.Instructions);
-        }
-
+        long characters = options?.Instructions?.Length ?? 0;
         foreach (var message in messages)
         {
-            builder.Append(message.Text);
+            foreach (var content in message.Contents)
+            {
+                characters += CountCharacters(content);
+            }
         }
-
-        var text = builder.ToString();
 
         // Four characters per token: the usual rough rule for English prose, and deliberately the
         // cheaper-to-be-wrong direction (an under-count lets a call through, it never blocks one
         // that would have fit).
-        return estimator is null ? (text.Length + 3) / 4 : estimator.EstimateTokenCount(text);
+        return (int)Math.Min((characters + 3) / 4, int.MaxValue);
+    }
+
+    /// <summary>
+    /// The characters one content item puts on the wire: its text for message and reasoning text,
+    /// the result of a tool call and the arguments of one. Anything else (images, provider-specific
+    /// items) counts as zero, which is the under-count the type remarks state.
+    /// </summary>
+    private static long CountCharacters(AIContent content) => content switch
+    {
+        TextContent text => text.Text?.Length ?? 0,
+        TextReasoningContent reasoning => reasoning.Text?.Length ?? 0,
+        FunctionResultContent result => CountSerializedCharacters(result.Result),
+        FunctionCallContent call => CountSerializedCharacters(call.Arguments),
+        _ => 0,
+    };
+
+    /// <summary>
+    /// The length of a tool result or argument set as the provider receives it: a string as it is,
+    /// a <see cref="JsonElement"/> as its raw JSON, anything else serialized with the options
+    /// Microsoft.Extensions.AI marshals tool values with, written compact. A value that does not serialize falls back
+    /// to its <see cref="object.ToString"/> length, so the estimate never fails a call the provider
+    /// adapter might still be able to send.
+    /// </summary>
+    private static long CountSerializedCharacters(object? value) => value switch
+    {
+        null => 0,
+        string text => text.Length,
+        JsonElement element => element.GetRawText().Length,
+        _ => CountSerializedObject(value),
+    };
+
+    private static long CountSerializedObject(object value)
+    {
+        try
+        {
+            return JsonSerializer.Serialize(value, CompactToolJson.GetTypeInfo(value.GetType())).Length;
+        }
+        catch (Exception exception) when (exception is NotSupportedException or JsonException or InvalidOperationException)
+        {
+            return value.ToString()?.Length ?? 0;
+        }
     }
 
     /// <summary>
@@ -320,7 +363,7 @@ public sealed class BoundedChatClient : DelegatingChatClient
             return;
         }
 
-        var estimated = EstimateInputTokens(messages, options, this.GetService<IAiTokenEstimator>());
+        var estimated = EstimateInputTokens(messages, options);
         if (estimated <= budget)
         {
             return;

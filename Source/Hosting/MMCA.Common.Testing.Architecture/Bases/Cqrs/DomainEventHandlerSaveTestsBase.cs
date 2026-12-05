@@ -24,13 +24,31 @@ public abstract class DomainEventHandlerSaveTestsBase
     protected abstract IArchitectureMap Map { get; }
 
     /// <summary>
-    /// Type full names (<c>MMCA.X.Engagement.Application.Points.PointsAwarder</c>) or namespace
-    /// prefixes (<c>MMCA.X.Engagement.Application.Points</c>) that are neither reported nor walked
-    /// into. Defaults to the framework itself: <c>MMCA.Common</c>'s outbox event bus persists by
-    /// design, and a handler publishing an integration event is not the defect this rule hunts. A
-    /// handler calling a save DIRECTLY is still reported, so the default silences nothing real.
+    /// The framework types the walk never descends into, whatever the repo lists; the fact unions them
+    /// with <see cref="AllowedSavingTypes"/>. Exactly the framework's by-design writes: the two
+    /// <c>IEventBus</c> implementations, whose outbox write IS the integration-event publish (a handler
+    /// publishing an event is not the defect this rule hunts), and the process-manager step base
+    /// <c>ProcessDomainEventHandlerBase</c>, which opens its own scope and runs each step in its own
+    /// transaction (its subclasses' step overrides are still walked as handlers in their own right).
+    /// Every other framework type is walked, so a handler that reaches a save through a framework
+    /// helper (the internal-command scheduler, the audit-trail writer, the inbox store) is reported
+    /// like any other.
     /// </summary>
-    protected virtual IReadOnlyCollection<string> AllowedSavingTypes => ["MMCA.Common"];
+    public static IReadOnlyList<string> FrameworkWalkExclusions { get; } =
+    [
+        "MMCA.Common.Infrastructure.Messaging.BrokerEventBus",
+        "MMCA.Common.Infrastructure.Messaging.InProcessEventBus",
+        "MMCA.Common.Application.ProcessManagers.ProcessDomainEventHandlerBase",
+    ];
+
+    /// <summary>
+    /// The repo's own type full names (<c>MMCA.X.Engagement.Application.Points.PointsAwarder</c>) or
+    /// namespace prefixes (<c>MMCA.X.Engagement.Application.Points</c>) that are neither reported nor
+    /// walked into, each a reviewed exception. Empty by default: the framework's deliberate
+    /// exclusions are <see cref="FrameworkWalkExclusions"/>, applied whatever this returns, so a repo
+    /// never restates them. A handler calling a save DIRECTLY is reported whatever either list holds.
+    /// </summary>
+    protected virtual IReadOnlyCollection<string> AllowedSavingTypes => [];
 
     /// <summary>
     /// How many calls deep the walk goes out of a handler method. Six covers the realistic
@@ -41,5 +59,8 @@ public abstract class DomainEventHandlerSaveTestsBase
 
     [Fact]
     public void DomainEventHandlers_ShouldNotReach_SaveChanges() =>
-        ArchitectureRules.DomainEventHandlersDoNotSave(Map, AllowedSavingTypes, MaxCallDepth);
+        ArchitectureRules.DomainEventHandlersDoNotSave(
+            Map,
+            [.. FrameworkWalkExclusions, .. AllowedSavingTypes],
+            MaxCallDepth);
 }

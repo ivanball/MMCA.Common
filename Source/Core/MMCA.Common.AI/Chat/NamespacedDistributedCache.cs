@@ -23,7 +23,8 @@ namespace MMCA.Common.AI.Chat;
 /// </remarks>
 /// <param name="inner">The registered distributed cache.</param>
 /// <param name="prefix">The prefix prepended to every key; ends in <c>:</c>.</param>
-internal sealed class NamespacedDistributedCache(IDistributedCache inner, string prefix) : IDistributedCache
+/// <param name="timeToLive">The lifetime given to an entry written without an expiry of its own (<see cref="AiSettings.CacheTtl"/>).</param>
+internal sealed class NamespacedDistributedCache(IDistributedCache inner, string prefix, TimeSpan timeToLive) : IDistributedCache
 {
     /// <summary>The configuration key that names the application namespace.</summary>
     internal const string NamespaceConfigurationKey = "Application:Namespace";
@@ -61,11 +62,11 @@ internal sealed class NamespacedDistributedCache(IDistributedCache inner, string
 
     /// <inheritdoc />
     public void Set(string key, byte[] value, DistributedCacheEntryOptions options) =>
-        inner.Set(Qualify(key), value, options);
+        inner.Set(Qualify(key), value, WithLifetime(options));
 
     /// <inheritdoc />
     public Task SetAsync(string key, byte[] value, DistributedCacheEntryOptions options, CancellationToken token = default) =>
-        inner.SetAsync(Qualify(key), value, options, token);
+        inner.SetAsync(Qualify(key), value, WithLifetime(options), token);
 
     /// <inheritdoc />
     public void Refresh(string key) => inner.Refresh(Qualify(key));
@@ -82,4 +83,14 @@ internal sealed class NamespacedDistributedCache(IDistributedCache inner, string
         inner.RemoveAsync(Qualify(key), token);
 
     private string Qualify(string key) => string.Concat(Prefix, key);
+
+    /// <summary>
+    /// The caller's options when they carry any expiry, otherwise options expiring after the configured
+    /// lifetime. The response cache writes with no expiry, which on Redis means an entry that lives
+    /// until the server evicts it; an expiry a caller did set is its decision and is kept.
+    /// </summary>
+    private DistributedCacheEntryOptions WithLifetime(DistributedCacheEntryOptions? options) =>
+        options is { AbsoluteExpiration: not null } or { AbsoluteExpirationRelativeToNow: not null } or { SlidingExpiration: not null }
+            ? options
+            : new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = timeToLive };
 }
