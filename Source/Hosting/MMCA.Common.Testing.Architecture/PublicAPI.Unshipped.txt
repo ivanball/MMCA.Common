@@ -1,3 +1,1 @@
 #nullable enable
-static MMCA.Common.Testing.Architecture.DomainEventHandlerSaveTestsBase.FrameworkWalkExclusions.get -> System.Collections.Generic.IReadOnlyList<string!>!
-virtual MMCA.Common.Testing.Architecture.RawQueryableConventionTestsBase.RepoRoot.get -> string!

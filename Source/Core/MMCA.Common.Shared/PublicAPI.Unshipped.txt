@@ -1,4 +1,1 @@
 #nullable enable
-MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationId
-const MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationId.MaxLength = 128 -> int
-static MMCA.Common.Shared.Notifications.PushNotifications.DeviceInstallationId.IsValid(string? value) -> bool

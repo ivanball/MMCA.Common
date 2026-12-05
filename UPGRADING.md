@@ -34,6 +34,24 @@ The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the
 
 ## [Unreleased]
 
+## [1.335.0] - 2026-12-05
+
+**Breaking (AI):** `IAiTokenEstimator` is removed and `BoundedChatClient.EstimateInputTokens(messages, options)` loses its estimator parameter: the estimate is the built-in heuristic over message text, tool calls and tool results.
+
+**Breaking (UI):** `IPushDeviceTokenProvider` gains `Task RequestPermissionAsync(CancellationToken)`, which shows the platform's notification-permission prompt; registration calls it outside the registration lock and never times it out, because it waits on the user. `ApiFileDownloadButton.StagingFolderName` is removed: on a native head the button saves through `ISensitiveFileSaver`, which stages in its own folder and purges it on every identity transition.
+
+**Breaking (Testing.Architecture):** `DomainEventHandlerSaveTestsBase.AllowedSavingTypes` defaults to empty, and the framework types that save by design are the fixed `FrameworkWalkExclusions`, so the walk now reaches into framework helpers. `RawQueryableConventionTestsBase.AllowedFiles` entries are repo-relative paths resolved against the new virtual `RepoRoot`, and a stale entry fails. `ErrorCatalogTestsBase` reads each module's Domain, Application, Shared, API and Infrastructure assemblies. `CryptographyUsageTestsBase` scans only module layers when the map declares modules, restricts HKDF, KMAC and the post-quantum types, and fails an allow-list entry that matches nothing.
+
+Mechanical fixes:
+
+1. Delete any `IAiTokenEstimator` registration or implementation, and drop the estimator argument from calls to `BoundedChatClient.EstimateInputTokens`.
+2. A custom `IPushDeviceTokenProvider` implements `RequestPermissionAsync` by awaiting the platform's notification-permission request (a provider with no prompt returns `Task.CompletedTask`).
+3. Remove any `StagingFolderName` assignment on `ApiFileDownloadButton`; a test of the native path asserts what the component hands to `ISensitiveFileSaver`.
+4. In each `DomainEventHandlerSaveTests` subclass, delete a restated `"MMCA.Common"` entry. A handler the wider walk now reports is either an own-scope independent write (accept it with a one-line reason) or a defect to fix.
+5. Rewrite each `RawQueryableConventionTests.AllowedFiles` entry as its path from the repository root (`Source/Modules/.../File.cs`).
+6. For a new ErrorCatalog failure, share one definition when two sites mean the same failure, or add the code's prefix to the allowed list; never rename a code that a UI, a mobile client or a test reads.
+7. A `CryptographyUsageTests` subclass that listed a framework type deletes the entry; an application with no key-holding type of its own passes with an empty list.
+
 ## [1.334.0] - 2026-12-05
 
 **Breaking (modules):** `IModule.RegisterDisabledStubs` is removed: a module disabled in `ModulesSettings` now registers nothing. A contract an enabled module still resolves is registered by the host (a remote client; list the module in `RemoteDependencies` when the consumer sets `RequiresDependencies`). `ModuleConformanceTestsBase.Module_ShouldRegister_ExpectedDisabledStubs` and `AssertDisabledStubs` are removed.

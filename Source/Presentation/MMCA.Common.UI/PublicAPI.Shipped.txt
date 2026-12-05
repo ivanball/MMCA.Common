@@ -282,8 +282,6 @@ MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.ShareTitle.get -> string!
 MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.ShareTitle.set -> void
 MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.Size.get -> MudBlazor.Size
 MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.Size.set -> void
-MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.StagingFolderName.get -> string?
-MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.StagingFolderName.set -> void
 MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.UnavailableMessage.get -> string?
 MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.UnavailableMessage.set -> void
 MMCA.Common.UI.Components.Forms.ConfirmationDialog
@@ -1537,6 +1535,7 @@ MMCA.Common.UI.Services.Capabilities.Notifications.ILocalNotificationService.Req
 MMCA.Common.UI.Services.Capabilities.Notifications.ILocalNotificationService.ScheduleAsync(MMCA.Common.UI.Services.Capabilities.Notifications.LocalNotificationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Services.Capabilities.Notifications.IPushDeviceTokenProvider
 MMCA.Common.UI.Services.Capabilities.Notifications.IPushDeviceTokenProvider.GetTokenAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.UI.Services.Capabilities.Notifications.PushDeviceToken?>!
+MMCA.Common.UI.Services.Capabilities.Notifications.IPushDeviceTokenProvider.RequestPermissionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Services.Capabilities.Notifications.IPushRegistrationService
 MMCA.Common.UI.Services.Capabilities.Notifications.IPushRegistrationService.IsSupported.get -> bool
 MMCA.Common.UI.Services.Capabilities.Notifications.IPushRegistrationService.RegisterAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
@@ -1566,6 +1565,7 @@ MMCA.Common.UI.Services.Capabilities.Notifications.NullLocalNotificationService.
 MMCA.Common.UI.Services.Capabilities.Notifications.NullPushDeviceTokenProvider
 MMCA.Common.UI.Services.Capabilities.Notifications.NullPushDeviceTokenProvider.GetTokenAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.UI.Services.Capabilities.Notifications.PushDeviceToken?>!
 MMCA.Common.UI.Services.Capabilities.Notifications.NullPushDeviceTokenProvider.NullPushDeviceTokenProvider() -> void
+MMCA.Common.UI.Services.Capabilities.Notifications.NullPushDeviceTokenProvider.RequestPermissionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Services.Capabilities.Notifications.NullPushRegistrationService
 MMCA.Common.UI.Services.Capabilities.Notifications.NullPushRegistrationService.IsSupported.get -> bool
 MMCA.Common.UI.Services.Capabilities.Notifications.NullPushRegistrationService.NullPushRegistrationService() -> void

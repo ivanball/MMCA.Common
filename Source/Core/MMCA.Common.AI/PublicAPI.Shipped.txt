@@ -9,6 +9,8 @@ MMCA.Common.AI.AiSettings.AllowTools.get -> bool
 MMCA.Common.AI.AiSettings.AllowTools.init -> void
 MMCA.Common.AI.AiSettings.ApiKey.get -> string?
 MMCA.Common.AI.AiSettings.ApiKey.init -> void
+MMCA.Common.AI.AiSettings.CacheTtl.get -> System.TimeSpan
+MMCA.Common.AI.AiSettings.CacheTtl.init -> void
 MMCA.Common.AI.AiSettings.EnableCache.get -> bool
 MMCA.Common.AI.AiSettings.EnableCache.init -> void
 MMCA.Common.AI.AiSettings.Enabled.get -> bool
@@ -43,8 +45,6 @@ MMCA.Common.AI.Chat.GuardrailVerdict.Equals(MMCA.Common.AI.Chat.GuardrailVerdict
 MMCA.Common.AI.Chat.GuardrailVerdict.GuardrailVerdict() -> void
 MMCA.Common.AI.Chat.GuardrailVerdict.IsAllowed.get -> bool
 MMCA.Common.AI.Chat.GuardrailVerdict.Reason.get -> string?
-MMCA.Common.AI.Chat.IAiTokenEstimator
-MMCA.Common.AI.Chat.IAiTokenEstimator.EstimateTokenCount(string! text) -> int
 MMCA.Common.AI.Chat.IChatGuardrail
 MMCA.Common.AI.Chat.IChatGuardrail.InspectRequestAsync(System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<MMCA.Common.AI.Chat.GuardrailVerdict>
 MMCA.Common.AI.Chat.IChatGuardrail.InspectResponseAsync(Microsoft.Extensions.AI.ChatResponse! response, Microsoft.Extensions.AI.ChatOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<MMCA.Common.AI.Chat.GuardrailVerdict>
@@ -147,7 +147,7 @@ override MMCA.Common.AI.PromptContract.GetHashCode() -> int
 override MMCA.Common.AI.PromptContract.ToString() -> string!
 static MMCA.Common.AI.AiServiceCollectionExtensions.AddMmcaChatClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.AI.AiServiceCollectionExtensions.AddMmcaChatClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, System.Func<System.IServiceProvider!, Microsoft.Extensions.AI.IChatClient!>! providerFactory) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static MMCA.Common.AI.Chat.BoundedChatClient.EstimateInputTokens(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options, MMCA.Common.AI.Chat.IAiTokenEstimator? estimator) -> int
+static MMCA.Common.AI.Chat.BoundedChatClient.EstimateInputTokens(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options) -> int
 static MMCA.Common.AI.Chat.GuardrailVerdict.Allow.get -> MMCA.Common.AI.Chat.GuardrailVerdict
 static MMCA.Common.AI.Chat.GuardrailVerdict.Block(string! reason) -> MMCA.Common.AI.Chat.GuardrailVerdict
 static MMCA.Common.AI.Chat.GuardrailVerdict.operator !=(MMCA.Common.AI.Chat.GuardrailVerdict left, MMCA.Common.AI.Chat.GuardrailVerdict right) -> bool
@@ -159,6 +159,7 @@ static MMCA.Common.AI.PromptContract.ReadName(Microsoft.Extensions.AI.ChatOption
 static MMCA.Common.AI.PromptContract.ReadVersion(Microsoft.Extensions.AI.ChatOptions? options) -> string?
 static MMCA.Common.AI.PromptContract.operator !=(MMCA.Common.AI.PromptContract? left, MMCA.Common.AI.PromptContract? right) -> bool
 static MMCA.Common.AI.PromptContract.operator ==(MMCA.Common.AI.PromptContract? left, MMCA.Common.AI.PromptContract? right) -> bool
+static readonly MMCA.Common.AI.AiSettings.DefaultCacheTtl -> System.TimeSpan
 static readonly MMCA.Common.AI.AiSettings.DefaultTimeout -> System.TimeSpan
 static readonly MMCA.Common.AI.AiSettings.MaxTimeout -> System.TimeSpan
 ~override MMCA.Common.AI.Chat.GuardrailVerdict.Equals(object obj) -> bool

@@ -1,8 +1,1 @@
 #nullable enable
-MMCA.Common.AI.AiSettings.CacheTtl.get -> System.TimeSpan
-MMCA.Common.AI.AiSettings.CacheTtl.init -> void
-static MMCA.Common.AI.Chat.BoundedChatClient.EstimateInputTokens(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options) -> int
-static readonly MMCA.Common.AI.AiSettings.DefaultCacheTtl -> System.TimeSpan
-*REMOVED*MMCA.Common.AI.Chat.IAiTokenEstimator
-*REMOVED*MMCA.Common.AI.Chat.IAiTokenEstimator.EstimateTokenCount(string! text) -> int
-*REMOVED*static MMCA.Common.AI.Chat.BoundedChatClient.EstimateInputTokens(System.Collections.Generic.IEnumerable<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options, MMCA.Common.AI.Chat.IAiTokenEstimator? estimator) -> int

@@ -4,6 +4,34 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [1.335.0] - 2026-12-05
+
+Onboarding 26-29 and DevOps second-pass wave: device and cloud adapters that fail as Results, tighter architecture gates, and a shared workflow lint action.
+
+**Breaking (AI):** `IAiTokenEstimator` is removed and `BoundedChatClient.EstimateInputTokens(messages, options)` loses its estimator parameter: the estimate is the built-in heuristic over message text, tool calls and tool results.
+
+**Breaking (UI):** `IPushDeviceTokenProvider` gains `Task RequestPermissionAsync(CancellationToken)`, which shows the platform's notification-permission prompt; registration calls it outside the registration lock and never times it out, because it waits on the user. `ApiFileDownloadButton.StagingFolderName` is removed: on a native head the button saves through `ISensitiveFileSaver`, which stages in its own folder and purges it on every identity transition.
+
+**Breaking (Testing.Architecture):** `DomainEventHandlerSaveTestsBase.AllowedSavingTypes` defaults to empty, and the framework types that save by design are the fixed `FrameworkWalkExclusions`, so the walk now reaches into framework helpers. `RawQueryableConventionTestsBase.AllowedFiles` entries are repo-relative paths resolved against the new virtual `RepoRoot`, and a stale entry fails. `ErrorCatalogTestsBase` reads each module's Domain, Application, Shared, API and Infrastructure assemblies. `CryptographyUsageTestsBase` scans only module layers when the map declares modules, restricts HKDF, KMAC and the post-quantum types, and fails an allow-list entry that matches nothing.
+
+Map and fix: UPGRADING.md, [1.335.0].
+
+### Added
+
+- **`DeviceInstallationId`** (MMCA.Common.Shared): `IsValid` accepts 1 to `MaxLength` (128) characters of `[A-Za-z0-9_-]`; the push device endpoints answer 400 `PushDevice.InvalidInstallationId` on anything else, on PUT and DELETE.
+- **`Ai:CacheTtl`** (`AiSettings.CacheTtl`, default `AiSettings.DefaultCacheTtl`, one hour): the lifetime of a cached model response.
+- **`DomainEventHandlerSaveTestsBase.FrameworkWalkExclusions`** and **`RawQueryableConventionTestsBase.RepoRoot`** (MMCA.Common.Testing.Architecture).
+- **`.github/actions/lint-workflows`**: a composite action that fails on an unpinned `uses:`, an expression inside a `run:` body, or a checkout without an explicit `persist-credentials`. Common runs it over its own workflows; ADC, Store and Helpdesk pin it to this release.
+
+### Changed
+
+- **Push registration**: the permission prompt runs outside the registration lock; the FCM token fetch is bounded at 10 seconds; sign-out still sends the server DELETE when the lock wait (5 seconds) times out.
+- **Device adapters** (clipboard, geolocation, geocoding, biometrics, haptics, accessibility) never throw; biometrics fail closed. The browser link service applies the scheme allow-list.
+- **Cloud adapters**: SQS work queues keep messages 14 days; SNS sends with bounded parallelism (16 users at a time); credential failures in S3, the SNS registrar and Blob storage return failed Results; the GCS client is built and validated at start-up; FCM registrar transport failures and unreadable Notification Hubs responses become failed Results; the first GCP telemetry token fetch is bounded.
+- **AI**: the content-policy guardrail also inspects tool results; the input-token estimate counts tool calls and results; the MCP per-tool limit counts on the shared limiter when rate limiting is distributed.
+- **Testing.Architecture**: navigation guards keep every claim and permission they were given; the data-source engine list is pinned to the `DataSource` enum.
+- **Release workflow**: the pack job refuses a tag whose version has no CHANGELOG.md section, before any registry write; registry keys reach the push commands through the environment.
+
 ## [1.334.0] - 2026-12-05
 
 Onboarding 17-25 second-pass wave: disabled modules register nothing, one permission rule, and client state cleared on every identity transition.
