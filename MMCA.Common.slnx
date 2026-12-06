@@ -7,35 +7,42 @@
     <File Path="global.json" />
     <File Path="nuget.config" />
   </Folder>
-  <Folder Name="/Source/">
+  <Folder Name="/Source/" />
+  <Folder Name="/Source/1. Package/">
     <Project Path="Source/MMCA.Common/MMCA.Common.csproj" />
   </Folder>
-  <Folder Name="/Source/Core/">
-    <Project Path="Source/Core/MMCA.Common.AI/MMCA.Common.AI.csproj" />
-    <Project Path="Source/Core/MMCA.Common.AI.Anthropic/MMCA.Common.AI.Anthropic.csproj" />
-    <Project Path="Source/Core/MMCA.Common.AI.OpenAI/MMCA.Common.AI.OpenAI.csproj" />
+  <Folder Name="/Source/2. Core/">
     <Project Path="Source/Core/MMCA.Common.Shared/MMCA.Common.Shared.csproj" />
     <Project Path="Source/Core/MMCA.Common.Domain/MMCA.Common.Domain.csproj" />
     <Project Path="Source/Core/MMCA.Common.Application/MMCA.Common.Application.csproj" />
     <Project Path="Source/Core/MMCA.Common.Infrastructure/MMCA.Common.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Source/3. Extensions/">
+    <Project Path="Source/Core/MMCA.Common.AI/MMCA.Common.AI.csproj" />
+    <Project Path="Source/Core/MMCA.Common.AI.Anthropic/MMCA.Common.AI.Anthropic.csproj" />
+    <Project Path="Source/Core/MMCA.Common.AI.OpenAI/MMCA.Common.AI.OpenAI.csproj" />
     <Project Path="Source/Core/MMCA.Common.Passkeys/MMCA.Common.Passkeys.csproj" />
   </Folder>
-  <Folder Name="/Source/Presentation/">
+  <Folder Name="/Source/4. Presentation/">
     <Project Path="Source/Presentation/MMCA.Common.API/MMCA.Common.API.csproj" />
     <Project Path="Source/Presentation/MMCA.Common.Mcp/MMCA.Common.Mcp.csproj" />
     <Project Path="Source/Presentation/MMCA.Common.Grpc/MMCA.Common.Grpc.csproj" />
     <Project Path="Source/Presentation/MMCA.Common.UI/MMCA.Common.UI.csproj" />
     <Project Path="Source/Presentation/MMCA.Common.UI.Web/MMCA.Common.UI.Web.csproj" />
   </Folder>
-  <Folder Name="/Source/Hosting/">
+  <Folder Name="/Source/5. Hosting/">
     <Project Path="Source/Hosting/MMCA.Common.Aspire/MMCA.Common.Aspire.csproj" />
     <Project Path="Source/Hosting/MMCA.Common.Aspire.Hosting/MMCA.Common.Aspire.Hosting.csproj" />
+    <Project Path="Source/Hosting/MMCA.Common.Gateway/MMCA.Common.Gateway.csproj" />
+    <Project Path="Source/Hosting/MMCA.Common.ServiceHost/MMCA.Common.ServiceHost.csproj" />
+  </Folder>
+  <Folder Name="/Source/6. Cloud/">
     <Project Path="Source/Hosting/MMCA.Common.Aws/MMCA.Common.Aws.csproj" />
     <Project Path="Source/Hosting/MMCA.Common.Azure/MMCA.Common.Azure.csproj" />
     <Project Path="Source/Hosting/MMCA.Common.Azure.Startup/MMCA.Common.Azure.Startup.csproj" />
-    <Project Path="Source/Hosting/MMCA.Common.Gateway/MMCA.Common.Gateway.csproj" />
     <Project Path="Source/Hosting/MMCA.Common.Gcp/MMCA.Common.Gcp.csproj" />
-    <Project Path="Source/Hosting/MMCA.Common.ServiceHost/MMCA.Common.ServiceHost.csproj" />
+  </Folder>
+  <Folder Name="/Source/7. Testing Kits/">
     <Project Path="Source/Hosting/MMCA.Common.Testing/MMCA.Common.Testing.csproj" />
     <Project Path="Source/Hosting/MMCA.Common.Testing.Architecture/MMCA.Common.Testing.Architecture.csproj" />
     <Project Path="Source/Hosting/MMCA.Common.AI.Testing/MMCA.Common.AI.Testing.csproj" />
@@ -45,37 +52,43 @@
     <Project Path="Source/Hosting/MMCA.Common.Testing.UI/MMCA.Common.Testing.UI.csproj" />
   </Folder>
   <Folder Name="/Tests/" />
-  <Folder Name="/Tests/Core/">
-    <Project Path="Tests/Core/MMCA.Common.AI.Tests/MMCA.Common.AI.Tests.csproj" />
+  <Folder Name="/Tests/2. Core/">
     <Project Path="Tests/Core/MMCA.Common.Shared.Tests/MMCA.Common.Shared.Tests.csproj" />
     <Project Path="Tests/Core/MMCA.Common.Domain.Tests/MMCA.Common.Domain.Tests.csproj" />
     <Project Path="Tests/Core/MMCA.Common.Application.Tests/MMCA.Common.Application.Tests.csproj" />
     <Project Path="Tests/Core/MMCA.Common.Infrastructure.Tests/MMCA.Common.Infrastructure.Tests.csproj" />
     <Project Path="Tests/Core/MMCA.Common.Infrastructure.Tests.MigrationsFixture/MMCA.Common.Infrastructure.Tests.MigrationsFixture.csproj" />
+  </Folder>
+  <Folder Name="/Tests/3. Extensions/">
+    <Project Path="Tests/Core/MMCA.Common.AI.Tests/MMCA.Common.AI.Tests.csproj" />
     <Project Path="Tests/Core/MMCA.Common.Passkeys.Tests/MMCA.Common.Passkeys.Tests.csproj" />
   </Folder>
-  <Folder Name="/Tests/Presentation/">
+  <Folder Name="/Tests/4. Presentation/">
     <Project Path="Tests/Presentation/MMCA.Common.API.Tests/MMCA.Common.API.Tests.csproj" />
     <Project Path="Tests/Presentation/MMCA.Common.Mcp.Tests/MMCA.Common.Mcp.Tests.csproj" />
     <Project Path="Tests/Presentation/MMCA.Common.Grpc.Tests/MMCA.Common.Grpc.Tests.csproj" />
     <Project Path="Tests/Presentation/MMCA.Common.UI.Tests/MMCA.Common.UI.Tests.csproj" />
     <Project Path="Tests/Presentation/MMCA.Common.UI.Web.Tests/MMCA.Common.UI.Web.Tests.csproj" />
   </Folder>
-  <Folder Name="/Tests/Hosting/">
+  <Folder Name="/Tests/5. Hosting/">
     <Project Path="Tests/Hosting/MMCA.Common.Aspire.Tests/MMCA.Common.Aspire.Tests.csproj" />
     <Project Path="Tests/Hosting/MMCA.Common.Aspire.Hosting.Tests/MMCA.Common.Aspire.Hosting.Tests.csproj" />
+    <Project Path="Tests/Hosting/MMCA.Common.Gateway.Tests/MMCA.Common.Gateway.Tests.csproj" />
+    <Project Path="Tests/Hosting/MMCA.Common.ServiceHost.Tests/MMCA.Common.ServiceHost.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/6. Cloud/">
     <Project Path="Tests/Hosting/MMCA.Common.Aws.Tests/MMCA.Common.Aws.Tests.csproj" />
     <Project Path="Tests/Hosting/MMCA.Common.Azure.Tests/MMCA.Common.Azure.Tests.csproj" />
     <Project Path="Tests/Hosting/MMCA.Common.Azure.Startup.Tests/MMCA.Common.Azure.Startup.Tests.csproj" />
-    <Project Path="Tests/Hosting/MMCA.Common.Gateway.Tests/MMCA.Common.Gateway.Tests.csproj" />
     <Project Path="Tests/Hosting/MMCA.Common.Gcp.Tests/MMCA.Common.Gcp.Tests.csproj" />
-    <Project Path="Tests/Hosting/MMCA.Common.ServiceHost.Tests/MMCA.Common.ServiceHost.Tests.csproj" />
-    <Project Path="Tests/Hosting/MMCA.Common.Testing.Aspire.Tests/MMCA.Common.Testing.Aspire.Tests.csproj" />
-    <Project Path="Tests/Hosting/MMCA.Common.Testing.Tests/MMCA.Common.Testing.Tests.csproj" />
-    <Project Path="Tests/Hosting/MMCA.Common.Testing.E2E.Tests/MMCA.Common.Testing.E2E.Tests.csproj" />
-    <Project Path="Tests/Hosting/MMCA.Common.Testing.Azure.Tests/MMCA.Common.Testing.Azure.Tests.csproj" />
   </Folder>
-  <Folder Name="/Tests/Architecture/">
+  <Folder Name="/Tests/7. Testing Kits/">
+    <Project Path="Tests/Hosting/MMCA.Common.Testing.Tests/MMCA.Common.Testing.Tests.csproj" />
+    <Project Path="Tests/Hosting/MMCA.Common.Testing.Aspire.Tests/MMCA.Common.Testing.Aspire.Tests.csproj" />
+    <Project Path="Tests/Hosting/MMCA.Common.Testing.Azure.Tests/MMCA.Common.Testing.Azure.Tests.csproj" />
+    <Project Path="Tests/Hosting/MMCA.Common.Testing.E2E.Tests/MMCA.Common.Testing.E2E.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/8. Architecture/">
     <Project Path="Tests/Architecture/MMCA.Common.Architecture.Tests/MMCA.Common.Architecture.Tests.csproj" />
   </Folder>
 </Solution>
