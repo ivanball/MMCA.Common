@@ -243,15 +243,17 @@ public sealed class PasswordHasherSecurityTests
     }
 
     [Fact]
-    public void BurnVerificationCost_CostsAsMuchAsVerifyingACurrentRecord()
+    public void BurnVerificationCost_RunsARealDerivation()
     {
-        // Timed against the real derivations: a burn at the current factor lands near 1.0 of a
-        // current-format verification, and anything cheaper fails the 0.7 floor (the constant test
-        // above pins that it is not the legacy factor either).
-        // Machine load only ever adds time, so each side is taken as its fastest round, the closest
-        // reading of its uncontended cost. The order alternates per round so neither side always runs
-        // second. Medians of five strictly alternating rounds read 0.67 twice under the release job's
-        // concurrent two-framework test pass, with both sides doing identical work.
+        // Timed against the real derivations. The iteration count itself is pinned exactly by the
+        // constant test above; this test guards what that one cannot see: that the burn really runs a
+        // derivation, rather than returning early or doing a token amount of work. Such a burn reads
+        // near 0, while a burn at the current factor reads near 1.0 of a current-format verification.
+        // The 0.25 floor sits between the two. It is deliberately not tighter: with both sides doing
+        // identical work, the release job's concurrent two-framework test pass has read 0.67 (twice,
+        // medians of five alternating rounds) and 0.64 (fastest of eight), and failed a 0.7 floor
+        // each time. Machine load only ever adds time, so each side is taken as its fastest round,
+        // and the order alternates per round so neither side always runs second.
         IPasswordHasher hasher = _sut;
         const string password = "KnownAnswerPassword123";
         var salt = DeterministicSalt();
@@ -278,8 +280,8 @@ public sealed class PasswordHasherSecurityTests
 
         var ratio = fastestBurn / fastestVerify;
         ratio.Should().BeGreaterThan(
-            0.7,
-            "the burn must derive at the current work factor (fastest burn {0:F1} ms, fastest current verify {1:F1} ms)",
+            0.25,
+            "the burn must run a real derivation, not skip it (fastest burn {0:F1} ms, fastest current verify {1:F1} ms)",
             fastestBurn,
             fastestVerify);
 
