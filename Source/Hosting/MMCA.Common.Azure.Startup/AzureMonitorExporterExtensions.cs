@@ -38,6 +38,13 @@ public static class AzureMonitorExporterExtensions
         /// (fixed-percentage sampling instead of the distro's rate-limited default); without the key the
         /// distro's default sampling applies.
         /// </para>
+        /// <para>
+        /// The distro's trace-based log sampler is switched off, so every log record the logging
+        /// filters let through is exported whether or not the trace it was written in was sampled.
+        /// With it on (the distro default), a ratio of 0.25 silently drops about three in four logs
+        /// written inside a request, Critical and Error included, and any alert that reads them
+        /// undercounts or never fires. Log volume is governed by the log-level floor instead.
+        /// </para>
         /// </summary>
         /// <returns>The same builder instance for chaining.</returns>
         /// <exception cref="InvalidOperationException">
@@ -72,18 +79,18 @@ public static class AzureMonitorExporterExtensions
             // ParentBased ratio sampler AddServiceDefaults set from Telemetry:TracesSampleRatio, so the
             // host's cost knob would be silently ignored in the one configuration where it matters.
             // Hand the ratio to the distro instead; with no ratio its own default stands.
-            if (MMCA.Common.Aspire.Extensions.TryGetTraceSampleRatio(builder.Configuration, out var traceSampleRatio))
+            var hasTraceSampleRatio = MMCA.Common.Aspire.Extensions.TryGetTraceSampleRatio(builder.Configuration, out var traceSampleRatio);
+            builder.Services.AddOpenTelemetry().UseAzureMonitor(options =>
             {
-                builder.Services.AddOpenTelemetry().UseAzureMonitor(options =>
+                // Logs are never sampled by their trace's decision: the distro default would drop
+                // every log written inside a sampled-out trace, security and error records included.
+                options.EnableTraceBasedLogsSampler = false;
+                if (hasTraceSampleRatio)
                 {
                     options.SamplingRatio = (float)traceSampleRatio;
                     options.TracesPerSecond = null;
-                });
-            }
-            else
-            {
-                builder.Services.AddOpenTelemetry().UseAzureMonitor();
-            }
+                }
+            });
 
             return builder;
         }

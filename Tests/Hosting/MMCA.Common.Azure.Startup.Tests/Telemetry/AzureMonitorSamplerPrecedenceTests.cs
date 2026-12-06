@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using System.Reflection;
 using AwesomeAssertions;
+using Azure.Monitor.OpenTelemetry.AspNetCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using MMCA.Common.Aspire;
 using OpenTelemetry.Trace;
 
@@ -35,6 +37,32 @@ public sealed class AzureMonitorSamplerPrecedenceTests
     }
 
     /// <summary>
+    /// Logs are not sampled by their trace's decision. The distro's trace-based log sampler is on by
+    /// default, so with a 0.25 ratio about three in four logs written inside a request never reach
+    /// the workspace, and an alert that reads those logs undercounts or never fires.
+    /// Asserted with and without a configured ratio, since the adapter takes a different path for each.
+    /// </summary>
+    [Theory]
+    [InlineData("0.25")]
+    [InlineData(null)]
+    public void LogsAreNotSampledByTheirTrace(string? ratio)
+    {
+        var settings = new Dictionary<string, string?>();
+        if (ratio is not null)
+        {
+            settings["Telemetry:TracesSampleRatio"] = ratio;
+        }
+
+        using var host = BuildHost(settings);
+        var options = host.Services
+            .GetRequiredService<IOptionsMonitor<AzureMonitorOptions>>()
+            .Get(Options.DefaultName);
+
+        options.EnableTraceBasedLogsSampler.Should().BeFalse(
+            "a log the logging filters let through is exported whatever the sampling decision of the trace it was written in");
+    }
+
+    /// <summary>
     /// The share of 4,000 fresh root traces the sampler keeps for export (RecordAndSample; a
     /// RecordOnly span is never exported).
     /// </summary>
@@ -60,11 +88,21 @@ public sealed class AzureMonitorSamplerPrecedenceTests
 
     private static Sampler ResolveSampler(Dictionary<string, string?> settings)
     {
+        using var host = BuildHost(settings);
+        var provider = host.Services.GetRequiredService<TracerProvider>();
+        var samplerProperty = provider.GetType().GetProperty(
+            "Sampler", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        samplerProperty.Should().NotBeNull("the SDK provider exposes the sampler it resolved");
+        return (Sampler)samplerProperty!.GetValue(provider)!;
+    }
+
+    private static IHost BuildHost(Dictionary<string, string?> settings)
+    {
         settings["OTEL_EXPORTER_OTLP_ENDPOINT"] = string.Empty;
         settings["APPLICATIONINSIGHTS_CONNECTION_STRING"] = ConnectionString;
 
         // Nothing leaves the machine: no Live Metrics session, no offline store, and the ingestion
-        // endpoint is localhost (no span is ever exported by this test anyway).
+        // endpoint is localhost (no span is ever exported by these tests anyway).
         settings["AzureMonitor:EnableLiveMetrics"] = "false";
         settings["AzureMonitor:DisableOfflineStorage"] = "true";
 
@@ -72,12 +110,6 @@ public sealed class AzureMonitorSamplerPrecedenceTests
         builder.Configuration.AddInMemoryCollection(settings);
         builder.AddServiceDefaults();
         builder.AddAzureMonitorExporter();
-
-        using var host = builder.Build();
-        var provider = host.Services.GetRequiredService<TracerProvider>();
-        var samplerProperty = provider.GetType().GetProperty(
-            "Sampler", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        samplerProperty.Should().NotBeNull("the SDK provider exposes the sampler it resolved");
-        return (Sampler)samplerProperty!.GetValue(provider)!;
+        return builder.Build();
     }
 }
