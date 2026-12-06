@@ -71,7 +71,9 @@ public static class E2ETestConfiguration
 
     /// <summary>
     /// When set to a file path, captures a Playwright trace (full network log, DOM snapshots, console)
-    /// for each test and writes it there on teardown. View it with
+    /// for each test and writes it there on teardown. When it names an existing directory (or ends in
+    /// a path separator) each test is still traced, but a trace is written, named by the test, only
+    /// for a test that failed. View it with
     /// <c>playwright show-trace &lt;path&gt;</c>. Unlike DevTools or slow-mo, the trace records at full
     /// speed, so it can inspect timing-sensitive failures that slowing down would mask. Set
     /// E2E_TRACE=C:\temp\trace.zip (run a single test so it isn't overwritten).

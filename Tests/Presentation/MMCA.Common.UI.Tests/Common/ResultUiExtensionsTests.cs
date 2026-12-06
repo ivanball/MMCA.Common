@@ -686,6 +686,19 @@ public sealed class ResultUiExtensionsTests
     }
 
     [Fact]
+    public void AFileTooLargeFailure_IsLocalizedUnderASpanishCulture()
+    {
+        var result = Result.Failure(Error.Unexpected(ApiFileFetcher.TooLargeErrorCode, ApiFileFetcher.TooLargeMessage, "limit: 1 bytes"));
+
+        var english = MessageUnder("en-US", result);
+        var spanish = MessageUnder("es-ES", result);
+
+        spanish.Should().NotBeNullOrWhiteSpace();
+        spanish.Should().NotBe(english, "the size-cap refusal is localized by its code");
+        spanish.Should().NotBe(ApiFileFetcher.TooLargeMessage);
+    }
+
+    [Fact]
     public async Task ATimeout_IsLocalizedUnderASpanishCulture()
     {
         var result = await HttpResultExecutor.ExecuteAsync(

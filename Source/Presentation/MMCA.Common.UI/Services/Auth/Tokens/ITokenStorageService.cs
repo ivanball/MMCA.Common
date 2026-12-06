@@ -3,7 +3,7 @@ namespace MMCA.Common.UI.Services.Auth.Tokens;
 /// <summary>
 /// Platform-agnostic JWT token persistence. Each host provides an implementation using the safe
 /// mechanism for its platform: browser hosts (Blazor Server/WASM) hold the access token in memory and
-/// mirror the refresh token to an HttpOnly cookie (never localStorage); MAUI uses OS SecureStorage.
+/// keep the refresh token in an HttpOnly cookie the server writes (never localStorage); MAUI uses OS SecureStorage.
 /// </summary>
 public interface ITokenStorageService
 {

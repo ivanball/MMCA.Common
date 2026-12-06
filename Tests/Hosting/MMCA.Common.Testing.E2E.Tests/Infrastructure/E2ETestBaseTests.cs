@@ -232,6 +232,49 @@ public sealed class E2ETestBaseTests : IDisposable
             Times.Once);
     }
 
+    /// <summary>
+    /// The page overload reads the standing through THAT page's request context and waits on THAT
+    /// page's dialog, never touching the primary page: a second browser context has its own session.
+    /// </summary>
+    [Fact]
+    public async Task PageOverload_ReadsAndWaitsOnTheGivenPage_NotThePrimaryOne()
+    {
+        var secondWaits = new List<LocatorWaitForOptions?>();
+        var secondAgree = new Mock<ILocator>();
+        secondAgree.Setup(l => l.WaitForAsync(It.IsAny<LocatorWaitForOptions?>()))
+            .Callback<LocatorWaitForOptions?>(secondWaits.Add)
+            .ThrowsAsync(new TimeoutException("no dialog"));
+        using var document = JsonDocument.Parse("""{"isCurrent":false,"currentVersion":"2026-11"}""");
+        var secondResponse = new Mock<IAPIResponse>();
+        secondResponse.SetupGet(r => r.Ok).Returns(true);
+        secondResponse.Setup(r => r.JsonAsync()).ReturnsAsync(document.RootElement.Clone());
+        var secondApi = new Mock<IAPIRequestContext>();
+        secondApi.Setup(a => a.GetAsync(It.IsAny<string>(), It.IsAny<APIRequestContextOptions?>())).ReturnsAsync(secondResponse.Object);
+        var secondPage = new Mock<IPage>();
+        secondPage.Setup(p => p.Locator("input[data-testid='terms-acceptance-gate-agree']", It.IsAny<PageLocatorOptions?>()))
+            .Returns(secondAgree.Object);
+        secondPage.SetupGet(p => p.APIRequest).Returns(secondApi.Object);
+        await using var sut = await InitializedAsync(DefaultProbePath);
+
+        await sut.AcceptTermsAsync(secondPage.Object);
+
+        secondWaits.Should().ContainSingle().Which!.Timeout.Should().Be(ExpectedWaitMs);
+        secondApi.Verify(a => a.GetAsync(It.IsAny<string>(), It.IsAny<APIRequestContextOptions?>()), Times.Once);
+        _api.Verify(a => a.GetAsync(It.IsAny<string>(), It.IsAny<APIRequestContextOptions?>()), Times.Never);
+        _waits.Should().BeEmpty("the primary page's dialog is not the one being accepted");
+    }
+
+    /// <summary>The page overload refuses a null page rather than falling back to the primary one.</summary>
+    [Fact]
+    public async Task PageOverload_RejectsANullPage()
+    {
+        await using var sut = await InitializedAsync(DefaultProbePath);
+
+        var act = () => sut.AcceptTermsAsync(null!);
+
+        await act.Should().ThrowAsync<ArgumentNullException>();
+    }
+
     /// <summary>A test whose setup never ran disposes cleanly.</summary>
     [Fact]
     public async Task Dispose_WithoutInitialize_DoesNothingAndDoesNotThrow()
@@ -371,5 +414,7 @@ public sealed class E2ETestBaseTests : IDisposable
         protected override string? TermsAcceptanceProbePath => probePath;
 
         public Task AcceptTermsAsync() => AcceptTermsIfPromptedAsync();
+
+        public Task AcceptTermsAsync(IPage page) => AcceptTermsIfPromptedAsync(page);
     }
 }

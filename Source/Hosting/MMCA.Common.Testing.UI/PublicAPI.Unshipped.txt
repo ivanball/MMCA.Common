@@ -1,1 +1,43 @@
 #nullable enable
+const MMCA.Common.Testing.UI.Theming.MudPaletteVariableTestsBase.PaletteVariablePrefix = "--mud-palette-" -> string!
+MMCA.Common.Testing.UI.Theming.MudPaletteReference
+MMCA.Common.Testing.UI.Theming.MudPaletteReference.<Clone>$() -> MMCA.Common.Testing.UI.Theming.MudPaletteReference!
+MMCA.Common.Testing.UI.Theming.MudPaletteReference.Deconstruct(out string! File, out int Line, out string! Variable) -> void
+MMCA.Common.Testing.UI.Theming.MudPaletteReference.Equals(MMCA.Common.Testing.UI.Theming.MudPaletteReference? other) -> bool
+MMCA.Common.Testing.UI.Theming.MudPaletteReference.File.get -> string!
+MMCA.Common.Testing.UI.Theming.MudPaletteReference.File.init -> void
+MMCA.Common.Testing.UI.Theming.MudPaletteReference.Line.get -> int
+MMCA.Common.Testing.UI.Theming.MudPaletteReference.Line.init -> void
+MMCA.Common.Testing.UI.Theming.MudPaletteReference.MudPaletteReference(string! File, int Line, string! Variable) -> void
+MMCA.Common.Testing.UI.Theming.MudPaletteReference.Variable.get -> string!
+MMCA.Common.Testing.UI.Theming.MudPaletteReference.Variable.init -> void
+MMCA.Common.Testing.UI.Theming.MudPaletteScanResult
+MMCA.Common.Testing.UI.Theming.MudPaletteScanResult.<Clone>$() -> MMCA.Common.Testing.UI.Theming.MudPaletteScanResult!
+MMCA.Common.Testing.UI.Theming.MudPaletteScanResult.Deconstruct(out int StylesheetsScanned, out System.Collections.Generic.IReadOnlyList<MMCA.Common.Testing.UI.Theming.MudPaletteReference!>! UndefinedReferences) -> void
+MMCA.Common.Testing.UI.Theming.MudPaletteScanResult.Equals(MMCA.Common.Testing.UI.Theming.MudPaletteScanResult? other) -> bool
+MMCA.Common.Testing.UI.Theming.MudPaletteScanResult.MudPaletteScanResult(int StylesheetsScanned, System.Collections.Generic.IReadOnlyList<MMCA.Common.Testing.UI.Theming.MudPaletteReference!>! UndefinedReferences) -> void
+MMCA.Common.Testing.UI.Theming.MudPaletteScanResult.StylesheetsScanned.get -> int
+MMCA.Common.Testing.UI.Theming.MudPaletteScanResult.StylesheetsScanned.init -> void
+MMCA.Common.Testing.UI.Theming.MudPaletteScanResult.UndefinedReferences.get -> System.Collections.Generic.IReadOnlyList<MMCA.Common.Testing.UI.Theming.MudPaletteReference!>!
+MMCA.Common.Testing.UI.Theming.MudPaletteScanResult.UndefinedReferences.init -> void
+MMCA.Common.Testing.UI.Theming.MudPaletteVariableTestsBase
+MMCA.Common.Testing.UI.Theming.MudPaletteVariableTestsBase.AllowList_HasNoStaleEntries() -> void
+MMCA.Common.Testing.UI.Theming.MudPaletteVariableTestsBase.MudBlazorPaletteVariables_AreReadFromTheRenderedThemeProvider() -> void
+MMCA.Common.Testing.UI.Theming.MudPaletteVariableTestsBase.MudPaletteVariableTestsBase() -> void
+MMCA.Common.Testing.UI.Theming.MudPaletteVariableTestsBase.Stylesheets_ReferenceOnlyPaletteVariablesMudBlazorDefines() -> void
+abstract MMCA.Common.Testing.UI.Theming.MudPaletteVariableTestsBase.RepoRoot.get -> string!
+override MMCA.Common.Testing.UI.Theming.MudPaletteReference.Equals(object? obj) -> bool
+override MMCA.Common.Testing.UI.Theming.MudPaletteReference.GetHashCode() -> int
+override MMCA.Common.Testing.UI.Theming.MudPaletteReference.ToString() -> string!
+override MMCA.Common.Testing.UI.Theming.MudPaletteScanResult.Equals(object? obj) -> bool
+override MMCA.Common.Testing.UI.Theming.MudPaletteScanResult.GetHashCode() -> int
+override MMCA.Common.Testing.UI.Theming.MudPaletteScanResult.ToString() -> string!
+static MMCA.Common.Testing.UI.Theming.MudPaletteReference.operator !=(MMCA.Common.Testing.UI.Theming.MudPaletteReference? left, MMCA.Common.Testing.UI.Theming.MudPaletteReference? right) -> bool
+static MMCA.Common.Testing.UI.Theming.MudPaletteReference.operator ==(MMCA.Common.Testing.UI.Theming.MudPaletteReference? left, MMCA.Common.Testing.UI.Theming.MudPaletteReference? right) -> bool
+static MMCA.Common.Testing.UI.Theming.MudPaletteScanResult.operator !=(MMCA.Common.Testing.UI.Theming.MudPaletteScanResult? left, MMCA.Common.Testing.UI.Theming.MudPaletteScanResult? right) -> bool
+static MMCA.Common.Testing.UI.Theming.MudPaletteScanResult.operator ==(MMCA.Common.Testing.UI.Theming.MudPaletteScanResult? left, MMCA.Common.Testing.UI.Theming.MudPaletteScanResult? right) -> bool
+static MMCA.Common.Testing.UI.Theming.MudPaletteVariableTestsBase.FindUndefinedPaletteReferences(System.Collections.Generic.IEnumerable<string!>! roots, System.Collections.Generic.IReadOnlySet<string!>! definedVariables) -> MMCA.Common.Testing.UI.Theming.MudPaletteScanResult!
+static MMCA.Common.Testing.UI.Theming.MudPaletteVariableTestsBase.MudBlazorPaletteVariables() -> System.Collections.Generic.IReadOnlySet<string!>!
+virtual MMCA.Common.Testing.UI.Theming.MudPaletteVariableTestsBase.AllowedUndefinedVariables.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+virtual MMCA.Common.Testing.UI.Theming.MudPaletteVariableTestsBase.MinimumStylesheets.get -> int
+virtual MMCA.Common.Testing.UI.Theming.MudPaletteVariableTestsBase.StylesheetRoots.get -> System.Collections.Generic.IReadOnlyCollection<string!>!

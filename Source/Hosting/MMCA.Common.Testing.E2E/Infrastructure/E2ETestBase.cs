@@ -181,14 +181,14 @@ public abstract class E2ETestBase : IAsyncLifetime
     /// A consumer whose app enables the gate overrides this to return <see langword="true"/> in its own
     /// shared test base. <see cref="LoginAsync"/> (so also <see cref="LoginAsAdminAsync"/> and
     /// <see cref="LoginAsUserAsync"/>) and <see cref="RegisterNewUserAsync"/> then finish with
-    /// <see cref="AcceptTermsIfPromptedAsync"/>, so a seeded account that has not accepted the current
+    /// <see cref="AcceptTermsIfPromptedAsync()"/>, so a seeded account that has not accepted the current
     /// version does not leave every signed-in flow under the blocking dialog. A test that signs in some
-    /// other way calls <see cref="AcceptTermsIfPromptedAsync"/> itself.
+    /// other way calls <see cref="AcceptTermsIfPromptedAsync()"/> itself.
     /// </remarks>
     protected virtual bool AcceptsTermsAfterSignIn => false;
 
     /// <summary>
-    /// Gets the same-origin path <see cref="AcceptTermsIfPromptedAsync"/> reads the signed-in user's
+    /// Gets the same-origin path <see cref="AcceptTermsIfPromptedAsync()"/> reads the signed-in user's
     /// terms standing from. Defaults to <c>/api/Users/me/legal-acceptance</c>: the same-origin API
     /// proxy's default prefix (<c>SameOriginApiProxy:PathPrefix</c>) plus the route the gate itself
     /// reads. Override it when the app mounts the proxy elsewhere, or return <see langword="null"/>
@@ -219,11 +219,23 @@ public abstract class E2ETestBase : IAsyncLifetime
     /// when its own read fails, by design, so the user is not blocked.
     /// </para>
     /// </remarks>
-    protected async Task AcceptTermsIfPromptedAsync()
-    {
-        var agree = Page.Locator("input[data-testid='terms-acceptance-gate-agree']");
+    protected Task AcceptTermsIfPromptedAsync() => AcceptTermsIfPromptedAsync(Page);
 
-        var expected = await ProbeTermsPromptAsync().ConfigureAwait(false);
+    /// <summary>
+    /// Accepts the terms acceptance gate on <paramref name="page"/>, exactly as the parameterless overload
+    /// does for <see cref="Page"/>: for a page of a second browser context (a second user, or the same
+    /// user on another device) that a test signed in by hand. The standing is read through that page's
+    /// own request context, so its own cookies and its own session.
+    /// </summary>
+    /// <param name="page">The signed-in page, already interactive.</param>
+    /// <returns>A task that completes once the gate is accepted, or at once when it will not open.</returns>
+    protected async Task AcceptTermsIfPromptedAsync(IPage page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        var agree = page.Locator("input[data-testid='terms-acceptance-gate-agree']");
+
+        var expected = await ProbeTermsPromptAsync(page).ConfigureAwait(false);
         if (expected == false)
         {
             return;
@@ -246,7 +258,7 @@ public abstract class E2ETestBase : IAsyncLifetime
         // native input. SetChecked still verifies the box ended up checked. Accept stays disabled
         // until it is, and the click auto-waits for it to enable.
         await agree.SetCheckedAsync(true, new() { Force = true }).ConfigureAwait(false);
-        await Page.GetByTestId("terms-acceptance-gate-accept").ClickAsync().ConfigureAwait(false);
+        await page.GetByTestId("terms-acceptance-gate-accept").ClickAsync().ConfigureAwait(false);
         await Expect(agree).ToBeHiddenAsync(new() { Timeout = TermsPromptExpectedTimeoutMs }).ConfigureAwait(false);
     }
 
@@ -254,7 +266,7 @@ public abstract class E2ETestBase : IAsyncLifetime
     // cookies, so the same session). True: the gate will open its dialog. False: it will not (current,
     // or no version configured). Null: the read could not answer, so the caller falls back to a
     // bounded wait.
-    private async Task<bool?> ProbeTermsPromptAsync()
+    private async Task<bool?> ProbeTermsPromptAsync(IPage page)
     {
         if (TermsAcceptanceProbePath is not { } path)
         {
@@ -264,7 +276,7 @@ public abstract class E2ETestBase : IAsyncLifetime
         try
         {
             var url = new Uri(new Uri(BaseUrl), path).ToString();
-            var response = await Page.APIRequest.GetAsync(url, new() { Timeout = 10_000, FailOnStatusCode = false })
+            var response = await page.APIRequest.GetAsync(url, new() { Timeout = 10_000, FailOnStatusCode = false })
                 .ConfigureAwait(false);
             await using (response.ConfigureAwait(false))
             {

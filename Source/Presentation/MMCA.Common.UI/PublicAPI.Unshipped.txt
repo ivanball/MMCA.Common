@@ -1,1 +1,21 @@
 #nullable enable
+MMCA.Common.UI.Services.Api.ApiFile
+MMCA.Common.UI.Services.Api.ApiFile.<Clone>$() -> MMCA.Common.UI.Services.Api.ApiFile!
+MMCA.Common.UI.Services.Api.ApiFile.ApiFile(byte[]! Content, string? FileName, string? ContentType) -> void
+MMCA.Common.UI.Services.Api.ApiFile.Content.get -> byte[]!
+MMCA.Common.UI.Services.Api.ApiFile.Content.init -> void
+MMCA.Common.UI.Services.Api.ApiFile.ContentType.get -> string?
+MMCA.Common.UI.Services.Api.ApiFile.ContentType.init -> void
+MMCA.Common.UI.Services.Api.ApiFile.Deconstruct(out byte[]! Content, out string? FileName, out string? ContentType) -> void
+MMCA.Common.UI.Services.Api.ApiFile.Equals(MMCA.Common.UI.Services.Api.ApiFile? other) -> bool
+MMCA.Common.UI.Services.Api.ApiFile.FileName.get -> string?
+MMCA.Common.UI.Services.Api.ApiFile.FileName.init -> void
+MMCA.Common.UI.Services.Api.ApiFileFetcher
+const MMCA.Common.UI.Services.Api.ApiFileFetcher.DefaultMaxBytes = 26214400 -> long
+const MMCA.Common.UI.Services.Api.ApiFileFetcher.TooLargeErrorCode = "Http.FileTooLarge" -> string!
+override MMCA.Common.UI.Services.Api.ApiFile.Equals(object? obj) -> bool
+override MMCA.Common.UI.Services.Api.ApiFile.GetHashCode() -> int
+override MMCA.Common.UI.Services.Api.ApiFile.ToString() -> string!
+static MMCA.Common.UI.Services.Api.ApiFile.operator !=(MMCA.Common.UI.Services.Api.ApiFile? left, MMCA.Common.UI.Services.Api.ApiFile? right) -> bool
+static MMCA.Common.UI.Services.Api.ApiFile.operator ==(MMCA.Common.UI.Services.Api.ApiFile? left, MMCA.Common.UI.Services.Api.ApiFile? right) -> bool
+static MMCA.Common.UI.Services.Api.ApiFileFetcher.GetAsync(System.Net.Http.HttpClient! httpClient, System.Uri! requestUri, MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService? tokenStorage = null, long maxBytes = 26214400, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.UI.Services.Api.ApiFile!>!>!

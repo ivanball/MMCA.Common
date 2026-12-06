@@ -23,9 +23,11 @@ window.mmcaAuthCookie = {
     }
 };
 
-// Same-origin "validate-or-refresh": returns a currently-valid access token, refreshed server-side from
-// the HttpOnly refresh cookie when the access cookie has expired. The refresh token never reaches JS.
-// Returns the access token string, or null ONLY when the endpoint answers 401 (no valid session). Any
+// Same-origin "validate-or-refresh": the session is refreshed server-side from the HttpOnly refresh
+// cookie when the access cookie has expired. Neither credential reaches JS: the endpoint answers with
+// a claims-only (unsigned) copy of the access token, enough to render the user's state.
+// Returns that token string, or null when the endpoint answers 401 (no valid session) or its 2xx
+// body carries no token. Any
 // other failure (a 429 from the host limiter, a 5xx, a dropped connection) throws, because it says
 // nothing about the session and the caller must not treat it as "signed out".
 window.mmcaAuthSession = {

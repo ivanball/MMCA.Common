@@ -57,7 +57,7 @@ public static class BlazorWebHostExtensions
         /// policies, server token storage, the request-reading forbidden re-execution detector the
         /// not-found page consults, the same-origin proxy refresher and then the same-origin
         /// API proxy, the authentication state provider, cascading authentication state, the distributed
-        /// memory cache, the web form factor, the antiforgery cookie policy (Secure whenever the
+        /// memory cache, the antiforgery cookie policy (Secure whenever the
         /// request is https), the Blazor CSP and finally the security headers.
         /// <para>
         /// The head registers its UI modules, <c>IHomePageContent</c> and any <c>IOAuthUISettings</c> of

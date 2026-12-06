@@ -28,7 +28,7 @@ namespace MMCA.Common.UI.Common;
 /// message to pass through (a bodiless HTTP status, a transport failure, a client timeout, a 2xx
 /// body that could not be read), are looked up by their error CODE instead (<c>Http.{status}</c>,
 /// then the generic <c>Http.Status</c> format, <c>Http.TransportFailure</c>, <c>Http.Timeout</c>,
-/// <c>Http.MalformedResponse</c>). A code the
+/// <c>Http.MalformedResponse</c>, <c>Http.FileTooLarge</c>). A code the
 /// supplied localizer does not hold resolves from the framework's own <c>SharedResource</c> pair for
 /// the current UI culture, so a page that passes its own <c>IStringLocalizer&lt;PageType&gt;</c>
 /// still shows the translated sentence; the English message is the last resort.
@@ -415,6 +415,7 @@ public static class ResultUiExtensions
     {
         HttpResultExecutor.TransportErrorCode => string.Equals(error.Message, HttpResultExecutor.TransportMessage, StringComparison.Ordinal),
         HttpResultExecutor.TimeoutErrorCode => string.Equals(error.Message, HttpResultExecutor.TimeoutMessage, StringComparison.Ordinal),
+        ApiFileFetcher.TooLargeErrorCode => string.Equals(error.Message, ApiFileFetcher.TooLargeMessage, StringComparison.Ordinal),
         ProblemDetailsResultReader.MalformedResponseCode => true,
         _ => false,
     };

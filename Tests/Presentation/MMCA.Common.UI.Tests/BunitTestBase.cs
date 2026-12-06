@@ -1,8 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using MMCA.Common.Testing.UI;
-using MMCA.Common.UI.Services.Capabilities.Auth;
-using MMCA.Common.UI.Services.Capabilities.DeviceStatus;
 using MMCA.Common.UI.Services.Culture;
 using MMCA.Common.UI.Services.Navigation;
 using MMCA.Common.UI.Theme;
@@ -29,18 +27,6 @@ public abstract class BunitTestBase : BunitComponentTestBase
         // signed-in user's stored culture. The production web default, so layout tests exercise the
         // real navigation; a test that cares about the call itself substitutes its own.
         Services.AddScoped<ICultureApplier, EndpointCultureApplier>();
-
-        // Capability defaults the shared pages/layout inject (ADR-042): Login consults the
-        // external-auth broker, MainLayout renders the OfflineBanner. Registered here rather than in
-        // the Testing.UI harness because the head owns which capability implementations win, and a
-        // consumer's MAUI or browser head substitutes its own.
-        Services.AddSingleton<IExternalAuthBroker, UnavailableExternalAuthBroker>();
-        Services.AddSingleton<IConnectivityStatusService, AlwaysOnlineConnectivityStatusService>();
-
-        // Shareable public links (share/copy-link/QR components). The browser-origin default, which
-        // resolves against bUnit's http://localhost/ base uri; a test that cares about the MAUI
-        // public-site behaviour substitutes its own builder.
-        Services.AddScoped<IPublicLinkBuilder, NavigationPublicLinkBuilder>();
 
         // The not-found page's 403 re-execution question: the shared always-false default AddUIShared
         // registers. A test of the Access Denied branch registers its own detector (last wins).

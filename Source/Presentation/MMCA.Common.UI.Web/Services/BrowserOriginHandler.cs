@@ -22,8 +22,8 @@ namespace MMCA.Common.UI.Web.Services;
 /// </para>
 /// <para>
 /// <b>Server only.</b> Registered by <c>AddCommonServerTokenStorage()</c>, which only a Blazor
-/// Server host calls; the WebAssembly client's calls reach the API through the same-origin proxy,
-/// which forwards the browser's own headers. When no request is in scope (a background call with no
+/// Server host calls; the WebAssembly client's calls leave the browser itself, directly or through
+/// the same-origin proxy, which forwards the browser's own headers. When no request is in scope (a background call with no
 /// visitor behind it) nothing is sent.
 /// </para>
 /// </remarks>

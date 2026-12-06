@@ -19,7 +19,7 @@
 /// Known limitation: minimal-API endpoints opt out of authorization through the
 /// <c>.AllowAnonymous()</c> builder call, which produces endpoint metadata at map time and is
 /// invisible to static reflection. The framework's own minimal-API anonymous surface is deliberate
-/// and small (JWKS, OIDC discovery, app-association, session-cookie refresh, health) but this base
+/// (for example JWKS, OIDC discovery, app-association, session-cookie refresh, health) but this base
 /// cannot see it; an endpoint-metadata check over a built host would be needed for that.
 /// </para>
 /// <para>

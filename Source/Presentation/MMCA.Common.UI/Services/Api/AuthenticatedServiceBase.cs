@@ -66,9 +66,9 @@ public abstract class AuthenticatedServiceBase(
 
     /// <summary>
     /// Creates an HttpClient with the JWT Bearer token applied from the circuit-scoped
-    /// <see cref="ITokenStorageService"/>. This bypasses the <see cref="Auth.AuthDelegatingHandler"/>
-    /// scope issue where <c>IHttpClientFactory</c> creates handlers in a separate DI scope
-    /// that cannot access the Blazor circuit's <c>IJSRuntime</c> to read the in-memory access token.
+    /// <see cref="ITokenStorageService"/>. <c>IHttpClientFactory</c> creates the
+    /// <see cref="Auth.AuthDelegatingHandler"/> in a separate DI scope, so the token is read here, from
+    /// the storage this service was given, rather than left to the handler's own storage.
     /// </summary>
     protected async Task<HttpClient> CreateAuthenticatedClientAsync()
     {

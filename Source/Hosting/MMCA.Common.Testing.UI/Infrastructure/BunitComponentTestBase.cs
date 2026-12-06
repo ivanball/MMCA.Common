@@ -7,7 +7,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using MMCA.Common.UI;
 using MMCA.Common.UI.Services;
+using MMCA.Common.UI.Services.Capabilities;
 using MMCA.Common.UI.Services.Culture;
+using MMCA.Common.UI.Services.Navigation;
 using Moq;
 using MudBlazor;
 using MudBlazor.Services;
@@ -79,6 +81,15 @@ public abstract class BunitComponentTestBase : BunitContext
         // loose JSInterop the browser read returns null, so pages render in UTC unless a test sets up
         // the "getTimeZone" call itself.
         Services.TryAddScoped<ViewerTimeZone>();
+
+        // The device-capability defaults AddUIShared registers on every head (ADR-042) and the
+        // browser-origin public link builder it registers for share, copy-link and QR components, so a
+        // component that injects a capability contract resolves the same null defaults production
+        // starts from instead of each repo's test base mirroring the list by hand. Both TryAdd, so a
+        // test that wants another implementation registers it afterwards with a plain Add (last
+        // registration wins).
+        Services.AddDeviceCapabilityDefaults();
+        Services.TryAddScoped<IPublicLinkBuilder, NavigationPublicLinkBuilder>();
     }
 
     /// <summary>
