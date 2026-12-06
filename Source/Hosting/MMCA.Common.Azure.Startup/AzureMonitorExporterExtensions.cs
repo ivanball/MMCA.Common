@@ -79,8 +79,12 @@ public static class AzureMonitorExporterExtensions
             // ParentBased ratio sampler AddServiceDefaults set from Telemetry:TracesSampleRatio, so the
             // host's cost knob would be silently ignored in the one configuration where it matters.
             // Hand the ratio to the distro instead; with no ratio its own default stands.
+            // The parameterless overload is the one that binds the distro's own AzureMonitor section
+            // (AzureMonitor__EnableLiveMetrics=false and the rest); the overload taking a delegate
+            // does not. The adapter's own settings are applied with PostConfigure, after that binding.
             var hasTraceSampleRatio = MMCA.Common.Aspire.Extensions.TryGetTraceSampleRatio(builder.Configuration, out var traceSampleRatio);
-            builder.Services.AddOpenTelemetry().UseAzureMonitor(options =>
+            builder.Services.AddOpenTelemetry().UseAzureMonitor();
+            builder.Services.PostConfigure<AzureMonitorOptions>(options =>
             {
                 // Logs are never sampled by their trace's decision: the distro default would drop
                 // every log written inside a sampled-out trace, security and error records included.

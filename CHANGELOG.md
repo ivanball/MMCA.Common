@@ -6,11 +6,12 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 ## [1.337.0] - 2026-12-06
 
-One telemetry fix. No API change and nothing to adopt.
+Two Azure Monitor exporter fixes. No API change and nothing to adopt.
 
 ### Fixed
 
-- **`AddAzureMonitorExporter()`** (MMCA.Common.Azure.Startup) switches off the Azure Monitor distro's trace-based log sampler (`AzureMonitorOptions.EnableTraceBasedLogsSampler`, on by default). With it on, a log written inside a sampled-out trace was dropped, so a host running `Telemetry:TracesSampleRatio` 0.25 exported only about one in four request-path logs, Critical and Error included, and alerts reading `AppTraces` or `AppExceptions` undercounted or never fired. Every log the logging filters let through is now exported; log volume follows the log-level floor (for example `Logging:OpenTelemetry:LogLevel:Default`), not the trace ratio. The option does not bind from the `AzureMonitor` configuration section, so this cannot be set from configuration instead.
+- **`AddAzureMonitorExporter()`** (MMCA.Common.Azure.Startup) switches off the Azure Monitor distro's trace-based log sampler (`AzureMonitorOptions.EnableTraceBasedLogsSampler`, on by default). With it on, a log written inside a sampled-out trace was dropped, so a host running `Telemetry:TracesSampleRatio` 0.25 exported only about one in four request-path logs, Critical and Error included, and alerts reading `AppTraces` or `AppExceptions` undercounted or never fired. Every log the logging filters let through is now exported; log volume follows the log-level floor (for example `Logging:OpenTelemetry:LogLevel:Default`), not the trace ratio. The adapter sets this after configuration binding, so it is not a configuration switch.
+- **`AddAzureMonitorExporter()`** binds the distro's own `AzureMonitor` configuration section again when `Telemetry:TracesSampleRatio` is set. That path called the `UseAzureMonitor` overload taking a delegate, which skips the binding, so a host setting both (for example `AzureMonitor__EnableLiveMetrics=false` beside a ratio) kept the distro defaults and Live Metrics stayed on. The ratio is now applied with `PostConfigure` after the binding.
 
 ### Changed
 

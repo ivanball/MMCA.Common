@@ -30,6 +30,24 @@ public sealed class LiveMetricsConfigurationTests
         => ResolveOptions(new() { ["AzureMonitor:EnableLiveMetrics"] = "false" }).EnableLiveMetrics
             .Should().BeFalse("a deployed host turns Live Metrics off through the distro's own section");
 
+    /// <summary>
+    /// The deployed configuration also sets Telemetry:TracesSampleRatio, which the adapter hands to the
+    /// distro. That must not cost the distro its own section: the delegate overload of UseAzureMonitor
+    /// skips binding it, so Live Metrics stayed on in exactly the hosts that switched it off.
+    /// </summary>
+    [Fact]
+    public void ConfiguredOff_ReachesTheDistroOptions_WithATraceSampleRatio()
+    {
+        var options = ResolveOptions(new()
+        {
+            ["AzureMonitor:EnableLiveMetrics"] = "false",
+            ["Telemetry:TracesSampleRatio"] = "0.25",
+        });
+
+        options.EnableLiveMetrics.Should().BeFalse("the AzureMonitor section binds whatever path the adapter takes");
+        options.SamplingRatio.Should().Be(0.25f, "the host's ratio still reaches the distro");
+    }
+
     private static AzureMonitorOptions ResolveOptions(Dictionary<string, string?> settings)
     {
         // A syntactically valid connection string is what makes AddAzureMonitorExporter() call
