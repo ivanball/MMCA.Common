@@ -435,6 +435,9 @@ MMCA.Common.Testing.Architecture.UIArchitectureConventionTestsBase.UIArchitectur
 MMCA.Common.Testing.Architecture.ValidationErrorCodeTestsBase
 MMCA.Common.Testing.Architecture.ValidationErrorCodeTestsBase.ValidationErrorCodeTestsBase() -> void
 MMCA.Common.Testing.Architecture.ValidationErrorCodeTestsBase.ValidationErrorCodes_ShouldNotBe_FluentValidationDefaults() -> void
+MMCA.Common.Testing.Architecture.WebAssetsRestoreTestsBase
+MMCA.Common.Testing.Architecture.WebAssetsRestoreTestsBase.Locked_Blazor_projects_state_web_assets() -> void
+MMCA.Common.Testing.Architecture.WebAssetsRestoreTestsBase.WebAssetsRestoreTestsBase() -> void
 abstract MMCA.Common.Testing.Architecture.AggregateConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.AiDependencyIsolationTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.AnonymousEndpointTestsBase.AllowedAnonymousEndpoints.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
@@ -537,6 +540,7 @@ abstract MMCA.Common.Testing.Architecture.SubstitutabilityTestsBase.Map.get -> M
 abstract MMCA.Common.Testing.Architecture.TenantScopeConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.UIArchitectureConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.ValidationErrorCodeTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
+abstract MMCA.Common.Testing.Architecture.WebAssetsRestoreTestsBase.RepoRoot.get -> string!
 const MMCA.Common.Testing.Architecture.ArchitectureRules.GovernedAiPackageNamespace = "MMCA.Common.AI" -> string!
 const MMCA.Common.Testing.Architecture.ArchitectureRules.GovernedAiPackagePrefix = "MMCA.Common.AI." -> string!
 const MMCA.Common.Testing.Architecture.ArchitectureRules.ServiceContractAttributeFullName = "MMCA.Common.Shared.Abstractions.ServiceContractAttribute" -> string!
@@ -652,6 +656,7 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.IsRoutableRazorPage(st
 static MMCA.Common.Testing.Architecture.ArchitectureRules.LanguageModelSdksStayAtTheModelBoundary(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.LayerMapDeclaresLayers(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IEnumerable<MMCA.Common.Testing.Architecture.Layer>! required) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.LinkedManualCaseCount(string! repoRoot, string! testsRoot, string! suiteFolder) -> int
+static MMCA.Common.Testing.Architecture.ArchitectureRules.LockedBlazorProjectsStateWebAssets(string! repoRoot) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ManualCaseTraitsResolve(string! repoRoot, string! testsRoot, string! suiteFolder) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.McpToolsDeclareAccess(System.Collections.Generic.IEnumerable<System.Reflection.Assembly!>! assemblies) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ModuleApisAreIsolated(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void

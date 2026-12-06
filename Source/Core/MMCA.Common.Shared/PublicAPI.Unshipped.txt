@@ -1,9 +1,1 @@
 #nullable enable
-MMCA.Common.Shared.Http.HttpsUrl
-MMCA.Common.Shared.Time.UtcDateTimeExtensions
-MMCA.Common.Shared.ValueObjects.Financial.Money.FitsCurrencyScale() -> bool
-static MMCA.Common.Shared.Http.HttpsUrl.IsAbsoluteHttps(string? value) -> bool
-static MMCA.Common.Shared.Http.HttpsUrl.IsAbsoluteHttps(System.Uri? uri) -> bool
-static MMCA.Common.Shared.Time.UtcDateTimeExtensions.AsUtc(this System.DateTime value) -> System.DateTime
-static MMCA.Common.Shared.Time.UtcDateTimeExtensions.AsUtc(this System.DateTime? value) -> System.DateTime?
-static MMCA.Common.Shared.ValueObjects.Financial.Money.FitsScale(decimal amount, int minorUnits) -> bool

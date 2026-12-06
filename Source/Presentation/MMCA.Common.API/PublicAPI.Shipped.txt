@@ -326,6 +326,7 @@ MMCA.Common.API.Pagination.SupportsChangeFeedAttribute
 MMCA.Common.API.Pagination.SupportsChangeFeedAttribute.SupportsChangeFeedAttribute() -> void
 MMCA.Common.API.Pagination.SupportsCursorPagingAttribute
 MMCA.Common.API.Pagination.SupportsCursorPagingAttribute.SupportsCursorPagingAttribute() -> void
+MMCA.Common.API.RateLimiting.ClientAddressPartitionKey
 MMCA.Common.API.RateLimiting.RateLimitAlgorithm
 MMCA.Common.API.RateLimiting.RateLimitAlgorithm.FixedWindow = 0 -> MMCA.Common.API.RateLimiting.RateLimitAlgorithm
 MMCA.Common.API.RateLimiting.RateLimitAlgorithm.SlidingWindow = 1 -> MMCA.Common.API.RateLimiting.RateLimitAlgorithm
@@ -651,6 +652,8 @@ static MMCA.Common.API.Idempotency.IdempotencyRecord.operator !=(MMCA.Common.API
 static MMCA.Common.API.Idempotency.IdempotencyRecord.operator ==(MMCA.Common.API.Idempotency.IdempotencyRecord? left, MMCA.Common.API.Idempotency.IdempotencyRecord? right) -> bool
 static MMCA.Common.API.Notifications.DependencyInjection.AddNotificationControllers(this Microsoft.Extensions.DependencyInjection.IMvcBuilder! builder) -> Microsoft.Extensions.DependencyInjection.IMvcBuilder!
 static MMCA.Common.API.Pagination.PaginationHeaderExtensions.AppendPaginationHeader(this Microsoft.AspNetCore.Http.HttpResponse! response, MMCA.Common.Shared.Abstractions.PaginationMetadata! metadata) -> void
+static MMCA.Common.API.RateLimiting.ClientAddressPartitionKey.For(System.Net.IPAddress? address) -> string?
+static MMCA.Common.API.RateLimiting.ClientAddressPartitionKey.For(string! address) -> string!
 static MMCA.Common.API.RateLimiting.RateLimitPartitions.FixedWindowWithRemainingRetryAfter<TKey>(TKey partitionKey, int permitLimit, System.TimeSpan window) -> System.Threading.RateLimiting.RateLimitPartition<TKey>
 static MMCA.Common.API.SessionCookies.CookieSessionRefreshMiddlewareExtensions.UseCookieSessionRefresh(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
 static MMCA.Common.API.SessionCookies.SessionClaimsToken.Create(string? accessToken) -> string?

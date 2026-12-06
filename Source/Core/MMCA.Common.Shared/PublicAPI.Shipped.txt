@@ -764,6 +764,7 @@ MMCA.Common.Shared.FeatureFlags.SetFeatureFlagOverrideRequest.Users.init -> void
 MMCA.Common.Shared.Globalization.SupportedCultures
 MMCA.Common.Shared.Http.CommitOutcomeUnknown
 MMCA.Common.Shared.Http.ConcurrencyETag
+MMCA.Common.Shared.Http.HttpsUrl
 MMCA.Common.Shared.Http.IdempotencyHeaders
 MMCA.Common.Shared.Http.ProblemDetailsResultReader
 MMCA.Common.Shared.Http.QueryFilterKeys
@@ -952,6 +953,7 @@ MMCA.Common.Shared.Serialization.CsvTable.Rows.get -> System.Collections.Generic
 MMCA.Common.Shared.Serialization.CsvWriter
 MMCA.Common.Shared.Serialization.ResultJsonConverterFactory
 MMCA.Common.Shared.Serialization.ResultJsonConverterFactory.ResultJsonConverterFactory() -> void
+MMCA.Common.Shared.Time.UtcDateTimeExtensions
 MMCA.Common.Shared.ValueObjects.Contact.Address
 MMCA.Common.Shared.ValueObjects.Contact.Address.AddressLine1.get -> string!
 MMCA.Common.Shared.ValueObjects.Contact.Address.AddressLine2.get -> string?
@@ -994,6 +996,7 @@ MMCA.Common.Shared.ValueObjects.Financial.Money.Amount.init -> void
 MMCA.Common.Shared.ValueObjects.Financial.Money.Currency.get -> MMCA.Common.Shared.ValueObjects.Financial.Currency!
 MMCA.Common.Shared.ValueObjects.Financial.Money.Currency.init -> void
 MMCA.Common.Shared.ValueObjects.Financial.Money.Equals(MMCA.Common.Shared.ValueObjects.Financial.Money? other) -> bool
+MMCA.Common.Shared.ValueObjects.Financial.Money.FitsCurrencyScale() -> bool
 MMCA.Common.Shared.ValueObjects.Financial.Money.IsNegative.get -> bool
 MMCA.Common.Shared.ValueObjects.Financial.Money.IsZero() -> bool
 MMCA.Common.Shared.ValueObjects.ValueObject
@@ -1548,6 +1551,8 @@ static MMCA.Common.Shared.Http.CommitOutcomeUnknown.Is(MMCA.Common.Shared.Abstra
 static MMCA.Common.Shared.Http.CommitOutcomeUnknown.Is(System.Net.Http.HttpResponseMessage! response) -> bool
 static MMCA.Common.Shared.Http.ConcurrencyETag.Format(byte[]! rowVersion) -> string!
 static MMCA.Common.Shared.Http.ConcurrencyETag.TryParse(string? value, out byte[]? rowVersion) -> bool
+static MMCA.Common.Shared.Http.HttpsUrl.IsAbsoluteHttps(System.Uri? uri) -> bool
+static MMCA.Common.Shared.Http.HttpsUrl.IsAbsoluteHttps(string? value) -> bool
 static MMCA.Common.Shared.Http.ProblemDetailsResultReader.FromHttpStatusCode(int statusCode) -> MMCA.Common.Shared.Abstractions.ErrorType
 static MMCA.Common.Shared.Http.ProblemDetailsResultReader.ParseProblemDetails(int statusCode, string? jsonBody) -> System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Abstractions.Error!>!
 static MMCA.Common.Shared.Http.ProblemDetailsResultReader.ReadAsync(System.Net.Http.HttpResponseMessage! response, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
@@ -1627,6 +1632,8 @@ static MMCA.Common.Shared.Serialization.CsvWriter.Utf8NoPreamble.get -> System.T
 static MMCA.Common.Shared.Serialization.CsvWriter.WriteByteOrderMark(System.IO.TextWriter! writer) -> void
 static MMCA.Common.Shared.Serialization.CsvWriter.WriteHeader(System.Collections.Generic.IReadOnlyList<string!>! columns, System.IO.TextWriter! writer) -> void
 static MMCA.Common.Shared.Serialization.CsvWriter.WriteRow(System.Collections.Generic.IReadOnlyList<object?>! cells, System.IO.TextWriter! writer) -> void
+static MMCA.Common.Shared.Time.UtcDateTimeExtensions.AsUtc(this System.DateTime value) -> System.DateTime
+static MMCA.Common.Shared.Time.UtcDateTimeExtensions.AsUtc(this System.DateTime? value) -> System.DateTime?
 static MMCA.Common.Shared.ValueObjects.Contact.Address.Create(string! addressLine1, string? addressLine2, string? city, string? state, string? zipCode, string? country) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.ValueObjects.Contact.Address!>!
 static MMCA.Common.Shared.ValueObjects.Contact.Address.operator !=(MMCA.Common.Shared.ValueObjects.Contact.Address? left, MMCA.Common.Shared.ValueObjects.Contact.Address? right) -> bool
 static MMCA.Common.Shared.ValueObjects.Contact.Address.operator ==(MMCA.Common.Shared.ValueObjects.Contact.Address? left, MMCA.Common.Shared.ValueObjects.Contact.Address? right) -> bool
@@ -1650,6 +1657,7 @@ static MMCA.Common.Shared.ValueObjects.Financial.Currency.operator !=(MMCA.Commo
 static MMCA.Common.Shared.ValueObjects.Financial.Currency.operator ==(MMCA.Common.Shared.ValueObjects.Financial.Currency? left, MMCA.Common.Shared.ValueObjects.Financial.Currency? right) -> bool
 static MMCA.Common.Shared.ValueObjects.Financial.Money.Add(MMCA.Common.Shared.ValueObjects.Financial.Money! first, MMCA.Common.Shared.ValueObjects.Financial.Money! second) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.ValueObjects.Financial.Money!>!
 static MMCA.Common.Shared.ValueObjects.Financial.Money.Create(decimal amount, MMCA.Common.Shared.ValueObjects.Financial.Currency! currency) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.ValueObjects.Financial.Money!>!
+static MMCA.Common.Shared.ValueObjects.Financial.Money.FitsScale(decimal amount, int minorUnits) -> bool
 static MMCA.Common.Shared.ValueObjects.Financial.Money.Multiply(MMCA.Common.Shared.ValueObjects.Financial.Money! first, int quantity) -> MMCA.Common.Shared.ValueObjects.Financial.Money!
 static MMCA.Common.Shared.ValueObjects.Financial.Money.Zero() -> MMCA.Common.Shared.ValueObjects.Financial.Money!
 static MMCA.Common.Shared.ValueObjects.Financial.Money.Zero(MMCA.Common.Shared.ValueObjects.Financial.Currency! currency) -> MMCA.Common.Shared.ValueObjects.Financial.Money!

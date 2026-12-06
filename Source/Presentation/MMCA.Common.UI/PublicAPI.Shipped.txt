@@ -101,6 +101,7 @@ MMCA.Common.UI.Common.Settings.ApiSettings
 MMCA.Common.UI.Common.Settings.ApiSettings.ApiEndpoint.get -> string?
 MMCA.Common.UI.Common.Settings.ApiSettings.ApiEndpoint.init -> void
 MMCA.Common.UI.Common.Settings.ApiSettings.ApiSettings() -> void
+MMCA.Common.UI.Common.Settings.ApiSettings.BrowserApiEndpoint.get -> string?
 MMCA.Common.UI.Common.Settings.ApiSettings.SameOriginApiEndpoint.get -> string?
 MMCA.Common.UI.Common.Settings.ApiSettings.SameOriginApiEndpoint.init -> void
 MMCA.Common.UI.Common.Settings.ApiSettings.WasmApiEndpoint.get -> string?
