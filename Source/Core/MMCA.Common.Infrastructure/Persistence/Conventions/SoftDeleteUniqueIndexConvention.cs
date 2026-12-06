@@ -19,9 +19,9 @@ namespace MMCA.Common.Infrastructure.Persistence.Conventions;
 /// A hand-authored filter is kept and EXTENDED rather than replaced or skipped: the soft-delete
 /// clause is appended with <c>AND</c>, so an index that is already narrowed on something else
 /// (for example <c>[DedupKey] IS NOT NULL</c>) keeps its own predicate and still stops enforcing
-/// uniqueness against soft-deleted rows. Skipping such an index, as this convention originally
-/// did, silently left the exact partial-unique indexes a model bothered to hand-author as the
-/// only ones a soft-deleted row could keep blocking. Appending is idempotent: a filter that
+/// uniqueness against soft-deleted rows. Skipping such an index would leave the exact
+/// partial-unique indexes a model bothered to hand-author as the only ones a soft-deleted row
+/// could keep blocking. Appending is idempotent: a filter that
 /// already constrains the soft-delete column (a literal <c>[IsDeleted] = 0</c>, or the output of
 /// <c>HasSoftDeleteFilter</c>) is left exactly as it is.
 /// </para>

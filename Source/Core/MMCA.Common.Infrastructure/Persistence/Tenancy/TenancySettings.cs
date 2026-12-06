@@ -30,8 +30,7 @@ public enum TenantResolutionStrategy
 /// <para>
 /// <see cref="Enabled"/> gates <b>resolution</b>, not isolation. The query filter and the save
 /// interceptor are always present. They are inert for every entity that does not carry
-/// <c>ITenantEntity</c>, so a host that never adopted tenancy keeps exactly the behavior it had
-/// before tenancy shipped. For a tenant-owned entity they fail closed when no tenant is resolved:
+/// <c>ITenantEntity</c>, so a host that never adopted tenancy is unaffected. For a tenant-owned entity they fail closed when no tenant is resolved:
 /// the scope reads no tenant-owned rows and an untenanted insert is refused (seeing every tenant
 /// takes an explicit <c>ITenantContext.SetAllTenants</c>).
 /// </para>
@@ -165,7 +164,8 @@ public sealed class TenantDataSourceOverrideSettings
 
     /// <summary>
     /// Gets the Cosmos DB database name for this tenant. Optional: when omitted the shared source's
-    /// database name is kept, which is how one Cosmos account serves per-tenant accounts.
+    /// database name is kept (a tenant on its own Cosmos account); setting it is how one Cosmos
+    /// account serves per-tenant databases.
     /// </summary>
     public string? CosmosDatabaseName { get; init; }
 }

@@ -42,14 +42,13 @@ public sealed class PermissionGrantSettings
     public string DataSourceName { get; init; } = "Default";
 
     /// <summary>
-    /// The role names the administration surface lists, in addition to any role that already carries
-    /// a stored grant.
+    /// Extra role names the administration surface lists, on top of every role the compiled catalog
+    /// (<c>IPermissionCatalog.Roles</c>) declares (even one with no permission) and every role that
+    /// already carries a stored grant.
     /// </summary>
     /// <remarks>
-    /// It has to be configured because neither layer can enumerate roles on its own:
-    /// <c>IPermissionRegistry</c> answers questions about a role but does not list them, and the grant
-    /// table only knows the roles somebody has already granted something to. A host that leaves this
-    /// empty still gets a working surface, it just lists nothing until the first grant exists.
+    /// Needed only for a role neither names yet; a host that leaves it empty still lists every
+    /// compiled role.
     /// </remarks>
     public IReadOnlyList<string> KnownRoles { get; init; } = [];
 }

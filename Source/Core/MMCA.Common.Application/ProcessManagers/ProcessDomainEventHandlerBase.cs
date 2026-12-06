@@ -19,8 +19,9 @@ namespace MMCA.Common.Application.ProcessManagers;
 /// </para>
 /// <para>
 /// A step that returns a failed <see cref="Result"/> rolls the unit back, after which the base calls
-/// <see cref="OnStepFailed"/>; its default throws <see cref="ProcessStepFailedException"/> so the outbox
-/// redelivers the event. An override may return normally to keep the event handled. An exception
+/// <see cref="OnStepFailed"/>; its default throws <see cref="ProcessStepFailedException"/>, so the outbox
+/// redelivers the event when it is enabled (with the outbox off, the in-process default, the failure
+/// is logged and not retried). An override may return normally to keep the event handled. An exception
 /// thrown by the step propagates unchanged, and cancellation is never caught.
 /// </para>
 /// </remarks>
@@ -111,8 +112,9 @@ public abstract class ProcessDomainEventHandlerBase<TDomainEvent, TProcess, TPro
 
     /// <summary>
     /// Called after a failed step rolled the unit back. The default throws
-    /// <see cref="ProcessStepFailedException"/> so the outbox redelivers the event; an override that
-    /// returns normally keeps the event handled.
+    /// <see cref="ProcessStepFailedException"/>, so the outbox redelivers the event when it is enabled
+    /// (with the outbox off, the in-process default, the failure is logged and not retried); an
+    /// override that returns normally keeps the event handled.
     /// </summary>
     /// <param name="domainEvent">The event.</param>
     /// <param name="errors">The step's errors.</param>

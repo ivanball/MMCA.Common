@@ -69,8 +69,8 @@ internal static partial class ViewAsEndedMarker
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task that completes when the marker is written or the failure is logged.</returns>
     /// <remarks>
-    /// The skew is read from this host's JWT bearer options (the library default of 5 minutes when the
-    /// host sets none, which is what every framework registration does), on the assumption that the
+    /// The skew is read from this host's JWT bearer options (30 seconds under every framework
+    /// registration, the library default of 5 minutes when no bearer options are readable), on the assumption that the
     /// services of one deployment validate tokens alike. A token with no <c>exp</c> claim falls back to
     /// the longest grant there is, <see cref="ViewAsGrant.MaxLifetime"/>. A failed write is logged, not
     /// thrown: the grant row is already ended, the proxy drops its overlay cookie whatever the answer,

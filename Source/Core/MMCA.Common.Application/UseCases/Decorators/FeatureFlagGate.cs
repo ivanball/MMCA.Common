@@ -27,8 +27,9 @@ internal static class FeatureFlagGate
         }
 
         // The message reaches the user verbatim, so it is the generic wording DisabledFeatureHandler
-        // uses for a [FeatureGate] endpoint; the flag name is internal and stays out of it. Clients
-        // branch on the Feature.Disabled code.
+        // uses for a [FeatureGate] endpoint; the flag name is internal and stays out of it. API
+        // consumers can branch on the Feature.Disabled code (an attribute-gated endpoint answers a
+        // plain 404 instead).
         return Error.NotFoundError(
             "Feature.Disabled",
             "The requested feature is not currently available.");

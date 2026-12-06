@@ -59,7 +59,10 @@ public class Result
         return Failure(error);
     }
 
-    /// <summary>Appends errors to this result. Used by <see cref="Result{T}"/> constructors.</summary>
+    /// <summary>
+    /// Appends errors to this result. Used by <see cref="Failure(IEnumerable{Error})"/> and by the
+    /// failure constructor of <see cref="Result{T}"/>.
+    /// </summary>
     /// <param name="errors">The errors to add.</param>
     private protected void AddErrors(IEnumerable<Error> errors) => (_errors ??= []).AddRange(errors);
 

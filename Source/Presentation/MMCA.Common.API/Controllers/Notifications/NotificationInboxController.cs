@@ -34,9 +34,9 @@ public sealed class InboxController(
     ICurrentUserService currentUserService) : ApiControllerBase
 {
     /// <summary>
-    /// Gets the current user's notification inbox (GET /api/notifications/inbox).
+    /// Gets the current user's notification inbox (GET /Notifications/Inbox).
     /// An optional <c>scope</c> narrows the inbox to the notifications carrying that scope plus the
-    /// unscoped ones; omitting it returns everything, exactly as before.
+    /// unscoped ones; omitting it returns everything.
     /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(PagedCollectionResult<UserNotificationDTO>), StatusCodes.Status200OK)]
@@ -60,7 +60,7 @@ public sealed class InboxController(
     }
 
     /// <summary>
-    /// Gets the count of unread notifications (GET /api/notifications/inbox/unread-count).
+    /// Gets the count of unread notifications (GET /Notifications/Inbox/unread-count).
     /// The optional <c>scope</c> matches the inbox read, so the badge and the list agree.
     /// </summary>
     [HttpGet("unread-count")]
@@ -82,7 +82,7 @@ public sealed class InboxController(
         return result.IsFailure ? HandleFailure(result.Errors) : Ok(result.Value);
     }
 
-    /// <summary>Marks a single notification as read (PUT /api/notifications/inbox/{id}/read).</summary>
+    /// <summary>Marks a single notification as read (PUT /Notifications/Inbox/{id}/read).</summary>
     [HttpPut("{id:int}/read")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
@@ -103,7 +103,7 @@ public sealed class InboxController(
     }
 
     /// <summary>
-    /// Marks all notifications as read (PUT /api/notifications/inbox/read-all).
+    /// Marks all notifications as read (PUT /Notifications/Inbox/read-all).
     /// The optional <c>scope</c> keeps the write aligned with what the caller can see: a scoped
     /// caller never clears notifications its inbox read hid from it.
     /// </summary>

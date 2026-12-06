@@ -6,7 +6,8 @@ namespace MMCA.Common.Shared.Serialization;
 
 /// <summary>
 /// System.Text.Json converter factory for <see cref="Result"/> and <see cref="Result{T}"/>.
-/// The Result types deliberately keep internal constructors and get-only properties, which
+/// The Result types deliberately keep non-public constructors (<c>private protected</c> on
+/// <see cref="Result"/>, internal on <see cref="Result{T}"/>) and get-only properties, which
 /// default reflection-based deserialization cannot rehydrate. This factory makes them
 /// round-trippable (required by the distributed query cache, which serializes cached
 /// handler results to its L2 store) by writing a compact <c>{"value": ..., "errors": [...]}</c>

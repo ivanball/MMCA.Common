@@ -142,10 +142,10 @@ public sealed partial class TokenService : ITokenService, IDisposable
     {
         var now = _timeProvider.GetUtcNow();
 
-        // `sub` is the only carrier of the user id. A duplicate custom claim used to ride alongside
-        // it, which meant two values that could disagree and two claim names every reader had to
-        // know; ClaimsPrincipalExtensions reads `sub` (and the NameIdentifier the bearer handler
-        // maps it to) instead.
+        // `sub` is the only carrier of the user id. A duplicate custom claim alongside it would mean
+        // two values that could disagree and two claim names every reader had to know;
+        // ClaimsPrincipalExtensions reads `sub` (and the NameIdentifier the bearer handler maps it
+        // to) instead.
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Sub, userId.ToString(CultureInfo.InvariantCulture)),

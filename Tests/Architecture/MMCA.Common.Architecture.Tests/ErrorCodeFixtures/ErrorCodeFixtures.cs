@@ -1,4 +1,6 @@
 using System.Globalization;
+using MMCA.Common.Application.Extensions;
+using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Domain.Invariants;
 using MMCA.Common.Shared.Abstractions;
 
@@ -85,6 +87,27 @@ internal static class TicketInvariants
 
     internal static Result EnsureSubjectWithin(string subject, int limit) =>
         CommonInvariants.EnsureStringMaxLength(subject, limit, "SubjectOverLimit", string.Create(CultureInfo.InvariantCulture, $"Subject must be at most {limit} characters"), nameof(EnsureSubjectWithin), "Subject");
+}
+
+/// <summary>
+/// Hands its code to the framework's <c>RequireUserId</c> caller guard, which builds the
+/// <c>Error</c> inside MMCA.Common.Application: the catalog must still read the code from this type's
+/// IL. The code carries no module prefix, so the prefix rule must flag it.
+/// </summary>
+internal static class CallerGuardErrors
+{
+    internal static Result<UserIdentifierType> RequireCaller(ICurrentUserService currentUserService) =>
+        currentUserService.RequireUserId("CallerMissing");
+}
+
+/// <summary>
+/// Guards a second per-user operation with the same caller-guard code, so the code has two owning
+/// types: the uniqueness rule must treat it as shared by design.
+/// </summary>
+internal static class SecondCallerGuardErrors
+{
+    internal static Result<UserIdentifierType> RequireCaller(ICurrentUserService currentUserService) =>
+        currentUserService.RequireUserId("CallerMissing");
 }
 
 /// <summary>Builds the same invariant code directly, so it collides with <see cref="TicketInvariants"/>.</summary>

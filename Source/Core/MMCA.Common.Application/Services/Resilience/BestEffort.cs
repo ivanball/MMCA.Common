@@ -13,7 +13,7 @@ namespace MMCA.Common.Application.Services.Resilience;
 /// <see cref="OperationCanceledException"/> is rethrown, so a host shutdown or an abandoned request
 /// still unwinds promptly rather than being logged as a spurious failure. A best-effort side effect
 /// that must outlive the request should be passed <see cref="CancellationToken.None"/> by its
-/// caller, exactly as the caching decorators do.
+/// caller, exactly as the caching command decorator does for its eviction.
 /// </para>
 /// <para>
 /// Failures are counted on the <c>MMCA.Common.BestEffort</c> meter as

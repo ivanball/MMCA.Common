@@ -64,8 +64,9 @@ internal sealed class TenancySettingsValidator(IDataSourceResolver? resolver = n
 
     /// <summary>
     /// Rejects a resolution order naming a strategy the framework does not define (a numeric
-    /// configuration value binds to any integer, so it is checked here, where a name the binder
-    /// cannot convert already fails at bind time), and the header strategy without the trust opt-in.
+    /// configuration value binds to any integer, so it is checked here, while a name the binder
+    /// cannot convert is dropped at bind time and caught on the raw values by
+    /// <see cref="HasUnknownConfiguredStrategy"/>), and the header strategy without the trust opt-in.
     /// Either would otherwise read as "resolve nothing" or "trust any caller".
     /// </summary>
     private static void ValidateResolutionOrder(TenancySettings options, List<string> failures)

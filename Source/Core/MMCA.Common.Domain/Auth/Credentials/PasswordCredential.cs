@@ -1,8 +1,8 @@
 namespace MMCA.Common.Domain.Auth.Credentials;
 
 /// <summary>
-/// The one definition of "this account holds a password credential", shared by password sign-in and
-/// the sign-in-link workflow. An account with no password (the shape an external-login account
+/// The one definition of "this account holds a password credential", shared by password sign-in,
+/// email confirmation and the sign-in-link workflow. An account with no password (the shape an external-login account
 /// carries, ADR-036) has an empty hash and an empty salt, and password sign-in never accepts it.
 /// </summary>
 internal static class PasswordCredential

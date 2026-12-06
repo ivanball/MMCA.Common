@@ -25,9 +25,9 @@ public sealed class PermissionRegistryBuilder
     /// <param name="permissions">The permissions to grant.</param>
     /// <returns>The same builder, for chaining.</returns>
     /// <exception cref="InvalidOperationException">
-    /// <see cref="Build"/> has already run. The built registry shares this builder's sets, so a late
-    /// grant would silently change a registry that promises to be immutable; in a host it would also
-    /// mean a module contributed its grants after the registry was first resolved.
+    /// <see cref="Build"/> has already run. The built registry holds a frozen copy of the grants, so a
+    /// late grant would silently never reach it; in a host it would also mean a module contributed its
+    /// grants after the registry was first resolved.
     /// </exception>
     public PermissionRegistryBuilder Grant(string role, params string[] permissions)
     {

@@ -136,8 +136,8 @@ public sealed class MachineClientService(
     /// <remarks>
     /// The role is checked BEFORE the service account is provisioned, so a refused create leaves no
     /// orphaned account behind: first the four refused permissions, then the caller's privilege
-    /// ceiling. The client row's own validation (the name, the expiry) also runs first, on a throwaway
-    /// hash.
+    /// ceiling. The client row's own validation (the name, the expiry) also runs first, with a
+    /// placeholder service-account id.
     /// </remarks>
     public async Task<Result<MachineClientSecretResponse>> CreateAsync(
         CreateMachineClientRequest request,

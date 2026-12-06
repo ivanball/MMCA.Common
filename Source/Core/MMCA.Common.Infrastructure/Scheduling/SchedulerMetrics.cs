@@ -33,8 +33,8 @@ internal static class SchedulerMetrics
     /// <summary>
     /// Wall-clock execution time in SECONDS for one occurrence, tagged by <c>job</c>. Measured
     /// around the job's own <c>ExecuteAsync</c> only, so it excludes claim and bookkeeping cost.
-    /// A job whose duration approaches <c>Scheduler:LeaseSeconds</c> is about to lose its claim
-    /// mid-run, which is exactly what this histogram is for.
+    /// The claim lease is renewed while a job runs, so a long duration alone does not cost the
+    /// claim; watch it against the job's schedule interval.
     /// </summary>
     internal static readonly Histogram<double> DurationHistogram = Meter.CreateHistogram<double>(
         "scheduler.job.duration",
@@ -44,8 +44,9 @@ internal static class SchedulerMetrics
     /// <summary>
     /// Schedule lag in SECONDS: the interval between the instant an occurrence became due
     /// (<c>NextRunOn</c>) and the instant it actually started, tagged by <c>job</c>. This is the
-    /// number that answers "is the scheduler keeping up"; it is floored at zero, and a value near
-    /// the polling interval is normal for a job whose occurrence landed just after a cycle.
+    /// number that answers "is the scheduler keeping up"; it is floored at zero. Normal lag is about
+    /// a second, because the runner wakes at the earliest due occurrence; sustained lag means a long
+    /// job held the cycle or cycles are failing.
     /// </summary>
     internal static readonly Histogram<double> LagHistogram = Meter.CreateHistogram<double>(
         "scheduler.job.lag",

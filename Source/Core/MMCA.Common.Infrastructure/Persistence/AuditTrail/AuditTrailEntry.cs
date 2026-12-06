@@ -1,8 +1,10 @@
 namespace MMCA.Common.Infrastructure.Persistence.AuditTrail;
 
 /// <summary>
-/// One recorded change to an entity marked with <c>IAuditedEntity</c>, written in the same
-/// transaction as the change it describes by <see cref="AuditTrailSaveChangesInterceptor"/>.
+/// One recorded change to an entity marked with <c>IAuditedEntity</c>. Written by
+/// <see cref="AuditTrailSaveChangesInterceptor"/> (<c>Added</c>, <c>Modified</c>, <c>Deleted</c>, in
+/// the same transaction as the change it describes) and by <see cref="AuditTrailWriter"/> (an
+/// app-defined operation of up to 16 characters).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -55,25 +57,30 @@ public sealed class AuditTrailEntry
 
     /// <summary>
     /// Gets the invariant string form of the value before the change, or <see langword="null"/>
-    /// when the property was null, when the operation has no before-state (<c>Added</c>), or when
-    /// the property carries <c>PiiAttribute</c> or <c>SensitiveAttribute</c>, is an <c>IAuthUser</c>
-    /// credential, or is stored through an <c>EncryptedStringConverter</c> (in which case it holds the
-    /// redaction placeholder).
+    /// when the property was null, or on a summary row (<c>Added</c> / <c>Deleted</c>, or an
+    /// app-defined <see cref="AuditTrailWriter"/> operation). A property carrying
+    /// <c>PiiAttribute</c> or <c>SensitiveAttribute</c>, a column of an owned value object whose
+    /// owner navigation carries <c>PiiAttribute</c>, any <c>IAuthUser</c> member (the
+    /// <c>IsServiceAccount</c> flag included) or <c>ITwoFactorUserState</c> secret, or one stored
+    /// through an <c>EncryptedStringConverter</c> holds the redaction token instead.
     /// </summary>
     public string? OldValue { get; init; }
 
     /// <summary>
     /// Gets the invariant string form of the value after the change, or <see langword="null"/>
-    /// when the property became null, when the operation has no after-state (<c>Deleted</c>), or
-    /// when the property carries <c>PiiAttribute</c> or <c>SensitiveAttribute</c>, is an
-    /// <c>IAuthUser</c> credential, or is stored through an <c>EncryptedStringConverter</c> (in which
-    /// case it holds the redaction placeholder).
+    /// when the property became null, or on a summary row (<c>Added</c> / <c>Deleted</c>, or an
+    /// app-defined <see cref="AuditTrailWriter"/> operation). A property carrying
+    /// <c>PiiAttribute</c> or <c>SensitiveAttribute</c>, a column of an owned value object whose
+    /// owner navigation carries <c>PiiAttribute</c>, any <c>IAuthUser</c> member (the
+    /// <c>IsServiceAccount</c> flag included) or <c>ITwoFactorUserState</c> secret, or one stored
+    /// through an <c>EncryptedStringConverter</c> holds the redaction token instead.
     /// </summary>
     public string? NewValue { get; init; }
 
     /// <summary>
-    /// Gets the operation that produced this row: <c>Added</c>, <c>Modified</c> or <c>Deleted</c>.
-    /// A soft delete arrives here as <c>Modified</c> on <c>IsDeleted</c>, which is exactly what it
+    /// Gets the operation that produced this row: <c>Added</c>, <c>Modified</c> or <c>Deleted</c>
+    /// from <see cref="AuditTrailSaveChangesInterceptor"/>, or an app-defined operation of up to 16
+    /// characters from <see cref="AuditTrailWriter"/>. A soft delete arrives here as <c>Modified</c> on <c>IsDeleted</c>, which is exactly what it
     /// is at the database level.
     /// </summary>
     public required string Operation { get; init; }

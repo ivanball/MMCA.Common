@@ -143,9 +143,10 @@ public sealed class NotSpecification<TEntity, TIdentifierType>(
 }
 
 /// <summary>
-/// Shared body of the boolean composers: merges two criteria lambdas into one by rebinding the
-/// right-hand parameter onto the left-hand one, so the composed tree contains no
-/// <see cref="InvocationExpression"/>.
+/// Shared body of the boolean composers: <c>Combine</c> merges two criteria lambdas into one by
+/// rebinding the right-hand parameter onto the left-hand one, <c>Negate</c> wraps one lambda's body
+/// under its own parameter, and <c>RejectShaped</c> refuses an operand whose query shape would be
+/// dropped. The composed tree contains no <see cref="InvocationExpression"/>.
 /// </summary>
 internal static class SpecificationComposer
 {

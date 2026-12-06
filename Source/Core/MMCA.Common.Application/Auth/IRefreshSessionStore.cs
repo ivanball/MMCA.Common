@@ -6,9 +6,11 @@ namespace MMCA.Common.Application.Auth;
 /// Persistence for <see cref="RefreshSession"/> rows: one hashed refresh session per signed-in device.
 /// <para>
 /// The contract is deliberately narrow. Sessions are looked up by hash (never by token), listed per
-/// user for the cap and for family revocation, and mutated only through
-/// <see cref="RefreshSession.Revoke"/> on instances this store returned, so an implementation that
-/// tracks its entities (the shipped EF one) persists a revocation with no update method at all.
+/// user for the cap and for family revocation, among the other read-only queries below (by id, the
+/// sign-in history, the live-session counts), and mutated only through
+/// <see cref="RefreshSession.Revoke"/>, <see cref="RefreshSession.RecordDevice"/> and (for an erasure)
+/// <see cref="RefreshSession.Anonymize"/> on instances this store returned, so an implementation that
+/// tracks its entities (the shipped EF one) persists those changes with no update method at all.
 /// <see cref="TryRotateAsync"/> is the one exception: rotation is a claim, not a mutation, so it
 /// needs a write the store itself decides the outcome of.
 /// </para>
@@ -158,7 +160,7 @@ public interface IRefreshSessionStore
     /// <returns>A fresh, untracked copy of the session, or null when no such row exists.</returns>
     Task<RefreshSession?> FindByIdUntrackedAsync(Guid id, CancellationToken cancellationToken = default);
 
-    /// <summary>Persists staged inserts and revocations.</summary>
+    /// <summary>Persists staged inserts, revocations and device records.</summary>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The number of rows written.</returns>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
@@ -173,7 +175,8 @@ public interface IRefreshSessionStore
     /// the presented row can never fire reuse detection again (BR-206). Returning
     /// <see langword="false"/> tells the caller it lost that claim; the caller then re-reads the row
     /// (<see cref="FindByIdUntrackedAsync"/>) to tell a sibling rotation inside the reuse grace (a 409
-    /// with nothing revoked) or a sign-out or cap eviction (that request fails alone) from a replay
+    /// with nothing revoked) or a sign-out, cap eviction or earlier reuse sweep (that request fails
+    /// alone) from a replay
     /// (the family is revoked).
     /// </para>
     /// <para>

@@ -74,7 +74,7 @@ public static partial class DependencyInjection
                 // SECURITY (SEC-Common-53): the backplane channel name derives from the HUB TYPE, and
                 // NotificationHub ships in this framework, so every consumer application computes the
                 // identical channel on a shared Redis. Without a prefix a user-targeted push or a
-                // live-channel event published by one application was delivered to another
+                // live-channel event published by one application would be delivered to another
                 // application's clients holding the same numeric user id. The prefix is per
                 // application by default and needs no configuration.
                 var channelPrefix = ApplicationNamespace.Resolve(configuration, environment: null);
@@ -97,8 +97,8 @@ public static partial class DependencyInjection
             services.AddTransient<IPushNotificationSender, SignalRPushNotificationSender>();
             services.AddTransient<ILiveChannelPublisher, SignalRLiveChannelPublisher>();
             // Replace, not TryAdd: AddSignalR above already registered SignalR's DefaultUserIdProvider
-            // (NameIdentifier only), so a TryAdd here never took effect and a principal carrying only
-            // the raw sub claim got a null UserIdentifier.
+            // (NameIdentifier only), so a TryAdd here would never take effect and a principal carrying
+            // only the raw sub claim would get a null UserIdentifier.
             services.Replace(ServiceDescriptor.Singleton<IUserIdProvider, ClaimBasedUserIdProvider>());
 
             // Channel joins are refused without an IChannelJoinAuthorizer; one startup Warning names

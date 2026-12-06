@@ -10,7 +10,7 @@ namespace MMCA.Common.Domain.Interfaces;
 /// per save, so trailing every entity in a busy system multiplies write volume and storage without
 /// anyone asking for it. Marking entities one at a time makes the volume a deliberate decision:
 /// trail the aggregates whose history someone will actually be asked to produce (an order, a
-/// permission grant, a ticket) and leave high-churn bookkeeping tables alone.
+/// ticket) and leave high-churn bookkeeping tables alone.
 /// </para>
 /// <para>
 /// <b>It composes with <see cref="IAuditableEntity"/> but does not require it.</b> The two answer

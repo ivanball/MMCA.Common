@@ -11,7 +11,7 @@ namespace MMCA.Common.Infrastructure.Persistence.Auth;
 /// <summary>
 /// Maps the <see cref="PermissionGrant"/> table into a consumer's model.
 /// <para>
-/// <b>Opt-in, exactly like the refresh sessions.</b> Grants are Identity-module data: one database
+/// <b>Opt-in, like the refresh sessions (here registering the contributor is the opt-in).</b> Grants are Identity-module data: one database
 /// owns them, and mapping them everywhere would put an empty <c>PermissionGrants</c> table in the
 /// migrations of every other module's database. <see cref="PermissionGrantModelContributor"/> calls
 /// this only for the context whose source is named by the grant settings' <c>DataSourceName</c>, and

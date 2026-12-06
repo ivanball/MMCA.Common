@@ -146,7 +146,7 @@ internal sealed partial class DeliverPushNotificationPageInternalCommandHandler(
 
         // Third channel (ADR-044): OS-level push, reaching devices the SignalR hub cannot (app
         // backgrounded or killed). Best-effort by design: the live leg decides the status, and the
-        // default NullNativePushSender keeps this a no-op until a notification hub is configured.
+        // default NullNativePushSender keeps this a no-op until a native push adapter is configured.
         await SendNativeAsync(notification, page, cancellationToken).ConfigureAwait(false);
 
         LogPageDelivered(logger, notification.Id, page.Count);

@@ -11,7 +11,7 @@ namespace MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding;
 /// <summary>
 /// Seeds an app-supplied list of development/test user accounts. The per-account idiom
 /// (normalize the email, skip if it already exists, hash the password, build the aggregate, add,
-/// save) was written out five times across the two app Identity modules; it lives here once.
+/// save) lives here once for every app Identity module.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -21,8 +21,8 @@ namespace MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding;
 ///     values in <b>different parameter orders</b>, and only the app can spell its own role
 ///     vocabulary, so the base never constructs the aggregate itself.</item>
 ///   <item><see cref="EmailExistsAsync"/> - the existence predicate is written against the app's
-///     concrete <c>User</c> (never an interface member), so EF translation is byte-for-byte what it
-///     was before the hoist. This mirrors <c>AuthenticationServiceBase&lt;TUser&gt;</c>.</item>
+///     concrete <c>User</c> (never an interface member), so EF translates it against the concrete
+///     entity's own mapping. This mirrors <c>AuthenticationServiceBase&lt;TUser&gt;</c>.</item>
 /// </list>
 /// </para>
 /// <para>
@@ -104,7 +104,7 @@ public abstract partial class IdentityModuleDbSeederBase<TUser>(
     /// <param name="account">The account being seeded.</param>
     /// <param name="passwordHash">The hash of <see cref="SeedAccount.Password"/>.</param>
     /// <param name="passwordSalt">The salt paired with <paramref name="passwordHash"/>.</param>
-    /// <returns>The created aggregate, or a failure (which skips this account silently, as before).</returns>
+    /// <returns>The created aggregate, or a failure (which skips this account silently).</returns>
     protected abstract Result<TUser> CreateUser(SeedAccount account, byte[] passwordHash, byte[] passwordSalt);
 
     private async Task SeedAccountAsync(SeedAccount account, CancellationToken cancellationToken)

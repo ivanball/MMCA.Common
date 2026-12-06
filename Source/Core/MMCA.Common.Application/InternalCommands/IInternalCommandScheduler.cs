@@ -32,8 +32,10 @@ public interface IInternalCommandScheduler
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>
     /// The id of the scheduled row on success, which is the handle
-    /// <see cref="IInternalCommandAdministration"/> takes; a failure when the command's payload
-    /// cannot be serialized or the row cannot be written.
+    /// <see cref="IInternalCommandAdministration"/> takes; a failure when the command is null or
+    /// System.Text.Json rejects its payload type as unsupported. A reference cycle in the payload
+    /// (see <paramref name="command"/>) and a save that fails to write the row both throw rather
+    /// than returning a failure.
     /// </returns>
     /// <remarks>
     /// <b>When the write is persisted.</b> With a transaction active on the target data source the
@@ -62,7 +64,10 @@ public interface IInternalCommandScheduler
     /// </param>
     /// <param name="delay">How long from now the command becomes eligible to run.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The id of the scheduled row on success; a failure when the row cannot be written.</returns>
+    /// <returns>
+    /// The id of the scheduled row on success; otherwise the same failures and throws as the
+    /// <c>runAt</c> overload, to which this one delegates.
+    /// </returns>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0026:Do not add multiple public overloads with optional parameters", Justification = "Grandfathered public overload released after the v1.152 baseline while RS0026/RS0027 were off; changing its signature is a breaking change (RS0026/RS0027 baseline)")]
     Task<Result<Guid>> ScheduleAsync(
         IInternalCommand command,

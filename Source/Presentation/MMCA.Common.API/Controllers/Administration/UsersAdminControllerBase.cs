@@ -19,7 +19,7 @@ namespace MMCA.Common.API.Controllers.Administration;
 
 /// <summary>
 /// Base controller for the opt-in user-administration endpoints: read one account, list its live
-/// sessions and its sign-in history, lock and unlock, and replace its roles. The roster itself is the app's generic paged
+/// sessions and its sign-in history, start a view-as session, lock and unlock, and replace its roles. The roster itself is the app's generic paged
 /// entity endpoint, not an action here.
 /// </summary>
 /// <remarks>
@@ -139,7 +139,7 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
     }
 
     /// <summary>
-    /// Starts a read-only, 15-minute view of the app as this account (ADR-137) and returns its token.
+    /// Starts a read-only view of the app as this account, of at most 15 minutes (ADR-137), and returns its token.
     /// Requires <see cref="AdministrationPermissions.ViewAsUsers"/> on top of the class's
     /// <see cref="AdministrationPermissions.ManageUsers"/>, and a reason. Refused for the caller's own
     /// account, an account that does not exist, a deleted account, a machine client's service

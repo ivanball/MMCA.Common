@@ -13,8 +13,9 @@ public class SetUserRolesRequestValidator : AbstractValidator<SetUserRolesReques
     /// <summary>Initializes the validator.</summary>
     public SetUserRolesRequestValidator()
     {
-        // An empty list is legal: it is how an operator strips every role from an account. What is
-        // rejected is a null list, which is a malformed body rather than an intent.
+        // An empty list passes this shape check (an app whose aggregate holds a role set may read it
+        // as stripping every role); UserAdministrationServiceBase refuses it. What is rejected here is
+        // a null list, which is a malformed body rather than an intent.
         RuleFor(x => x.Roles).NotNull().WithMessage("A role list is required.");
 
         RuleForEach(x => x.Roles)

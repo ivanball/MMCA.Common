@@ -28,9 +28,11 @@ public sealed class SmtpSettings
     public string Password { get; init; } = string.Empty;
 
     /// <summary>
-    /// Gets a value indicating whether SSL/TLS is enabled for the SMTP connection.
+    /// Gets the bound <c>Smtp:EnableSsl</c> value. The framework does not decide TLS from it: it reads the
+    /// key itself through <see cref="SmtpTransportSecurity"/>, because an unset key and
+    /// <see langword="false"/> bind to the same value here.
     /// <para>
-    /// Leaving <c>Smtp:EnableSsl</c> unset no longer means "off": the framework resolves it through
+    /// Leaving <c>Smtp:EnableSsl</c> unset does not mean "off": the framework resolves it through
     /// <see cref="SmtpTransportSecurity"/>, which turns TLS ON outside Development (SEC-Common-54).
     /// Set the key explicitly to <see langword="false"/> only for a relay that genuinely offers no
     /// TLS, and expect one startup warning naming the key.
@@ -41,16 +43,15 @@ public sealed class SmtpSettings
     /// <summary>Gets the default sender email address.</summary>
     public string From { get; init; } = string.Empty;
 
-    /// <summary>Gets the default recipient email address (used by the no-argument <c>SendAsync</c> overload).</summary>
+    /// <summary>Gets the default recipient email address (used by the <c>SendAsync</c> overload that takes no recipient).</summary>
     public string To { get; init; } = string.Empty;
 
     /// <summary>
     /// Gets how long a single send may take before it is abandoned, in seconds (1-600, default 30).
     /// <para>
     /// The .NET default is 100 seconds, which is longer than most callers' own budget: a relay that
-    /// accepts the TCP connection and then stops answering (SEC-Common: a hung or throttling
-    /// provider) parks the request thread for the full 100s, and a notification burst parks one per
-    /// message. 30 seconds keeps a stalled relay inside the caller's timeout instead of outliving
+    /// accepts the TCP connection and then stops answering (a hung or throttling provider) holds the
+    /// request for the full 100s, and a notification burst holds one per message. 30 seconds keeps a stalled relay inside the caller's timeout instead of outliving
     /// it. The range is validated at startup (ADR-070 fail-fast configuration), so a zero or a typo
     /// is a startup failure rather than either an instant abort or an unbounded wait.
     /// </para>

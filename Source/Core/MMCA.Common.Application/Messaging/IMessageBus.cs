@@ -6,8 +6,8 @@ namespace MMCA.Common.Application.Messaging;
 /// The transport integration events are published through across module or service boundaries.
 /// <c>OutboxProcessor</c> drains persisted outbox rows through it; it never writes the outbox
 /// itself, so application code publishes through
-/// <see cref="MMCA.Common.Application.Interfaces.Events.IEventBus"/>, which persists the outbox row,
-/// rather than depending on this interface or on a transport-specific client.
+/// <see cref="MMCA.Common.Application.Interfaces.Events.IEventBus"/> (which writes the outbox row
+/// whenever the outbox is enabled, always under a broker provider) rather than depending on this interface or on a transport-specific client.
 /// <para>
 /// Two implementations are provided in <c>MMCA.Common.Infrastructure</c>:
 /// <list type="bullet">
@@ -18,7 +18,8 @@ namespace MMCA.Common.Application.Messaging;
 ///   </item>
 ///   <item>
 ///     <c>BrokerMessageBus</c>: publishes through the selected broker transport
-///     (RabbitMQ in development, Azure Service Bus in production). Used by extracted
+///     (the built-in RabbitMQ and PostgreSQL transports, or one an adapter package registers,
+///     such as Azure Service Bus or Amazon SQS). Used by extracted
 ///     microservices. The transactional outbox semantics are preserved by
 ///     <c>OutboxProcessor</c>, which drains <c>OutboxMessage</c> entries through
 ///     whichever bus is registered, so with this one they reach the broker.

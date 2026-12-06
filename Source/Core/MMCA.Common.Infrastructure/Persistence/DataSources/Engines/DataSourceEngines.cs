@@ -12,8 +12,12 @@ namespace MMCA.Common.Infrastructure.Persistence.DataSources.Engines;
 /// facts about a closed enum that only Common can extend, so a DI extension point would buy no extensibility.
 /// </para>
 /// <para>
-/// Adding a fifth engine: one new <see cref="IDataSourceEngine"/> class plus one line in
-/// <see cref="Registered"/>.
+/// A fifth engine is one new <see cref="IDataSourceEngine"/> class plus one line in
+/// <see cref="Registered"/> for routing, but it also needs a <see cref="DataSource"/> value, a sealed
+/// context class, a configuration interface and base class, connection-string properties on
+/// <c>ConnectionStringSettings</c>, <c>DataSourceEntrySettings</c> and
+/// <c>TenantDataSourceOverrideSettings</c>, a <c>ConnectionStringSettingsValidator</c> case, and a
+/// <c>DesignTimeDbContextHelper</c> <c>Create</c> method.
 /// </para>
 /// </summary>
 internal static class DataSourceEngines

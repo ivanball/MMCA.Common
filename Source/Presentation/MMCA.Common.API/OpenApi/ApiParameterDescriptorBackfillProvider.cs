@@ -20,10 +20,11 @@ namespace MMCA.Common.API.OpenApi;
 /// <para>
 /// <c>Asp.Versioning.OpenApi</c> 10.2.1 does not account for it:
 /// <c>XmlCommentsTransformer.TransformAsync(OpenApiOperation, ...)</c> reads
-/// <c>arg.ParameterDescriptor.Name</c> without a null check, so the first URL-segment-versioned
-/// route turns <c>GET /openapi/{documentName}.json</c> into a <c>500</c> with a
-/// <see cref="NullReferenceException"/>. Because <c>AddCommonApiVersioning</c> enables
-/// <c>SubstituteApiVersionInUrl</c>, any consumer that adopts segment versioning would hit this.
+/// <c>arg.ParameterDescriptor.Name</c> without a null check, so in a host that references that
+/// package the first URL-segment-versioned route turns <c>GET /openapi/{documentName}.json</c> into
+/// a <c>500</c> with a <see cref="NullReferenceException"/>. The framework itself no longer
+/// references the package, but because <c>AddCommonApiVersioning</c> enables
+/// <c>SubstituteApiVersionInUrl</c>, a consumer that adds it and adopts segment versioning would hit this.
 /// </para>
 /// <para>
 /// The guard is deliberately general rather than special-casing the API version token: the null is

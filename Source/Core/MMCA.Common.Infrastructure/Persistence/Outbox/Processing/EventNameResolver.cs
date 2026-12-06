@@ -10,9 +10,8 @@ namespace MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
 /// dedup key (<c>IntegrationEventConsumer</c> and <c>UpcastingIntegrationEventConsumer</c>).
 /// <para>
 /// An event that declares <see cref="EventNameAttribute"/> is stored under that name, which no
-/// rename, namespace move, or assembly move changes. An event without the attribute keeps exactly
-/// the identity it had before this type existed: the assembly-qualified name in the outbox, the
-/// short type name in the inbox. That is what makes adoption opt-in and rows already in flight
+/// rename, namespace move, or assembly move changes. An event without the attribute keeps the
+/// default identity: the assembly-qualified name in the outbox, the short type name in the inbox. That is what makes adoption opt-in and rows already in flight
 /// unaffected.
 /// </para>
 /// </summary>
@@ -39,8 +38,8 @@ internal static class EventNameResolver
 
     /// <summary>
     /// Returns the name an outbox row stores for <paramref name="eventType"/>: the declared name
-    /// when present, otherwise the assembly-qualified name (falling back the same way the outbox
-    /// always has, for the exotic types that have no assembly-qualified or full name).
+    /// when present, otherwise the assembly-qualified name (falling back to the full name, then the
+    /// short name, for the exotic types that have no assembly-qualified or full name).
     /// </summary>
     /// <param name="eventType">The event type being persisted.</param>
     /// <returns>The stored event-type string.</returns>

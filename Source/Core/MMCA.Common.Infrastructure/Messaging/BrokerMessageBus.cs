@@ -29,7 +29,7 @@ namespace MMCA.Common.Infrastructure.Messaging;
 /// <see cref="BrokerHeaders"/> transport headers (event name, message id, content type), a Producer
 /// span on the <c>MMCA.Common.Messaging</c> source whose W3C <c>traceparent</c>/<c>tracestate</c>
 /// travel as headers, and the request context as the <see cref="MessageHeaders"/> origin headers (who
-/// raised the event, their roles, the tenant, the correlation id), read back by
+/// raised the event, their roles and permissions, the tenant, the correlation id), read back by
 /// <c>IntegrationEventConsumer</c> on the other side. The outbox processor restores each row's
 /// captured context onto this bus's scope before it publishes, so the headers describe the original
 /// request rather than the background poll that delivered it.

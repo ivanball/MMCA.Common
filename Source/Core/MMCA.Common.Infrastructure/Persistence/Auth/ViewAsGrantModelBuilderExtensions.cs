@@ -11,7 +11,7 @@ namespace MMCA.Common.Infrastructure.Persistence.Auth;
 /// <summary>
 /// Maps the <see cref="ViewAsGrant"/> table into a consumer's model (ADR-137). Applied by
 /// <see cref="ViewAsGrantModelContributor"/> to the one context whose source is named by
-/// <c>ViewAs:DataSourceName</c>, and only while <c>ViewAs:Enabled</c> is true, so a host that never
+/// <c>ViewAs:DataSourceName</c>, and only while <c>ViewAs:Enabled</c> and <c>ViewAs:HostsGrantStore</c> are true, so a host that never
 /// opts in keeps a byte-identical model (the refresh-session precedent).
 /// </summary>
 public static class ViewAsGrantModelBuilderExtensions

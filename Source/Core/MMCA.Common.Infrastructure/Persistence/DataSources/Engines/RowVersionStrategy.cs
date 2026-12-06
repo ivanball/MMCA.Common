@@ -2,8 +2,8 @@ namespace MMCA.Common.Infrastructure.Persistence.DataSources.Engines;
 
 /// <summary>
 /// How an engine maps and maintains the <c>RowVersion</c> optimistic-concurrency token; read by
-/// <c>ApplicationDbContext.ConfigureConcurrencyTokens</c> (mapping) and
-/// <c>AuditSaveChangesInterceptor</c> (stamping).
+/// <c>ApplicationDbContext.ConfigureConcurrencyTokens</c> (mapping), and
+/// <c>AuditSaveChangesInterceptor</c> and <c>EFRepository</c>'s bulk-update stamp (stamping).
 /// </summary>
 internal enum RowVersionStrategy
 {

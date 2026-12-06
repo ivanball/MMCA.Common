@@ -9,7 +9,7 @@ using MMCA.Common.Shared.Abstractions;
 namespace MMCA.Common.API.Middleware;
 
 /// <summary>
-/// A global action filter that catches controller actions which accidentally return a
+/// A global result filter that catches controller actions which accidentally return a
 /// <see cref="Result"/> or <see cref="Result{T}"/> object directly (e.g., <c>return Ok(result)</c>)
 /// when the result represents a failure. Without this filter, such responses would serialize
 /// the internal <see cref="Result"/> structure as a 200 OK JSON body — hiding the error.

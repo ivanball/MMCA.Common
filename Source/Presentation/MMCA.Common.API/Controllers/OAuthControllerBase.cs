@@ -25,7 +25,7 @@ namespace MMCA.Common.API.Controllers;
 
 /// <summary>
 /// OAuth2 authentication flow for external providers (Google, GitHub, Apple, and any configured
-/// generic OIDC provider), hoisted from the app hosts.
+/// generic OIDC provider).
 /// <para>
 /// Flow: challenge endpoint → provider login page → middleware handles callback at
 /// <c>/auth/callback/{provider}</c> (code exchange + state validation + cookie sign-in) →
@@ -145,7 +145,7 @@ public abstract class OAuthControllerBase(
     /// <summary>
     /// Initiates the sign-in flow of a configured generic OIDC provider (<c>OAuth:Oidc:&lt;Name&gt;</c>,
     /// registered by <see cref="ExternalAuthExtensions.AddExternalAuthProviders"/>), matched by name
-    /// ignoring case. The literal google, github and apple routes take precedence over this one, and
+    /// ignoring case. The literal google, github, apple, complete, exchange and discover routes take precedence over this one, and
     /// those names are reserved, so an OIDC provider can never shadow them. MAUI heads reach it through
     /// the same <c>auth/oauth/{provider}</c> URL the external auth broker already builds.
     /// </summary>
@@ -200,7 +200,7 @@ public abstract class OAuthControllerBase(
     /// <c>WebAuthenticator</c> window captures the single-use code and closes. Both redirects carry
     /// the single-use <c>code</c> and, when the challenge stashed one, the client's opaque
     /// <c>state</c> value echoed back, so the client can bind the completion to the attempt it
-    /// started. An empty allowlist (the default) preserves the web-only behavior exactly.
+    /// started. With an empty allowlist (the default) every completion redirects to <c>OAuth:UIBaseUrl</c>.
     /// </para>
     /// </summary>
     [HttpGet("complete")]
@@ -291,8 +291,8 @@ public abstract class OAuthControllerBase(
     /// UI's <c>/auth/oauth-complete</c> page out-of-band so tokens are never exposed in the redirect URL.
     /// The code is burned on first use; a missing, already-used, or expired code yields HTTP 400.
     /// <para>
-    /// With a distributed lock (the four-argument constructor), the read and the burn run inside
-    /// <c>lock:oauth-exchange:{code}</c>, so a code is redeemed once across every replica; a redeem
+    /// The read and the burn run inside the distributed lock <c>lock:</c> plus the code's cache key
+    /// (<c>lock:oauth-exchange:{code}</c> for an unbound flow), so a code is redeemed once across every replica; a redeem
     /// that cannot take the lock within five seconds also yields the HTTP 400 invalid-code answer.
     /// </para>
     /// <para>

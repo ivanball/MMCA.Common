@@ -9,9 +9,10 @@ namespace MMCA.Common.Infrastructure.Context;
 /// The framework's <see cref="CurrentUserService"/> answers entirely from
 /// <c>IHttpContextAccessor</c>, so a background execution has no principal at all: an
 /// <c>IRequiresPermission</c> command would be denied and every write it made would be stamped with
-/// the audit interceptor's system sentinel. The internal-command processor sets the principal it
-/// captured at schedule time here, before it resolves the handler, so the deferred execution sees
-/// exactly the identity the scheduling request had.
+/// the audit interceptor's system sentinel. Every background hop (an internal command, an outbox
+/// row, a broker message) sets the principal it captured here through <see cref="AmbientOrigin"/>,
+/// before it resolves the handler, so the deferred execution sees exactly the identity the
+/// originating request had.
 /// </para>
 /// </summary>
 /// <remarks>

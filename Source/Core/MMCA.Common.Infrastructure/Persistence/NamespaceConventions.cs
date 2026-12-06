@@ -11,12 +11,14 @@ namespace MMCA.Common.Infrastructure.Persistence;
 internal static class NamespaceConventions
 {
     /// <summary>
-    /// Derives the module name from an entity's namespace: the segment preceding <c>Domain</c>.
+    /// Derives the module name from an entity's namespace: the segment preceding <c>Domain</c>, or
+    /// failing that the segment preceding <c>Application</c>, <c>Infrastructure</c>, <c>API</c> or
+    /// <c>UI</c> at the fourth segment or later.
     /// E.g. <c>MMCA.Store.Sales.Domain.Orders</c> gives <c>"Sales"</c>;
     /// <c>MMCA.Modules.Catalog.Domain</c> gives <c>"Catalog"</c>.
     /// </summary>
     /// <param name="entityType">The entity CLR type.</param>
-    /// <returns>The module name, or <see langword="null"/> when the namespace has no <c>Domain</c> segment.</returns>
+    /// <returns>The module name, or <see langword="null"/> when the namespace has no qualifying layer segment.</returns>
     internal static string? GetModuleName(Type entityType) =>
         ModuleNameConventions.GetModuleName(entityType);
 }

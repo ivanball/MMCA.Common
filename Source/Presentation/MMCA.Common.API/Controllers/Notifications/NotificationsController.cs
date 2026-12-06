@@ -33,11 +33,11 @@ public sealed class NotificationsController(
     ICurrentUserService currentUserService) : ApiControllerBase
 {
     /// <summary>
-    /// Sends a push notification to all recipients (POST /api/notifications).
+    /// Sends a push notification to all recipients (POST /Notifications).
     /// Retry-safe on two levels that work together: <see cref="IdempotentAttribute"/> replays the
     /// original HTTP response for a repeated <c>Idempotency-Key</c>, and the same key is passed on
     /// as the command's <c>DedupKey</c> so the domain refuses a second send even when the filter's
-    /// cache is cold, evicted, or degraded (a restarted host, an expired 24h entry, an unreachable
+    /// cache is cold, evicted, or degraded (a restarted host, an entry past its retention window, an unreachable
     /// distributed cache). The filter alone protects the response; the DedupKey protects delivery.
     /// </summary>
     [HttpPost]
@@ -56,7 +56,7 @@ public sealed class NotificationsController(
         }
 
         // Carry the client's idempotency key into the domain. Absent or whitespace-only stays null,
-        // which is exactly the legacy behaviour (every send creates a new notification).
+        // and a null key means every send creates a new notification.
         string? dedupKey = null;
 #pragma warning disable S6932 // Idempotency-Key is protocol plumbing shared with IdempotencyFilter, not an action parameter: binding it with [FromHeader] would add it to the generated OpenAPI contract.
         if (Request.Headers.TryGetValue(IdempotencyHeaders.IdempotencyKey, out var keyValues))
@@ -74,7 +74,7 @@ public sealed class NotificationsController(
             : Created(new Uri(string.Create(CultureInfo.InvariantCulture, $"/notifications/{created.Id}"), UriKind.Relative), created);
     }
 
-    /// <summary>Gets push notification history (GET /api/notifications).</summary>
+    /// <summary>Gets push notification history (GET /Notifications).</summary>
     [HttpGet]
     [ProducesResponseType(typeof(PagedCollectionResult<PushNotificationDTO>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedCollectionResult<PushNotificationDTO>>> GetHistoryAsync(

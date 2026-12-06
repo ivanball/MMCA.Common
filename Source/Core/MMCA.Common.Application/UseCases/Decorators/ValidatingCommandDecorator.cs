@@ -21,9 +21,11 @@ namespace MMCA.Common.Application.UseCases.Decorators;
 /// all also means the caller sees every broken rule in one response instead of one per round trip.
 /// </para>
 /// <para>
-/// Placed between <see cref="CachingCommandDecorator{TCommand, TResult}"/> and
-/// <see cref="TransactionalCommandDecorator{TCommand, TResult}"/> in the decorator pipeline
-/// so that invalid commands short-circuit before a database transaction is started.
+/// Placed inside <see cref="CachingCommandDecorator{TCommand, TResult}"/> (inside
+/// <see cref="LoggingCommandDecorator{TCommand, TResult}"/> when the host has not opted into query
+/// caching) and outside <see cref="TimeoutCommandDecorator{TCommand, TResult}"/> and
+/// <see cref="TransactionalCommandDecorator{TCommand, TResult}"/>, so an invalid command
+/// short-circuits before its execution budget starts and before a database transaction is started.
 /// </para>
 /// </summary>
 /// <typeparam name="TCommand">The command type to validate.</typeparam>

@@ -180,7 +180,7 @@ public static class DesignTimeDbContextHelper
         services.AddSingleton<AuditTrailSaveChangesInterceptor>();
 
         // The optional tables (ADR-148). Each Enable* flag adds the SAME contributor the feature's
-        // AddX call registers at runtime, over settings that say "on, here", and the contributor
+        // AddX call (or AddInfrastructure) registers at runtime, over settings that say "on, here", and the contributor
         // still decides through its own AppliesTo (so the job table still lands on Default only). A
         // flag left off adds nothing, which is exactly a host that never opted in. The source name
         // is the PHYSICAL one THIS context resolved to, never the logical one asked for: a consumer

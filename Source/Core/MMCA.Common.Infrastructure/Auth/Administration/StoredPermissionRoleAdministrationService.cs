@@ -22,7 +22,7 @@ namespace MMCA.Common.Infrastructure.Auth.Administration;
 /// listed exactly once.
 /// </para>
 /// <para>
-/// <b>Two refusals on a set.</b> The catalog is a closed list, so a permission outside it is a typo
+/// <b>Two of the three refusals on a set</b> (the third, the privilege ceiling, follows). The catalog is a closed list, so a permission outside it is a typo
 /// rather than an intent (<c>PermissionGrant.UnknownPermission</c>). And
 /// <see cref="AdministrationPermissions.ManageRoles"/> is refused outright
 /// (<c>PermissionGrant.ManageRolesMustBeCompiled</c>): granting the key to this surface from inside

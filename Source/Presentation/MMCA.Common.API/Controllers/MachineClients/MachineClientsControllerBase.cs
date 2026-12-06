@@ -33,6 +33,8 @@ namespace MMCA.Common.API.Controllers.MachineClients;
 /// <para>
 /// <b>Refusals a client has to expect:</b> <c>MachineClients.RoleNotAllowed</c> (400) for a role that
 /// grants <c>users:view-as</c>, <c>users:manage</c>, <c>roles:manage</c> or <c>clients:manage</c>,
+/// <c>MachineClients.RoleRequired</c>, <c>MachineClients.NameInvalid</c> and
+/// <c>MachineClients.SecretExpiryInvalid</c> (400) on create,
 /// <c>UserAdministration.PrivilegeCeiling</c> (403) on create and rotate when the client's role grants
 /// a permission the caller does not hold (evaluated as the permission authorization handler evaluates
 /// it; a host with no permission registry applies no ceiling), <c>MachineClients.NotFound</c> (404),

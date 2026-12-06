@@ -6,7 +6,7 @@ namespace MMCA.Common.Infrastructure.Persistence.Configuration.EntityTypeConfigu
 /// <summary>
 /// Azure Cosmos DB entity configuration base — a thin shim that fixes the engine to
 /// <see cref="DataSource.CosmosDB"/>. All mapping logic (per-module container, entity-Id partition
-/// key, client-side Id generation) lives in the engine-aware
+/// key, ids assigned by the entity itself, never by the store) lives in the engine-aware
 /// <see cref="EntityTypeConfiguration{TEntity, TIdentifierType}"/>, which reads the
 /// <see cref="UseDataSourceAttribute"/> this shim carries. Deriving from this base is equivalent to
 /// deriving from <see cref="EntityTypeConfiguration{TEntity, TIdentifierType}"/> and annotating the

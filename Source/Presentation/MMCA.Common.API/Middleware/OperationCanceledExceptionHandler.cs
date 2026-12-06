@@ -25,7 +25,7 @@ namespace MMCA.Common.API.Middleware;
 /// <para>
 /// The same holds on the write path: during <c>SaveChanges</c> EF Core wraps the provider's report in a
 /// <see cref="DbUpdateException"/>, which is neither of the two types above, so without its own match a
-/// client abort inside a save reached <see cref="DbUpdateExceptionHandler"/> and was answered
+/// client abort inside a save would reach <see cref="DbUpdateExceptionHandler"/> and be answered
 /// 409 "data conflict" with an Error log. A <see cref="DbUpdateException"/> whose inner exception is a
 /// <see cref="DbException"/> or an <see cref="OperationCanceledException"/> is therefore claimed too,
 /// under the same aborted-request guard, so a genuine conflict on a live request still gets its 409.

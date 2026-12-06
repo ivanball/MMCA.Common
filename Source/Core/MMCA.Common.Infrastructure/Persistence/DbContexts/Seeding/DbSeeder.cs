@@ -56,6 +56,7 @@ public abstract class DbSeeder
     /// both pass the existence check and both insert; the slower save is rejected by the unique index
     /// or the primary key. That rejection is not a fault: the winner wrote the very rows this run meant
     /// to write. On such a violation every pending entry of each context the failed save touched is
+    /// detached, when the failure carries a <see cref="DbUpdateException"/>; otherwise nothing is
     /// detached (a failed save rolls back as a whole, so everything still pending there belongs to it;
     /// left tracked, the scoped context would replay the same rejected insert on the next save and fail
     /// again), and the method returns <see langword="false"/>: the rows are the concurrent run's, and the
@@ -63,9 +64,10 @@ public abstract class DbSeeder
     /// act on it). Every other save failure propagates.
     /// </para>
     /// <para>
-    /// The violation is classified by the unit of work's registered
-    /// <see cref="IUniqueConstraintViolationDetector"/> when it exposes one (the host's engine-aware
-    /// choice), else by <see cref="SqlServerUniqueConstraintViolationDetector"/>.
+    /// The violation is classified by the unit of work when it implements
+    /// <see cref="IUniqueConstraintViolationDetector"/> (the framework <c>UnitOfWork</c> does, through
+    /// the host's registered detector, classifying nothing when none is registered), else by
+    /// <see cref="SqlServerUniqueConstraintViolationDetector"/>.
     /// </para>
     /// </remarks>
     /// <param name="unitOfWork">The unit of work holding the pending seed rows.</param>
@@ -100,7 +102,8 @@ public abstract class DbSeeder
             .IsUniqueConstraintViolation(exception);
 
     /// <summary>
-    /// Detaches every pending entry of each context the failed save touched. A failed save rolls
+    /// Detaches every pending entry of each context the failed save touched (when the failure carries
+    /// a <see cref="DbUpdateException"/>; otherwise nothing is detached). A failed save rolls
     /// back as a whole, so everything still pending there belongs to it (the rejected rows and any
     /// rows captured with them); left tracked, the scoped context would replay the same rejected
     /// insert on the next save and fail again.

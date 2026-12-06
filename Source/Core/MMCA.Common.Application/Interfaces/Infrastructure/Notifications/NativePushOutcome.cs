@@ -2,19 +2,28 @@ namespace MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
 
 /// <summary>
 /// What one <see cref="INativePushSender.SendToUsersAsync"/> call achieved (ADR-044): per platform,
-/// how many sends succeeded and how many failed, in the unit the provider reports, plus the first
-/// failure. A sender returns this instead of throwing, so a failing platform is visible to the
+/// where the provider can attribute sends to one, how many succeeded and how many failed, in the
+/// unit the provider reports, plus the first failure. A sender returns this instead of throwing, so a failing platform is visible to the
 /// caller without stopping the other platform or the other legs.
 /// </summary>
 public sealed record NativePushOutcome
 {
-    /// <summary>Gets the outcome of a call that attempted nothing (no adapter, or no installations).</summary>
+    /// <summary>
+    /// Gets the outcome of a call that attempted nothing (the no-op default sender returns it; an
+    /// adapter may report an empty attempt as its own instance with no counts).
+    /// </summary>
     public static NativePushOutcome None { get; } = new();
 
-    /// <summary>Gets the Android (FCM) counts, or null when nothing was attempted on Android.</summary>
+    /// <summary>
+    /// Gets the Android (FCM) counts, or null when nothing was attempted on that platform or the
+    /// provider cannot attribute sends to one (the FCM adapter reports none).
+    /// </summary>
     public NativePushPlatformCounts? Android { get; init; }
 
-    /// <summary>Gets the Apple (APNs) counts, or null when nothing was attempted on Apple.</summary>
+    /// <summary>
+    /// Gets the Apple (APNs) counts, or null when nothing was attempted on that platform or the
+    /// provider cannot attribute sends to one (the FCM adapter reports none).
+    /// </summary>
     public NativePushPlatformCounts? Apple { get; init; }
 
     /// <summary>Gets the unit the counts are expressed in, as the provider reports them.</summary>

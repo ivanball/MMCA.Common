@@ -18,10 +18,10 @@ public sealed class OutboxMessage
     /// contract another process deserializes by shape, so a reference cycle in it is a modelling
     /// error (in practice an entity graph put on the wire), and the default reference handling
     /// refuses it with a <see cref="JsonException"/> at write time, inside the save that raised the
-    /// event. Ignoring the cycle instead wrote the back-reference as <see langword="null"/>, so the
-    /// row looked healthy and the consumer silently received an event with data missing. The
-    /// architecture rule <c>IntegrationEventPayloadsHoldNoEntities</c> catches the usual cause at
-    /// build time. Rows written under the old cycle-ignoring options carry no reference metadata,
+    /// event. Ignoring the cycle instead would write the back-reference as <see langword="null"/>, so
+    /// the row would look healthy and the consumer would silently receive an event with data missing.
+    /// The architecture rule <c>IntegrationEventPayloadsHoldNoEntities</c> catches the usual cause at
+    /// build time. Rows written under cycle-ignoring options carry no reference metadata,
     /// so they still read back with these. Internal so the broker wire serializes with this same
     /// instance (<c>BrokerWire.JsonOptions</c>): one options object, so the two hops cannot drift.
     /// </summary>
@@ -62,7 +62,7 @@ public sealed class OutboxMessage
     /// <summary>
     /// Gets or sets the UTC timestamp until which this row is leased to one processor replica.
     /// Rows with an unexpired lease are skipped by other replicas' polls, making scale-out safe
-    /// by construction (before the lease, two replicas could drain the same rows and
+    /// by construction (without the lease, two replicas would drain the same rows and
     /// double-dispatch every event). Null or expired means unclaimed.
     /// </summary>
     public DateTime? LockedUntil { get; set; }
@@ -84,9 +84,9 @@ public sealed class OutboxMessage
     /// which clears this column and <see cref="DeadLetterReason"/>.
     /// <para>
     /// An explicit state rather than a reading of <see cref="RetryCount"/> against
-    /// <c>Outbox:MaxRetries</c>: with the implicit rule, raising the setting silently replayed every
-    /// dead letter the old value had produced, and lowering it silently abandoned rows that were
-    /// still pending. Now the setting only decides WHEN a failing row is abandoned; whether a row IS
+    /// <c>Outbox:MaxRetries</c>: with an implicit rule, raising the setting would silently replay every
+    /// dead letter the old value had produced, and lowering it would silently abandon rows that were
+    /// still pending. The setting only decides WHEN a failing row is abandoned; whether a row IS
     /// abandoned is recorded on the row. The dead-letter retention window runs from this stamp.
     /// </para>
     /// </summary>

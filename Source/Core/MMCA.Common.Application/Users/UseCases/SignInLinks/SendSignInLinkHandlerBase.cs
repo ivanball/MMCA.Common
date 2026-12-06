@@ -27,11 +27,12 @@ namespace MMCA.Common.Application.Users.UseCases.SignInLinks;
 /// <b>Anti-enumeration is the whole point of the success-always rule</b>, exactly as in
 /// <c>ForgotPasswordHandlerBase</c>: the inline dispatch never looks the address up. With the feature
 /// enabled it writes one queue row and answers success (a failure to write the row, which does not
-/// depend on the address, is returned); with it disabled it answers success and schedules nothing.
+/// depend on the address, is returned); with it disabled (<c>Enabled</c> false, or no <c>SignInUrl</c>)
+/// it answers success and schedules nothing.
 /// </para>
 /// <para>
 /// <b>The scheduled execution</b> (<see cref="InternalCommandExecution.IsActive"/>) resolves the
-/// account and sends. A disabled feature, a malformed address, an address with no account and a
+/// account and sends. A disabled feature (<c>Enabled</c> false, or no <c>SignInUrl</c>), a malformed address, an address with no account and a
 /// throttled request complete the row without an email (every row comes from an anonymous request,
 /// so a throttle refusal is the limit doing its job); a failed send propagates, so the row is retried
 /// with backoff and dead-lettered, visibly, if it never clears. The token is issued on this path

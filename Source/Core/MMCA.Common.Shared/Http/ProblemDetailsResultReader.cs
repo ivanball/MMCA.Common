@@ -23,9 +23,11 @@ namespace MMCA.Common.Shared.Http;
 ///   <item>
 ///     <b>MMCA error array.</b> The shape emitted by <c>ApiControllerBase.HandleFailure</c> and
 ///     <c>UnhandledResultFailureFilter</c>: an <c>errors</c> extension holding an array of objects
-///     with <c>code</c>, <c>message</c>, <c>type</c>, <c>source</c>, <c>target</c>. Every field
-///     round-trips, and <c>type</c> is parsed back into <see cref="ErrorType"/>, so this path is
-///     lossless.
+///     with <c>code</c>, <c>message</c>, <c>type</c>, <c>source</c>, <c>target</c>. Each of those
+///     fields is read back, and <c>type</c> is parsed back into <see cref="ErrorType"/>. Two things
+///     do not round-trip: <c>message</c> arrives as the edge localized it, and
+///     <see cref="Error.RetryAfter"/> is not in the array (it travels only as a
+///     <c>Retry-After</c> header), so the rebuilt errors carry none.
 ///   </item>
 ///   <item>
 ///     <b>Validation dictionary.</b> The standard ASP.NET Core shape emitted by
@@ -37,7 +39,8 @@ namespace MMCA.Common.Shared.Http;
 ///   </item>
 ///   <item>
 ///     <b>Plain Problem Details.</b> No <c>errors</c> extension at all, as emitted by
-///     <c>GlobalExceptionHandler</c>: a single
+///     <c>GlobalExceptionHandler</c> (except its commit-outcome-unknown 500, which carries the
+///     MMCA error array of case 1): a single
 ///     <see cref="Error"/> is synthesized with <c>Code</c> = <c>"Http.{status}"</c> and
 ///     <c>Message</c> taken from <c>detail</c>, then <c>title</c>.
 ///   </item>

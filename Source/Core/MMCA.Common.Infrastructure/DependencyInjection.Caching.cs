@@ -104,13 +104,16 @@ public static partial class DependencyInjection
                 return MemoryCacheService.CreateOwned(sp.GetService<IOptions<CacheSettings>>());
             });
 
-            // Cross-replica mutual exclusion, registered alongside the cache because all five
+            // Cross-replica mutual exclusion, registered alongside the cache because five
             // in-framework callers pair the two: the API idempotency filter guards its execute-then-store
             // window, password-reset token redemption guards its read, compare and remove of one cache
             // record, the two-factor authenticator guards its read, compare and write of an account's
             // last accepted time step, OAuthControllerBase guards its
             // read-and-burn of a single-use exchange code, and PasskeyChallenges guards each challenge
-            // redemption and each account's passkey deletes. Redis when a multiplexer is
+            // redemption and each account's passkey deletes. Other callers take it without the cache:
+            // PermissionRoleEditUnit and the periodic cleanup services' cycle lock (outbox,
+            // internal-command, refresh-session, notification and PostgreSQL dead-letter cleanup).
+            // Redis when a multiplexer is
             // registered, process-local (and warn-once) otherwise, mirroring the cache above.
             services.TryAddSingleton<IDistributedLock>(sp =>
             {
@@ -228,7 +231,7 @@ public static partial class DependencyInjection
                 var multiplexer = sp.GetService<IConnectionMultiplexer>();
                 var keyNamespace = CacheKeyNamespace.From(sp);
 
-                // Cross-service keys (the soft-deleted-user marker) get the namespace every service of
+                // Cross-service keys (the soft-deleted-user and view-as ended markers) get the namespace every service of
                 // the deployment shares, so Identity's write is the entry every other service reads.
                 return new HybridCacheService(
                     sp.GetRequiredService<HybridCache>(),

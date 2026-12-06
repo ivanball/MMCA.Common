@@ -23,7 +23,7 @@ namespace MMCA.Common.API.Controllers.Administration;
 ///     : FeatureFlagsControllerBase(service);
 /// </code>
 /// <para>
-/// <c>AddReloadableFeatureFlags()</c> registers the service. Each service of a multi-service host mounts
+/// <c>AddReloadableFeatureFlags(configuration, flagAssemblies)</c> registers the service. Each service of a multi-service host mounts
 /// its own derived controller, because each owns its overrides in its own database; the shared UI page
 /// lists them together from a configured list of route prefixes.
 /// </para>

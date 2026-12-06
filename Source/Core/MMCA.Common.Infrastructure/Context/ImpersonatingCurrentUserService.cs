@@ -7,9 +7,11 @@ namespace MMCA.Common.Infrastructure.Context;
 
 /// <summary>
 /// Decorates whatever <see cref="ICurrentUserService"/> the host registered so a scope carrying a
-/// <see cref="ScopedUserOverride"/> answers from that principal instead. With no override set every
-/// member reads straight through to the inner service, so an HTTP request behaves exactly as it did
-/// before this type existed.
+/// <see cref="ScopedUserOverride"/> answers from that principal instead. With no override set,
+/// <see cref="User"/>, <see cref="UserId"/>, <see cref="Role"/> and <see cref="GetClaimValue{T}"/> read
+/// straight through to the inner service (<c>Roles</c> and <c>IsInRole</c> are the interface defaults
+/// computed from them), so an HTTP request answers as the inner service does unless that service
+/// overrides <c>Roles</c> or <c>IsInRole</c>.
 /// <para>
 /// Registered as a decorator rather than as a replacement: a host that registered its own
 /// <see cref="ICurrentUserService"/> keeps it and simply gains the override behavior.

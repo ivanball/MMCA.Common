@@ -21,8 +21,9 @@ internal static class BatchedDelete
     /// Deletes every row matching <paramref name="predicate"/>, a batch at a time, and reports the
     /// total. Cancellation is observed between batches and THROWS
     /// <see cref="OperationCanceledException"/> after the partial count is reported, so a stopped
-    /// sweep never reads as a completed one: the scheduler records the run as not succeeded and keeps
-    /// it due, and the next sweep carries on from what is left.
+    /// sweep never reads as a completed one: the scheduled job runner records no outcome and leaves the
+    /// occurrence due (re-claimed once its lease expires), a periodic service's loop ends with the host,
+    /// and the next sweep carries on from what is left.
     /// </summary>
     /// <typeparam name="TEntity">The row type (see <see cref="DeleteBatchesAsync"/> for what is allowed).</typeparam>
     /// <typeparam name="TOrderKey">The type of the column the sweep orders by.</typeparam>

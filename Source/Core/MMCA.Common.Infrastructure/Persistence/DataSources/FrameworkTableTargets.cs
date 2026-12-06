@@ -13,8 +13,9 @@ namespace MMCA.Common.Infrastructure.Persistence.DataSources;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The outbox processor, the internal-command processor, both cleanup services, both operator
-/// surfaces and the audit-trail sweep all ask this one question, so the answer lives here rather than
+/// The outbox processor, the shared internal-command processor and each dedicated internal-command
+/// lane, both cleanup services, both operator surfaces and the audit-trail sweep all ask this one
+/// question, so the answer lives here rather than
 /// being re-derived from the registry, the resolver and the tenancy settings inside each of them.
 /// </para>
 /// <para>

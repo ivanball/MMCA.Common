@@ -10,7 +10,10 @@ namespace MMCA.Common.Shared.FeatureFlags;
 /// <param name="Groups">The targeted groups; empty unless the mode is targeting.</param>
 /// <param name="Reason">Why the override exists.</param>
 /// <param name="ChangedOn">The UTC instant the override was last written.</param>
-/// <param name="ChangedBy">The user who last wrote it, or the system sentinel.</param>
+/// <param name="ChangedBy">
+/// The user who last wrote it, or the default identifier value when the write carried no user (a
+/// system write, stamped by the audit interceptor).
+/// </param>
 public sealed record FeatureFlagOverrideResponse(
     string Name,
     FeatureFlagOverrideMode Mode,

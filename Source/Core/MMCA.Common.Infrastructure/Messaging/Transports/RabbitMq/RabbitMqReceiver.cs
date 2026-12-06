@@ -230,8 +230,8 @@ internal sealed partial class RabbitMqReceiver : BackgroundService
                     new KeyValuePair<string, object?>("transport", "rabbitmq"),
                     new KeyValuePair<string, object?>("queue", _queue));
 
-                // A settle that fails every time (a least-privilege user that may not publish to the
-                // retry or dead-letter exchange, say) would otherwise be redelivered at once, in a hot
+                // A settle that fails every time (a least-privilege user that may not publish through
+                // the default exchange to the delay or error queue, say) would otherwise be redelivered at once, in a hot
                 // loop. Holding the delivery for the backoff also holds its prefetch slot, which slows
                 // this consumer down while the cause lasts. A stopping host requeues at once.
                 await BackOffAsync(stoppingToken).ConfigureAwait(false);

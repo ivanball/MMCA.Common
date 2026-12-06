@@ -27,9 +27,13 @@ namespace MMCA.Common.API.Controllers;
 /// architecture gate lists them explicitly.
 /// </para>
 /// <para>
-/// <b>Send answers 202 on every well-formed request.</b> The handler treats an unknown address and an
-/// already-confirmed one as success, so the response never reveals which addresses hold accounts; only
-/// a malformed payload reaches 400, through the request validator.
+/// <b>Send answers 202 on a well-formed request whether or not the address holds an account.</b>
+/// The handler treats an unknown address and an already-confirmed one alike, so the response never
+/// reveals which addresses hold accounts; only a malformed payload (400, through the request
+/// validator), the per-IP rate limit (429), a failure to queue the work, or, for a request carrying
+/// an <c>Idempotency-Key</c>, the idempotency filter's 422 (key reused with a different payload or
+/// target) or 409 (duplicate still in flight) answers otherwise. None of these depends on whether
+/// the address holds an account.
 /// </para>
 /// <para>
 /// The commands stay app-side (<typeparamref name="TSendCommand"/> / <typeparamref name="TConfirmCommand"/>),
@@ -69,8 +73,11 @@ public abstract class EmailConfirmationControllerBase<TSendCommand, TConfirmComm
     protected abstract TConfirmCommand CreateConfirmCommand(ConfirmEmailRequest request);
 
     /// <summary>
-    /// Sends a confirmation link to an address. Answers 202 on a well-formed request, whether or not
-    /// the address holds an account and whether or not it is already confirmed.
+    /// Sends a confirmation link to an address. Answers 202 on a well-formed request whether or not
+    /// the address holds an account and whether or not it is already confirmed; besides the per-IP
+    /// rate limit (429) and, with an <c>Idempotency-Key</c>, the idempotency filter's 409/422, only a
+    /// malformed payload (400) or a failure to queue the work, which does not depend on the address,
+    /// answers otherwise.
     /// </summary>
     /// <param name="request">The address to send to.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

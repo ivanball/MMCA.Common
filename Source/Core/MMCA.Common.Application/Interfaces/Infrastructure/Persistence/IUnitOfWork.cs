@@ -4,8 +4,10 @@ namespace MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 
 /// <summary>
 /// Coordinates persistence across multiple repositories within a single database context.
-/// <see cref="SaveChangesAsync"/> persists all pending changes and dispatches domain events
-/// raised by tracked aggregates.
+/// <see cref="SaveChangesAsync"/> persists all pending changes and dispatches local domain events
+/// raised by tracked aggregates (after commit when a transaction is open; integration events are
+/// left to the outbox when it is enabled on a relational engine, and dispatched in-process with the
+/// rest when it is off or the engine has no outbox table (Cosmos)).
 /// </summary>
 public interface IUnitOfWork : IDisposable, IAsyncDisposable
 {
@@ -30,7 +32,12 @@ public interface IUnitOfWork : IDisposable, IAsyncDisposable
         where TEntity : AuditableBaseEntity<TIdentifierType>
         where TIdentifierType : notnull;
 
-    /// <summary>Persists all pending changes and dispatches domain events.</summary>
+    /// <summary>
+    /// Persists all pending changes and dispatches local domain events (after commit when a
+    /// transaction is open; integration events are left to the outbox when it is enabled on a
+    /// relational engine, and dispatched in-process with the rest when it is off or the engine has no
+    /// outbox table (Cosmos)).
+    /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The number of state entries written to the database.</returns>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

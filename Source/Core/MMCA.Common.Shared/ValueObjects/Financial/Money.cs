@@ -108,7 +108,7 @@ public sealed record Money : ValueObject, IJsonOnDeserialized
         if (currency == Currency.None)
             return Result.Failure<Money>(NoCurrency);
 
-        if (amount != Math.Round(amount, currency.MinorUnits, MidpointRounding.ToZero))
+        if (!FitsScale(amount, currency.MinorUnits))
         {
             return Result.Failure<Money>(ExcessScale
                 .WithSource(nameof(Create))
@@ -117,6 +117,30 @@ public sealed record Money : ValueObject, IJsonOnDeserialized
 
         return Result.Success(new Money(amount, currency));
     }
+
+    /// <summary>
+    /// Determines whether <paramref name="amount"/> needs no more decimal places than
+    /// <paramref name="minorUnits"/>: the scale rule <see cref="Create"/> applies, for a caller that
+    /// holds a bare amount and a minor-unit count rather than a <see cref="Money"/> (a configured
+    /// threshold, a validator over a request field). Trailing zeros do not count: 10.500 fits two
+    /// minor units (it equals 10.50), 10.005 does not.
+    /// </summary>
+    /// <param name="amount">The amount to check.</param>
+    /// <param name="minorUnits">The allowed number of decimal places, from 0 to 28 (e.g. <see cref="Financial.Currency.MinorUnits"/>).</param>
+    /// <returns><see langword="true"/> when the amount carries no excess decimal places.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="minorUnits"/> is less than 0 or greater than 28.</exception>
+    public static bool FitsScale(decimal amount, int minorUnits) =>
+        amount == Math.Round(amount, minorUnits, MidpointRounding.ToZero);
+
+    /// <summary>
+    /// Determines whether this amount needs no more decimal places than its currency's
+    /// <see cref="Financial.Currency.MinorUnits"/>, the rule <see cref="Create"/> enforces. A value
+    /// built by <see cref="Create"/> always fits; one deserialized from JSON may not, because the
+    /// round-trip constructor does not check scale. A method rather than a property on purpose: a property
+    /// would be serialized with every <see cref="Money"/> and change the API's response shape.
+    /// </summary>
+    /// <returns><see langword="true"/> when the amount carries no excess decimal places.</returns>
+    public bool FitsCurrencyScale() => FitsScale(Amount, Currency.MinorUnits);
 
     /// <summary>
     /// Adds two money values. Throws <see cref="InvalidOperationException"/> on currency mismatch.

@@ -14,7 +14,7 @@ namespace MMCA.Common.Application.UseCases.Crud;
 /// <remarks>
 /// Reach for the base class instead the moment a create needs something of its own: a pre-map step
 /// that resolves an app-assigned key or runs a cross-aggregate check (<c>PrepareAsync</c>), a
-/// module-specific log message (<c>LogCreated</c>), a post-commit publish (<c>OnCreatedAsync</c>), or
+/// module-specific log message (<c>LogCreated</c>), a post-save publish (<c>OnCreatedAsync</c>), or
 /// the manual-id retry loop. Those are exactly the reasons the base exists; this type is the floor
 /// beneath them, and it is sealed because the base, not this, is the extension point.
 /// </remarks>

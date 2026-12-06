@@ -8,9 +8,9 @@ using MMCA.Common.Shared.Auth.Requests;
 namespace MMCA.Common.Application.Auth;
 
 /// <summary>
-/// Parameter object bundling the FluentValidation validators for the authentication workflows.
-/// Collapsing three closely-related dependencies into one keeps the app's
-/// <c>AuthenticationService</c> below the application-service constructor-arity ceiling
+/// Parameter object bundling the authentication workflows' collaborators: the three FluentValidation
+/// request validators, the logger, the optional Terms of Service options and the optional
+/// second-factor challenge. Collapsing them into one keeps the app's <c>AuthenticationService</c> below the application-service constructor-arity ceiling
 /// (a god-class guardrail) without sacrificing per-request validation. The request DTOs already
 /// live in <c>MMCA.Common.Shared.Auth</c>, so the bundle is app-agnostic.
 /// </summary>

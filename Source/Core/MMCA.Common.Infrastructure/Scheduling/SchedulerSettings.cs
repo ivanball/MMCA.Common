@@ -10,8 +10,7 @@ namespace MMCA.Common.Infrastructure.Scheduling;
 /// <remarks>
 /// <see cref="Enabled"/> is the single gate: it decides both whether the runner does any work and
 /// whether the <c>ScheduledJobs</c> table is mapped into the model at all. A host that leaves it
-/// false has exactly the model it had before the scheduler existed, so its migrations never see
-/// the table.
+/// false has no <c>ScheduledJobs</c> table in its model, so its migrations never see the table.
 /// </remarks>
 public sealed class SchedulerSettings
 {
@@ -28,7 +27,8 @@ public sealed class SchedulerSettings
     /// <summary>
     /// Gets the fallback polling interval in seconds. The runner normally sleeps until the earliest
     /// due job (the smart wait), so this only bounds how long it can sleep when the next occurrence
-    /// is far away, and how quickly it notices a configuration-driven schedule change.
+    /// is far away. A configuration-driven schedule change is not picked up by polling: it applies
+    /// when the host restarts (see <see cref="ScheduledJobOverrideSettings.Cron"/>).
     /// </summary>
     [Range(1, 3600)]
     public int PollingIntervalSeconds { get; init; } = 30;

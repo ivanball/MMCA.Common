@@ -26,9 +26,10 @@ public interface IUserSessionsAdministrationService
 
     /// <summary>
     /// Returns <paramref name="userId"/>'s sign-in history: one row per sign-in, ended ones included
-    /// with how they ended, newest first, capped at the newest 50, each with
+    /// with how they ended, plus, when view-as is enabled, one view-as row per support grant on the
+    /// account, merged newest first and capped together at the newest 50 rows, each with
     /// <see cref="SignInSummaryResponse.IsCurrent"/> false. View only, like the session list. A user
-    /// with no retained sessions, or no such user, yields an empty list.
+    /// with no retained sessions and no view-as grants, or no such user, yields an empty list.
     /// </summary>
     /// <param name="userId">The account whose sign-ins to list.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

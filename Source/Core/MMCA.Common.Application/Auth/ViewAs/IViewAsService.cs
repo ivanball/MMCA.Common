@@ -11,8 +11,8 @@ public interface IViewAsService
 {
     /// <summary>
     /// Grants <paramref name="staffUserId"/> a read-only view of <paramref name="targetUserId"/> and
-    /// mints its token. Refused for the caller themselves, a missing or soft-deleted account, and an
-    /// account that itself holds <c>users:view-as</c>.
+    /// mints its token. Refused for the caller themselves, a missing or soft-deleted account, a machine
+    /// client's service account, a locked account, and an account that itself holds <c>users:view-as</c>.
     /// </summary>
     /// <param name="staffUserId">The staff user asking.</param>
     /// <param name="targetUserId">The account to view.</param>

@@ -5,22 +5,21 @@ using Microsoft.Extensions.Logging;
 namespace MMCA.Common.Infrastructure.Mail;
 
 /// <summary>
-/// Resolves whether the SMTP client negotiates TLS, in the same three steps
-/// <c>AddForwardedJwtBearer</c> resolves <c>RequireHttpsMetadata</c>: explicit setting, then
-/// configuration, then secure outside Development.
+/// Resolves whether the SMTP client negotiates TLS the way <c>AddForwardedJwtBearer</c> resolves
+/// <c>RequireHttpsMetadata</c>, minus its explicit-argument step: the <c>Smtp:EnableSsl</c> key when
+/// it is set, otherwise secure outside Development.
 /// </summary>
 /// <remarks>
 /// <para>
-/// SEC-Common-54. <see cref="SmtpSettings.EnableSsl"/> is a plain <see langword="bool"/>, so an
-/// adopter who configured <c>Smtp:Host</c>, <c>Username</c> and <c>Password</c> for a hosted relay
-/// and simply omitted <c>EnableSsl</c> got a cleartext, authenticated SMTP session: an on-path
-/// observer captured the relay credentials and every message body, including the single-use
-/// password-reset token and link the framework's own forgot-password handler sends. Nothing
-/// validated or warned.
+/// SEC-Common-54. <see cref="SmtpSettings.EnableSsl"/> is a plain <see langword="bool"/>, so reading it
+/// alone would give an adopter who configured <c>Smtp:Host</c>, <c>Username</c> and <c>Password</c> for
+/// a hosted relay and simply omitted <c>EnableSsl</c> a cleartext, authenticated SMTP session: an
+/// on-path observer would capture the relay credentials and every message body, including the
+/// single-use password-reset token and link the framework's own forgot-password handler sends.
 /// </para>
 /// <para>
-/// The default is now TLS outside Development. Local development still targets MailDev, which offers
-/// no TLS, so Development keeps the old default and a Development host needs no configuration.
+/// The default is TLS outside Development. Local development targets MailDev, which offers no TLS,
+/// so Development defaults to off and a Development host needs no configuration.
 /// </para>
 /// </remarks>
 public static partial class SmtpTransportSecurity
@@ -36,7 +35,7 @@ public static partial class SmtpTransportSecurity
     /// <returns><see langword="true"/> when the SMTP session must negotiate TLS.</returns>
     public static bool Resolve(IConfiguration? configuration, IHostEnvironment? environment)
     {
-        // Step 1 and 2 are one read: the settings object cannot distinguish "configured false" from
+        // Step 1, the configured key: the settings object cannot distinguish "configured false" from
         // "never configured", so the presence of the KEY is what the decision turns on.
         var configured = configuration?[EnableSslConfigKey];
         if (!string.IsNullOrWhiteSpace(configured) && bool.TryParse(configured, out var explicitValue))
@@ -44,7 +43,7 @@ public static partial class SmtpTransportSecurity
             return explicitValue;
         }
 
-        // Step 3: secure unless the host says it is Development.
+        // Step 2: secure unless the host says it is Development.
         return environment?.IsDevelopment() != true;
     }
 

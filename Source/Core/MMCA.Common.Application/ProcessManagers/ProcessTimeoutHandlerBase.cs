@@ -11,8 +11,9 @@ namespace MMCA.Common.Application.ProcessManagers;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Every outcome completes the internal command row with <see cref="Result.Success()"/> except a
-/// save failure that is not a concurrency conflict, which propagates so the row retries with backoff.
+/// Every outcome completes the internal command row with <see cref="Result.Success()"/> except an
+/// exception: a save failure that is not a concurrency conflict, or any failure loading the process
+/// or resolving the timeout, propagates so the row retries with backoff.
 /// A missing process, a timeout that does not apply, an early (stale or re-armed) row and a refused
 /// transition are all decided by stored state, so retrying them cannot change the outcome. A lost
 /// concurrency race means another writer already moved the process.

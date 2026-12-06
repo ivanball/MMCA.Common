@@ -8,7 +8,7 @@ namespace MMCA.Common.API.Pagination;
 /// </summary>
 /// <remarks>
 /// Declared on an abstract base controller it opts in every controller derived from it. The query
-/// service's <c>GetChangesSinceAsync</c> serves the page; a service that predates it answers 500.
+/// service's <c>GetChangesSinceAsync</c> serves the page.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = true)]
 public sealed class SupportsChangeFeedAttribute : Attribute;

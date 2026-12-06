@@ -48,7 +48,7 @@ namespace MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
 /// <c>Outbox:LeaseSeconds</c> (300s by default), because the poll skips leased rows.
 /// </para>
 /// </summary>
-/// <param name="scopeFactory">Factory for creating DI scopes per processing cycle.</param>
+/// <param name="scopeFactory">Factory for the per-target cycle scope and the fresh per-row delivery scope.</param>
 /// <param name="logger">Logger for processing diagnostics.</param>
 /// <param name="outboxOptions">Configurable outbox processing settings.</param>
 /// <param name="outboxSignal">Signal to wait on between polling cycles for immediate wakeup.</param>
@@ -259,7 +259,7 @@ public sealed partial class OutboxProcessor(
 
     /// <summary>
     /// Fetches one source's work for this cycle and observes its backlog. The plain fetch drives the
-    /// two backlog gauges (depth and oldest pending age) exactly as before; when its window holds any
+    /// two backlog gauges (depth and oldest pending age) in every case; when its window holds any
     /// keyed row, the window is fetched again without the rows their key blocks
     /// (<see cref="UnblockedCandidates"/>), so a blocked or bursty key occupies at most one of the
     /// <c>BatchSize</c> slots instead of the whole window. A host that never declares a key pays
@@ -484,7 +484,7 @@ public sealed partial class OutboxProcessor(
         var eligibleIds = candidates.Select(m => m.Id).ToArray();
         var outbox = context.Set<OutboxMessage>();
 
-        // A batch with no keyed row runs exactly the query it always ran: hosts that never declare
+        // A batch with no keyed row runs the plain claim (FilterClaimable): hosts that never declare
         // an ordering key pay nothing for the feature, not even a subquery the optimizer has to
         // prove away.
         var claim = candidates.Exists(m => m.OrderingKey is not null)
@@ -576,7 +576,7 @@ public sealed partial class OutboxProcessor(
     /// scope per row, created for the batch's target, BEFORE the row is published or dispatched, so
     /// one row's identity can never answer for another's. A fresh scope is what lets the tenant
     /// change between rows: the tenant context refuses a change once resolved, so on one shared
-    /// scope every later row of a shared-target batch ran under the first row's tenant. The row
+    /// scope every later row of a shared-target batch would run under the first row's tenant. The row
     /// scope carries the original request's identity across the hop: <c>BrokerMessageBus</c> reads
     /// the restored values through the row scope's services when it stamps its headers, and the
     /// in-process path (<c>InProcessMessageBus</c> to <see cref="IDomainEventDispatcher"/>) gets the
@@ -763,8 +763,8 @@ public sealed partial class OutboxProcessor(
 
         // Re-lease the row for an explicit backoff instead of leaving this cycle's claim on it. The
         // claim is not cleared outright: the fetch skips leased rows, so a failure that kept the
-        // original lease was retried only after the full LeaseSeconds (300s by default) no matter what
-        // the polling interval or a signal said. That made the retry cadence an accident of the lease.
+        // original lease would be retried only after the full LeaseSeconds (300s by default) no matter
+        // what the polling interval or a signal said, making the retry cadence an accident of the lease.
         // Capping at the lease keeps a permanently failing message from becoming unclaimable for
         // longer than a dead replica's rows would. A rejected row waits out the break (with jitter, so
         // a whole batch does not return in the same instant) rather than a backoff keyed on a count it
@@ -1069,7 +1069,7 @@ public sealed partial class OutboxProcessor(
         {
             await FlushDeliveredAsync(context, batch, budget.Token).ConfigureAwait(false);
         }
-#pragma warning disable CA1031 // Best-effort flush on exit: unstamped rows are redelivered and the inbox deduplicates them
+#pragma warning disable CA1031 // Best-effort flush on exit: unstamped rows are redelivered, and deduplicated where the consumer inbox is enabled
         catch (Exception ex)
 #pragma warning restore CA1031
         {
@@ -1268,11 +1268,11 @@ public sealed partial class OutboxProcessor(
     /// <summary>
     /// Starts a new <see cref="Activity"/> linked to the original request's trace context
     /// stored in the outbox message. Returns <see langword="null"/> when no trace context
-    /// was captured (e.g., messages written before this feature was added).
+    /// was captured (no activity was current when the row was written).
     /// <para>
     /// The parent carries the STORED trace flags (null reads as <see cref="ActivityTraceFlags.None"/>)
     /// and is marked remote, so a parent-based sampler records the delivery span exactly when the
-    /// raising request was sampled. A hardcoded recorded flag exported a processor span for every
+    /// raising request was sampled. A hardcoded recorded flag would export a processor span for every
     /// request the sampler had dropped: an orphan trace joined to nothing.
     /// </para>
     /// </summary>

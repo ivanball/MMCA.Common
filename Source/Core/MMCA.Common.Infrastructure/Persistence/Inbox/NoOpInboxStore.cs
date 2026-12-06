@@ -2,7 +2,7 @@ namespace MMCA.Common.Infrastructure.Persistence.Inbox;
 
 /// <summary>
 /// Default <see cref="IInboxStore"/> used when the inbox is disabled: never dedups and records
-/// nothing, so every handler runs on every delivery, exactly as it did before the inbox existed.
+/// nothing, so every handler runs on every delivery.
 /// </summary>
 internal sealed class NoOpInboxStore : IInboxStore
 {

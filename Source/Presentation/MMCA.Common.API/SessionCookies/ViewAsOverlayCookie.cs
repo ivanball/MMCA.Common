@@ -16,8 +16,10 @@ namespace MMCA.Common.API.SessionCookies;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Only the proxy writes it</b>, from a successful view-as grant response, and only the proxy's
-/// end-view-as and sign-out paths (or an expired or refused token) delete it. It holds an access token
+/// <b>Only the proxy writes it</b>, from a successful view-as grant response. The web host deletes it
+/// on end-view-as, on sign-out (the proxy's revoke and <c>DELETE /auth/session-cookie</c>), when a new
+/// session opens (a sign-in through the proxy or the cookie handoff), and on an expired or refused
+/// token. It holds an access token
 /// and nothing to renew it with: the refresh path never reads it, so a view-as token is never renewed.
 /// </para>
 /// <para>

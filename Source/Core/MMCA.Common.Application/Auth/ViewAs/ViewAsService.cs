@@ -17,7 +17,7 @@ namespace MMCA.Common.Application.Auth.ViewAs;
 /// <para>
 /// <b>Minted by the token service directly.</b> The injected <see cref="ITokenService"/> is the raw
 /// signer, not the session-stamping wrapper the sign-in workflow mints through, so a view-as token
-/// carries no <c>sid</c> and no <c>mfa</c> claim and no refresh session is opened for it. It carries
+/// carries no <c>sid</c>, no <c>mfa</c> and no <c>auth_time</c> claim and no refresh session is opened for it. It carries
 /// the viewed account's standard claims plus <c>act_sub</c> (the staff user) and <c>vag</c> (the
 /// grant), and lives min(15 minutes, the configured access-token lifetime). Nothing renews it.
 /// </para>

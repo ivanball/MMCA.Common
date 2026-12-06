@@ -26,10 +26,12 @@ namespace MMCA.Common.Domain.Interfaces;
 /// only add a conversion at every boundary without adding a guarantee.
 /// </para>
 /// <para>
-/// <b>Marking is host-gated in practice.</b> A host that never resolves a tenant behaves exactly as
-/// it did before: the filter short-circuits and the interceptor stamps nothing. Adopting tenancy is
-/// the combination of marking entities, calling <c>AddMultiTenancy(configuration)</c>, and setting
-/// <c>Tenancy:Enabled</c>.
+/// <b>Marking is not host-gated.</b> The filter and the interceptor are always present; they are
+/// inert only for entities that do not carry this interface. A marked entity in a scope that
+/// resolved no tenant fails closed: unless the scope was declared all-tenants it reads no rows and
+/// may not write a row that names a tenant, and an untenanted insert is refused in either scope.
+/// Adopting tenancy is the combination of marking entities,
+/// calling <c>AddMultiTenancy(configuration)</c>, and setting <c>Tenancy:Enabled</c>.
 /// </para>
 /// </remarks>
 public interface ITenantEntity

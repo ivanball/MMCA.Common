@@ -26,7 +26,8 @@ internal class EFReadRepository<TEntity, TIdentifierType>(
 {
     /// <summary>
     /// Upper bound on the lookup-selector cache. Past it the selector is built per request rather
-    /// than admitted, which is correct and only slightly slower.
+    /// than admitted, which is correct and only slightly slower. No admission lock is taken, so
+    /// concurrent misses can overshoot it slightly.
     /// </summary>
     private const int MaxLookupSelectorCacheEntries = 512;
 
@@ -249,7 +250,7 @@ internal class EFReadRepository<TEntity, TIdentifierType>(
 
         // A non-string name property is formatted in memory instead. ToString() has no server-side
         // translation for a value-object property (an Email, say), so appending it to the projection
-        // threw InvalidOperationException for the whole query and surfaced as an HTTP 500 on a
+        // would throw InvalidOperationException for the whole query and surface as an HTTP 500 on a
         // property QueryFieldService had already approved. The raw value comes back in its own CLR
         // type under the same server-side ceiling, which bounds what the in-memory leg touches.
         var rawNameType = selector.ReturnType.GetGenericArguments()[1];
@@ -297,18 +298,19 @@ internal class EFReadRepository<TEntity, TIdentifierType>(
     }
 
     /// <summary>
-    /// Caches compiled expression trees per name property so repeated lookup queries
-    /// avoid the overhead of building the projection expression each time.
+    /// Caches the built projection expression trees per name property so repeated lookup queries
+    /// avoid building the projection expression each time.
     /// Keyed by the property's CANONICAL name; safe across concurrent requests via
     /// <see cref="ConcurrentDictionary{TKey,TValue}"/>.
     /// </summary>
     /// <remarks>
     /// Canonical, not the client's spelling (SEC-Store-14). Reflection resolves a property name
-    /// case-insensitively, so every case permutation of a real column used to mint its own
+    /// case-insensitively, so keyed on the client's spelling every case permutation of a real column would mint its own
     /// never-evicted entry: 2^N spellings of an N-letter name, from an anonymous endpoint. Resolving
     /// the <see cref="PropertyInfo"/> first collapses them onto one entry, and
-    /// <see cref="MaxLookupSelectorCacheEntries"/> bounds what remains, mirroring the sibling caps in
-    /// <c>QueryFieldService</c>.
+    /// <see cref="MaxLookupSelectorCacheEntries"/> bounds what remains, like the sibling caps in
+    /// <c>QueryFieldService</c> but without their admission lock, so concurrent misses can overshoot
+    /// it slightly.
     /// </remarks>
     private static readonly ConcurrentDictionary<(Type EntityType, string PropertyName), LambdaExpression> LookupSelectorCache = new();
 
@@ -330,8 +332,9 @@ internal class EFReadRepository<TEntity, TIdentifierType>(
         if (LookupSelectorCache.TryGetValue(key, out var cached))
             return cached;
 
-        // The Count check (which takes every bucket lock) runs only on a miss, exactly like the
-        // capped caches in QueryFieldService.
+        // The Count check (which takes every bucket lock) runs only on a miss. Unlike
+        // QueryFieldService no admission lock is taken, so concurrent misses can overshoot the cap
+        // slightly.
         if (LookupSelectorCache.Count >= MaxLookupSelectorCacheEntries)
             return BuildLookupSelector(canonicalName);
 
@@ -407,9 +410,11 @@ internal class EFReadRepository<TEntity, TIdentifierType>(
 
         // A filtered query, not FindAsync: FindAsync serves a tracked instance straight from the
         // identity map without evaluating the global soft-delete filter, so an entity soft-deleted
-        // earlier in the same scope came back as if it were live. Table (tracked) is deliberate:
-        // EFRepository inherits this member and the generic delete/update handlers load through it,
-        // mutate, and save, so a no-tracking query would turn those into silent no-ops.
+        // earlier in the same scope would come back as if it were live. Table (tracked) is deliberate:
+        // EFRepository inherits this member and write handlers load through it (the generic delete
+        // handler when it declares no includes, the user-account handlers, and the
+        // AuthenticationServiceBase and UserAdministrationServiceBase workflows), mutate, and save, so
+        // a no-tracking query would turn those into silent no-ops.
         return Table.FirstOrDefaultAsync(e => e.Id.Equals(id), cancellationToken);
     }
 
@@ -493,7 +498,7 @@ internal class EFReadRepository<TEntity, TIdentifierType>(
     /// SQL (unresolved 'root' identifier) when translating a predicated <c>AnyAsync</c> into a
     /// subquery. Every relational engine gets <c>AnyAsync</c>, which short-circuits at the first
     /// match; <c>CountAsync</c> reads every matching row, so on a predicate that matches a wide set
-    /// the workaround cost O(matches) on engines that never needed it.
+    /// the workaround would cost O(matches) on engines that never needed it.
     /// </remarks>
     private async Task<bool> AnyAsync(
         IQueryable<TEntity> query,
@@ -533,8 +538,10 @@ internal class EFReadRepository<TEntity, TIdentifierType>(
     public virtual IQueryable<TEntity> TableNoTrackingSplitQuery => TableNoTracking.AsSplitQuery();
 
     /// <summary>
-    /// The base queryable every specification-less read starts from, carrying the ambient use-case
-    /// query tag (<see cref="QueryTagScope"/>). The specification path is tagged inside
+    /// The base queryable most specification-less reads start from, carrying the ambient use-case
+    /// query tag (<see cref="QueryTagScope"/>). <c>CountAsync</c>, <c>ExistsAsync</c> and
+    /// <c>GetByIdAsync(id)</c> query <c>Entities</c> or <c>Table</c> directly and are untagged; so is
+    /// <c>AnyAsync(specification)</c>. The specification path is tagged inside
     /// <see cref="SpecificationEvaluator"/> instead, where the specification's own name is known, so
     /// no query is tagged twice for the same reason.
     /// <para>

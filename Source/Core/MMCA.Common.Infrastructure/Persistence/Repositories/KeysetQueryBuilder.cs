@@ -199,10 +199,13 @@ internal static class KeysetQueryBuilder
     };
 
     /// <summary>
-    /// Parses a cursor segment back into the target type with invariant culture. Date and time
-    /// values parse with <see cref="DateTimeStyles.RoundtripKind"/>, the inverse of the "O" format
+    /// Parses a cursor segment back into the target type with invariant culture.
+    /// <see cref="DateTime"/> and <see cref="DateTimeOffset"/> parse with
+    /// <see cref="DateTimeStyles.RoundtripKind"/>, the inverse of the "O" format
     /// <see cref="ToInvariantString"/> writes, so a UTC stamp comes back UTC rather than converted to
-    /// the host's local time.
+    /// the host's local time; a <see cref="string"/> is returned as-is; other types,
+    /// <see cref="DateOnly"/> and <see cref="TimeOnly"/> included, go through their
+    /// <see cref="System.ComponentModel.TypeConverter"/>.
     /// </summary>
     /// <param name="targetType">The type to convert to.</param>
     /// <param name="text">The rendered value.</param>

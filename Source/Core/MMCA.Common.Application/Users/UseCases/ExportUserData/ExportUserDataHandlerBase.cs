@@ -43,7 +43,9 @@ namespace MMCA.Common.Application.Users.UseCases.ExportUserData;
 /// try/catch: a throwing section is logged at warning level and degrades to an envelope reporting
 /// <c>Available = false</c>, so one unreachable peer costs the subject one section rather than the
 /// whole document. Section order is the registration order, so the package shape is stable across
-/// runs. Cancellation is not degradation: an <see cref="OperationCanceledException"/> propagates.
+/// runs. Cancellation is not degradation: the caller's cancellation propagates. A section's own
+/// timeout (an <see cref="OperationCanceledException"/> while the caller's token is still live)
+/// degrades that section like any other failure.
 /// </para>
 /// <para>
 /// This is a query handler, so it never calls the unit of work's <c>SaveChangesAsync</c> (the access

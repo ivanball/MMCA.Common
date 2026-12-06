@@ -7,7 +7,7 @@ namespace MMCA.Common.Application.UseCases.Contracts;
 /// registers a <see cref="Validation.CommandRequestValidator{TCommand,TRequest}"/> that
 /// delegates to <c>IValidator&lt;TRequest&gt;</c> via FluentValidation's <c>SetValidator</c>.
 /// Registration uses <c>TryAdd</c> semantics, so an explicit <c>IValidator&lt;TCommand&gt;</c>
-/// always takes precedence.
+/// registered first takes precedence.
 /// </para>
 /// </summary>
 /// <typeparam name="TRequest">The type of the embedded request payload.</typeparam>

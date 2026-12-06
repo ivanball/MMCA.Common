@@ -32,16 +32,19 @@ namespace MMCA.Common.Infrastructure.Caching;
 /// order as the delayed re-invalidation the caching command decorator already performs.
 /// </para>
 /// <para>
-/// <b>The exception is a single-use record</b> (an OAuth exchange code, a password-reset or
-/// email-confirmation token, the last accepted second-factor time step). Those are read through
+/// <b>The exception is a single-use record</b> (an OAuth exchange code, a password-reset,
+/// email-confirmation or sign-in-link token, a passkey challenge, the last accepted second-factor
+/// time step). Those are read through
 /// <see cref="GetFromSharedStoreAsync{T}"/>, which never answers from L1 and never promotes into
 /// it, so a record consumed on one replica is a miss on every other replica at once rather than
 /// usable a second time for up to the local expiration. The reads whose correctness depends on
-/// seeing a removal at once (the login lockout flag and the soft-deleted-user marker) go through
+/// seeing a removal at once (the login lockout flag, the soft-deleted-user marker and the view-as
+/// ended marker) go through
 /// <see cref="GetFromSharedStoreAsync{T}"/> too. Counters are not kept here at all: they live in the
-/// <see cref="ICounterStore"/>, whose Redis store increments atomically. These keys still carry generation tokens, so invalidating a prefix
-/// that covers them converges across replicas within the local expiration like any other entry;
-/// nothing in the framework invalidates such a prefix.
+/// <see cref="ICounterStore"/>, whose Redis store increments atomically. The single-use records and the
+/// lockout flag still carry generation tokens, so invalidating a prefix that covers them converges
+/// across replicas within the local expiration; nothing in the framework invalidates such a prefix.
+/// The two markers are cross-service keys (below) and carry no generation token.
 /// </para>
 /// <para>
 /// <b>Cross-service keys</b> (<see cref="CrossServiceCacheKeys"/>, such as the soft-deleted-user marker)

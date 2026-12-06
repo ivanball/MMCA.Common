@@ -74,7 +74,7 @@ public abstract class ApplicationDbContext(
     /// <para>
     /// Every optional table the framework ships (stored permission grants, feature-flag overrides,
     /// view-as grants, passkeys, machine clients, webhook subscriptions, the job store, the change
-    /// trail, refresh sessions) arrives this way, registered by its feature's own <c>AddX</c> call, with
+    /// trail, refresh sessions) arrives this way, registered by its feature's own <c>AddX</c> call or by <c>AddInfrastructure</c>, with
     /// its gate in the contributor's <see cref="IModelContributor.AppliesTo"/>. A host that registers
     /// none, or whose contributors all decline this source, builds exactly the base model, so its
     /// migrations never see a table it did not opt into.
@@ -478,11 +478,14 @@ public abstract class ApplicationDbContext(
     /// <remarks>
     /// <para>
     /// <c>ChangeTracker.Entries&lt;T&gt;()</c> triggers a full <c>DetectChanges</c> on every call and
-    /// memoizes nothing. Two interceptors scan the tracker from <c>SavingChanges</c>
-    /// (<see cref="Interceptors.AuditSaveChangesInterceptor"/> over <c>IAuditableEntity</c>, and
-    /// <see cref="Interceptors.DomainEventSaveChangesInterceptor"/> over <c>IAggregateRoot</c>), and
-    /// EF then detects again on its own before building the save. A save therefore paid three
-    /// O(tracked entities x properties) snapshot comparisons where one suffices.
+    /// memoizes nothing. Up to four interceptors scan the tracker from <c>SavingChanges</c> (audit,
+    /// tenant, domain-event and change-trail:
+    /// <see cref="Interceptors.AuditSaveChangesInterceptor"/> over <c>IAuditableEntity</c>,
+    /// <see cref="Interceptors.TenantSaveChangesInterceptor"/> over <c>ITenantEntity</c>,
+    /// <see cref="Interceptors.DomainEventSaveChangesInterceptor"/> over <c>IAggregateRoot</c>, and
+    /// <see cref="AuditTrail.AuditTrailSaveChangesInterceptor"/> over every entry), and EF then
+    /// detects again on its own before building the save. A save therefore paid one
+    /// O(tracked entities x properties) snapshot comparison per scan, plus EF's own, where one suffices.
     /// </para>
     /// <para>
     /// Detecting up front and suppressing the rest is safe because everything the interceptors do
@@ -739,8 +742,8 @@ public abstract class ApplicationDbContext(
     /// <b>One model serves every tenant.</b> The filter body embeds this context instance as a
     /// constant typed as the context; EF rewrites context-typed constants to the executing context
     /// at query compile time and lifts <see cref="CurrentTenantId"/> and <see cref="IsAllTenantsScope"/>
-    /// into SQL parameters. The model cache is keyed by (context type, physical source), so two
-    /// scopes on two tenants, and a system scope beside them, share one compiled model and still
+    /// into SQL parameters. The model cache is keyed by context type, physical source name and the
+    /// host-fixed contributor and identifier sets, never by tenant, so two scopes on two tenants, and a system scope beside them, share one compiled model and still
     /// read the rows each is entitled to.
     /// </para>
     /// <para>
@@ -990,9 +993,9 @@ public abstract class ApplicationDbContext(
                   .IsUnicode(false)
                   .HasDefaultValue(string.Empty);
 
-            // One row per (message, handler). This REPLACES the old unique index on MessageId alone,
-            // in the same migration: kept as an expand step it would reject the second handler's row.
-            // The leading MessageId column still serves the per-message lookups.
+            // One row per (message, handler). Unique on the pair, never on MessageId alone: a
+            // MessageId-only unique index would reject the second handler's row. The leading
+            // MessageId column still serves the per-message lookups.
             entity.HasIndex(e => new { e.MessageId, e.Consumer })
                   .IsUnique()
                   .HasDatabaseName("IX_InboxMessages_MessageId_Consumer");

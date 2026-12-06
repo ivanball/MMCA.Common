@@ -13,7 +13,8 @@ namespace MMCA.Common.Infrastructure.Persistence.Interceptors;
 /// Isolation on the read side is a query filter, which silently returns nothing when it disagrees
 /// with the caller. The write side cannot be silent: a save that has reached the interceptor is
 /// about to persist, and the only honest outcomes are "the correct tenant" or "no write". So this
-/// throws rather than filtering, and the message names the entity type and both tenants, because
+/// throws rather than filtering, and the message names the entity type and whichever tenants are
+/// known (both, on a mismatch), because
 /// the failure is nearly always a scope that was never given a tenant (a background job, a queued
 /// handler) rather than a genuine attempt to cross the boundary.
 /// </para>

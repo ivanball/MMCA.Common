@@ -12,8 +12,10 @@ namespace MMCA.Common.Infrastructure.Persistence.Auth;
 /// <remarks>
 /// <para>
 /// <b>A failed load is logged and retried, never fatal.</b> Authorization keeps working off the
-/// compiled registry while the grant table is unreachable, so a database blip degrades the feature to
-/// "no stored grants" rather than taking the host down. That direction is deliberate: the failure mode
+/// compiled registry while the grant table is unreachable. A short outage keeps serving the previous
+/// snapshot (each entry lives three refresh intervals); only a longer one, or a failed first load,
+/// degrades the feature to "no stored grants" rather than taking the host down. That direction is
+/// deliberate: the failure mode
 /// is a denied request an operator can see, not a granted one nobody notices.
 /// </para>
 /// <para>
@@ -26,7 +28,7 @@ namespace MMCA.Common.Infrastructure.Persistence.Auth;
 /// <param name="logger">Logger for the load diagnostics.</param>
 /// <param name="timeProvider">
 /// Clock for the interval; defaults to <see cref="TimeProvider.System"/> so tests can drive the
-/// minute-scale loop deterministically.
+/// refresh loop (every <c>CacheSeconds</c>, 30 seconds by default) deterministically.
 /// </param>
 internal sealed partial class PermissionGrantRefreshService(
     IPermissionGrantCache cache,
@@ -48,8 +50,8 @@ internal sealed partial class PermissionGrantRefreshService(
 
     /// <inheritdoc />
     /// <remarks>
-    /// A failed load reaches <see cref="LogCycleFailure"/> and the loop carries on: any load fault must
-    /// degrade to "no stored grants", never stop the host.
+    /// A failed load reaches <see cref="LogCycleFailure"/> and the loop carries on: any load fault
+    /// leaves the previous snapshot to age out, never stops the host.
     /// </remarks>
     protected override Task ExecuteCycleAsync(CancellationToken stoppingToken) => cache.RefreshAsync(stoppingToken);
 

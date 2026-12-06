@@ -1,1 +1,8 @@
 #nullable enable
+MMCA.Common.Domain.Auth.Credentials.AuthUserCredentialExtensions
+static MMCA.Common.Domain.Auth.Credentials.AuthUserCredentialExtensions.HasStoredPassword(this MMCA.Common.Domain.Auth.IAuthUser! user) -> bool
+static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureEndIsAfterStart<T>(T start, T end, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
+static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureEndIsAfterStart<T>(T? start, T? end, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
+static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureUrlIsAbsoluteHttps(string? url, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
+static MMCA.Common.Domain.Invariants.CommonInvariants.IsEndAfterStart<T>(T start, T end) -> bool
+static MMCA.Common.Domain.Invariants.CommonInvariants.IsEndAfterStart<T>(T? start, T? end) -> bool

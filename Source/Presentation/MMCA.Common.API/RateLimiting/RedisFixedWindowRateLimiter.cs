@@ -11,7 +11,8 @@ namespace MMCA.Common.API.RateLimiting;
 /// A <see cref="RateLimiter"/> that counts a fixed one-minute window in Redis, so every instance
 /// behind a load balancer shares one allowance per partition instead of each getting its own.
 /// Selected by <c>RateLimitingSettings.Distributed</c> for the global limiter, the anonymous hub
-/// partition, the <c>mcp</c> policy and the <c>auth-ip</c> policy; when no
+/// partition, the <c>mcp</c> policy, the per-tool MCP limit, the <c>wellknown</c> policy and the
+/// <c>auth-ip</c> policy; when no
 /// <see cref="IConnectionMultiplexer"/> is registered the caller falls back to the in-memory limiters
 /// instead.
 /// <para>
@@ -20,13 +21,15 @@ namespace MMCA.Common.API.RateLimiting;
 /// StackExchange.Redis dependency), so using the client here adds no new dependency edge and
 /// breaks no rule in <c>MMCA.Common.LayerEnforcement.targets</c>. An extra interface plus an
 /// Infrastructure implementation would buy nothing but indirection: the limiter is a presentation
-/// concern that only the rate-limiting middleware constructs.
+/// concern that only the framework's partitions construct (the HTTP rate-limiting middleware and the
+/// per-tool MCP limit).
 /// </para>
 /// <para>
 /// <b>Storage:</b> one key per partition per window, <c>rl:{partitionKey}:{unixMinute}</c>, where the
 /// framework partition key is <c>{application namespace}:{scope}:{partition}</c> so two MMCA
-/// applications sharing one Redis do not share a counter by default (the namespace defaults to the
-/// host's application name; two hosts given the same <c>Application:Namespace</c> share counters),
+/// applications sharing one Redis do not share a counter by default (the namespace is
+/// <c>Cache:KeyPrefix</c> when set, else <c>Application:Namespace</c>, else the host's application
+/// name; hosts that resolve the same namespace share counters),
 /// incremented and given a TTL slightly longer than the window on the increment that creates it.
 /// The increment and the TTL run in ONE Lua script (<see cref="RedisCounterScript.Increment"/>, shared
 /// with the framework's counter store), so no failure
@@ -169,8 +172,8 @@ public sealed partial class RedisFixedWindowRateLimiter : RateLimiter
     /// when that lease is not acquired, disposing the synchronous lease without reading its
     /// metadata. Granting here would admit every request uncounted, so the limit would never be
     /// enforced; deciding here would block a request thread on a Redis round trip. A caller that
-    /// uses only the synchronous path is therefore always refused: the middleware is the supported
-    /// consumer.
+    /// uses only the synchronous path is therefore always refused: the middleware and the per-tool MCP
+    /// limit, both asynchronous, are the supported consumers.
     /// </para>
     /// </summary>
     /// <param name="permitCount">The permits requested.</param>

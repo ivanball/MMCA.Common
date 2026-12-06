@@ -9,7 +9,7 @@ namespace MMCA.Common.Application.Auth.Administration;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A service rather than three command/query handler bases, because every member here is one straight
+/// A service rather than one command/query handler base per member, because every member here is one straight
 /// translation of a request into the app's own store and none of them needs the decorator pipeline's
 /// caching, transaction or validation behavior. The controller base gates access with
 /// <c>[HasPermission]</c>, so the capability check happens at the transport boundary the way it does

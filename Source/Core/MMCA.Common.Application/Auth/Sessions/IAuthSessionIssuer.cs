@@ -8,8 +8,8 @@ namespace MMCA.Common.Application.Auth.Sessions;
 /// <summary>
 /// Issues, rotates and revokes the access/refresh token pair behind a signed-in device: it owns the
 /// multi-device <c>RefreshSession</c> rows (hashed at rest), the BR-205 rotation with BR-206 reuse
-/// detection, the per-user live-session cap, and the <c>sid</c>/<c>mfa</c> claims stamped on the
-/// access token minted for a session.
+/// detection, the per-user live-session cap, and the <c>sid</c>, <c>mfa</c> and <c>auth_time</c>
+/// claims stamped on the access token minted for a session.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -29,7 +29,8 @@ public interface IAuthSessionIssuer
     /// <summary>
     /// The token service an app mints access tokens through. While the issuer is minting for a
     /// session (<see cref="MintForSession(Guid, string?, DateTimeOffset?, Func{string})"/>), this instance appends that session's <c>sid</c> claim,
-    /// and the <c>mfa</c> claim when a second factor verified, to whatever claim set the app passes; at
+    /// the <c>mfa</c> claim when a second factor verified, and the <c>auth_time</c> claim when a sign-in
+    /// instant is armed, to whatever claim set the app passes; at
     /// any other time it is the plain registered <see cref="ITokenService"/>.
     /// </summary>
     ITokenService TokenService { get; }
@@ -54,12 +55,17 @@ public interface IAuthSessionIssuer
     /// <summary>
     /// Rotates the session behind a presented refresh token (BR-205): revokes it, links it to a new
     /// successor session and returns the successor's token pair. An unknown or expired token fails
-    /// alone, and so does a token whose session was revoked by a sign-out or evicted by the session
-    /// cap (that device simply lost its session). A token that was already rotated, or already
-    /// flagged as reuse, or one a concurrent request rotated first, is the BR-206 reuse signal and
-    /// revokes every live session the user holds; a revoked row with any other or no recorded reason
-    /// is treated as reuse too. Every rejection carries the same
-    /// <c>Auth.InvalidRefreshToken</c> error.
+    /// alone, and so does a token whose session was revoked by a sign-out, evicted by the session
+    /// cap or already flagged as reuse (that device simply lost its session). A token that was already
+    /// rotated, or one a concurrent request rotated first, is the BR-206 reuse signal and revokes
+    /// every live session the user holds; a revoked row with any other or no recorded reason is
+    /// treated as reuse too. Two carve-outs: a token rotated within
+    /// <see cref="RefreshSessionSettings.ReuseGraceSeconds"/> is answered <c>409 Conflict</c>
+    /// (<c>Auth.RefreshSuperseded</c>) with nothing revoked, and with
+    /// <see cref="RefreshSessionSettings.LostResponseRecoveryMinutes"/> set a never-presented live
+    /// successor is rotated in the presented token's place (or, when a sibling request presenting the
+    /// same stale token recovered it within the grace, the answer is the same <c>409</c>). Every other
+    /// rejection carries the same <c>Auth.InvalidRefreshToken</c> error.
     /// </summary>
     /// <param name="userId">The user the presented access token names.</param>
     /// <param name="refreshToken">The presented plaintext refresh token.</param>
@@ -78,7 +84,9 @@ public interface IAuthSessionIssuer
 
     /// <summary>
     /// Runs <paramref name="mintAccessToken"/> with <see cref="TokenService"/> armed to stamp the
-    /// session's <c>sid</c> claim and, when not null, the <c>mfa</c> claim.
+    /// session's <c>sid</c> claim and, when not null, the <c>mfa</c> claim. Equivalent to the overload
+    /// below with no <c>authenticatedAt</c>, so inside <see cref="IssueAsync"/> it stamps that sign-in's
+    /// <c>auth_time</c> too.
     /// </summary>
     /// <param name="sessionId">The refresh session the token is being minted for.</param>
     /// <param name="multiFactorMethod">The second-factor method that verified, or null for none.</param>
@@ -98,8 +106,8 @@ public interface IAuthSessionIssuer
     /// <param name="mintAccessToken">Mints the token through <see cref="TokenService"/>.</param>
     /// <returns>The signed access token.</returns>
     /// <remarks>
-    /// An implementation that mints no <c>auth_time</c> leaves passkey registration (which requires
-    /// one) refused on its host, so every implementation stamps it.
+    /// An implementation that mints no <c>auth_time</c> leaves passkey registration and two-factor
+    /// enrollment (which require one) refused on its host, so every implementation stamps it.
     /// </remarks>
     string MintForSession(Guid sessionId, string? multiFactorMethod, DateTimeOffset? authenticatedAt, Func<string> mintAccessToken);
 
@@ -146,8 +154,9 @@ public interface IAuthSessionIssuer
 
     /// <summary>
     /// Lists the user's sign-in history: one row per sign-in (a rotation chain, however many times it
-    /// rotated), live and ended alike, newest first and capped at the newest 50, each with how it
-    /// ended. Covers what the store retains (<see cref="RefreshSessionSettings.RetentionDays"/>).
+    /// rotated), live and ended alike, each with how it ended. Covers what the store retains
+    /// (<see cref="RefreshSessionSettings.RetentionDays"/>), plus, when view-as is enabled, one view-as
+    /// row per support grant on the account, merged newest first and capped together at the newest 50.
     /// </summary>
     /// <param name="userId">The user whose sign-ins to list.</param>
     /// <param name="currentSessionId">The caller's own session id, which flags its sign-in, or null.</param>

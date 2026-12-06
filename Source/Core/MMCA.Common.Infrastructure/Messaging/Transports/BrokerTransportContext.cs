@@ -43,7 +43,8 @@ public sealed class BrokerTransportContext
     /// <summary>
     /// Gets the broker connection string, resolved in order from <c>MessageBus:ConnectionString</c>,
     /// <c>ConnectionStrings:rabbitmq</c> and <c>ConnectionStrings:messaging</c>, or
-    /// <see langword="null"/> when none is set (the transport then keeps its own default host).
+    /// <see langword="null"/> when none is set (RabbitMQ then uses its client default; PostgreSQL fails
+    /// at registration).
     /// </summary>
     public string? ConnectionString { get; }
 

@@ -62,6 +62,40 @@ public sealed class RefreshSessionUserDataExportSectionTests
         result.Data.Should().BeAssignableTo<IReadOnlyList<UserSessionExportDTO>>().Which.Should().BeEmpty();
     }
 
+    // F1: SQL Server and SQLite hand a DateTime back as Unspecified, which serializes with no zone
+    // marker. The section stamps each instant UTC so the subject can read which clock it is on.
+    [Fact]
+    public async Task ExportAsync_InstantsReadBackUnspecified_SerializeWithTheUtcMarker()
+    {
+        var store = new InMemoryRefreshSessionStore();
+        var created = DateTime.SpecifyKind(Now.AddHours(-1), DateTimeKind.Unspecified);
+        var expires = DateTime.SpecifyKind(Now.AddDays(7), DateTimeKind.Unspecified);
+        var session = Seed(store, userId: 1, "t-unspecified", created, expires);
+        session.Revoke(DateTime.SpecifyKind(Now, DateTimeKind.Unspecified), RefreshSession.ReasonSignedOut);
+        var sut = new RefreshSessionUserDataExportSection(store);
+
+        var result = await sut.ExportAsync(1, TestContext.Current.CancellationToken);
+
+        var exported = result.Data.Should().BeAssignableTo<IReadOnlyList<UserSessionExportDTO>>().Which.Should().ContainSingle().Subject;
+        exported.CreatedAt.Kind.Should().Be(DateTimeKind.Utc);
+        exported.ExpiresAt.Kind.Should().Be(DateTimeKind.Utc);
+        exported.RevokedAt!.Value.Kind.Should().Be(DateTimeKind.Utc);
+        exported.CreatedAt.Ticks.Should().Be(Now.AddHours(-1).Ticks, "an unspecified value is stamped, never shifted");
+
+        using var json = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(exported));
+        json.RootElement.GetProperty(nameof(UserSessionExportDTO.CreatedAt)).GetString().Should().EndWith("Z");
+        json.RootElement.GetProperty(nameof(UserSessionExportDTO.ExpiresAt)).GetString().Should().EndWith("Z");
+        json.RootElement.GetProperty(nameof(UserSessionExportDTO.RevokedAt)).GetString().Should().EndWith("Z");
+    }
+
+    [Fact]
+    public void From_LiveSession_KeepsRevokedAtNull()
+    {
+        var session = RefreshSession.Create(1, "t-live-null", Now, Now.AddDays(1)).Value!;
+
+        UserSessionExportDTO.From(session).RevokedAt.Should().BeNull();
+    }
+
     [Fact]
     public void ExportedShape_CarriesNoTokenHashOrIdentifier()
     {

@@ -13,9 +13,11 @@ namespace MMCA.Common.Infrastructure.Persistence.InternalCommands.Processing;
 /// <para>
 /// Resolving the CLOSED handler interface is the whole point: the pipeline decorators wrap every
 /// closed <c>ICommandHandler&lt;,&gt;</c> registration, so whatever comes back from the container is
-/// already wrapped in the feature gate, the authorization check, logging, cache invalidation,
-/// validation, the timeout budget and the transaction. A deferred execution is therefore the same
-/// execution a controller would have got, not a parallel path that has to re-implement any of it.
+/// already wrapped in the view-as guard, the feature gate, the authorization check, logging, cache
+/// invalidation (when query caching is on), validation, the timeout budget and the transaction
+/// (and, outermost, the profiling layer when <c>AddApplicationProfiling</c> is on). A deferred
+/// execution is therefore the same execution a controller would have got, not a parallel path that
+/// has to re-implement any of it.
 /// </para>
 /// </summary>
 internal static class InternalCommandDispatcher

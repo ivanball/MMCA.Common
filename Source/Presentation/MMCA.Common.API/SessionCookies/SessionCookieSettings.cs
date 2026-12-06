@@ -4,7 +4,7 @@ namespace MMCA.Common.API.SessionCookies;
 
 /// <summary>
 /// Host-level knobs for the HttpOnly session cookies written by the server-side refresher and
-/// <see cref="ISessionCookieStore"/> (and cleared by <see cref="SessionCookieEndpoints"/>). Not bound from configuration: the
+/// <see cref="ISessionCookieStore"/> (and cleared by <see cref="SessionCookieEndpoints"/> and <see cref="ISessionCookieStore"/>). Not bound from configuration: the
 /// defaults reproduce the cookie behavior every host has always had, and the one feature that changes
 /// them (the same-origin API proxy in MMCA.Common.UI.Web) sets them in code when a host opts in.
 /// </summary>

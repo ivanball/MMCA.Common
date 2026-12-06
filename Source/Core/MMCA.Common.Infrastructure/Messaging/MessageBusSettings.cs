@@ -7,7 +7,8 @@ namespace MMCA.Common.Infrastructure.Messaging;
 /// Configuration for the cross-service message bus, bound from the <c>MessageBus</c> section.
 /// Selects the transport implementation: <see cref="MessageBusProviders.InProcess"/> for the
 /// modular monolith, <see cref="MessageBusProviders.RabbitMq"/> for development microservice
-/// deployments, and an adapter-registered broker (<c>AzureServiceBus</c> from
+/// deployments, <see cref="MessageBusProviders.PostgreSql"/> for a broker on a PostgreSQL database,
+/// and an adapter-registered broker (<c>AzureServiceBus</c> from
 /// <c>MMCA.Common.Azure</c>, <c>AmazonSqs</c> from <c>MMCA.Common.Aws</c>) for production.
 /// </summary>
 public sealed class MessageBusSettings
@@ -73,8 +74,8 @@ public sealed class MessageBusSettings
     /// <summary>
     /// Gets a value indicating whether the transport creates the broker entities it needs: the topic
     /// per published or consumed event, this host's queue, and the topic-to-queue bindings. Creation
-    /// is idempotent and happens when the receiver starts (and on the first publish to a missing
-    /// topic). Defaults to <see langword="true"/>.
+    /// is idempotent and happens when the receiver starts (and, on a broker with topic entities, on the
+    /// first publish to a missing topic). Defaults to <see langword="true"/>.
     /// <para>
     /// Set it to <see langword="false"/> where the broker entities are provisioned out of band (an
     /// infrastructure-as-code deployment, or an identity that may send and receive but not manage),

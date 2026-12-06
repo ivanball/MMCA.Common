@@ -9,7 +9,7 @@ namespace MMCA.Common.API.Idempotency;
 /// <param name="RequestBodyHash">
 /// Lowercase hex SHA-256 of the request body that produced the stored response. Every record
 /// carries one, so a key replayed with a different payload is always rejected rather than served
-/// someone else's response. A body-less request hashes the empty payload.
+/// the response stored for the earlier payload. A body-less request hashes the empty payload.
 /// </param>
 /// <param name="Location">
 /// The <c>Location</c> header of the original response (a <c>201 Created</c>), replayed with the body.

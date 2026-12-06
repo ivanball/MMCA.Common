@@ -102,6 +102,44 @@ public sealed class AuditTrailKeyFixUpTests : IDisposable
         (await SingleRowAsync(context)).EntityKey.Should().Be(Key(thing));
     }
 
+    // -- F15: a failure past the insert re-arms the discard for the capture's own rows only --
+    [Fact]
+    public async Task Save_FailingAfterTheInsert_ALaterSaveKeepsATrailRowAnotherWriterAdded()
+    {
+        var context = Create();
+        var foreign = AuditTrailSaveChangesInterceptorTests.ForeignRow();
+        context.TrailRows.Add(foreign);
+        var thing = new AuditedThing { Name = "Doomed once, with company" };
+        context.AuditedThings.Add(thing);
+        context.FailOnceAfterInsert = true;
+
+        var failed = async () => await context.SaveChangesAsync(userId: 1, Ct);
+        await failed.Should().ThrowAsync<DbUpdateException>();
+
+        await context.SaveChangesAsync(userId: 1, Ct);
+
+        var rows = await context.TrailRows.AsNoTracking().ToListAsync(Ct);
+        rows.Should().HaveCount(2, "the writer's row and the capture's row are each written once");
+        rows.Should().ContainSingle(r => r.Id == foreign.Id);
+        rows.Should().ContainSingle(r => r.Operation == "Added").Which.EntityKey.Should().Be(Key(thing));
+    }
+
+    [Fact]
+    public async Task Save_UnderARetryingStrategy_KeepsATrailRowAnotherWriterAdded()
+    {
+        var context = Create(retrying: true);
+        var foreign = AuditTrailSaveChangesInterceptorTests.ForeignRow();
+        context.TrailRows.Add(foreign);
+        context.AuditedThings.Add(new AuditedThing { Name = "Retried, with company" });
+        context.FailOnceAfterInsert = true;
+
+        await context.SaveChangesAsync(userId: 1, Ct);
+
+        var rows = await context.TrailRows.AsNoTracking().ToListAsync(Ct);
+        rows.Should().HaveCount(2, "the strategy's re-run must not drop a row the capture did not stage");
+        rows.Should().ContainSingle(r => r.Id == foreign.Id);
+    }
+
     [Fact]
     public async Task Save_InsideTheCallersTransaction_JoinsIt()
     {

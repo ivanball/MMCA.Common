@@ -8,8 +8,11 @@ namespace MMCA.Common.Application.Notifications.PushNotifications.DTOs;
 /// <summary>
 /// Mapperly-generated server-side projection from <see cref="PushNotification"/> to
 /// <see cref="PushNotificationDTO"/>, registered by <c>AddNotificationApplicationServices</c> as the
-/// <see cref="IEntityDTOProjector{TEntity, TEntityDTO, TIdentifierType}"/> so notification list reads
-/// use projection pushdown. It is the framework's worked example of a projection: the query returns
+/// <see cref="IEntityDTOProjector{TEntity, TEntityDTO, TIdentifierType}"/> so a
+/// <see cref="PushNotification"/> list read through
+/// <c>IEntityQueryService.GetAllAsync</c> uses projection
+/// pushdown; the shipped history read (<c>GetNotificationHistoryHandler</c>) maps materialized rows and
+/// does not use it. It is the framework's worked example of a projection: the query returns
 /// the DTO's columns instead of whole notification rows that are mapped afterwards.
 /// </summary>
 /// <remarks>

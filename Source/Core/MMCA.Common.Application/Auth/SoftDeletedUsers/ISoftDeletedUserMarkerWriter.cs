@@ -1,8 +1,9 @@
 namespace MMCA.Common.Application.Auth.SoftDeletedUsers;
 
 /// <summary>
-/// Writes and clears the soft-deleted user marker (ADR-047), which now means "deleted or locked": an
-/// account erasure and an administrator's lock both write it, for as long as an already-issued access
+/// Writes and clears the soft-deleted user marker (ADR-047), which means "deleted or locked": an
+/// account erasure and an administrator's lock both write it through this writer (a machine-client
+/// revocation writes it directly), for as long as an already-issued access
 /// token on this host can still be accepted, so neither workflow needs the cache nor the token settings
 /// itself. An unlock clears it.
 /// </summary>

@@ -40,7 +40,7 @@ namespace MMCA.Common.API.Controllers.Privacy;
 /// <para>
 /// The route lives on the subclass (the <c>AuthControllerBase</c> precedent) because the app owns its
 /// URL space; the action template <c>{userId}/export</c> is fixed here, so a subclass routed at
-/// <c>Users</c> serves the same <c>/Users/{userId}/export</c> path the hand-written controllers do.
+/// <c>Users</c> serves <c>/Users/{userId}/export</c>.
 /// </para>
 /// <para>
 /// The query type is app-owned (each app's <c>ExportUserDataQuery</c> lives in its own Application

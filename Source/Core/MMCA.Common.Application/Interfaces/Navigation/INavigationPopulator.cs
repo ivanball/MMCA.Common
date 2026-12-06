@@ -2,8 +2,10 @@ namespace MMCA.Common.Application.Interfaces.Navigation;
 
 /// <summary>
 /// Manually populates navigation properties that cannot be loaded via EF Core <c>.Include()</c>
-/// (e.g. cross-container Cosmos DB relationships). Each module provides its own implementation
-/// that knows which related entities to load via <see cref="Services.Navigation.NavigationLoader"/>.
+/// (e.g. cross-container Cosmos DB relationships). A module registers one for an entity that has
+/// such navigations, loading the related entities via <see cref="Services.Navigation.NavigationLoader"/>;
+/// every other entity resolves the <see cref="Services.Navigation.NullNavigationPopulator{TEntity}"/>
+/// default that <c>AddApplication</c> registers.
 /// </summary>
 /// <typeparam name="TEntity">The entity type whose navigations need populating.</typeparam>
 public interface INavigationPopulator<in TEntity>

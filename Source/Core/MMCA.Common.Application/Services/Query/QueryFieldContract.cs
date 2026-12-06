@@ -11,8 +11,8 @@ namespace MMCA.Common.Application.Services.Query;
 /// <remarks>
 /// <para>
 /// <b>Why the entity is the wrong allow-list (SEC-Common-24, SEC-Common-25, SEC-ADC-09).</b> Sorting
-/// and filtering used to accept any public property of <c>TEntity</c> that the client happened to
-/// name. An entity carries columns the response never does: audit fields, credential material,
+/// and filtering resolved against the entity would accept any public property of <c>TEntity</c> that
+/// the client happened to name. An entity carries columns the response never does: audit fields, credential material,
 /// columns a mapper redacts per role. Ordering a public list by such a column leaks its total order,
 /// and a <c>starts with</c> filter over one turns a list endpoint into a character-by-character
 /// oracle. Resolving against the DTO contract instead means a caller can only order and filter by

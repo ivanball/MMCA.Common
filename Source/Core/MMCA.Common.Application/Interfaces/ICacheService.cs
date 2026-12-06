@@ -62,7 +62,7 @@ public interface ICacheService
     /// <typeparam name="T">The value type.</typeparam>
     /// <param name="key">The cache key.</param>
     /// <param name="value">The value to cache.</param>
-    /// <param name="expiration">Optional sliding or absolute expiration.</param>
+    /// <param name="expiration">Optional absolute expiration relative to now; <see langword="null"/> applies the store's configured default duration.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     Task SetAsync<T>(

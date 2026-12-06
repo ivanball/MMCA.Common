@@ -9,12 +9,12 @@ namespace MMCA.Common.Infrastructure.Persistence.DataSources;
 /// </summary>
 /// <remarks>
 /// <para>
-/// This replaces a <c>[Required]</c> data annotation on
-/// <see cref="ConnectionStringSettings.SQLServerConnectionString"/>. That annotation encoded "SQL
-/// Server is the only engine a host can boot on", which is no longer true: a small application can
-/// run entirely on SQLite (or Cosmos), declaring its databases through the <c>DataSources</c>
-/// section and leaving the top-level <c>ConnectionStrings</c> section empty. The annotation failed
-/// that host at startup even though every one of its entities resolved to a configured database.
+/// <see cref="ConnectionStringSettings.SQLServerConnectionString"/> carries no <c>[Required]</c>
+/// data annotation, because SQL Server is not the only engine a host can boot on: a small
+/// application can run entirely on SQLite (or Cosmos), declaring its databases through the
+/// <c>DataSources</c> section and leaving the top-level <c>ConnectionStrings</c> section empty.
+/// Such an annotation would fail that host at startup even though every one of its entities
+/// resolved to a configured database.
 /// </para>
 /// <para>
 /// The rule is deliberately not weakened for the hosts that do run on SQL Server: a host with NO

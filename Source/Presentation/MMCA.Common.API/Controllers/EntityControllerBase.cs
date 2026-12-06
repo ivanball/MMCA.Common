@@ -20,7 +20,8 @@ using MMCA.Common.Shared.DTOs;
 namespace MMCA.Common.API.Controllers;
 
 /// <summary>
-/// Generic read-only controller base providing GET endpoints (all, paged, lookup, by-id) for any entity.
+/// Generic read-only controller base providing GET endpoints (all, paged, lookup, by-id, CSV export,
+/// and the opt-in cursor and change-feed reads) for any entity.
 /// Supports field projection via the <c>fields</c> query parameter, server-side filtering, sorting,
 /// and pagination with metadata in the <c>X-Pagination</c> response header.
 /// </summary>
@@ -101,7 +102,7 @@ public abstract class EntityControllerBase<
     /// <returns>A collection of entity DTOs.</returns>
     /// <remarks>
     /// The rows are scoped by <see cref="GetReadSpecificationAsync"/>, which returns
-    /// <see langword="null"/> by default and so queries unscoped exactly as this endpoint always has.
+    /// <see langword="null"/> by default and so leaves the query unscoped.
     /// </remarks>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -238,7 +239,7 @@ public abstract class EntityControllerBase<
     /// <para>
     /// <b>Row scoping is fail-closed.</b> The rows queried here are whatever
     /// <see cref="GetReadSpecificationAsync"/> allows, which is the same hook the list endpoints
-    /// read, so an export can no longer drift wider than the list it mirrors. When that hook resolves
+    /// read, so an export cannot drift wider than the list it mirrors. When that hook resolves
     /// to <see langword="null"/> (the default, since <see cref="GetExportSpecification"/> is itself
     /// null by default) the export is REFUSED with a 403 carrying
     /// <see cref="ExportRowScopeRequiredErrorCode"/> and nothing is queried, unless the controller has
@@ -324,8 +325,8 @@ public abstract class EntityControllerBase<
     /// <remarks>
     /// The lookup contract takes a predicate rather than a specification, so the scope from
     /// <see cref="GetReadSpecificationAsync"/> travels as its <c>Criteria</c> expression. A null
-    /// specification passes a null predicate, which is exactly the unscoped query this endpoint has
-    /// always issued. A dropdown that lists what the list endpoint hides would be an existence
+    /// specification passes a null predicate, which leaves the query unscoped.
+    /// A dropdown that lists what the list endpoint hides would be an existence
     /// oracle of its own, which is why this action reads the same hook as the rest.
     /// </remarks>
     [HttpGet("lookup")]
@@ -646,7 +647,7 @@ public abstract class EntityControllerBase<
     /// overloads, <see cref="GetAllForLookupAsync"/>, <see cref="GetByIdAsync"/>, <see cref="ExportAsync"/>,
     /// <see cref="GetCursorPageAsync"/> and <see cref="GetChangesAsync"/>. Returns <see cref="GetExportSpecification"/> by default, itself
     /// <see langword="null"/>, so a controller that overrides neither queries its JSON read endpoints
-    /// unscoped exactly as they always have, while its export is refused unless
+    /// unscoped, while its export is refused unless
     /// <see cref="AllowUnscopedExport"/> opts in.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -655,9 +656,9 @@ public abstract class EntityControllerBase<
     /// <para>
     /// <b>Why asynchronous.</b> Row scoping is rarely a pure function of the current principal: it
     /// is resolved through a query handler, a claim lookup that hits a store, a tenancy read. A
-    /// synchronous hook forced every such controller to override every read action by hand purely to
+    /// synchronous hook would force every such controller to override every read action by hand purely to
     /// get an <see langword="await"/> in before the query, which is exactly the duplication (and the
-    /// export-drifts-from-the-list hazard) this hook removes. An override that has nothing to await
+    /// export-drifts-from-the-list hazard) this hook avoids. An override that has nothing to await
     /// returns <c>ValueTask.FromResult(...)</c> and allocates nothing.
     /// </para>
     /// <para>
@@ -702,9 +703,9 @@ public abstract class EntityControllerBase<
     /// controller makes the export refuse (fail-closed) rather than hand every caller the whole table.
     /// </para>
     /// <para>
-    /// A controller that overrides this can then relax any privileged-role gate it put on the export
-    /// as an interim mitigation: with the specification in force it is the query, not the role, that
-    /// keeps one caller out of another caller's rows, and an owner can export their own data again.
+    /// A controller that overrides this needs no privileged-role gate on the export to keep callers
+    /// apart: with the specification in force it is the query, not the role, that keeps one caller out
+    /// of another caller's rows, and an owner can export their own data.
     /// </para>
     /// </remarks>
     protected virtual Specification<TEntity, TIdentifierType>? GetExportSpecification() => null;

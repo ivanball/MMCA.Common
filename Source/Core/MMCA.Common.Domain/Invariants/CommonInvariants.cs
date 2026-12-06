@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Globalization;
+using MMCA.Common.Shared.Http;
 using MMCA.Common.Shared.ValueObjects.Financial;
 
 namespace MMCA.Common.Domain.Invariants;
@@ -183,8 +184,9 @@ public static class CommonInvariants
 
     /// <summary>
     /// Validates that the end of a range is not before its start. Equal values pass, so a
-    /// single-day event or a zero-length window is allowed; use a separate strict check when the
-    /// domain forbids a zero-length range.
+    /// single-day event or a zero-length window is allowed; when the domain forbids a zero-length
+    /// range use <see cref="EnsureEndIsAfterStart{T}(T, T, string, string, string, string)"/> (or its
+    /// nullable form) instead.
     /// </summary>
     /// <typeparam name="T">The comparable range endpoint type (e.g. <see cref="DateOnly"/>, <see cref="DateTime"/>).</typeparam>
     /// <param name="start">The start of the range.</param>
@@ -200,6 +202,73 @@ public static class CommonInvariants
         => end.CompareTo(start) < 0
             ? Result.Failure(Error.Invariant(code: code, message: message, source: source, target: target))
             : Result.Success();
+
+    /// <summary>
+    /// Determines whether the end of a range is strictly after its start, so a zero-length range
+    /// fails. The predicate behind <see cref="EnsureEndIsAfterStart{T}(T, T, string, string, string, string)"/>,
+    /// for a caller that reports the violation under its own error type or only warns.
+    /// </summary>
+    /// <typeparam name="T">The comparable range endpoint type (e.g. <see cref="DateTime"/>, <see cref="DateTimeOffset"/>).</typeparam>
+    /// <param name="start">The start of the range.</param>
+    /// <param name="end">The end of the range.</param>
+    /// <returns><see langword="true"/> when <paramref name="end"/> is after <paramref name="start"/>.</returns>
+    public static bool IsEndAfterStart<T>(T start, T end)
+        where T : IComparable<T>
+        => end.CompareTo(start) > 0;
+
+    /// <summary>
+    /// Determines whether the end of an optional range is strictly after its start. An open range
+    /// (either side <see langword="null"/>) passes: there is nothing to order yet.
+    /// </summary>
+    /// <typeparam name="T">The comparable range endpoint type (e.g. <see cref="DateTime"/>, <see cref="DateTimeOffset"/>).</typeparam>
+    /// <param name="start">The start of the range, or <see langword="null"/>.</param>
+    /// <param name="end">The end of the range, or <see langword="null"/>.</param>
+    /// <returns>
+    /// <see langword="true"/> when either side is <see langword="null"/> or <paramref name="end"/> is
+    /// after <paramref name="start"/>.
+    /// </returns>
+    public static bool IsEndAfterStart<T>(T? start, T? end)
+        where T : struct, IComparable<T>
+        => start is null || end is null || end.Value.CompareTo(start.Value) > 0;
+
+    /// <summary>
+    /// Validates that the end of a range is strictly after its start: equal values fail, so a
+    /// zero-length range (a session that ends when it starts) is refused. The non-strict sibling is
+    /// <see cref="EnsureEndIsNotBeforeStart{T}"/>.
+    /// </summary>
+    /// <typeparam name="T">The comparable range endpoint type (e.g. <see cref="DateTime"/>, <see cref="DateTimeOffset"/>).</typeparam>
+    /// <param name="start">The start of the range.</param>
+    /// <param name="end">The end of the range.</param>
+    /// <param name="code">The error code (e.g., "Session.Duration.Invalid").</param>
+    /// <param name="message">The error message (e.g., "Session end time must be after start time.").</param>
+    /// <param name="source">The calling method name, used for error tracing.</param>
+    /// <param name="target">The property name, used for error targeting.</param>
+    /// <returns>A <see cref="Result"/> indicating success or an invariant error.</returns>
+    public static Result EnsureEndIsAfterStart<T>(
+        T start, T end, string code, string message, string source, string target)
+        where T : IComparable<T>
+        => IsEndAfterStart(start, end)
+            ? Result.Success()
+            : Result.Failure(Error.Invariant(code: code, message: message, source: source, target: target));
+
+    /// <summary>
+    /// Validates that the end of an optional range is strictly after its start. An open range
+    /// (either side <see langword="null"/>) passes; when both are set, equal values fail.
+    /// </summary>
+    /// <typeparam name="T">The comparable range endpoint type (e.g. <see cref="DateTime"/>, <see cref="DateTimeOffset"/>).</typeparam>
+    /// <param name="start">The start of the range, or <see langword="null"/>.</param>
+    /// <param name="end">The end of the range, or <see langword="null"/>.</param>
+    /// <param name="code">The error code (e.g., "Session.Duration.Invalid").</param>
+    /// <param name="message">The error message.</param>
+    /// <param name="source">The calling method name, used for error tracing.</param>
+    /// <param name="target">The property name, used for error targeting.</param>
+    /// <returns>A <see cref="Result"/> indicating success or an invariant error.</returns>
+    public static Result EnsureEndIsAfterStart<T>(
+        T? start, T? end, string code, string message, string source, string target)
+        where T : struct, IComparable<T>
+        => IsEndAfterStart(start, end)
+            ? Result.Success()
+            : Result.Failure(Error.Invariant(code: code, message: message, source: source, target: target));
 
     /// <summary>
     /// Validates that a required string's length falls within an inclusive range. A
@@ -250,11 +319,11 @@ public static class CommonInvariants
     /// resolves to a time zone this host recognizes.
     /// </summary>
     /// <remarks>
-    /// Uses <see cref="TimeZoneInfo.TryFindSystemTimeZoneById(string, out TimeZoneInfo?)"/> rather
-    /// than catching <see cref="TimeZoneNotFoundException"/> around
-    /// <see cref="TimeZoneInfo.FindSystemTimeZoneById(string)"/>, keeping the check off the
-    /// exception path and also rejecting a corrupt time zone entry, which the exception form let
-    /// through. An empty or whitespace identifier is not recognized and therefore fails; pair with
+    /// Uses <see cref="TimeZoneInfo.TryFindSystemTimeZoneById(string, out TimeZoneInfo?)"/>, which
+    /// answers <see langword="false"/> for an unknown or a corrupt identifier and never throws, so
+    /// the check stays off the exception path (<see cref="TimeZoneInfo.FindSystemTimeZoneById(string)"/>
+    /// would throw <see cref="TimeZoneNotFoundException"/> or <see cref="InvalidTimeZoneException"/>
+    /// instead). An empty or whitespace identifier is not recognized and therefore fails; pair with
     /// <see cref="EnsureStringIsNotEmpty"/> when the domain reports emptiness under its own code.
     /// </remarks>
     /// <param name="timeZone">The time zone identifier to validate (e.g., "America/New_York").</param>
@@ -293,6 +362,32 @@ public static class CommonInvariants
     public static Result EnsureUrlIsWellFormed(
         string? url, string code, string message, string source, string target)
         => string.IsNullOrEmpty(url) || IsAbsoluteHttpUrl(url)
+            ? Result.Success()
+            : Result.Failure(Error.Invariant(code: code, message: message, source: source, target: target));
+
+    /// <summary>
+    /// Validates that a URL is absent (a <see langword="null"/> or empty optional field) or an
+    /// absolute <c>https</c> URI: the stricter sibling of <see cref="EnsureUrlIsWellFormed"/> for a
+    /// value every visitor's client fetches (an image, a tracking link), where an <c>http:</c> value
+    /// would be mixed content.
+    /// </summary>
+    /// <remarks>
+    /// The predicate is <see cref="HttpsUrl.IsAbsoluteHttps(string?)"/>. Length stays a separate
+    /// concern: compose with <see cref="EnsureOptionalStringMaxLength"/> via <see cref="Result.Combine"/>.
+    /// </remarks>
+    /// <param name="url">The URL to validate.</param>
+    /// <param name="code">The error code (e.g., "Speaker.ProfilePicture.Invalid").</param>
+    /// <param name="message">The error message (e.g., "Profile picture URL must be an absolute https URL.").</param>
+    /// <param name="source">The calling method name, used for error tracing.</param>
+    /// <param name="target">The property name, used for error targeting.</param>
+    /// <returns>A <see cref="Result"/> indicating success or an invariant error.</returns>
+    [SuppressMessage(
+        "Design",
+        "CA1054:URI-like parameters should not be strings",
+        Justification = "The point of the check is to validate an untrusted string BEFORE anything turns it into a Uri; a Uri parameter would have already accepted the javascript:/data: value this rejects.")]
+    public static Result EnsureUrlIsAbsoluteHttps(
+        string? url, string code, string message, string source, string target)
+        => string.IsNullOrEmpty(url) || HttpsUrl.IsAbsoluteHttps(url)
             ? Result.Success()
             : Result.Failure(Error.Invariant(code: code, message: message, source: source, target: target));
 

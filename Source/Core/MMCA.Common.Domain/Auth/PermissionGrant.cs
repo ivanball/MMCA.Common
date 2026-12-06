@@ -16,9 +16,11 @@ namespace MMCA.Common.Domain.Auth;
 /// <b>Framework bookkeeping, not an aggregate.</b> Like <see cref="RefreshSession"/>, this is a flat
 /// record with no audit stamps, no soft-delete flag and no concurrency token: rows are inserted and
 /// deleted, never edited, and no global query filter should hide one from an authorization decision.
-/// It is mapped only where a consumer opts in
-/// (<c>ApplyPermissionGrantConfiguration</c>), because grants belong to the Identity module's
-/// database rather than to every data source.
+/// It is mapped only where a host opts in with <c>AddStoredPermissionGrants(configuration)</c>,
+/// whose model contributor maps it on the one database named by
+/// <c>Authentication:PermissionGrants:DataSourceName</c> (a host context may instead call
+/// <c>ApplyPermissionGrantConfiguration</c> itself), because grants belong to the Identity
+/// module's database rather than to every data source.
 /// </para>
 /// </summary>
 public sealed class PermissionGrant
@@ -44,7 +46,10 @@ public sealed class PermissionGrant
     /// </summary>
     public required string Permission { get; init; }
 
-    /// <summary>Gets the UTC instant the grant was created, kept for the audit trail.</summary>
+    /// <summary>
+    /// Gets the UTC instant the grant was created. Kept on the row itself: the grant is not an
+    /// <c>IAuditedEntity</c>, so the change-history trail does not record it.
+    /// </summary>
     public required DateTime GrantedAt { get; init; }
 
     /// <summary>

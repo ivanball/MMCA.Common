@@ -23,7 +23,8 @@ namespace MMCA.Common.Application.Notifications;
 
 /// <summary>
 /// Registers Notification feature module application-layer services into the DI container.
-/// All registrations use <c>TryAddScoped</c> so consuming apps can override individual handlers.
+/// The handlers, mapper, projector and query service use <c>TryAddScoped</c> so consuming apps can
+/// override individual handlers.
 /// </summary>
 public static class DependencyInjection
 {
@@ -31,7 +32,9 @@ public static class DependencyInjection
     {
         /// <summary>
         /// Registers all notification application services: command/query handlers (the paged
-        /// delivery internal command included), DTO mapper, validator and entity query service.
+        /// delivery internal command included), DTO mapper and projector, every validator in this
+        /// assembly (internal types included, the send-request validator among them), entity query
+        /// service, the delivery dead-letter callback and the start-time recipient-provider check.
         /// </summary>
         /// <remarks>
         /// The host must register its own <see cref="INotificationRecipientProvider"/> (for example
@@ -52,9 +55,11 @@ public static class DependencyInjection
             services.TryAddScoped<IEntityDTOMapper<PushNotification, PushNotificationDTO, PushNotificationIdentifierType>,
                 PushNotificationDTOMapper>();
 
-            // DTO projector: registering it is what switches notification list reads onto the
-            // server-side projection path (the query service resolves it through its longer
-            // constructor). The projected values are pinned equal to the mapper's by test.
+            // DTO projector: registering it is what makes a PushNotification list read through
+            // IEntityQueryService.GetAllAsync use projection pushdown (the query service resolves it
+            // through its longer constructor); the shipped history read (GetNotificationHistoryHandler)
+            // maps materialized rows and does not use it. The projected values are pinned equal to
+            // the mapper's by test.
             services.TryAddScoped<PushNotificationDTOProjector>();
             services.TryAddScoped<IEntityDTOProjector<PushNotification, PushNotificationDTO, PushNotificationIdentifierType>,
                 PushNotificationDTOProjector>();
@@ -75,7 +80,7 @@ public static class DependencyInjection
             services.TryAddScoped<IQueryHandler<GetUnreadNotificationCountQuery, Result<int>>,
                 GetUnreadNotificationCountHandler>();
 
-            // Validator
+            // Every validator in this assembly (internal types included)
             services.AddValidatorsFromAssemblyContaining<SendPushNotificationRequestValidator>(includeInternalTypes: true);
 
             // The paged delivery behind every send (ADR-114): registered here, with the other handlers,

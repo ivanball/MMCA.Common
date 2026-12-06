@@ -483,9 +483,9 @@ public sealed class QueryFieldService
     /// mapped is still rejected.
     /// </para>
     /// <para>
-    /// A <see langword="null"/> map is treated as an empty one, matching how the other map-aware
-    /// members of this layer (<c>ApplySorting</c>, <c>QueryFilterService.ValidateFilters</c>)
-    /// treat a caller that has no mappings.
+    /// A <see langword="null"/> map is treated as an empty one. (<c>ApplySorting</c> and
+    /// <c>QueryFilterService.ValidateFilters</c> do not accept <see langword="null"/>; a caller with
+    /// no mappings passes an empty map.)
     /// </para>
     /// </remarks>
     /// <typeparam name="TEntity">The entity type to validate fields against.</typeparam>

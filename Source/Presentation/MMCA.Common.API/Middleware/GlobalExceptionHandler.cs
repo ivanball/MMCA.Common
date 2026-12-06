@@ -14,7 +14,7 @@ namespace MMCA.Common.API.Middleware;
 /// <summary>
 /// Catch-all exception handler that converts any unhandled exception into an HTTP 500
 /// ProblemDetails response. Must be registered last in the exception handler pipeline so
-/// that more specific handlers (domain, validation, etc.) get first chance.
+/// that more specific handlers (cancellation, database update, validation) get first chance.
 /// <para>
 /// It maps two exception types before falling back to 500. A
 /// <see cref="CrossTenantWriteException"/> is a caller fault, not a server fault, and is answered

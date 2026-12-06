@@ -33,7 +33,9 @@ public static partial class DependencyInjection
     extension(IServiceCollection services)
     {
         /// <summary>
-        /// Registers core application services (event dispatcher, navigation metadata, query pipeline).
+        /// Registers core application services (event dispatcher and upcaster registry, navigation
+        /// metadata and the default populator, query pipeline, the soft-deleted marker writer, the
+        /// framework's request validators and the erasure's push-cleanup handler).
         /// </summary>
         /// <returns>The service collection for chaining.</returns>
         public IServiceCollection AddApplication()
@@ -105,7 +107,7 @@ public static partial class DependencyInjection
         /// <code>
         ///   FeatureGateQueryDecorator             ← outermost: short-circuits if feature flag disabled
         ///     → AuthorizationQueryDecorator        ← short-circuits with Forbidden (if IRequiresPermission)
-        ///       → LoggingQueryDecorator            ← logs start/end, captures full pipeline duration
+        ///       → LoggingQueryDecorator            ← logs start/end, captures the duration of everything inside it
         ///         → CachingQueryDecorator          ← caches results (if IQueryCacheable; only with AddQueryCaching)
         ///           → ValidatingQueryDecorator     ← short-circuits with Result.Failure on validation errors
         ///             → TimeoutQueryDecorator      ← innermost: applies the query's own budget (if IHasTimeout)
@@ -137,7 +139,9 @@ public static partial class DependencyInjection
         /// a cache hit is served without starting a budget at all.</item>
         /// <item>On business failure (<see cref="Result"/>.<c>IsFailure</c>), the transaction is rolled
         /// back (atomicity over partial persistence) and cache invalidation is skipped.</item>
-        /// <item>On exception, the transaction rolls back and the exception propagates through all decorators.</item>
+        /// <item>On exception, the transaction rolls back and the exception propagates through every
+        /// decorator, except the request's own timeout expiring, which the Timeout decorator turns
+        /// into a <c>Request.TimedOut</c> failure result.</item>
         /// </list>
         /// </para>
         /// </summary>

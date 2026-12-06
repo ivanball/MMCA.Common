@@ -403,8 +403,8 @@ public sealed partial class InternalCommandProcessor(
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
             // A payload that no longer fits the type is terminal for the same reason an unresolvable
-            // type is: retrying cannot change the stored bytes. Letting the exception escape stranded
-            // the rest of the claimed batch under this replica's lease and never dead-lettered the row.
+            // type is: retrying cannot change the stored bytes. Letting the exception escape would strand
+            // the rest of the claimed batch under this replica's lease and would never dead-letter the row.
             await DeadLetterAsync(context, row, claimToken, $"Payload cannot be deserialized as {row.CommandType}: {ex.Message}", "payload_invalid", cancellationToken)
                 .ConfigureAwait(false);
             LogPayloadInvalid(logger, row.Id, row.CommandType, ex);

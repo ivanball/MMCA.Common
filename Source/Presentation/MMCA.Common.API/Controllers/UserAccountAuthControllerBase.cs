@@ -14,16 +14,14 @@ namespace MMCA.Common.API.Controllers;
 
 /// <summary>
 /// Adds the self-service account endpoints (<c>PUT password</c>, <c>PUT preferences</c>,
-/// <c>GET preferences</c>) on top of <see cref="AuthControllerBase"/>. The app Identity modules
-/// carried line-identical copies of all three actions; only the command records they constructed
-/// differed.
+/// <c>GET preferences</c>) on top of <see cref="AuthControllerBase"/>. Only the command records are
+/// per app.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The commands stay app-side (<typeparamref name="TChangePasswordCommand"/> /
-/// <typeparamref name="TChangePreferencesCommand"/>): ADC marks them <c>ICacheInvalidating</c> with a
-/// cache prefix built from its own <c>User</c> type and Store does not, so a single shared record
-/// could not preserve both behaviors. This base therefore never constructs a command itself: the
+/// <typeparamref name="TChangePreferencesCommand"/>): each app declares its own command records in
+/// its own Application assembly. This base therefore never constructs a command itself: the
 /// derived controller supplies one through <see cref="CreateChangePasswordCommand"/> and
 /// <see cref="CreateChangePreferencesCommand"/> (two one-line overrides), and the base reads it back
 /// only through <see cref="IUserScopedCommand{TRequest}"/>. The preferences QUERY has no such
@@ -33,7 +31,7 @@ namespace MMCA.Common.API.Controllers;
 /// Inheriting this base instead of <see cref="AuthControllerBase"/> is purely additive: every
 /// inherited login/register/refresh/revoke action, including the default per-IP throttling and the
 /// ability to override <c>RegisterAsync</c> or attach an extra
-/// <c>[EnableRateLimiting]</c> policy app-side, behaves exactly as before.
+/// <c>[EnableRateLimiting]</c> policy app-side, behaves as it does on <see cref="AuthControllerBase"/>.
 /// </para>
 /// </remarks>
 /// <typeparam name="TChangePasswordCommand">The app's change-password command record.</typeparam>

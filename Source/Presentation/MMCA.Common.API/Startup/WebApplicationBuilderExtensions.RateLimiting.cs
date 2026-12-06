@@ -51,14 +51,15 @@ public static partial class WebApplicationBuilderExtensions
     /// </summary>
     public const string RateLimitPolicyWellKnown = "wellknown";
 
-    /// <summary>True for traffic that must bypass rate limiting: health/liveness probes, JWKS
-    /// discovery, and gRPC inter-service calls — all legitimately high-frequency.</summary>
+    /// <summary>True for traffic that must bypass rate limiting: health/liveness probes, every
+    /// <c>/.well-known</c> document (JWKS, OIDC discovery, app association), and gRPC inter-service
+    /// calls, all legitimately high-frequency.</summary>
     /// <remarks>
     /// <para>
     /// The gRPC arm is keyed on the ROUTED ENDPOINT, never on the request's <c>Content-Type</c>
     /// (SEC-Common-44). A header is caller-supplied and unverifiable: stamping
-    /// <c>Content-Type: application/grpc</c> on ordinary requests used to hand any authenticated
-    /// account the no-limiter partition and switch off its 300/min cap entirely. Endpoint metadata
+    /// <c>Content-Type: application/grpc</c> on ordinary requests would hand any authenticated
+    /// account the no-limiter partition and switch off its per-user cap entirely. Endpoint metadata
     /// is produced by routing from the server's own <c>MapGrpcService</c> registrations, so it
     /// cannot be forged. This predicate runs from the rate-limiting middleware, which sits AFTER
     /// <c>UseRouting</c> (see <c>MiddlewarePipelineBuilder</c>), so the endpoint is already resolved.
@@ -413,11 +414,14 @@ public static partial class WebApplicationBuilderExtensions
         /// the UI host's IP, so an IP partition would throttle legitimate public browsing at scale.
         /// The one exception is an anonymous request to a real-time hub path, metered per client IP
         /// (<see cref="RateLimitingSettings.HubPathPrefixes"/>, <see cref="RateLimitingSettings.AnonymousHubPermitLimit"/>).
-        /// Health/liveness (<c>/health</c>, <c>/alive</c>), JWKS discovery (<c>/.well-known/*</c>) and
+        /// Health/liveness (<c>/health</c>, <c>/alive</c>), every <c>/.well-known/*</c> document (JWKS,
+        /// OIDC discovery, app association) and
         /// gRPC inter-service traffic (a routed gRPC endpoint, not a <c>Content-Type</c> header) are
-        /// bypassed, since they legitimately run at high frequency. The named policies <see cref="RateLimitPolicyAuthIp"/>
-        /// (the per-IP anonymous-authentication throttle described on <paramref name="authIpPermitLimit"/>)
-        /// and <see cref="RateLimitPolicyMcp"/> are for opt-in <c>[EnableRateLimiting]</c> use.
+        /// bypassed, since they legitimately run at high frequency. Three named policies are registered too:
+        /// <see cref="RateLimitPolicyAuthIp"/> (the per-IP anonymous-authentication throttle described on
+        /// <paramref name="authIpPermitLimit"/>), for opt-in <c>[EnableRateLimiting]</c> use, and
+        /// <see cref="RateLimitPolicyMcp"/> and <see cref="RateLimitPolicyWellKnown"/>, which the MCP, JWKS
+        /// and OIDC discovery endpoints require themselves.
         /// <para>
         /// This overload keeps every other knob at its default. To reach the sliding-window
         /// algorithm or the shared Redis counter, use the <see cref="IConfiguration"/> overload and
@@ -484,7 +488,9 @@ public static partial class WebApplicationBuilderExtensions
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
                 // Tell the refused caller when its window resets. The fixed-window and Redis limiters
-                // carry the hint; a lease without it (a concurrency rejection) sends no header.
+                // carry the hint, as does the sliding-window limiter on .NET 11; a lease without one (a
+                // concurrency rejection, or a sliding-window one on .NET 10, whose lease lists
+                // RETRY_AFTER among its metadata names but returns no value for it) sends no header.
                 options.OnRejected = RetryAfterRejection.WithRetryAfterHeader(options.OnRejected);
 
                 options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(

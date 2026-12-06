@@ -26,7 +26,10 @@ public sealed record Email : ValueObject
     /// Creates an <see cref="Email"/> after validating format and normalizing to lowercase.
     /// </summary>
     /// <param name="value">The raw email address string.</param>
-    /// <returns>A success result with the email, or a validation error if the format is invalid.</returns>
+    /// <returns>
+    /// A success result with the email, or an invariant error if the value is empty, too long or
+    /// not a well-formed address.
+    /// </returns>
     public static Result<Email> Create(string value)
     {
         string trimmed = value?.Trim() ?? string.Empty;

@@ -8,7 +8,7 @@ namespace MMCA.Common.Application.Users.UseCases.DeleteUser;
 /// </summary>
 /// <remarks>
 /// <see cref="DeleteUserHandlerBase{TUser, TCommand}"/> schedules it inside the erasure's unit of
-/// work when the subclass forwards an <see cref="IInternalCommandScheduler"/>, so the row commits with
+/// work through its required <see cref="IInternalCommandScheduler"/>, so the row commits with
 /// the anonymized account or rolls back with it, and the processor retries it until the push
 /// provider answers. <c>AddApplication()</c> registers its handler, so a host needs no registration
 /// of its own. The payload is the user id alone, which round-trips through JSON as the queue requires.

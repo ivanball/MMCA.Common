@@ -19,7 +19,8 @@ namespace MMCA.Common.API.SessionCookies;
 public readonly record struct SessionTokenResult(string AccessToken, DateTime AccessTokenExpiry);
 
 /// <summary>
-/// JSON body returned by <c>POST /auth/session/token</c> — the access token only. The refresh token
+/// JSON body returned by <c>POST /auth/session/token</c>: the claims-only <see cref="SessionClaimsToken"/>
+/// form of the access token (unsigned, never the credential) and its expiry. The refresh token
 /// is never serialized to the browser; it lives only in the HttpOnly cookie.
 /// </summary>
 public sealed record SessionTokenResponse(string AccessToken, DateTime AccessTokenExpiry);
@@ -72,7 +73,7 @@ public interface ICookieSessionRefresher
 /// elsewhere inside the grace window does not receive the successor pair.
 /// <para>
 /// The lock is striped by refresh token rather than process-wide: it is held across an outbound HTTP
-/// call, so a single semaphore serialized every unrelated user's cold navigation behind whichever
+/// call, so a single semaphore would serialize every unrelated user's cold navigation behind whichever
 /// refresh was in flight. Two unrelated tokens can still share a stripe, which is harmless because the
 /// rotation-grace cache is re-checked per token after acquiring.
 /// </para>
@@ -196,7 +197,7 @@ internal sealed partial class CookieSessionRefresher(
         var client = httpClientFactory.CreateClient(RefreshClientName);
 
         // A transport failure or a malformed body means "no session right now", not a broken request:
-        // this runs during SSR, so an escaping exception turned a signed-in user's navigation into a
+        // this runs during SSR, so an escaping exception would turn a signed-in user's navigation into a
         // 500 instead of an anonymous render. It is Unavailable, not Rejected: nothing said the
         // refresh token is dead, so a caller that clears cookies must keep them. The failure is
         // deliberately NOT cached (only a successful rotation reaches cache.Set below), so the next
@@ -311,7 +312,8 @@ internal sealed partial class CookieSessionRefresher(
     private static partial void LogRefreshCallFailed(ILogger logger, Exception exception);
 
     /// <summary>
-    /// The browser's identity captured from the triggering request before the lock is taken, so the
+    /// A rotation-grace cache entry: the rotated pair plus the <c>BrowserOrigin</c> that rotated it.
+    /// The origin is the browser's identity captured from the triggering request before the lock is taken, so the
     /// server-to-server <c>auth/refresh</c> call records the real device and IP on the rotated session
     /// instead of this host's own (empty user-agent, loopback address). The identity endpoint trusts
     /// <c>X-Forwarded-For</c> through <see cref="MMCA.Common.API.Startup.CommonForwardedHeaders"/>.

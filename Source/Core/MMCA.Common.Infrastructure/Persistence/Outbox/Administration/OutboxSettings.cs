@@ -106,10 +106,10 @@ public sealed class OutboxSettings
     /// then capped at <see cref="LeaseSeconds"/>). Defaults to <c>10</c>.
     /// </summary>
     /// <remarks>
-    /// A failed message keeps its claim until this backoff elapses. Before this setting existed the
-    /// claim was simply never cleared, so a failure was retried only after the FULL
+    /// A failed message keeps its claim until this backoff elapses. Without it the claim would simply
+    /// never be cleared, so a failure would be retried only after the FULL
     /// <see cref="LeaseSeconds"/> (300s by default) regardless of <see cref="PollingIntervalSeconds"/>
-    /// or an explicit signal: the real retry cadence was an accident of the lease rather than a
+    /// or an explicit signal: the real retry cadence would be an accident of the lease rather than a
     /// decision. Making it explicit both shortens the first retries and keeps a permanently failing
     /// message from spinning.
     /// </remarks>

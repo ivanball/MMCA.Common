@@ -30,8 +30,9 @@ namespace MMCA.Common.API.Middleware;
 /// <para>
 /// Failing closed would convert any cache or database blip into a complete outage for every
 /// authenticated request across the application, since this middleware runs on the hot path of
-/// all of them. The exposure it buys back is bounded: access tokens live 15 minutes, so a deleted
-/// or locked user's token is dead within that window regardless of what this middleware decides, and
+/// all of them. The exposure it buys back is bounded: access tokens live
+/// <c>Jwt:AccessTokenExpirationMinutes</c> (15 by default), so a deleted or locked user's token is
+/// dead within that lifetime plus the bearer clock skew regardless of what this middleware decides, and
 /// the deletion or lock itself already revoked the refresh token, so no new access token can be minted.
 /// The residual risk is therefore a deleted or locked user continuing to be served for at most the remaining
 /// lifetime of one already-issued access token, and only while the cache or database is unhealthy.

@@ -25,15 +25,17 @@ namespace MMCA.Common.API.Controllers;
 /// them explicitly.
 /// </para>
 /// <para>
-/// <b>Forgot-password always answers 202.</b> The handler treats an unknown address, a throttled
-/// request and a failed send as success, so the response never reveals which addresses hold
-/// accounts. Only a malformed payload reaches 400, through the request validator.
+/// <b>Forgot-password answers 202 whatever the address.</b> With a handler derived from
+/// <c>ForgotPasswordHandlerBase</c>, the inline dispatch only schedules the work as an internal
+/// command and never looks the address up, so an unknown address, a throttled request and a failed
+/// send never reach the response, which never reveals which addresses hold accounts. Only a
+/// malformed payload reaches 400, through the request validator.
 /// </para>
 /// <para>
 /// The commands stay app-side (<typeparamref name="TForgotPasswordCommand"/> /
 /// <typeparamref name="TResetPasswordCommand"/>), matching
 /// <see cref="UserAccountAuthControllerBase{TChangePasswordCommand, TChangePreferencesCommand}"/>:
-/// ADC marks its reset command <c>ICacheInvalidating</c> and Store does not. The derived controller
+/// each app declares its own command records. The derived controller
 /// supplies each through a one-line factory and the base reads them back only through
 /// <see cref="ICommandWithRequest{TRequest}"/>.
 /// </para>
@@ -70,7 +72,10 @@ public abstract class PasswordResetAuthControllerBase<TForgotPasswordCommand, TR
 
     /// <summary>
     /// Starts a password reset: emails a single-use reset token to the address when it belongs to an
-    /// account. Always answers 202 on a well-formed request, whether or not the account exists.
+    /// account. Answers 202 on a well-formed request whether or not the address holds an account;
+    /// besides the per-IP rate limit (429) and, with an <c>Idempotency-Key</c>, the idempotency
+    /// filter's 409/422, only a malformed payload (400) or a failure to queue the work, which does
+    /// not depend on the address, answers otherwise.
     /// </summary>
     [HttpPost("forgot-password")]
     [Idempotent]

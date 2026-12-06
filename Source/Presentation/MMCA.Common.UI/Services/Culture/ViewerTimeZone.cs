@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.JSInterop;
+using MMCA.Common.Shared.Time;
 
 namespace MMCA.Common.UI.Services.Culture;
 
@@ -97,14 +98,7 @@ public sealed class ViewerTimeZone : IAsyncDisposable
     /// </summary>
     /// <param name="instant">The instant to convert.</param>
     /// <returns>The same instant on the viewer's clock.</returns>
-    public DateTime ToViewerTime(DateTime instant)
-    {
-        var utc = instant.Kind == DateTimeKind.Local
-            ? instant.ToUniversalTime()
-            : DateTime.SpecifyKind(instant, DateTimeKind.Utc);
-
-        return TimeZoneInfo.ConvertTimeFromUtc(utc, Zone);
-    }
+    public DateTime ToViewerTime(DateTime instant) => TimeZoneInfo.ConvertTimeFromUtc(instant.AsUtc(), Zone);
 
     /// <summary>
     /// Formats a UTC instant on the viewer's clock with the current culture, or returns an empty

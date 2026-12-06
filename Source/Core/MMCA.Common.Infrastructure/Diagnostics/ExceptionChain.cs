@@ -19,7 +19,7 @@ namespace MMCA.Common.Infrastructure.Diagnostics;
 /// previous message adds nothing and is skipped; the walk stops after <see cref="MaxLevels"/> levels.
 /// No stack traces: the column and the span status are read by people, and the processors that
 /// need a stack log the exception object itself. An exception with no cause renders as its bare
-/// message, exactly as before. Callers still fit the result to their column width.
+/// message. Callers fit the result to their column width.
 /// </para>
 /// </remarks>
 internal static class ExceptionChain

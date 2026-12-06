@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using MMCA.Common.Shared.Time;
 
 namespace MMCA.Common.Infrastructure.Persistence.Conversions;
 
@@ -31,9 +32,7 @@ internal sealed class UtcDateTimeConverter : ValueConverter<DateTime, DateTime>
     /// </summary>
     public UtcDateTimeConverter()
         : base(
-            value => value.Kind == DateTimeKind.Local
-                ? value.ToUniversalTime()
-                : DateTime.SpecifyKind(value, DateTimeKind.Utc),
+            value => value.AsUtc(),
             value => DateTime.SpecifyKind(value, DateTimeKind.Utc))
     {
     }

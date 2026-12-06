@@ -236,6 +236,36 @@ public sealed class DomainEventSaveChangesInterceptorOutboxRoutingTests : IDispo
         rows.Should().ContainSingle("the abandoned attempt's row must be discarded, not duplicated");
     }
 
+    // -- F15: the discard detaches only the abandoned capture's own rows --
+    // BrokerEventBus and InProcessEventBus add outbox rows to the same context. Detaching every
+    // Added row after a failed save silently dropped theirs, so a retried operation lost an event.
+    [Fact]
+    public async Task SaveChangesAsync_AfterAFailedSave_KeepsAnOutboxRowAnotherWriterAdded()
+    {
+        var entity = new TestAggregate { Id = 1, Name = "Test" };
+        entity.AddDomainEvent(new TestIntegrationEvent());
+        _dbContext.TestAggregates.Add(entity);
+
+        // Added the way the event buses add theirs: straight onto the context, outside the capture.
+        var foreign = OutboxMessage.FromDomainEvent(new TestOrderedEvent("bus-row"));
+        _dbContext.Set<OutboxMessage>().Add(foreign);
+
+        _dbContext.FailNextSave = true;
+        var firstAttempt = async () => await _dbContext.SaveChangesAsync();
+        await firstAttempt.Should().ThrowAsync<DbUpdateException>();
+
+        _dbContext.Entry(foreign).State.Should().Be(EntityState.Added, "the failed save leaves the bus's row pending");
+
+        _dbContext.FailNextSave = false;
+        await _dbContext.SaveChangesAsync();
+
+        var rows = await GetOutboxRowsAsync();
+        rows.Should().HaveCount(2, "the retry writes the bus's row once and the capture's row once");
+        rows.Should().ContainSingle(r => r.Id == foreign.Id, "the row another writer added survives the discard");
+        rows.Should().ContainSingle(r => r.EventType.Contains(nameof(TestIntegrationEvent), StringComparison.Ordinal),
+            "the abandoned capture's own row is still discarded, not duplicated");
+    }
+
     // ── Ordering key: copied onto the row when the event opts in, null otherwise ──
     [Fact]
     public async Task SaveChangesAsync_EventDeclaringAnOrderingKey_CopiesItOntoTheOutboxRow()

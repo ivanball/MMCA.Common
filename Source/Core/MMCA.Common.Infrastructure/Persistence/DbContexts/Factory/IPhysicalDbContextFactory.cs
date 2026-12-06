@@ -26,7 +26,8 @@ public interface IPhysicalDbContextFactory
     /// information rather than the resolver's, which is how database-per-tenant routing works: the
     /// caller clones the resolved <see cref="PhysicalDataSource"/> with the tenant's connection
     /// string and keeps the SAME <paramref name="key"/>, so EF's model cache still serves one model
-    /// per (context type, source name) across every tenant.
+    /// per (context type, source name, and the host's fixed contributor and identifier sets) across
+    /// every tenant.
     /// </summary>
     /// <param name="key">The physical data source key; decides the context class and the EF model.</param>
     /// <param name="physicalDataSource">

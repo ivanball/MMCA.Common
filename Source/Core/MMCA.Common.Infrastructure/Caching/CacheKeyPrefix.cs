@@ -39,8 +39,8 @@ public sealed class CacheKeyPrefixOptions
     /// explicitly only to pin a keyspace two hosts of the same application must share.
     /// </summary>
     /// <remarks>
-    /// SEC-Common-53. This used to default to no prefix at all, so two applications sharing one
-    /// Redis shared one keyspace for both cache entries and distributed locks, silently.
+    /// SEC-Common-53. With no prefix at all, two applications sharing one Redis would silently share
+    /// one keyspace for both cache entries and distributed locks.
     /// </remarks>
     public string KeyPrefix { get; init; } = string.Empty;
 

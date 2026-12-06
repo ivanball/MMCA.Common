@@ -40,7 +40,7 @@ internal sealed partial class WebhookFanOutHandler<TEvent> : ScopedIntegrationEv
     private readonly ILogger _logger;
 
     /// <summary>Initializes a new instance of the <see cref="WebhookFanOutHandler{TEvent}"/> class.</summary>
-    /// <param name="scopeFactory">Opens one scope per delivery.</param>
+    /// <param name="scopeFactory">Opens one scope per handled event; every delivery row for the event is scheduled in it.</param>
     /// <param name="logger">Receives the oversized-payload warning and the failure line.</param>
     public WebhookFanOutHandler(IServiceScopeFactory scopeFactory, ILogger<WebhookFanOutHandler<TEvent>> logger)
         : base(scopeFactory, logger) => _logger = logger;
@@ -50,7 +50,7 @@ internal sealed partial class WebhookFanOutHandler<TEvent> : ScopedIntegrationEv
     /// with no logging registered (the handler is registered by <c>AddWebhookEvent</c> in any host, and
     /// stays inert there until <c>AddWebhooks</c> turns it on).
     /// </summary>
-    /// <param name="scopeFactory">Opens one scope per delivery.</param>
+    /// <param name="scopeFactory">Opens one scope per handled event; every delivery row for the event is scheduled in it.</param>
     public WebhookFanOutHandler(IServiceScopeFactory scopeFactory)
         : this(scopeFactory, NullLogger<WebhookFanOutHandler<TEvent>>.Instance)
     {

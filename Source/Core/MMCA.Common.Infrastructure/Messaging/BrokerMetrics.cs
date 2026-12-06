@@ -4,7 +4,9 @@ namespace MMCA.Common.Infrastructure.Messaging;
 
 /// <summary>
 /// OpenTelemetry instruments for the broker transport: dead-lettered messages counted by the
-/// broker receive pipeline and circuit-breaker openings observed by
+/// broker receive pipeline (and by the PostgreSQL receiver at its delivery limit), failed settles
+/// counted by the built-in RabbitMQ and PostgreSQL receivers, the dead-letter depth the PostgreSQL
+/// transport records on each retention sweep, and publishes rejected by the open circuit breaker of
 /// the outbox publish path. A host exports them by registering the <see cref="MeterName"/> meter:
 /// the Aspire service defaults (<c>ConfigureOpenTelemetry</c>) already do. The meter name is
 /// duplicated as a literal in MMCA.Common.Aspire because that package has no reference to
@@ -23,8 +25,8 @@ internal static class BrokerMetrics
     private static readonly Meter Meter = new(MeterName);
 
     /// <summary>
-    /// Messages that exhausted their in-process retries and second-level redeliveries and were
-    /// dead-lettered, tagged by <c>event_type</c> and <c>queue</c>. A non-zero rate here means events
+    /// Messages dead-lettered after exhausting their in-process retries and second-level redeliveries,
+    /// or (PostgreSQL) after too many claims without a decision, tagged by <c>event_type</c> and <c>queue</c>. A non-zero rate here means events
     /// are being lost to the dead-letter location, so it is the natural alert target for consumer health.
     /// </summary>
     internal static readonly Counter<long> FaultCounter = Meter.CreateCounter<long>(

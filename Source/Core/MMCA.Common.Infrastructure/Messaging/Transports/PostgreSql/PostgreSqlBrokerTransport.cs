@@ -9,8 +9,9 @@ using Npgsql;
 namespace MMCA.Common.Infrastructure.Messaging.Transports.PostgreSql;
 
 /// <summary>
-/// The built-in PostgreSQL transport (<c>MessageBus:Provider=PostgreSql</c>): topics, queues and delayed
-/// redeliveries kept in three tables of one PostgreSQL database (<see cref="PostgreSqlTransportSql"/>),
+/// The built-in PostgreSQL transport (<c>MessageBus:Provider=PostgreSql</c>): topic-to-queue
+/// subscriptions, queued messages (a delayed redelivery is a row hidden until its <c>visible_after</c>)
+/// and dead letters, kept in three tables of one PostgreSQL database (<see cref="PostgreSqlTransportSql"/>),
 /// so any PostgreSQL (Cloud SQL, Amazon RDS, Azure Database for PostgreSQL, a container) is the broker,
 /// which is why it is core rather than an adapter. Written on Npgsql against the same
 /// <see cref="IBrokerTransport"/> contract an adapter package implements.

@@ -12,7 +12,7 @@ namespace MMCA.Common.Application.UseCases.Decorators;
 /// with <see cref="ErrorType.NotFound"/> without invoking the handler.
 /// <para>
 /// Registered as the outermost standard decorator so that disabled features are
-/// rejected immediately, before logging or caching work.
+/// rejected immediately, before authorization, logging, caching, validation, or timeout work.
 /// </para>
 /// </summary>
 /// <typeparam name="TQuery">The query type.</typeparam>

@@ -51,8 +51,9 @@ public sealed partial class ModuleLoader
     /// </param>
     /// <exception cref="InvalidOperationException">
     /// Thrown when a module with <see cref="IModule.RequiresDependencies"/> set to <see langword="true"/>
-    /// has disabled dependencies, or when two modules (or two seeders) share a name, compared
-    /// case-insensitively; the message names both types.
+    /// has disabled dependencies not declared remote, when two modules (or two seeders) share a name,
+    /// compared case-insensitively (the message names both types), or when the modules' declared
+    /// dependencies form a cycle.
     /// </exception>
     public void DiscoverAndRegister(
         IServiceCollection services,

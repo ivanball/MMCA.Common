@@ -17,8 +17,8 @@ namespace MMCA.Common.Application.InternalCommands;
 public interface IInternalCommandAdministration
 {
     /// <summary>
-    /// Counts rows still awaiting execution (not processed, not dead-lettered, attempts not
-    /// exhausted) across every internal-command source this host owns or just the one named.
+    /// Counts rows still awaiting execution (not processed and not dead-lettered) across every
+    /// internal-command source this host owns or just the one named.
     /// Rows whose scheduled instant is still in the future are included: they are backlog the host
     /// has accepted, not work it has finished.
     /// </summary>
@@ -28,7 +28,8 @@ public interface IInternalCommandAdministration
     Task<Result<long>> CountPendingAsync(string? dataSource, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Lists dead-lettered rows (attempts exhausted, never completed) oldest first, across every
+    /// Lists dead-lettered rows (attempts exhausted, or a type, payload or handler the processor could
+    /// not resolve; never completed) oldest first, across every
     /// internal-command source this host owns or just the one named.
     /// </summary>
     /// <param name="dataSource">

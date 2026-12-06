@@ -6,8 +6,8 @@ namespace MMCA.Common.API.Controllers.Administration;
 /// The administrative-action counter, <c>mmca.auth.admin_action</c>, on the <see cref="MeterName"/>
 /// meter beside the sign-in, refresh-reuse and lockout counters. A host exports it by registering the
 /// meter name, which the Aspire service defaults do (the name is duplicated as a literal there and in
-/// MMCA.Common.Application, which declare the other instruments, because neither references this
-/// package).
+/// MMCA.Common.Application and MMCA.Common.Infrastructure, which declare the other instruments, because
+/// none of them references this package).
 /// </summary>
 /// <remarks>
 /// Recorded by the administration controllers once per COMPLETED action, after the service reported

@@ -19,9 +19,9 @@ namespace MMCA.Common.Infrastructure.Hosting.Background;
 /// <para>
 /// <b>One sweep per interval across replicas (opt-in).</b> A subclass that returns a
 /// <see cref="CycleLock"/> runs a cycle only while it holds that lock on <see cref="CycleLockKey"/>:
-/// the lock is taken with a time-to-live of one <see cref="Interval"/> and kept until this replica's
-/// next cycle, so every other replica that wakes inside the interval finds it held and skips, and a
-/// replica that dies hands the turn over within one interval. A lock that cannot be reached runs the
+/// the lock is taken at the start of a cycle with a time-to-live of one <see cref="Interval"/>, so
+/// every other replica that wakes inside that window skips; once it lapses the turn may pass to
+/// another replica, and a replica that dies hands it over within one interval. A lock that cannot be reached runs the
 /// cycle anyway (fail open): use it only for idempotent work, where a duplicate sweep costs time,
 /// never correctness.
 /// </para>
@@ -143,8 +143,9 @@ public abstract partial class PeriodicBackgroundService(
 
     /// <summary>
     /// This replica's hold on the <see cref="CycleLock"/>: released and re-taken at the start of each
-    /// cycle, so the holder keeps the turn while it lives and the lock's time-to-live hands it over
-    /// when it does not.
+    /// cycle with a time-to-live of one <see cref="Interval"/>, so every other replica that wakes
+    /// inside that window skips; once it lapses the turn may pass to another replica, and a replica
+    /// that dies hands it over within one interval.
     /// </summary>
     private sealed class CycleTurn(PeriodicBackgroundService service)
     {

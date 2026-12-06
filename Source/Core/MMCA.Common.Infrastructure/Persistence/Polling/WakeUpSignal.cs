@@ -6,11 +6,11 @@ namespace MMCA.Common.Infrastructure.Persistence.Polling;
 /// <para>
 /// The semaphore is capped at one permit on purpose. Each processor drains a whole batch per cycle,
 /// so one pending wake-up is all the information a burst of writes carries. An uncapped semaphore
-/// (the default <c>new SemaphoreSlim(0)</c> maxCount of <see cref="int.MaxValue"/>) accumulated one
-/// permit per <see cref="Signal"/> call, so N writes in a burst made <see cref="WaitAsync"/> return
-/// immediately N times and each of those cycles issued a candidate-fetch query per relational data
-/// source that returned nothing. Surplus signals were harmless for correctness but not for cost.
-/// With the cap, the surplus is absorbed here.
+/// (the default <c>new SemaphoreSlim(0)</c> maxCount of <see cref="int.MaxValue"/>) would accumulate
+/// one permit per <see cref="Signal"/> call, so N writes in a burst would make <see cref="WaitAsync"/>
+/// return immediately N times and each of those cycles would issue a candidate-fetch query per
+/// relational data source that returned nothing. Surplus signals are harmless for correctness but
+/// not for cost. With the cap, the surplus is absorbed here.
 /// </para>
 /// </summary>
 internal sealed class WakeUpSignal : IDisposable

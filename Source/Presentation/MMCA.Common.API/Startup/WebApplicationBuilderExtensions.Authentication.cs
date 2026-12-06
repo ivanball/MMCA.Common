@@ -34,7 +34,7 @@ public static partial class WebApplicationBuilderExtensions
         /// <para>
         /// The <paramref name="authority"/> argument is the base URL of the Identity service
         /// (e.g. <c>http://identity</c>, resolved via Aspire service discovery). The JWT
-        /// middleware fetches <c>{authority}/.well-known/openid-configuration</c> on startup,
+        /// middleware fetches <c>{authority}/.well-known/openid-configuration</c> on first use,
         /// which in turn points at <c>/.well-known/jwks.json</c> served by <c>MapJwksEndpoint</c>.
         /// </para>
         /// </summary>

@@ -73,9 +73,10 @@ public sealed class EntityDataSourceRegistry(
 
     /// <inheritdoc />
     /// <remarks>
-    /// Precomputed on the snapshot rather than projected per call: the outbox processor and the
-    /// outbox cleanup service both call this on every poll cycle, and re-running
-    /// <c>Select().Distinct()</c> over every registered entity allocated a fresh list each time,
+    /// Precomputed on the snapshot rather than projected per call: the outbox and internal-command
+    /// processors, their cleanup services and the daily audit-trail cleanup job call this on every
+    /// run, and re-running
+    /// <c>Select().Distinct()</c> over every registered entity would allocate a fresh list each time,
     /// forever, on a loop that usually finds nothing to do.
     /// </remarks>
     public IReadOnlyCollection<DataSourceKey> GetPhysicalSourcesInUse() =>
@@ -154,7 +155,7 @@ public sealed class EntityDataSourceRegistry(
     /// then collapsed to a physical key by the resolver.
     /// Configurations without <see cref="UseDataSourceAttribute"/> (implementing a provider
     /// interface directly instead of deriving from the attributed base classes) are skipped —
-    /// their entities are not routable through the unit of work, matching legacy behavior.
+    /// their entities are not routable through the unit of work.
     /// </summary>
     private DataSourceKey? DeriveDataSourceKey(Type configurationType, Type entityType)
     {

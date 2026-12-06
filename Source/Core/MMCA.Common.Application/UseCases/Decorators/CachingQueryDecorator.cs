@@ -170,7 +170,7 @@ public sealed partial class CachingQueryDecorator<TQuery, TResult>(
     /// is distinguishable from a genuinely cancelled request: the former returns
     /// <see langword="null"/> and the caller degrades to an uncached read, the latter still throws
     /// (the same split <see cref="TimeoutQueryDecorator{TQuery, TResult}"/> makes). A non-positive
-    /// timeout means no bound and allocates nothing, which is the default path.
+    /// timeout means no bound and allocates nothing.
     /// </remarks>
     /// <param name="cacheKey">The tenant-scoped cache key the lock is striped on.</param>
     /// <param name="timeout">The wait budget; zero or less waits indefinitely.</param>

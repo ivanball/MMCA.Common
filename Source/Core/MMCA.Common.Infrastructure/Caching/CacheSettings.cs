@@ -6,8 +6,8 @@ namespace MMCA.Common.Infrastructure.Caching;
 /// <summary>
 /// Configuration for the framework's caching defaults, bound from the <c>Cache</c> section.
 /// All properties have sensible defaults so the section is optional in <c>appsettings.json</c>,
-/// and the defaults reproduce the hard-coded policy in <see cref="CacheOptions"/> exactly: a host
-/// that configures nothing behaves as it did before this section existed.
+/// and <see cref="DefaultDuration"/> defaults to <see cref="CacheOptions.DefaultDuration"/>, so a
+/// host that configures nothing gets that TTL.
 /// </summary>
 /// <remarks>
 /// <para>
