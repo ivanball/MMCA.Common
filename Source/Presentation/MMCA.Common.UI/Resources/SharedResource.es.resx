@@ -898,6 +898,9 @@
   <data name="Http.MalformedResponse" xml:space="preserve">
     <value>El servidor envió una respuesta que la aplicación no pudo leer. Inténtelo de nuevo o actualice la página.</value>
   </data>
+  <data name="Http.FileTooLarge" xml:space="preserve">
+    <value>El archivo es demasiado grande para descargarlo aquí.</value>
+  </data>
   <data name="Auth.Login.ExistingAccount" xml:space="preserve">
     <value>Ya tiene una cuenta con {0}. Inicie sesión o restablezca su contraseña.</value>
   </data>

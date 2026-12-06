@@ -4,6 +4,27 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [1.338.0] - 2026-12-06
+
+UI, Hosts and Hosting alignment pass: one Blazor Server sign-in fix, helpers ADC and Store each hand-copied move here, a palette guard, a bilingual offline page, and a comment pass over the UI and hosting packages. All additive; nothing to adopt for the fix.
+
+### Fixed
+
+- **Blazor Server: a call that leaves the bearer to `AuthDelegatingHandler` carries the calling circuit's token** (MMCA.Common.UI.Web). `IHttpClientFactory` builds the `"APIClient"` handlers in a handler scope that every circuit shares for the handler's lifetime, so the storage the handler read was one `ServerTokenStorageService` answering for every user: it sent a circuit's connect-time cookie token, never refreshed, and after any circuit's first expired-cookie read it sent no bearer at all, so such calls read the anonymous view (for example an organizer's event lookup returning only published events). `AddCommonServerTokenStorage()` now registers a scoped `ITokenStorageService` that, during a circuit's inbound activity, forwards every member to that circuit's own storage (published by a `CircuitHandler` it also registers); outside a circuit (the SSR prerender) it answers from the request's cookie as before. Services that attach the bearer themselves (`AuthenticatedServiceBase`, `ApiUserPreferenceReader`, `ApiFileDownloadButton`) are unchanged. WebAssembly and MAUI are unaffected.
+- `ServerTokenStorageService` no longer makes memory the source of truth after a token acquisition that could not run (no JS interop, a 429, a 5xx): the next read starts from the connection request again.
+
+### Added
+
+- **`ApiFileFetcher.GetAsync`** and **`ApiFile`** (MMCA.Common.UI): read a file an API endpoint returns (an export, a calendar file) into memory as `Result<ApiFile>` with the bytes, the `Content-Disposition` file name and the content type. Error responses become the API's Problem Details errors, transport faults and timeouts become failures, the GET runs through the shared transient-failure retry, and the body is capped (`DefaultMaxBytes`, 25 MiB; `TooLargeErrorCode` `Http.FileTooLarge`, localized by code like the other client-synthesized HTTP failures). `ApiFileDownloadButton` now uses it, so its download also retries a transient failure (for up to about 4 seconds) before it shows the failure toast.
+- **`MudPaletteVariableTestsBase`** (MMCA.Common.Testing.UI, `Theming`): fails when an application stylesheet references a `--mud-palette-*` variable MudBlazor does not define (read from a rendered `MudThemeProvider`, light and dark). CSS resolves an undefined variable to nothing, so the declaration silently drops: `--mud-palette-background-grey` (MudBlazor defines only `background-gray`) rendered transparent surfaces in two consumer apps. Subclass it with the repo root; reviewed exceptions go in `AllowedUndefinedVariables`, and a stale exception fails.
+- **`E2ETestBase.AcceptTermsIfPromptedAsync(IPage)`** (MMCA.Common.Testing.E2E): the terms acceptance gate for a page of a second browser context; the parameterless form delegates with `Page`.
+
+### Changed
+
+- **`BunitComponentTestBase`** (MMCA.Common.Testing.UI) registers the device-capability defaults (`AddDeviceCapabilityDefaults()`) and the browser-origin `IPublicLinkBuilder`, as `AddUIShared` does on every head, so a consumer test base no longer registers them by hand. Both use `TryAdd`, so a test that registers its own implementation afterwards still wins.
+- The offline page (`offline.html`, MMCA.Common.UI.Web) reads in English and Spanish.
+- Comment pass over MMCA.Common.UI, UI.Web, Aspire, ServiceHost and the Testing packages: doc comments that no longer matched the code now do. No behavior change.
+
 ## [1.337.0] - 2026-12-06
 
 Two Azure Monitor exporter fixes. No API change and nothing to adopt.

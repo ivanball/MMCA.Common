@@ -3,13 +3,16 @@
     Offline page the framework service worker (MapCommonServiceWorker) shows when a navigation cannot
     reach the network. Self-contained on purpose: it is served from the worker's cache while offline,
     so it can load nothing else, and it carries no script because the host CSP allows none inline.
-    "Try again" is a link to the current URL, which reloads the page the visitor asked for.
+    It cannot know the visitor's culture either (no script, no request), so it says the same thing in
+    both framework languages, English and then Spanish (lang="es", so a screen reader switches voice;
+    accented letters are written as HTML entities). "Try again" is a link to the current URL, which
+    reloads the page the visitor asked for.
 -->
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>You are offline</title>
+    <title>You are offline / Sin conexi&oacute;n</title>
     <style>
         :root {
             color-scheme: light dark;
@@ -47,7 +50,8 @@
             text-align: center;
         }
 
-        h1 {
+        h1,
+        h2 {
             font-size: 1.5rem;
             margin: 0 0 0.5rem;
         }
@@ -62,6 +66,14 @@
             font-weight: 600;
         }
 
+        hr {
+            border: 0;
+            border-top: 1px solid var(--muted);
+            margin: 2rem auto;
+            width: 4rem;
+            opacity: 0.5;
+        }
+
         a:focus-visible {
             outline: 3px solid var(--link);
             outline-offset: 3px;
@@ -70,9 +82,17 @@
 </head>
 <body>
     <main>
-        <h1>You are offline</h1>
-        <p>This page needs a connection. Check your network and try again.</p>
-        <a href="">Try again</a>
+        <section>
+            <h1>You are offline</h1>
+            <p>This page needs a connection. Check your network and try again.</p>
+            <a href="">Try again</a>
+        </section>
+        <hr />
+        <section lang="es">
+            <h2>Sin conexi&oacute;n</h2>
+            <p>Esta p&aacute;gina necesita conexi&oacute;n. Compruebe su red e int&eacute;ntelo de nuevo.</p>
+            <a href="">Reintentar</a>
+        </section>
     </main>
 </body>
 </html>

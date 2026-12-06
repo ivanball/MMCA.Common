@@ -18,8 +18,9 @@ namespace MMCA.Common.UI.Web.Hardening;
 /// <b>Shaped like the Gateway's limiter, shipped separately.</b> Same partitioning (client IP,
 /// anonymous traffic included, because there is no authenticated principal at this edge either) and
 /// the same pairing of a per-IP window with a replica-wide concurrency ceiling, but a distinct kit
-/// rather than the one in <c>MMCA.Common.Gateway</c>: that package is the reverse-proxy kit and a
-/// Blazor host is not a reverse proxy. The exemptions differ too, because this host serves
+/// rather than <c>AddGatewayRateLimiting</c> in <c>MMCA.Common.Aspire.Gateway</c>: that limiter is
+/// written for a reverse-proxy gateway and a Blazor host is not a reverse proxy. The exemptions
+/// differ too, because this host serves
 /// <c>/_framework</c> and <c>/_content</c> itself while metering the <c>/_blazor</c> negotiate that
 /// opens a circuit.
 /// </para>

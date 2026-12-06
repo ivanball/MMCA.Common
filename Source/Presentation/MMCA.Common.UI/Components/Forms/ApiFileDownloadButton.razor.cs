@@ -1,7 +1,6 @@
-using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using MMCA.Common.UI.Services.Auth;
+using MMCA.Common.UI.Services.Api;
 using MMCA.Common.UI.Services.Auth.Tokens;
 using MMCA.Common.UI.Services.Capabilities.Files;
 using MudBlazor;
@@ -20,7 +19,7 @@ namespace MMCA.Common.UI.Components.Forms;
 public partial class ApiFileDownloadButton
 {
     /// <summary>The default for <see cref="MaxBytes"/>: 25 MiB.</summary>
-    public const long DefaultMaxBytes = 25L * 1024 * 1024;
+    public const long DefaultMaxBytes = ApiFileFetcher.DefaultMaxBytes;
 
     /// <summary>Relative API path of the endpoint producing the file, e.g. <c>Sessions/42/ics</c>.</summary>
     [Parameter]
@@ -202,73 +201,32 @@ public partial class ApiFileDownloadButton
     }
 
     /// <summary>
-    /// Reads the file through the <see cref="HttpClientName"/> client. When
-    /// <see cref="RequiresAuthentication"/> is set, the bearer is read from the token storage of the
-    /// component's own scope and set on the request, the way <c>AuthenticatedServiceBase</c> and
-    /// <c>ApiUserPreferenceWriter</c> do: <c>IHttpClientFactory</c> builds <c>AuthDelegatingHandler</c>
+    /// Reads the file through the <see cref="HttpClientName"/> client with <see cref="ApiFileFetcher"/>.
+    /// When <see cref="RequiresAuthentication"/> is set, the fetcher is handed the token storage of the
+    /// component's own scope, so the bearer is set on the request the way <c>AuthenticatedServiceBase</c>
+    /// and <c>ApiUserPreferenceWriter</c> do: <c>IHttpClientFactory</c> builds <c>AuthDelegatingHandler</c>
     /// in a DI scope of its own, which on a Blazor Server circuit is not the circuit's, so left to the
     /// handler the download could go out anonymous. The handler leaves an existing
     /// <c>Authorization</c> header alone and is told which storage owns the token, so a 401 still
     /// renews (or ends) the session this page holds.
     /// </summary>
     /// <returns>
-    /// The payload, or <see langword="null"/> when it is larger than <see cref="MaxBytes"/> (refused
-    /// from <c>Content-Length</c> before any body byte is read, or while a chunked body is copied).
+    /// The payload, or <see langword="null"/> on any failure: an error status, a transport fault or
+    /// timeout, or a body larger than <see cref="MaxBytes"/> (refused from <c>Content-Length</c> before
+    /// any body byte is read, or while a chunked body is copied).
     /// </returns>
     private async Task<byte[]?> FetchAsync()
     {
         using var client = HttpClientFactory.CreateClient(HttpClientName);
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(RelativeApiPath, UriKind.Relative));
-
         var tokenStorage = RequiresAuthentication ? Services.GetService<ITokenStorageService>() : null;
-        if (tokenStorage is not null)
-        {
-            var token = await tokenStorage.GetAccessTokenAsync();
-            if (!string.IsNullOrWhiteSpace(token))
-            {
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                AuthDelegatingHandler.TrackTokenOwner(token, tokenStorage);
-            }
-        }
 
-        // Headers first, so the size cap runs before the body is buffered (the default completion
-        // option reads the whole body inside SendAsync).
-        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
-        response.EnsureSuccessStatusCode();
-        if (response.Content.Headers.ContentLength > MaxBytes)
-        {
-            return null;
-        }
+        var file = await ApiFileFetcher.GetAsync(
+            client,
+            new Uri(RelativeApiPath, UriKind.Relative),
+            tokenStorage,
+            MaxBytes);
 
-        var body = await response.Content.ReadAsStreamAsync();
-        await using (body)
-        {
-            return await ReadCappedAsync(body, MaxBytes);
-        }
-    }
-
-    /// <summary>
-    /// Copies <paramref name="body"/> into memory, giving up as soon as it passes
-    /// <paramref name="maxBytes"/>. Covers a chunked body (no <c>Content-Length</c>) and a length
-    /// header that understates the body.
-    /// </summary>
-    /// <returns>The bytes, or <see langword="null"/> when the body is over the cap.</returns>
-    private static async Task<byte[]?> ReadCappedAsync(Stream body, long maxBytes)
-    {
-        await using var buffer = new MemoryStream();
-        var chunk = new byte[81920];
-        int read;
-        while ((read = await body.ReadAsync(chunk)) > 0)
-        {
-            if (buffer.Length + read > maxBytes)
-            {
-                return null;
-            }
-
-            await buffer.WriteAsync(chunk.AsMemory(0, read));
-        }
-
-        return buffer.ToArray();
+        return file.IsSuccess ? file.Value!.Content : null;
     }
 
     private void WarnDownloadFailed() => Toast.Warning(FailureMessage ?? L["Snackbar.DownloadFailed"].Value);

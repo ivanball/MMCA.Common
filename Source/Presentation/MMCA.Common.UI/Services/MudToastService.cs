@@ -4,9 +4,11 @@ using MudBlazor;
 namespace MMCA.Common.UI.Services;
 
 /// <summary>
-/// The MudBlazor-backed <see cref="IToastService"/>: one of only two types in the framework that
-/// name a component-library service (its sibling is <see cref="MudAppDialogService"/>). Registered
-/// by <c>AddUIShared</c>, so every host that calls it gets toasts without any page having to know
+/// The MudBlazor-backed <see cref="IToastService"/>: with its sibling <see cref="MudAppDialogService"/>,
+/// one of the two facades that keep pages off MudBlazor's snackbar and dialog services; apart from
+/// them only the <c>ConfirmationDialog</c> that service opens and <c>StaleToastSweeper</c> name those
+/// services. Registered by <c>AddUIShared</c> (through <c>AddCommonUiFacades</c>), so every host
+/// that calls it gets toasts without any page having to know
 /// which library renders them.
 /// <para>
 /// Screen-reader announcement is NOT this service's job: <c>MmcaThemeProviders</c> hosts

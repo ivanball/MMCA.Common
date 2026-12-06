@@ -34,9 +34,9 @@ public abstract class LogoutTestsBase : E2ETestBase
         // Arrange — login then logout
         await RegisterNewUserAsync().ConfigureAwait(false);
 
-        // Ensure the circuit is interactive before logging out — RegisterNewUserAsync returns right after
-        // a forceLoad reload (it deliberately skips WaitForBlazor), so the sign-out button can be visible
-        // before JS interop is ready.
+        // Ensure the circuit is interactive before logging out. RegisterNewUserAsync already waits for
+        // interactivity (reloading once if the wait fails); this repeats the cheap check so the
+        // sign-out button is never clicked before JS interop is ready.
         await Page.WaitForBlazorAsync().ConfigureAwait(false);
 
         // Click sign-out and wait for its cookie-clear request to COMPLETE before probing a protected

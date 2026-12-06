@@ -2,7 +2,8 @@ namespace MMCA.Common.UI.Services.Capabilities.DeviceStatus;
 
 /// <summary>
 /// Default <see cref="IConnectivityStatusService"/>: always online, never raises the event.
-/// Correct for Blazor Server, where a lost connection tears down the circuit itself.
+/// Used by a head that registers no connectivity source; the Blazor Server, WebAssembly and MAUI
+/// heads override it.
 /// </summary>
 public sealed class AlwaysOnlineConnectivityStatusService : IConnectivityStatusService
 {

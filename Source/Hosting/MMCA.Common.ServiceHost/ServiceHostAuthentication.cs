@@ -1,7 +1,7 @@
 namespace MMCA.Common.ServiceHost;
 
 /// <summary>
-/// How a composed service host validates bearer tokens (<c>AddMmcaServiceHost</c>, rule 13).
+/// How a composed service host validates bearer tokens (<c>AddMmcaServiceHost</c>).
 /// </summary>
 public enum ServiceHostAuthentication
 {

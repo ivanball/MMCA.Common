@@ -14,7 +14,8 @@ public sealed record OpenApiBreakingChange(OpenApiBreakingChangeKind Kind, strin
     /// <summary>
     /// A human-readable name for what broke, when the pointer alone does not say it: parameter and
     /// request-body findings name the method, the path and the parameter or body, for example
-    /// <c>GET /Orders: query parameter 'page'</c>. <see langword="null"/> for the other kinds.
+    /// <c>GET /Orders: query parameter 'page'</c>; a removed enum value names the value, for example
+    /// <c>enum value "Open"</c>. <see langword="null"/> for the other kinds.
     /// </summary>
     public string? Detail { get; init; }
 

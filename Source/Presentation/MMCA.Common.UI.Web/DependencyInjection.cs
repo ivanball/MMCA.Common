@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -22,11 +23,14 @@ public static class DependencyInjection
     {
         /// <summary>
         /// Registers the cookie-backed Blazor Server token storage
-        /// (<see cref="ServerTokenStorageService"/> as the scoped <c>ITokenStorageService</c>): the
+        /// (<see cref="ServerTokenStorageService"/> behind the scoped <c>ITokenStorageService</c>): the
         /// HttpOnly session cookie during SSR prerender, an in-memory token hydrated via the
         /// same-origin refresh endpoint on the interactive circuit (ADR-022). Pair with the session
         /// cookie plumbing from MMCA.Common.API (<c>AddServerAuthSessionCookie</c> /
-        /// <c>UseCookieSessionRefresh</c>) and a registered <c>ITokenRefresher</c>.
+        /// <c>UseCookieSessionRefresh</c>) and a registered <c>ITokenRefresher</c>. A storage resolved in
+        /// another DI scope (the <c>IHttpClientFactory</c> handler scope the <c>"APIClient"</c> auth
+        /// handler lives in) answers with the calling circuit's own storage, so a call that leaves the
+        /// bearer to that handler carries the circuit's current token.
         /// <para>
         /// Also forwards the visitor's origin on this host's server-side <c>"APIClient"</c> calls:
         /// each request carries <c>X-Forwarded-For</c> set to the remote IP, and <c>User-Agent</c> set
@@ -46,7 +50,12 @@ public static class DependencyInjection
             services.AddTransient<BrowserOriginHandler>();
             services.AddHttpClient("APIClient").AddHttpMessageHandler<BrowserOriginHandler>();
 
-            return services.AddScoped<ITokenStorageService, ServerTokenStorageService>();
+            // The "APIClient" handlers live in an IHttpClientFactory handler scope shared by every circuit,
+            // so the storage the auth handler resolves there forwards each call to the calling circuit's
+            // own storage (published per inbound activity by the circuit handler below).
+            services.TryAddEnumerable(ServiceDescriptor.Scoped<CircuitHandler, CircuitServicesAccessorHandler>());
+            services.AddScoped<ServerTokenStorageService>();
+            return services.AddScoped<ITokenStorageService, CircuitRoutedTokenStorage>();
         }
 
         /// <summary>

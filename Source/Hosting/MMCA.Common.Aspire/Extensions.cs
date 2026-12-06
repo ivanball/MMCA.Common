@@ -75,8 +75,10 @@ public static partial class Extensions
 
                     // Never replay a POST or PATCH: an attempt that timed out may still be running
                     // server-side, and most hops carry no idempotency key (a server-to-server call
-                    // never does; the UI's "APIClient" stamps one only on EntityServiceBase creates and updates,
-                    // whose replay the UI service base classes own). GET, PUT,
+                    // never does; the UI's "APIClient" carries one only where a UI service mints it for a
+                    // write it may resend: in the framework, EntityServiceBase creates and updates,
+                    // ChildEntityServiceBase joins and the push-notification send, plus whatever app
+                    // services add; the UI service base classes own that replay). GET, PUT,
                     // DELETE and the other idempotent verbs keep their one retry, which is why this
                     // names the two verbs rather than using DisableForUnsafeHttpMethods (that helper
                     // also switches the retry off for PUT and DELETE).

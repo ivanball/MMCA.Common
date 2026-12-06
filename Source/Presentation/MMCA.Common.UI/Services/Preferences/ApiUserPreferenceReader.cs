@@ -10,10 +10,10 @@ namespace MMCA.Common.UI.Services.Preferences;
 /// preferences for anonymous users or on any transport error, so login reconciliation is strictly
 /// best-effort (ADR-027 / ADR-028).
 /// <para>
-/// The bearer goes on the request rather than being left to <c>AuthDelegatingHandler</c>: in Blazor
-/// Server that handler resolves in a separate DI scope whose token store is empty, so relying on it
-/// sends the read anonymous (the same scope problem <c>AuthenticatedServiceBase</c> documents). The
-/// handler leaves an existing <c>Authorization</c> header alone, so WASM and MAUI see no change. The
+/// The bearer goes on the request rather than being left to <c>AuthDelegatingHandler</c>: that handler
+/// resolves its storage in a separate DI scope (the scope <c>AuthenticatedServiceBase</c> documents),
+/// so the read carries the token of the storage this reader was given, the one its caller signed in
+/// with. The handler leaves an existing <c>Authorization</c> header alone. The
 /// header is set per request, never on the factory client's shared default headers.
 /// </para>
 /// </summary>

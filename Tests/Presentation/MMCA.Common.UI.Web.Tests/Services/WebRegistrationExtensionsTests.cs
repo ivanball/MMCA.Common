@@ -13,7 +13,7 @@ namespace MMCA.Common.UI.Web.Tests.Services;
 public sealed class WebRegistrationExtensionsTests
 {
     [Fact]
-    public void AddCommonServerTokenStorage_RegistersTheScopedCookieBackedStorageAndTheContextAccessor()
+    public void AddCommonServerTokenStorage_RegistersTheCircuitRoutedCookieBackedStorageAndTheContextAccessor()
     {
         var services = new ServiceCollection();
 
@@ -21,8 +21,14 @@ public sealed class WebRegistrationExtensionsTests
 
         services.Should().ContainSingle(d =>
                 d.ServiceType == typeof(ITokenStorageService)
-                && d.ImplementationType == typeof(ServerTokenStorageService))
+                && d.ImplementationType == typeof(CircuitRoutedTokenStorage))
             .Which.Lifetime.Should().Be(ServiceLifetime.Scoped, "token state is per circuit/request");
+        services.Should().ContainSingle(d => d.ServiceType == typeof(ServerTokenStorageService))
+            .Which.Lifetime.Should().Be(ServiceLifetime.Scoped);
+        services.Should().ContainSingle(d =>
+                d.ServiceType == typeof(Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler)
+                && d.ImplementationType == typeof(CircuitServicesAccessorHandler))
+            .Which.Lifetime.Should().Be(ServiceLifetime.Scoped, "the circuit handler publishes one circuit's services");
         services.Should().Contain(d => d.ServiceType == typeof(Microsoft.AspNetCore.Http.IHttpContextAccessor));
     }
 

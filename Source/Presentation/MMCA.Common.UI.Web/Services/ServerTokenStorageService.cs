@@ -39,6 +39,11 @@ namespace MMCA.Common.UI.Web.Services;
 /// being returned. A real page request
 /// (the SSR prerender) carries neither signal and reads the cookie exactly as before.
 /// </para>
+/// <para>
+/// Hosts reach it through the scoped <see cref="ITokenStorageService"/>, which forwards a call made in
+/// another DI scope (the <c>IHttpClientFactory</c> handler scope) to the calling circuit's own
+/// instance, so one instance never answers for several circuits.
+/// </para>
 /// </summary>
 /// <param name="httpContextAccessor">Tells the SSR prerender apart from the interactive circuit.</param>
 /// <param name="cookieTokenReader">Reads the HttpOnly cookies during SSR.</param>
@@ -276,11 +281,16 @@ public sealed class ServerTokenStorageService(
 
         _accessToken = acquired;
 
-        _memoryIsAuthoritative = true;
-
-        if (_accessToken is null && !unavailable)
+        // An answer that could not be had (no JS interop, a 429, a 5xx) proves nothing about the
+        // session, so it neither ends the cookie path nor starts the grace: the next read starts from
+        // the connection request again instead of from an empty memory for the rest of this instance's life.
+        if (!unavailable)
         {
-            _anonymousUntil = _timeProvider.GetUtcNow() + AnonymousGrace;
+            _memoryIsAuthoritative = true;
+            if (_accessToken is null)
+            {
+                _anonymousUntil = _timeProvider.GetUtcNow() + AnonymousGrace;
+            }
         }
 
         if (_accessToken is not null)

@@ -28,12 +28,12 @@
          (Health/RabbitMqHealthCheck over Health/RabbitMqHealthConnection). -->
     <PackageReference Include="RabbitMQ.Client" />
     <!-- Readiness probe for a PostgreSQL data source (ADR-113, Health/PostgreSqlHealthCheck), on the
-         same 10.x driver MMCA.Common.Infrastructure's EF provider uses. -->
+         same driver version MMCA.Common.Infrastructure's EF provider uses. -->
     <PackageReference Include="Npgsql" />
     <!-- Readiness probe for a SQLite database (Health/SqliteHealthCheck). -->
     <PackageReference Include="Microsoft.Data.Sqlite" />
-    <!-- Readiness probe for a SQL Server database (Health/SqlServerHealthCheck), on the same 7.x
-         driver as MMCA.Common.Infrastructure. -->
+    <!-- Readiness probe for a SQL Server database (Health/SqlServerHealthCheck), on the same
+         driver version as MMCA.Common.Infrastructure. -->
     <PackageReference Include="Microsoft.Data.SqlClient" />
     <!-- Redis wiring is owned by the framework (Caching/RedisCachingExtensions): the raw Aspire
          integrations register an untagged health check that gates readiness and issues CLUSTER INFO,

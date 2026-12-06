@@ -12,6 +12,7 @@ MMCA.Common.Testing.E2E.Infrastructure.E2ERouteRecorder.FlushAsync() -> System.T
 MMCA.Common.Testing.E2E.Infrastructure.E2ERouteRecorder.Record(string! kind, string! method, System.Uri! url) -> void
 MMCA.Common.Testing.E2E.Infrastructure.E2ETestBase
 MMCA.Common.Testing.E2E.Infrastructure.E2ETestBase.AcceptTermsIfPromptedAsync() -> System.Threading.Tasks.Task!
+MMCA.Common.Testing.E2E.Infrastructure.E2ETestBase.AcceptTermsIfPromptedAsync(Microsoft.Playwright.IPage! page) -> System.Threading.Tasks.Task!
 MMCA.Common.Testing.E2E.Infrastructure.E2ETestBase.DisposeAsync() -> System.Threading.Tasks.ValueTask
 MMCA.Common.Testing.E2E.Infrastructure.E2ETestBase.E2ETestBase(MMCA.Common.Testing.E2E.Infrastructure.PlaywrightFixture! fixture) -> void
 MMCA.Common.Testing.E2E.Infrastructure.E2ETestBase.InitializeAsync() -> System.Threading.Tasks.ValueTask

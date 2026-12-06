@@ -71,7 +71,7 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
 
     protected abstract string Title { get; }
 
-    /// <summary>True when the viewport is below the sidebar-collapse threshold (phone or tablet, &lt; 960 px).</summary>
+    /// <summary>True when the viewport is in MudBlazor's Xs or Sm breakpoint (phone or small tablet, &lt; 960 px; the layout's sidebar collapses separately, below 1024 px).</summary>
     protected bool IsMobile { get; private set; }
 
     /// <summary>

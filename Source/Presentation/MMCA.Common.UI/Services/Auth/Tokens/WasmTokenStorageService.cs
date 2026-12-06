@@ -134,10 +134,12 @@ public sealed class WasmTokenStorageService(
         _anonymousUntil = default;
         _accessToken = accessToken;
         _sessionHeld = true;
-        // Seed the HttpOnly cookies at login. The refresh token transits JS only for this same-origin POST
-        // and is never persisted in localStorage. A failed write is surfaced (after the in-memory token is
-        // set) so AuthUIService reports Auth.TokenStorageUnavailable instead of a login that silently signs
-        // out at the first access-token expiry, when no cookie exists to refresh from.
+        // Report the login to the cookie sync. The server already wrote the HttpOnly cookies (the
+        // same-origin proxy moves the pair out of the sign-in response into them), so the browser sync
+        // posts nothing and reports success, and the refresh token is never persisted in localStorage.
+        // A sync that does report failure (a replacement ISessionCookieSync) is still surfaced, after
+        // the in-memory token is set, so AuthUIService reports Auth.TokenStorageUnavailable rather
+        // than a login it could not record.
         if (!await sessionCookieSync.SyncAsync(accessToken, refreshToken))
         {
             throw new InvalidOperationException("The session cookie could not be written.");

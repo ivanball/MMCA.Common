@@ -5,10 +5,12 @@ using MudBlazor;
 namespace MMCA.Common.UI.Services;
 
 /// <summary>
-/// The MudBlazor-backed <see cref="IAppDialogService"/>: one of only two types in the framework
-/// that name a component-library service (its sibling is <see cref="MudToastService"/>).
-/// Registered by <c>AddUIShared</c>. Every overload opens <see cref="ConfirmationDialog"/>, the
-/// Cancel-first shape; <c>DeleteConfirmation</c> goes through this service too.
+/// The MudBlazor-backed <see cref="IAppDialogService"/>: with its sibling <see cref="MudToastService"/>,
+/// one of the two facades that keep pages off MudBlazor's dialog and snackbar services; apart from
+/// them only <see cref="ConfirmationDialog"/> and <c>StaleToastSweeper</c> name those services.
+/// Registered by <c>AddUIShared</c> (through <c>AddCommonUiFacades</c>). Every overload opens
+/// <see cref="ConfirmationDialog"/>, the Cancel-first shape; <c>DeleteConfirmation</c> goes through
+/// this service too.
 /// </summary>
 internal sealed class MudAppDialogService(IDialogService dialogService) : IAppDialogService
 {
