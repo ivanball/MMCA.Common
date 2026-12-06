@@ -4,7 +4,7 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
-## [Unreleased]
+## [1.336.0] - 2026-12-05
 
 Shared/Domain/Application/Infrastructure/API alignment pass: helpers ADC and Store each hand-copied move here, three latent persistence and validation fixes, and a comment pass that brings every changed doc comment back in line with the code. All additive.
 

@@ -1,6 +1,1 @@
 #nullable enable
-MMCA.Common.Testing.Architecture.WebAssetsRestoreTestsBase
-MMCA.Common.Testing.Architecture.WebAssetsRestoreTestsBase.Locked_Blazor_projects_state_web_assets() -> void
-MMCA.Common.Testing.Architecture.WebAssetsRestoreTestsBase.WebAssetsRestoreTestsBase() -> void
-abstract MMCA.Common.Testing.Architecture.WebAssetsRestoreTestsBase.RepoRoot.get -> string!
-static MMCA.Common.Testing.Architecture.ArchitectureRules.LockedBlazorProjectsStateWebAssets(string! repoRoot) -> void

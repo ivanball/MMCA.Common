@@ -1,2 +1,1 @@
 #nullable enable
-MMCA.Common.UI.Common.Settings.ApiSettings.BrowserApiEndpoint.get -> string?

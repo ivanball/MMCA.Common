@@ -12,6 +12,7 @@ MMCA.Common.Domain.Attributes.PiiAttribute
 MMCA.Common.Domain.Attributes.PiiAttribute.PiiAttribute() -> void
 MMCA.Common.Domain.Attributes.SensitiveAttribute
 MMCA.Common.Domain.Attributes.SensitiveAttribute.SensitiveAttribute() -> void
+MMCA.Common.Domain.Auth.Credentials.AuthUserCredentialExtensions
 MMCA.Common.Domain.Auth.Credentials.IEmailIdentifiedUser
 MMCA.Common.Domain.Auth.Credentials.IEmailIdentifiedUser.Email.get -> MMCA.Common.Shared.ValueObjects.Contact.Email!
 MMCA.Common.Domain.Auth.Credentials.IPasswordClearableUser
@@ -430,6 +431,7 @@ override abstract MMCA.Common.Domain.DomainEvents.EntityChangedEvent<TIdentifier
 override sealed MMCA.Common.Domain.DomainEvents.BaseIntegrationEvent.Equals(MMCA.Common.Domain.DomainEvents.BaseDomainEvent? other) -> bool
 override sealed MMCA.Common.Domain.DomainEvents.EntityChangedEvent<TIdentifierType>.Equals(MMCA.Common.Domain.DomainEvents.BaseDomainEvent? other) -> bool
 override sealed MMCA.Common.Domain.IntegrationEvents.OutputCacheEvictionRequested.Equals(MMCA.Common.Domain.DomainEvents.BaseIntegrationEvent? other) -> bool
+static MMCA.Common.Domain.Auth.Credentials.AuthUserCredentialExtensions.HasStoredPassword(this MMCA.Common.Domain.Auth.IAuthUser! user) -> bool
 static MMCA.Common.Domain.Auth.MachineClients.MachineClient.Create(string! name, int serviceAccountUserId, byte[]! primarySecretHash, System.DateTime? secretExpiresOn, System.DateTime utcNow) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Domain.Auth.MachineClients.MachineClient!>!
 static MMCA.Common.Domain.Auth.MachineClients.MachineClientSecret.Generate() -> string!
 static MMCA.Common.Domain.Auth.MachineClients.MachineClientSecret.Hash(string! secret) -> byte[]!
@@ -467,6 +469,8 @@ static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureBytesAreNotEmpty(byt
 static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureCollectionIsEmpty<T>(System.Collections.Generic.IReadOnlyCollection<T>? value, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureCollectionIsNotEmpty<T>(System.Collections.Generic.IReadOnlyCollection<T>! value, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureCountIsWithin(int count, int minCount, int maxCount, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
+static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureEndIsAfterStart<T>(T start, T end, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
+static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureEndIsAfterStart<T>(T? start, T? end, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureEndIsNotBeforeStart<T>(T start, T end, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureEnumIsDefined<TEnum>(TEnum value, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureFlagIsFalse(bool value, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
@@ -483,8 +487,11 @@ static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureStringIsNotEmpty(str
 static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureStringLengthIsWithin(string? value, int minLength, int maxLength, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureStringMaxLength(string? value, int maxLength, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureTimeZoneIsValid(string? timeZone, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
+static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureUrlIsAbsoluteHttps(string? url, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureUrlIsWellFormed(string? url, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Domain.Invariants.CommonInvariants.EnsureValuesAreUnique<T>(System.Collections.Generic.IEnumerable<T>? values, System.Collections.Generic.IEqualityComparer<T>? comparer, string! code, string! message, string! source, string! target) -> MMCA.Common.Shared.Abstractions.Result!
+static MMCA.Common.Domain.Invariants.CommonInvariants.IsEndAfterStart<T>(T start, T end) -> bool
+static MMCA.Common.Domain.Invariants.CommonInvariants.IsEndAfterStart<T>(T? start, T? end) -> bool
 static MMCA.Common.Domain.Notifications.PushNotifications.Invariants.PushNotificationInvariants.EnsureBodyIsValid(string! body, string! source) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Domain.Notifications.PushNotifications.Invariants.PushNotificationInvariants.EnsureTitleIsValid(string! title, string! source) -> MMCA.Common.Shared.Abstractions.Result!
 static MMCA.Common.Domain.Notifications.PushNotifications.PushNotification.Create(string! title, string! body, int sentByUserId, int recipientCount, string? dedupKey = null, string? scopeKey = null) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Domain.Notifications.PushNotifications.PushNotification!>!
