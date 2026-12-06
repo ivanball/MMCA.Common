@@ -107,6 +107,9 @@ public class OptionalStringRules<T> : AbstractValidator<T>
 /// domain accepts too, and with no code supplied a malformed address fails under the factory's own
 /// code. An empty value is left to the required rule, and a value longer than
 /// <see cref="EmailInvariants.MaxLength"/> to the length rule, so each failure is reported once.
+/// The length rule uses the smaller of the caller's <c>maxLength</c> and
+/// <see cref="EmailInvariants.MaxLength"/>, so a caller limit above the domain's cannot admit an
+/// address the <see cref="Email"/> factory refuses.
 /// </remarks>
 /// <typeparam name="T">The parent type containing the field.</typeparam>
 public class EmailRules<T> : AbstractValidator<T>
@@ -121,10 +124,15 @@ public class EmailRules<T> : AbstractValidator<T>
     public EmailRules(Expression<Func<T, string>> selector, string fieldName, int maxLength, string? errorCode = null, string? codePrefix = null)
     {
         OptionalErrorCodeExtensions.EnsureOneCodeShape(errorCode, codePrefix);
+
+        // Clamped to the Email value object's own limit: the format check skips anything longer than
+        // EmailInvariants.MaxLength (leaving it to this rule), so a caller limit above it would let an
+        // address through that the domain then refuses.
+        var effectiveMaxLength = Math.Min(maxLength, EmailInvariants.MaxLength);
         RuleFor(selector)
             .NotEmpty().WithMessage($"You must enter a {fieldName}").WithRuleCode(errorCode, codePrefix, "Required")
             .Must(BeAWellFormedEmail).WithMessage($"You must enter a valid {fieldName}").WithErrorCode(codePrefix is null ? errorCode ?? InvalidFormatCode : $"{codePrefix}.Invalid")
-            .MaximumLength(maxLength).WithMessage(string.Create(CultureInfo.InvariantCulture, $"{fieldName} cannot be longer than {maxLength} characters")).WithRuleCode(errorCode, codePrefix, "MaxLength");
+            .MaximumLength(effectiveMaxLength).WithMessage(string.Create(CultureInfo.InvariantCulture, $"{fieldName} cannot be longer than {effectiveMaxLength} characters")).WithRuleCode(errorCode, codePrefix, "MaxLength");
     }
 
     // Trimmed first, exactly as the Email factory trims before it checks.

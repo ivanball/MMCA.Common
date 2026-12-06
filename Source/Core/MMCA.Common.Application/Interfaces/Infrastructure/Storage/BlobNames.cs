@@ -26,7 +26,7 @@ public static class BlobNames
     /// the extension is lower-cased, and the stem is truncated so the whole result fits
     /// <paramref name="maxLength"/>. A name that loses everything becomes <c>file</c>. The extension is
     /// always preserved, so a result can exceed <paramref name="maxLength"/> only when the extension
-    /// alone is longer than the budget.
+    /// alone is at least <paramref name="maxLength"/> characters (the stem then keeps one character).
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="fileName"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxLength"/> is less than one.</exception>

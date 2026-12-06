@@ -15,7 +15,8 @@ namespace MMCA.Common.Infrastructure.Caching;
 /// <remarks>
 /// <para>
 /// <b>Why not <c>HybridCache.RemoveByTagAsync</c>.</b> In Microsoft.Extensions.Caching.Hybrid
-/// 10.11.0 a tag invalidation stores a timestamp under <c>__MSFT_HCT__{tag}</c> in L2, but each
+/// (observed in 10.11.0; the same members ship in the pinned 10.11.1 and 11.0.1, behavior not
+/// re-checked) a tag invalidation stores a timestamp under <c>__MSFT_HCT__{tag}</c> in L2, but each
 /// process reads that timestamp once, the first time it meets the tag, and keeps it for its
 /// lifetime (<c>DefaultHybridCache._tagInvalidationTimes</c>, populated by
 /// <c>SafeReadTagInvalidationAsync</c> and never refreshed). Another replica that has already seen
@@ -52,8 +53,9 @@ namespace MMCA.Common.Infrastructure.Caching;
 /// <para>
 /// <b>Redis outage.</b> A failed token read never fails the cache call. It answers with the last
 /// token this process knew for the boundary, or, for a boundary it never saw, the empty baseline.
-/// The baseline is deliberate: the single-use records and flags the authentication services keep
-/// in this cache (the login lockout flag, idempotency records) sit under boundaries nobody
+/// The baseline is deliberate: the single-use records and flags the framework keeps in this cache
+/// (the login lockout flag, the API's idempotency records, and the single-use tokens, codes and
+/// challenges <see cref="HybridCacheService"/> lists) sit under boundaries nobody
 /// invalidates, so the baseline keeps them in the keyspace every replica shares, and the lockout
 /// keeps working on a cold or newly scaled-out replica (the counters live in the counter store,
 /// outside this keyspace). A random fallback would move them to a private keyspace and fail open

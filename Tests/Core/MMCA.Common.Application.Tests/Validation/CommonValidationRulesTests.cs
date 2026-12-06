@@ -115,6 +115,33 @@ public sealed class CommonValidationRulesTests
             .WithErrorMessage("Email cannot be longer than 10 characters");
     }
 
+    // F16: a caller limit above the Email value object's own limit is clamped to it. The format
+    // check leaves an over-long address to the length rule, so without the clamp an address the
+    // domain refuses passed validation.
+    [Fact]
+    public void EmailRules_CallerLimitAboveTheDomainLimit_IsClampedToIt()
+    {
+        var validator = new EmailRules<TestStringModel>(x => x.Name, "Email", EmailInvariants.MaxLength + 100);
+        var tooLong = new string('a', EmailInvariants.MaxLength) + "@example.com";
+
+        TestValidationResult<TestStringModel> result = validator.TestValidate(new TestStringModel { Name = tooLong });
+
+        result.ShouldHaveValidationErrorFor(x => x.Name)
+            .WithErrorMessage(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Email cannot be longer than {EmailInvariants.MaxLength} characters"));
+        Email.Create(tooLong).IsFailure.Should().BeTrue("the validator now refuses exactly what the domain refuses");
+    }
+
+    [Fact]
+    public void EmailRules_CallerLimitBelowTheDomainLimit_IsKept()
+    {
+        var validator = new EmailRules<TestStringModel>(x => x.Name, "Email", 20);
+
+        TestValidationResult<TestStringModel> result = validator.TestValidate(new TestStringModel { Name = "someone.long@example.com" });
+
+        result.ShouldHaveValidationErrorFor(x => x.Name)
+            .WithErrorMessage("Email cannot be longer than 20 characters");
+    }
+
     [Fact]
     public void EmailRules_WhenValid_NoErrors()
     {

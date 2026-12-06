@@ -3,8 +3,9 @@ using MMCA.Common.Domain.Auth;
 namespace MMCA.Common.Application.Auth;
 
 /// <summary>
-/// Shared "credential rotated, evict every live session" step for the password-change and
-/// password-reset workflows, plus the session half of account erasure.
+/// Shared "credential rotated, evict every live session" step for the password-change,
+/// password-reset and account-claim workflows and an administrator's lock, plus the session half of
+/// account erasure.
 /// <para>
 /// SECURITY: changing or resetting a password is the remediation a user reaches for when they think
 /// someone else is inside the account. Leaving the refresh-session rows un-revoked means the
@@ -14,8 +15,9 @@ namespace MMCA.Common.Application.Auth;
 /// mutation plus a save with no second user lookup and no cycle back through the auth workflow.
 /// </para>
 /// <para>
-/// <see cref="RevokeAllAsync"/> is public so an app-side <c>IUserAdministrationService</c> can run the
-/// same step after locking an account, instead of re-implementing it. A role change does not need it:
+/// <see cref="RevokeAllAsync"/> is public so an app-side <c>IUserAdministrationService</c> that does not
+/// derive from <c>UserAdministrationServiceBase</c> (which already calls it on a lock) can run the same
+/// step after locking an account, instead of re-implementing it. A role change does not need it:
 /// the refresh path re-reads the account and mints from the stored role.
 /// </para>
 /// </summary>

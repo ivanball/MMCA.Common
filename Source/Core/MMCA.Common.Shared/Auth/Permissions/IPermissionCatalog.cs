@@ -23,7 +23,10 @@ namespace MMCA.Common.Shared.Auth.Permissions;
 /// </remarks>
 public interface IPermissionCatalog
 {
-    /// <summary>Gets every role the compiled registry grants something to, sorted ordinally.</summary>
+    /// <summary>
+    /// Gets every role the compiled registry declares, sorted ordinally, including a role whose
+    /// grants were all blank and so carries no permission.
+    /// </summary>
     IReadOnlyList<string> Roles { get; }
 
     /// <summary>Gets every permission the compiled registry grants to anyone, sorted ordinally.</summary>

@@ -18,10 +18,9 @@ namespace MMCA.Common.Infrastructure.Messaging;
 /// broker mode is wired to <see cref="BrokerMessageBus"/>, which publishes through the selected broker transport.
 /// <para>
 /// Replaces <see cref="InProcessEventBus"/> when <c>AddBrokerMessaging</c> is called.
-/// The two implementations differ only in whether they dispatch synchronously after
-/// persistence:
+/// The two implementations differ in whether they dispatch in-process:
 /// <list type="bullet">
-///   <item><see cref="InProcessEventBus"/>: write outbox → dispatch in-process → mark processed.</item>
+///   <item><see cref="InProcessEventBus"/>: dispatch in-process (with the outbox enabled: write outbox, dispatch in-process, mark processed).</item>
 ///   <item><see cref="BrokerEventBus"/>: write outbox → signal processor → return.</item>
 /// </list>
 /// In broker mode the in-process dispatch would be incorrect because consumers live in
@@ -57,9 +56,9 @@ public sealed class BrokerEventBus(
 
     /// <summary>
     /// Persists every event of the batch to the outbox in ONE save, then wakes the processor once.
-    /// The previous per-event save-and-signal loop cost a round trip per event and, worse, was not
-    /// atomic: a failure partway through a batch left the earlier events committed and the rest
-    /// unwritten, so a caller that saw a failure could not tell what had already been published.
+    /// A save per event would cost a round trip per event and would not be atomic: a failure partway
+    /// through a batch would leave the earlier events committed and the rest unwritten, so a caller
+    /// that saw a failure could not tell what had already been published.
     /// One save makes the batch all-or-nothing, and one signal is all the processor can consume
     /// anyway (<see cref="IOutboxSignal"/> caps at a single permit and discards the surplus).
     /// </summary>

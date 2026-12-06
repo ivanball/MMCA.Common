@@ -28,14 +28,15 @@ namespace MMCA.Common.Infrastructure.Persistence.Interceptors;
 ///   in-process: their outbox rows stay unprocessed and the <see cref="OutboxProcessor"/>
 ///   publishes them via <c>IMessageBus</c>, so the registered transport (in-process for the
 ///   monolith, broker for extracted services) determines delivery. This makes
-///   <c>AddDomainEvent(integrationEvent)</c> broker-correct: before this routing, such events
-///   were dispatched locally and marked processed, silently never reaching the wire.</item>
+///   <c>AddDomainEvent(integrationEvent)</c> broker-correct: dispatching such events locally
+///   and marking them processed would mean they silently never reach the wire.</item>
 /// </list>
 /// <para>
 /// When the save runs inside an active transaction (the Transactional decorator path), all
 /// post-save work is <b>deferred until after commit</b>: <see cref="MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.DbContextFactory"/>
-/// calls <see cref="FlushDeferredAsync"/> after a successful commit and
-/// <see cref="DropDeferred"/> on rollback. This keeps handler side effects (email, cache
+/// (and <see cref="ApplicationDbContext"/> on its own key-fix-up transaction) calls
+/// <see cref="FlushDeferredAsync"/> after a successful commit and <see cref="DropDeferred"/> on
+/// rollback. This keeps handler side effects (email, cache
 /// writes, pushes) from acting on state that never commits, and keeps execution-strategy
 /// retries from dispatching the same events once per attempt.
 /// </para>
@@ -80,8 +81,9 @@ public sealed partial class DomainEventSaveChangesInterceptor(
     /// <summary>
     /// Post-save work deferred until the surrounding transaction commits, keyed by context, run in
     /// the order it was deferred. Each entry closes over whatever owns it (this interceptor's captured
-    /// state, or a batch <c>InProcessEventBus</c> published), so the factory can flush through a
-    /// static entry point without a DI edge back to either type.
+    /// state, a batch <c>InProcessEventBus</c> published, or the outbox wake-up <c>BrokerEventBus</c>
+    /// owes), so the factory can flush through a static entry point without a DI edge back to any of
+    /// those types.
     /// </summary>
     private static readonly ConditionalWeakTable<DbContext, List<Func<CancellationToken, Task>>> DeferredTable = [];
 
@@ -134,10 +136,10 @@ public sealed partial class DomainEventSaveChangesInterceptor(
     /// <inheritdoc />
     /// <remarks>
     /// The synchronous path cannot await the in-process dispatcher, so it relies entirely on
-    /// the outbox: captured events are cleared from their aggregates (preventing the duplicate
-    /// re-capture a later async save used to produce) and their rows stay unprocessed for the
+    /// the outbox: captured events are cleared from their aggregates (so a later async save
+    /// cannot re-capture them as duplicates) and their rows stay unprocessed for the
     /// <see cref="OutboxProcessor"/> to deliver. Contexts without outbox support, and hosts running
-    /// with the outbox disabled, keep the legacy no-op so a later async save can still deliver
+    /// with the outbox disabled, keep the no-op so a later async save can still deliver
     /// their events: with no rows written there is nothing for a processor to pick up, so clearing
     /// the events here would lose them outright.
     /// </remarks>
@@ -159,9 +161,11 @@ public sealed partial class DomainEventSaveChangesInterceptor(
 
     /// <summary>
     /// Flushes any post-save work that was deferred while <paramref name="context"/> had an
-    /// active transaction. Called by <see cref="MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.DbContextFactory"/> after a successful
-    /// commit; a missed flush is safe (rows stay unprocessed and the outbox delivers them once
-    /// their lease expires).
+    /// active transaction. Called by <see cref="MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.DbContextFactory"/>
+    /// (and <see cref="ApplicationDbContext"/> on its own key-fix-up transaction) after a successful
+    /// commit; a missed flush is safe while the outbox is enabled (rows stay unprocessed and the
+    /// processor delivers them once their lease expires); with the outbox off nothing was written,
+    /// so the deferred work is lost.
     /// </summary>
     internal static async Task FlushDeferredAsync(ApplicationDbContext context, CancellationToken cancellationToken)
     {
@@ -179,7 +183,7 @@ public sealed partial class DomainEventSaveChangesInterceptor(
     /// commits: <see cref="FlushDeferredAsync"/> runs it after a successful commit, in the order it
     /// was deferred, and <see cref="DropDeferred"/> discards it on rollback or an execution-strategy
     /// retry. This is the one post-commit hook for in-process delivery, shared by the save
-    /// interceptor and <c>InProcessEventBus</c>, so the two cannot disagree on when a transactional
+    /// interceptor, <c>InProcessEventBus</c> and <c>BrokerEventBus</c>, so they cannot disagree on when a transactional
     /// unit's events reach their handlers. The work must not throw: it runs after the commit, where a
     /// failure can no longer roll anything back.
     /// </summary>
@@ -190,9 +194,10 @@ public sealed partial class DomainEventSaveChangesInterceptor(
 
     /// <summary>
     /// Discards post-save work deferred for <paramref name="context"/>. Called by
-    /// <see cref="MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.DbContextFactory"/> on rollback: the aggregate changes and their
-    /// outbox rows rolled back with the transaction, so there is nothing to deliver — and an
-    /// execution-strategy retry must not flush the aborted attempt's events.
+    /// <see cref="MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.DbContextFactory"/>
+    /// (and <see cref="ApplicationDbContext"/> on its own key-fix-up transaction) on rollback: the
+    /// aggregate changes and their outbox rows rolled back with the transaction, so there is nothing
+    /// to deliver, and an execution-strategy retry must not flush the aborted attempt's events.
     /// </summary>
     internal static void DropDeferred(DbContext context) => DeferredTable.Remove(context);
 
@@ -273,6 +278,7 @@ public sealed partial class DomainEventSaveChangesInterceptor(
         IDomainEvent[] localEvents;
         var hasIntegrationEvents = false;
         var localOutboxEntries = new List<OutboxMessage>(domainEvents.Length);
+        var addedOutboxEntries = new List<OutboxMessage>(domainEvents.Length);
 
         if (context.Engine.Capabilities.IsRelational && outboxEnabled)
         {
@@ -305,6 +311,7 @@ public sealed partial class DomainEventSaveChangesInterceptor(
 
                 // EF DbSet.Add is intentionally synchronous (in-memory); AddAsync is only for special value generators (EF guidance).
                 context.Set<OutboxMessage>().Add(entry);
+                addedOutboxEntries.Add(entry);
             }
 
             localEvents = [.. locals];
@@ -317,7 +324,7 @@ public sealed partial class DomainEventSaveChangesInterceptor(
             localEvents = domainEvents;
         }
 
-        var state = new CapturedState(captures, localEvents, localOutboxEntries, hasIntegrationEvents, localLease?.Token);
+        var state = new CapturedState(captures, localEvents, localOutboxEntries, addedOutboxEntries, hasIntegrationEvents, localLease?.Token);
         StateTable.AddOrUpdate(context, state);
     }
 
@@ -353,22 +360,26 @@ public sealed partial class DomainEventSaveChangesInterceptor(
     /// capture starts clean. Without this a retried operation accumulates one outbox row per
     /// attempt for every event it raises.
     /// </summary>
+    /// <remarks>
+    /// Only the rows that capture itself added are detached, matched by reference. This interceptor
+    /// is not the only outbox writer: <c>BrokerEventBus</c> and <c>InProcessEventBus</c> add rows on
+    /// the same context. Their rows are still pending work owed by the operation, so a retry must
+    /// save them once rather than lose them with the abandoned capture.
+    /// </remarks>
     private static void DiscardAbandonedCapture(ApplicationDbContext context)
     {
-        if (!StateTable.TryGetValue(context, out _))
+        if (!StateTable.TryGetValue(context, out var abandoned))
             return;
 
         StateTable.Remove(context);
 
-        // Every Added OutboxMessage on this context came from that abandoned capture: this
-        // interceptor is the only writer of outbox rows, and a completed save leaves none Added.
-        // Detaching covers integration-event rows too, which the state does not list because they
+        // Covers integration-event rows too, which LocalOutboxEntries does not list because they
         // are deliberately never dispatched in-process.
-        foreach (var entry in context.ChangeTracker.Entries<OutboxMessage>()
-            .Where(e => e.State == EntityState.Added)
-            .ToArray())
+        foreach (var row in abandoned.AddedOutboxEntries)
         {
-            entry.State = EntityState.Detached;
+            var entry = context.Entry(row);
+            if (entry.State == EntityState.Added)
+                entry.State = EntityState.Detached;
         }
     }
 
@@ -487,12 +498,14 @@ public sealed partial class DomainEventSaveChangesInterceptor(
     /// <param name="Captures">The aggregate roots whose events were captured, each with its snapshot.</param>
     /// <param name="LocalEvents">Events to dispatch in-process (excludes integration events on outbox-enabled contexts).</param>
     /// <param name="LocalOutboxEntries">Outbox rows backing <paramref name="LocalEvents"/>, marked processed after successful dispatch.</param>
+    /// <param name="AddedOutboxEntries">Every outbox row this capture added (local and integration), detached by reference if the save is abandoned.</param>
     /// <param name="HasIntegrationEvents">Whether any captured event routes through the outbox to <c>IMessageBus</c>.</param>
     /// <param name="LocalLeaseToken">The token <paramref name="LocalOutboxEntries"/> were leased under, or null when they were inserted unleased.</param>
     private sealed record CapturedState(
         AggregateCapture[] Captures,
         IDomainEvent[] LocalEvents,
         List<OutboxMessage> LocalOutboxEntries,
+        List<OutboxMessage> AddedOutboxEntries,
         bool HasIntegrationEvents,
         Guid? LocalLeaseToken);
 

@@ -3,7 +3,8 @@ namespace MMCA.Common.Infrastructure.Messaging.Broker;
 /// <summary>
 /// A message a transport received on the host's queue, handed to <see cref="IBrokerReceivePipeline"/>.
 /// The transport fills <see cref="Headers"/> from whatever the broker carried (string values only) and
-/// leaves every decision to the pipeline.
+/// leaves every decision to the pipeline. The one exception is the PostgreSQL receiver's delivery limit
+/// (a row claimed too often without a decision).
 /// </summary>
 /// <param name="Body">The body bytes exactly as published.</param>
 /// <param name="Headers">The headers exactly as published, string to string.</param>

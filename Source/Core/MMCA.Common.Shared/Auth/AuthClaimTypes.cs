@@ -55,9 +55,10 @@ public static class AuthClaimTypes
     /// <para>
     /// <b>Presence is the assertion, not the value.</b> Readers ask whether the claim is there
     /// (<see cref="ClaimsPrincipalExtensions.HasMultiFactor"/>); the value exists for audit and for a
-    /// UI that wants to say "you signed in with a recovery code". A token issued for an account that
-    /// has no second factor carries no <c>mfa</c> claim at all, which is why a role that requires
-    /// a second factor denies such a caller rather than degrading to a plain role check.
+    /// UI that wants to say "you signed in with a recovery code". A token minted without a verified
+    /// second factor (a password sign-in to an account with no two-factor, for one; a passkey sign-in
+    /// counts as one) carries no <c>mfa</c> claim at all, which is why a role that requires a second
+    /// factor denies such a caller rather than degrading to a plain role check.
     /// </para>
     /// </summary>
     public const string MultiFactor = "mfa";

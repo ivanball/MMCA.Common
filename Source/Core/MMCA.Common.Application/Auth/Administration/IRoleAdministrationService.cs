@@ -11,7 +11,7 @@ namespace MMCA.Common.Application.Auth.Administration;
 /// <para>
 /// Unlike <see cref="IUserAdministrationService{TUserDto}"/>, this one has a shipped implementation:
 /// everything it needs is already framework-owned (the compiled <c>IPermissionRegistry</c> and the
-/// stored <c>IPermissionGrantStore</c>), so <c>AddStoredPermissionGrants()</c> registers a default
+/// stored <c>IPermissionGrantStore</c>), so <c>AddStoredPermissionGrants(configuration)</c> registers a default
 /// with <c>TryAdd</c> and an app only implements it to change the behavior.
 /// </para>
 /// <para>
@@ -30,6 +30,11 @@ namespace MMCA.Common.Application.Auth.Administration;
 /// the caller does not hold is refused as forbidden with <c>UserAdministration.PrivilegeCeiling</c>,
 /// the users-admin code. Only additions are checked, because the set replaces the whole stored list: an
 /// operator may keep or remove a permission they do not hold, never grant one.
+/// </para>
+/// <para>
+/// A set naming a role the host does not know answers not-found, before anything is validated or
+/// written, and a set that cannot take the role's edit lock in time answers
+/// <c>PermissionGrant.RoleBusy</c> (409 Conflict).
 /// </para>
 /// </remarks>
 public interface IRoleAdministrationService

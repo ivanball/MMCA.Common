@@ -1,1 +1,4 @@
 #nullable enable
+MMCA.Common.API.RateLimiting.ClientAddressPartitionKey
+static MMCA.Common.API.RateLimiting.ClientAddressPartitionKey.For(string! address) -> string!
+static MMCA.Common.API.RateLimiting.ClientAddressPartitionKey.For(System.Net.IPAddress? address) -> string?

@@ -6,7 +6,9 @@ namespace MMCA.Common.Application.Auth;
 
 /// <summary>
 /// Defines the authentication workflows for the Identity module: login, registration,
-/// token refresh, and token revocation. Password change is dispatched directly through its
+/// token refresh, token and session revocation, the device and sign-in lists, external login, and
+/// sign-in by a redeemed link or a verified passkey, and the check that an account keeps a sign-in
+/// method besides passkeys. Password change is dispatched directly through its
 /// command handler at the controller layer, not brokered by this service.
 /// </summary>
 public interface IAuthenticationService
@@ -59,8 +61,8 @@ public interface IAuthenticationService
 
     /// <summary>
     /// Signs one device out: revokes the session behind <paramref name="refreshToken"/>. Passing no
-    /// token (or one that does not belong to this user) revokes every session the user holds, which is
-    /// the safe reading of "log me out" from a caller that cannot produce its refresh token.
+    /// token, or one that names no un-revoked session of this user, revokes every session the user holds,
+    /// which is the safe reading of "log me out" from a caller that cannot produce its refresh token.
     /// </summary>
     /// <param name="userId">The user whose session should be revoked.</param>
     /// <param name="refreshToken">The refresh token identifying the device to sign out, if known.</param>
@@ -72,8 +74,9 @@ public interface IAuthenticationService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Signs every device out: revokes all of the user's live sessions (a password change, an admin
-    /// lockout, or a "sign out everywhere" action).
+    /// Signs every device out: revokes all of the user's live sessions (a "sign out everywhere"
+    /// action, a sign-out with no session id, a sign-in link that claims an unconfirmed account
+    /// holding a password, a two-factor change).
     /// </summary>
     /// <param name="userId">The user whose sessions should be revoked.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -102,8 +105,9 @@ public interface IAuthenticationService
 
     /// <summary>
     /// Lists the user's sign-in history: one row per sign-in however often its refresh token rotated,
-    /// ended sign-ins included with how they ended, newest first, capped at the newest 50, over what
-    /// the session store retains (<c>RefreshSessions:RetentionDays</c>, 30 by default).
+    /// ended sign-ins included with how they ended, over what the session store retains
+    /// (<c>RefreshSessions:RetentionDays</c>, 30 by default) and, when view-as is enabled, one view-as
+    /// row per support grant on the account, newest first and capped together at the newest 50.
     /// </summary>
     /// <param name="userId">The user whose sign-ins to list.</param>
     /// <param name="currentSessionId">

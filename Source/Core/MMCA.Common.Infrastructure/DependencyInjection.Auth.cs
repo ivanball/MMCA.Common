@@ -205,8 +205,8 @@ public static partial class DependencyInjection
             services.TryAddScoped<PermissionRoleEditUnit>();
             services.TryAddScoped<IRoleAdministrationService, StoredPermissionRoleAdministrationService>();
 
-            // TryAddEnumerable, not AddHostedService: two modules calling this must not start two
-            // refresh loops in one process.
+            // TryAddEnumerable (what AddHostedService also does): two modules calling this must not
+            // start two refresh loops in one process.
             services.TryAddEnumerable(
                 ServiceDescriptor.Singleton<IHostedService, Persistence.Auth.PermissionGrantRefreshService>());
 

@@ -16,9 +16,9 @@ internal static partial class InProcessDispatch
     /// <summary>
     /// Dispatches outbox-backed events one at a time and reports each one's outcome, so the caller
     /// finalizes exactly the events that succeeded (G4-2). Dispatching the whole set in one call
-    /// stopped at the first throwing event with nothing marked processed, so the outbox processor
-    /// re-ran the handlers of every event BEFORE the failure and the events after it waited for a poll
-    /// they did not need.
+    /// would stop at the first throwing event with nothing marked processed, so the outbox processor
+    /// would re-run the handlers of every event BEFORE the failure and the events after it would wait
+    /// for a poll they do not need.
     /// <para>
     /// A failure stops only the later events that share the failed event's ordering key
     /// (<see cref="IHasOrderingKey"/>): they are handed to the processor unattempted, behind their

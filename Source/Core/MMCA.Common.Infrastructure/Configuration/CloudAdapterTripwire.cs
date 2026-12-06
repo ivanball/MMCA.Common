@@ -11,7 +11,8 @@ namespace MMCA.Common.Infrastructure.Configuration;
 
 /// <summary>
 /// Fails host startup when the configuration switches on a capability whose implementation lives in a
-/// vendor adapter package that was never registered, so the inert core default is still in place.
+/// vendor adapter package or an opt-in registration call that was never made (native push, passkeys,
+/// machine clients), so the inert core default or no implementation at all is in place.
 /// <para>
 /// The core packages are cloud-neutral: native push resolves to <see cref="NullNativePushSender"/>
 /// until an adapter swaps it. That default is deliberately quiet (a push is dropped), which is right

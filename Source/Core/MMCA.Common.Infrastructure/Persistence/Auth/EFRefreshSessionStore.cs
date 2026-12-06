@@ -27,7 +27,8 @@ namespace MMCA.Common.Infrastructure.Persistence.Auth;
 /// take those revocations and silently drop them at save time. The two entity exceptions are
 /// <see cref="FindByIdUntrackedAsync"/>, a read-only re-read for the rotation loser, and
 /// <see cref="GetRecentSignInsAsync"/>, a read-only sign-in history page. The scalar
-/// projections (<see cref="GetUserIdsWithLiveSessionsAsync"/>, <see cref="CountLiveSessionsByUserAsync"/>)
+/// projections (<see cref="GetUserIdsWithLiveSessionsAsync"/>, <see cref="QueryUserIdsWithLiveSessions"/>,
+/// <see cref="CountLiveSessionsByUserAsync"/>)
 /// return no entities, so nothing is tracked there either.
 /// </para>
 /// </summary>

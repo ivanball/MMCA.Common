@@ -64,9 +64,8 @@ public static class DatabaseInitializationExtensions
 
             using var scope = services.CreateScope();
 
-            // Warm the entity data-source registry: this scans configuration assemblies once and makes
-            // entity-to-database routing deterministic before the first repository call (replacing the
-            // legacy model-building side effect that populated the lazy DataSourceService cache).
+            // Warm the entity data-source registry: the first access scans the configuration assemblies,
+            // so entity-to-database routing is settled before the first repository call.
             var registry = scope.ServiceProvider.GetRequiredService<IEntityDataSourceRegistry>();
             var resolver = scope.ServiceProvider.GetRequiredService<IDataSourceResolver>();
             var sourcesInUse = registry.GetPhysicalSourcesInUse();

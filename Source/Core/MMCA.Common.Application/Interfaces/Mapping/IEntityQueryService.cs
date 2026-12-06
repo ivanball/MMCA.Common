@@ -77,11 +77,16 @@ public interface IEntityQueryService<TEntity, TEntityDTO, TIdentifierType>
     /// <param name="where">Optional filter expression.</param>
     /// <param name="asTracking">Whether to track entities in the EF change tracker.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A collection of id/name lookup pairs, ordered by display name.</returns>
+    /// <returns>
+    /// Up to <see cref="MMCA.Common.Application.Services.Query.EntityQueryPipeline.MaxUnboundedResultLimit"/>
+    /// id/name lookup pairs ordered by the name property, or a failure when the name property is
+    /// outside the response contract or fails field validation.
+    /// </returns>
     /// <remarks>
-    /// Results are always ordered by the projected display name (the repository orders after the
-    /// id/name projection). There is no ordering parameter, because the repository's lookup read has
-    /// no ordering hook.
+    /// A string name is ordered by its value. A non-string name is ordered by its raw value
+    /// server-side and formatted with <c>ToString()</c> afterwards, so the order follows the
+    /// property's own type, not the display string. There is no ordering parameter, because the
+    /// repository's lookup read has no ordering hook.
     /// </remarks>
     Task<Result<IReadOnlyCollection<BaseLookup<TIdentifierType>>>> GetAllForLookupAsync(
         string nameProperty,

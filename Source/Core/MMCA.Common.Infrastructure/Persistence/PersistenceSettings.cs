@@ -4,8 +4,7 @@ namespace MMCA.Common.Infrastructure.Persistence;
 
 /// <summary>
 /// Configuration for relational persistence behavior, bound from the <c>Persistence</c> section.
-/// Every property defaults to the value the framework applied implicitly before the section
-/// existed, so the section is optional in <c>appsettings.json</c>.
+/// Every property has a working default, so the section is optional in <c>appsettings.json</c>.
 /// </summary>
 public sealed class PersistenceSettings
 {
@@ -14,8 +13,7 @@ public sealed class PersistenceSettings
 
     /// <summary>
     /// Gets the command timeout, in seconds, applied to every SQL command the SQL Server and
-    /// PostgreSQL contexts issue. The default of <c>30</c> matches the previous implicit ADO.NET default, so an app
-    /// that sets nothing sees no behavior change; raise it for reporting-style workloads whose
+    /// PostgreSQL contexts issue. The default of <c>30</c> matches the ADO.NET default; raise it for reporting-style workloads whose
     /// queries legitimately run longer than half a minute.
     /// </summary>
     [Range(1, 600)]
@@ -23,8 +21,7 @@ public sealed class PersistenceSettings
 
     /// <summary>
     /// Gets a value indicating whether EF Core may include parameter VALUES in its logs and
-    /// exception messages (<c>EnableSensitiveDataLogging</c>). Defaults to <see langword="false"/>,
-    /// which is the framework's behavior before the flag existed.
+    /// exception messages (<c>EnableSensitiveDataLogging</c>). Defaults to <see langword="false"/>.
     /// <para>
     /// <b>And-gated on the environment.</b> Setting this to <see langword="true"/> is a request, not
     /// a switch: the framework honors it only when <c>IHostEnvironment.IsDevelopment()</c> is also

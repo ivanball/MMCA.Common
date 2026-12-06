@@ -21,6 +21,9 @@ public enum WebhookSendStatus
     /// <summary>The request failed in transport (timeouts included); the delivery is retried.</summary>
     TransportFailed = 4,
 
-    /// <summary>The current signing secret could not be unprotected; nothing was sent and the delivery is retried.</summary>
+    /// <summary>
+    /// The current signing secret could not be read (it does not unprotect on this replica, or it is not a
+    /// <c>whsec_</c> Base64 key); nothing was sent and the delivery is retried.
+    /// </summary>
     SecretUnreadable = 5,
 }

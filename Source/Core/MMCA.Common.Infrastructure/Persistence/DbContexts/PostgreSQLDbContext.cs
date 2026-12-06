@@ -109,8 +109,8 @@ public sealed class PostgreSQLDbContext(
     /// <remarks>
     /// Adds the UTC normalization every PostgreSQL timestamp needs on top of the cross-engine
     /// conventions the base registers. Declared as a type-mapping configuration rather than
-    /// property-by-property so it reaches the framework's own tables (outbox, inbox, scheduled jobs,
-    /// audit trail, refresh sessions) and a consumer's entities alike, including nullable
+    /// property-by-property so it reaches the framework's own tables (the outbox, inbox and
+    /// internal-command tables and every contributed optional table) and a consumer's entities alike, including nullable
     /// <see cref="DateTime"/> properties, which EF configures from the same non-nullable entry.
     /// </remarks>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

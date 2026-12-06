@@ -17,7 +17,8 @@ public interface IModule
     IReadOnlyList<string> Dependencies => [];
 
     /// <summary>
-    /// When true, the module will not start if any of its declared dependencies are disabled.
+    /// When true, registration throws if any declared dependency is disabled and not declared remote
+    /// in the module's <c>RemoteDependencies</c> setting.
     /// When false (default), disabled dependencies are tolerated: the module starts and any contract of the
     /// disabled dependency it resolves must be registered by the host (for example a remote client).
     /// </summary>

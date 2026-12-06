@@ -41,9 +41,9 @@ public sealed class PushNotificationSettings
     /// <c>0</c> disables the cap.
     /// </summary>
     /// <remarks>
-    /// SEC-ADC-25. The hub is <c>[Authorize]</c> but had no <c>OnConnectedAsync</c> override, so a
-    /// single valid user token could open unbounded WebSockets and exhaust the replica: live
-    /// notifications then stop for everyone. The default is high enough for a person with several
+    /// SEC-ADC-25. <c>[Authorize]</c> alone does not bound connections: without this cap (enforced in
+    /// the hub's <c>OnConnectedAsync</c>) a single valid user token could open unbounded WebSockets and
+    /// exhaust the replica, and live notifications would then stop for everyone. The default is high enough for a person with several
     /// tabs and devices, and low enough that one token cannot exhaust a replica.
     /// </remarks>
     [System.ComponentModel.DataAnnotations.Range(0, 10_000)]
@@ -67,7 +67,7 @@ public sealed class PushNotificationSettings
     /// refused joins included. <c>0</c> disables the limit.
     /// </summary>
     /// <remarks>
-    /// Every join that passes the shape check consults the host's <see cref="Application.Interfaces.Infrastructure.Notifications.IChannelJoinAuthorizer"/>,
+    /// Every join that passes the shape check and the channel cap consults the host's <see cref="Application.Interfaces.Infrastructure.Notifications.IChannelJoinAuthorizer"/>,
     /// which may call another service, so a connection looping on joins (refused ones cost the same)
     /// would turn into a stream of entitlement calls. The limit is a token bucket per connection:
     /// <see cref="ChannelJoinBurst"/> attempts at once, refilled at this rate.

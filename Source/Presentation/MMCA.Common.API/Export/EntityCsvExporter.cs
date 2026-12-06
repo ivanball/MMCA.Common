@@ -106,7 +106,7 @@ internal static class EntityCsvExporter<TEntityDTO>
     /// page is rendered into an in-memory buffer and then copied to the body with an awaited
     /// <c>WriteAsync</c>/<c>FlushAsync</c>. A <see cref="StreamWriter"/> over the body itself would
     /// flush synchronously whenever its 1,024-character buffer filled, which Kestrel rejects
-    /// (synchronous I/O is disallowed by default) and which aborted any export over about 1 KB.
+    /// (synchronous I/O is disallowed by default), aborting any export over about 1 KB.
     /// </para>
     /// <para>
     /// Nothing reaches the body before the first page succeeded, so the response stays uncommitted

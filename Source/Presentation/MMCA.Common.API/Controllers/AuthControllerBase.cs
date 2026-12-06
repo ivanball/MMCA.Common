@@ -18,18 +18,18 @@ using MMCA.Common.Shared.Auth.Responses;
 namespace MMCA.Common.API.Controllers;
 
 /// <summary>
-/// Base controller for authentication endpoints (login, register, refresh, revoke).
+/// Base controller for authentication endpoints (login, register, refresh, session end, revoke,
+/// signed-in devices, sign-in history, view-as end).
 /// Downstream modules inherit and apply route/version attributes. Override <see cref="RegisterAsync"/>
 /// to inject additional context beyond the client IP and user-agent it already passes. Password
-/// change is owned by the derived controller, which dispatches the ChangePassword command handler
-/// directly.
+/// change lives on <see cref="UserAccountAuthControllerBase{TChangePasswordCommand, TChangePreferencesCommand}"/>,
+/// which derives from this base and dispatches the app's change-password command.
 /// <para>
 /// <b>Anti-spray throttling is on by default.</b> <see cref="LoginAsync"/> and
 /// <see cref="RegisterAsync"/> carry
 /// <see cref="WebApplicationBuilderExtensions.RateLimitPolicyAuthIp"/>, so any consumer inheriting
-/// this base gets per-IP protection without opting in. That default exists because the alternative
-/// failed in practice: the policy shipped in the framework while each app was left to attach it,
-/// and an app that simply inherited these actions silently had no spray protection at all. The
+/// this base gets per-IP protection without opting in. Left for each app to attach, an app that
+/// simply inherited these actions would silently have no spray protection at all. The
 /// global limiter deliberately no-ops for anonymous traffic and account lockout is per-email, so a
 /// spray (one password, many emails) from one source is otherwise unthrottled.
 /// </para>
@@ -42,8 +42,9 @@ namespace MMCA.Common.API.Controllers;
 /// </para>
 /// <para>
 /// Consumers must call <c>AddCommonRateLimiting()</c> (which registers the policy). A consumer that
-/// inherits this base without it fails at startup on an unregistered policy, which is the loud
-/// failure rather than the silent one.
+/// inherits this base without it fails loudly on the unregistered policy (at startup when no rate
+/// limiter is registered at all, otherwise on the first request to the action) rather than
+/// silently.
 /// </para>
 /// </summary>
 public abstract class AuthControllerBase(
@@ -243,7 +244,7 @@ public abstract class AuthControllerBase(
     /// <summary>
     /// Signs out the calling device only: revokes the refresh session named by the access token's own
     /// <c>sid</c> claim, so the same account stays signed in on its other devices. A token minted before
-    /// <c>sid</c> shipped names no session, and then every session is revoked as before.
+    /// <c>sid</c> shipped names no session, and then every session is revoked, as <see cref="RevokeAsync"/> does.
     /// </summary>
     /// <remarks>
     /// A session that is already revoked, or no longer exists, answers 204 like a fresh revoke: the

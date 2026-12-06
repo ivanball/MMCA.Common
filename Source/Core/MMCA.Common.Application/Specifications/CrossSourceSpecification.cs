@@ -18,7 +18,7 @@ namespace MMCA.Common.Application.Specifications;
 /// Note: the matching principal keys are materialized and carried in the predicate, so this fits
 /// principal sets that are small/bounded (the common "published events", "active tenants" shape).
 /// The key list reaches the database as a query PARAMETER, not as inlined literals: a constant list
-/// in the expression tree made EF emit <c>IN (1, 2)</c>, one distinct SQL text, query plan and
+/// in the expression tree would make EF emit <c>IN (1, 2)</c>, one distinct SQL text, query plan and
 /// compiled-query cache entry per distinct key set, and the key set changes whenever the principal
 /// set does.
 /// </para>

@@ -3,7 +3,7 @@ using MMCA.Common.Application.Users;
 namespace MMCA.Common.Application.UseCases.Decorators;
 
 /// <summary>
-/// Builds the caller-scoped form of a cache key for the caching decorators, exactly as
+/// Builds the caller-scoped form of a cache key for the caching query decorator, exactly as
 /// <see cref="TenantCacheKey"/> builds the tenant-scoped form.
 /// </summary>
 /// <remarks>

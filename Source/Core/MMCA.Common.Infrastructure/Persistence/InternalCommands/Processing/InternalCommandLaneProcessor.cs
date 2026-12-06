@@ -577,7 +577,7 @@ internal sealed partial class InternalCommandLaneProcessor(
 
     /// <summary>
     /// Reads the receiver key of a claimed row. A row that cannot be deserialized, or whose type cannot
-    /// be resolved, has no key; the shared row runner dead-letters it exactly as it does today.
+    /// be resolved, has no key; the shared row runner dead-letters it exactly as it does a shared row.
     /// </summary>
     private string? ReadReceiverKey(InternalCommandMessage row)
     {

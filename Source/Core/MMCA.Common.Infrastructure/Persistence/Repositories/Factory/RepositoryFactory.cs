@@ -74,7 +74,7 @@ public sealed class RepositoryFactory(IServiceProvider serviceProvider, IOptions
     /// <para>
     /// <see cref="ActivatorUtilities.CreateInstance{T}(IServiceProvider, object[])"/> matches the
     /// constructor by reflection on every call and caches nothing, so a request touching four
-    /// aggregates paid four reflective activations. Each closed type here always takes the same
+    /// aggregates pays four reflective activations. Each closed type here always takes the same
     /// argument shape, so the compiled <see cref="ObjectFactory"/> can be keyed by type alone.
     /// </para>
     /// </summary>

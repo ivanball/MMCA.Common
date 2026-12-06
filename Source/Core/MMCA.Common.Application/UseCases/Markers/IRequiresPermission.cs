@@ -36,7 +36,7 @@ public interface IRequiresPermission
     /// <summary>
     /// The permission the caller must hold (e.g. "catalog.products.write").
     /// Must match a value the host's <c>IPermissionRegistry</c> knows about; an unknown permission
-    /// is granted by no role and therefore denies every caller.
+    /// is granted by no role, so only a caller carrying a permission claim with that exact value passes.
     /// </summary>
     string Permission { get; }
 }

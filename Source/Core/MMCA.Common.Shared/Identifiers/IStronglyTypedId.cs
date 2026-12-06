@@ -46,12 +46,12 @@ namespace MMCA.Common.Shared.Identifiers;
 /// <see cref="IParsable{T}"/> parses too (see <see cref="StronglyTypedId"/>).
 /// </typeparam>
 /// <remarks>
-/// Deliberately NOT a <c>ValueObject</c> derivative. The
-/// <c>ValueObjectsAreImmutableSealedInShared</c> fitness rule governs reference-type value objects
-/// with a <c>Create</c> factory returning <c>Result</c>; an identifier wrapper is a struct with no
-/// validation to fail, so it is covered by its own rule
-/// (<c>StronglyTypedIdsAreReadonlyRecordStructs</c>) instead. This is the same reasoning
-/// <c>Enumeration&lt;T&gt;</c> records for staying outside that rule.
+/// Deliberately NOT a <c>ValueObject</c> derivative (a struct cannot derive from the
+/// <c>ValueObject</c> record class in any case). The <c>ValueObjectsAreImmutableSealedInShared</c>
+/// fitness rule only sees concrete <c>ValueObject</c> derivatives, checking that each is sealed,
+/// immutable and declared in the Shared layer, so an identifier wrapper is covered by its own rule
+/// (<c>StronglyTypedIdsAreReadonlyRecordStructs</c>) instead. <c>Enumeration&lt;T&gt;</c> also sits
+/// outside the value-object rule, for its own reason.
 /// </remarks>
 [SuppressMessage(
     "Design",

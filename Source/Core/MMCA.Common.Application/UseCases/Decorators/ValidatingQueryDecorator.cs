@@ -19,9 +19,10 @@ namespace MMCA.Common.Application.UseCases.Decorators;
 /// </para>
 /// <para>
 /// <b>Pipeline placement (ADR-014):</b> registered between
-/// <see cref="CachingQueryDecorator{TQuery, TResult}"/> and
-/// <see cref="TimeoutQueryDecorator{TQuery, TResult}"/>, so execution runs
-/// FeatureGate, Authorization, Logging, Caching, <b>Validating</b>, Timeout, then the handler.
+/// <see cref="CachingQueryDecorator{TQuery, TResult}"/> (<see cref="LoggingQueryDecorator{TQuery, TResult}"/>
+/// when the host has not opted into query caching) and
+/// <see cref="TimeoutQueryDecorator{TQuery, TResult}"/>, so execution runs FeatureGate,
+/// Authorization, Logging, Caching (opt-in), <b>Validating</b>, Timeout, then the handler.
 /// Validation deliberately sits <b>inside</b> caching rather than outside it: a cached entry can
 /// only exist because the same query already passed validation when the entry was first produced,
 /// so re-validating on a cache hit spends work to reach a conclusion already reached. It sits

@@ -10,7 +10,10 @@ namespace MMCA.Common.Infrastructure.Messaging.Transports.RabbitMq;
 /// </summary>
 internal static class RabbitMqHeaders
 {
-    /// <summary>The prefix of the headers RabbitMQ itself stamps (<c>x-death</c>, <c>x-first-death-*</c>).</summary>
+    /// <summary>
+    /// The prefix of the headers <see cref="Decode"/> drops (RabbitMQ's own <c>x-death</c> and
+    /// <c>x-first-death-*</c>, and the framework's <c>x-mmca-dead-letter-*</c>).
+    /// </summary>
     private const string BrokerHeaderPrefix = "x-";
 
     /// <summary>Builds the AMQP header table for <paramref name="headers"/>, every value a string.</summary>
@@ -31,9 +34,10 @@ internal static class RabbitMqHeaders
 
     /// <summary>
     /// Reads a delivered AMQP header table back into the framework's string-to-string headers. Byte
-    /// arrays decode as UTF-8 and scalar values format invariantly. Headers RabbitMQ adds itself
-    /// (<c>x-</c> prefixed, such as the <c>x-death</c> table a delay queue stamps) are not framework
-    /// headers and are dropped, so a redelivered copy never accumulates them.
+    /// arrays decode as UTF-8 and scalar values format invariantly. Every <c>x-</c> prefixed header is
+    /// dropped: the ones RabbitMQ adds itself (such as the <c>x-death</c> table a delay queue stamps)
+    /// and the framework's own <c>x-mmca-dead-letter-*</c> headers (a message moved back from the
+    /// error queue arrives without them), so a redelivered copy never accumulates them.
     /// </summary>
     /// <param name="table">The delivered header table, or <see langword="null"/>.</param>
     /// <returns>The framework headers, keyed ordinally.</returns>

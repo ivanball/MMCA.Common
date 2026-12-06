@@ -146,8 +146,8 @@ public static partial class DependencyInjection
 
             services.AddCaching(configuration);
 
-            // Relational persistence tuning (SQL command timeout). Optional: the defaults reproduce
-            // the framework's previous implicit behavior, so a host that omits the section is unchanged.
+            // Relational persistence settings (SQL command timeout, and the Development-only
+            // sensitive-data logging request). Optional: a host that omits the section gets the defaults.
             services.AddOptions<PersistenceSettings>()
                 .Bind(configuration.GetSection(PersistenceSettings.SectionName))
                 .ValidateDataAnnotations()
@@ -257,8 +257,8 @@ public static partial class DependencyInjection
 
             // Fails the host at start on a bad event-upcaster registration graph (duplicate source,
             // self-map, cycle) instead of dead-lettering the first retired-contract message.
-            // TryAddEnumerable, not AddHostedService: two modules calling AddInfrastructure must not
-            // run the same validation twice.
+            // TryAddEnumerable (what AddHostedService also does): two modules calling AddInfrastructure
+            // must not run the same validation twice.
             services.TryAddEnumerable(
                 ServiceDescriptor.Singleton<IHostedService, EventUpcasterStartupValidator>());
 
@@ -278,7 +278,8 @@ public static partial class DependencyInjection
             // Startup tripwire: an enabled NativePush section whose sender still resolves to the inert
             // core default means the vendor adapter call is missing (the implementation lives in
             // MMCA.Common.Azure, MMCA.Common.Aws or MMCA.Common.Gcp). Fails the host naming the call instead of letting it run with pushes
-            // dropped. FileStorage is deliberately not checked; CloudAdapterTripwire says why.
+            // dropped. An enabled Passkeys or MachineClients section without its registration call
+            // fails the same way. FileStorage is deliberately not checked; CloudAdapterTripwire says why.
             services.AddOptions<Configuration.CloudAdapterTripwireOptions>().ValidateOnStart();
             services.TryAddEnumerable(
                 ServiceDescriptor.Singleton<IValidateOptions<Configuration.CloudAdapterTripwireOptions>, Configuration.CloudAdapterTripwire>());
@@ -379,7 +380,10 @@ public static partial class DependencyInjection
         }
 
         /// <summary>
-        /// Registers application services: current user, token, password hashing, email, and time provider.
+        /// Registers application services: the HTTP context accessor, correlation and tenant context,
+        /// current user, token, password hashing, the in-process event and message bus, email, time
+        /// provider, and the inert push, live-channel, native-push (sender and device registrar) and
+        /// file-storage defaults.
         /// </summary>
         /// <returns>The service collection for chaining.</returns>
         public IServiceCollection AddServices()
@@ -396,11 +400,11 @@ public static partial class DependencyInjection
             services.TryAddScoped<ITenantContext, TenantContext>();
 
             services.TryAddScoped<ICurrentUserService, CurrentUserService>();
-            // Singleton: TokenService owns RSA handles (RS256) disposed in IDisposable.Dispose.
-            // Scoped lifetime caused the underlying RSA to be disposed at end-of-request while
+            // Singleton: TokenService owns RSA or ECDsa handles disposed in IDisposable.Dispose.
+            // A scoped lifetime would dispose the underlying key at end-of-request while
             // Microsoft.IdentityModel.Tokens' static CryptoProviderCache still held the cached
             // AsymmetricSignatureProvider that wrapped it, throwing ObjectDisposedException on
-            // the next RS256 sign. Constructor depends only on singletons (the JWT and JWKS options, the
+            // the next asymmetric sign. Constructor depends only on singletons (the JWT and JWKS options, the
             // permission registry, TimeProvider and a logger) and the service is stateless after
             // construction, so singleton is correct.
             services.TryAddSingleton<ITokenService, TokenService>();

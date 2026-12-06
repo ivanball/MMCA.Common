@@ -6,10 +6,11 @@ namespace MMCA.Common.Domain.Specifications;
 /// Expression visitor that rebinds every occurrence of one <see cref="ParameterExpression"/> onto
 /// another, so two independently authored lambdas can be merged into a single lambda body.
 /// <para>
-/// This is the composition primitive behind <see cref="AndSpecification{TEntity, TIdentifierType}"/>,
-/// <see cref="OrSpecification{TEntity, TIdentifierType}"/> and
-/// <see cref="NotSpecification{TEntity, TIdentifierType}"/>, and behind the cross-source specification
-/// builder in the Application layer. Merging by substitution is deliberate: the obvious alternative,
+/// This is the composition primitive behind <see cref="AndSpecification{TEntity, TIdentifierType}"/>
+/// and <see cref="OrSpecification{TEntity, TIdentifierType}"/>, and behind the cross-source
+/// specification builder in the Application layer. (<see cref="NotSpecification{TEntity, TIdentifierType}"/>
+/// needs no substitution: it negates the inner lambda's body under that lambda's own parameter.)
+/// Merging by substitution is deliberate: the obvious alternative,
 /// <c>Expression.Invoke(spec.Criteria, parameter)</c>, leaves an <see cref="InvocationExpression"/> in
 /// the tree, and several LINQ providers (Cosmos among them) refuse to translate one. Substitution
 /// produces a tree indistinguishable from a hand-written predicate, so it translates everywhere.

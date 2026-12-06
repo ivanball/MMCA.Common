@@ -1,8 +1,9 @@
 namespace MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
 
 /// <summary>
-/// Allows the domain event interceptor to signal the <see cref="OutboxProcessor"/>
-/// when new outbox entries have been persisted, so it wakes up immediately rather
+/// Allows the domain event interceptor, the broker event bus, and the outbox administration's
+/// replay and republish paths to signal the <see cref="OutboxProcessor"/>
+/// when new or requeued outbox entries have been persisted, so it wakes up immediately rather
 /// than waiting for the next polling cycle.
 /// </summary>
 public interface IOutboxSignal

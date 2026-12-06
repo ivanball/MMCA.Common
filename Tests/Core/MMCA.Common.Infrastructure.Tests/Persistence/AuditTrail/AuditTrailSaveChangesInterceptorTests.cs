@@ -237,6 +237,39 @@ public sealed class AuditTrailSaveChangesInterceptorTests : IDisposable
         (await RowsAsync()).Should().ContainSingle("the abandoned attempt's row must be discarded, not duplicated");
     }
 
+    // -- F15: the discard detaches only the abandoned capture's own rows --
+    // AuditTrailWriter adds explicit event rows to the same context. Detaching every Added trail row
+    // after a failed save silently dropped such a row, so a retried operation lost its record.
+    [Fact]
+    public async Task SaveChanges_AfterAFailedSave_KeepsATrailRowAnotherWriterAdded()
+    {
+        var foreign = ForeignRow();
+        _context.TrailRows.Add(foreign);
+        _context.AuditedThings.Add(new AuditedThing { Name = "Retried" });
+
+        _context.FailNextSave = true;
+        var firstAttempt = async () => await _context.SaveChangesAsync(userId: 1);
+        await firstAttempt.Should().ThrowAsync<DbUpdateException>();
+
+        _context.FailNextSave = false;
+        await _context.SaveChangesAsync(userId: 1);
+
+        var rows = await RowsAsync();
+        rows.Should().HaveCount(2, "the retry writes the writer's row once and the capture's row once");
+        rows.Should().ContainSingle(r => r.Id == foreign.Id, "the row another writer added survives the discard");
+        rows.Should().ContainSingle(r => r.Operation == "Added", "the abandoned capture's own row is still discarded, not duplicated");
+    }
+
+    /// <summary>A trail row shaped like the one <c>AuditTrailWriter</c> records for an explicit event.</summary>
+    internal static AuditTrailEntry ForeignRow() => new()
+    {
+        EntityType = "Test.Subject",
+        EntityKey = "42",
+        Operation = "Exported",
+        ChangedBy = 1,
+        ChangedOn = AuditTrailTestHarness.EpochUtc,
+    };
+
     // ── Same transaction as the data it describes ──
     [Fact]
     public async Task SaveChanges_InsideARolledBackTransaction_LeavesNeitherDataNorTrail()

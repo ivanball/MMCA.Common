@@ -36,7 +36,7 @@ public sealed class RateLimitingSettings
 
     /// <summary>
     /// Requests per minute for the <c>mcp</c> policy on the MCP endpoint, per user (subject claim,
-    /// then name) or, for an anonymous caller, per client IP. One tool call is one request, and a
+    /// then name), else per client IP, else one shared bucket. One tool call is one request, and a
     /// client also lists tools.
     /// </summary>
     [Range(1, 1_000_000)]
@@ -58,12 +58,13 @@ public sealed class RateLimitingSettings
     public int SegmentsPerWindow { get; init; } = 4;
 
     /// <summary>
-    /// Whether the global limiter, the anonymous hub partition, the <c>mcp</c> policy and the
-    /// <c>auth-ip</c> policy should count against a shared Redis counter instead of per-instance
+    /// Whether the global limiter, the anonymous hub partition, the <c>mcp</c> policy (and the per-tool
+    /// MCP limit), the <c>wellknown</c> policy and the <c>auth-ip</c> policy should count against a
+    /// shared Redis counter instead of per-instance
     /// memory, so a limit means the same thing behind a load balancer as it does on one node. Requires
     /// an <c>IConnectionMultiplexer</c> in the container; when none is registered the limiters silently
     /// fall back to the in-memory (per-instance) behaviour rather than failing startup. On a Redis
-    /// fault the first three fail open, while <c>auth-ip</c> counts per instance until Redis recovers.
+    /// fault all but <c>auth-ip</c> fail open, while <c>auth-ip</c> counts per instance until Redis recovers.
     /// </summary>
     public bool Distributed { get; init; }
 

@@ -106,8 +106,8 @@ public sealed class MiddlewarePipelineBuilder
             new MiddlewarePipelineStep(
                 MiddlewarePipelineStepNames.RateLimiting,
                 // Rate limiting runs AFTER authentication on purpose (ADR-019): GlobalRateLimitPartition
-                // partitions by the authenticated principal and routes anonymous traffic down a NoLimiter
-                // branch, so HttpContext.User must already be populated here, otherwise every request
+                // partitions by the authenticated principal and routes anonymous traffic (except a
+                // real-time hub path, metered per client IP) down a NoLimiter branch, so HttpContext.User must already be populated here, otherwise every request
                 // looks anonymous and the per-user cap never engages.
                 static app => app.UseRateLimiter()),
 
@@ -135,10 +135,10 @@ public sealed class MiddlewarePipelineBuilder
             new MiddlewarePipelineStep(
                 MiddlewarePipelineStepNames.JwksEndpoint,
                 // Always-mapped JWKS + OIDC discovery endpoints. Returns an empty key set
-                // (JWKS) or 404 (OIDC discovery) when the Identity service's RSA publishing
-                // is not configured, so non-Identity services incur no behavior change.
-                // Identity services flip JwksSettings.Enabled = true and provide RsaPublicKeyPem
-                // to publish their signing key for downstream services to fetch via AddForwardedJwtBearer.
+                // (JWKS) when the Identity service's RSA publishing is not configured, and 404
+                // (OIDC discovery) when Jwt:Issuer is not set, so non-Identity services incur no behavior change.
+                // Identity services flip JwksSettings.Enabled = true and provide the public key
+                // (RsaPublicKeyPem or RsaPublicKeyPath, EcPublicKeyPem for ES384) to publish their signing key for downstream services to fetch via AddForwardedJwtBearer.
                 static app => app.MapJwksEndpoint()),
 
             new MiddlewarePipelineStep(

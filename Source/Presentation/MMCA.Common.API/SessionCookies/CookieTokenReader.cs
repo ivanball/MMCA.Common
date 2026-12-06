@@ -5,8 +5,9 @@ namespace MMCA.Common.API.SessionCookies;
 
 /// <summary>
 /// Reads the auth JWT and refresh token from the request cookies the server wrote
-/// (<see cref="ISessionCookieStore"/> and the server-side refresher). Used by the server-side token
-/// storage during SSR prerender, when JS interop (localStorage) is unreachable.
+/// (<see cref="ISessionCookieStore"/> and the server-side refresher). Used during SSR prerender, when
+/// JS interop (localStorage) is unreachable, by the session-cookie authentication handler and the
+/// server-side token storage.
 /// </summary>
 /// <param name="httpContextAccessor">Supplies the current request.</param>
 /// <param name="dataProtectionProvider">

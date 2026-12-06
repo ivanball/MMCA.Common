@@ -174,7 +174,8 @@ public class UpdateEntityHandler<TEntity, TEntityDTO, TIdentifierType, TUpdateRe
 /// Register it with <c>AddEntityUpdate</c>, which closes it over the derived command and bridges that
 /// command to <c>IValidator&lt;TUpdateRequest&gt;</c>. Everything else is unchanged: the inherited
 /// <c>RowVersion</c> still stamps the root under ADR-035, the inherited <c>CachePrefix</c> still
-/// evicts the aggregate's cached reads, and events stay the aggregate's job.
+/// evicts the aggregate's cached reads when the host opts into query caching, and events stay the
+/// aggregate's job.
 /// </para>
 /// </remarks>
 /// <typeparam name="TCommand">The derived command type.</typeparam>

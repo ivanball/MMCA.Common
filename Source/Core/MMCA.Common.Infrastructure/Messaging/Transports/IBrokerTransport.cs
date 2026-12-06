@@ -11,7 +11,8 @@ namespace MMCA.Common.Infrastructure.Messaging.Transports;
 /// the outbox-only publish path and the tracing. A transport only moves bytes: it publishes an
 /// <see cref="Broker.OutgoingBrokerMessage"/> to a topic, delivers each message on the host's queue to
 /// <see cref="Broker.IBrokerReceivePipeline"/>, and carries out the
-/// <see cref="Broker.BrokerDisposition"/> the pipeline returns.
+/// <see cref="Broker.BrokerDisposition"/> the pipeline returns. The one exception is the PostgreSQL
+/// receiver's delivery limit (a row claimed too often without a decision).
 /// </para>
 /// <para>
 /// RabbitMQ and PostgreSQL are built in; every other transport ships in an adapter package
@@ -39,8 +40,9 @@ public interface IBrokerTransport
     /// receiver for <see cref="BrokerTransportContext.Topology"/>'s queue that invokes
     /// <see cref="Broker.IBrokerReceivePipeline"/> per message and applies the returned disposition. When
     /// <see cref="MessageBusSettings.ProvisionTopology"/> is set, the receiver creates the topics, the
-    /// queue and the topic-to-queue bindings idempotently before it starts receiving, and the publisher
-    /// creates a missing topic on its first publish.
+    /// queue and the topic-to-queue bindings idempotently before it starts receiving, and a publisher
+    /// whose broker has topic entities creates a missing topic on its first publish (PostgreSQL has none
+    /// to create).
     /// <para>
     /// Called while <c>AddBrokerMessaging</c> runs, so configuration errors (a missing namespace or
     /// connection string) throw here, at startup, rather than at the first publish.

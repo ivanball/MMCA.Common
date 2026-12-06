@@ -43,7 +43,8 @@ public sealed class WebhookSettings
     /// <summary>
     /// Gets how long, in seconds, a subscription whose delivery attempt failed is cooled down on this replica,
     /// from 5 to 120. Defaults to 60. While it cools down, its due deliveries are not sent and each one spends
-    /// one attempt.
+    /// one attempt. The lane clamps it lower, with one startup warning, when it would leave no room for an
+    /// attempt inside the shortest retry span.
     /// </summary>
     [Range(5, 120)]
     public int ReceiverCooldownSeconds { get; init; } = 60;

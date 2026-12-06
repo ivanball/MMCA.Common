@@ -6,9 +6,25 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 ## [Unreleased]
 
+Shared/Domain/Application/Infrastructure/API alignment pass: helpers ADC and Store each hand-copied move here, three latent persistence and validation fixes, and a comment pass that brings every changed doc comment back in line with the code. All additive.
+
 ### Added
 
+- **`Money.FitsCurrencyScale()`** and **`Money.FitsScale(decimal, int)`** (MMCA.Common.Shared): whether an amount fits a currency's minor units, the check `Money.Create` already applied. Methods, so the wire shape of `Money` is unchanged.
+- **`CommonInvariants.IsEndAfterStart`** and **`EnsureEndIsAfterStart`** (MMCA.Common.Domain), each with a nullable form that passes when either side is null: the strict ordering check `EnsureEndIsNotBeforeStart` pointed callers to.
+- **`UtcDateTimeExtensions.AsUtc`** (MMCA.Common.Shared, `DateTime` and `DateTime?`): Utc kept, Local converted, Unspecified stamped Utc.
+- **`HttpsUrl.IsAbsoluteHttps`** (MMCA.Common.Shared, `string` and `Uri`) and **`CommonInvariants.EnsureUrlIsAbsoluteHttps`** (MMCA.Common.Domain): an https-only sibling of `EnsureUrlIsWellFormed`.
+- **`ApiSettings.BrowserApiEndpoint`** (MMCA.Common.UI): the first non-blank of `SameOriginApiEndpoint`, `WasmApiEndpoint`, `ApiEndpoint`.
+- **`ClientAddressPartitionKey.For`** (MMCA.Common.API): the per-IP partition key every framework limiter uses (IPv4-mapped addresses unmapped, IPv6 keyed by its /64).
+- **`AuthUserCredentialExtensions.HasStoredPassword`** (MMCA.Common.Domain): whether an `IAuthUser` holds a stored password.
+- **Error catalog** (MMCA.Common.Testing.Architecture): the scan reads the code passed to `ICurrentUserService.RequireUserId` and treats it as shared by design, so a module's caller refusal counts again without failing uniqueness.
 - **`WebAssetsRestoreTestsBase`** (MMCA.Common.Testing.Architecture), over `ArchitectureRules.LockedBlazorProjectsStateWebAssets`: a Web or BlazorWebAssembly project with `.razor` files and a committed `packages.lock.json` must state `<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>`. Without it a Docker restore from a layer holding only project and lock files drops the implicit `Microsoft.AspNetCore.App.Internal.Assets` package and fails `--locked-mode` with NU1004, a failure PR CI does not see because it does not build images. Subclass it with the repo root; stating the property changes no lock file.
+
+### Fixed
+
+- The sign-in-sessions section of the data export writes `CreatedAt`, `ExpiresAt` and `RevokedAt` as UTC (they serialized without a zone on SQL Server).
+- After a failed save, `DomainEventSaveChangesInterceptor` and `AuditTrailSaveChangesInterceptor` discard only the rows their own abandoned capture added; an outbox row from `BrokerEventBus` or `InProcessEventBus`, or a trail row from `AuditTrailWriter`, is now saved by the retry instead of dropped.
+- `EmailRules` caps its length rule at `EmailInvariants.MaxLength` (256), so a caller passing a larger limit can no longer validate an address the `Email` value object then refuses.
 
 ## [1.335.0] - 2026-12-05
 

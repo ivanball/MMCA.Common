@@ -42,7 +42,9 @@ public enum DocumentFormats
 /// <summary>
 /// Dependency-free sniffing for uploaded documents, the sibling of <see cref="ImageContentSniffer"/>
 /// (ADR-045). A payload is accepted only when the actual bytes and the file-name extension agree on one
-/// of the formats the caller allowed; the client-declared content type is never consulted, so a
+/// of the formats the caller allowed; for the three Office Open XML formats the bytes prove only an
+/// Office package (<c>[Content_Types].xml</c> root), and the extension picks which of the three. The
+/// client-declared content type is never consulted, so a
 /// <c>.pdf</c> name over zip bytes, or an executable renamed to <c>.docx</c>, is rejected. App-specific
 /// size limits, storage naming and error codes stay in the calling handler.
 /// </summary>

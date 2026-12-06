@@ -9,8 +9,8 @@ namespace MMCA.Common.Application.UseCases.Decorators;
 /// implements the <see cref="ITransactional"/> marker interface. Commands that do not
 /// implement <see cref="ITransactional"/> pass through without transactional wrapping.
 /// <para>
-/// On success the transaction is committed; on any exception it is rolled back before
-/// the exception propagates. This ensures atomicity for multi-step mutations (e.g. creating
+/// On success the transaction is committed; on a failure result it is rolled back, and on any
+/// exception it is rolled back before the exception propagates. This ensures atomicity for multi-step mutations (e.g. creating
 /// an order with inventory reservations) without requiring explicit transaction management
 /// in each handler. The handler still saves its own work; at commit, only an internal-command row
 /// scheduled after its last save is flushed, and any other unsaved change fails the command (see

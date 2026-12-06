@@ -13,9 +13,9 @@ namespace MMCA.Common.Infrastructure.Messaging.Consumers;
 /// <see cref="InboxConsumeScope"/> marker (so a <c>ScopedIntegrationEventHandlerBase</c> handler can
 /// stage its own row atomically with its writes) and, once it returns, is recorded. A throwing
 /// handler rethrows at once: the handlers before it stay recorded, so the receive pipeline's retry or
-/// the broker's redelivery runs only the failed handler and the ones after it. Before the key was
-/// per handler, that redelivery re-ran the handlers that had already succeeded, or, once an earlier
-/// handler's save had committed the message-wide row, skipped the failed one forever.
+/// the broker's redelivery runs only the failed handler and the ones after it. A message-wide key
+/// would instead re-run the handlers that had already succeeded, or, once an earlier handler's save
+/// had committed the message-wide row, skip the failed one forever.
 /// </para>
 /// </summary>
 internal static partial class InboxHandlerLoop
@@ -23,7 +23,7 @@ internal static partial class InboxHandlerLoop
     /// <summary>Runs <paramref name="handlers"/> for one delivered message under the per-handler inbox.</summary>
     /// <typeparam name="THandler">The handler type the caller resolved.</typeparam>
     /// <param name="inbox">The consume scope's inbox store.</param>
-    /// <param name="messageId">The broker message id (the ORIGINAL id on the upcast path).</param>
+    /// <param name="messageId">The integration event's <c>MessageId</c> (the ORIGINAL id on the upcast path).</param>
     /// <param name="eventTypeName">The event's inbox name, recorded on each row and used in the logs.</param>
     /// <param name="handlers">The handlers to run, in order.</param>
     /// <param name="invoke">Invokes one handler on the delivered event.</param>
@@ -46,7 +46,7 @@ internal static partial class InboxHandlerLoop
         // per message (taken when the first handler comes up, so a message with no handler touches no
         // inbox) answers for every handler: a handler already recorded for it, or any handler when a
         // legacy message-wide row exists, is skipped. Empty when the inbox is disabled, so every
-        // handler runs exactly as it did before the inbox existed. A local copy, so a handler type
+        // handler runs. A local copy, so a handler type
         // registered twice still runs once per message.
         HashSet<string>? processed = null;
 

@@ -14,7 +14,7 @@ namespace MMCA.Common.API.Controllers.Administration;
 
 /// <summary>
 /// Base controller for the opt-in role-administration endpoints: list roles with their permissions,
-/// read one, and replace the STORED permission grants of one role.
+/// read the permission catalog, read one role, and replace the STORED permission grants of one role.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -30,7 +30,7 @@ namespace MMCA.Common.API.Controllers.Administration;
 /// </code>
 /// <para>
 /// Unlike the user surface, this one needs no app-supplied service:
-/// <c>AddStoredPermissionGrants()</c> registers a complete
+/// <c>AddStoredPermissionGrants(configuration)</c> registers a complete
 /// <see cref="IRoleAdministrationService"/> over the framework's own registry and grant store, and an
 /// app implements the interface only to change that behavior.
 /// </para>

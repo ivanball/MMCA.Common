@@ -46,7 +46,7 @@ namespace MMCA.Common.Application.DomainEvents;
 /// committed it already. The base therefore revokes it whenever the subclass throws
 /// (<see cref="IInboxRecorder.RevokeAsync"/>, a set-based delete from a fresh scope), so the
 /// redelivery runs this handler again: a failed handler always runs again, and whatever its earlier
-/// save wrote is its own idempotency concern, exactly as it was before the inbox was per handler.
+/// save wrote is its own idempotency concern.
 /// A cancellation revokes too, because a shutdown can land after a save just as an exception can.
 /// A revoke that itself fails is logged at Error and the handler's ORIGINAL exception propagates.
 /// </para>

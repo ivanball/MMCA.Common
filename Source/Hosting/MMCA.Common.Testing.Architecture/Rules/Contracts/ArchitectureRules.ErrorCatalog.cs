@@ -22,6 +22,15 @@ public static partial class ArchitectureRules
     private const int InvariantHelperTrailingStrings = 4;
 
     /// <summary>
+    /// The framework's caller guard. <c>RequireUserId(code, ...)</c> takes the module's code and builds
+    /// the <c>Error</c> inside MMCA.Common.Application, so the module's IL holds only the literal and a
+    /// call to this type, like a <c>CommonInvariants.Ensure*</c> helper.
+    /// </summary>
+    private const string CurrentUserServiceExtensionsTypeFullName = "MMCA.Common.Application.Extensions.CurrentUserServiceExtensions";
+
+    private const string RequireUserIdMethodName = "RequireUserId";
+
+    /// <summary>
     /// The module layers whose code the catalog reads: every layer that can hand a code to a client
     /// (the domain and application layers, the shared layer's value types and validators, the API
     /// layer's controllers and MCP readers, and the infrastructure adapters whose failures surface as
@@ -68,9 +77,15 @@ public static partial class ArchitectureRules
     /// module name) are not the consumer's catalog.
     /// </para>
     /// <para>
-    /// <b>Code sites.</b> A call to an <c>Error</c> factory or constructor, and a call to a
+    /// <b>Code sites.</b> A call to an <c>Error</c> factory or constructor, a call to a
     /// <c>CommonInvariants.Ensure*</c> helper, which receives the module's code and builds the
-    /// <c>Error.Invariant</c> inside the framework. Both are read from the caller's IL.
+    /// <c>Error.Invariant</c> inside the framework, and a call to the <c>RequireUserId</c> caller
+    /// guard. All are read from the caller's IL.
+    /// </para>
+    /// <para>
+    /// <b>A caller-guard code is shared by design.</b> A code passed to <c>RequireUserId</c> is the
+    /// module's one "no caller" refusal, reused by every handler that guards a per-user operation, so
+    /// it is exempt from uniqueness (it still counts, and still meets the prefix rule).
     /// </para>
     /// <para>
     /// <b>Uniqueness is measured per declaring TYPE.</b> Reusing one code across two branches of the
@@ -96,8 +111,16 @@ public static partial class ArchitectureRules
 
         var (sites, unverifiable) = CollectErrorCodes(map);
 
+        // A code handed to the RequireUserId caller guard is the module's one "no caller" refusal,
+        // shared by every handler that guards a per-user operation by design.
+        var callerGuardCodes = sites
+            .Where(site => site.CallerGuard)
+            .Select(site => site.Code)
+            .ToHashSet(StringComparer.Ordinal);
+
         var violations = sites
-            .Where(site => !allowedSharedCodes.Contains(site.Code, StringComparer.Ordinal))
+            .Where(site => !allowedSharedCodes.Contains(site.Code, StringComparer.Ordinal)
+                && !callerGuardCodes.Contains(site.Code))
             .GroupBy(site => site.Code, StringComparer.Ordinal)
             .Select(group => (Code: group.Key, Owners: DistinctOwners(group)))
             .Where(entry => entry.Owners.Count > 1)
@@ -171,7 +194,7 @@ public static partial class ArchitectureRules
     }
 
     /// <summary>The distinct owning types of one code group, ordered for a stable message.</summary>
-    private static List<string> DistinctOwners(IEnumerable<(string Code, string Owner)> group) =>
+    private static List<string> DistinctOwners(IEnumerable<(string Code, string Owner, bool CallerGuard)> group) =>
         [.. group.Select(site => site.Owner).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
     /// <summary>
@@ -189,10 +212,10 @@ public static partial class ArchitectureRules
     /// Infrastructure assemblies,
     /// paired with the type that owns it, plus the sites whose code could not be read statically.
     /// </summary>
-    private static (List<(string Code, string Owner)> Sites, List<string> Unverifiable) CollectErrorCodes(
+    private static (List<(string Code, string Owner, bool CallerGuard)> Sites, List<string> Unverifiable) CollectErrorCodes(
         IArchitectureMap map)
     {
-        var sites = new List<(string Code, string Owner)>();
+        var sites = new List<(string Code, string Owner, bool CallerGuard)>();
         var unverifiable = new List<string>();
 
         foreach (var location in ErrorCatalogAssemblyLocations(map))
@@ -226,7 +249,7 @@ public static partial class ArchitectureRules
     private static void CollectErrorCodesIn(
         MetadataType type,
         MetadataMethod method,
-        List<(string Code, string Owner)> sites,
+        List<(string Code, string Owner, bool CallerGuard)> sites,
         List<string> unverifiable)
     {
         foreach (var instruction in method.Instructions)
@@ -245,7 +268,7 @@ public static partial class ArchitectureRules
             var codeArgument = ArgumentPush(instruction, codeArgumentDistance);
             if (codeArgument is not null && codeArgument.OpCode == OpCodes.Ldstr && codeArgument.Operand is string code)
             {
-                sites.Add((code, OwnerName(type)));
+                sites.Add((code, OwnerName(type), IsCallerGuard(callee)));
             }
             else
             {
@@ -257,8 +280,9 @@ public static partial class ArchitectureRules
     /// <summary>
     /// How many arguments back from the call the code argument sits: every argument for an
     /// <c>Error</c> factory (the code is its first), four for a <c>CommonInvariants.Ensure*</c> helper
-    /// (the code leads its trailing <c>code, message, source, target</c>), or 0 when the callee builds
-    /// no error code.
+    /// (the code leads its trailing <c>code, message, source, target</c>), every argument but the
+    /// receiver for <c>RequireUserId</c> (the code follows the <c>ICurrentUserService</c>), or 0 when
+    /// the callee builds no error code.
     /// </summary>
     private static int CodeArgumentDistance(MethodOperand callee)
     {
@@ -267,8 +291,23 @@ public static partial class ArchitectureRules
             return callee.ParameterTypes.Length;
         }
 
+        if (IsCallerGuard(callee))
+        {
+            return callee.ParameterTypes.Length - 1;
+        }
+
         return IsInvariantHelper(callee) ? InvariantHelperTrailingStrings : 0;
     }
+
+    /// <summary>
+    /// True when the callee is the static form of the <c>RequireUserId</c> extension member, whose
+    /// second parameter (after the <c>ICurrentUserService</c> receiver) is the module's code.
+    /// </summary>
+    private static bool IsCallerGuard(MethodOperand callee) =>
+        string.Equals(callee.DeclaringType?.FullName, CurrentUserServiceExtensionsTypeFullName, StringComparison.Ordinal)
+        && string.Equals(callee.Name, RequireUserIdMethodName, StringComparison.Ordinal)
+        && callee.ParameterTypes.Length >= 2
+        && string.Equals(callee.ParameterTypes[1].FullName, "System.String", StringComparison.Ordinal);
 
     /// <summary>
     /// True when the callee is a <c>CommonInvariants.Ensure*</c> helper whose last four parameters are

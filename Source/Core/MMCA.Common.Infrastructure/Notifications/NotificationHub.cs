@@ -138,7 +138,11 @@ public sealed partial class NotificationHub(
     /// </summary>
     /// <param name="channelKey">The channel key, validated against <see cref="PushNotificationSettings.ChannelKeyPattern"/>.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    /// <exception cref="HubException">The channel key does not match the configured pattern.</exception>
+    /// <exception cref="HubException">
+    /// The join budget is spent, the key does not match the configured pattern, the connection is at its
+    /// channel cap, or the caller is not entitled to the channel (or no <see cref="IChannelJoinAuthorizer"/>
+    /// is registered).
+    /// </exception>
     [HubMethodName(JoinChannelMethod)]
     public async Task JoinChannelAsync(string channelKey)
     {

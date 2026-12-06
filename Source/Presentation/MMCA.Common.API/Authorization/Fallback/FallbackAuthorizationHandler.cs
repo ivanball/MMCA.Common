@@ -17,18 +17,19 @@ namespace MMCA.Common.API.Authorization.Fallback;
 /// callers by accident.
 /// <para>
 /// A request that matched NO endpoint and names no file in the web root also passes. There is
-/// nothing behind it to protect, and challenging it turned an unknown URL into a redirect to the
-/// sign-in page for a signed-out visitor, so the host's
-/// <c>UseStatusCodePagesWithReExecute("/not-found")</c> never got its 404 to render the not-found
-/// page. Every request that matched an endpoint is decided exactly as before, and so is an unmatched
-/// request for a file in the web root, which <c>UseStaticFiles</c> after the authorization
-/// middleware would still serve.
+/// nothing behind it to protect, and challenging it would turn an unknown URL into a redirect to
+/// the sign-in page for a signed-out visitor, so the host's
+/// <c>UseStatusCodePagesWithReExecute("/not-found")</c> would never get its 404 to render the
+/// not-found page. Every other request that matched an endpoint (the API-versioning rejection
+/// endpoints below aside) is decided by the two rules above, and so is an unmatched request for a
+/// file in the web root, which <c>UseStaticFiles</c> after the authorization middleware would
+/// still serve.
 /// </para>
 /// <para>
 /// A request routed to an API-versioning rejection endpoint (an unsupported, malformed, ambiguous
 /// or unspecified api-version) passes for the same reason: that endpoint only writes the version
 /// error, so the caller gets the 400 UnsupportedApiVersion rather than a 401 challenge. A request
-/// at a supported version still reaches the real endpoint and is decided as before.
+/// at a supported version still reaches the real endpoint and is decided by the same two rules.
 /// </para>
 /// </summary>
 /// <param name="options">The fallback settings, including the exempt path prefixes.</param>
@@ -84,7 +85,7 @@ public sealed class FallbackAuthorizationHandler(IOptions<FallbackAuthorizationO
         }
 
         // No endpoint matched, but static-file middleware later in the pipeline may still answer
-        // with a file from the web root. Such a request keeps the fallback gate it always had.
+        // with a file from the web root. Such a request stays under the fallback gate.
         var webRoot = httpContext.RequestServices?.GetService<IWebHostEnvironment>()?.WebRootFileProvider;
         if (webRoot is null)
         {

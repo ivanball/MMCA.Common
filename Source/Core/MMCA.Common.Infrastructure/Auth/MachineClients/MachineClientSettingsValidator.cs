@@ -7,7 +7,7 @@ namespace MMCA.Common.Infrastructure.Auth.MachineClients;
 
 /// <summary>
 /// Validates the <c>MachineClients</c> section at startup (ADR-140): the token lifetime within its
-/// range, and, while the feature is enabled, a consumer <see cref="IServiceAccountProvisioner"/>
+/// range, a non-blank data source name, and, while the feature is enabled, a consumer <see cref="IServiceAccountProvisioner"/>
 /// registered, so a host that switched machine clients on without the one piece of consumer code fails
 /// at start naming it instead of answering every create with a resolution error.
 /// </summary>

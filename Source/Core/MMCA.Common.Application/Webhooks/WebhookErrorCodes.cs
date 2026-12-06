@@ -15,7 +15,7 @@ public static class WebhookErrorCodes
     /// <summary>No event type, or a blank one, was given (Validation, 400).</summary>
     public const string EventTypesRequired = "Webhooks.EventTypesRequired";
 
-    /// <summary>More than 20 event types were given (Validation, 400).</summary>
+    /// <summary>More than 20 distinct event types were given, or their joined list exceeds 2048 characters (Validation, 400).</summary>
     public const string TooManyEventTypes = "Webhooks.TooManyEventTypes";
 
     /// <summary>An event type is neither <c>"*"</c> nor registered with <c>AddWebhookEvent</c> (Validation, 400).</summary>
@@ -30,9 +30,13 @@ public static class WebhookErrorCodes
     /// <summary>The caller's tenant already holds the maximum number of subscriptions (Conflict, 409).</summary>
     public const string LimitReached = "Webhooks.LimitReached";
 
-    /// <summary>A delivery failed and will be retried by the internal-command processor (Failure, queue only).</summary>
+    /// <summary>A delivery failed and will be retried by the internal-command processor (Unavailable, or Unexpected while webhooks are disabled; queue only).</summary>
     public const string DeliveryFailed = "Webhooks.DeliveryFailed";
 
-    /// <summary>The stored signing secret could not be unprotected on this replica (Failure, queue only).</summary>
+    /// <summary>
+    /// The signing secret could not be read: it could not be unprotected on this replica, or it is not a
+    /// <c>whsec_</c>-prefixed Base64 key (Unexpected; returned by the delivery queue, the secret protector and
+    /// <c>WebhookSignature.DecodeSecret</c>, never by the subscription API).
+    /// </summary>
     public const string SecretUnreadable = "Webhooks.SecretUnreadable";
 }

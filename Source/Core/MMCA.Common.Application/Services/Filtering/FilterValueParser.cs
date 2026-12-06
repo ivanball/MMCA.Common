@@ -71,9 +71,9 @@ internal static class FilterValueParser
     /// </summary>
     /// <remarks>
     /// Does not go through <see cref="ParseList{T}(string, Func{string, T?})"/>: skipping the
-    /// unparseable items let <c>"1,abc"</c> validate, and the strategy then silently narrowed the
-    /// filter to the items that happened to parse, a set the caller never asked for. Empty entries
-    /// (<c>"1,,2"</c>) are separators, not items, and are ignored as before.
+    /// unparseable items would let <c>"1,abc"</c> validate, and the strategy would then silently narrow
+    /// the filter to the items that happened to parse, a set the caller never asked for. Empty entries
+    /// (<c>"1,,2"</c>) are separators, not items, and are ignored.
     /// </remarks>
     private static bool EveryItemParses<T>(string value, Func<string, T?> parse)
         where T : struct

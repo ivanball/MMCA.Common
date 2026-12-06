@@ -29,8 +29,8 @@ public sealed class DesignTimeDbContextOptions
     /// <summary>
     /// Gets or sets a value indicating whether the recurring job table (<c>ScheduledJobs</c>) is part
     /// of the design-time model, mirroring <c>Scheduler:Enabled</c> at runtime. Defaults to
-    /// <see langword="false"/>, so <c>dotnet ef</c> keeps producing exactly the migrations it
-    /// produced before the scheduler shipped.
+    /// <see langword="false"/>, so a migrations project that does not set it scaffolds no
+    /// <c>ScheduledJobs</c> table.
     /// </summary>
     /// <remarks>
     /// Set it to <see langword="true"/> in the migrations project for the <c>Default</c> data source
@@ -43,8 +43,8 @@ public sealed class DesignTimeDbContextOptions
     /// <summary>
     /// Gets or sets a value indicating whether the change-history table (<c>AuditTrailEntries</c>) is
     /// part of the design-time model, mirroring <c>AuditTrail:Enabled</c> at runtime. Defaults to
-    /// <see langword="false"/>, so <c>dotnet ef</c> keeps producing exactly the migrations it
-    /// produced before the audit trail shipped.
+    /// <see langword="false"/>, so a migrations project that does not set it scaffolds no
+    /// <c>AuditTrailEntries</c> table.
     /// </summary>
     /// <remarks>
     /// Unlike <see cref="EnableScheduler"/>, set it in the migrations project of <b>every</b> data
@@ -57,8 +57,8 @@ public sealed class DesignTimeDbContextOptions
     /// <summary>
     /// Gets or sets a value indicating whether the refresh-session table (<c>RefreshSessions</c>) is
     /// part of the design-time model, mirroring <c>RefreshSessions:Enabled</c> at runtime. Defaults
-    /// to <see langword="false"/>, so <c>dotnet ef</c> keeps producing exactly the migrations it
-    /// produced before multi-device sessions shipped.
+    /// to <see langword="false"/>, so a migrations project that does not set it scaffolds no
+    /// <c>RefreshSessions</c> table.
     /// </summary>
     /// <remarks>
     /// Set it in the migrations project of the <b>Identity</b> database only, like

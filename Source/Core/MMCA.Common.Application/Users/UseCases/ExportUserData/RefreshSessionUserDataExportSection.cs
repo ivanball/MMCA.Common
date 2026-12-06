@@ -1,6 +1,7 @@
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Domain.Attributes;
 using MMCA.Common.Domain.Auth;
+using MMCA.Common.Shared.Time;
 
 namespace MMCA.Common.Application.Users.UseCases.ExportUserData;
 
@@ -78,17 +79,23 @@ public sealed record UserSessionExportDTO(
     [property: Pii] string? DeviceFormFactor,
     [property: Pii] string? DeviceType)
 {
-    /// <summary>Projects one stored session, leaving every hash behind.</summary>
+    /// <summary>
+    /// Projects one stored session, leaving every hash behind. The three instants are returned as
+    /// <see cref="DateTimeKind.Utc"/>, so they serialize with the <c>Z</c> marker.
+    /// </summary>
     /// <param name="session">The stored session.</param>
     /// <returns>The exported view of the session.</returns>
     public static UserSessionExportDTO From(RefreshSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
 
+        // Stamped UTC per field: a value read back from SQL Server or SQLite arrives Unspecified and
+        // would serialize with no zone marker, so the subject could not tell which clock it is on.
+        // Never a global converter: an app's own export sections may hold wall-clock times.
         return new UserSessionExportDTO(
-            session.CreatedAt,
-            session.ExpiresAt,
-            session.RevokedAt,
+            session.CreatedAt.AsUtc(),
+            session.ExpiresAt.AsUtc(),
+            session.RevokedAt.AsUtc(),
             session.ReasonRevoked,
             session.IpAddress,
             session.UserAgent,

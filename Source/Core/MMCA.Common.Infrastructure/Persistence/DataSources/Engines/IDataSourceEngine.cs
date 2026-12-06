@@ -24,7 +24,7 @@ internal interface IDataSourceEngine
 
     /// <summary>
     /// Gets the engine's rank when the resolver substitutes a configured engine for an unconfigured
-    /// one (lower wins). Replaces the hand-ordered <c>EnginePreference</c> array.
+    /// one (lower wins). <c>DataSourceResolver</c> orders its <c>EnginePreference</c> by it.
     /// </summary>
     int SubstitutionPriority { get; }
 

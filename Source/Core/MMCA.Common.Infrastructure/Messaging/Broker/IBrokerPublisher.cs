@@ -10,7 +10,9 @@ public interface IBrokerPublisher
 {
     /// <summary>
     /// Publishes <paramref name="message"/> to its topic, carrying the body and every header unchanged.
-    /// When <c>MessageBus:ProvisionTopology</c> is set, a missing topic is created first.
+    /// When <c>MessageBus:ProvisionTopology</c> is set, a transport whose topics are broker entities creates
+    /// a missing topic first; on PostgreSQL a topic is only a name in <c>subscriptions</c>, so there is
+    /// nothing to create.
     /// </summary>
     /// <param name="message">The serialized message.</param>
     /// <param name="cancellationToken">Cancels the publish.</param>

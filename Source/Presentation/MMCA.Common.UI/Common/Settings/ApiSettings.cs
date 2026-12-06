@@ -37,4 +37,35 @@ public sealed class ApiSettings
     /// else, which leaves every client exactly as it was.
     /// </summary>
     public string? SameOriginApiEndpoint { get; init; }
+
+    /// <summary>
+    /// Gets the API base a BROWSER (or a MAUI web view) can reach, for a URL the client fetches
+    /// itself, such as an <c>&lt;img&gt;</c> source or a download link: the first of
+    /// <see cref="SameOriginApiEndpoint"/>, <see cref="WasmApiEndpoint"/> and
+    /// <see cref="ApiEndpoint"/> that is not <see langword="null"/>, empty or whitespace, or
+    /// <see langword="null"/> when all three are blank.
+    /// </summary>
+    /// <remarks>
+    /// The precedence: the same-origin proxy when the head has one, then the public endpoint served
+    /// to WebAssembly clients (on a Blazor Server head <see cref="ApiEndpoint"/> may be a
+    /// container-internal address no browser resolves), then <see cref="ApiEndpoint"/>, which is
+    /// already browser-reachable on the WebAssembly and MAUI heads. Blank values are skipped, so an
+    /// empty <c>Api:WasmApiEndpoint</c> left in configuration does not hide the endpoint after it.
+    /// Get-only and computed, so configuration binding ignores it.
+    /// </remarks>
+    public string? BrowserApiEndpoint => FirstNonBlank(SameOriginApiEndpoint, WasmApiEndpoint, ApiEndpoint);
+
+    /// <summary>Returns the first value that is not <see langword="null"/>, empty or whitespace.</summary>
+    private static string? FirstNonBlank(params ReadOnlySpan<string?> values)
+    {
+        foreach (var value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return value;
+            }
+        }
+
+        return null;
+    }
 }

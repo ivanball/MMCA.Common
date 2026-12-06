@@ -60,8 +60,8 @@ public sealed class PasswordHasher : IPasswordHasher
     /// <summary>
     /// The work factor a throwaway verification burns at: the CURRENT one, <see cref="Iterations"/>.
     /// Every new, changed, reset and rehashed record verifies at it, so an unknown address costs what
-    /// a real account costs. Burning at the legacy factor instead made an unknown address about three
-    /// times slower than every current account, the very membership oracle the burn exists to close.
+    /// a real account costs. Burning at the legacy factor instead would make an unknown address about
+    /// three times slower than every current account, the very membership oracle the burn exists to close.
     /// A record still on the legacy shape answers slower until its first sign-in re-derives it.
     /// </summary>
     internal const int BurnIterations = Iterations;
@@ -89,10 +89,10 @@ public sealed class PasswordHasher : IPasswordHasher
         ArgumentNullException.ThrowIfNull(hash);
         ArgumentNullException.ThrowIfNull(salt);
 
-        // SECURITY: only canonical credential material can verify. The output length used to be
-        // taken from the stored hash, so a row holding an empty hash and salt (the shape an
-        // external-OAuth account carries, ADR-036) derived an empty hash and compared two empty
-        // spans, which FixedTimeEquals answers true for: any password verified against it. A row
+        // SECURITY: only canonical credential material can verify. Were the output length taken
+        // from the stored hash, a row holding an empty hash and salt (the shape an external-OAuth
+        // account carries, ADR-036) would derive an empty hash and compare two empty spans, which
+        // FixedTimeEquals answers true for: any password would verify against it. A row
         // whose material is not one of the two shapes this hasher ever produced (a SaltSize salt
         // with either a legacy HashSize hash or a VersionedHashSize hash whose header is valid)
         // verifies nothing.

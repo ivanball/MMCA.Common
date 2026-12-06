@@ -16,7 +16,8 @@ namespace MMCA.Common.Infrastructure.Persistence.DataSources.Engines;
 /// does not: EF <c>.Include()</c> between two entities of the same physical source, database
 /// transactions, raw parameterized SQL (<c>Database.SqlQuery</c>), indexes (filtered ones included),
 /// foreign-key constraints whose delete behavior matters, LINQ <c>Any(predicate)</c> translation, and
-/// the framework's own relational tables (outbox, inbox, internal commands, scheduled jobs).
+/// the framework's own relational tables (the outbox, inbox and internal-command tables plus every
+/// optional table a model contributor maps).
 /// </param>
 /// <param name="NullsSortFirstAscending">The engine sorts nulls first in an ascending sort (keyset pagination depends on it).</param>
 /// <param name="RowVersion">How the <c>RowVersion</c> concurrency token is mapped and maintained.</param>

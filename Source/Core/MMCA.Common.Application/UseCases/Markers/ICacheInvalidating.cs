@@ -1,9 +1,10 @@
 namespace MMCA.Common.Application.UseCases.Markers;
 
 /// <summary>
-/// Marker interface for commands that should trigger cache invalidation on success.
-/// The <see cref="Decorators.CachingCommandDecorator{TCommand,TResult}"/> evicts all
-/// cache entries matching <see cref="CachePrefix"/> after the command completes successfully.
+/// Marker interface for commands that trigger cache invalidation. When the host opts into query
+/// caching (<c>AddQueryCaching</c>), the <see cref="Decorators.CachingCommandDecorator{TCommand,TResult}"/>
+/// evicts every entry under <see cref="CachePrefix"/> after the command succeeds and also when the
+/// handler throws; a failure result evicts nothing.
 /// </summary>
 public interface ICacheInvalidating
 {

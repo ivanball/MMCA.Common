@@ -18,8 +18,8 @@ public static class OwnershipHelper
     /// <remarks>
     /// Checks every role the caller holds through <see cref="ICurrentUserService.IsInRole"/>, the same
     /// check a controller makes inline. <see cref="ICurrentUserService.Role"/> is the first role claim
-    /// only, so comparing against it alone treated a caller holding the bypass role second as a
-    /// non-privileged user here while an inline check said otherwise.
+    /// only, so comparing against it alone would treat a caller holding the bypass role second as a
+    /// non-privileged user here while an inline check says otherwise.
     /// </remarks>
     public static bool IsAdmin(ICurrentUserService currentUserService, string bypassRole)
     {

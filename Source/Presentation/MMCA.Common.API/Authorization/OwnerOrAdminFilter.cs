@@ -23,7 +23,7 @@ namespace MMCA.Common.API.Authorization;
 /// </para>
 /// </summary>
 /// <remarks>
-/// Register as a scoped service and apply via <c>[ServiceFilter(typeof(OwnerOrAdminFilter))]</c>
+/// <c>AddAPI</c> registers it as a scoped service; apply it via <c>[ServiceFilter(typeof(OwnerOrAdminFilter))]</c>
 /// on controllers that mix admin and owner access (e.g., shopping carts, orders, customers, bookmarks).
 /// Applying it at controller level covers every action, so audit the collection and lookup actions
 /// on that controller and mark the ones guarded another way with <see cref="AllowMissingOwnerAttribute"/>.

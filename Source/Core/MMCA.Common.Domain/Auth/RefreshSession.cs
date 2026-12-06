@@ -31,9 +31,11 @@ namespace MMCA.Common.Domain.Auth;
 /// (<see cref="RecordDevice"/>), to be revoked, or to be anonymized (<see cref="Anonymize"/>
 /// clears the client metadata for an erasure) and is deleted only by the retention sweep once it
 /// has been revoked or expired past the retention window; no global query filter should hide a
-/// revoked row from the reuse check while it is kept. It is mapped only where a consumer opts in
-/// (<c>ApplyRefreshSessionConfiguration</c>), because sessions belong to the Identity module's
-/// database rather than to every data source.
+/// revoked row from the reuse check while it is kept. It is mapped by the model contributor
+/// <c>AddInfrastructure</c> registers, only while <c>RefreshSessions:Enabled</c> is true and only on
+/// the source <c>RefreshSessions:DataSourceName</c> names (or by a host context that calls
+/// <c>ApplyRefreshSessionConfiguration</c> itself), because sessions belong to the Identity
+/// module's database rather than to every data source.
 /// </para>
 /// <para>
 /// <b>Personal data.</b> <see cref="IpAddress"/> and <see cref="UserAgent"/> identify the data subject's

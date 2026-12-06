@@ -6,7 +6,7 @@ namespace MMCA.Common.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// Collects the property assignments described through the persistence-agnostic
-/// <see cref="IUpdatePropertySetter{TEntity}"/> surface and replays them onto EF Core 10's
+/// <see cref="IUpdatePropertySetter{TEntity}"/> surface and replays them onto EF Core's
 /// <see cref="UpdateSettersBuilder{TSource}"/> when <c>ExecuteUpdateAsync</c> runs. This is
 /// the bridge that keeps EF Core out of the Application layer.
 /// </summary>

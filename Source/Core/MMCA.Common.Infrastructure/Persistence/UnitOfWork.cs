@@ -13,8 +13,8 @@ namespace MMCA.Common.Infrastructure.Persistence;
 /// It also answers <see cref="IUniqueConstraintViolationDetector"/> for its own saves, through the
 /// host's registered detector, so a framework handler base that only holds the unit of work (and so
 /// cannot take a new constructor dependency without breaking every subclass) can still recognise a
-/// save that lost an insert race. With no detector it classifies nothing, and the exception
-/// propagates exactly as before.
+/// save that lost an insert race. With no detector it classifies nothing and the exception
+/// propagates.
 /// </para>
 /// </summary>
 internal sealed class UnitOfWork(

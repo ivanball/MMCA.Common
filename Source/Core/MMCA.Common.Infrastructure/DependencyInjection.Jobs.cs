@@ -41,9 +41,9 @@ public static partial class DependencyInjection
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
 
-            // TryAddEnumerable, not AddHostedService: the latter appends a descriptor per call, so a
-            // host (or two modules) calling this twice would run two runners in one process, and both
-            // would race for the same job rows.
+            // TryAddEnumerable (what AddHostedService also does): a plain Add would append a descriptor
+            // per call, so a host (or two modules) calling this twice would run two runners in one
+            // process, and both would race for the same job rows.
             services.TryAddEnumerable(
                 ServiceDescriptor.Singleton<IHostedService, Scheduling.ScheduledJobRunner>());
 
@@ -93,9 +93,9 @@ public static partial class DependencyInjection
         /// Call this once per host. Registering the trail is not the same as turning it on: the
         /// interceptor and the <c>AuditTrailEntries</c> table both stay inert until
         /// <c>AuditTrail:Enabled</c> is true, so a host can ship the registration and enable it per
-        /// environment. A host that never calls this keeps exactly the model and the save pipeline it
-        /// had before the trail shipped, because <c>ApplicationDbContext</c> resolves the interceptor
-        /// with <c>GetService</c> and finds nothing.
+        /// environment. A host that never calls this gets no trail table and an unchanged save
+        /// pipeline, because <c>ApplicationDbContext</c> resolves the interceptor with
+        /// <c>GetService</c> and finds nothing.
         /// </para>
         /// <para>
         /// <b>Retention needs the scheduler.</b> This registers <c>AuditTrailCleanupJob</c>, but a

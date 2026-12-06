@@ -18,7 +18,8 @@ namespace MMCA.Common.API.Idempotency;
 /// <summary>
 /// Filter that provides idempotency for write operations (POST, PUT, PATCH).
 /// Clients include an <c>Idempotency-Key</c> header; the first response is cached
-/// and replayed for subsequent requests with the same key within a 24-hour window.
+/// and replayed for subsequent requests with the same key for the whole retention window
+/// (<see cref="IdempotencySettings.CacheExpirationHours"/>, 24 hours by default).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -33,8 +34,8 @@ namespace MMCA.Common.API.Idempotency;
 /// </list>
 /// <para>
 /// The lock is an <see cref="IDistributedLock"/> when the host registers one, because a per-process
-/// lock only serializes duplicates that land on the same replica, and both deployed apps run more
-/// than one. Hosts without one fall back to the per-process
+/// lock only serializes duplicates that land on the same replica, and a host may run more than
+/// one. Hosts without one fall back to the per-process
 /// <see cref="KeyedSemaphoreStripe"/> below, which is correct for a single replica.
 /// </para>
 /// <para>
@@ -236,10 +237,10 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
     /// Runs the guarded section under a lock every replica can see.
     /// </summary>
     /// <remarks>
-    /// The per-process stripe this replaces only serializes duplicates that land on the SAME
-    /// replica. Both deployed apps run at least two, so two duplicates that land on different
-    /// replicas both missed the cache, both executed, and the second overwrote the first's stored
-    /// response: the exact double execution the filter exists to prevent.
+    /// The per-process stripe only serializes duplicates that land on the SAME replica. On a host
+    /// with several replicas, two duplicates that land on different replicas would both miss the
+    /// cache, both execute, and the second would overwrite the first's stored response: the exact
+    /// double execution the filter exists to prevent.
     /// <para>
     /// When the lock is held elsewhere, the holder is executing this same key right now. Waiting it
     /// out and replaying its stored response is the good outcome and the common one. If the wait
@@ -458,13 +459,14 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
     /// or a body-less <see cref="StatusCodeResult"/> such as the 204 from <c>NoContent()</c>.
     /// Non-2xx results are deliberately not stored: replaying a failure for the whole retention
     /// window would mean a client retrying the same key after a transient 500 keeps receiving that
-    /// 500 for 24 hours instead of the retry actually executing. Redirects and file results are
+    /// 500 for the whole retention window (<see cref="IdempotencySettings.CacheExpirationHours"/>,
+    /// 24 hours by default) instead of the retry actually executing. Redirects and file results are
     /// skipped because the record carries only a status code and a JSON body.
     /// </summary>
     /// <remarks>
-    /// The 204 case was previously skipped, which left every command that answers <c>NoContent()</c>
-    /// with no stored response at all: a duplicate re-executed the action instead of replaying, so
-    /// the endpoints most likely to be retried (the body-less writes) were the ones idempotency did
+    /// The 204 case is stored too. Skipping it would leave every command that answers <c>NoContent()</c>
+    /// with no stored response at all: a duplicate would re-execute the action instead of replaying, so
+    /// the endpoints most likely to be retried (the body-less writes) would be the ones idempotency did
     /// not actually cover.
     /// <para>
     /// A store that faults is swallowed. The action already ran and its response is already the

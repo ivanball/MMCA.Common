@@ -28,10 +28,12 @@ public static class DependencyInjection
     extension(IServiceCollection services)
     {
         /// <summary>
-        /// Registers MVC controllers with JSON (<see cref="EnumerationJsonConverterFactory"/>; Currency
-        /// carries its own converter in Shared) and XML formatters,
-        /// optional module-based controller filtering, and scoped action filters
-        /// (<see cref="IdempotencyFilter"/>).
+        /// Registers MVC controllers with the global <see cref="UnhandledResultFailureFilter"/> and
+        /// <c>OversizeFormResourceFilter</c>, JSON (<see cref="EnumerationJsonConverterFactory"/> and
+        /// <see cref="StronglyTypedIdJsonConverterFactory"/>; Currency carries its own converter in
+        /// Shared) and XML formatters, optional module-based controller filtering, the scoped action
+        /// filters (<see cref="IdempotencyFilter"/>, <see cref="OwnerOrAdminFilter"/>), feature
+        /// management with per-user targeting, and edge error localization.
         /// </summary>
         /// <param name="modulesSettings">
         /// When provided, registers <see cref="ModuleControllerFeatureProvider"/> to exclude controllers

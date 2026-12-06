@@ -20,8 +20,9 @@ namespace MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 /// </para>
 /// <para>
 /// So the question is declared here and answered in Infrastructure, where the provider types are
-/// already referenced. Swapping engines swaps the implementation, and every handler that recovers
-/// from a lost insert race keeps working unchanged.
+/// already referenced. The default registration recognizes SQL Server, PostgreSQL and SQLite codes;
+/// a host on another engine registers its own first (TryAdd), and every handler that recovers from a
+/// lost insert race keeps working unchanged.
 /// </para>
 /// <para>
 /// A miss is safe rather than silent: an unclassified exception simply propagates, and the caller

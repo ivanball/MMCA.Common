@@ -16,8 +16,9 @@ namespace MMCA.Common.Infrastructure.Scheduling;
 
 /// <summary>
 /// Background service that runs the host's registered <see cref="IScheduledJob"/>s on their cron
-/// schedules, using a persistent job store and the outbox processor's claim-lease idiom so an
-/// occurrence executes exactly once across every replica.
+/// schedules, using a persistent job store and the outbox processor's claim-lease idiom so one
+/// replica holds an occurrence at a time (at-least-once: an unstamped run is re-claimed after its
+/// lease, ADR-074).
 /// <para>
 /// Each cycle: reconcile the <c>ScheduledJobs</c> rows against the registered jobs, claim due rows
 /// one at a time with a lease, execute each claimed job in its own DI scope, stamp the outcome and
@@ -74,7 +75,8 @@ public sealed partial class ScheduledJobRunner(
 
     /// <summary>
     /// Budget for the outcome stamp after a job has returned. The stamp runs under its own bounded
-    /// token rather than the host stopping token (the outbox M8 shape): a completed occurrence must
+    /// token rather than the host stopping token (as the outbox processor bounds its shutdown stamps,
+    /// <c>OutboxProcessor.ShutdownStampTimeout</c>): a completed occurrence must
     /// always advance its schedule and release its lease, or a graceful stop between the job and the
     /// stamp re-runs work that already finished once the lease expires.
     /// </summary>
@@ -657,7 +659,7 @@ public sealed partial class ScheduledJobRunner(
     /// <c>LockedUntil</c> is pushed out by a full lease, guarded by the claim token. A renewal matching
     /// no row means another replica owns the row, so the job is cancelled through
     /// <paramref name="cancelJob"/>. A failed renewal is logged and retried sooner than the
-    /// next half lease. A replica that dies stops renewing, and the lease expires as it always did.
+    /// next half lease. A replica that dies stops renewing, and the lease expires.
     /// </summary>
     /// <param name="context">The cycle's context, idle while the job runs on its own scope.</param>
     /// <param name="jobName">The running job.</param>

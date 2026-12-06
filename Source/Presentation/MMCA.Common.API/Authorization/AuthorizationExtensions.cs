@@ -47,8 +47,8 @@ public static class AuthorizationExtensions
         /// </para>
         /// <para>
         /// The documented opt-out is
-        /// <c>AddAuthorizationPolicies(options =&gt; options.Enabled = false)</c>, which restores the
-        /// previous behavior exactly (an undecorated endpoint is anonymous).
+        /// <c>AddAuthorizationPolicies(options =&gt; options.Enabled = false)</c>, which sets no
+        /// fallback policy, so an undecorated endpoint is anonymous.
         /// </para>
         /// <para>
         /// <b>Adopting this in an existing host.</b> Two surfaces need a decision before the fallback

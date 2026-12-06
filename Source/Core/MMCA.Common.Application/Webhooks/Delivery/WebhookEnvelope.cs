@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using MMCA.Common.Shared.Time;
 
 namespace MMCA.Common.Application.Webhooks.Delivery;
 
@@ -20,13 +21,7 @@ public static class WebhookEnvelope
         ArgumentException.ThrowIfNullOrWhiteSpace(eventType);
         ArgumentException.ThrowIfNullOrWhiteSpace(payloadJson);
 
-        var utc = occurredOn.Kind switch
-        {
-            DateTimeKind.Utc => occurredOn,
-            DateTimeKind.Local => occurredOn.ToUniversalTime(),
-            DateTimeKind.Unspecified => DateTime.SpecifyKind(occurredOn, DateTimeKind.Utc),
-            _ => DateTime.SpecifyKind(occurredOn, DateTimeKind.Utc),
-        };
+        var utc = occurredOn.AsUtc();
 
         return new StringBuilder(payloadJson.Length + eventType.Length + 64)
             .Append("{\"type\":")

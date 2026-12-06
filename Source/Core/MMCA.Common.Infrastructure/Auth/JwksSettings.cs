@@ -47,15 +47,15 @@ public sealed class JwksSettings : IValidatableObject
     public string KeyId { get; init; } = "default";
 
     /// <summary>
-    /// Gets the inline PEM-encoded RSA public key. Mutually exclusive with
-    /// <see cref="RsaPublicKeyPath"/>. Use <see cref="RsaPublicKeyPath"/> when the key is too
+    /// Gets the inline PEM-encoded RSA public key. Wins over <see cref="RsaPublicKeyPath"/> when both
+    /// are set. Use <see cref="RsaPublicKeyPath"/> when the key is too
     /// large to inline in configuration or when it is mounted as a Kubernetes secret.
     /// </summary>
     public string? RsaPublicKeyPem { get; init; }
 
     /// <summary>
-    /// Gets the absolute path to a PEM-encoded RSA public-key file. Mutually exclusive with
-    /// <see cref="RsaPublicKeyPem"/>.
+    /// Gets the absolute path to a PEM-encoded RSA public-key file, read only when
+    /// <see cref="RsaPublicKeyPem"/> is not set.
     /// </summary>
     public string? RsaPublicKeyPath { get; init; }
 

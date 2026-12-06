@@ -17,7 +17,8 @@ namespace MMCA.Common.API.Middleware;
 /// <para>
 /// The log level follows whether the conflict is an expected outcome of concurrent use. A concurrency
 /// conflict (<see cref="DbUpdateConcurrencyException"/>) and a unique-key race (classified by the host's
-/// <see cref="IUniqueConstraintViolationDetector"/>, which only the SQL Server registration supplies)
+/// <see cref="IUniqueConstraintViolationDetector"/>; <c>AddInfrastructure</c> registers the SQL Server
+/// classifier for every engine unless the host registered its own first)
 /// are logged at Warning: two users saving the same row, or inserting the same key, is normal traffic.
 /// Everything else (a foreign-key failure, truncation, a check constraint, an unclassified provider
 /// error) stays at Error, because no retry fixes it and somebody has to look.
@@ -58,7 +59,7 @@ public sealed class DbUpdateExceptionHandler(
         httpContext.Response.StatusCode = StatusCodes.Status409Conflict;
 
         // Return a generic message to the client to avoid leaking database schema information.
-        // The full exception details are already captured by the LogError call above.
+        // The full exception details are already captured by the Warning or Error log call above.
         var detail = "A data conflict occurred. Please retry or contact support.";
 
         var context = new ProblemDetailsContext

@@ -134,6 +134,28 @@ public sealed class ErrorCatalogFitnessTests
     }
 
     [Fact]
+    public void CodeHandedToTheCallerGuard_IsRead()
+    {
+        var act = () => ArchitectureRules.ErrorCodesUseAnAllowedPrefix(_map, IsTicketsCode, SharedCodes);
+
+        var message = act.Should().Throw<XunitException>().Which.Message;
+
+        message.Should().Contain("CallerMissing", "a code passed to RequireUserId is part of the catalog");
+        message.Should().Contain(nameof(CallerGuardErrors), "the type calling the guard owns the code");
+    }
+
+    [Fact]
+    public void CallerGuardCode_SharedAcrossTypes_IsNotADuplicate()
+    {
+        var act = () => ArchitectureRules.ErrorCodesAreUnique(_map, SharedCodes);
+
+        act.Should().Throw<XunitException>()
+            .Which.Message.Should().NotContain(
+                "\"CallerMissing\"",
+                "a RequireUserId code is the module's one no-caller refusal, shared by design");
+    }
+
+    [Fact]
     public void CodeFollowedByAnInterpolatedMessage_IsRead()
     {
         var act = () => ArchitectureRules.ErrorCodesUseAnAllowedPrefix(_map, IsTicketsCode, SharedCodes);

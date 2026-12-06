@@ -23,7 +23,7 @@ namespace MMCA.Common.Application.Users.UseCases.SignInLinks;
 /// <remarks>
 /// <para>
 /// <b>The token is spent FIRST</b>, before the account is even looked up, matching
-/// <c>ConfirmEmailHandlerBase</c>. Looking the account up first would let a caller with no token learn
+/// <c>ResetPasswordHandlerBase</c>. Looking the account up first would let a caller with no token learn
 /// whether an address holds an account from how the request fails. Every rejection up to and including
 /// the spend collapses to one <c>Authentication.InvalidSignInLink</c> error.
 /// </para>

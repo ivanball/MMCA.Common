@@ -34,8 +34,8 @@ public interface ITwoFactorAuthenticator
     /// sign-in continues unchanged and the token carries no <c>mfa</c> claim), the verified method
     /// when a code satisfied the challenge, or a failure:
     /// <see cref="TwoFactorErrors.TwoFactorRequiredCode"/> when the account needs a code and none
-    /// arrived, and <see cref="TwoFactorErrors.TwoFactorInvalidCode"/> when one arrived and did not
-    /// verify.
+    /// arrived, <see cref="TwoFactorErrors.TwoFactorInvalidCode"/> when one arrived and did not
+    /// verify, and the store's own failure when spending a matched recovery code could not be persisted.
     /// </returns>
     Task<Result<TwoFactorOutcome>> ChallengeAsync(
         UserIdentifierType userId,

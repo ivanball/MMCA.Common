@@ -24,10 +24,10 @@ public sealed class InternalCommandMessage
     /// <c>OutboxMessage</c>. A reference cycle in a command is a modelling error (in practice an entity
     /// graph put on the payload), and the default reference handling refuses it with a
     /// <see cref="JsonException"/> at schedule time, inside the caller's transaction. Ignoring the
-    /// cycle instead wrote the back-reference as <see langword="null"/>, so the processor later ran a
-    /// command that was not the one scheduled. The architecture rule
+    /// cycle instead would write the back-reference as <see langword="null"/>, so the processor would
+    /// later run a command that was not the one scheduled. The architecture rule
     /// <c>InternalCommandPayloadsHoldNoEntities</c> catches the usual cause at build time. Rows written
-    /// under the old cycle-ignoring options carry no reference metadata, so they still read back.
+    /// under cycle-ignoring options carry no reference metadata, so they still read back.
     /// </summary>
     private static readonly JsonSerializerOptions SerializerOptions = new();
 
@@ -80,9 +80,10 @@ public sealed class InternalCommandMessage
     public string? LastError { get; set; }
 
     /// <summary>
-    /// Gets or sets the UTC instant at which the command was abandoned, having exhausted
-    /// <c>InternalCommands:MaxAttempts</c>. A dead-lettered row is never claimed again until an
-    /// operator requeues it through <see cref="Application.InternalCommands.IInternalCommandAdministration"/>.
+    /// Gets or sets the UTC instant at which the command was abandoned: after exhausting
+    /// <c>InternalCommands:MaxAttempts</c>, or immediately, whatever its attempt count, when the
+    /// payload cannot be deserialized, the type cannot be resolved, or no handler is registered. A
+    /// dead-lettered row is never claimed again until an operator requeues it through <see cref="Application.InternalCommands.IInternalCommandAdministration"/>.
     /// </summary>
     public DateTime? DeadLetteredOn { get; set; }
 

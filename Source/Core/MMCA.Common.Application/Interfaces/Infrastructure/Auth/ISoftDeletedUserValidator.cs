@@ -2,7 +2,8 @@ namespace MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 
 /// <summary>
 /// Validates whether a user account has been soft-deleted (BR-133).
-/// Implemented by the Identity module to avoid cross-module domain references.
+/// Supplied by the Identity module, which registers the framework's <c>SoftDeletedUserValidator</c>
+/// closed over its own <c>User</c> aggregate, so other modules never reference that domain type.
 /// </summary>
 public interface ISoftDeletedUserValidator
 {

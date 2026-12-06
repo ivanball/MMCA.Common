@@ -2,8 +2,8 @@ namespace MMCA.Common.Infrastructure.Messaging.Broker;
 
 /// <summary>
 /// What a transport must do with a delivered message, as decided by <see cref="IBrokerReceivePipeline"/>.
-/// A transport applies it and decides nothing itself: retry counts, intervals and dead-letter policy live
-/// once, in the pipeline.
+/// A transport applies it; retry counts, intervals and dead-letter policy live once, in the pipeline. The
+/// one exception is the PostgreSQL receiver's delivery limit (a row claimed too often without a decision).
 /// </summary>
 public abstract record BrokerDisposition
 {
@@ -24,7 +24,9 @@ public abstract record BrokerDisposition
     public sealed record Redeliver(TimeSpan Delay, int RedeliveryCount) : BrokerDisposition;
 
     /// <summary>
-    /// The message cannot be handled (poison, unknown event, or every retry and redelivery failed): move it
+    /// The message cannot be handled (poison, unknown event, an event past the host's inbox horizon, every
+    /// retry and redelivery failed, or, on the PostgreSQL transport, a row claimed too many times without
+    /// a decision): move it
     /// to the queue's dead-letter location with <paramref name="Reason"/> and <paramref name="Detail"/>
     /// attached where the broker allows, then acknowledge it.
     /// </summary>

@@ -10,7 +10,7 @@ namespace MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
 /// in MMCA.Common.Aspire because that package has no reference to Infrastructure.
 /// <para>
 /// One meter serves every outbox instrument: dead letters, successful dispatches, dispatch lag,
-/// and observed backlog depth. Never create a second <see cref="Meter"/> with this name.
+/// observed backlog depth, and oldest pending age. Never create a second <see cref="Meter"/> with this name.
 /// </para>
 /// </summary>
 internal static class OutboxMetrics
@@ -68,7 +68,7 @@ internal static class OutboxMetrics
     /// convention for the outbox processor). It reports what THIS instance last observed, not a
     /// cluster-wide depth: with several replicas running, each publishes its own view and the
     /// values must be read per instance, never summed into a fleet total. The count uses the same
-    /// predicate as the poll (unprocessed, retries not exhausted, not under an unexpired lease),
+    /// predicate as the poll (unprocessed, not dead-lettered, not under an unexpired lease),
     /// so rows another replica currently holds are excluded, and a source whose database is
     /// unreachable contributes zero for that cycle rather than holding a stale value.
     /// </remarks>

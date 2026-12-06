@@ -45,7 +45,7 @@ public static class NavigationLoader
     public const int MaxChildRowsPerLoad = 10 * EntityQueryPipeline.MaxUnboundedResultLimit;
 
     /// <summary>
-    /// Caches compiled expression delegates keyed by source type + expression body string,
+    /// Caches compiled expression delegates keyed by source type + member access path,
     /// so that repeated calls for the same FK selector expression avoid recompilation.
     /// </summary>
     private static readonly ConcurrentDictionary<string, Delegate> CompiledExpressionCache = new();
@@ -226,8 +226,9 @@ public static class NavigationLoader
         };
 
     /// <summary>
-    /// The read of one load: the criteria, ordered by the child key so the ceiling is deterministic,
-    /// with one row past <see cref="MaxChildRowsPerLoad"/> so an overflow is visible.
+    /// The read of one load: the criteria, ordered by the child's primary key (<c>Id</c>) so the
+    /// ceiling is deterministic, with one row past <see cref="MaxChildRowsPerLoad"/> so an overflow
+    /// is visible.
     /// </summary>
     private sealed class BoundedChildLoad<TChildEntity, TChildIdentifierType> : QuerySpecification<TChildEntity, TChildIdentifierType>
         where TChildEntity : AuditableBaseEntity<TChildIdentifierType>

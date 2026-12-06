@@ -26,8 +26,12 @@ namespace MMCA.Common.API.Controllers.SignInLinks;
 /// anonymous-endpoint architecture gate lists them explicitly.
 /// </para>
 /// <para>
-/// <b>Send answers 202 on every well-formed request</b>, whether or not the address holds an account,
-/// so the response never reveals which addresses do. Only a malformed payload reaches 400.
+/// <b>Send answers 202 on a well-formed request</b>, whether or not the address holds an account,
+/// so the response never reveals which addresses do. Only a malformed payload (400, through the
+/// request validator), the per-IP rate limit (429), a failure to queue the work, or, for a request
+/// carrying an <c>Idempotency-Key</c>, the idempotency filter's 422 (key reused with a different
+/// payload or target) or 409 (duplicate still in flight) answers otherwise. None of these depends on
+/// whether the address holds an account.
 /// </para>
 /// </remarks>
 /// <typeparam name="TSendCommand">The app's send-sign-in-link command record.</typeparam>
@@ -71,8 +75,10 @@ public abstract class SignInLinkControllerBase<TSendCommand, TRedeemCommand>(
     protected abstract TRedeemCommand CreateRedeemCommand(RedeemSignInLinkRequest request, string? ipAddress, string? userAgent);
 
     /// <summary>
-    /// Emails a single-use sign-in link to an address. Answers 202 on a well-formed request, whether
-    /// or not the address holds an account.
+    /// Emails a single-use sign-in link to an address. Answers 202 on a well-formed request whether
+    /// or not the address holds an account; besides the per-IP rate limit (429) and, with an
+    /// <c>Idempotency-Key</c>, the idempotency filter's 409/422, only a malformed payload (400) or a
+    /// failure to queue the work, which does not depend on the address, answers otherwise.
     /// </summary>
     /// <param name="request">The address to send to.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

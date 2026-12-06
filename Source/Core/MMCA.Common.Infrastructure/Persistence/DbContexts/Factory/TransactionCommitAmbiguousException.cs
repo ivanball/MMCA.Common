@@ -1,10 +1,11 @@
 namespace MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 
 /// <summary>
-/// Thrown when the commit phase of <see cref="DbContextFactory.ExecuteInTransactionAsync{TResult}"/>
-/// fails, leaving the outcome <b>ambiguous</b>: the transaction may or may not have become durable,
-/// because a commit can fail after the database applied it but before the acknowledgement reached
-/// the client.
+/// Thrown when a commit fails after its outcome may already be durable: the commit phase of
+/// <see cref="DbContextFactory.ExecuteInTransactionAsync{TResult}"/>, or the key-fix-up save in
+/// <see cref="ApplicationDbContext"/>. The outcome is <b>ambiguous</b>: the transaction may or may
+/// not have become durable, because a commit can fail after the database applied it but before the
+/// acknowledgement reached the client.
 /// <para>
 /// The wrapper exists to take the failure out of the retry path. SQL Server's
 /// <c>EnableRetryOnFailure</c> strategy classifies most commit-phase errors (timeouts, dropped
@@ -84,9 +85,8 @@ public sealed class TransactionCommitAmbiguousException : Exception
     /// <summary>
     /// The physical source whose commit threw, or <see langword="null"/> when the failure could not
     /// be attributed to one source. Its outcome alone is unknowable: the database may have applied
-    /// the transaction and lost only the acknowledgement. With a single transactional source, the
-    /// case every host runs today, this source IS the whole outcome and the other two groups are
-    /// empty.
+    /// the transaction and lost only the acknowledgement. With a single transactional source this
+    /// source IS the whole outcome and the other two groups are empty.
     /// </summary>
     public string? AmbiguousSource { get; }
 

@@ -19,8 +19,9 @@ public static class MessageBusProviders
     public const string RabbitMq = "RabbitMq";
 
     /// <summary>
-    /// The PostgreSQL transport: queues, topics and scheduled messages live in tables
-    /// of a PostgreSQL database, so any managed PostgreSQL (Cloud SQL, Amazon RDS, Azure Database for
+    /// The PostgreSQL transport: topic-to-queue subscriptions, queued messages (a delayed redelivery is
+    /// a row hidden until its <c>visible_after</c>) and dead letters live in tables of a PostgreSQL
+    /// database, so any managed PostgreSQL (Cloud SQL, Amazon RDS, Azure Database for
     /// PostgreSQL) or a self-hosted one is the broker. Built in and cloud-neutral: it needs a
     /// database, not a cloud service.
     /// </summary>

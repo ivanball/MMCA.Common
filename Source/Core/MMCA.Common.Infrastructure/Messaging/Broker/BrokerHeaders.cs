@@ -1,7 +1,7 @@
 namespace MMCA.Common.Infrastructure.Messaging.Broker;
 
 /// <summary>
-/// The transport-level header names every broker message carries, beside the origin headers in
+/// The transport-level header names a broker message may carry, beside the origin headers in
 /// <see cref="MMCA.Common.Shared.Messaging.MessageHeaders"/>. Every value is a string, so a broker that
 /// widens or retypes application properties cannot change what the receiver reads.
 /// </summary>

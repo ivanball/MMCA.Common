@@ -11,7 +11,8 @@ namespace MMCA.Common.Application.InternalCommands;
 /// <para>
 /// There is deliberately no second handler contract. An internal command is handled by the same
 /// <see cref="ICommandHandler{TCommand, TResult}"/> a synchronous command uses, so every decorator
-/// (feature gate, authorization, logging, cache invalidation, validation, timeout, transaction)
+/// (view-as guard, feature gate, authorization, logging, cache invalidation, validation, timeout,
+/// transaction)
 /// applies to a deferred execution exactly as it does to an inline one.
 /// </para>
 /// </summary>

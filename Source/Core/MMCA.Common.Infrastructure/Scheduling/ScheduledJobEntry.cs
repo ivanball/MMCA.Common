@@ -2,8 +2,9 @@ namespace MMCA.Common.Infrastructure.Scheduling;
 
 /// <summary>
 /// The persisted schedule and last-run record for one registered
-/// <see cref="Application.Interfaces.IScheduledJob"/>. One row per job name, upserted by
-/// <see cref="ScheduledJobRunner"/> on every cycle.
+/// <see cref="Application.Interfaces.IScheduledJob"/>. One row per job name: inserted the first time
+/// <see cref="ScheduledJobRunner"/> sees the job, rewritten when its expression changes, leased (and
+/// the lease renewed) while a run is claimed, and stamped after each run.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -61,8 +62,9 @@ public sealed class ScheduledJobEntry
 
     /// <summary>
     /// Gets or sets the UTC instant until which this row is claimed by one scheduler replica.
-    /// Other replicas skip rows with an unexpired lease, so an occurrence runs exactly once even
-    /// with several replicas polling. Null or expired means claimable.
+    /// Other replicas skip rows with an unexpired lease, so only one replica holds an occurrence at
+    /// a time; a lapsed lease (a crash or a failed stamp) lets another replica run it again
+    /// (at-least-once, ADR-074). Null or expired means claimable.
     /// </summary>
     public DateTime? LockedUntil { get; set; }
 

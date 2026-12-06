@@ -5,13 +5,14 @@ namespace MMCA.Common.Infrastructure.Persistence.InternalCommands.Processing;
 
 /// <summary>
 /// OpenTelemetry instruments for the internal-command job queue, emitted by
-/// <see cref="InternalCommandProcessor"/>. A host exports them by registering the
+/// <see cref="InternalCommandProcessor"/> and <see cref="InternalCommandLaneProcessor"/>. A host exports them by registering the
 /// <see cref="MeterName"/> meter: the Aspire service defaults (<c>ConfigureOpenTelemetry</c>) already
 /// do. The meter name is duplicated as a literal in MMCA.Common.Aspire because that package has no
 /// reference to Infrastructure.
 /// <para>
-/// One meter serves every instrument here: completions, dead letters, execution latency, and
-/// observed backlog depth. Never create a second <see cref="Meter"/> with this name.
+/// One meter serves every instrument here: completions, failed attempts, dead letters, execution
+/// duration and lag, observed backlog depth, oldest due age, and the dedicated lanes' counters and
+/// gauges. Never create a second <see cref="Meter"/> with this name.
 /// </para>
 /// </summary>
 internal static class InternalCommandMetrics
@@ -86,8 +87,8 @@ internal static class InternalCommandMetrics
     /// Reports what THIS instance last observed, not a cluster-wide depth: with several replicas
     /// running, each publishes its own view and the values must be read per instance, never summed
     /// into a fleet total. The count uses the same predicate as the poll (not completed, not
-    /// dead-lettered, attempts not exhausted, not under an unexpired lease), so rows another replica
-    /// currently holds are excluded, and a source whose database is unreachable contributes zero for
+    /// dead-lettered, not under an unexpired claim, and not a command type a dedicated lane drains),
+    /// so rows another replica currently holds are excluded, and a source whose database is unreachable contributes zero for
     /// that cycle rather than holding a stale value.
     /// </remarks>
     internal static readonly ObservableGauge<long> PendingDepthGauge = Meter.CreateObservableGauge(

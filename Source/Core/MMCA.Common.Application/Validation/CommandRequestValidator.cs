@@ -21,8 +21,12 @@ namespace MMCA.Common.Application.Validation;
 /// </para>
 /// <para>
 /// This validator is registered automatically by
-/// <see cref="DependencyInjection.ScanModuleApplicationServices{TAssemblyMarker}"/> using
-/// <c>TryAdd</c> semantics: explicit command validators take precedence.
+/// <see cref="DependencyInjection.ScanModuleApplicationServices{TAssemblyMarker}"/> for every command
+/// declared in a scanned assembly, and explicitly by <c>AddCommandRequestValidator</c>, which
+/// <c>AddEntityCrud</c> and <c>AddEntityUpdateVerb</c> call for the closed generic command the scan
+/// cannot see and <c>AddEntityUpdate</c> calls so the registration is complete whether or not the
+/// command lives in a scanned assembly. Both use <c>TryAdd</c> semantics: an explicit
+/// <c>IValidator&lt;TCommand&gt;</c> registered first takes precedence.
 /// </para>
 /// </summary>
 /// <typeparam name="TCommand">The command type that embeds the request.</typeparam>

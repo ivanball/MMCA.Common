@@ -5,22 +5,22 @@ using Microsoft.Extensions.Hosting;
 namespace MMCA.Common.Infrastructure.Configuration;
 
 /// <summary>
-/// The one name every piece of SHARED infrastructure is namespaced by: Redis cache keys,
-/// distributed-lock keys, distributed rate-limit counter keys, the Redis output-cache
+/// The one name every piece of SHARED infrastructure is namespaced by: Redis cache keys (except the
+/// cross-service keys, which take <c>Cache:CrossServiceKeyPrefix</c> or, by default, the token
+/// audience), distributed-lock keys, distributed rate-limit counter keys, the Redis output-cache
 /// <c>InstanceName</c>, the SignalR Redis backplane channel prefix and the message broker's topic
 /// prefix.
 /// </summary>
 /// <remarks>
 /// <para>
-/// SEC-Common-53. Two MMCA hosts pointed at one Redis or one broker used to share every keyspace by
-/// default: the cache prefix defaulted to empty, the lock keys reused it, the broker endpoint prefix
-/// was optional, and the SignalR backplane had no prefix knob at all. Because
-/// <c>NotificationHub</c> ships in the framework, its backplane channel name is IDENTICAL in every
-/// consumer, so a user-targeted push or a live-channel event published in one application was
-/// delivered to the other application's clients holding the same numeric user id. Nothing warned.
+/// SEC-Common-53. Without a namespace, two MMCA hosts pointed at one Redis or one broker would share
+/// every keyspace. Because <c>NotificationHub</c> ships in the framework, its backplane channel name is
+/// IDENTICAL in every consumer, so a user-targeted push or a live-channel event published in one
+/// application would be delivered to the other application's clients holding the same numeric user
+/// id, and nothing would warn.
 /// </para>
 /// <para>
-/// The default is now the host's application name, which is distinct per deployed app. Set
+/// The default is the host's application name, which is distinct per deployed app. Set
 /// <c>Application:Namespace</c> to override it: use that when two hosts of the SAME application must
 /// share a keyspace (a web head and a worker draining one backplane), and keep it different
 /// everywhere else.

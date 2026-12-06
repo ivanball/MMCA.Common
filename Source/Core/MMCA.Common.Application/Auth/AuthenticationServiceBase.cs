@@ -27,8 +27,8 @@ using MMCA.Common.Shared.ValueObjects.Contact;
 namespace MMCA.Common.Application.Auth;
 
 /// <summary>
-/// The shared authentication workflow (login, registration, token refresh, revocation). The
-/// workflow (validate-first, ADR-029 lockout/rate-limit checks, the untracked-then-tracked dual-fetch,
+/// The shared authentication workflow (login, registration, token refresh, revocation, the device and
+/// sign-in lists, and sign-in by a redeemed link or a verified passkey). The workflow (validate-first, ADR-029 lockout/rate-limit checks, the untracked-then-tracked dual-fetch,
 /// and the hand-off of every session decision to <see cref="IAuthSessionIssuer"/>) lives once here;
 /// everything genuinely app-specific stays in the sealed subclass via hooks:
 /// <list type="bullet">
@@ -50,8 +50,8 @@ namespace MMCA.Common.Application.Auth;
 /// <para>
 /// <b>This class decides who is signed in; <see cref="IAuthSessionIssuer"/> decides what they are
 /// handed.</b> Once a caller is proved, the multi-device refresh sessions (hashed at rest), BR-205
-/// rotation with BR-206 reuse detection, the per-user session cap and the <c>sid</c>/<c>mfa</c> claims
-/// on the minted access token are the issuer's job, so this workflow never touches a session row.
+/// rotation with BR-206 reuse detection, the per-user session cap and the <c>sid</c>, <c>mfa</c> and
+/// <c>auth_time</c> claims stamped on the minted access token are the issuer's job, so this workflow never touches a session row.
 /// </para>
 /// </summary>
 /// <typeparam name="TUser">
@@ -115,10 +115,12 @@ public abstract class AuthenticationServiceBase<TUser>(
     /// The token service (exposed for app-level workflows such as external login).
     /// <para>
     /// Minting through this property rather than through an injected <see cref="ITokenService"/> is
-    /// what puts the <c>sid</c> claim on the token: while the workflow is issuing or rotating a
-    /// session, this instance (the <see cref="IAuthSessionIssuer.TokenService"/>) stamps that
-    /// session's id onto every access token it mints. A subclass that mints from its own
-    /// <see cref="ITokenService"/> reference still produces a valid token, just one with no <c>sid</c>.
+    /// what puts the <c>sid</c>, <c>mfa</c> and <c>auth_time</c> claims on the token: while the
+    /// workflow is issuing or rotating a session, this instance (the
+    /// <see cref="IAuthSessionIssuer.TokenService"/>) stamps them onto every access token it mints. A
+    /// subclass that mints from its own <see cref="ITokenService"/> reference still produces a valid
+    /// token, just one with no <c>sid</c>, <c>mfa</c> or <c>auth_time</c> (so passkey registration
+    /// and two-factor enrollment refuse it).
     /// </para>
     /// </summary>
     protected ITokenService TokenService => sessionIssuer.TokenService;
@@ -257,7 +259,8 @@ public abstract class AuthenticationServiceBase<TUser>(
         var user = await Repository.GetByIdAsync(untracked.Id, cancellationToken).ConfigureAwait(false);
         if (user is null)
         {
-            // The account vanished between the two reads: it reads as an unknown address.
+            // The account vanished between the two reads: counted as invalid_credentials like an
+            // unknown address, and answered NotFound.
             return SignInFailed(
                 AuthSignInMetrics.InvalidCredentials,
                 request.Email,
@@ -1106,7 +1109,10 @@ internal static class AuthSignInMetrics
     /// <summary>The credentials verified and a token pair was issued.</summary>
     internal const string Success = "success";
 
-    /// <summary>Unknown address, wrong password, no password credential, or a request that failed validation.</summary>
+    /// <summary>
+    /// Unknown address (or an account that vanished between the two reads), wrong password, no password
+    /// credential, a service account, or a request that failed validation.
+    /// </summary>
     internal const string InvalidCredentials = "invalid_credentials";
 
     /// <summary>The account is in a lockout window.</summary>
@@ -1156,7 +1162,7 @@ internal static class AuthSignInMetrics
 /// <c>mmca.auth.signin</c>. The same meter name also carries <c>mmca.auth.lockout</c> (recorded by the
 /// Infrastructure login protection) and <c>mmca.auth.admin_action</c> (recorded by the API
 /// administration controllers), each declared in the assembly that records it, so an exporter
-/// subscribed to the name sees all three. No tag: never an address, a user id or a client IP.
+/// subscribed to the name sees all four. No tag: never an address, a user id or a client IP.
 /// </summary>
 internal static class AuthSecurityMetrics
 {

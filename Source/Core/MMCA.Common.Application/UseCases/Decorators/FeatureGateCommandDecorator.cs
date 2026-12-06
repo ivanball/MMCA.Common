@@ -13,7 +13,7 @@ namespace MMCA.Common.Application.UseCases.Decorators;
 /// <para>
 /// Registered directly inside <see cref="ViewAsCommandDecorator{TCommand, TResult}"/> and outside
 /// every other standard decorator, so that disabled features are rejected immediately, before
-/// authorization, logging, caching, validation, or transaction work.
+/// authorization, logging, caching, validation, timeout or transaction work.
 /// </para>
 /// </summary>
 /// <typeparam name="TCommand">The command type.</typeparam>

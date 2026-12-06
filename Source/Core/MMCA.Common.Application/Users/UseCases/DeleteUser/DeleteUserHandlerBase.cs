@@ -14,9 +14,9 @@ namespace MMCA.Common.Application.Users.UseCases.DeleteUser;
 /// <summary>
 /// The shared account-erasure workflow: owner-or-privileged-role authorization, soft-delete the
 /// account, irreversibly anonymize its personal data in place (ADR-005), revoke and anonymize its
-/// refresh sessions, blank its email on the support access log's view-as grants (ADR-137; both steps
-/// always run, their stores are required), persist, write the shared
-/// soft-deleted marker that revokes the account's already-issued access tokens (ADR-047), then run
+/// refresh sessions, blank its email on the support access log's view-as grants (ADR-137), schedule
+/// the deletion of its native-push installations (ADR-044, ADR-114; all three steps always run, their
+/// dependencies are required), persist, write the shared soft-deleted marker that revokes the account's already-issued access tokens (ADR-047), then run
 /// whatever post-save tail the app added. Keeping the row preserves cross-context scalar references
 /// and the audit trail while still satisfying the GDPR/CCPA "delete within 30 days" erasure promise.
 /// Under an <c>ITransactional</c> command the save is not the commit, so the marker (living as long as

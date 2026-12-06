@@ -1,7 +1,7 @@
 namespace MMCA.Common.Application.Services.Query;
 
 /// <summary>
-/// The one place page number and page size are turned into a served page and its Skip/Take pair.
+/// Turns a page number and page size into the page actually served and its Skip/Take pair.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -12,9 +12,10 @@ namespace MMCA.Common.Application.Services.Query;
 /// 500 instead of the empty page that page genuinely holds.
 /// </para>
 /// <para>
-/// <c>EntityQueryPipeline</c>, the handlers that paginate their own queryable (the notification
-/// inbox and history reads) and the view-as grant stores all page through it. Callers must route
-/// through here rather than open-coding the multiply.
+/// <c>EntityQueryPipeline</c>, <c>EntityQueryService</c>'s pagination metadata, the handlers that
+/// paginate their own queryable (the notification inbox and history reads) and the view-as grant
+/// stores all page through it (<c>AuditTrailReader.GetForEntityAsync</c> still computes its own
+/// offset). Callers must route through here rather than open-coding the multiply.
 /// </para>
 /// </remarks>
 public static class PagingMath

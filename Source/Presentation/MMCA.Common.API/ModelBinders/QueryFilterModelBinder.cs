@@ -10,7 +10,7 @@ namespace MMCA.Common.API.ModelBinders;
 /// <remarks>
 /// <para>Expected query string format for each filter:</para>
 /// <code>
-/// ?filters[PropertyName].operator=eq&amp;filters[PropertyName].value=SomeValue
+/// ?filters[PropertyName].operator=equals&amp;filters[PropertyName].value=SomeValue
 /// </code>
 /// <para>
 /// Multiple properties can be filtered simultaneously. Incomplete entries (a missing operator,
@@ -18,8 +18,8 @@ namespace MMCA.Common.API.ModelBinders;
 /// silently discarded. Property name matching is case-insensitive.
 /// </para>
 /// <para>
-/// Example: <c>?filters[Name].operator=contains&amp;filters[Name].value=shirt&amp;filters[Price].operator=gte&amp;filters[Price].value=10</c>
-/// produces two filter entries: Name (contains, "shirt") and Price (gte, "10").
+/// Example: <c>?filters[Name].operator=contains&amp;filters[Name].value=shirt&amp;filters[Price].operator=%3E%3D&amp;filters[Price].value=10</c>
+/// produces two filter entries: Name (contains, "shirt") and Price (&gt;=, "10").
 /// </para>
 /// </remarks>
 public sealed class QueryFilterModelBinder : IModelBinder

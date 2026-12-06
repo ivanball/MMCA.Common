@@ -27,7 +27,9 @@ public static class AddressInvariants
     public static readonly int CountryMaxLength = 100;
 
     /// <summary>
-    /// Validates a full address. Null addresses are considered valid (address is optional on many entities).
+    /// Validates an address: only that <see cref="Address.AddressLine1"/> is not empty or whitespace;
+    /// no other field is checked here. Null addresses are considered valid (address is optional on
+    /// many entities).
     /// </summary>
     /// <param name="address">The address to validate, or <see langword="null"/>.</param>
     /// <param name="source">The calling method name, attached to any error for diagnostics.</param>

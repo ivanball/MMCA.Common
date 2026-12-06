@@ -14,8 +14,7 @@ namespace MMCA.Common.Infrastructure.Context;
 /// Every such hop captures the same five values (user id, roles, permission claims, tenant,
 /// correlation id) and
 /// restores them the same way, so the capture and the restore live here rather than once per
-/// mechanism. Before this, the internal-command queue was the only hop that carried them and the
-/// outbox carried none, which is exactly the drift a single helper prevents.
+/// mechanism: a single helper keeps one hop from carrying them while another carries none.
 /// </para>
 /// </summary>
 internal static class AmbientOrigin

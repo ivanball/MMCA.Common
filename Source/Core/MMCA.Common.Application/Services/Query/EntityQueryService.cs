@@ -14,6 +14,7 @@ using MMCA.Common.Domain.Interfaces;
 using MMCA.Common.Domain.Specifications;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.DTOs;
+using MMCA.Common.Shared.Time;
 
 namespace MMCA.Common.Application.Services.Query;
 
@@ -634,7 +635,7 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
         ISpecification<TEntity, TIdentifierType>? specification = null,
         CancellationToken cancellationToken = default)
     {
-        var feedSpecification = new ChangeFeedSpecification<TEntity, TIdentifierType>(ToUtc(since), specification);
+        var feedSpecification = new ChangeFeedSpecification<TEntity, TIdentifierType>(since.AsUtc(), specification);
         var request = new KeysetPageRequest(
             pageSize,
             nameof(AuditableBaseEntity<>.LastModifiedOn),
@@ -662,15 +663,6 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
 
         return Result.Success(new KeysetCollectionResult<EntityChange<TEntityDTO, TIdentifierType>>(changes, entities.NextCursor));
     }
-
-    /// <summary>Normalizes the feed's lower bound: a local value is converted, an unspecified one is taken as UTC.</summary>
-    private static DateTime? ToUtc(DateTime? since) => since switch
-    {
-        null => null,
-        { Kind: DateTimeKind.Local } local => local.ToUniversalTime(),
-        { Kind: DateTimeKind.Unspecified } unspecified => DateTime.SpecifyKind(unspecified, DateTimeKind.Utc),
-        { } utc => utc,
-    };
 
     /// <summary>
     /// Validates a client-supplied <c>fields=</c> list against what shaping will actually do with it

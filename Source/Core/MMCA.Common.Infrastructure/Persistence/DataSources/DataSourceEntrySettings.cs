@@ -2,7 +2,7 @@ namespace MMCA.Common.Infrastructure.Persistence.DataSources;
 
 /// <summary>
 /// Connection settings for one named (logical) data source under the <c>DataSources</c>
-/// configuration section. All properties are optional — any value left empty falls back to the
+/// configuration section. All properties are optional: any connection string left empty falls back to the
 /// corresponding top-level <c>ConnectionStrings</c> value, which collapses the logical name onto
 /// the <c>Default</c> physical source (preserving single-database behavior).
 /// </summary>

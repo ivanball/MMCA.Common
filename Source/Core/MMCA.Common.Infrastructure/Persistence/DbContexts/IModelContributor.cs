@@ -11,7 +11,7 @@ namespace MMCA.Common.Infrastructure.Persistence.DbContexts;
 /// context's physical source, and runs them from <c>OnModelCreating</c> in <see cref="Phase"/> order.
 /// The framework's own optional tables (stored permission grants, feature-flag overrides, view-as
 /// grants, passkeys, machine clients, webhook subscriptions, the job store, the change trail, refresh
-/// sessions) are contributors registered by their feature's <c>AddX</c> call, so a new optional table
+/// sessions) are contributors registered by their feature's <c>AddX</c> call or by <c>AddInfrastructure</c>, so a new optional table
 /// is a new contributor, never an edit to the base context.
 /// </summary>
 /// <remarks>

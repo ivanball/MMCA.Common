@@ -5,7 +5,8 @@ namespace MMCA.Common.Application.ProcessManagers;
 /// <summary>
 /// Thrown by the default <c>OnStepFailed</c> of
 /// <see cref="ProcessDomainEventHandlerBase{TDomainEvent, TProcess, TProcessId}"/> when a step returned
-/// a failed result, so the outbox redelivers the event.
+/// a failed result, so the outbox redelivers the event when the outbox is enabled; with it off (the
+/// in-process default) the failure is logged and the event is not retried.
 /// </summary>
 public sealed class ProcessStepFailedException : Exception
 {

@@ -61,9 +61,9 @@ public sealed class ModuleHostContext
     /// <param name="services">The service collection module registrations are added to.</param>
     /// <exception cref="ArgumentNullException"><paramref name="services"/> is null.</exception>
     /// <exception cref="InvalidOperationException">
-    /// Modules were discovered but none is enabled. A module is enabled only by an explicit
-    /// <c>Modules:{Name}:Enabled=true</c>, so a host whose <c>Modules</c> section is missing or
-    /// misspelled would otherwise start healthy with no controllers, handlers or consumers: an outage
+    /// Modules were discovered but none is enabled. A module is enabled only by a
+    /// <c>Modules:{Name}</c> entry (its <c>Enabled</c> defaults to true), so a host whose
+    /// <c>Modules</c> section is missing or misspelled would otherwise start healthy with no controllers, handlers or consumers: an outage
     /// that looks like a successful deploy.
     /// </exception>
     public void RegisterModules(IServiceCollection services)

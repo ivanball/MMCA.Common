@@ -26,9 +26,9 @@ public sealed class MachineClientSettings
 
     /// <summary>
     /// The longest machine-token lifetime accepted, in minutes. Revocation works by writing the
-    /// soft-deleted marker for the service account, which lives 20 minutes; a token must lapse within
-    /// that window minus the bearer handler's 5-minute clock skew, or a revoked client's token would
-    /// outlive the marker.
+    /// soft-deleted marker for the service account, which lives at least 20 minutes (longer when the
+    /// host's access-token lifetime is raised); a token must lapse within that 20-minute floor minus the
+    /// bearer handler's 5-minute clock skew, or a revoked client's token would outlive the marker.
     /// </summary>
     public const int MaxAccessTokenMinutes = 15;
 

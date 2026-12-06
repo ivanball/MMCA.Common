@@ -21,8 +21,9 @@ namespace MMCA.Common.Domain.Specifications;
 ///     .And(new CancelledOrderSpecification().Not());
 /// </code>
 /// <para>
-/// Every composer merges the underlying criteria by parameter substitution, so the composed
-/// <c>Criteria</c> stays translatable on every provider, and caches the composed expression per
+/// <c>And</c> and <c>Or</c> merge the underlying criteria by parameter substitution and <c>Not</c>
+/// negates the inner body under its own parameter, so the composed <c>Criteria</c> never holds an
+/// <c>Expression.Invoke</c> and stays translatable on every provider; each caches the composed expression per
 /// instance. Hold on to the composed specification (a field, a local) rather than rebuilding it per
 /// request if the composition itself is on a hot path.
 /// </para>

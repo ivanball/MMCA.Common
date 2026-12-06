@@ -18,8 +18,7 @@ namespace MMCA.Common.Infrastructure.Caching;
 /// StackExchange.Redis type and the options abstractions.
 /// </para>
 /// <para>
-/// With none registered nothing changes: every connection is made from the connection string exactly
-/// as before.
+/// With none registered nothing changes: no configurator touches any connection's options.
 /// </para>
 /// </summary>
 /// <remarks>

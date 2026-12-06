@@ -4,26 +4,29 @@ using System.Net;
 namespace MMCA.Common.Shared.Resilience;
 
 /// <summary>
-/// Both ends of the <c>Retry-After</c> contract on a <c>429 Too Many Requests</c>. The server half
-/// turns a rejected rate-limit lease into the header value the rate-limiter <c>OnRejected</c>
-/// callbacks write; the client half reads the header back and decides whether a retry is worth
-/// waiting for under <see cref="HttpResilienceDefaults.MaxRetryAfterWait"/>. Kept in Shared, on pure
-/// BCL types, so the API, Aspire and UI.Web limiters and the UI and Aspire retry policies all apply
-/// one rule. <c>MMCA.Common.Gateway</c> references no MMCA package and carries an internal copy of
-/// the server half, pinned to this one by a test.
+/// Both ends of the <c>Retry-After</c> contract. The server half turns a retry-after hint into the
+/// header value (<c>ApiControllerBase.HandleFailure</c> writes it on a 429 or 503 whose
+/// <c>TooManyRequests</c> or <c>Unavailable</c> errors carry <c>Error.RetryAfter</c>); the client
+/// half reads it back from a <c>429 Too Many Requests</c> and decides whether a retry is worth
+/// waiting for under
+/// <see cref="HttpResilienceDefaults.MaxRetryAfterWait"/>. Kept in Shared, on pure BCL types, so the
+/// API edge and the UI and Aspire retry policies all apply one rule. The rate-limiter
+/// <c>OnRejected</c> callbacks (API, Aspire, UI.Web and Gateway) write the header through
+/// <c>RetryAfterRejection</c>, an internal copy of the server half linked into each of them because
+/// <c>MMCA.Common.Gateway</c> references no MMCA package, pinned to this one by a test.
 /// </summary>
 public static class RetryAfterHeader
 {
     /// <summary>
-    /// Formats the <c>Retry-After</c> value for a rejected rate-limit lease's
-    /// <c>MetadataName.RetryAfter</c> hint: whole seconds, rounded up so a client never retries before
-    /// the window has actually moved on, and never negative. Takes the hint rather than the lease
-    /// because <c>System.Threading.RateLimiting</c> ships in the ASP.NET Core shared framework, which
-    /// this package (also loaded by Blazor WebAssembly) does not reference; each <c>OnRejected</c>
-    /// callback reads the metadata and a lease without it (a concurrency-limiter rejection, for one)
-    /// sends the 429 without the header.
+    /// Formats a retry-after hint as the <c>Retry-After</c> value: whole seconds, rounded up so a
+    /// client never retries before the window has actually moved on, and never negative. Takes a
+    /// <see cref="TimeSpan"/> rather than a rate-limit lease because this package (also loaded by
+    /// Blazor WebAssembly) does not reference <c>System.Threading.RateLimiting</c>. Its production
+    /// caller is <c>ApiControllerBase</c>, passing <c>Error.RetryAfter</c>; the rate-limiter
+    /// <c>OnRejected</c> callbacks format the lease's <c>MetadataName.RetryAfter</c> hint through
+    /// <c>RetryAfterRejection.Format</c>, the internal copy pinned to this one by a test.
     /// </summary>
-    /// <param name="retryAfter">The lease's retry-after hint.</param>
+    /// <param name="retryAfter">The retry-after hint.</param>
     /// <returns>The header value, in whole seconds.</returns>
     public static string Format(TimeSpan retryAfter)
     {

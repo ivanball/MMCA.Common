@@ -24,7 +24,7 @@ public interface IErasableUser : IAnonymizable
     /// <summary>
     /// Soft-deletes the account (sets <c>IsDeleted</c>), plus whatever the app couples to deletion.
     /// Revoking the account's refresh sessions is not part of it: the shared workflow does that
-    /// through <c>IRefreshSessionStore</c> when the host registers one.
+    /// through <c>IRefreshSessionStore</c>, a required dependency registered on every host.
     /// </summary>
     /// <returns>A success result, or a failure if the account is already deleted.</returns>
     Result Delete();

@@ -1,7 +1,8 @@
 namespace MMCA.Common.Shared.Auditing;
 
 /// <summary>
-/// One recorded change in an entity's history, as returned by <c>IAuditTrailReader</c> and served by the audit-history endpoint.
+/// One recorded change, or one explicitly recorded event (such as a personal-data export), in an
+/// entity's history, as returned by <c>IAuditTrailReader</c> and served by the audit-history endpoint.
 /// </summary>
 /// <remarks>
 /// A read-side projection of the framework's trail row, deliberately minimal in v1: it carries what
@@ -22,7 +23,7 @@ public sealed record AuditHistoryEntryDTO
 
     /// <summary>
     /// Gets the name of the property that changed, or <see langword="null"/> on the summary row of
-    /// a create or delete.
+    /// a create or delete and on an explicit event row.
     /// </summary>
     public string? PropertyName { get; init; }
 
@@ -32,16 +33,21 @@ public sealed record AuditHistoryEntryDTO
     /// <summary>Gets the value after the change, or <see langword="null"/>.</summary>
     public string? NewValue { get; init; }
 
-    /// <summary>Gets the operation: <c>Added</c>, <c>Modified</c> or <c>Deleted</c>.</summary>
+    /// <summary>
+    /// Gets the operation: <c>Added</c>, <c>Modified</c> or <c>Deleted</c> for a captured change, or
+    /// the name of an explicit event recorded through <c>IAuditTrailWriter</c> (<c>Exported</c> for a
+    /// data-subject export).
+    /// </summary>
     public required string Operation { get; init; }
 
     /// <summary>
-    /// Gets the user the change was saved as, or <see langword="null"/> when the save carried no
-    /// identity (a background service, a seeder).
+    /// Gets the user the change was saved as (or who caused an explicit event), or
+    /// <see langword="null"/> when the save or event carried no identity (a background service, a
+    /// seeder, the system).
     /// </summary>
     public UserIdentifierType? ChangedBy { get; init; }
 
-    /// <summary>Gets the UTC instant the change was recorded.</summary>
+    /// <summary>Gets the UTC instant the change or event was recorded.</summary>
     public required DateTime ChangedOn { get; init; }
 
     /// <summary>Gets the trace identifier the change was recorded under, or <see langword="null"/>.</summary>

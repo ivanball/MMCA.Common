@@ -181,9 +181,10 @@ public static class ClaimsPrincipalExtensions
     /// </summary>
     /// <remarks>
     /// SECURITY: presence is the whole test, and absence denies rather than falling back to a role
-    /// check. Only the framework's sign-in flow stamps the claim, and only after a code verified, so
-    /// a caller cannot reach a multi-factor-gated use case with a token minted before the account
-    /// turned two-factor on.
+    /// check. Only the framework's sign-in flow stamps the claim, and only after a second factor
+    /// verified (a one-time or recovery code, or a passkey assertion, which is multi-factor by
+    /// itself), so a caller cannot reach a multi-factor-gated use case with a token minted before the
+    /// account turned two-factor on.
     /// </remarks>
     /// <param name="principal">The principal to read; a null principal has no second factor.</param>
     /// <returns><see langword="true"/> when the principal carries the claim.</returns>

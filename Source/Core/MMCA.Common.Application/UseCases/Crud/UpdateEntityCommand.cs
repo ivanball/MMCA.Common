@@ -9,8 +9,9 @@ namespace MMCA.Common.Application.UseCases.Crud;
 /// Generic update command for any aggregate root entity: the entity's primary key, the caller's
 /// last-observed concurrency token, and the update request the aggregate has to accept. The
 /// <typeparamref name="TEntity"/> type parameter distinguishes update handlers for different entity
-/// types that share the same identifier type, and supplies the default cache prefix evicted after a
-/// successful update.
+/// types that share the same identifier type, and supplies the default cache prefix that, when the
+/// host opts into query caching, is evicted after a successful update and also when the handler
+/// throws.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -53,7 +54,8 @@ public record UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType>(
     where TIdentifierType : notnull
 {
     /// <summary>
-    /// Gets the cache key prefix evicted after a successful update. Defaults to the
+    /// Gets the cache key prefix evicted (when the host opts into query caching) after a successful
+    /// update or a throwing handler; a failure result evicts nothing. Defaults to the
     /// aggregate-prefix convention every consumer already keys its cached reads under
     /// (<c>{entity full name}:</c>), because the generic controller constructs this command
     /// itself and cannot supply one. Set it to an empty string to opt out of invalidation.

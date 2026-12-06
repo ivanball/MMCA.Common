@@ -14,8 +14,8 @@ namespace MMCA.Common.API.Authentication;
 /// <c>AddCommonAuthentication</c> only registers the JWT bearer scheme, so without this call the
 /// OAuth controller would <c>Challenge</c> and read schemes that are not in the authentication
 /// pipeline and the flow fails at runtime. Registration is conditional on
-/// <c>OAuth:&lt;Provider&gt;:ClientId</c> being present — the same signal the UI's
-/// <c>ConfigurationOAuthUISettings</c> uses for <c>GoogleEnabled</c>/<c>GitHubEnabled</c> — so a
+/// <c>OAuth:&lt;Provider&gt;:ClientId</c> being present (the same signal the UI's
+/// <c>ConfigurationOAuthUISettings</c> uses for <c>GoogleEnabled</c>/<c>GitHubEnabled</c>/<c>AppleEnabled</c>), so a
 /// host with no OAuth configuration keeps the JWT-only default untouched (inert until configured,
 /// the same posture as <c>AddPermissions</c>, ADR-020).
 /// </para>
@@ -38,7 +38,8 @@ namespace MMCA.Common.API.Authentication;
 /// section with a <c>ClientId</c> (plus <c>Authority</c>, <c>ClientSecret</c>, and optionally
 /// <c>Scopes</c>, <c>DisplayName</c>, <c>Domains</c>, <c>TrustEmail</c>) becomes an OpenID Connect
 /// scheme named <c>&lt;Name&gt;</c>, challenged at <c>auth/oauth/&lt;Name&gt;</c> with its callback at
-/// <c>/auth/callback/&lt;Name&gt;</c>. The names google, github and apple are reserved.
+/// <c>/auth/callback/&lt;Name&gt;</c>. The names google, github, apple, complete, exchange and discover
+/// are reserved (<c>OidcReservedProviderNames</c>).
 /// </para>
 /// </summary>
 public static class ExternalAuthExtensions

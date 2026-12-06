@@ -16,8 +16,9 @@ public static partial class DependencyInjection
     extension(IServiceCollection services)
     {
         /// <summary>
-        /// Scans a module assembly and registers all domain event handlers, DTO mappers,
-        /// request mappers, command/query handlers, and FluentValidation validators found within it.
+        /// Scans a module assembly and registers all domain and integration event handlers, DTO
+        /// mappers and projectors, request mappers, update appliers (request and command-aware),
+        /// command/query handlers, and FluentValidation validators found within it.
         /// This is the standard convention-based registration that every module calls.
         /// </summary>
         /// <typeparam name="TAssemblyMarker">A type in the module's Application assembly (typically <c>ClassReference</c>).</typeparam>
@@ -31,8 +32,9 @@ public static partial class DependencyInjection
             => services.ScanModuleApplicationServices(typeof(TAssemblyMarker).Assembly);
 
         /// <summary>
-        /// Scans a module assembly and registers all domain event handlers, DTO mappers,
-        /// request mappers, command/query handlers, and FluentValidation validators found within it.
+        /// Scans a module assembly and registers all domain and integration event handlers, DTO
+        /// mappers and projectors, request mappers, update appliers (request and command-aware),
+        /// command/query handlers, and FluentValidation validators found within it.
         /// Assembly-typed overload of <see cref="ScanModuleApplicationServices{TAssemblyMarker}"/>, for
         /// callers that hold an <see cref="Assembly"/> rather than a marker type
         /// (composition helpers, host wiring driven by configuration).

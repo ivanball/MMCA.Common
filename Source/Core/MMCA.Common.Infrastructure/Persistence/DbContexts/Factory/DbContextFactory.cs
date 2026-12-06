@@ -43,8 +43,8 @@ namespace MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 /// </param>
 /// <param name="correlationContext">
 /// The scope's correlation id, captured onto every outbox row written through a context this
-/// factory creates. Defaulted, so a container that never registered one (a bare test provider) keeps
-/// the previous constructor shape and simply stores no correlation id.
+/// factory creates. Defaulted, so a container that never registered one (a bare test provider)
+/// still constructs the factory and simply stores no correlation id.
 /// </param>
 public sealed class DbContextFactory(
     IPhysicalDbContextFactory physicalDbContextFactory,
@@ -572,8 +572,8 @@ public sealed class DbContextFactory(
     /// ambiguous, or rolled back) so that partial state is observable rather than inferred. A
     /// witness row (a marker
     /// written inside each source's transaction that a replay can read to learn what landed) would
-    /// close this; it is deliberately not built here, since a single transactional source, the case
-    /// every host runs today, needs none.
+    /// close this; it is deliberately not built here: a transaction that touches a single source
+    /// needs none.
     /// </para>
     /// </remarks>
     public async Task<TResult> ExecuteInTransactionAsync<TResult>(
@@ -584,9 +584,8 @@ public sealed class DbContextFactory(
         // second one. Only the OUTERMOST call may begin, commit, roll back, or flush deferred events;
         // an inner commit would make the outer scope's earlier work durable ahead of its own
         // decision, turning a nested call into a silent partial commit. Without this, an
-        // ITransactional command whose handler also opens a transaction (the shape Store's
-        // CheckOutHandler and VerifyPaymentHandler avoid only by convention, with a comment on each
-        // command saying so) hit an InvalidOperationException from EF instead.
+        // ITransactional command whose handler also opens a transaction would hit an
+        // InvalidOperationException from EF instead.
         if (_transactionActive)
             return await operation(cancellationToken).ConfigureAwait(false);
 

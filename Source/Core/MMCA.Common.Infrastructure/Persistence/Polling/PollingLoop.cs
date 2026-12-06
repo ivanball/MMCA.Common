@@ -3,8 +3,8 @@ using MMCA.Common.Infrastructure.Persistence.DataSources;
 namespace MMCA.Common.Infrastructure.Persistence.Polling;
 
 /// <summary>
-/// The polling core shared by the table-draining background services (<c>OutboxProcessor</c> and
-/// <c>InternalCommandProcessor</c>): the main loop with its smart wait, the per-source drain that
+/// The polling core shared by the table-draining background services (<c>OutboxProcessor</c>,
+/// <c>InternalCommandProcessor</c> and <c>InternalCommandLaneProcessor</c>): the main loop with its smart wait, the per-source drain that
 /// isolates one unreachable database from the rest, and the retry backoff with jitter. Each processor
 /// keeps its own queries, logging, metrics and activities and passes them in, so the loop mechanics
 /// live in exactly one place while every observable name stays with the processor that owns it.
@@ -24,7 +24,7 @@ internal static class PollingLoop
     /// Added to the wait for a row that is not ready yet, so the next cycle wakes just AFTER the row
     /// becomes eligible. Eligibility is a strict <c>&lt; cutoff</c> comparison and the signal wait
     /// truncates its timeout to whole milliseconds, so waking at the exact instant can still find the
-    /// row ineligible, which used to cost a full <see cref="MinimumWait"/> on top.
+    /// row ineligible, which would cost a full <see cref="MinimumWait"/> on top.
     /// </summary>
     internal static readonly TimeSpan ReadinessMargin = TimeSpan.FromMilliseconds(50);
 

@@ -25,8 +25,8 @@ public sealed partial class DataSourceResolver : IDataSourceResolver
     /// <summary>
     /// Engine preference used to pick the substitute engine for a request naming an engine the host
     /// does not configure: each engine's <see cref="IDataSourceEngine.SubstitutionPriority"/>, lowest
-    /// first. Relational first, because every table the framework owns (outbox, inbox, scheduled
-    /// jobs, audit trail, refresh sessions) is relational, and SQL Server ahead of the others so a
+    /// first. Relational first, because every table the framework owns (the outbox, inbox and
+    /// internal-command tables and every contributed optional table) is relational, and SQL Server ahead of the others so a
     /// host that configures SQL Server at all keeps exactly the routing it had before. PostgreSQL sits
     /// ahead of SQLite for the same reason SQL Server sits ahead of both: a host that configures a
     /// server engine means it to serve the framework's own tables, and SQLite is the lightweight
@@ -112,8 +112,8 @@ public sealed partial class DataSourceResolver : IDataSourceResolver
     /// Every engine choice the framework makes for its own tables comes from a setting that defaults
     /// to <see cref="DataSource.SQLServer"/> (<c>Outbox:DataSource</c>, <c>Scheduler:DataSource</c>,
     /// <c>AuditTrail:DataSource</c>). Honoring that default literally in a host that configures only
-    /// SQLite handed those components a physical source with an empty connection string, and the
-    /// first query they ran failed with "The ConnectionString property has not been initialized".
+    /// SQLite would hand those components a physical source with an empty connection string, whose
+    /// first query fails with "The ConnectionString property has not been initialized".
     /// Serving them from the engine the host actually configures is what makes a single-engine host
     /// work without every framework component growing its own engine setting.
     /// </para>
@@ -250,9 +250,9 @@ public sealed partial class DataSourceResolver : IDataSourceResolver
     /// </para>
     /// <para>
     /// With SEVERAL distinct databases and no top-level value there is no single answer, so Default
-    /// stays empty: a genuinely multi-database host names the one it wants shared by adding a
-    /// <c>DataSources:Default</c> entry, which is just another entry as far as the collapse is
-    /// concerned.
+    /// stays empty: a genuinely multi-database host names the one it wants shared through the
+    /// top-level <c>ConnectionStrings</c> section (a <c>DataSources:Default</c> entry is reserved
+    /// and rejected).
     /// </para>
     /// </summary>
     /// <param name="engine">The engine whose Default source is being built.</param>

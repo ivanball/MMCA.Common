@@ -10,7 +10,8 @@ using MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 namespace MMCA.Common.Infrastructure.Persistence.MachineClients;
 
 /// <summary>
-/// EF Core <see cref="IMachineClientStore"/> over the consumer's Identity database (ADR-140).
+/// EF Core <see cref="IMachineClientStore"/> over the database <c>MachineClients:DataSourceName</c>
+/// names (<c>Default</c> unless configured) (ADR-140).
 /// <para>
 /// <b>Which database.</b> Resolved like <c>EFPasskeyCredentialStore</c>: the data-source registry
 /// first, falling back to the source named by <c>MachineClients:DataSourceName</c>.
@@ -21,7 +22,8 @@ namespace MMCA.Common.Infrastructure.Persistence.MachineClients;
 /// through the unit of work, so the audit interceptor stamps who created, rotated or revoked a client.
 /// </para>
 /// </summary>
-/// <param name="dbContextFactory">Resolves and saves through the Identity context.</param>
+/// <param name="dbContextFactory">Resolves and saves through the context for the database
+/// <c>MachineClients:DataSourceName</c> names (<c>Default</c> unless configured).</param>
 /// <param name="registry">Entity-to-source registry, consulted first.</param>
 /// <param name="dataSourceResolver">Resolves the logical default source's engine.</param>
 /// <param name="settings">Bound machine-client settings.</param>

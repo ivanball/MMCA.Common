@@ -8,14 +8,18 @@ namespace MMCA.Common.Application.Services.Filtering;
 internal interface IFilterStrategy
 {
     /// <summary>
-    /// Applies a filter expression to the query using LINQ Dynamic.
+    /// Applies a filter predicate to the query (Dynamic LINQ for most strategies; the e-mail strategy
+    /// builds the expression tree directly).
     /// </summary>
     /// <typeparam name="T">The entity type being queried.</typeparam>
     /// <param name="query">The queryable to filter.</param>
     /// <param name="property">The entity property name or path to filter on.</param>
     /// <param name="op">The operator (e.g. "EQUALS", "CONTAINS"), already uppercased by the caller.</param>
     /// <param name="value">The filter value as a string, parsed by each strategy.</param>
-    /// <returns>The filtered queryable, or the original query if the operator is unrecognized.</returns>
+    /// <returns>
+    /// The filtered queryable, or the original query when the operator is unrecognized or the value
+    /// cannot be applied.
+    /// </returns>
     IQueryable<T> Apply<T>(IQueryable<T> query, string property, string op, string value);
 
     /// <summary>
@@ -33,7 +37,7 @@ internal interface IFilterStrategy
     /// <remarks>
     /// <para>
     /// <see cref="Apply{T}"/> silently returns the query unfiltered when it cannot parse a value,
-    /// which fails open: unvalidated, <c>?filter=id:equals:abc</c> would return the whole result set
+    /// which fails open: unvalidated, <c>?filters[Id].operator=equals&amp;filters[Id].value=abc</c> would return the whole result set
     /// instead of no matches. Validating up front turns that into a 400, so an unparseable value can
     /// never widen a response.
     /// </para>

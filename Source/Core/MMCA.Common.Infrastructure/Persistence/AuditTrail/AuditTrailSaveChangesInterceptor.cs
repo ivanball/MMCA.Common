@@ -49,9 +49,9 @@ namespace MMCA.Common.Infrastructure.Persistence.AuditTrail;
 /// data that erasure would have to chase (ADR-005).
 /// </para>
 /// <para>
-/// <b>Credentials never reach the table either.</b> The password hash and salt of an entity
-/// implementing <see cref="IAuthUser"/>, the two-factor members of one implementing
-/// <see cref="ITwoFactorUserState"/>, and any property carrying <see cref="SensitiveAttribute"/>,
+/// <b>Credentials never reach the table either.</b> The password hash and salt (and the
+/// <c>IsServiceAccount</c> flag) of an entity implementing <see cref="IAuthUser"/>, the two-factor secret and recovery-code hashes of one
+/// implementing <see cref="ITwoFactorUserState"/>, and any property carrying <see cref="SensitiveAttribute"/>,
 /// record the same token. The consumer marks nothing for the first two: the implementing properties
 /// are found through the interface map, so a password change can never write the old and new
 /// hash and salt into the trail as hexadecimal.
@@ -70,8 +70,9 @@ namespace MMCA.Common.Infrastructure.Persistence.AuditTrail;
 /// the telemetry pipeline correlates on, and is the same value
 /// <c>CorrelationIdMiddleware</c> itself falls back to when a request carries no
 /// <c>X-Correlation-ID</c> header. A caller-supplied header value is therefore NOT recorded;
-/// honoring it needs a live accessor on the context assigned by the scoped factory, which is the
-/// shape multi-tenancy introduced for <c>TenantId</c> and could be reused here later.
+/// honoring it would only mean reading the correlation id the scoped factory already assigns to
+/// the context (<c>ApplicationDbContext.CurrentOutboxOrigin</c>, the same live-accessor shape the
+/// context uses for <c>TenantId</c>); the trail does not read it.
 /// </para>
 /// <para>
 /// <b>Tenant.</b> The row records <c>ApplicationDbContext.CurrentTenantId</c>, which does reach this
@@ -119,14 +120,12 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     private static readonly ConditionalWeakTable<DbContext, List<PendingEntityKey>> PendingKeyTable = [];
 
     /// <summary>
-    /// Marks a context whose capture has staged rows but whose save has not completed. Present only
-    /// between <c>SavingChanges</c> and <c>SavedChanges</c>, so the discard below can tell an
-    /// abandoned attempt from rows someone else legitimately added.
+    /// The rows the most recent capture on a context staged, held by reference. Pending (see
+    /// <see cref="StagedCapture.Pending"/>) only between <c>SavingChanges</c> and a completed key
+    /// fix-up, so the discard below can tell an abandoned attempt's rows from rows someone else
+    /// legitimately added (<see cref="AuditTrailWriter"/>, a data import, a test fixture).
     /// </summary>
-    private static readonly ConditionalWeakTable<DbContext, object> CaptureMarkerTable = [];
-
-    /// <summary>The value stored in <see cref="CaptureMarkerTable"/>; only its presence matters.</summary>
-    private static readonly object CaptureMarker = new();
+    private static readonly ConditionalWeakTable<DbContext, StagedCapture> StagedCaptureTable = [];
 
     /// <summary>Caches the <see cref="PiiAttribute"/> verdict per (declaring type, property name).</summary>
     private static readonly ConcurrentDictionary<(Type DeclaringType, string PropertyName), bool> PiiCache = new();
@@ -140,8 +139,9 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     private static readonly ConcurrentDictionary<Type, HashSet<string>> CredentialCache = new();
 
     /// <summary>
-    /// The interfaces whose members carry credential material: the password hash and salt, and the
-    /// two-factor shared secret and recovery-code hashes.
+    /// The interfaces whose members carry credential material: the password hash and salt (every
+    /// <see cref="IAuthUser"/> member, so the <c>IsServiceAccount</c> flag too), and the two-factor
+    /// shared secret and recovery-code hashes.
     /// </summary>
     private static readonly Type[] CredentialInterfaces = [typeof(IAuthUser), typeof(ITwoFactorUserState)];
 
@@ -231,7 +231,8 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
             context.CurrentSaveUserId,
             timeProvider.GetUtcNow().UtcDateTime,
             ColumnWidth.Truncate(Activity.Current?.TraceId.ToString(), MaxCorrelationIdLength),
-            ColumnWidth.Truncate(context.CurrentTenantId, MaxTenantIdLength));
+            ColumnWidth.Truncate(context.CurrentTenantId, MaxTenantIdLength),
+            []);
 
         // Snapshot before adding: the rows this method writes land in the same tracker, and
         // enumerating it lazily while adding to it would throw.
@@ -256,7 +257,7 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
             PendingKeyTable.AddOrUpdate(context, pending);
         }
 
-        CaptureMarkerTable.AddOrUpdate(context, CaptureMarker);
+        StagedCaptureTable.AddOrUpdate(context, new StagedCapture(capture.Staged));
     }
 
     /// <summary>
@@ -301,7 +302,7 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
             return null;
         }
 
-        var row = AddRow(context, new AuditTrailEntry
+        var row = AddRow(context, capture, new AuditTrailEntry
         {
             EntityType = entityType,
             EntityKey = entityKey,
@@ -356,7 +357,7 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
 
             var isRedacted = IsRedacted(property, typeHasPii, credentials);
 
-            AddRow(context, new AuditTrailEntry
+            AddRow(context, capture, new AuditTrailEntry
             {
                 EntityType = entityType,
                 EntityKey = entityKey,
@@ -441,7 +442,7 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
 
             var isRedacted = navigationIsPii || IsRedacted(property, typeHasPii, credentials);
 
-            AddRow(context, new AuditTrailEntry
+            AddRow(context, capture, new AuditTrailEntry
             {
                 EntityType = entityType,
                 EntityKey = entityKey,
@@ -492,12 +493,14 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     /// <summary>
     /// Tracks one trail row for insertion in the current save. Mutation is <c>Add</c> only: the save
     /// runs under <c>DetectChangesOnce</c> with automatic detection off, and <c>Add</c> takes effect
-    /// on the entry immediately.
+    /// on the entry immediately. The row is also recorded on the capture, so an abandoned save
+    /// detaches exactly the rows this capture staged.
     /// </summary>
-    private static AuditTrailEntry AddRow(ApplicationDbContext context, AuditTrailEntry row)
+    private static AuditTrailEntry AddRow(ApplicationDbContext context, CaptureContext capture, AuditTrailEntry row)
     {
         // EF DbSet.Add is intentionally synchronous (in-memory); AddAsync is only for special value generators (EF guidance).
         context.Set<AuditTrailEntry>().Add(row);
+        capture.Staged.Add(row);
         return row;
     }
 
@@ -509,24 +512,32 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     /// </summary>
     private static void DiscardAbandonedCapture(ApplicationDbContext context)
     {
-        // Only when a previous capture staged rows and never reached SavedChanges. Discarding
-        // unconditionally would also throw away trail rows a caller added deliberately (a data
-        // import, a test fixture), which is not this method's business.
-        if (!CaptureMarkerTable.TryGetValue(context, out _))
+        if (!StagedCaptureTable.TryGetValue(context, out var previous))
         {
             return;
         }
 
-        CaptureMarkerTable.Remove(context);
+        StagedCaptureTable.Remove(context);
+
+        // Only when that capture never completed. A completed one leaves nothing to discard.
+        if (!previous.Pending)
+        {
+            return;
+        }
+
         PendingKeyTable.Remove(context);
 
-        // Every Added AuditTrailEntry left on this context came from that abandoned capture: a
-        // completed save leaves none Added.
-        foreach (var entry in context.ChangeTracker.Entries<AuditTrailEntry>()
-            .Where(e => e.State == EntityState.Added)
-            .ToArray())
+        // Only the rows that capture staged, matched by reference. This interceptor is not the only
+        // writer of trail rows: AuditTrailWriter adds explicit event rows on the same context, and a
+        // caller may add rows deliberately (a data import, a test fixture). Those are still owed by
+        // the operation, so a retry must save them once rather than lose them.
+        foreach (var row in previous.Rows)
         {
-            entry.State = EntityState.Detached;
+            var entry = context.Entry(row);
+            if (entry.State == EntityState.Added)
+            {
+                entry.State = EntityState.Detached;
+            }
         }
     }
 
@@ -541,8 +552,8 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     /// (<see cref="HasPendingGeneratedKeys"/>), so the trail row and its key commit together.
     /// </summary>
     /// <remarks>
-    /// The capture marker is removed only once the fix-up succeeded: a fix-up that throws leaves it,
-    /// so the next capture on this context (an execution-strategy retry, or the caller's own) discards
+    /// The staged capture stops being pending only once the fix-up succeeded: a fix-up that throws
+    /// leaves it pending, so the next capture on this context (an execution-strategy retry, or the caller's own) discards
     /// the staged rows instead of writing them twice.
     /// </remarks>
     private static async Task ResolveGeneratedKeysAsync(ApplicationDbContext context, CancellationToken cancellationToken)
@@ -600,14 +611,16 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     /// Re-arms the discard of staged trail rows after a save that failed past <c>SavedChanges</c>
     /// (the commit of the transaction <see cref="ApplicationDbContext"/> opened, or anything after
     /// the fix-up): the rows are still tracked as Added, so the next capture must detach them rather
-    /// than write them a second time.
+    /// than write them a second time. Only the last capture's own rows are re-armed; a row another
+    /// writer added stays for the retry to save.
     /// </summary>
     /// <param name="context">The context whose save failed.</param>
     internal static void MarkCaptureAbandoned(ApplicationDbContext context)
     {
-        if (context.ChangeTracker.Entries<AuditTrailEntry>().Any(e => e.State == EntityState.Added))
+        if (StagedCaptureTable.TryGetValue(context, out var staged)
+            && staged.Rows.Exists(row => context.Entry(row).State == EntityState.Added))
         {
-            CaptureMarkerTable.AddOrUpdate(context, CaptureMarker);
+            staged.Pending = true;
         }
     }
 
@@ -680,7 +693,12 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
             SyncTrackedKey(context, fix.Row, fix.Key);
         }
 
-        CaptureMarkerTable.Remove(context);
+        // The rows stay recorded (not pending) so a failure past this point, such as the commit of
+        // the transaction ApplicationDbContext opened, can re-arm the discard for exactly them.
+        if (StagedCaptureTable.TryGetValue(context, out var staged))
+        {
+            staged.Pending = false;
+        }
     }
     /// <summary>
     /// Brings the tracked instance in line with the value just written by <c>ExecuteUpdate</c>, which
@@ -871,11 +889,27 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     /// <param name="ChangedOn">The UTC capture instant.</param>
     /// <param name="CorrelationId">The ambient trace identifier, or null.</param>
     /// <param name="TenantId">The tenant the saving scope resolved, or null for a system save.</param>
+    /// <param name="Staged">Every trail row this capture adds, recorded by reference as it is added.</param>
     private readonly record struct CaptureContext(
         UserIdentifierType? ChangedBy,
         DateTime ChangedOn,
         string? CorrelationId,
-        string? TenantId);
+        string? TenantId,
+        List<AuditTrailEntry> Staged);
+
+    /// <summary>The trail rows one capture staged on a context, and whether its save is still outstanding.</summary>
+    /// <param name="rows">The rows the capture added, by reference.</param>
+    private sealed class StagedCapture(List<AuditTrailEntry> rows)
+    {
+        /// <summary>Gets the rows the capture added, by reference.</summary>
+        public List<AuditTrailEntry> Rows { get; } = rows;
+
+        /// <summary>
+        /// Gets or sets a value indicating whether the save that staged <see cref="Rows"/> has not
+        /// completed, so the next capture must detach whichever of them are still Added.
+        /// </summary>
+        public bool Pending { get; set; } = true;
+    }
 
     /// <summary>A trail row awaiting the store-generated key of the entity it describes.</summary>
     /// <param name="Row">The tracked trail row whose <c>EntityKey</c> must be rewritten.</param>

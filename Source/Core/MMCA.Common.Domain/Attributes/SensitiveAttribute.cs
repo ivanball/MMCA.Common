@@ -12,7 +12,8 @@ namespace MMCA.Common.Domain.Attributes;
 /// and new values.
 /// </para>
 /// <para>
-/// The password hash and salt of an entity implementing <c>IAuthUser</c> are treated this way
+/// The password hash and salt of an entity implementing <c>IAuthUser</c>, and the two-factor secret
+/// and recovery-code hashes of one implementing <c>ITwoFactorUserState</c>, are treated this way
 /// without any marker; apply this attribute to other secrets the framework cannot recognize.
 /// </para>
 /// </summary>
