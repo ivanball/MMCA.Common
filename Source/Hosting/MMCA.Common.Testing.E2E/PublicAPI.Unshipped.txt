@@ -1,2 +1,1 @@
 #nullable enable
-MMCA.Common.Testing.E2E.Infrastructure.E2ETestBase.AcceptTermsIfPromptedAsync(Microsoft.Playwright.IPage! page) -> System.Threading.Tasks.Task!

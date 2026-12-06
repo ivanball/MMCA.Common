@@ -1056,6 +1056,18 @@ MMCA.Common.UI.Services.Administration.UserAdminService<TUserDto>.UserAdminServi
 MMCA.Common.UI.Services.Administration.ViewAsGrantsService
 MMCA.Common.UI.Services.Administration.ViewAsGrantsService.GetPageAsync(MMCA.Common.Shared.Auth.Requests.ViewAsGrantListRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Abstractions.PagedCollectionResult<MMCA.Common.Shared.Auth.Responses.ViewAsGrantSummaryResponse!>!>!>!
 MMCA.Common.UI.Services.Administration.ViewAsGrantsService.ViewAsGrantsService(System.Net.Http.IHttpClientFactory! httpClientFactory, MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService! tokenStorageService) -> void
+MMCA.Common.UI.Services.Api.ApiFile
+MMCA.Common.UI.Services.Api.ApiFile.<Clone>$() -> MMCA.Common.UI.Services.Api.ApiFile!
+MMCA.Common.UI.Services.Api.ApiFile.ApiFile(byte[]! Content, string? FileName, string? ContentType) -> void
+MMCA.Common.UI.Services.Api.ApiFile.Content.get -> byte[]!
+MMCA.Common.UI.Services.Api.ApiFile.Content.init -> void
+MMCA.Common.UI.Services.Api.ApiFile.ContentType.get -> string?
+MMCA.Common.UI.Services.Api.ApiFile.ContentType.init -> void
+MMCA.Common.UI.Services.Api.ApiFile.Deconstruct(out byte[]! Content, out string? FileName, out string? ContentType) -> void
+MMCA.Common.UI.Services.Api.ApiFile.Equals(MMCA.Common.UI.Services.Api.ApiFile? other) -> bool
+MMCA.Common.UI.Services.Api.ApiFile.FileName.get -> string?
+MMCA.Common.UI.Services.Api.ApiFile.FileName.init -> void
+MMCA.Common.UI.Services.Api.ApiFileFetcher
 MMCA.Common.UI.Services.Api.AuthenticatedServiceBase
 MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.AuthenticatedServiceBase(System.Net.Http.IHttpClientFactory! httpClientFactory, MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService! tokenStorageService) -> void
 MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.CreateAuthenticatedClientAsync() -> System.Threading.Tasks.Task<System.Net.Http.HttpClient!>!
@@ -1906,6 +1918,8 @@ const MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.DefaultMaxBytes = 26
 const MMCA.Common.UI.Components.Ratings.RatingStars.MaxValue = 5 -> int
 const MMCA.Common.UI.Globalization.StringLocalizerPluralExtensions.OneSuffix = ".One" -> string!
 const MMCA.Common.UI.Globalization.StringLocalizerPluralExtensions.OtherSuffix = ".Other" -> string!
+const MMCA.Common.UI.Services.Api.ApiFileFetcher.DefaultMaxBytes = 26214400 -> long
+const MMCA.Common.UI.Services.Api.ApiFileFetcher.TooLargeErrorCode = "Http.FileTooLarge" -> string!
 const MMCA.Common.UI.Services.Api.HttpResultExecutor.TimeoutErrorCode = "Http.Timeout" -> string!
 const MMCA.Common.UI.Services.Api.HttpResultExecutor.TransportErrorCode = "Http.TransportFailure" -> string!
 const MMCA.Common.UI.Services.Api.PagedReadAll.PageSize = 500 -> int
@@ -2035,6 +2049,9 @@ override MMCA.Common.UI.Pages.Notifications.NotificationList.OnAfterRenderAsync(
 override MMCA.Common.UI.Pages.Notifications.NotificationList.OnInitializedAsync() -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Pages.Notifications.NotificationSend.OnInitialized() -> void
 override MMCA.Common.UI.Pages.Notifications.NotificationSend.OnInitializedAsync() -> System.Threading.Tasks.Task!
+override MMCA.Common.UI.Services.Api.ApiFile.Equals(object? obj) -> bool
+override MMCA.Common.UI.Services.Api.ApiFile.GetHashCode() -> int
+override MMCA.Common.UI.Services.Api.ApiFile.ToString() -> string!
 override MMCA.Common.UI.Services.Auth.JwtAuthenticationStateProvider.GetAuthenticationStateAsync() -> System.Threading.Tasks.Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState!>!
 override MMCA.Common.UI.Services.Auth.OAuth.OidcProviderOption.Equals(object? obj) -> bool
 override MMCA.Common.UI.Services.Auth.OAuth.OidcProviderOption.GetHashCode() -> int
@@ -2125,6 +2142,9 @@ static MMCA.Common.UI.Pages.Common.ErrorMessages.NotFound(string! entityName, ob
 static MMCA.Common.UI.Pages.Common.ErrorMessages.SaveError(string! entityName, System.Exception! ex) -> string!
 static MMCA.Common.UI.Pages.Common.ErrorMessages.ValidationError.get -> string!
 static MMCA.Common.UI.Pages.Common.ListPageActions.DeleteWithConfirmationAsync(MMCA.Common.UI.Components.Forms.DeleteConfirmation! deleteConfirm, string? entityName, System.Func<System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!>! deleteAsync, MMCA.Common.UI.Common.Interfaces.IToastService! toast, string! successMessage, System.Func<MMCA.Common.Shared.Abstractions.Result!, string!>! errorMessage, System.Func<System.Threading.Tasks.Task!>! reloadAsync) -> System.Threading.Tasks.Task!
+static MMCA.Common.UI.Services.Api.ApiFile.operator !=(MMCA.Common.UI.Services.Api.ApiFile? left, MMCA.Common.UI.Services.Api.ApiFile? right) -> bool
+static MMCA.Common.UI.Services.Api.ApiFile.operator ==(MMCA.Common.UI.Services.Api.ApiFile? left, MMCA.Common.UI.Services.Api.ApiFile? right) -> bool
+static MMCA.Common.UI.Services.Api.ApiFileFetcher.GetAsync(System.Net.Http.HttpClient! httpClient, System.Uri! requestUri, MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService? tokenStorage = null, long maxBytes = 26214400, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.UI.Services.Api.ApiFile!>!>!
 static MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.NewIdempotencyKey() -> string!
 static MMCA.Common.UI.Services.Api.EntityServiceBase<TEntityDTO, TIdentifierType>.ConcurrencyTagOf(TEntityDTO entity) -> string?
 static MMCA.Common.UI.Services.Api.HttpResultExecutor.ExecuteAsync(System.Func<System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!>! operation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
