@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Aspire.Integrations;
+using MMCA.Common.Aspire.Logging;
 using MMCA.Common.Aspire.Warmup;
 using MMCA.Common.Shared.Http;
 using MMCA.Common.Shared.Resilience;
@@ -28,14 +29,27 @@ public static partial class Extensions
     {
         /// <summary>
         /// Registers all service defaults: OpenTelemetry, health checks, service discovery,
-        /// HTTP client resilience (Polly), and Kestrel with no <c>Server</c> response header. Call
-        /// this early in <c>Program.cs</c> before
+        /// HTTP client resilience (Polly), Kestrel with no <c>Server</c> response header, and log
+        /// redaction of classified values. Call this early in <c>Program.cs</c> before
         /// adding module-specific services.
         /// </summary>
+        /// <remarks>
+        /// Log redaction erases every classified tag value (a <c>[Pii]</c> property of an object logged
+        /// with <c>[LogProperties]</c>, or a parameter carrying a classification attribute) before any
+        /// logging provider writes it. It covers source-generated logging only (<c>[LoggerMessage]</c>
+        /// compiled by the extended generator in <c>Microsoft.Extensions.Telemetry.Abstractions</c>);
+        /// ad-hoc <c>Log*</c> calls, destructuring and interpolated message strings are not
+        /// classified and are written as they are.
+        /// </remarks>
         /// <returns>The same builder instance for chaining.</returns>
         public TBuilder AddServiceDefaults()
         {
             builder.ConfigureOpenTelemetry();
+
+            // Classified log values (a [Pii] member logged through a source-generated logger) are
+            // erased before any provider writes them. Source-generated logging only: an ad-hoc
+            // Log* call, destructuring or an interpolated message is not classified.
+            builder.AddClassifiedLogRedaction();
             builder.AddDefaultHealthChecks();
             builder.AddWarmupReadiness();
             builder.Services.AddServiceDiscovery();

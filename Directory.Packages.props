@@ -30,7 +30,9 @@
                             below); MAUI 11's Essentials requires at least 1.1.0.33 (NU1605 on the
                             older one).
       MmcaExtensionsVersion The dotnet/extensions train (Microsoft.Extensions.Http.Resilience,
-                            ServiceDiscovery, Caching.Hybrid, AI, AI.OpenAI, TimeProvider.Testing).
+                            ServiceDiscovery, Caching.Hybrid, AI, AI.OpenAI, TimeProvider.Testing,
+                            Telemetry, Telemetry.Abstractions, Compliance.Abstractions,
+                            Compliance.Redaction).
                             Its 11.x net10.0 assets floor the runtime Microsoft.Extensions.* packages
                             at 11.0.0, so the .NET 10 line stays on 10.x and only net11.0 takes 11.x.
       MmcaAspNetOAuthVersion
@@ -433,6 +435,15 @@
          MMCA.Common.Aspire: a service host that takes AddServiceDefaults must not inherit a proxy
          dependency it never uses. -->
     <PackageVersion Include="Yarp.ReverseProxy" Version="2.3.0" />
+    <!-- Personal-data log redaction (ADR-005). MMCA.Common.Domain takes Compliance.Abstractions so
+         [Pii] derives from DataClassificationAttribute, the only marker the extended logging source
+         generator (Telemetry.Abstractions) emits as a classified tag; MMCA.Common.Aspire takes
+         Telemetry (EnableRedaction) and Compliance.Redaction (AddRedaction, ErasingRedactor) to erase
+         classified values in AddServiceDefaults. Same dotnet/extensions train as Http.Resilience. -->
+    <PackageVersion Include="Microsoft.Extensions.Compliance.Abstractions" Version="$(MmcaExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Compliance.Redaction" Version="$(MmcaExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Telemetry" Version="$(MmcaExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Telemetry.Abstractions" Version="$(MmcaExtensionsVersion)" />
     <!-- Aspire / ServiceDefaults -->
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="$(MmcaExtensionsVersion)" />
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="$(MmcaExtensionsVersion)" />

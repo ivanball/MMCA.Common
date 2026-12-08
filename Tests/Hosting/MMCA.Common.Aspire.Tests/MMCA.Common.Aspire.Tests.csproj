@@ -24,9 +24,14 @@
     <!-- CachedHealthEndpointHeadersTests (L240): an in-memory TestServer host serves the cached probe
          endpoints and the stock /alive side by side, so their response headers can be compared. -->
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <!-- LogRedactionTests: the extended logging generator ([LogProperties], classified tags). Its
+         generator does not flow transitively, so the project declaring [LoggerMessage] references it. -->
+    <PackageReference Include="Microsoft.Extensions.Telemetry.Abstractions" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Source\Hosting\MMCA.Common.Aspire\MMCA.Common.Aspire.csproj" />
+    <!-- LogRedactionTests log a [Pii]-marked property (PiiAttribute lives in Domain). -->
+    <ProjectReference Include="..\..\..\Source\Core\MMCA.Common.Domain\MMCA.Common.Domain.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Shared fake HTTP handler for the probe-outcome tests (linked by Aspire.Tests and Aspire.Hosting.Tests). -->

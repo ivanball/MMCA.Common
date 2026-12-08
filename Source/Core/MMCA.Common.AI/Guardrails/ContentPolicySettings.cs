@@ -87,6 +87,35 @@ public sealed class ContentPolicySettings : IValidatableObject
     [Required]
     public string RedactionPlaceholder { get; init; } = DefaultRedactionPlaceholder;
 
+    /// <summary>The streamed hold-back window used when none is configured, in characters.</summary>
+    public const int DefaultStreamedHoldBackCharacters = 128;
+
+    /// <summary>The largest streamed hold-back window validation accepts, in characters.</summary>
+    public const int MaxStreamedHoldBackCharacters = 4096;
+
+    /// <summary>
+    /// How many characters of a streamed answer are held back unreleased, so that a
+    /// <see cref="BlockedResponsePatterns"/> match split across two updates is still caught.
+    /// Defaults to <see cref="DefaultStreamedHoldBackCharacters"/>; <c>0</c> inspects each update on
+    /// its own and releases it at once. Validated to lie between <c>0</c> and
+    /// <see cref="MaxStreamedHoldBackCharacters"/>.
+    /// </summary>
+    /// <remarks>
+    /// On the streamed path every update is inspected joined to the last N characters before it,
+    /// and an update is released only once its text has left that window, so the caller receives
+    /// the answer N characters (plus at most one update) behind the provider. A match no longer
+    /// than N is therefore always seen whole before any of its text is released.
+    /// <para>
+    /// <b>The limit:</b> a match longer than N can straddle text that has already been released,
+    /// and the joined inspection never sees it whole, so it is missed on the streamed path. A host
+    /// whose patterns can match more than N characters either raises N or uses the buffered path,
+    /// which inspects the whole answer. With <see cref="BlockedResponsePatterns"/> empty nothing is
+    /// held back whatever this value is, because there is nothing to inspect the answer for.
+    /// </para>
+    /// </remarks>
+    [Range(0, MaxStreamedHoldBackCharacters)]
+    public int StreamedHoldBackCharacters { get; init; } = DefaultStreamedHoldBackCharacters;
+
     /// <summary>
     /// Fails the host at startup when a configured pattern is not a valid .NET regular expression,
     /// naming the offending pattern.
