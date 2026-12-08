@@ -4,6 +4,12 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+### Added
+
+- **Streamed hold-back window for the content policy** (MMCA.Common.AI). `ContentPolicySettings.StreamedHoldBackCharacters` (default `DefaultStreamedHoldBackCharacters`, 128; validated 0 to `MaxStreamedHoldBackCharacters`, 4096) keeps the last N characters of a streamed answer unreleased while `BlockedResponsePatterns` is non-empty: each update is inspected joined to that tail and is yielded only once its text has left the window, so a blocked pattern split across two updates is caught before any of it reaches the caller, at a latency of N characters rather than the whole answer. A match longer than N can straddle released text and is still missed on the streamed path; raise N or use the buffered path for those. The mechanism is the new default interface member `IChatGuardrail.StreamedHoldBackCharacters` (0 by default, so an existing guardrail keeps its per-update behavior), which `GuardrailChatClient` honors for any guardrail. With no response pattern configured nothing is held back.
+
 ## [1.338.0] - 2026-12-06
 
 UI, Hosts and Hosting alignment pass: one Blazor Server sign-in fix, helpers ADC and Store each hand-copied move here, a palette guard, a bilingual offline page, and a comment pass over the UI and hosting packages. All additive; nothing to adopt for the fix.

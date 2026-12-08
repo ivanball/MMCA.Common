@@ -192,12 +192,24 @@ public sealed partial class ContentPolicyGuardrail : IChatGuardrail, IChatReques
         return ValueTask.FromResult(InspectAnswerText(response.Text));
     }
 
+    /// <summary>
+    /// The streamed hold-back window this guardrail asks <see cref="GuardrailChatClient"/> for:
+    /// <see cref="ContentPolicySettings.StreamedHoldBackCharacters"/> when at least one
+    /// <see cref="ContentPolicySettings.BlockedResponsePatterns"/> entry is configured, otherwise
+    /// <c>0</c>, because with no response pattern there is nothing to hold text back for.
+    /// </summary>
+    public int StreamedHoldBackCharacters =>
+        _blockedResponsePatterns.Length == 0 ? 0 : _settings.StreamedHoldBackCharacters;
+
     /// <inheritdoc />
     /// <remarks>
-    /// The same check as <see cref="InspectResponseAsync"/>, on the fragment rather than the answer.
-    /// A pattern that spans two updates is therefore missed on the streaming path: accumulating the
-    /// whole answer before releasing any of it defeats the reason a caller chose streaming, so a
-    /// host that needs whole-answer certainty uses the buffered path.
+    /// The same check as <see cref="InspectResponseAsync"/>, on the update's text. Inside
+    /// <see cref="GuardrailChatClient"/> that text is the fragment joined to the last
+    /// <see cref="StreamedHoldBackCharacters"/> characters before it, which the client has not yet
+    /// released, so a pattern split across two updates is caught before any of it reaches the
+    /// caller. A match longer than the window can straddle text already released and is missed on
+    /// the streaming path (see <see cref="ContentPolicySettings.StreamedHoldBackCharacters"/>); a
+    /// host that needs whole-answer certainty raises the window or uses the buffered path.
     /// </remarks>
     public ValueTask<GuardrailVerdict> InspectStreamedUpdateAsync(
         ChatResponseUpdate update,
