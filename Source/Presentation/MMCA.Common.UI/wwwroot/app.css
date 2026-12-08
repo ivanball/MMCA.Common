@@ -322,11 +322,25 @@ h1:focus:not(:focus-visible) {
     max-width: calc(100vw - 2rem);
 }
 
-/* ── Snackbar: ensure visibility on mobile ── */
+/* ── Snackbar: reflow on narrow viewports (WCAG 1.4.10) ── */
+/* MudBlazor centres the top-centre container with left: 50%, so a toast with no width floor
+   shrinks to half the viewport and its message (overflow-wrap: anywhere) wraps one letter per
+   line beside the action buttons. Keep a floor that still fits the viewport, span the phone
+   width, and wrap the message at word boundaries. */
 @media (max-width: 1023.98px) {
     .mud-snackbar {
-        min-width: 0;
+        min-width: min(288px, calc(100vw - 2rem));
     }
+}
+
+@media (max-width: 599.98px) {
+    .mud-snackbar {
+        width: calc(100vw - 2rem);
+    }
+}
+
+.mud-snackbar .mud-snackbar-content-message {
+    overflow-wrap: break-word;
 }
 
 /* ── Snackbar: always above the cart drawer on mobile ── */

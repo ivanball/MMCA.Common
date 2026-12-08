@@ -9,6 +9,7 @@ and are the git release tags (see [the published versioning policy](https://ivan
 ### Fixed
 
 - **`/auth/oauth-complete` reads a second completion URL on the open page** (MMCA.Common.UI). The page processed its query only on first render, so a completion deep link re-delivered to the page already showing (a native head reopening the URL with a different error, or with no code) kept the previous error text. It now acts on each new query once (still after render, since the flow-state store needs JS interop), and stops once a successful exchange navigates away.
+- **Toasts reflow on narrow viewports** (MMCA.Common.UI, `app.css`; WCAG 1.4.10). Below 1024px the top-centre toast had `min-width: 0`, so MudBlazor's `left: 50%` centring held it to half the viewport and its message wrapped one letter per line beside the action buttons. The toast now keeps a floor of `min(288px, calc(100vw - 2rem))`, spans the width (less 2rem) below 600px, and wraps its message at word boundaries.
 
 ## [1.338.0] - 2026-12-06
 
