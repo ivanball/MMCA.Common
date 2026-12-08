@@ -77,7 +77,9 @@ public partial class Login : IDisposable
     /// <summary>
     /// Gets or sets the error code of a refused external sign-in. The OAuth completion endpoint sends
     /// every refusal back here as <c>/login?error={code}</c>: <c>oauth_failed</c>,
-    /// <c>missing_claims</c>, or the first domain error code (for example <c>User.LastName.Empty</c>).
+    /// <c>missing_claims</c>, or the first domain error code (for example <c>User.LastName.Empty</c>). A
+    /// rate limiter that refuses a top-level navigation to the challenge or callback sends
+    /// <c>oauth_throttled</c>.
     /// </summary>
     [SupplyParameterFromQuery(Name = "error")]
     public string? Error { get; set; }
@@ -316,7 +318,7 @@ public partial class Login : IDisposable
 
     /// <summary>
     /// Maps the machine error code to words; the raw code is never shown. Any code other than the
-    /// two transport-level ones is a domain refusal of the account. A refusal whose code carries a
+    /// three transport-level ones is a domain refusal of the account. A refusal whose code carries a
     /// recovery path of its own (a locked account, an email already linked to another sign-in, an
     /// unverified provider email) has a resource <c>Auth.Login.ExternalError.{code}</c>; every other
     /// code (for example an invalid name) falls back to the generic refusal.
@@ -328,6 +330,7 @@ public partial class Login : IDisposable
         null or "" => null,
         "oauth_failed" => L["Auth.Login.ExternalError.Failed"].Value,
         "missing_claims" => L["Auth.Login.ExternalError.MissingClaims"].Value,
+        "oauth_throttled" => L["Auth.Login.ExternalError.Throttled"].Value,
         _ => RefusalMessage(errorCode),
     };
 
