@@ -43,6 +43,10 @@ and are the git release tags (see [the published versioning policy](https://ivan
 - **The required-checks lists name twelve contexts** (`CONTRIBUTING.md`, `AGENTS.md`): `RabbitMQ integration (Testcontainers)`, `Package-mode consumer (pack + local feed)` and `AppHost integration (Aspire.Hosting.Testing)` join the nine. Branch protection is the authority and moves separately. Three stale folder-rename entries leave `.claude/settings.local.json`.
 - **`ErrorResourceCoverageTests` now covers the framework validators' wire codes** (MMCA.Common.API.Tests). The codes are computed from every validator `AddApplication()` registers (child and included validators under their parent's property path) through the production `ToErrors` conversion, and both `ErrorResources.resx` and `ErrorResources.es.resx` must carry each one. The gate is red until the missing keys land.
 
+### Added
+
+- **A raw `HttpClient` outside six reviewed sites fails the build** (tests only, no package change; C8.1). `RawHttpClientFitnessTests` in `MMCA.Common.Architecture.Tests` scans `Source/**/*.cs` and `*.razor` as text and fails on `new HttpClient(`, `new HttpClient {` (an object initializer, across a line break too) or a target-typed `new(` assigned to an `HttpClient` field, local or property, so packaged code takes its clients from `IHttpClientFactory`. The `MMCA.Common.Testing*` packages are out of scope as test infrastructure. Six files are allow-listed by path, each with its written reason: the Cosmos emulator client in `CosmosDbContext`, the self-HTTP warm-up in `SelfHttpWarmupTaskBase`, the AWS and Google Cloud OTLP exporter client delegates, the AppHost h2c prober `H2cEndpointHealthCheck`, and the WASM configuration bootstrap `MmcaClientConfigBootstrap`. A listed file that no longer constructs a raw client fails too, so the list only shrinks.
+
 ## [1.338.0] - 2026-12-06
 
 UI, Hosts and Hosting alignment pass: one Blazor Server sign-in fix, helpers ADC and Store each hand-copied move here, a palette guard, a bilingual offline page, and a comment pass over the UI and hosting packages. All additive; nothing to adopt for the fix.
