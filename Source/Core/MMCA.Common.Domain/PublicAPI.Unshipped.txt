@@ -1,3 +1,1 @@
 #nullable enable
-const MMCA.Common.Domain.Attributes.PiiAttribute.TaxonomyName = "MMCA" -> string!
-static MMCA.Common.Domain.Attributes.PiiAttribute.PiiClassification.get -> Microsoft.Extensions.Compliance.Classification.DataClassification

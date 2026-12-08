@@ -621,6 +621,7 @@ MMCA.Common.UI.DependencyInjection.extension(Microsoft.Extensions.DependencyInje
 MMCA.Common.UI.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddSupportAccessLogUI() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.UI.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddUIModule<TModule>() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.UI.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddUIShared(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+MMCA.Common.UI.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddUiResourceTranslations<TFrameworkResource, TTranslations>() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.UI.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddUserAdministrationUI<TUserDto>() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.UI.Extensions.MoneyExtensions
 MMCA.Common.UI.Extensions.MoneyExtensions.extension(MMCA.Common.Shared.ValueObjects.Financial.Money!)
@@ -644,6 +645,15 @@ MMCA.Common.UI.Globalization.PseudoStringLocalizerFactory.PseudoStringLocalizerF
 MMCA.Common.UI.Globalization.StringLocalizerPluralExtensions
 MMCA.Common.UI.Globalization.StringLocalizerPluralExtensions.extension(Microsoft.Extensions.Localization.IStringLocalizer!)
 MMCA.Common.UI.Globalization.StringLocalizerPluralExtensions.extension(Microsoft.Extensions.Localization.IStringLocalizer!).Plural(string! key, int count, params object![]! args) -> Microsoft.Extensions.Localization.LocalizedString!
+MMCA.Common.UI.Globalization.UiResourceTranslation
+MMCA.Common.UI.Globalization.UiResourceTranslation.<Clone>$() -> MMCA.Common.UI.Globalization.UiResourceTranslation!
+MMCA.Common.UI.Globalization.UiResourceTranslation.Deconstruct(out System.Type! FrameworkResource, out System.Type! Translations) -> void
+MMCA.Common.UI.Globalization.UiResourceTranslation.Equals(MMCA.Common.UI.Globalization.UiResourceTranslation? other) -> bool
+MMCA.Common.UI.Globalization.UiResourceTranslation.FrameworkResource.get -> System.Type!
+MMCA.Common.UI.Globalization.UiResourceTranslation.FrameworkResource.init -> void
+MMCA.Common.UI.Globalization.UiResourceTranslation.Translations.get -> System.Type!
+MMCA.Common.UI.Globalization.UiResourceTranslation.Translations.init -> void
+MMCA.Common.UI.Globalization.UiResourceTranslation.UiResourceTranslation(System.Type! FrameworkResource, System.Type! Translations) -> void
 MMCA.Common.UI.Layout.FocusOnInAppNavigate
 MMCA.Common.UI.Layout.FocusOnInAppNavigate.Dispose() -> void
 MMCA.Common.UI.Layout.FocusOnInAppNavigate.FocusOnInAppNavigate() -> void
@@ -1540,6 +1550,10 @@ MMCA.Common.UI.Services.Capabilities.Navigation.IDeepLinkDispatcher
 MMCA.Common.UI.Services.Capabilities.Navigation.IDeepLinkDispatcher.Publish(string! route) -> void
 MMCA.Common.UI.Services.Capabilities.Navigation.IDeepLinkDispatcher.RouteRequested -> System.EventHandler<MMCA.Common.UI.Services.Capabilities.Navigation.DeepLinkRouteEventArgs!>?
 MMCA.Common.UI.Services.Capabilities.Navigation.IDeepLinkDispatcher.TryConsumePending(out string? route) -> bool
+MMCA.Common.UI.Services.Capabilities.Navigation.SameRouteDeepLinkNotifier
+MMCA.Common.UI.Services.Capabilities.Navigation.SameRouteDeepLinkNotifier.Notify(string! absoluteLocation) -> void
+MMCA.Common.UI.Services.Capabilities.Navigation.SameRouteDeepLinkNotifier.SameRouteDeepLinkNotifier() -> void
+MMCA.Common.UI.Services.Capabilities.Navigation.SameRouteDeepLinkNotifier.SameRouteNavigated -> System.EventHandler<Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs!>?
 MMCA.Common.UI.Services.Capabilities.Notifications.ILocalNotificationService
 MMCA.Common.UI.Services.Capabilities.Notifications.ILocalNotificationService.CancelAllAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Services.Capabilities.Notifications.ILocalNotificationService.CancelAsync(System.Collections.Generic.IReadOnlyCollection<int>! ids, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
@@ -2009,6 +2023,9 @@ override MMCA.Common.UI.Components.Notifications.NotificationListener.OnAfterRen
 override MMCA.Common.UI.Components.Notifications.PendingToastHost.OnAfterRenderAsync(bool firstRender) -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Components.Sharing.QrCodeImage.OnParametersSet() -> void
 override MMCA.Common.UI.Globalization.DocumentLanguage.OnAfterRenderAsync(bool firstRender) -> System.Threading.Tasks.Task!
+override MMCA.Common.UI.Globalization.UiResourceTranslation.Equals(object? obj) -> bool
+override MMCA.Common.UI.Globalization.UiResourceTranslation.GetHashCode() -> int
+override MMCA.Common.UI.Globalization.UiResourceTranslation.ToString() -> string!
 override MMCA.Common.UI.Layout.MainLayout.OnInitialized() -> void
 override MMCA.Common.UI.Layout.NavMenu.OnInitializedAsync() -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Pages.Administration.FeatureFlagAdmin.OnInitializedAsync() -> System.Threading.Tasks.Task!
@@ -2126,11 +2143,14 @@ static MMCA.Common.UI.DependencyInjection.AddRoleAdministrationUI(this Microsoft
 static MMCA.Common.UI.DependencyInjection.AddSupportAccessLogUI(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.UI.DependencyInjection.AddUIModule<TModule>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.UI.DependencyInjection.AddUIShared(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static MMCA.Common.UI.DependencyInjection.AddUiResourceTranslations<TFrameworkResource, TTranslations>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.UI.DependencyInjection.AddUserAdministrationUI<TUserDto>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.UI.Extensions.MoneyExtensions.ToDisplayRange(this System.Collections.Generic.IReadOnlyCollection<MMCA.Common.Shared.ValueObjects.Financial.Money!>! prices, System.Globalization.CultureInfo? culture = null) -> string!
 static MMCA.Common.UI.Extensions.MoneyExtensions.ToDisplayString(this MMCA.Common.Shared.ValueObjects.Financial.Money! price, System.Globalization.CultureInfo? culture = null) -> string!
 static MMCA.Common.UI.Globalization.PseudoLocalizer.Transform(string! value) -> string!
 static MMCA.Common.UI.Globalization.StringLocalizerPluralExtensions.Plural(this Microsoft.Extensions.Localization.IStringLocalizer! localizer, string! key, int count, params object![]! args) -> Microsoft.Extensions.Localization.LocalizedString!
+static MMCA.Common.UI.Globalization.UiResourceTranslation.operator !=(MMCA.Common.UI.Globalization.UiResourceTranslation? left, MMCA.Common.UI.Globalization.UiResourceTranslation? right) -> bool
+static MMCA.Common.UI.Globalization.UiResourceTranslation.operator ==(MMCA.Common.UI.Globalization.UiResourceTranslation? left, MMCA.Common.UI.Globalization.UiResourceTranslation? right) -> bool
 static MMCA.Common.UI.Notifications.DependencyInjection.AddNotificationUI(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.UI.Pages.Common.CreateSubmitOptions.operator !=(MMCA.Common.UI.Pages.Common.CreateSubmitOptions? left, MMCA.Common.UI.Pages.Common.CreateSubmitOptions? right) -> bool
 static MMCA.Common.UI.Pages.Common.CreateSubmitOptions.operator ==(MMCA.Common.UI.Pages.Common.CreateSubmitOptions? left, MMCA.Common.UI.Pages.Common.CreateSubmitOptions? right) -> bool
@@ -2169,6 +2189,7 @@ static MMCA.Common.UI.Services.Capabilities.Geo.GeoPoint.operator !=(MMCA.Common
 static MMCA.Common.UI.Services.Capabilities.Geo.GeoPoint.operator ==(MMCA.Common.UI.Services.Capabilities.Geo.GeoPoint? left, MMCA.Common.UI.Services.Capabilities.Geo.GeoPoint? right) -> bool
 static MMCA.Common.UI.Services.Capabilities.Navigation.DeepLinkDispatcher.IsAppRelativeRoute(string? route) -> bool
 static MMCA.Common.UI.Services.Capabilities.Navigation.DeepLinkDispatcher.TryComposeRoute(string? encodedPath, string? encodedQuery, string? encodedFragment, out string? route) -> bool
+static MMCA.Common.UI.Services.Capabilities.Navigation.SameRouteDeepLinkNotifier.IsFragmentOnlyChange(System.Uri! current, System.Uri! target) -> bool
 static MMCA.Common.UI.Services.Capabilities.Notifications.LocalNotificationRequest.operator !=(MMCA.Common.UI.Services.Capabilities.Notifications.LocalNotificationRequest? left, MMCA.Common.UI.Services.Capabilities.Notifications.LocalNotificationRequest? right) -> bool
 static MMCA.Common.UI.Services.Capabilities.Notifications.LocalNotificationRequest.operator ==(MMCA.Common.UI.Services.Capabilities.Notifications.LocalNotificationRequest? left, MMCA.Common.UI.Services.Capabilities.Notifications.LocalNotificationRequest? right) -> bool
 static MMCA.Common.UI.Services.Capabilities.Notifications.PushDeviceToken.operator !=(MMCA.Common.UI.Services.Capabilities.Notifications.PushDeviceToken? left, MMCA.Common.UI.Services.Capabilities.Notifications.PushDeviceToken? right) -> bool

@@ -32,7 +32,7 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
-## [Unreleased]
+## [1.339.0] - 2026-12-07
 
 **Breaking (validation wire codes):** the framework request validators answer under framework-namespaced codes (`<Request>.<Property>.<Rule>`) instead of the generic codes synthesized from a bare property name, and the shared `AddressValidator` answers under `Address.<Field>.<Rule>` wherever the address sits. A generic code such as `Email.Required` or `Title.Required` is also what a consumer's own validator emits, and the error localizer translates by code in every culture, so a framework resource key under it would have replaced the consumer's message. Every new code carries an English key equal to the message the rule shows today (an English response reads as before) and a Spanish key in `ErrorResources.es.resx`. Messages, status codes and `target` values are unchanged; only `code` moves. The address rule classes (`AddressLine1Rules<T>`, `AddressLine2Rules<T>`, `CityRules<T>`, `StateRules<T>`, `ZipCodeRules<T>`, `CountryRules<T>`) gain an optional `codePrefix` constructor parameter (source compatible; recompile), and without one keep the old codes. `ChangePreferencesHandlerBase` refuses a missing request with `User.Preferences.Required` (the code its validator uses) instead of failing on a null reference.
 

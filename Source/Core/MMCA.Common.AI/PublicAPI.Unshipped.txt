@@ -1,7 +1,1 @@
 #nullable enable
-MMCA.Common.AI.Chat.IChatGuardrail.StreamedHoldBackCharacters.get -> int
-MMCA.Common.AI.Guardrails.ContentPolicyGuardrail.StreamedHoldBackCharacters.get -> int
-MMCA.Common.AI.Guardrails.ContentPolicySettings.StreamedHoldBackCharacters.get -> int
-MMCA.Common.AI.Guardrails.ContentPolicySettings.StreamedHoldBackCharacters.init -> void
-const MMCA.Common.AI.Guardrails.ContentPolicySettings.DefaultStreamedHoldBackCharacters = 128 -> int
-const MMCA.Common.AI.Guardrails.ContentPolicySettings.MaxStreamedHoldBackCharacters = 4096 -> int

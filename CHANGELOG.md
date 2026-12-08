@@ -4,7 +4,7 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
-## [Unreleased]
+## [1.339.0] - 2026-12-07
 
 ### Breaking
 
@@ -13,7 +13,7 @@ and are the git release tags (see [the published versioning policy](https://ivan
 - **Breaking (privacy):** `PiiAttribute` derives from `DataClassificationAttribute`, so `MMCA.Common.Domain` depends on `Microsoft.Extensions.Compliance.Abstractions`, and `AddServiceDefaults()` enables log redaction of classified values (source-generated logging only).
 - **Breaking (configuration):** `AuditTrail:Enabled=true` without `AddAuditTrail()` fails startup and names the call.
 
-  Map and fix for all four: UPGRADING.md, [Unreleased].
+  Map and fix for all four: UPGRADING.md, [1.339.0].
 
 ### Added
 

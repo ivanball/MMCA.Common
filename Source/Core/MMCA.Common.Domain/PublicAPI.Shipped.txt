@@ -350,6 +350,7 @@ MMCA.Common.Domain.Webhooks.WebhookSubscription.Update(string! url, string? desc
 MMCA.Common.Domain.Webhooks.WebhookSubscription.Url.get -> string!
 abstract MMCA.Common.Domain.DomainEvents.BaseDomainEvent.<Clone>$() -> MMCA.Common.Domain.DomainEvents.BaseDomainEvent!
 abstract MMCA.Common.Domain.Specifications.Specification<TEntity, TIdentifierType>.Criteria.get -> System.Linq.Expressions.Expression<System.Func<TEntity, bool>!>!
+const MMCA.Common.Domain.Attributes.PiiAttribute.TaxonomyName = "MMCA" -> string!
 const MMCA.Common.Domain.Auth.MachineClients.MachineClient.NameMaxLength = 100 -> int
 const MMCA.Common.Domain.Auth.MachineClients.MachineClientSecret.HashByteLength = 32 -> int
 const MMCA.Common.Domain.Auth.MachineClients.MachineClientSecret.SecretByteLength = 32 -> int
@@ -431,6 +432,7 @@ override abstract MMCA.Common.Domain.DomainEvents.EntityChangedEvent<TIdentifier
 override sealed MMCA.Common.Domain.DomainEvents.BaseIntegrationEvent.Equals(MMCA.Common.Domain.DomainEvents.BaseDomainEvent? other) -> bool
 override sealed MMCA.Common.Domain.DomainEvents.EntityChangedEvent<TIdentifierType>.Equals(MMCA.Common.Domain.DomainEvents.BaseDomainEvent? other) -> bool
 override sealed MMCA.Common.Domain.IntegrationEvents.OutputCacheEvictionRequested.Equals(MMCA.Common.Domain.DomainEvents.BaseIntegrationEvent? other) -> bool
+static MMCA.Common.Domain.Attributes.PiiAttribute.PiiClassification.get -> Microsoft.Extensions.Compliance.Classification.DataClassification
 static MMCA.Common.Domain.Auth.Credentials.AuthUserCredentialExtensions.HasStoredPassword(this MMCA.Common.Domain.Auth.IAuthUser! user) -> bool
 static MMCA.Common.Domain.Auth.MachineClients.MachineClient.Create(string! name, int serviceAccountUserId, byte[]! primarySecretHash, System.DateTime? secretExpiresOn, System.DateTime utcNow) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Domain.Auth.MachineClients.MachineClient!>!
 static MMCA.Common.Domain.Auth.MachineClients.MachineClientSecret.Generate() -> string!
