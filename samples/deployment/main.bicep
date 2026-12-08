@@ -44,6 +44,8 @@ param alertEmail string = ''
 param aiTokenAlertThreshold int = 200000
 @description('Failed password sign-ins per 15 min (mmca.auth.signin) that should page. Size it from your own baseline; 25 is a placeholder.')
 param signInFailureAlertThreshold int = 25
+@description('Integration events dead-lettered per 15 min (broker.fault.count) that should page. Every dead letter is a lost event until an operator replays it, so the placeholder pages on the first one.')
+param brokerFaultAlertThreshold int = 0
 
 var resourceToken = toLower(uniqueString(resourceGroup().id, environmentName))
 var prefix = 'myapp-${environmentName}'
@@ -362,6 +364,19 @@ var sloAlertSpecs = [
     timeAggregation: 'Total'
     metricMeasureColumn: 'AggregatedValue'
     threshold: signInFailureAlertThreshold
+    severity: 2
+  }
+  {
+    // Consumer health: integration events dead-lettered by the broker receive pipeline after their
+    // retries and redeliveries ran out (broker.fault.count on the MMCA.Common.Broker meter, which
+    // the framework telemetry always subscribes; tags event_type and queue). This sample deploys no
+    // broker, so the rule stays quiet until a host wires one, and is safe to provision either way.
+    key: 'broker-faults'
+    description: 'Integration events dead-lettered (broker.fault.count) above the ceiling over 15 min: a consumer handler failing on every delivery, a poison message, or a downstream dependency that stayed down through every redelivery.'
+    query: 'AppMetrics | where Name == "broker.fault.count" | summarize AggregatedValue = sum(Sum) | where isnotnull(AggregatedValue)'
+    timeAggregation: 'Total'
+    metricMeasureColumn: 'AggregatedValue'
+    threshold: brokerFaultAlertThreshold
     severity: 2
   }
 ]

@@ -134,8 +134,9 @@ jobs:
 ## Alerting and its runbook
 
 `main.bicep` provisions four SLO log-search alerts (failed requests, server response time,
-availability, and language-model token spend) and one security-signal alert (failed password sign-ins
-from the `mmca.auth.signin` counter) over the Log Analytics workspace, wired to the action
+availability, and language-model token spend), one security-signal alert (failed password sign-ins
+from the `mmca.auth.signin` counter) and one consumer-health alert (integration events dead-lettered,
+from the `broker.fault.count` counter) over the Log Analytics workspace, wired to the action
 group when `alertEmail` is set. Each one has a triage section in `OPERATIONS.md` next to this file:
 what it means, what to look at first, how to recover, when to escalate. The pairing is a build gate,
 not a convention: `ObservabilityConventionTestsBase` (`MMCA.Common.Testing.Architecture`) parses

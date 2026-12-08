@@ -6,6 +6,10 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 ## [Unreleased]
 
+### Added
+
+- **A `broker-faults` alert in the deployment sample** (`samples/deployment`). `main.bicep` provisions a sixth log-search alert over `broker.fault.count` (the `MMCA.Common.Broker` meter the framework telemetry always subscribes), paging when integration events are dead-lettered above the new `brokerFaultAlertThreshold` parameter (default 0: the first dead letter pages). It is quiet in a host that wires no broker. `OPERATIONS.md` carries its runbook section, and `SampleDeploymentObservabilityTests` pins the alert.
+
 ### Changed
 
 - **`AuditTrail:Enabled` without `AddAuditTrail` fails startup** (MMCA.Common.Infrastructure). The `AddInfrastructure` startup tripwire now checks the audit trail as it checks native push, passkeys and machine clients: an enabled `AuditTrail` section whose interceptor was never registered fails the host with a message naming `services.AddAuditTrail(configuration)`, instead of starting with no trail table and no recorded change. A host that calls `AddAuditTrail`, or leaves the switch off, is unaffected.
