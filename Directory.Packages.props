@@ -337,7 +337,7 @@
          HtmlSelectElementWrapper did not implement (TypeLoadException on set_SelectedIndex in every
          bUnit Find), so 1.8.6 could move only together with bUnit 2.13.3. Before raising this
          version, confirm the current bUnit still loads against it. -->
-    <PackageVersion Include="AngleSharp" Version="1.11.0" />
+    <PackageVersion Include="AngleSharp" Version="1.11.1" />
     <PackageVersion Include="Deque.AxeCore.Playwright" Version="4.14.0" />
     <!-- Pin the transitive Commons explicitly to 4.12.0 (= Playwright 4.12.0's floor): CPM does not pin
          transitives, so a stale-cache restore could otherwise drift it down to 4.7.2 and dirty the lock. -->
@@ -388,8 +388,8 @@
          than merely skipping one AddXInstrumentation call that another component re-adds. Version
          tracks the OpenTelemetry family pinned below. -->
     <PackageVersion Include="OpenTelemetry.Exporter.InMemory" Version="1.21.0" />
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
-    <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.4" />
     <!-- MTP retry extension, referenced by MMCA.Common.Testing.E2E so every E2E suite gets the
          retry-failed-tests option from the package (its buildTransitive props register the
          TestingPlatformBuilderHook in the consuming test project). Lockstep with the
