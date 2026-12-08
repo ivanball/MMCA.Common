@@ -222,7 +222,27 @@ public sealed class SessionCookieEndpointsTests
         return payload;
     }
 
-    private static Task<IHost> CreateHostAsync(ICookieSessionRefresher refresher) =>
+    // Run 22 X-20 (D10): a Blazor Web host re-executes a bodiless error status as its /not-found page
+    // (UseStatusCodePagesWithReExecute). The re-executed DELETE fell to the challenging fallback (302 to
+    // /login) and the POST to the antiforgery-guarded component endpoint (400), so the refusal never
+    // reached the browser as 403. Here /not-found answers 302 for any method, standing in for both.
+    [Theory]
+    [InlineData("DELETE", "/auth/session-cookie")]
+    [InlineData("POST", "/auth/session/token")]
+    public async Task CrossSiteRequest_OnAHostWithStatusCodeReExecution_StillAnswers403(string method, string path)
+    {
+        using var host = await CreateHostAsync(new StubRefresher(result: null), reExecuteStatusPages: true);
+        using HttpClient client = host.GetTestClient();
+        using var request = new HttpRequestMessage(new HttpMethod(method), path);
+        request.Headers.Add("Sec-Fetch-Site", "cross-site");
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden, "the refusal must not be re-executed as the host's status page");
+        GetSetCookies(response).Should().BeEmpty();
+    }
+
+    private static Task<IHost> CreateHostAsync(ICookieSessionRefresher refresher, bool reExecuteStatusPages = false) =>
         new HostBuilder()
             .ConfigureWebHost(webBuilder => webBuilder
                 .UseTestServer()
@@ -236,8 +256,17 @@ public sealed class SessionCookieEndpointsTests
                 })
                 .Configure(app =>
                 {
+                    if (reExecuteStatusPages)
+                    {
+                        app.UseStatusCodePagesWithReExecute("/not-found");
+                    }
+
                     app.UseRouting();
-                    app.UseEndpoints(endpoints => endpoints.MapSessionCookieEndpoints());
+                    app.UseEndpoints(endpoints =>
+                    {
+                        endpoints.MapSessionCookieEndpoints();
+                        endpoints.Map("/not-found", () => Results.Redirect("/login?returnUrl=%2Fnot-found"));
+                    });
                 }))
             .StartAsync();
 
