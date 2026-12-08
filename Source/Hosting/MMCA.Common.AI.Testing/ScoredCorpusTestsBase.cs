@@ -12,8 +12,9 @@ namespace MMCA.Common.AI.Testing;
 /// </summary>
 /// <remarks>
 /// A case passes only when every one of its scorers passes. The report lists every failing case
-/// with each failing scorer's reason, not just the first. An empty corpus, or a case with no
-/// scorer, is a failure: a gate that scores nothing passes forever.
+/// with each failing scorer's reason, not just the first. An empty corpus fails the gate outright.
+/// A case with no scorer counts as a failed case (it lowers the pass rate and is listed), so a
+/// gate that scores nothing can never pass.
 /// </remarks>
 public abstract class ScoredCorpusTestsBase
 {
