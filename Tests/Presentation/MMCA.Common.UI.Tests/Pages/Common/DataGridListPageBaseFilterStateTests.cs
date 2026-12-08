@@ -293,6 +293,59 @@ public sealed class DataGridListPageBaseFilterStateTests : BunitTestBase
         Uri.UnescapeDataString(new Uri(Navigation.Uri).Query).Should().Contain("c:Name=contains:Ann", "the restored filter stays in the URL");
     }
 
+    // Run 22 O-85 (D6): the same race for the sort. On a list with a default column sort, the grid's first
+    // load awaited the page's lookup while the first-render setup put the URL sort on the grid (clearing
+    // the pending flag); the load then read its own copy, sent the default sort and wrote it to the URL.
+    [Fact]
+    public async Task SortInTheUrl_IsSent_WhenTheSetupAppliesItWhileTheFirstLoadAwaitsALookup()
+    {
+        Navigation.NavigateTo(Route + "?s=Name&sd=desc");
+        var hydrate = JSInterop.SetupModule("./_content/MMCA.Common.UI/nav-interop.js")
+            .Setup<ListPageState?>("sessionGet", "mmca.lps:" + Route);
+        var pageReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        GridPage? page = null;
+        var grid = Render<MudDataGrid<GridRow>>(ps => ps
+            .Add(p => p.ServerData, async (state, _) =>
+            {
+                await pageReady.Task;
+                return await page!.LoadAsync(state, []);
+            })
+            .Add(p => p.Columns, builder =>
+            {
+                builder.OpenComponent<PropertyColumn<GridRow, string>>(0);
+                builder.AddAttribute(1, nameof(PropertyColumn<,>.Property), (System.Linq.Expressions.Expression<Func<GridRow, string>>)(row => row.Name));
+                builder.CloseComponent();
+                builder.OpenComponent<PropertyColumn<GridRow, int>>(2);
+                builder.AddAttribute(3, nameof(PropertyColumn<,>.Property), (System.Linq.Expressions.Expression<Func<GridRow, int>>)(row => row.Id));
+                builder.AddAttribute(4, nameof(PropertyColumn<,>.InitialDirection), SortDirection.Ascending);
+                builder.CloseComponent();
+            }));
+        var cut = Render<GridPage>(ps => ps.Add(p => p.Grid, grid.Instance));
+        page = cut.Instance;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        page.Gate = gate;
+
+        // The grid's first load enters the page and waits on the lookup; the setup then applies the URL sort.
+        pageReady.SetResult();
+        hydrate.SetResult(null);
+        for (var attempt = 0; attempt < 200 && !grid.Instance.SortDefinitions.ContainsKey("Name"); attempt++)
+        {
+            await Task.Delay(10, Xunit.TestContext.Current.CancellationToken);
+        }
+
+        grid.Instance.SortDefinitions.Should().ContainKey("Name", "the setup put the restored sort on the grid during the load");
+
+        gate.SetResult();
+        for (var attempt = 0; attempt < 200 && page.Sorts.Count == 0; attempt++)
+        {
+            await Task.Delay(10, Xunit.TestContext.Current.CancellationToken);
+        }
+
+        page.Sorts.Should().NotBeEmpty().And.AllSatisfy(sort => sort.Should().Be(("Name", "desc")));
+        var query = Uri.UnescapeDataString(new Uri(Navigation.Uri).Query);
+        query.Should().Contain("s=Name").And.Contain("sd=desc", "the restored sort stays in the URL");
+    }
+
     // Run 18 A-09 (D10): a same-route navigation (the drawer's My Schedule link on the schedule page,
     // back/forward) restored the filters but reloaded only the grid, so the phone kept the old cards.
     [Fact]
@@ -341,10 +394,14 @@ public sealed class DataGridListPageBaseFilterStateTests : BunitTestBase
 
         protected override Task OnBeforeFetchAsync(CancellationToken cancellationToken) => Gate?.Task ?? Task.CompletedTask;
 
+        // Every (sortColumn, sortDirection) a fetch sent, in call order.
+        public List<(string? Column, string? Direction)> Sorts { get; } = [];
+
         public Task<GridData<GridRow>> LoadAsync(GridState<GridRow> state, List<Dictionary<string, (string Operator, string Value)>> seen) =>
-            LoadServerDataAsync(state, (filters, _, _, _, _, _) =>
+            LoadServerDataAsync(state, (filters, _, _, sortColumn, sortDirection, _) =>
             {
                 seen.Add(new Dictionary<string, (string Operator, string Value)>(filters, StringComparer.Ordinal));
+                Sorts.Add((sortColumn, sortDirection));
                 return Task.FromResult(Result.Success<(IReadOnlyList<GridRow> Items, int TotalItems)>(([], 0)));
             });
     }

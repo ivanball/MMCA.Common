@@ -1143,6 +1143,11 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
         // Read before anything yields: the grid's state is a copy taken when this load started, so a
         // restore the first-render setup completes during the load must still reach this fetch.
         var restorePendingAtLoadStart = _restoredColumnFiltersPending;
+
+        // The sort likewise resolves now: a page that awaits a lookup before fetching (an event scope)
+        // otherwise reads the pending restored sort after the first-render setup has applied it to the
+        // grid (clearing the flag), sends the default sort from this load's copy and writes it to the URL.
+        var sortAtLoadStart = ResolveSortParameters(state.SortDefinitions);
         var pageIndex = ResolvePage(state.Page);
         var loadSource = await ResetCancellationTokenAsync();
 
@@ -1166,14 +1171,14 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
             IsLoading = false;
             EmptyConfirmed = cached.TotalItems == 0;
 
-            var (sc, sd) = ResolveSortParameters(state.SortDefinitions);
+            var (sc, sd) = sortAtLoadStart;
             var (_, savedColumnFilters) = ResolveColumnFilters(state.FilterDefinitions, restorePendingAtLoadStart);
             MovePagerToRows(state.Page, pageIndex, pageIndex);
             SaveCurrentState(pageIndex, state.PageSize, sc, string.Equals(sd, "desc", StringComparison.OrdinalIgnoreCase), savedColumnFilters);
             return cached;
         }
 
-        return await FetchPagedAsync(loadSource, state, pageIndex, fetchAsync, additionalFilters, showCancelSnackbar, restorePendingAtLoadStart);
+        return await FetchPagedAsync(loadSource, state, pageIndex, fetchAsync, additionalFilters, showCancelSnackbar, restorePendingAtLoadStart, sortAtLoadStart);
     }
 
     /// <summary>
@@ -1208,7 +1213,8 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
         Func<Dictionary<string, (string Operator, string Value)>, int, int, string?, string?, CancellationToken, Task<Result<(IReadOnlyList<TDto> Items, int TotalItems)>>> fetchAsync,
         Action<Dictionary<string, (string Operator, string Value)>>? additionalFilters,
         bool showCancelSnackbar,
-        bool restorePendingAtLoadStart) =>
+        bool restorePendingAtLoadStart,
+        (string? SortColumn, string? SortDirection) sortAtLoadStart) =>
         RunFetchAsync(
             loadSource,
             async token =>
@@ -1220,7 +1226,7 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
                 var filters = ExtractGridFilters(columnFilters);
                 ApplyAdditionalFilters(filters, additionalFilters);
 
-                var (sortColumn, sortDirection) = ResolveSortParameters(state.SortDefinitions);
+                var (sortColumn, sortDirection) = sortAtLoadStart;
 
                 var (fetched, fetchedPage) = await FetchWithinRangeAsync(
                     loadSource,
