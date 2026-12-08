@@ -56,7 +56,7 @@ Microsoft.AspNetCore.Authorization.IAuthorizationHandler [Transient] type MMCA.C
 Microsoft.AspNetCore.Authorization.IAuthorizationHandler [Transient] type MMCA.Common.UI.TwoFactor.TwoFactorPageAuthorizationHandler
 Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.Authorization.AuthorizationOptions> [Transient] type MMCA.Common.UI.Authorization.PagePermissionPolicyConfigurator
 Microsoft.AspNetCore.Authorization.IAuthorizationHandler [Transient] type MMCA.Common.UI.Authorization.PagePermissionAuthorizationHandler
-Microsoft.Extensions.Localization.IStringLocalizerFactory [Singleton] chain MMCA.Common.UI.Globalization.PseudoStringLocalizerFactory -> Microsoft.Extensions.Localization.ResourceManagerStringLocalizerFactory
+Microsoft.Extensions.Localization.IStringLocalizerFactory [Singleton] chain MMCA.Common.UI.Globalization.PseudoStringLocalizerFactory -> MMCA.Common.UI.Globalization.TranslationOverlayStringLocalizerFactory -> Microsoft.Extensions.Localization.ResourceManagerStringLocalizerFactory
 Microsoft.Extensions.Localization.IStringLocalizer<> [Transient] type Microsoft.Extensions.Localization.StringLocalizer<>
 MudBlazor.MudLocalizer [Transient] type MMCA.Common.UI.Globalization.ResxMudLocalizer
 MudBlazor.ILocalizationInterceptor [Transient] type MMCA.Common.UI.Globalization.InvariantMudLocalizationInterceptor
@@ -128,5 +128,6 @@ MMCA.Common.UI.Services.Capabilities.Media.IBarcodeScannerService [Singleton] ty
 MMCA.Common.UI.Services.Capabilities.Files.ISensitiveFileSaver [Singleton] type MMCA.Common.UI.Services.Capabilities.Files.NullSensitiveFileSaver
 MMCA.Common.UI.Services.Capabilities.DeviceStorage.IDevicePreferences [Scoped] type MMCA.Common.UI.Services.Capabilities.DeviceStorage.InMemoryDevicePreferences
 MMCA.Common.UI.Services.Capabilities.Navigation.IDeepLinkDispatcher [Singleton] type MMCA.Common.UI.Services.Capabilities.Navigation.DeepLinkDispatcher
+MMCA.Common.UI.Services.Capabilities.Navigation.SameRouteDeepLinkNotifier [Scoped] type MMCA.Common.UI.Services.Capabilities.Navigation.SameRouteDeepLinkNotifier
 MMCA.Common.UI.Services.Capabilities.DeviceStatus.IAppLifecycleNotifier [Singleton] type MMCA.Common.UI.Services.Capabilities.DeviceStatus.AppLifecycleNotifier
 MMCA.Common.UI.Common.Interfaces.IUIModule [Singleton] type MMCA.Common.UI.Tests.Registrations.UIRegistrationSnapshotTests.SnapshotModule

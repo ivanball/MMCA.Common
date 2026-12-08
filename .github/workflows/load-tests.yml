@@ -1,11 +1,14 @@
 name: Load tests
 
 # Weekly load tier (rubric "load/stress at realistic volumes"). Runs
-# Tests/Performance/MMCA.Common.LoadTests against the framework's real persistence stack over a
-# temp-file SQLite database: 10,000 outbox messages drained by the real OutboxProcessor, paged dynamic
-# queries over 100,000 rows, and 50 concurrent paged reads. Each scenario asserts correctness plus a
-# throughput floor or latency ceiling (measured locally, about 3x headroom; the constants carry the
-# measurements).
+# Tests/Performance/MMCA.Common.LoadTests against the framework's real persistence stack once per
+# engine: a temp-file SQLite database, and SQL Server and PostgreSQL in Testcontainers containers on
+# the images of the sqlserver-integration and postgresql-integration tiers in ci.yml. Each run drains
+# 10,000 outbox messages through the real OutboxProcessor, pages dynamic queries over 100,000 rows,
+# and fires 50 concurrent paged reads. SQLite admits one writer at a time, so only the server engines
+# show the outbox under real contention. Each scenario asserts correctness plus a per-engine
+# throughput floor or latency ceiling (Support/LoadEngine.cs carries the measurements). The engine is
+# chosen by MMCA_LOAD_ENGINE.
 #
 # Deliberately NOT part of ci.yml and NOT a required check: the project sits outside MMCA.Common.slnx,
 # so the solution-wide `dotnet test --solution` never discovers it, and a timing tier on shared
@@ -29,10 +32,16 @@ concurrency:
 
 jobs:
   load-tests:
-    name: Load tier (outbox throughput + paged queries at volume)
+    name: Load tier (${{ matrix.engine }}, outbox throughput + paged queries at volume)
     runs-on: ubuntu-latest
-    # A local full run takes about 15s plus the build; this bounds a hung processor or restore.
-    timeout-minutes: 20
+    # A local run takes about 15s (SQLite), 25s (PostgreSQL) or 100s (SQL Server) plus the build and
+    # the image pull; this bounds a hung processor, restore or container start.
+    timeout-minutes: 30
+    strategy:
+      # One engine's red must not cancel the others: each is its own trend line.
+      fail-fast: false
+      matrix:
+        engine: [sqlite, sqlserver, postgresql]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -59,7 +68,10 @@ jobs:
         run: dotnet build Tests/Performance/MMCA.Common.LoadTests/MMCA.Common.LoadTests.csproj -c Release --no-restore
 
       - name: Run load tests
+        # Ubuntu runners ship a Docker daemon, so the server engines' Testcontainers start with no
+        # extra setup; the SQLite run starts no container.
         env:
+          MMCA_LOAD_ENGINE: ${{ matrix.engine }}
           MMCA_LOAD_RESULTS_DIR: ${{ github.workspace }}/load-results
         run: Tests/Performance/MMCA.Common.LoadTests/bin/Release/net11.0/MMCA.Common.LoadTests
 
@@ -75,7 +87,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: load-test-results
+          name: load-test-results-${{ matrix.engine }}
           path: load-results/
           if-no-files-found: warn
           retention-days: 90

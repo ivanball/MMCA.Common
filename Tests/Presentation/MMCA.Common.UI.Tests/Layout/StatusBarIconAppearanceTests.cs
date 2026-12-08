@@ -26,9 +26,11 @@ public sealed class StatusBarIconAppearanceTests
     {
         var page = ReadEmbedded("MainPageBase.cs");
 
-        page.Should().Contain("if (UseDarkStatusBarIcons is not { } darkIcons)");
+        page.Should().Contain("if (UseDarkStatusBarIcons is { } darkStatusIcons)");
         page.Should().Contain("WindowCompat.GetInsetsController(window, decorView) is { } insetsController");
-        page.Should().Contain("insetsController.AppearanceLightStatusBars = darkIcons;");
+        page.Should().Contain("insetsController.AppearanceLightStatusBars = darkStatusIcons;");
+        page.Should().Contain("if (UseDarkNavigationBarIcons is { } darkNavigationIcons)");
+        page.Should().Contain("insetsController.AppearanceLightNavigationBars = darkNavigationIcons;");
     }
 
     [Fact]
@@ -37,7 +39,8 @@ public sealed class StatusBarIconAppearanceTests
         var page = ReadEmbedded("MainPageBase.cs");
 
         page.Should().Contain("app.RequestedThemeChanged += OnRequestedThemeChanged;");
-        page.Should().Contain("MainThread.BeginInvokeOnMainThread(ApplyStatusBarIconAppearance)");
+        page.Should().Contain("MainThread.BeginInvokeOnMainThread(ResyncSystemBars)");
+        page.Should().Contain("DecorView?.Post(ApplySystemBarAppearance)", "the platform re-applies its own bar appearance after a theme change, so it is applied again on the next frame (Run 22 D13)");
     }
 
     private static string ReadEmbedded(string logicalName)

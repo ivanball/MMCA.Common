@@ -34,6 +34,7 @@ using MMCA.Common.Infrastructure.Persistence.Repositories;
 using MMCA.Common.Infrastructure.Persistence.Repositories.Factory;
 using MMCA.Common.Infrastructure.Persistence.Tenancy;
 using MMCA.Common.Infrastructure.Storage;
+using MMCA.Common.Shared.Globalization;
 using MMCA.Common.Shared.Identifiers;
 
 namespace MMCA.Common.Infrastructure;
@@ -58,6 +59,11 @@ public static partial class DependencyInjection
         /// <returns>The service collection for chaining.</returns>
         public IServiceCollection AddInfrastructure(IConfiguration configuration)
         {
+            // The supported culture list (ADR-027) is a startup-initialized static source: the domain's
+            // preferred-culture invariant reads it without dependency injection. Absent means en-US + es.
+            SupportedCultures.Configure(
+                configuration.GetSection(SupportedCultures.ConfigurationKey).GetChildren().Select(static c => c.Value));
+
             services.TryAddSingleton<IEntityConfigurationAssemblyProvider, DefaultEntityConfigurationAssemblyProvider>();
             services.TryAddSingleton<IDataSourceService, DataSourceService>();
 
@@ -278,7 +284,7 @@ public static partial class DependencyInjection
             // Startup tripwire: an enabled NativePush section whose sender still resolves to the inert
             // core default means the vendor adapter call is missing (the implementation lives in
             // MMCA.Common.Azure, MMCA.Common.Aws or MMCA.Common.Gcp). Fails the host naming the call instead of letting it run with pushes
-            // dropped. An enabled Passkeys or MachineClients section without its registration call
+            // dropped. An enabled Passkeys, MachineClients or AuditTrail section without its registration call
             // fails the same way. FileStorage is deliberately not checked; CloudAdapterTripwire says why.
             services.AddOptions<Configuration.CloudAdapterTripwireOptions>().ValidateOnStart();
             services.TryAddEnumerable(

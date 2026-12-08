@@ -19,6 +19,11 @@
     <ProjectReference Include="..\MMCA.Common.Shared\MMCA.Common.Shared.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The one package Domain takes: PiiAttribute derives from DataClassificationAttribute, which
+         is what the extended logging source generator recognizes as a classified member, so a [Pii]
+         member logged through [LoggerMessage] reaches the redactor. A marker type with no behavior;
+         its own dependencies are DependencyInjection.Abstractions and ObjectPool. -->
+    <PackageReference Include="Microsoft.Extensions.Compliance.Abstractions" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\README.md" Pack="true" PackagePath="\" />

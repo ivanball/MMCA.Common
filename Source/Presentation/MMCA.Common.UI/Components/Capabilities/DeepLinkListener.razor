@@ -1,8 +1,10 @@
+@using Microsoft.Extensions.DependencyInjection
 @using Microsoft.Extensions.Logging
 @using MMCA.Common.UI.Services.Capabilities.Navigation
 @inject IDeepLinkDispatcher Dispatcher
 @inject NavigationManager Navigation
 @inject ILogger<DeepLinkListener> Logger
+@inject IServiceProvider Services
 @implements IDisposable
 
 @* Invisible component (ADR-042) — the Blazor end of the deep-link funnel. Rendered once in
@@ -25,7 +27,7 @@
         {
             try
             {
-                Navigation.NavigateTo(pendingRoute);
+                NavigateAndNotify(pendingRoute);
             }
             catch (Exception ex)
             {
@@ -39,11 +41,30 @@
 
     public void Dispose() => Dispatcher.RouteRequested -= OnRouteRequested;
 
+    /// <summary>
+    /// Navigates to the route, then tells the open page when only the fragment changed (U-48): the
+    /// MAUI WebView treats that as an anchor jump and raises no LocationChanged, so a page reading its
+    /// emailed link from the fragment would otherwise never see a second link.
+    /// </summary>
+    private void NavigateAndNotify(string route)
+    {
+        var current = new Uri(Navigation.Uri);
+        var target = Navigation.ToAbsoluteUri(route);
+
+        Navigation.NavigateTo(route);
+
+        if (SameRouteDeepLinkNotifier.IsFragmentOnlyChange(current, target))
+        {
+            // Resolved, not injected: a host or test without the capabilities registration still renders.
+            Services.GetService<SameRouteDeepLinkNotifier>()?.Notify(target.AbsoluteUri);
+        }
+    }
+
     private async void OnRouteRequested(object? sender, DeepLinkRouteEventArgs args)
     {
         try
         {
-            await InvokeAsync(() => Navigation.NavigateTo(args.Route));
+            await InvokeAsync(() => NavigateAndNotify(args.Route));
         }
         catch (ObjectDisposedException)
         {

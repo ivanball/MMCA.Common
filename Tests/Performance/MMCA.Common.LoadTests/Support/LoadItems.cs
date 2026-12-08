@@ -1,4 +1,6 @@
 using System.Globalization;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.Interfaces.Navigation;
 using MMCA.Common.Domain.Entities;
@@ -48,8 +50,24 @@ public sealed record LoadItemDTO : IBaseDTO<int>
     public int Quantity { get; init; }
 }
 
-/// <summary>Plain SQLite configuration through the framework's base class; no hand-added indexes.</summary>
-internal sealed class LoadItemConfiguration : EntityTypeConfigurationSqlite<LoadItem, int>;
+/// <summary>
+/// Plain configuration through the framework's base class; no hand-added indexes. It declares SQLite,
+/// and a SQL Server or PostgreSQL run configures only that engine, so the framework's resolver serves
+/// the entity from the configured engine (the unconfigured-engine substitution a single-engine host
+/// relies on). The override then applies that engine's own table and key mapping, so a server run
+/// measures the mapping an entity declared for that engine would get, not the SQLite one.
+/// </summary>
+internal sealed class LoadItemConfiguration : EntityTypeConfigurationSqlite<LoadItem, int>
+{
+    public override void Configure(EntityTypeBuilder<LoadItem> builder)
+    {
+        base.Configure(builder);
+        if (EffectiveEngine != DataSource.Sqlite)
+        {
+            ApplyEngineConventions(builder, EffectiveEngine);
+        }
+    }
+}
 
 /// <summary>The consumer-supplied mapper the query service's materialize-then-map path calls.</summary>
 internal sealed class LoadItemMapper : IEntityDTOMapper<LoadItem, LoadItemDTO, int>

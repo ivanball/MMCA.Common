@@ -84,6 +84,54 @@ public sealed class MauiSensitiveFileSaverTests : IDisposable
         _share.VerifyNoOtherCalls();
     }
 
+    // Run 22 O-11 (D14): Android calendar apps register only VIEW for text/calendar, so the share sheet
+    // offered none of them. A calendar file is opened for viewing first, and shared only when that fails.
+    [Theory]
+    [InlineData("text/calendar")]
+    [InlineData("text/calendar; charset=utf-8")]
+    [InlineData("TEXT/Calendar")]
+    public async Task SaveAsync_ACalendarFile_IsOpenedForViewing_NotShared(string contentType)
+    {
+        var viewer = new Mock<IStagedFileViewer>();
+        viewer
+            .Setup(x => x.TryViewAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var saver = new MauiSensitiveFileSaver(_share.Object, _folder, viewer.Object);
+
+        var presented = await saver.SaveAsync("session.ics", contentType, Payload, "Add to calendar");
+
+        presented.Should().BeTrue();
+        viewer.Verify(x => x.TryViewAsync("Add to calendar", Path.Combine(_folder.FolderPath, "session.ics"), contentType, It.IsAny<CancellationToken>()), Times.Once);
+        _share.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task SaveAsync_ACalendarFileNoAppOpens_FallsBackToTheShareSheet()
+    {
+        var viewer = new Mock<IStagedFileViewer>();
+        viewer
+            .Setup(x => x.TryViewAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var saver = new MauiSensitiveFileSaver(_share.Object, _folder, viewer.Object);
+
+        var presented = await saver.SaveAsync("session.ics", "text/calendar", Payload, "Add to calendar");
+
+        presented.Should().BeTrue();
+        _share.Verify(x => x.ShareFileAsync("Add to calendar", Path.Combine(_folder.FolderPath, "session.ics"), "text/calendar", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task SaveAsync_AnyOtherContentType_IsSharedWithoutViewing()
+    {
+        var viewer = new Mock<IStagedFileViewer>();
+        var saver = new MauiSensitiveFileSaver(_share.Object, _folder, viewer.Object);
+
+        await saver.SaveAsync("user-data-42.json", "application/json", Payload, "My data");
+
+        viewer.VerifyNoOtherCalls();
+        _share.Verify(x => x.ShareFileAsync("My data", It.IsAny<string>(), "application/json", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task Purge_RemovesTheFolderAndEverythingStagedInIt()
     {

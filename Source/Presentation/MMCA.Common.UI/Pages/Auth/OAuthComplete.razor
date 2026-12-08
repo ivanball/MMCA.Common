@@ -53,10 +53,24 @@
 
     private string? _error;
 
+    // The query this page last acted on. A native head re-delivers a completion deep link to the page
+    // already showing: the router keeps this component and only the query parameters change, so the
+    // page processes each new query once. It still runs after render, never in OnParametersSetAsync,
+    // because the flow-state store needs JS interop that a prerender does not have.
+    private string? _processedQuery;
+
+    // Set once a completion succeeded and the page is leaving: the query change that navigation raises
+    // is not a new completion URL.
+    private bool _completed;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender)
+        var query = string.Join('\n', Error, Code, State, ReturnUrl);
+        if (_completed || query == _processedQuery)
             return;
+
+        _processedQuery = query;
+        _error = null;
 
         if (!string.IsNullOrEmpty(Error))
         {
@@ -95,6 +109,7 @@
                 return;
             }
 
+            _completed = true;
             Navigation.NavigateTo(ReturnUrlProtector.Sanitize(ReturnUrl, "/"), forceLoad: true);
         }
         catch

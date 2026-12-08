@@ -49,6 +49,7 @@ MMCA.Common.AI.Chat.IChatGuardrail
 MMCA.Common.AI.Chat.IChatGuardrail.InspectRequestAsync(System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.ChatMessage!>! messages, Microsoft.Extensions.AI.ChatOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<MMCA.Common.AI.Chat.GuardrailVerdict>
 MMCA.Common.AI.Chat.IChatGuardrail.InspectResponseAsync(Microsoft.Extensions.AI.ChatResponse! response, Microsoft.Extensions.AI.ChatOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<MMCA.Common.AI.Chat.GuardrailVerdict>
 MMCA.Common.AI.Chat.IChatGuardrail.InspectStreamedUpdateAsync(Microsoft.Extensions.AI.ChatResponseUpdate! update, Microsoft.Extensions.AI.ChatOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<MMCA.Common.AI.Chat.GuardrailVerdict>
+MMCA.Common.AI.Chat.IChatGuardrail.StreamedHoldBackCharacters.get -> int
 MMCA.Common.AI.Chat.PromptTaggingChatClient
 MMCA.Common.AI.Chat.PromptTaggingChatClient.PromptTaggingChatClient(Microsoft.Extensions.AI.IChatClient! innerClient) -> void
 MMCA.Common.AI.Chat.UsageRecordingChatClient
@@ -61,6 +62,7 @@ MMCA.Common.AI.Guardrails.ContentPolicyGuardrail.InspectRequestAsync(System.Coll
 MMCA.Common.AI.Guardrails.ContentPolicyGuardrail.InspectResponseAsync(Microsoft.Extensions.AI.ChatResponse! response, Microsoft.Extensions.AI.ChatOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<MMCA.Common.AI.Chat.GuardrailVerdict>
 MMCA.Common.AI.Guardrails.ContentPolicyGuardrail.InspectStreamedUpdateAsync(Microsoft.Extensions.AI.ChatResponseUpdate! update, Microsoft.Extensions.AI.ChatOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<MMCA.Common.AI.Chat.GuardrailVerdict>
 MMCA.Common.AI.Guardrails.ContentPolicyGuardrail.Redact(System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.ChatMessage!>! messages) -> System.Collections.Generic.IReadOnlyList<Microsoft.Extensions.AI.ChatMessage!>!
+MMCA.Common.AI.Guardrails.ContentPolicyGuardrail.StreamedHoldBackCharacters.get -> int
 MMCA.Common.AI.Guardrails.ContentPolicyInjectionMode
 MMCA.Common.AI.Guardrails.ContentPolicyInjectionMode.Block = 1 -> MMCA.Common.AI.Guardrails.ContentPolicyInjectionMode
 MMCA.Common.AI.Guardrails.ContentPolicyInjectionMode.Off = 2 -> MMCA.Common.AI.Guardrails.ContentPolicyInjectionMode
@@ -75,6 +77,8 @@ MMCA.Common.AI.Guardrails.ContentPolicySettings.InjectionMode.get -> MMCA.Common
 MMCA.Common.AI.Guardrails.ContentPolicySettings.InjectionMode.init -> void
 MMCA.Common.AI.Guardrails.ContentPolicySettings.RedactionPlaceholder.get -> string!
 MMCA.Common.AI.Guardrails.ContentPolicySettings.RedactionPlaceholder.init -> void
+MMCA.Common.AI.Guardrails.ContentPolicySettings.StreamedHoldBackCharacters.get -> int
+MMCA.Common.AI.Guardrails.ContentPolicySettings.StreamedHoldBackCharacters.init -> void
 MMCA.Common.AI.Guardrails.ContentPolicySettings.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
 MMCA.Common.AI.Guardrails.GuardrailServiceCollectionExtensions
 MMCA.Common.AI.Guardrails.GuardrailServiceCollectionExtensions.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!)
@@ -122,6 +126,8 @@ const MMCA.Common.AI.Chat.GuardrailVerdict.UnspecifiedReason = "Blocked by a cha
 const MMCA.Common.AI.Guardrails.ChatToolPolicy.ConfirmedToolsPropertyKey = "mmca.tool.confirmed" -> string!
 const MMCA.Common.AI.Guardrails.ChatToolPolicy.ConsequentialPropertyKey = "mmca.tool.consequential" -> string!
 const MMCA.Common.AI.Guardrails.ContentPolicySettings.DefaultRedactionPlaceholder = "[redacted-instruction]" -> string!
+const MMCA.Common.AI.Guardrails.ContentPolicySettings.DefaultStreamedHoldBackCharacters = 128 -> int
+const MMCA.Common.AI.Guardrails.ContentPolicySettings.MaxStreamedHoldBackCharacters = 4096 -> int
 const MMCA.Common.AI.Guardrails.ContentPolicySettings.SectionName = "Ai:ContentPolicy" -> string!
 const MMCA.Common.AI.Observability.AiUsageMeter.CallDurationHistogramName = "mmca.ai.call.duration" -> string!
 const MMCA.Common.AI.Observability.AiUsageMeter.CanceledOutcome = "canceled" -> string!

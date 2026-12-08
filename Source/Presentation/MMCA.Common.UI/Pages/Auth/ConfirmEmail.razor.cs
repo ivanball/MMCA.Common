@@ -9,6 +9,7 @@ using MMCA.Common.UI.Pages.Auth.Links;
 using MMCA.Common.UI.Resources;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Capabilities;
+using MMCA.Common.UI.Services.Capabilities.Navigation;
 
 namespace MMCA.Common.UI.Pages.Auth;
 
@@ -58,7 +59,7 @@ public sealed partial class ConfirmEmail : IDisposable
     private bool _isBusy;
     private bool _attempted;
     private bool _disposed;
-    private bool _locationHandlerRegistered;
+    private LinkLocationSubscription? _locationSubscription;
     private bool _claimWithNewPassword;
     private string _currentPassword = string.Empty;
     private string _newPassword = string.Empty;
@@ -104,11 +105,7 @@ public sealed partial class ConfirmEmail : IDisposable
         }
 
         _disposed = true;
-        if (_locationHandlerRegistered)
-        {
-            Navigation.LocationChanged -= OnLocationChanged;
-        }
-
+        _locationSubscription?.Dispose();
         _cts.Cancel();
         _cts.Dispose();
     }
@@ -117,13 +114,11 @@ public sealed partial class ConfirmEmail : IDisposable
     /// <remarks>
     /// Listens for a new link opened in this tab while the page is already showing (for example after
     /// "send me a new one"): only the fragment or the query string changes, so the page is not rebuilt and
-    /// <see cref="OnAfterRenderAsync"/> never runs its first-render read again.
+    /// <see cref="OnAfterRenderAsync"/> never runs its first-render read again. In the app the deep-link
+    /// listener reports a fragment-only link, which the MAUI WebView raises no location change for.
     /// </remarks>
-    protected override void OnInitialized()
-    {
-        Navigation.LocationChanged += OnLocationChanged;
-        _locationHandlerRegistered = true;
-    }
+    protected override void OnInitialized() =>
+        _locationSubscription = new LinkLocationSubscription(Navigation, Services, OnLocationChanged);
 
     /// <inheritdoc />
     /// <remarks>

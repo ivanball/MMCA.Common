@@ -127,6 +127,25 @@ public sealed class OAuthCompleteTests : BunitTestBase
         cut.FindAll("[role=alert]").Should().ContainSingle("a later render does not re-run the completion");
     }
 
+    [Fact]
+    public async Task ASecondCompletionUrl_OnTheOpenPage_ReplacesTheText()
+    {
+        // A native head re-delivers the completion deep link to the page already showing: the router keeps the
+        // component and only its query parameters change, so the page must process the new query.
+        var cut = RenderAt("/auth/oauth-complete?error=access_denied");
+        await cut.WaitForAssertionAsync(() =>
+            cut.Find("[role=alert]").TextContent.Should().Contain("Authentication failed: access_denied"));
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/auth/oauth-complete?error=server_error");
+        await cut.WaitForAssertionAsync(() =>
+            cut.Find("[role=alert]").TextContent.Should().Contain("Authentication failed: server_error"));
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/auth/oauth-complete?state=s-2");
+        await cut.WaitForAssertionAsync(() =>
+            cut.Find("[role=alert]").TextContent.Should().Contain("Authentication failed: missing exchange code."));
+        VerifyNoExchange();
+    }
+
     private IRenderedComponent<OAuthComplete> RenderAt(string relativeUri)
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo(relativeUri);

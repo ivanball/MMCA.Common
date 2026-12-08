@@ -24,10 +24,9 @@ public sealed class OutboxThroughputLoadTests
     // Enqueue in chunks, as many requests would, rather than one 10,000-row SaveChanges.
     private const int EnqueueChunkSize = 500;
 
-    // Floor on messages dispatched per second over the dispatch window (first publish to last).
-    // Measured locally (i9-14900K, Windows, Release build, 2026-10-01): 1,792 / 1,775 / 1,783 msg/s on
-    // the three reference runs, worst 1,564 across 25 runs. Floor = about 1/3 of the worst run.
-    private const double MinMessagesPerSecond = 500;
+    // Floor on messages dispatched per second over the dispatch window (first publish to last): per
+    // engine, with its measurements, in LoadEngine.
+    private static readonly double MinMessagesPerSecond = LoadEngine.Floors.MinMessagesPerSecond;
 
     // Generous bound on the whole drain, so a stalled processor fails the run instead of hanging it.
     private static readonly TimeSpan DrainTimeout = TimeSpan.FromMinutes(5);
@@ -86,6 +85,7 @@ public sealed class OutboxThroughputLoadTests
             new
             {
                 scenario = "outbox-throughput",
+                engine = LoadEngine.Name,
                 messages = MessageCount,
                 enqueueSeconds = LoadResults.Round(enqueue.Elapsed.TotalSeconds),
                 dispatchWindowSeconds = LoadResults.Round(window.TotalSeconds),

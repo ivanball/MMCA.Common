@@ -535,4 +535,256 @@
   <data name="Transaction.CommitOutcomeUnknown" xml:space="preserve">
     <value>The change may or may not have been saved: the commit failed after it was sent. Check the current state before trying again.</value>
   </data>
+  <data name="ChangePassword.CurrentPassword.Required" xml:space="preserve">
+    <value>Current password is required.</value>
+  </data>
+  <data name="ChangePassword.NewPassword.Required" xml:space="preserve">
+    <value>Password is required.</value>
+  </data>
+  <data name="ChangePassword.NewPassword.MinLength" xml:space="preserve">
+    <value>Password must be at least 8 characters.</value>
+  </data>
+  <data name="ChangePassword.NewPassword.MaxLength" xml:space="preserve">
+    <value>Password cannot be longer than 128 characters.</value>
+  </data>
+  <data name="ChangePassword.NewPassword.Uppercase" xml:space="preserve">
+    <value>Password must contain at least one uppercase letter.</value>
+  </data>
+  <data name="ChangePassword.NewPassword.Lowercase" xml:space="preserve">
+    <value>Password must contain at least one lowercase letter.</value>
+  </data>
+  <data name="ChangePassword.NewPassword.Digit" xml:space="preserve">
+    <value>Password must contain at least one digit.</value>
+  </data>
+  <data name="ChangePassword.NewPassword.SpecialCharacter" xml:space="preserve">
+    <value>Password must contain at least one special character.</value>
+  </data>
+  <data name="Register.Email.Required" xml:space="preserve">
+    <value>You must enter a Email</value>
+  </data>
+  <data name="Register.Email.Invalid" xml:space="preserve">
+    <value>You must enter a valid Email</value>
+  </data>
+  <data name="Register.Email.MaxLength" xml:space="preserve">
+    <value>Email cannot be longer than 100 characters</value>
+  </data>
+  <data name="Register.Password.Required" xml:space="preserve">
+    <value>Password is required.</value>
+  </data>
+  <data name="Register.Password.MinLength" xml:space="preserve">
+    <value>Password must be at least 8 characters.</value>
+  </data>
+  <data name="Register.Password.MaxLength" xml:space="preserve">
+    <value>Password cannot be longer than 128 characters.</value>
+  </data>
+  <data name="Register.Password.Uppercase" xml:space="preserve">
+    <value>Password must contain at least one uppercase letter.</value>
+  </data>
+  <data name="Register.Password.Lowercase" xml:space="preserve">
+    <value>Password must contain at least one lowercase letter.</value>
+  </data>
+  <data name="Register.Password.Digit" xml:space="preserve">
+    <value>Password must contain at least one digit.</value>
+  </data>
+  <data name="Register.Password.SpecialCharacter" xml:space="preserve">
+    <value>Password must contain at least one special character.</value>
+  </data>
+  <data name="Register.FirstName.Required" xml:space="preserve">
+    <value>You must enter a First name</value>
+  </data>
+  <data name="Register.FirstName.MaxLength" xml:space="preserve">
+    <value>First name cannot be longer than 100 characters</value>
+  </data>
+  <data name="Register.LastName.Required" xml:space="preserve">
+    <value>You must enter a Last name</value>
+  </data>
+  <data name="Register.LastName.MaxLength" xml:space="preserve">
+    <value>Last name cannot be longer than 100 characters</value>
+  </data>
+  <data name="User.Preferences.Required" xml:space="preserve">
+    <value>Preferences are required.</value>
+  </data>
+  <data name="User.PreferredCulture.Invalid" xml:space="preserve">
+    <value>Culture is not supported.</value>
+  </data>
+  <data name="Address.AddressLine1.Required" xml:space="preserve">
+    <value>You must enter an Address Line 1</value>
+  </data>
+  <data name="Address.AddressLine1.MaxLength" xml:space="preserve">
+    <value>Address Line 1 cannot be longer than 200 characters</value>
+  </data>
+  <data name="Address.AddressLine2.MaxLength" xml:space="preserve">
+    <value>Address Line 2 cannot be longer than 200 characters</value>
+  </data>
+  <data name="Address.City.MaxLength" xml:space="preserve">
+    <value>City cannot be longer than 100 characters</value>
+  </data>
+  <data name="Address.State.MaxLength" xml:space="preserve">
+    <value>State cannot be longer than 100 characters</value>
+  </data>
+  <data name="Address.ZipCode.MaxLength" xml:space="preserve">
+    <value>Zip Code cannot be longer than 20 characters</value>
+  </data>
+  <data name="Address.Country.MaxLength" xml:space="preserve">
+    <value>Country cannot be longer than 100 characters</value>
+  </data>
+  <data name="Login.Email.Required" xml:space="preserve">
+    <value>Email is required.</value>
+  </data>
+  <data name="Login.Email.MaxLength" xml:space="preserve">
+    <value>Email cannot be longer than 100 characters.</value>
+  </data>
+  <data name="Login.Email.Invalid" xml:space="preserve">
+    <value>A valid email address is required.</value>
+  </data>
+  <data name="Login.Password.Required" xml:space="preserve">
+    <value>Password is required.</value>
+  </data>
+  <data name="Login.Password.MaxLength" xml:space="preserve">
+    <value>Password cannot be longer than 1024 characters.</value>
+  </data>
+  <data name="Login.TwoFactorCode.MaxLength" xml:space="preserve">
+    <value>The two-factor code is not valid.</value>
+  </data>
+  <data name="RefreshToken.AccessToken.Required" xml:space="preserve">
+    <value>Access token is required.</value>
+  </data>
+  <data name="RefreshToken.RefreshToken.Required" xml:space="preserve">
+    <value>Refresh token is required.</value>
+  </data>
+  <data name="ForgotPassword.Email.Required" xml:space="preserve">
+    <value>Email is required.</value>
+  </data>
+  <data name="ForgotPassword.Email.Invalid" xml:space="preserve">
+    <value>A valid email address is required.</value>
+  </data>
+  <data name="ResetPassword.Email.Required" xml:space="preserve">
+    <value>Email is required.</value>
+  </data>
+  <data name="ResetPassword.Email.Invalid" xml:space="preserve">
+    <value>A valid email address is required.</value>
+  </data>
+  <data name="ResetPassword.Token.Required" xml:space="preserve">
+    <value>Reset token is required.</value>
+  </data>
+  <data name="ResetPassword.NewPassword.Required" xml:space="preserve">
+    <value>Password is required.</value>
+  </data>
+  <data name="ResetPassword.NewPassword.MinLength" xml:space="preserve">
+    <value>Password must be at least 8 characters.</value>
+  </data>
+  <data name="ResetPassword.NewPassword.MaxLength" xml:space="preserve">
+    <value>Password cannot be longer than 128 characters.</value>
+  </data>
+  <data name="ResetPassword.NewPassword.Uppercase" xml:space="preserve">
+    <value>Password must contain at least one uppercase letter.</value>
+  </data>
+  <data name="ResetPassword.NewPassword.Lowercase" xml:space="preserve">
+    <value>Password must contain at least one lowercase letter.</value>
+  </data>
+  <data name="ResetPassword.NewPassword.Digit" xml:space="preserve">
+    <value>Password must contain at least one digit.</value>
+  </data>
+  <data name="ResetPassword.NewPassword.SpecialCharacter" xml:space="preserve">
+    <value>Password must contain at least one special character.</value>
+  </data>
+  <data name="SendEmailConfirmation.Email.Required" xml:space="preserve">
+    <value>Email is required.</value>
+  </data>
+  <data name="SendEmailConfirmation.Email.Invalid" xml:space="preserve">
+    <value>A valid email address is required.</value>
+  </data>
+  <data name="ConfirmEmail.Email.Required" xml:space="preserve">
+    <value>Email is required.</value>
+  </data>
+  <data name="ConfirmEmail.Email.Invalid" xml:space="preserve">
+    <value>A valid email address is required.</value>
+  </data>
+  <data name="ConfirmEmail.Token.Required" xml:space="preserve">
+    <value>A confirmation token is required.</value>
+  </data>
+  <data name="ConfirmEmail.CurrentPassword.MaxLength" xml:space="preserve">
+    <value>Password cannot be longer than 1024 characters.</value>
+  </data>
+  <data name="ConfirmEmail.NewPassword.NotAllowed" xml:space="preserve">
+    <value>Enter either your current password or a new password, not both.</value>
+  </data>
+  <data name="ConfirmEmail.NewPassword.Required" xml:space="preserve">
+    <value>Password is required.</value>
+  </data>
+  <data name="ConfirmEmail.NewPassword.MinLength" xml:space="preserve">
+    <value>Password must be at least 8 characters.</value>
+  </data>
+  <data name="ConfirmEmail.NewPassword.MaxLength" xml:space="preserve">
+    <value>Password cannot be longer than 128 characters.</value>
+  </data>
+  <data name="ConfirmEmail.NewPassword.Uppercase" xml:space="preserve">
+    <value>Password must contain at least one uppercase letter.</value>
+  </data>
+  <data name="ConfirmEmail.NewPassword.Lowercase" xml:space="preserve">
+    <value>Password must contain at least one lowercase letter.</value>
+  </data>
+  <data name="ConfirmEmail.NewPassword.Digit" xml:space="preserve">
+    <value>Password must contain at least one digit.</value>
+  </data>
+  <data name="ConfirmEmail.NewPassword.SpecialCharacter" xml:space="preserve">
+    <value>Password must contain at least one special character.</value>
+  </data>
+  <data name="SendSignInLink.Email.Required" xml:space="preserve">
+    <value>Email is required.</value>
+  </data>
+  <data name="SendSignInLink.Email.Invalid" xml:space="preserve">
+    <value>A valid email address is required.</value>
+  </data>
+  <data name="RedeemSignInLink.Email.Required" xml:space="preserve">
+    <value>Email is required.</value>
+  </data>
+  <data name="RedeemSignInLink.Email.Invalid" xml:space="preserve">
+    <value>A valid email address is required.</value>
+  </data>
+  <data name="RedeemSignInLink.Token.Required" xml:space="preserve">
+    <value>A sign-in token is required.</value>
+  </data>
+  <data name="TwoFactorCode.Code.Required" xml:space="preserve">
+    <value>A two-factor code is required.</value>
+  </data>
+  <data name="TwoFactorCode.Code.MaxLength" xml:space="preserve">
+    <value>The two-factor code is not valid.</value>
+  </data>
+  <data name="SetUserRoles.Roles.Required" xml:space="preserve">
+    <value>A role list is required.</value>
+  </data>
+  <data name="SetUserRoles.RoleName.Required" xml:space="preserve">
+    <value>A role name cannot be empty.</value>
+  </data>
+  <data name="SetUserRoles.RoleName.MaxLength" xml:space="preserve">
+    <value>A role name cannot exceed 64 characters.</value>
+  </data>
+  <data name="SetRolePermissions.Permissions.Required" xml:space="preserve">
+    <value>A permission list is required.</value>
+  </data>
+  <data name="SetRolePermissions.PermissionName.Required" xml:space="preserve">
+    <value>A permission name cannot be empty.</value>
+  </data>
+  <data name="SetRolePermissions.PermissionName.MaxLength" xml:space="preserve">
+    <value>A permission name cannot exceed 128 characters.</value>
+  </data>
+  <data name="SendPushNotification.Title.Required" xml:space="preserve">
+    <value>Notification title is required.</value>
+  </data>
+  <data name="SendPushNotification.Title.MaxLength" xml:space="preserve">
+    <value>Notification title cannot exceed 200 characters.</value>
+  </data>
+  <data name="SendPushNotification.Body.Required" xml:space="preserve">
+    <value>Notification body is required.</value>
+  </data>
+  <data name="SendPushNotification.Body.MaxLength" xml:space="preserve">
+    <value>Notification body cannot exceed 2000 characters.</value>
+  </data>
+  <data name="SendPushNotification.ScopeKey.MaxLength" xml:space="preserve">
+    <value>Notification scope key cannot exceed 128 characters.</value>
+  </data>
+  <data name="SendPushNotification.ScopeKey.Invalid" xml:space="preserve">
+    <value>Notification scope key must have the form event:{id} or session:{id}.</value>
+  </data>
 </root>

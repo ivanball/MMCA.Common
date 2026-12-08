@@ -1,4 +1,9 @@
 ﻿#nullable enable
+MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase
+MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase.AddedCultureTranslationTestsBase() -> void
+MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase.AddedCultures_ShouldTranslate_EveryFrameworkResource() -> void
+MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase.AddedCultures_ShouldTranslate_TheHostsOwnResources() -> void
+MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase.HostSettingsFiles_ShouldAll_Exist() -> void
 MMCA.Common.Testing.Architecture.AggregateConventionTestsBase
 MMCA.Common.Testing.Architecture.AggregateConventionTestsBase.AggregateConventionTestsBase() -> void
 MMCA.Common.Testing.Architecture.AggregateConventionTestsBase.AggregateRoots_ShouldHave_NoPublicConstructors() -> void
@@ -344,6 +349,9 @@ MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase
 MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.GovernedPageSet_IsNotEmpty() -> void
 MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.GovernedPages_RequireDeclaredPermission() -> void
 MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.PagePermissionRouteAuthorizationTestsBase() -> void
+MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase
+MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.PerMessageLogLevelTestsBase() -> void
+MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.Per_message_pipeline_logs_stay_below_Information() -> void
 MMCA.Common.Testing.Architecture.PermissionCoverageTestsBase
 MMCA.Common.Testing.Architecture.PermissionCoverageTestsBase.NamedPermissions_ShouldBe_GrantedToARole() -> void
 MMCA.Common.Testing.Architecture.PermissionCoverageTestsBase.PermissionCoverageTestsBase() -> void
@@ -367,6 +375,7 @@ MMCA.Common.Testing.Architecture.ProcessTimeoutConventionTestsBase.ProcessTimeou
 MMCA.Common.Testing.Architecture.ProtoContractTestsBase
 MMCA.Common.Testing.Architecture.ProtoContractTestsBase.ProtoContractTestsBase() -> void
 MMCA.Common.Testing.Architecture.ProtoContractTestsBase.ProtoContracts_ShouldMatch_TheFrozenSnapshot() -> void
+MMCA.Common.Testing.Architecture.ProtoContractTestsBase.ProtoContracts_ShouldNotBreak_ThePublishedContract() -> void
 MMCA.Common.Testing.Architecture.ProtoContractTestsBase.ProtoFiles_ShouldList_EveryContractsProto() -> void
 MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase
 MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.PublicCachedReadControllers() -> System.Collections.Generic.IEnumerable<System.Type!>!
@@ -375,6 +384,20 @@ MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.PublicCachedRead
 MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.ReadScopeOverrides() -> System.Collections.Generic.IEnumerable<string!>!
 MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.ReviewedReadScopeOverrides_HaveNoStaleEntries() -> void
 MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.ScannedPublicCachedReadControllers_MeetTheFloor() -> void
+MMCA.Common.Testing.Architecture.PublishedProtoContract
+MMCA.Common.Testing.Architecture.PublishedProtoContract.<Clone>$() -> MMCA.Common.Testing.Architecture.PublishedProtoContract!
+MMCA.Common.Testing.Architecture.PublishedProtoContract.Commit.get -> string?
+MMCA.Common.Testing.Architecture.PublishedProtoContract.Commit.init -> void
+MMCA.Common.Testing.Architecture.PublishedProtoContract.Contract.get -> System.Collections.Generic.IReadOnlyList<string!>!
+MMCA.Common.Testing.Architecture.PublishedProtoContract.Contract.init -> void
+MMCA.Common.Testing.Architecture.PublishedProtoContract.Deconstruct(out string! Ref, out string? Commit, out System.Collections.Generic.IReadOnlyList<string!>! Contract, out string? UnavailableReason) -> void
+MMCA.Common.Testing.Architecture.PublishedProtoContract.Equals(MMCA.Common.Testing.Architecture.PublishedProtoContract? other) -> bool
+MMCA.Common.Testing.Architecture.PublishedProtoContract.IsAvailable.get -> bool
+MMCA.Common.Testing.Architecture.PublishedProtoContract.PublishedProtoContract(string! Ref, string? Commit, System.Collections.Generic.IReadOnlyList<string!>! Contract, string? UnavailableReason) -> void
+MMCA.Common.Testing.Architecture.PublishedProtoContract.Ref.get -> string!
+MMCA.Common.Testing.Architecture.PublishedProtoContract.Ref.init -> void
+MMCA.Common.Testing.Architecture.PublishedProtoContract.UnavailableReason.get -> string?
+MMCA.Common.Testing.Architecture.PublishedProtoContract.UnavailableReason.init -> void
 MMCA.Common.Testing.Architecture.QueryHandlerReadRepositoryTestsBase
 MMCA.Common.Testing.Architecture.QueryHandlerReadRepositoryTestsBase.QueryHandlerReadRepositoryTestsBase() -> void
 MMCA.Common.Testing.Architecture.QueryHandlerReadRepositoryTestsBase.QueryHandlers_ShouldUseReadRepositories() -> void
@@ -388,6 +411,10 @@ MMCA.Common.Testing.Architecture.RouteAuthorizationTestsBase
 MMCA.Common.Testing.Architecture.RouteAuthorizationTestsBase.GovernedPageSet_IsNotEmpty() -> void
 MMCA.Common.Testing.Architecture.RouteAuthorizationTestsBase.GovernedPages_RequireDeclaredRole() -> void
 MMCA.Common.Testing.Architecture.RouteAuthorizationTestsBase.RouteAuthorizationTestsBase() -> void
+MMCA.Common.Testing.Architecture.ServiceCallCycleTestsBase
+MMCA.Common.Testing.Architecture.ServiceCallCycleTestsBase.ServiceCallCycleTestsBase() -> void
+MMCA.Common.Testing.Architecture.ServiceCallCycleTestsBase.ServiceCallGraph_ShouldHave_NoUnapprovedCycles() -> void
+MMCA.Common.Testing.Architecture.ServiceCallCycleTestsBase.ServiceHostDirectories_ShouldAll_Exist() -> void
 MMCA.Common.Testing.Architecture.ServiceContractPurityTestsBase
 MMCA.Common.Testing.Architecture.ServiceContractPurityTestsBase.ServiceContractPurityTestsBase() -> void
 MMCA.Common.Testing.Architecture.ServiceContractPurityTestsBase.ServiceContracts_ShouldNotDependOn_ServiceInternals() -> void
@@ -438,6 +465,10 @@ MMCA.Common.Testing.Architecture.ValidationErrorCodeTestsBase.ValidationErrorCod
 MMCA.Common.Testing.Architecture.WebAssetsRestoreTestsBase
 MMCA.Common.Testing.Architecture.WebAssetsRestoreTestsBase.Locked_Blazor_projects_state_web_assets() -> void
 MMCA.Common.Testing.Architecture.WebAssetsRestoreTestsBase.WebAssetsRestoreTestsBase() -> void
+abstract MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase.FrameworkCultures.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+abstract MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase.FrameworkResourceTranslations.get -> System.Collections.Generic.IReadOnlyDictionary<System.Type!, System.Collections.Generic.IReadOnlyCollection<System.Type!>!>!
+abstract MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase.HostSettingsFiles.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+abstract MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase.SolutionFileName.get -> string!
 abstract MMCA.Common.Testing.Architecture.AggregateConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.AiDependencyIsolationTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.AnonymousEndpointTestsBase.AllowedAnonymousEndpoints.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
@@ -511,6 +542,9 @@ abstract MMCA.Common.Testing.Architecture.PageHeadingTestsBase.MinimumRoutablePa
 abstract MMCA.Common.Testing.Architecture.PageHeadingTestsBase.RepoRoot.get -> string!
 abstract MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.RequiredPermissionFor(System.Type! pageType) -> string?
 abstract MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.TargetAssembly.get -> System.Reflection.Assembly!
+abstract MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.AllowedInformationLogs.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+abstract MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.PipelineAssemblies.get -> System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>!
+abstract MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.PipelineNamespaces.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 abstract MMCA.Common.Testing.Architecture.PermissionCoverageTestsBase.DeclaredPermissions.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 abstract MMCA.Common.Testing.Architecture.PermissionCoverageTestsBase.TargetAssemblies.get -> System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>!
 abstract MMCA.Common.Testing.Architecture.PiiConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
@@ -527,6 +561,9 @@ abstract MMCA.Common.Testing.Architecture.RawSqlConventionTestsBase.Map.get -> M
 abstract MMCA.Common.Testing.Architecture.RouteAuthorizationTestsBase.IsGovernedPage(System.Type! pageType) -> bool
 abstract MMCA.Common.Testing.Architecture.RouteAuthorizationTestsBase.RequiredRole.get -> string!
 abstract MMCA.Common.Testing.Architecture.RouteAuthorizationTestsBase.TargetAssembly.get -> System.Reflection.Assembly!
+abstract MMCA.Common.Testing.Architecture.ServiceCallCycleTestsBase.ContractsDirectories.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+abstract MMCA.Common.Testing.Architecture.ServiceCallCycleTestsBase.ServiceHostDirectories.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+abstract MMCA.Common.Testing.Architecture.ServiceCallCycleTestsBase.SolutionFileName.get -> string!
 abstract MMCA.Common.Testing.Architecture.ServiceContractPurityTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.SharedLayerTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.SliceCohesionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
@@ -543,6 +580,7 @@ abstract MMCA.Common.Testing.Architecture.ValidationErrorCodeTestsBase.Map.get -
 abstract MMCA.Common.Testing.Architecture.WebAssetsRestoreTestsBase.RepoRoot.get -> string!
 const MMCA.Common.Testing.Architecture.ArchitectureRules.GovernedAiPackageNamespace = "MMCA.Common.AI" -> string!
 const MMCA.Common.Testing.Architecture.ArchitectureRules.GovernedAiPackagePrefix = "MMCA.Common.AI." -> string!
+const MMCA.Common.Testing.Architecture.ArchitectureRules.PublishedContractRefVariable = "MMCA_PUBLISHED_CONTRACT_REF" -> string!
 const MMCA.Common.Testing.Architecture.ArchitectureRules.ServiceContractAttributeFullName = "MMCA.Common.Shared.Abstractions.ServiceContractAttribute" -> string!
 const MMCA.Common.Testing.Architecture.FormsConventionTestsBase.ChangePasswordCardTag = "<ChangePasswordCard" -> string!
 const MMCA.Common.Testing.Architecture.IntegrationEventContractTestsBase.SnapshotOutputVariable = "MMCA_CONTRACT_SNAPSHOT_OUT" -> string!
@@ -552,6 +590,9 @@ const MMCA.Common.Testing.Architecture.MessageBusBackpressureTestsBase.PrefetchC
 override MMCA.Common.Testing.Architecture.LayerRef.Equals(object? obj) -> bool
 override MMCA.Common.Testing.Architecture.LayerRef.GetHashCode() -> int
 override MMCA.Common.Testing.Architecture.LayerRef.ToString() -> string!
+override MMCA.Common.Testing.Architecture.PublishedProtoContract.Equals(object? obj) -> bool
+override MMCA.Common.Testing.Architecture.PublishedProtoContract.GetHashCode() -> int
+override MMCA.Common.Testing.Architecture.PublishedProtoContract.ToString() -> string!
 static MMCA.Common.Testing.Architecture.AnonymousEndpointTestsBase.IsController(System.Type! type) -> bool
 static MMCA.Common.Testing.Architecture.AnonymousEndpointTestsBase.IsRoutableComponent(System.Type! type) -> bool
 static MMCA.Common.Testing.Architecture.AnonymousEndpointTestsBase.IsScannedEndpointType(System.Type! type) -> bool
@@ -570,12 +611,16 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.ApplicationDoesNotDepe
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ApplicationLayersDeclareHandlers(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ApplicationServicesDoNotInjectHandlers(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ApplicationServicesRespectConstructorArity(MMCA.Common.Testing.Architecture.IArchitectureMap! map, int maxParameters = 8) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.AssertNoBreakingProtoChanges(System.Collections.Generic.IReadOnlyCollection<string!>! publishedContract, System.Collections.Generic.IReadOnlyCollection<string!>! currentContract, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! acceptedBreakingChanges) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.AssertNoUnapprovedServiceCallCycles(System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>! graph, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! allowedCycles) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.AssertProtoContract(System.Collections.Generic.IEnumerable<string!>! absoluteProtoPaths, System.Collections.Generic.IReadOnlyCollection<string!>! frozenContracts) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.AsyncMethodsDeclareTrailingCancellationToken(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<string!>? exemptMethods = null) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.AuditedSecretsAreMarked(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.AuditedSecretsAreMarked(System.Collections.Generic.IEnumerable<System.Type!>! types) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.BuildIntegrationEventContract(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> System.Collections.Generic.List<string!>!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.BuildProtoContract(System.Collections.Generic.IEnumerable<string!>! absoluteProtoPaths) -> System.Collections.Generic.List<string!>!
+static MMCA.Common.Testing.Architecture.ArchitectureRules.BuildPublishedProtoContract(string! repoRoot, System.Collections.Generic.IReadOnlyCollection<string!>! protoRelativePaths, string! publishedRef) -> MMCA.Common.Testing.Architecture.PublishedProtoContract!
+static MMCA.Common.Testing.Architecture.ArchitectureRules.BuildServiceCallGraph(string! repoRoot, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! serviceHostDirectories, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! contractsDirectories) -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.CacheInvalidatingCommandsUseEntityKeyedMarker(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<System.Type!>! allowedCustomPrefixTypes) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.CascadingForeignKeysAreExplicitlyOptedIn(object! model) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.CloudNeutralAssembliesNameNoVendorType(System.Collections.Generic.IEnumerable<System.Reflection.Assembly!>! assemblies, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyCollection<string!>!>! allowedPrefixes) -> void
@@ -626,8 +671,11 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.EventNamesAreUnique(MM
 static MMCA.Common.Testing.Architecture.ArchitectureRules.EventUpcastersHaveUniqueSourceTypes(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.EventUpcastersIncreaseSchemaVersion(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.FeatureFlagsDeclareLifetime(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.FindBreakingProtoChanges(System.Collections.Generic.IReadOnlyCollection<string!>! publishedContract, System.Collections.Generic.IReadOnlyCollection<string!>! currentContract) -> System.Collections.Generic.IReadOnlyList<string!>!
+static MMCA.Common.Testing.Architecture.ArchitectureRules.FindServiceCallCycles(System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>! graph) -> System.Collections.Generic.IReadOnlyList<string!>!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.FoldersStayNarrow(string! repoRoot, int maxDirectFiles, System.Collections.Generic.IReadOnlyCollection<string!>! exemptFolderSuffixes) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ForwardedJwtBearerAudienceIsFailClosed(System.Collections.Generic.IReadOnlyCollection<string!>! sourceRoots, int minimumCalls) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.FrameworkResourcesAreTranslated(System.Collections.Generic.IReadOnlyCollection<string!>! addedCultures, System.Collections.Generic.IReadOnlyDictionary<System.Type!, System.Collections.Generic.IReadOnlyCollection<System.Type!>!>! frameworkResourceTranslations) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.GovernedAiPackageStaysBehindInfrastructure(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.GrpcDoesNotDependOnApplication(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.GrpcDoesNotDependOnDomain(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
@@ -681,6 +729,7 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.PageE2EAllowlistHasNoS
 static MMCA.Common.Testing.Architecture.ArchitectureRules.PageHeadingViolation(string! relativePath, string! razor, System.Collections.Generic.IReadOnlyCollection<string!>! headingComponents, int? expectedOwnHeadings = null) -> string?
 static MMCA.Common.Testing.Architecture.ArchitectureRules.PageRouteCount(string! repoRoot, string! sourceRoot) -> int
 static MMCA.Common.Testing.Architecture.ArchitectureRules.PagesHaveE2ETests(string! repoRoot, string! sourceRoot, System.Collections.Generic.IReadOnlyCollection<string!>! e2eSourceRoots, System.Collections.Generic.IReadOnlyCollection<string!>! allowedUntestedRoutes) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.PerMessageLogsStayBelowInformation(System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>! assemblies, System.Collections.Generic.IReadOnlyCollection<string!>! pipelineNamespaces, System.Collections.Generic.IReadOnlyCollection<string!>! perMessagePlaceholders, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! allowedInformationLogs) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.PiiInventoryRowsMapToPiiMembers(System.Collections.Generic.IEnumerable<System.Reflection.Assembly!>! assemblies, string! privacyPolicyMarkdown) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.PiiMembersHaveInventoryRows(System.Collections.Generic.IEnumerable<System.Reflection.Assembly!>! assemblies, string! privacyPolicyMarkdown) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.PostActionsDeclareIdempotencyIntent(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
@@ -690,8 +739,10 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.QueriesHaveQuerySuffix
 static MMCA.Common.Testing.Architecture.ArchitectureRules.QueryHandlersReturnResult(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.QueryHandlersUseReadRepositories(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<string!>! allowedTypesAndNamespaces) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.RazorMarkupCarriesNoInlineStyles(System.Collections.Generic.IReadOnlyCollection<string!>! markupRoots, int minimumRazorFiles, System.Collections.Generic.IReadOnlyCollection<string!>? allowedViolations = null) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.ReadConfiguredCultures(string! repoRoot, System.Collections.Generic.IEnumerable<string!>! settingsFiles) -> System.Collections.Generic.IReadOnlyList<string!>!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ReadOverridesDoNotRedeclarePublicCaching(System.Collections.Generic.IEnumerable<System.Type!>! controllerTypes) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.RepositoriesHaveRepositorySuffix(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.ResolvePublishedContractRef(string! defaultRef) -> string!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ResourceTranslationsAreComplete(System.Collections.Generic.IReadOnlyCollection<string!>! requiredCultures, int minimumBaseResources = 0) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.RoutablePagesRenderExactlyOneH1(System.Collections.Generic.IReadOnlyCollection<string!>! markupRoots, int minimumPages, System.Collections.Generic.IReadOnlyCollection<string!>! headingComponents, System.Collections.Generic.IReadOnlyDictionary<string!, int>? branchedHeadingPages = null, System.Collections.Generic.IReadOnlyCollection<string!>? pagesWithoutHeading = null) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ServiceContractImplementationsAreNotPublic(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<string!>! allowedPublicImplementations) -> void
@@ -732,6 +783,9 @@ static MMCA.Common.Testing.Architecture.MessageBusBackpressureTestsBase.Check(st
 static MMCA.Common.Testing.Architecture.ObservabilityConventionTestsBase.HeadingNamesAlert(string! heading, string! key) -> bool
 static MMCA.Common.Testing.Architecture.PageHeadingTestsBase.FrameworkHeadingComponents.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.RequiresPermission(System.Type! type, string! permission) -> bool
+static MMCA.Common.Testing.Architecture.PublishedProtoContract.Unavailable(string! reference, string! reason) -> MMCA.Common.Testing.Architecture.PublishedProtoContract!
+static MMCA.Common.Testing.Architecture.PublishedProtoContract.operator !=(MMCA.Common.Testing.Architecture.PublishedProtoContract? left, MMCA.Common.Testing.Architecture.PublishedProtoContract? right) -> bool
+static MMCA.Common.Testing.Architecture.PublishedProtoContract.operator ==(MMCA.Common.Testing.Architecture.PublishedProtoContract? left, MMCA.Common.Testing.Architecture.PublishedProtoContract? right) -> bool
 static MMCA.Common.Testing.Architecture.RouteAuthorizationTestsBase.HasAuthorizeAttribute(System.Type! type) -> bool
 static MMCA.Common.Testing.Architecture.RouteAuthorizationTestsBase.IsRoutablePage(System.Type! type) -> bool
 static MMCA.Common.Testing.Architecture.RouteAuthorizationTestsBase.RequiresRole(System.Type! type, string! role) -> bool
@@ -739,6 +793,7 @@ static MMCA.Common.Testing.Architecture.RouteAuthorizationTestsBase.Routes(Syste
 static MMCA.Common.Testing.Architecture.StateManagementConventionTestsBase.FindSingletonStateRegistrations(string! sourceDir, out int scannedUiFiles) -> System.Collections.Generic.IReadOnlyList<string!>!
 static readonly MMCA.Common.Testing.Architecture.ArchitectureRules.CloudVendorAssemblyPrefixes -> System.Collections.Generic.IReadOnlyList<string!>!
 static readonly MMCA.Common.Testing.Architecture.ArchitectureRules.CloudVendorDependencies -> System.Collections.Generic.IReadOnlyList<string!>!
+static readonly MMCA.Common.Testing.Architecture.ArchitectureRules.DefaultPerMessageLogPlaceholders -> System.Collections.Generic.IReadOnlyList<string!>!
 static readonly MMCA.Common.Testing.Architecture.ArchitectureRules.ForbiddenDomainDependencies -> System.Collections.Generic.IReadOnlyList<string!>!
 static readonly MMCA.Common.Testing.Architecture.ArchitectureRules.LanguageModelDependencies -> System.Collections.Generic.IReadOnlyList<string!>!
 static readonly MMCA.Common.Testing.Architecture.ArchitectureRules.RestrictedCryptographyPrimitives -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -819,6 +874,7 @@ virtual MMCA.Common.Testing.Architecture.PageHeadingTestsBase.HeadingComponents.
 virtual MMCA.Common.Testing.Architecture.PageHeadingTestsBase.MarkupRoots.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.PageHeadingTestsBase.PagesWithoutHeading.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.PagePermissionRouteAuthorizationTestsBase.MinimumGovernedPages.get -> int
+virtual MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.PerMessagePlaceholders.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.PermissionCoverageTestsBase.AdditionalReferencedPermissions.get -> System.Collections.Generic.IEnumerable<string!>!
 virtual MMCA.Common.Testing.Architecture.PermissionCoverageTestsBase.MinimumNamedPermissions.get -> int
 virtual MMCA.Common.Testing.Architecture.PiiConventionTestsBase.AnonymizableSamples.get -> System.Collections.Generic.IReadOnlyDictionary<System.Type!, System.Func<object!>!>!
@@ -828,6 +884,8 @@ virtual MMCA.Common.Testing.Architecture.PiiConventionTestsBase.PersonalDataName
 virtual MMCA.Common.Testing.Architecture.PiiConventionTestsBase.PersonalDataTypes.get -> System.Collections.Generic.IEnumerable<System.Type!>!
 virtual MMCA.Common.Testing.Architecture.PiiConventionTestsBase.UnmarkedPersonalDataAllowList.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 virtual MMCA.Common.Testing.Architecture.ProcessTimeoutConventionTestsBase.MinimumTimeoutCommands.get -> int
+virtual MMCA.Common.Testing.Architecture.ProtoContractTestsBase.AcceptedBreakingChanges.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+virtual MMCA.Common.Testing.Architecture.ProtoContractTestsBase.PublishedContractRef.get -> string!
 virtual MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.MinimumScannedControllers.get -> int
 virtual MMCA.Common.Testing.Architecture.PublicCachedReadScopeTestsBase.ReviewedReadScopeOverrides.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.QueryHandlerReadRepositoryTestsBase.AllowedHandlers.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
@@ -837,6 +895,7 @@ virtual MMCA.Common.Testing.Architecture.RawQueryableConventionTestsBase.RepoRoo
 virtual MMCA.Common.Testing.Architecture.RawSqlConventionTestsBase.AllowedFiles.get -> System.Collections.Generic.IReadOnlyList<string!>!
 virtual MMCA.Common.Testing.Architecture.RawSqlConventionTestsBase.ScannedSourceDirectories() -> System.Collections.Generic.IEnumerable<string!>!
 virtual MMCA.Common.Testing.Architecture.RouteAuthorizationTestsBase.MinimumGovernedPages.get -> int
+virtual MMCA.Common.Testing.Architecture.ServiceCallCycleTestsBase.AllowedCycles.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 virtual MMCA.Common.Testing.Architecture.SharedLayerTestsBase.ModuleSharedSourceDirectories() -> System.Collections.Generic.IEnumerable<string!>!
 virtual MMCA.Common.Testing.Architecture.SoftDeleteEnforcementTestsBase.AllowedHardDeleteTypes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.SoftDeleteEnforcementTestsBase.AllowedParameterlessIgnoreQueryFiltersTypes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!

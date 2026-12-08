@@ -45,7 +45,29 @@ public abstract class MainPageBase : ContentPage
     /// </summary>
     protected virtual bool? UseDarkStatusBarIcons => null;
 
+    /// <summary>
+    /// Whether the Android navigation bar draws dark icons (<see langword="true"/>), light icons
+    /// (<see langword="false"/>), or is left as the platform theme sets it (<see langword="null"/>, the
+    /// default). Applied with <see cref="UseDarkStatusBarIcons"/>, at attach and on every app theme
+    /// change. The other platforms ignore it.
+    /// </summary>
+    protected virtual bool? UseDarkNavigationBarIcons => null;
+
 #if ANDROID
+    /// <summary>
+    /// The system-bar re-sync hook (Run 22 D13): runs before the bar icon appearance is applied, when
+    /// the page attaches and on every app theme change, immediately and again on the next frame,
+    /// because the platform re-applies its theme's bar appearance (the navigation-bar scrim among it)
+    /// after a theme change. Override it to restore what the head set at startup, for example by
+    /// calling <c>EdgeToEdge.Enable</c> again with the head's <c>SystemBarStyle</c>. Does nothing by
+    /// default. Android only.
+    /// </summary>
+    /// <param name="activity">The current activity.</param>
+    /// <param name="theme">The app theme now in effect.</param>
+    protected virtual void OnSystemBarsResync(Android.App.Activity activity, AppTheme theme)
+    {
+    }
+
     private bool _statusBarHookAttached;
     private bool _statusBarAppearanceHooked;
 
@@ -62,7 +84,7 @@ public abstract class MainPageBase : ContentPage
             return;
         }
 
-        ApplyStatusBarIconAppearance();
+        ResyncSystemBars();
         if (!_statusBarAppearanceHooked && Application.Current is { } app)
         {
             _statusBarAppearanceHooked = true;
@@ -71,29 +93,48 @@ public abstract class MainPageBase : ContentPage
     }
 
     private void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e) =>
-        MainThread.BeginInvokeOnMainThread(ApplyStatusBarIconAppearance);
+        MainThread.BeginInvokeOnMainThread(ResyncSystemBars);
 
     /// <summary>
-    /// Applies <see cref="UseDarkStatusBarIcons"/> through the window's insets controller
-    /// (<c>AppearanceLightStatusBars</c>: a light status bar is one drawn with dark icons). Does
-    /// nothing when the override answers <see langword="null"/> or no activity window exists yet.
+    /// Applies the bar appearance now and once more on the next frame, after the platform has
+    /// re-applied its theme's own bar appearance.
     /// </summary>
-    private void ApplyStatusBarIconAppearance()
+    private void ResyncSystemBars()
     {
-        if (UseDarkStatusBarIcons is not { } darkIcons)
+        ApplySystemBarAppearance();
+        Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.Window?.DecorView?.Post(ApplySystemBarAppearance);
+    }
+
+    /// <summary>
+    /// Applies <see cref="UseDarkStatusBarIcons"/> and <see cref="UseDarkNavigationBarIcons"/> through
+    /// the window's insets controller (<c>AppearanceLight*Bars</c>: a light bar is one drawn with dark
+    /// icons), after running <see cref="OnSystemBarsResync"/>. Does nothing when no activity window exists
+    /// yet; an override answering <see langword="null"/> leaves its bar as the platform set it.
+    /// </summary>
+    private void ApplySystemBarAppearance()
+    {
+        var activity = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
+        var window = activity?.Window;
+        if (activity is null || window?.DecorView is not { } decorView)
         {
             return;
         }
 
-        var window = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.Window;
-        if (window?.DecorView is not { } decorView)
-        {
-            return;
-        }
+        // The hook first: an override that re-runs EdgeToEdge.Enable resets the icon appearance, which
+        // the overrides below then set.
+        OnSystemBarsResync(activity, Application.Current?.RequestedTheme ?? AppTheme.Unspecified);
 
         if (AndroidX.Core.View.WindowCompat.GetInsetsController(window, decorView) is { } insetsController)
         {
-            insetsController.AppearanceLightStatusBars = darkIcons;
+            if (UseDarkStatusBarIcons is { } darkStatusIcons)
+            {
+                insetsController.AppearanceLightStatusBars = darkStatusIcons;
+            }
+
+            if (UseDarkNavigationBarIcons is { } darkNavigationIcons)
+            {
+                insetsController.AppearanceLightNavigationBars = darkNavigationIcons;
+            }
         }
     }
 
@@ -124,11 +165,19 @@ public abstract class MainPageBase : ContentPage
     /// <c>max(env(safe-area-inset-top), var(--mmca-status-bar-fallback, 0px))</c>. The other platforms
     /// report the inset reliably, so only Android sends it. The navigation bar takes the same route
     /// (<c>MmcaNavigationBar/&lt;css px&gt;</c>, <c>--mmca-navigation-bar-fallback</c>): the system
-    /// resolves its height for the active mode, three-button or gesture.
+    /// resolves its height for the active mode, three-button or gesture. It also turns on pinch-zoom.
     /// </summary>
     private static void OnHostWebViewInitialized(object? sender, Microsoft.AspNetCore.Components.WebView.BlazorWebViewInitializedEventArgs e)
     {
         var webView = e.WebView;
+
+        // Pinch-zoom (WCAG 1.4.4). The page's viewport meta allows zoom, but the Android web view zooms
+        // only when its settings support it; the built-in controls carry the gesture, and their
+        // on-screen buttons stay hidden.
+        webView.Settings.SetSupportZoom(true);
+        webView.Settings.BuiltInZoomControls = true;
+        webView.Settings.DisplayZoomControls = false;
+
         var resources = webView.Resources;
         if (resources is null)
         {

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.UI.Pages.Auth.Links;
 using MMCA.Common.UI.Services.Capabilities;
+using MMCA.Common.UI.Services.Capabilities.Navigation;
 
 namespace MMCA.Common.UI.Pages.Auth;
 
@@ -16,12 +17,7 @@ public partial class ResetPassword : IAsyncDisposable
     public ValueTask DisposeAsync()
     {
         _disposed = true;
-        if (_locationHandlerRegistered)
-        {
-            _locationHandlerRegistered = false;
-            Navigation.LocationChanged -= OnLocationChanged;
-        }
-
+        _locationSubscription?.Dispose();
         GC.SuppressFinalize(this);
         return ValueTask.CompletedTask;
     }
@@ -31,13 +27,11 @@ public partial class ResetPassword : IAsyncDisposable
     /// A new link opened in this tab while the page is already showing (for example after "send me a new
     /// one") only changes the fragment or the query string, so the page is not rebuilt and the
     /// first-render read never runs again. Its values replace the stale ones, exactly as in a fresh tab,
-    /// and reading it scrubs the new single-use token from the address bar.
+    /// and reading it scrubs the new single-use token from the address bar. In the app the deep-link
+    /// listener reports a fragment-only link, which the MAUI WebView raises no location change for.
     /// </remarks>
-    protected override void OnInitialized()
-    {
-        Navigation.LocationChanged += OnLocationChanged;
-        _locationHandlerRegistered = true;
-    }
+    protected override void OnInitialized() =>
+        _locationSubscription = new LinkLocationSubscription(Navigation, Services, OnLocationChanged);
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {

@@ -1,6 +1,8 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth.Passkeys;
 using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
@@ -63,6 +65,59 @@ public sealed class CloudAdapterTripwireTests
     public void PasskeysNotEnabled_StaysSilent(string enabled) =>
         Validate(new() { ["Passkeys:Enabled"] = enabled, ["Passkeys:RelyingPartyId"] = "example.test" })
             .Succeeded.Should().BeTrue();
+
+    [Fact]
+    public void AuditTrailEnabled_WithoutAddAuditTrail_FailsNamingIt()
+    {
+        var result = Validate(new() { ["AuditTrail:Enabled"] = "true" });
+
+        result.Failed.Should().BeTrue("ApplicationDbContext resolves the trail interceptor with GetService, so an enabled section without the call records nothing and says nothing");
+        result.FailureMessage.Should().Contain("AuditTrail:Enabled").And.Contain("AddAuditTrail(configuration)");
+    }
+
+    [Fact]
+    public void AuditTrailEnabled_WithAddAuditTrail_Succeeds()
+    {
+        var settings = new Dictionary<string, string?>(StringComparer.Ordinal) { ["AuditTrail:Enabled"] = "true" };
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddSingleton(TimeProvider.System);
+        services.AddAuditTrail(configuration);
+        using var provider = services.BuildServiceProvider();
+
+        new CloudAdapterTripwire(provider).Validate(Options.DefaultName, new CloudAdapterTripwireOptions())
+            .Succeeded.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("false")]
+    [InlineData("")]
+    public void AuditTrailNotEnabled_StaysSilent(string enabled) =>
+        Validate(new() { ["AuditTrail:Enabled"] = enabled, ["AuditTrail:RetentionDays"] = "30" })
+            .Succeeded.Should().BeTrue();
+
+    [Fact]
+    public async Task AuditTrailEnabled_WithoutAddAuditTrail_FailsHostStartupNamingIt()
+    {
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            ["AuditTrail:Enabled"] = "true",
+            ["ConnectionStrings:SqliteConnectionString"] = "Data Source=:memory:",
+        });
+        builder.Services.AddInfrastructure(builder.Configuration);
+
+        // Only the options validation is under test: the background services AddInfrastructure adds
+        // need the application layer, which this host does not register.
+        builder.Services.RemoveAll<IHostedService>();
+        using var host = builder.Build();
+
+        var start = async () => await host.StartAsync(TestContext.Current.CancellationToken);
+
+        (await start.Should().ThrowAsync<OptionsValidationException>())
+            .Which.Message.Should().Contain("AuditTrail:Enabled").And.Contain("AddAuditTrail(configuration)");
+    }
 
     [Fact]
     public void FileStorageConfigured_WithTheNullDefault_StaysSilent() =>

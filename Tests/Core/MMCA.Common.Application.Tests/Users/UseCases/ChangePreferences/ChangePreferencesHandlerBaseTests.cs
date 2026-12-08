@@ -34,6 +34,22 @@ public sealed class ChangePreferencesHandlerBaseTests
     }
 
     [Fact]
+    public async Task HandleAsync_WhenRequestMissing_ReturnsTheValidatorCodeWithoutLoading()
+    {
+        var (sut, mocks) = CreateSut();
+
+        Result result = await sut.HandleAsync(new TestChangePreferencesCommand(1, null!));
+
+        result.IsFailure.Should().BeTrue();
+        result.Errors.Should().ContainSingle(e =>
+            e.Type == ErrorType.Validation
+            && e.Code == "User.Preferences.Required"
+            && e.Source == nameof(TestChangePreferencesHandler));
+        mocks.Repository.Verify(x => x.GetByIdAsync(It.IsAny<UserIdentifierType>(), It.IsAny<CancellationToken>()), Times.Never);
+        mocks.UnitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task HandleAsync_WhenOnlyCultureSupplied_KeepsStoredTheme()
     {
         var (sut, mocks) = CreateSut();

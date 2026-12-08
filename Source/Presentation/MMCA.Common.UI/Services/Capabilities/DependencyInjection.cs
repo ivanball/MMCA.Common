@@ -92,6 +92,9 @@ public static class DependencyInjection
             // Web heads have no native publishers, so the shared buffer is inert there.
             services.TryAddSingleton<IDeepLinkDispatcher, DeepLinkDispatcher>();
 
+            // Per circuit or WebView: the open page's signal for a fragment-only deep link (U-48).
+            services.TryAddScoped<SameRouteDeepLinkNotifier>();
+
             // Same contract, same reason: the native window's background/foreground callbacks run
             // outside any scope, and the app-lock overlay listens for them so it can re-arm.
             services.TryAddSingleton<IAppLifecycleNotifier, AppLifecycleNotifier>();

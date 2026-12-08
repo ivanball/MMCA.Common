@@ -5,6 +5,7 @@ using MMCA.Common.Application.Auth.MachineClients;
 using MMCA.Common.Application.Auth.Passkeys;
 using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
 using MMCA.Common.Infrastructure.Notifications.Push;
+using MMCA.Common.Infrastructure.Persistence.AuditTrail;
 using MMCA.Common.Infrastructure.Storage;
 
 namespace MMCA.Common.Infrastructure.Configuration;
@@ -12,7 +13,7 @@ namespace MMCA.Common.Infrastructure.Configuration;
 /// <summary>
 /// Fails host startup when the configuration switches on a capability whose implementation lives in a
 /// vendor adapter package or an opt-in registration call that was never made (native push, passkeys,
-/// machine clients), so the inert core default or no implementation at all is in place.
+/// machine clients, the audit trail), so the inert core default or no implementation at all is in place.
 /// <para>
 /// The core packages are cloud-neutral: native push resolves to <see cref="NullNativePushSender"/>
 /// until an adapter swaps it. That default is deliberately quiet (a push is dropped), which is right
@@ -49,6 +50,14 @@ internal sealed class CloudAdapterTripwire(IServiceProvider serviceProvider) : I
     /// </summary>
     internal const string MachineClientsEnabledKey = "MachineClients:Enabled";
 
+    /// <summary>
+    /// The configuration key that switches the entity change-history trail on. The trail's interceptor,
+    /// model contributor and reader are registered only by <c>AddAuditTrail</c>, and
+    /// <c>ApplicationDbContext</c> resolves the interceptor with <c>GetService</c>, so an enabled section
+    /// without that call is silent: no table, no rows, no error.
+    /// </summary>
+    internal const string AuditTrailEnabledKey = "AuditTrail:Enabled";
+
     /// <inheritdoc />
     public ValidateOptionsResult Validate(string? name, CloudAdapterTripwireOptions options)
     {
@@ -75,6 +84,8 @@ internal sealed class CloudAdapterTripwire(IServiceProvider serviceProvider) : I
                     "MachineClients:Enabled is true, but machine clients are not registered, so the token endpoint and every machine-client route would answer 404. Call services.AddMachineClients(configuration) and register the app's IServiceAccountProvisioner.");
             }
 
+            AddAuditTrailFailure(configuration, scope.ServiceProvider, failures);
+
             if (IsSwitchedOn(configuration, NativePushEnabledKey)
                 && scope.ServiceProvider.GetService<INativePushSender>() is null or NullNativePushSender)
             {
@@ -84,6 +95,22 @@ internal sealed class CloudAdapterTripwire(IServiceProvider serviceProvider) : I
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
+
+    /// <summary>
+    /// Adds the audit-trail failure when <see cref="AuditTrailEnabledKey"/> is on but <c>AddAuditTrail</c>
+    /// never ran (its interceptor is the registration the save pipeline looks for).
+    /// </summary>
+    /// <param name="configuration">The host configuration.</param>
+    /// <param name="services">The scoped provider to ask.</param>
+    /// <param name="failures">The failures collected so far.</param>
+    private static void AddAuditTrailFailure(IConfiguration configuration, IServiceProvider services, List<string> failures)
+    {
+        if (IsSwitchedOn(configuration, AuditTrailEnabledKey) && !IsRegistered<AuditTrailSaveChangesInterceptor>(services))
+        {
+            failures.Add(
+                "AuditTrail:Enabled is true, but the audit trail is not registered, so no change is recorded and the AuditTrailEntries table is never mapped. Call services.AddAuditTrail(configuration) (and AddScheduledJobs with Scheduler:Enabled for retention).");
+        }
     }
 
     /// <summary>Whether the boolean switch at <paramref name="key"/> is set to true.</summary>

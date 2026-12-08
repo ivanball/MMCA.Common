@@ -58,4 +58,21 @@ public interface IChatGuardrail
         ChatResponseUpdate update,
         ChatOptions? options,
         CancellationToken cancellationToken) => ValueTask.FromResult(GuardrailVerdict.Allow);
+
+    /// <summary>
+    /// How many trailing characters of a streamed answer this guardrail needs held back unreleased,
+    /// so that a rule matching across two updates still sees the match whole. <c>0</c> by default,
+    /// which keeps the per-update behavior: each update is inspected on its own and released at once.
+    /// </summary>
+    /// <remarks>
+    /// When any registered guardrail reports a window greater than <c>0</c>,
+    /// <see cref="GuardrailChatClient"/> releases an update only once its text has left the largest
+    /// window, and hands each guardrail that reported a window the update with the last N characters
+    /// before it (still unreleased) prepended as a leading <see cref="TextContent"/>, so
+    /// <see cref="ChatResponseUpdate.Text"/> reads as that tail joined to the fragment. A guardrail
+    /// reporting <c>0</c> keeps receiving the update exactly as the provider produced it. A block
+    /// ends the stream before any held update is released. A match longer than the window can
+    /// straddle text already released and is not seen whole.
+    /// </remarks>
+    int StreamedHoldBackCharacters => 0;
 }

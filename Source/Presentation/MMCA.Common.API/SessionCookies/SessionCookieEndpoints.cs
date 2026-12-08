@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -50,7 +51,7 @@ public static class SessionCookieEndpoints
             {
                 if (IsCrossSite(httpContext.Request))
                 {
-                    return Results.StatusCode(StatusCodes.Status403Forbidden);
+                    return Forbidden(httpContext);
                 }
 
                 if (httpContext.RequestServices.GetService<ICookieSessionEnder>() is { } ender)
@@ -84,7 +85,7 @@ public static class SessionCookieEndpoints
             {
                 if (IsCrossSite(httpContext.Request))
                 {
-                    return Results.StatusCode(StatusCodes.Status403Forbidden);
+                    return Forbidden(httpContext);
                 }
 
                 // A live view-as overlay (ADR-137, written only on a proxy host) is what the browser is
@@ -112,6 +113,20 @@ public static class SessionCookieEndpoints
 
             return endpoints;
         }
+    }
+
+    // The refusal answers 403 as sent. A Blazor Web host re-executes a bodiless error status as its
+    // /not-found page (UseStatusCodePagesWithReExecute), which turned the DELETE into a 302 to /login
+    // (the fallback challenge) and the POST into a 400 (the component endpoint's antiforgery check).
+    // The same-origin API proxy switches status pages off the same way.
+    private static IResult Forbidden(HttpContext httpContext)
+    {
+        if (httpContext.Features.Get<IStatusCodePagesFeature>() is { } statusCodePages)
+        {
+            statusCodePages.Enabled = false;
+        }
+
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
     }
 
     // Reject obvious cross-site requests (defense-in-depth alongside the cookies' configured SameSite,

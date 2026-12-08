@@ -200,7 +200,7 @@ jobs:
           path: coverage.unit.${{ matrix.tfm }}.cobertura.xml
           if-no-files-found: warn
 
-  # The gates that need no build (workflow lint, FACTS drift, vulnerability audit), beside the
+  # The gates that need no build (workflow lint, FACTS drift, vulnerability audit, licence scan), beside the
   # framework legs instead of in front of them.
   build-and-test-checks:
     name: build-and-test (facts + audit)
@@ -254,6 +254,18 @@ jobs:
         with:
           solution: MMCA.Common.slnx
           # Restore above already resolved this solution's graph in locked mode; read it as-is.
+          no-restore: 'true'
+
+      - name: Scan package licences (fail on a licence not on the reviewed allow-list)
+        if: needs.changes.outputs.code == 'true'
+        # Every package of the restored graph, direct and transitive, must carry a licence on
+        # .github/license-allowlist.txt, read from its .nuspec (no network). Fails CLOSED. The logic
+        # lives in the composite action so a consumer runs the same scan over its own allow-list.
+        uses: ./.github/actions/license-scan
+        with:
+          solution: MMCA.Common.slnx
+          allow-list: .github/license-allowlist.txt
+          report-path: license-report.tsv
           no-restore: 'true'
 
   # The required context (branch protection names `build-and-test`). It runs after every leg, even a

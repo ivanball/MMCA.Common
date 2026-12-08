@@ -12,8 +12,8 @@ namespace MMCA.Common.UI.Globalization;
 /// </summary>
 /// <remarks>
 /// Two categories (one / other) cover every culture the framework ships today
-/// (<c>SupportedCultures.All</c>: English and Spanish, both of which use the Germanic one/other
-/// split). A language with more CLDR categories (Polish, Russian, Arabic) needs a category selector
+/// (<c>SupportedCultures.FrameworkCultures</c>: English and Spanish, both of which use the Germanic one/other
+/// split), and any culture a host adds with the same split. A language with more CLDR categories (Polish, Russian, Arabic) needs a category selector
 /// rather than more suffixes, which is a deliberate later step: the call site does not change when
 /// that lands, only the key this resolver picks.
 /// </remarks>

@@ -1,0 +1,33 @@
+# Reviewed licence allow-list for MMCA.Common's NuGet graph (MMCA.Common.slnx, direct and
+# transitive), read by .github/actions/license-scan in the build-and-test (facts + audit) job.
+#
+# One entry per line: an exact licence key, or package:<id> to accept one reviewed package whatever
+# its key. A key is the package's SPDX expression, file:<id> for a licence shipped as a file inside
+# the package, or url:<licenseUrl> for a package that declares only the deprecated licenseUrl.
+# A new key, a new file licence or a new package with a non-permissive licence fails the scan until
+# someone reads the licence and adds it here WITH the reason.
+#
+# Reviewed 2026-12-07 against the restored graph (586 package versions).
+
+# Permissive SPDX licences.
+MIT
+Apache-2.0
+BSD-3-Clause
+ISC                                   # libsodium
+PostgreSQL                            # Npgsql and Npgsql.EntityFrameworkCore.PostgreSQL (BSD/MIT-style)
+
+# Disjunction: the recipient may choose either licence, and this repository takes Apache-2.0.
+Apache-2.0 OR MPL-2.0                 # RabbitMQ.Client
+
+# File licences, each read in its package.
+file:Apache.Arrow                     # Apache License 2.0 text
+file:Fractions                        # BSD-style (copyright notice and disclaimer)
+file:SQLite                           # SQLite is public domain
+file:Microsoft.Data.SqlClient.SNI.runtime        # Microsoft Software License Terms: the native SNI runtime of Microsoft.Data.SqlClient, redistributable with it
+file:Microsoft.Identity.Client.NativeInterop     # Microsoft Software License Terms: MSAL's native broker interop, pulled by Azure.Identity
+file:Microsoft.Testing.Extensions.Retry          # Microsoft Testing Platform Tools licence: test-run retry extension, test projects only, never shipped
+
+# Owner-approved 2026-12-07, per package only: not permissive, so they are NOT allowed as licence
+# keys (a second package under the same licence still fails the scan).
+package:Deque.AxeCore.Commons         # MPL-2.0, weak (file-level) copyleft. The axe-core engine of MMCA.Common.Testing.E2E, shipped unmodified; MPL obligations attach to modified MPL files only. Test package only.
+file:SonarAnalyzer.CSharp             # Sonar Source-Available License v1.0, not OSI open source (non-compete clause). Build-time analyzer only (PrivateAssets=all), never redistributed.

@@ -58,6 +58,7 @@ public static class DependencyInjection
             // transition (so the next account on this device never finds it), then shared. The folder is
             // validated here, at composition, rather than on the first export.
             services.AddSingleton(new SensitiveFileStagingFolder(sensitiveFileStagingFolderName));
+            services.AddSingleton<IStagedFileViewer, MauiStagedFileViewer>();
             services.AddSingleton<ISensitiveFileSaver, MauiSensitiveFileSaver>();
             services.AddSingleton<IMauiInitializeService, SensitiveFileStagingPurgeInitializer>();
             services.TryAddEnumerable(

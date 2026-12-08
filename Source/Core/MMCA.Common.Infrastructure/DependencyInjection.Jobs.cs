@@ -95,7 +95,8 @@ public static partial class DependencyInjection
         /// <c>AuditTrail:Enabled</c> is true, so a host can ship the registration and enable it per
         /// environment. A host that never calls this gets no trail table and an unchanged save
         /// pipeline, because <c>ApplicationDbContext</c> resolves the interceptor with
-        /// <c>GetService</c> and finds nothing.
+        /// <c>GetService</c> and finds nothing. Setting <c>AuditTrail:Enabled</c> without this call
+        /// therefore fails startup (the <c>AddInfrastructure</c> startup tripwire), naming this call.
         /// </para>
         /// <para>
         /// <b>Retention needs the scheduler.</b> This registers <c>AuditTrailCleanupJob</c>, but a

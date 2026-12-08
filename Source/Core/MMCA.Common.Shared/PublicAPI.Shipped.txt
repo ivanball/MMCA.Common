@@ -1104,6 +1104,7 @@ const MMCA.Common.Shared.Auth.Responses.SignInEndReasons.ViewAsEnded = "ViewAsEn
 const MMCA.Common.Shared.Concurrency.KeyedSemaphoreStripe.DefaultWidth = 256 -> int
 const MMCA.Common.Shared.FeatureFlags.FeatureFlagAttribute.RemoveByFormat = "yyyy-MM-dd" -> string!
 const MMCA.Common.Shared.FeatureFlags.FeatureFlagRegistry.FeatureClassSuffix = "Features" -> string!
+const MMCA.Common.Shared.Globalization.SupportedCultures.ConfigurationKey = "Localization:SupportedCultures" -> string!
 const MMCA.Common.Shared.Globalization.SupportedCultures.Default = "en-US" -> string!
 const MMCA.Common.Shared.Globalization.SupportedCultures.PseudoLocale = "qps-Ploc" -> string!
 const MMCA.Common.Shared.Http.CommitOutcomeUnknown.Code = "Transaction.CommitOutcomeUnknown" -> string!
@@ -1543,9 +1544,12 @@ static MMCA.Common.Shared.FeatureFlags.FeatureFlagStatusResponse.operator ==(MMC
 static MMCA.Common.Shared.FeatureFlags.SetFeatureFlagOverrideRequest.operator !=(MMCA.Common.Shared.FeatureFlags.SetFeatureFlagOverrideRequest? left, MMCA.Common.Shared.FeatureFlags.SetFeatureFlagOverrideRequest? right) -> bool
 static MMCA.Common.Shared.FeatureFlags.SetFeatureFlagOverrideRequest.operator ==(MMCA.Common.Shared.FeatureFlags.SetFeatureFlagOverrideRequest? left, MMCA.Common.Shared.FeatureFlags.SetFeatureFlagOverrideRequest? right) -> bool
 static MMCA.Common.Shared.Globalization.SupportedCultures.All.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static MMCA.Common.Shared.Globalization.SupportedCultures.Configure(System.Collections.Generic.IEnumerable<string?>? cultures) -> void
+static MMCA.Common.Shared.Globalization.SupportedCultures.FrameworkCultures.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static MMCA.Common.Shared.Globalization.SupportedCultures.IsPseudoLocale(string? culture) -> bool
 static MMCA.Common.Shared.Globalization.SupportedCultures.IsSupported(string? culture) -> bool
 static MMCA.Common.Shared.Globalization.SupportedCultures.ResolveClosest(string? culture) -> string!
+static MMCA.Common.Shared.Globalization.SupportedCultures.Validate(System.Collections.Generic.IReadOnlyCollection<string!>! cultures) -> System.Collections.Generic.IReadOnlyList<string!>!
 static MMCA.Common.Shared.Http.CommitOutcomeUnknown.Is(MMCA.Common.Shared.Abstractions.Error! error) -> bool
 static MMCA.Common.Shared.Http.CommitOutcomeUnknown.Is(MMCA.Common.Shared.Abstractions.Result! result) -> bool
 static MMCA.Common.Shared.Http.CommitOutcomeUnknown.Is(System.Net.Http.HttpResponseMessage! response) -> bool

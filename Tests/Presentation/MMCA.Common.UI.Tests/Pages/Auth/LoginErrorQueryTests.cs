@@ -127,6 +127,25 @@ public sealed class LoginErrorQueryTests : BunitTestBase
     public void TheTransportLevelCodes_KeepTheirExistingMessages(string errorCode, string expected) =>
         AlertTextFor(errorCode).Should().Be(expected);
 
+    // Run 22 U-23 (D12): a throttled challenge or callback opened as a page is redirected here by the
+    // limiter's OnRejected with oauth_throttled, and the user reads why, in either language.
+    [Fact]
+    public void TheThrottledCode_SaysToWait_InEnglishAndSpanish()
+    {
+        AlertTextFor("oauth_throttled").Should().Be("Too many sign-in attempts from this network. Wait a minute and try again.");
+
+        var previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = new CultureInfo("es-ES");
+        try
+        {
+            AlertTextFor("oauth_throttled").Should().Be("Demasiados intentos de inicio de sesi\u00F3n desde esta red. Espera un minuto e int\u00E9ntalo de nuevo.");
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
     [Theory]
     [InlineData("Auth.AccountLocked")]
     [InlineData("Auth.ExternalProviderAlreadyLinked")]

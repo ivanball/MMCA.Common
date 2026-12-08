@@ -32,7 +32,86 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
-## [Unreleased]
+## [1.339.0] - 2026-12-07
+
+**Breaking (validation wire codes):** the framework request validators answer under framework-namespaced codes (`<Request>.<Property>.<Rule>`) instead of the generic codes synthesized from a bare property name, and the shared `AddressValidator` answers under `Address.<Field>.<Rule>` wherever the address sits. A generic code such as `Email.Required` or `Title.Required` is also what a consumer's own validator emits, and the error localizer translates by code in every culture, so a framework resource key under it would have replaced the consumer's message. Every new code carries an English key equal to the message the rule shows today (an English response reads as before) and a Spanish key in `ErrorResources.es.resx`. Messages, status codes and `target` values are unchanged; only `code` moves. The address rule classes (`AddressLine1Rules<T>`, `AddressLine2Rules<T>`, `CityRules<T>`, `StateRules<T>`, `ZipCodeRules<T>`, `CountryRules<T>`) gain an optional `codePrefix` constructor parameter (source compatible; recompile), and without one keep the old codes. `ChangePreferencesHandlerBase` refuses a missing request with `User.Preferences.Required` (the code its validator uses) instead of failing on a null reference.
+
+| Validator | Old code | New code |
+|---|---|---|
+| `LoginRequestValidator` | `Email.Required` | `Login.Email.Required` |
+| | `Email.MaxLength` | `Login.Email.MaxLength` |
+| | `Email.Email` | `Login.Email.Invalid` |
+| | `Password.Required` | `Login.Password.Required` |
+| | `Password.MaxLength` | `Login.Password.MaxLength` |
+| | `TwoFactorCode.MaxLength` | `Login.TwoFactorCode.MaxLength` |
+| `RefreshTokenRequestValidator` | `AccessToken.Required` | `RefreshToken.AccessToken.Required` |
+| | `RefreshToken.Required` | `RefreshToken.RefreshToken.Required` |
+| `ForgotPasswordRequestValidator` | `Email.Required` | `ForgotPassword.Email.Required` |
+| | `Email.Email` | `ForgotPassword.Email.Invalid` |
+| `ResetPasswordRequestValidator` | `Email.Required` | `ResetPassword.Email.Required` |
+| | `Email.Email` | `ResetPassword.Email.Invalid` |
+| | `Token.Required` | `ResetPassword.Token.Required` |
+| | `NewPassword.Required` | `ResetPassword.NewPassword.Required` |
+| | `NewPassword.MinLength` | `ResetPassword.NewPassword.MinLength` |
+| | `NewPassword.MaxLength` | `ResetPassword.NewPassword.MaxLength` |
+| | `NewPassword.Format` | `ResetPassword.NewPassword.Uppercase`, `.Lowercase`, `.Digit` or `.SpecialCharacter` (one code per character class) |
+| `SendEmailConfirmationRequestValidator` | `Email.Required` | `SendEmailConfirmation.Email.Required` |
+| | `Email.Email` | `SendEmailConfirmation.Email.Invalid` |
+| `ConfirmEmailRequestValidator` | `Email.Required` | `ConfirmEmail.Email.Required` |
+| | `Email.Email` | `ConfirmEmail.Email.Invalid` |
+| | `Token.Required` | `ConfirmEmail.Token.Required` |
+| | `CurrentPassword.MaxLength` | `ConfirmEmail.CurrentPassword.MaxLength` |
+| | `NewPassword.Empty` | `ConfirmEmail.NewPassword.NotAllowed` |
+| | `NewPassword.Required` | `ConfirmEmail.NewPassword.Required` |
+| | `NewPassword.MinLength` | `ConfirmEmail.NewPassword.MinLength` |
+| | `NewPassword.MaxLength` | `ConfirmEmail.NewPassword.MaxLength` |
+| | `NewPassword.Format` | `ConfirmEmail.NewPassword.Uppercase`, `.Lowercase`, `.Digit` or `.SpecialCharacter` (one code per character class) |
+| `SendSignInLinkRequestValidator` | `Email.Required` | `SendSignInLink.Email.Required` |
+| | `Email.Email` | `SendSignInLink.Email.Invalid` |
+| `RedeemSignInLinkRequestValidator` | `Email.Required` | `RedeemSignInLink.Email.Required` |
+| | `Email.Email` | `RedeemSignInLink.Email.Invalid` |
+| | `Token.Required` | `RedeemSignInLink.Token.Required` |
+| `TwoFactorCodeRequestValidator` | `Code.Required` | `TwoFactorCode.Code.Required` |
+| | `Code.MaxLength` | `TwoFactorCode.Code.MaxLength` |
+| `SetUserRolesRequestValidator` | `Roles.Required` (null list) | `SetUserRoles.Roles.Required` |
+| | `Roles[n].Required` | `SetUserRoles.RoleName.Required` |
+| | `Roles[n].MaxLength` | `SetUserRoles.RoleName.MaxLength` |
+| `SetRolePermissionsRequestValidator` | `Permissions.Required` (null list) | `SetRolePermissions.Permissions.Required` |
+| | `Permissions[n].Required` | `SetRolePermissions.PermissionName.Required` |
+| | `Permissions[n].MaxLength` | `SetRolePermissions.PermissionName.MaxLength` |
+| `SendPushNotificationRequestValidator` | `Title.Required` | `SendPushNotification.Title.Required` |
+| | `Title.MaxLength` | `SendPushNotification.Title.MaxLength` |
+| | `Body.Required` | `SendPushNotification.Body.Required` |
+| | `Body.MaxLength` | `SendPushNotification.Body.MaxLength` |
+| | `ScopeKey.MaxLength` | `SendPushNotification.ScopeKey.MaxLength` |
+| | `ScopeKey.Invalid` | `SendPushNotification.ScopeKey.Invalid` |
+| `AddressValidator` run directly, or under a property not named `Address` (`{P}` below; nothing under `Address` changes) | `{P}.AddressLine1.Required` (`AddressLine1.Required` when run directly) | `Address.AddressLine1.Required` |
+| | `{P}.AddressLine1.MaxLength` | `Address.AddressLine1.MaxLength` |
+| | `{P}.AddressLine2.MaxLength` | `Address.AddressLine2.MaxLength` |
+| | `{P}.City.MaxLength` | `Address.City.MaxLength` |
+| | `{P}.State.MaxLength` | `Address.State.MaxLength` |
+| | `{P}.ZipCode.MaxLength` | `Address.ZipCode.MaxLength` |
+| | `{P}.Country.MaxLength` | `Address.Country.MaxLength` |
+
+Mechanical fix: search the consumer for each old code as a string literal (`.cs`, `.razor`, `.ts`, `.json`) and as a resource key (`.resx` `name="..."`), then:
+
+1. A `.resx` override of a framework message keyed by an old code is re-keyed to the new code. An entry keyed by an old code that the consumer's OWN validator emits stays: that is the consumer's code, not the framework's.
+2. A test that asserts an old code on a response from a framework endpoint (login, refresh, password reset, email confirmation, sign-in link, two-factor, user and role administration, push send, an address) asserts the new code.
+3. A client that maps a code to a field or a message (a form that switches on `Email.Required`) maps the new code.
+4. A direct construction of an address rule class needs no change; pass `codePrefix` to have it answer under a namespaced code.
+
+**Breaking (Testing.Architecture):** `ProtoContractTestsBase` gains `ProtoContracts_ShouldNotBreak_ThePublishedContract`, which reads the published `.proto` files through git at the merge base with `origin/<GITHUB_BASE_REF>` (pull requests) or `origin/main`. A pull-request job whose checkout cannot read that base FAILS CLOSED; outside a pull request the fact skips with the reason.
+
+**Breaking (privacy):** `PiiAttribute` now derives from `Microsoft.Extensions.Compliance.Classification.DataClassificationAttribute` (classification `PiiAttribute.PiiClassification`), so `MMCA.Common.Domain` takes a dependency on `Microsoft.Extensions.Compliance.Abstractions`, and `AddServiceDefaults()` enables log redaction: a `[Pii]` member logged through a source-generated logger (`[LoggerMessage]` with `[LogProperties]`) is erased unless the host maps the classification to another redactor. Ad-hoc `Log*` calls, destructuring and interpolated messages are not classified.
+
+**Breaking (configuration):** `AuditTrail:Enabled=true` without a call to `AddAuditTrail()` now fails startup and names the call, like the other capability tripwires.
+
+**Behavior (UI and API):** a throttled top-level navigation to `/auth/oauth*` (challenge or callback) is redirected to `/login?error=oauth_throttled` instead of answering a bodiless 429; every other throttled request keeps 429 + `Retry-After`. The session-cookie endpoints answer a cross-site request with 403 even on a host that re-executes status codes.
+
+5. Every job that runs a `ProtoContractTestsBase` subclass on pull requests checks out with `fetch-depth: 0` (or fetches the base branch). A breaking change you intend is listed in `AcceptedBreakingChanges` as the exact published line, with the reason.
+6. Pin `Microsoft.Extensions.Compliance.Abstractions` with the other `Microsoft.Extensions.*` packages if the consumer uses central package management with transitive pinning, and regenerate lock files (every project whose closure includes `MMCA.Common.Domain` gains it). To keep a `[Pii]` value visible in logs, map `PiiAttribute.PiiClassification` to a redactor of your choice with `AddRedaction`.
+7. A host that sets `AuditTrail:Enabled=true` calls `AddAuditTrail()`, or removes the setting.
+8. Optional: a host that configures `Localization:SupportedCultures` beyond `en-US` and `es` registers its translations of the framework resources with `AddUiResourceTranslations<TFrameworkResource, TTranslations>()` and subclasses `AddedCultureTranslationTestsBase` so a missing translation fails its build.
 
 ## [1.335.0] - 2026-12-05
 
