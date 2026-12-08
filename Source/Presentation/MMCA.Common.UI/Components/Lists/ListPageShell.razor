@@ -78,7 +78,7 @@ else
         </NoRecordsContent>
         <PagerContent>
             <MudStack Row AlignItems="AlignItems.Center">
-                <MudDataGridPager T="TItem" PageSizeOptions="@EffectivePageSizeOptions" />
+                <MudDataGridPager T="TItem" PageSizeOptions="@GetEffectivePageSizeOptions()" />
             </MudStack>
         </PagerContent>
     </MudDataGrid>

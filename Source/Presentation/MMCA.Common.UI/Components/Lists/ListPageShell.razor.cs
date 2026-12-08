@@ -166,7 +166,7 @@ public partial class ListPageShell<TItem>
     /// </summary>
     private bool LayoutKnown => IsLayoutKnown ?? (ServerData?.Target as IListLayoutSource)?.IsLayoutKnown ?? true;
 
-    private int[] EffectivePageSizeOptions => PageSizeOptions is null ? [5, 10, 25, 50, 100] : [.. PageSizeOptions];
+    private int[] GetEffectivePageSizeOptions() => PageSizeOptions is null ? [5, 10, 25, 50, 100] : [.. PageSizeOptions];
 
     private Task RetryAsync()
     {

@@ -26,7 +26,7 @@
         <span class="visually-hidden">@L["Culture.Switcher.Label"]</span>
     </ActivatorContent>
     <ChildContent>
-        @foreach (var culture in OfferedCultures)
+        @foreach (var culture in GetOfferedCultures())
         {
             <MudMenuItem OnClick="@(() => SetCulture(culture))">@GetCultureName(culture)</MudMenuItem>
         }
@@ -65,7 +65,7 @@
     // IHostEnvironment is registered on the Blazor Server host; on a WASM-only render it resolves to
     // null and the pseudo entry is simply not offered (a developer can still activate it via the
     // /culture/set endpoint, which the cookie reload re-reads).
-    private IReadOnlyList<string> OfferedCultures =>
+    private IReadOnlyList<string> GetOfferedCultures() =>
         Services.GetService<IHostEnvironment>()?.IsDevelopment() == true
             ? [.. SupportedCultures.All, SupportedCultures.PseudoLocale]
             : SupportedCultures.All;
