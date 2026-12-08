@@ -1,1 +1,10 @@
 #nullable enable
+MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase
+MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.PerMessageLogLevelTestsBase() -> void
+MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.Per_message_pipeline_logs_stay_below_Information() -> void
+abstract MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.AllowedInformationLogs.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+abstract MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.PipelineAssemblies.get -> System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>!
+abstract MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.PipelineNamespaces.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+static MMCA.Common.Testing.Architecture.ArchitectureRules.PerMessageLogsStayBelowInformation(System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>! assemblies, System.Collections.Generic.IReadOnlyCollection<string!>! pipelineNamespaces, System.Collections.Generic.IReadOnlyCollection<string!>! perMessagePlaceholders, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! allowedInformationLogs) -> void
+static readonly MMCA.Common.Testing.Architecture.ArchitectureRules.DefaultPerMessageLogPlaceholders -> System.Collections.Generic.IReadOnlyList<string!>!
+virtual MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.PerMessagePlaceholders.get -> System.Collections.Generic.IReadOnlyCollection<string!>!

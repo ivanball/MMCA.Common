@@ -9,6 +9,7 @@ and are the git release tags (see [the published versioning policy](https://ivan
 ### Added
 
 - **A `broker-faults` alert in the deployment sample** (`samples/deployment`). `main.bicep` provisions a sixth log-search alert over `broker.fault.count` (the `MMCA.Common.Broker` meter the framework telemetry always subscribes), paging when integration events are dead-lettered above the new `brokerFaultAlertThreshold` parameter (default 0: the first dead letter pages). It is quiet in a host that wires no broker. `OPERATIONS.md` carries its runbook section, and `SampleDeploymentObservabilityTests` pins the alert.
+- **`PerMessageLogLevelTestsBase`** (MMCA.Common.Testing.Architecture, rule `ArchitectureRules.PerMessageLogsStayBelowInformation`): fails when a `[LoggerMessage]` in the messaging pipeline namespaces a subclass names, whose template marks it per-message (`{MessageId}`, `{EventType}`, `{CommandId}` or `{CommandType}`), is declared at Information, or when a pipeline type calls `LogInformation` directly. Success lines stay at Debug and failures at Warning and above. Reviewed exceptions go in `AllowedInformationLogs` with their written reason; an empty reason or a stale entry fails. MMCA.Common subclasses it over its outbox, inbox, internal-command and broker types, allow-listing the three no-handler and no-upcaster lines that fire only on misconfiguration.
 
 ### Changed
 
