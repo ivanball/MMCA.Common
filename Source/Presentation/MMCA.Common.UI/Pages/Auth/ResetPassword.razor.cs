@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.UI.Pages.Auth.Links;
 using MMCA.Common.UI.Services.Capabilities;
+using MMCA.Common.UI.Services.Capabilities.Navigation;
 
 namespace MMCA.Common.UI.Pages.Auth;
 
@@ -22,6 +23,8 @@ public partial class ResetPassword : IAsyncDisposable
             Navigation.LocationChanged -= OnLocationChanged;
         }
 
+        _sameRoute?.SameRouteNavigated -= OnLocationChanged;
+
         GC.SuppressFinalize(this);
         return ValueTask.CompletedTask;
     }
@@ -37,6 +40,10 @@ public partial class ResetPassword : IAsyncDisposable
     {
         Navigation.LocationChanged += OnLocationChanged;
         _locationHandlerRegistered = true;
+
+        // The MAUI WebView raises no location change for a fragment-only deep link; the listener does.
+        _sameRoute = Services.GetService<SameRouteDeepLinkNotifier>();
+        _sameRoute?.SameRouteNavigated += OnLocationChanged;
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)

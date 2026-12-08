@@ -9,9 +9,14 @@ MMCA.Common.UI.Globalization.UiResourceTranslation.FrameworkResource.init -> voi
 MMCA.Common.UI.Globalization.UiResourceTranslation.Translations.get -> System.Type!
 MMCA.Common.UI.Globalization.UiResourceTranslation.Translations.init -> void
 MMCA.Common.UI.Globalization.UiResourceTranslation.UiResourceTranslation(System.Type! FrameworkResource, System.Type! Translations) -> void
+MMCA.Common.UI.Services.Capabilities.Navigation.SameRouteDeepLinkNotifier
+MMCA.Common.UI.Services.Capabilities.Navigation.SameRouteDeepLinkNotifier.Notify(string! absoluteLocation) -> void
+MMCA.Common.UI.Services.Capabilities.Navigation.SameRouteDeepLinkNotifier.SameRouteDeepLinkNotifier() -> void
+MMCA.Common.UI.Services.Capabilities.Navigation.SameRouteDeepLinkNotifier.SameRouteNavigated -> System.EventHandler<Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs!>?
 override MMCA.Common.UI.Globalization.UiResourceTranslation.Equals(object? obj) -> bool
 override MMCA.Common.UI.Globalization.UiResourceTranslation.GetHashCode() -> int
 override MMCA.Common.UI.Globalization.UiResourceTranslation.ToString() -> string!
 static MMCA.Common.UI.DependencyInjection.AddUiResourceTranslations<TFrameworkResource, TTranslations>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.UI.Globalization.UiResourceTranslation.operator !=(MMCA.Common.UI.Globalization.UiResourceTranslation? left, MMCA.Common.UI.Globalization.UiResourceTranslation? right) -> bool
 static MMCA.Common.UI.Globalization.UiResourceTranslation.operator ==(MMCA.Common.UI.Globalization.UiResourceTranslation? left, MMCA.Common.UI.Globalization.UiResourceTranslation? right) -> bool
+static MMCA.Common.UI.Services.Capabilities.Navigation.SameRouteDeepLinkNotifier.IsFragmentOnlyChange(System.Uri! current, System.Uri! target) -> bool

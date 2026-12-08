@@ -11,6 +11,7 @@ using MMCA.Common.UI.Pages.Auth.Links;
 using MMCA.Common.UI.Resources;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Capabilities;
+using MMCA.Common.UI.Services.Capabilities.Navigation;
 using MMCA.Common.UI.Services.Navigation;
 using MudBlazor;
 
@@ -60,6 +61,7 @@ public sealed partial class SignInLink : IDisposable
     // token back is ignored rather than posted twice.
     private string _ownPath = string.Empty;
     private string? _submittedToken;
+    private SameRouteDeepLinkNotifier? _sameRoute;
 
     /// <summary>What the page is showing.</summary>
     private enum LinkState
@@ -101,6 +103,8 @@ public sealed partial class SignInLink : IDisposable
 
         _disposed = true;
         Navigation.LocationChanged -= OnLocationChanged;
+        _sameRoute?.SameRouteNavigated -= OnLocationChanged;
+
         _cts.Cancel();
         _cts.Dispose();
     }
@@ -110,6 +114,10 @@ public sealed partial class SignInLink : IDisposable
     {
         _ownPath = new Uri(Navigation.Uri).AbsolutePath;
         Navigation.LocationChanged += OnLocationChanged;
+
+        // The MAUI WebView raises no location change for a fragment-only deep link; the listener does.
+        _sameRoute = Services.GetService<SameRouteDeepLinkNotifier>();
+        _sameRoute?.SameRouteNavigated += OnLocationChanged;
     }
 
     /// <inheritdoc />

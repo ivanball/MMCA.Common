@@ -9,6 +9,7 @@ using MMCA.Common.UI.Pages.Auth.Links;
 using MMCA.Common.UI.Resources;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Capabilities;
+using MMCA.Common.UI.Services.Capabilities.Navigation;
 
 namespace MMCA.Common.UI.Pages.Auth;
 
@@ -59,6 +60,7 @@ public sealed partial class ConfirmEmail : IDisposable
     private bool _attempted;
     private bool _disposed;
     private bool _locationHandlerRegistered;
+    private SameRouteDeepLinkNotifier? _sameRoute;
     private bool _claimWithNewPassword;
     private string _currentPassword = string.Empty;
     private string _newPassword = string.Empty;
@@ -109,6 +111,8 @@ public sealed partial class ConfirmEmail : IDisposable
             Navigation.LocationChanged -= OnLocationChanged;
         }
 
+        _sameRoute?.SameRouteNavigated -= OnLocationChanged;
+
         _cts.Cancel();
         _cts.Dispose();
     }
@@ -123,6 +127,10 @@ public sealed partial class ConfirmEmail : IDisposable
     {
         Navigation.LocationChanged += OnLocationChanged;
         _locationHandlerRegistered = true;
+
+        // The MAUI WebView raises no location change for a fragment-only deep link; the listener does.
+        _sameRoute = Services.GetService<SameRouteDeepLinkNotifier>();
+        _sameRoute?.SameRouteNavigated += OnLocationChanged;
     }
 
     /// <inheritdoc />
