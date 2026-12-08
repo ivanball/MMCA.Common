@@ -1,1 +1,31 @@
 #nullable enable
+abstract MMCA.Common.AI.Testing.ScoredCorpusTestsBase.Cases.get -> System.Collections.Generic.IEnumerable<MMCA.Common.AI.Testing.GoldenReplayCase!>!
+abstract MMCA.Common.AI.Testing.ScoredCorpusTestsBase.MinimumPassRate.get -> double
+abstract MMCA.Common.AI.Testing.ScoredCorpusTestsBase.ScorersFor(MMCA.Common.AI.Testing.GoldenReplayCase! testCase) -> System.Collections.Generic.IReadOnlyList<MMCA.Common.AI.Testing.IResponseScorer!>!
+MMCA.Common.AI.Testing.IResponseScorer
+MMCA.Common.AI.Testing.IResponseScorer.Name.get -> string!
+MMCA.Common.AI.Testing.IResponseScorer.ScoreAsync(Microsoft.Extensions.AI.ChatResponse! response, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<MMCA.Common.AI.Testing.ResponseScore!>
+MMCA.Common.AI.Testing.ResponseScore
+MMCA.Common.AI.Testing.ResponseScore.<Clone>$() -> MMCA.Common.AI.Testing.ResponseScore!
+MMCA.Common.AI.Testing.ResponseScore.Deconstruct(out bool Passed, out string! Detail) -> void
+MMCA.Common.AI.Testing.ResponseScore.Detail.get -> string!
+MMCA.Common.AI.Testing.ResponseScore.Detail.init -> void
+MMCA.Common.AI.Testing.ResponseScore.Equals(MMCA.Common.AI.Testing.ResponseScore? other) -> bool
+MMCA.Common.AI.Testing.ResponseScore.Passed.get -> bool
+MMCA.Common.AI.Testing.ResponseScore.Passed.init -> void
+MMCA.Common.AI.Testing.ResponseScore.ResponseScore(bool Passed, string! Detail) -> void
+MMCA.Common.AI.Testing.ResponseScorers
+MMCA.Common.AI.Testing.ScoredCorpusTestsBase
+MMCA.Common.AI.Testing.ScoredCorpusTestsBase.Corpus_MeetsItsMinimumPassRate() -> System.Threading.Tasks.Task!
+MMCA.Common.AI.Testing.ScoredCorpusTestsBase.ScoredCorpusTestsBase() -> void
+override MMCA.Common.AI.Testing.ResponseScore.Equals(object? obj) -> bool
+override MMCA.Common.AI.Testing.ResponseScore.GetHashCode() -> int
+override MMCA.Common.AI.Testing.ResponseScore.ToString() -> string!
+static MMCA.Common.AI.Testing.ResponseScore.Fail(string! detail) -> MMCA.Common.AI.Testing.ResponseScore!
+static MMCA.Common.AI.Testing.ResponseScore.operator !=(MMCA.Common.AI.Testing.ResponseScore? left, MMCA.Common.AI.Testing.ResponseScore? right) -> bool
+static MMCA.Common.AI.Testing.ResponseScore.operator ==(MMCA.Common.AI.Testing.ResponseScore? left, MMCA.Common.AI.Testing.ResponseScore? right) -> bool
+static MMCA.Common.AI.Testing.ResponseScore.Pass.get -> MMCA.Common.AI.Testing.ResponseScore!
+static MMCA.Common.AI.Testing.ResponseScorers.JsonShape(System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonValueKind>! requiredProperties) -> MMCA.Common.AI.Testing.IResponseScorer!
+static MMCA.Common.AI.Testing.ResponseScorers.Length(int minimum, int maximum) -> MMCA.Common.AI.Testing.IResponseScorer!
+static MMCA.Common.AI.Testing.ResponseScorers.MustInclude(params string![]! fragments) -> MMCA.Common.AI.Testing.IResponseScorer!
+static MMCA.Common.AI.Testing.ResponseScorers.MustNotInclude(params string![]! fragments) -> MMCA.Common.AI.Testing.IResponseScorer!
