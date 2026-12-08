@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Responses;
 using MMCA.Common.Testing.UI.Pages;
+using MMCA.Common.UI.Services.Capabilities.Navigation;
 using Moq;
 
 namespace MMCA.Common.UI.Tests.Pages.Auth.SignInLinks;
@@ -40,6 +41,28 @@ public sealed class SignInLinkPageTests : SignInLinkPageTestsBase
         cut.WaitForAssertion(() => cut.Find("[data-testid=sign-in-link-continue]"));
 
         navigation.NavigateTo($"{PagePath}#{Fragment("tok-B")}");
+        cut.WaitForAssertion(() => cut.Find("[data-testid=sign-in-link-continue]"));
+        cut.Find("[data-testid=sign-in-link-continue]").Click();
+
+        cut.WaitForAssertion(() => navigation.Uri.Should().EndWith(LandingPath));
+        SignInLinks.Verify(x => x.RedeemSignInLinkAsync(Email, "tok-B", It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Once());
+        SignInLinks.Verify(x => x.RedeemSignInLinkAsync(It.IsAny<string>(), "tok-A", It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never());
+    }
+
+    // D1 (U-48 on MAUI): the WebView raises no location change for a fragment-only deep link, so the
+    // DeepLinkListener raises SameRouteDeepLinkNotifier instead. The navigation manager never moves
+    // here, so only the notifier can carry the second link to the page.
+    [Fact]
+    public void ASecondLinkCarriedOnlyByTheSameRouteNotifier_IsTheOneContinueRedeems()
+    {
+        var notifier = new SameRouteDeepLinkNotifier();
+        Services.AddSingleton(notifier);
+        var navigation = Services.GetRequiredService<BunitNavigationManager>();
+        navigation.NavigateTo(PagePath);
+        var cut = RenderPage(Fragment("tok-A"));
+        cut.WaitForAssertion(() => cut.Find("[data-testid=sign-in-link-continue]"));
+
+        notifier.Notify(navigation.ToAbsoluteUri($"{PagePath}#{Fragment("tok-B")}").AbsoluteUri);
         cut.WaitForAssertion(() => cut.Find("[data-testid=sign-in-link-continue]"));
         cut.Find("[data-testid=sign-in-link-continue]").Click();
 
