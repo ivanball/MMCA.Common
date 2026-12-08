@@ -33,11 +33,16 @@ public sealed class MudToastServiceDuplicateActionTests : BunitTestBase
                 2, "every action toast is its own offer and must not be folded into an identical one"));
 
         // Newest-first or oldest-first is the host's position choice, so the assertion is on the set:
-        // clicking every Undo restores every line, each exactly once.
-        foreach (var button in providers.Snackbar.FindAll(".mud-snackbar button").ToList())
+        // clicking every Undo restores every line, each exactly once. The buttons are found and clicked in
+        // one dispatcher work item: across awaits, a snackbar timer's re-render could land between the
+        // clicks and retire the second button's event handler id.
+        await providers.Snackbar.InvokeAsync(() =>
         {
-            await button.ClickAsync();
-        }
+            foreach (var button in providers.Snackbar.FindAll(".mud-snackbar button").ToList())
+            {
+                button.Click();
+            }
+        });
 
         restored.Should().BeEquivalentTo("first line", "second line");
 
