@@ -3,6 +3,9 @@ abstract MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase.Frame
 abstract MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase.FrameworkResourceTranslations.get -> System.Collections.Generic.IReadOnlyDictionary<System.Type!, System.Collections.Generic.IReadOnlyCollection<System.Type!>!>!
 abstract MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase.HostSettingsFiles.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 abstract MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase.SolutionFileName.get -> string!
+abstract MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.AllowedInformationLogs.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+abstract MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.PipelineAssemblies.get -> System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>!
+abstract MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.PipelineNamespaces.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 abstract MMCA.Common.Testing.Architecture.ServiceCallCycleTestsBase.ContractsDirectories.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 abstract MMCA.Common.Testing.Architecture.ServiceCallCycleTestsBase.ServiceHostDirectories.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 abstract MMCA.Common.Testing.Architecture.ServiceCallCycleTestsBase.SolutionFileName.get -> string!
@@ -12,6 +15,9 @@ MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase.AddedCultures_
 MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase.AddedCultures_ShouldTranslate_TheHostsOwnResources() -> void
 MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase.AddedCultureTranslationTestsBase() -> void
 MMCA.Common.Testing.Architecture.AddedCultureTranslationTestsBase.HostSettingsFiles_ShouldAll_Exist() -> void
+MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase
+MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.Per_message_pipeline_logs_stay_below_Information() -> void
+MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.PerMessageLogLevelTestsBase() -> void
 MMCA.Common.Testing.Architecture.ProtoContractTestsBase.ProtoContracts_ShouldNotBreak_ThePublishedContract() -> void
 MMCA.Common.Testing.Architecture.PublishedProtoContract
 MMCA.Common.Testing.Architecture.PublishedProtoContract.<Clone>$() -> MMCA.Common.Testing.Architecture.PublishedProtoContract!
@@ -41,11 +47,14 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.BuildServiceCallGraph(
 static MMCA.Common.Testing.Architecture.ArchitectureRules.FindBreakingProtoChanges(System.Collections.Generic.IReadOnlyCollection<string!>! publishedContract, System.Collections.Generic.IReadOnlyCollection<string!>! currentContract) -> System.Collections.Generic.IReadOnlyList<string!>!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.FindServiceCallCycles(System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>! graph) -> System.Collections.Generic.IReadOnlyList<string!>!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.FrameworkResourcesAreTranslated(System.Collections.Generic.IReadOnlyCollection<string!>! addedCultures, System.Collections.Generic.IReadOnlyDictionary<System.Type!, System.Collections.Generic.IReadOnlyCollection<System.Type!>!>! frameworkResourceTranslations) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.PerMessageLogsStayBelowInformation(System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>! assemblies, System.Collections.Generic.IReadOnlyCollection<string!>! pipelineNamespaces, System.Collections.Generic.IReadOnlyCollection<string!>! perMessagePlaceholders, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! allowedInformationLogs) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ReadConfiguredCultures(string! repoRoot, System.Collections.Generic.IEnumerable<string!>! settingsFiles) -> System.Collections.Generic.IReadOnlyList<string!>!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ResolvePublishedContractRef(string! defaultRef) -> string!
 static MMCA.Common.Testing.Architecture.PublishedProtoContract.operator !=(MMCA.Common.Testing.Architecture.PublishedProtoContract? left, MMCA.Common.Testing.Architecture.PublishedProtoContract? right) -> bool
 static MMCA.Common.Testing.Architecture.PublishedProtoContract.operator ==(MMCA.Common.Testing.Architecture.PublishedProtoContract? left, MMCA.Common.Testing.Architecture.PublishedProtoContract? right) -> bool
 static MMCA.Common.Testing.Architecture.PublishedProtoContract.Unavailable(string! reference, string! reason) -> MMCA.Common.Testing.Architecture.PublishedProtoContract!
+static readonly MMCA.Common.Testing.Architecture.ArchitectureRules.DefaultPerMessageLogPlaceholders -> System.Collections.Generic.IReadOnlyList<string!>!
+virtual MMCA.Common.Testing.Architecture.PerMessageLogLevelTestsBase.PerMessagePlaceholders.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.ProtoContractTestsBase.AcceptedBreakingChanges.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 virtual MMCA.Common.Testing.Architecture.ProtoContractTestsBase.PublishedContractRef.get -> string!
 virtual MMCA.Common.Testing.Architecture.ServiceCallCycleTestsBase.AllowedCycles.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!

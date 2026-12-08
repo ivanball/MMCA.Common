@@ -18,17 +18,15 @@ public sealed class PagedQueryLoadTests(PagedQueryFixture fixture) : IClassFixtu
     // one-off cost per process, not a per-request one). The ceiling is checked against the MEDIAN.
     private const int MeasuredRuns = 5;
 
-    // Median latency ceilings per shape (ms). Measured locally (i9-14900K, Windows, Release build,
-    // 2026-10-01) as the three reference runs, then the worst of 25 runs; each ceiling is about 3x that worst.
-    private const double FirstPageCeilingMs = 30; // 8.52 / 8.69 / 8.77 ms, worst 9.61
-    private const double DeepPageCeilingMs = 45; // 13.36 / 14.19 / 13.87 ms, worst 14.86
-    private const double FilteredSortedCeilingMs = 65; // 20.00 / 20.43 / 19.97 ms, worst 21.13
-
     private const int ConcurrentReads = 50;
 
-    // p95 ceiling (ms) across 50 concurrent paged reads. Measured locally (same box and build):
-    // 239.22 / 229.48 / 220.78 ms, worst 244.31 across 25 runs; ceiling about 3x the worst.
-    private const double ConcurrentP95CeilingMs = 750;
+    // Median latency ceilings per shape (ms), per engine, with their measurements, in LoadEngine.
+    private static readonly double FirstPageCeilingMs = LoadEngine.Floors.FirstPageCeilingMs;
+    private static readonly double DeepPageCeilingMs = LoadEngine.Floors.DeepPageCeilingMs;
+    private static readonly double FilteredSortedCeilingMs = LoadEngine.Floors.FilteredSortedCeilingMs;
+
+    // p95 ceiling (ms) across 50 concurrent paged reads, per engine, in LoadEngine.
+    private static readonly double ConcurrentP95CeilingMs = LoadEngine.Floors.ConcurrentP95CeilingMs;
 
     [Fact]
     public async Task PagedQueries_At100000Rows_ReturnExactRows_WithinLatencyCeilings()
@@ -57,6 +55,7 @@ public sealed class PagedQueryLoadTests(PagedQueryFixture fixture) : IClassFixtu
             new
             {
                 scenario = "paged-queries",
+                engine = LoadEngine.Name,
                 rows = PagedQueryFixture.RowCount,
                 seedSeconds = LoadResults.Round(fixture.SeedDuration.TotalSeconds),
                 measuredRunsPerShape = MeasuredRuns,
@@ -148,6 +147,7 @@ public sealed class PagedQueryLoadTests(PagedQueryFixture fixture) : IClassFixtu
             new
             {
                 scenario = "concurrent-paged-reads",
+                engine = LoadEngine.Name,
                 rows = PagedQueryFixture.RowCount,
                 concurrentReads = ConcurrentReads,
                 wallMs = LoadResults.Round(wall.Elapsed.TotalMilliseconds),

@@ -1,6 +1,12 @@
+using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using AwesomeAssertions;
+using FluentValidation;
+using FluentValidation.Internal;
+using FluentValidation.Results;
+using FluentValidation.Validators;
+using MMCA.Common.Application.Extensions;
 
 namespace MMCA.Common.API.Tests.Localization;
 
@@ -33,6 +39,16 @@ namespace MMCA.Common.API.Tests.Localization;
 /// caller; any other unresolved site fails the scan, so a code the scan cannot read is never silently
 /// left untranslated. <c>ProblemDetailsResultReader.cs</c> is excluded: it rebuilds errors on the
 /// client from a response body, so its codes never pass through the API's localizer.
+/// </para>
+/// <para>
+/// <b>Validation codes are computed, not scanned.</b> A validation failure reaches the API under its
+/// wire code (<c>ValidationFailureExtensions.WireCode</c>): an explicit <c>WithErrorCode</c>, or
+/// <c>{PropertyPath}.{Rule}</c> for a rule that keeps FluentValidation's default. The codes of the
+/// framework's own validators are computed from the validators themselves: every validator
+/// <c>AddApplication()</c> registers (found by the same <see cref="AssemblyScanner"/> its
+/// <c>AddValidatorsFromAssemblyContaining</c> call uses) is built, its descriptor walked (child
+/// validators under their parent's property path), and each rule's code turned into the wire code by
+/// the production <c>ToErrors</c> conversion, so the test and the API cannot disagree on a code.
 /// </para>
 /// </remarks>
 public sealed partial class ErrorResourceCoverageTests
@@ -117,6 +133,8 @@ public sealed partial class ErrorResourceCoverageTests
 
     private static readonly Lazy<Scan> EmittedCodes = new(ScanSources);
 
+    private static readonly Lazy<SortedSet<string>> ValidatorWireCodes = new(ComputeFrameworkValidatorWireCodes);
+
     [Fact]
     public void DetailBearingCodes_AreAllStillEmitted()
     {
@@ -179,13 +197,42 @@ public sealed partial class ErrorResourceCoverageTests
             string.Join(", ", missing));
     }
 
+    [Fact]
+    public void FrameworkValidatorWireCodes_AreComputed()
+    {
+        ValidatorWireCodes.Value.Count.Should().BeGreaterThan(
+            40,
+            "a wrong validator discovery must not let the validation-code gate pass having read nothing");
+        ValidatorWireCodes.Value.Should().Contain(
+            ["Register.Email.Required", "Address.AddressLine1.Required"],
+            "an explicit WithErrorCode and a child validator's property-path code must both be computed");
+    }
+
+    [Theory]
+    [InlineData("ErrorResources.resx")]
+    [InlineData("ErrorResources.es.resx")]
+    public void EveryFrameworkValidatorWireCode_HasANonEmptyEntry(string resourceFile)
+    {
+        var entries = ReadResx(resourceFile);
+
+        var missing = ValidatorWireCodes.Value
+            .Where(code => !entries.TryGetValue(code, out var value) || string.IsNullOrWhiteSpace(value))
+            .ToList();
+
+        missing.Should().BeEmpty(
+            "{0} must translate every wire code the framework's validators answer under, or the failure reads in English in every locale; {1} missing: {2}",
+            resourceFile,
+            missing.Count,
+            string.Join(", ", missing));
+    }
+
     [Theory]
     [InlineData("ErrorResources.resx")]
     [InlineData("ErrorResources.es.resx")]
     public void EveryErrorResourceKey_IsAnEmittedCode(string resourceFile)
     {
         var orphans = ReadResx(resourceFile).Keys
-            .Where(key => !EmittedCodes.Value.Codes.Contains(key))
+            .Where(key => !EmittedCodes.Value.Codes.Contains(key) && !ValidatorWireCodes.Value.Contains(key))
             .Order(StringComparer.Ordinal)
             .ToList();
 
@@ -204,6 +251,84 @@ public sealed partial class ErrorResourceCoverageTests
                 data => (string)data.Attribute("name")!,
                 data => (string?)data.Element("value") ?? string.Empty,
                 StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// The wire code of every rule of every validator <c>AddApplication()</c> registers from
+    /// MMCA.Common.Application, child validators included under their parent's property path.
+    /// </summary>
+    private static SortedSet<string> ComputeFrameworkValidatorWireCodes()
+    {
+        var codes = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var result in AssemblyScanner.FindValidatorsInAssembly(typeof(ValidationFailureExtensions).Assembly))
+        {
+            var validator = (IValidator)Activator.CreateInstance(result.ValidatorType)!;
+            CollectWireCodes(validator, pathPrefix: string.Empty, codes, depth: 0);
+        }
+
+        return codes;
+    }
+
+    private static void CollectWireCodes(IValidator validator, string pathPrefix, SortedSet<string> codes, int depth)
+    {
+        foreach (var rule in validator.CreateDescriptor().Rules)
+        {
+            // An Include()d rule set has no property of its own: its rules keep the parent's prefix.
+            var isInclude = rule is IIncludeRule;
+            var path = isInclude ? pathPrefix.TrimEnd('.') : pathPrefix + (rule.PropertyName ?? string.Empty);
+            foreach (var component in rule.Components)
+            {
+                if (component.Validator is IChildValidatorAdaptor)
+                {
+                    if (depth < 4 && ChildValidatorOf(component.Validator) is { } child)
+                    {
+                        var childPrefix = pathPrefix;
+                        if (!isInclude)
+                        {
+                            childPrefix = path.Length == 0 ? string.Empty : path + ".";
+                        }
+
+                        CollectWireCodes(child, childPrefix, codes, depth + 1);
+                    }
+
+                    continue;
+                }
+
+                // The code the failure carries before the API sees it: an explicit WithErrorCode, or
+                // FluentValidation's default (the validator's class name). The production conversion
+                // then decides the wire code.
+                var failure = new ValidationFailure(path, "message")
+                {
+                    ErrorCode = component.ErrorCode ?? component.Validator.Name,
+                };
+                codes.Add(new ValidationResult([failure]).ToErrors("coverage").Single().Code);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The validator a child adaptor (<c>SetValidator</c> or <c>Include</c>) runs: the instance it was
+    /// given, read through its <c>GetValidator</c> over an empty validation context (a provider-based
+    /// adaptor that needs a real instance yields nothing here).
+    /// </summary>
+    private static IValidator? ChildValidatorOf(object adaptor)
+    {
+        var getValidator = adaptor.GetType().GetMethod("GetValidator");
+        var contextType = getValidator?.GetParameters()[0].ParameterType;
+        var contextConstructor = contextType?.GetConstructor([contextType.GetGenericArguments()[0]]);
+        if (getValidator is null || contextConstructor is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return getValidator.Invoke(adaptor, [contextConstructor.Invoke([null]), null]) as IValidator;
+        }
+        catch (TargetInvocationException)
+        {
+            return null;
+        }
     }
 
     private static Scan ScanSources()

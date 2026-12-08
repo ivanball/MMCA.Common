@@ -38,9 +38,9 @@ public sealed partial class SampleDeploymentObservabilityTests : ObservabilityCo
 
     protected override string RunbookResource => "samples.deployment.OPERATIONS.md";
 
-    // The sample provisions failed-requests, server-response-time, availability, ai-token-spend and
-    // signin-failures. Raise this with the sample, never to make a red run go green.
-    protected override int MinimumAlertSpecs => 5;
+    // The sample provisions failed-requests, server-response-time, availability, ai-token-spend,
+    // signin-failures and broker-faults. Raise this with the sample, never to make a red run go green.
+    protected override int MinimumAlertSpecs => 6;
 
     // The sample is the deployment consumers copy, so it must also ship the operator-facing view the
     // alerts point at (rubric section 13): a workbook or portal dashboard resource in main.bicep.
@@ -92,6 +92,17 @@ public sealed partial class SampleDeploymentObservabilityTests : ObservabilityCo
         specs.Should().Contain("key: 'signin-failures'", because: "the sample must page on failed password sign-ins");
         specs.Should().Contain("mmca.auth.signin", because: "the sign-in alert reads the framework's unsampled sign-in counter");
         Read(RunbookResource).Should().Contain("\n## Security signals", because: "OPERATIONS.md must tell the operator where the security records are and what to do on a suspected credential exposure");
+    }
+
+    [Fact]
+    public void SampleDeployment_AlertsOnDeadLetteredIntegrationEvents()
+    {
+        var bicep = Read(BicepResource);
+        var specs = bicep[bicep.IndexOf("var sloAlertSpecs", StringComparison.Ordinal)..bicep.IndexOf("resource sloAlerts", StringComparison.Ordinal)];
+
+        specs.Should().Contain("key: 'broker-faults'", because: "the sample must page when integration events are dead-lettered");
+        specs.Should().Contain("Name == \"broker.fault.count\"", because: "the broker alert reads the framework's dead-letter counter on the MMCA.Common.Broker meter");
+        specs.Should().Contain("threshold: brokerFaultAlertThreshold", because: "the ceiling is a deployment parameter, like the AI-token and sign-in ceilings");
     }
 
     [Fact]

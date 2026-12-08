@@ -162,6 +162,32 @@ is a metric, so it is not trace-sampled: the number is the real attempt count.
 **Escalate.** `second_factor_failed` is non-zero in the window (a password was guessed correctly), or
 failures continue past two windows after the edge block.
 
+### `<prefix>-alert-broker-faults` (sev 2): integration events dead-lettered over 15 minutes
+
+**Symptom.** The `broker.fault.count` counter (meter `MMCA.Common.Broker`) recorded more than
+`brokerFaultAlertThreshold` dead letters in one window. Each one is an integration event whose
+handler failed through every in-process retry and every broker redelivery (or, on the PostgreSQL
+transport, was claimed too often without a decision), so a consumer has NOT applied it. The rule is
+quiet in a host that wires no broker.
+
+**First checks.**
+- `AppMetrics | where Name == "broker.fault.count" | summarize sum(Sum) by tostring(Properties["event_type"]), tostring(Properties["queue"])`:
+  one event type on one queue is a handler bug or a poison message; every type at once is a shared
+  dependency (the consumer's database, a downstream API) that stayed down.
+- `AppExceptions` and `AppTraces` for the consuming service in the same window: the receive pipeline
+  logs one Error per dead letter, with the message id and the failure detail.
+- `broker.settle.failure.count` and `broker.circuit.open.count` over the same window: a broker that is
+  itself unhealthy shows there first.
+
+**Recovery.**
+- Fix the cause first (roll back the consumer release, or restore the dependency), then replay the
+  dead letters through the transport's own tooling. Replay stays a human decision on purpose: an
+  automatic replay of a poison message loops.
+- The consumer dedupes through the inbox, so replaying a message that was in fact applied is safe.
+
+**Escalate.** Dead letters continue after the rollback, or the affected event type moves money,
+stock or access (a lost event there is a data-integrity incident, not a delay).
+
 ## Security signals
 
 Three security records land in the Log Analytics workspace, beside the sign-in alert above:

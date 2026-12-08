@@ -57,7 +57,7 @@ dotnet test --solution MMCA.Common.slnx -c Release
 
 1. Branch from an up-to-date `main` (e.g. `feature/<short-name>` or `fix/<short-name>`).
 2. Commit your work (Scoped Commits, above), push the branch, and open a PR against `main`.
-3. CI runs automatically. The nine required merge gates are:
+3. CI runs automatically. The twelve required merge gates are:
    - `build-and-test` (includes the FACTS drift gate, the vuln audit, and the tests)
    - `Build MMCA.Common.UI.Maui (windows)`
    - `UI a11y + render smoke (chromium)`, `UI a11y + render smoke (firefox)`, and
@@ -70,8 +70,13 @@ dotnet test --solution MMCA.Common.slnx -c Release
      ceilings + ratio floors). Moving a number deliberately means updating the baseline in the
      same PR; raising a ceiling to silence a red gate defeats it.
    - `Redis integration (Testcontainers)` - the shipped two-level cache against a real Redis
-     (promoted to required on 2026-12-02; the other Testcontainers and emulator tiers stay
-     advisory)
+     (promoted to required on 2026-12-02)
+   - `RabbitMQ integration (Testcontainers)` - the built-in RabbitMQ broker transport against a
+     real broker (the other Testcontainers and emulator tiers stay advisory)
+   - `Package-mode consumer (pack + local feed)` - packs every package and builds a throwaway
+     consumer from them, catching the package-mode-only failures source mode masks
+   - `AppHost integration (Aspire.Hosting.Testing)` - a real Aspire orchestrator over the sample
+     AppHost
 
    The automated Claude review also comments on every PR (advisory, not a gate).
 

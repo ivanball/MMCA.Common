@@ -1,0 +1,54 @@
+name: NuGet licence scan (reviewed allow-list)
+description: >-
+  Fails when any NuGet package in a restored solution graph, direct or transitive, carries a licence
+  that is not on a reviewed allow-list. Each package's licence is read from its .nuspec in the NuGet
+  global packages folder (no network and no secret): its SPDX expression, file:<id> for a licence
+  shipped as a file, or url:<licenseUrl> for the deprecated form. The allow-list holds exact licence
+  keys plus package:<id> entries for reviewed exceptions. Fails CLOSED: a missing allow-list, a failed
+  package listing, a missing nuspec or an empty graph is an error, never a pass. Writes a step summary
+  with the count per licence. The caller sets up the .NET SDK and restores the solution first. Shared
+  by MMCA.Common (ci.yml) and its consumers, each with its own allow-list, so the gate has one
+  implementation (ADR-038).
+
+inputs:
+  solution:
+    description: Solution (.slnx / .sln / .slnf) or project whose restored graph is scanned.
+    required: true
+  allow-list:
+    description: Path to the reviewed allow-list file (one licence key or package:<id> per line).
+    required: true
+  report-path:
+    description: Where to write the per-package report (id, version, licence key, verdict). Empty writes none.
+    required: false
+    default: license-report.tsv
+  no-restore:
+    description: >-
+      'true' passes --no-restore to `dotnet list`, so it reads the caller's restore as-is instead of
+      re-running one.
+    required: false
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - name: Scan package licences against the allow-list
+      shell: pwsh
+      # Every input reaches the script through env, never spliced into the script text.
+      env:
+        LS_SOLUTION: ${{ inputs.solution }}
+        LS_ALLOW_LIST: ${{ inputs.allow-list }}
+        LS_REPORT: ${{ inputs.report-path }}
+        LS_NO_RESTORE: ${{ inputs.no-restore }}
+      run: |
+        $scanArgs = @{
+          Solution   = $env:LS_SOLUTION
+          AllowList  = $env:LS_ALLOW_LIST
+          ReportPath = $env:LS_REPORT
+        }
+        switch ($env:LS_NO_RESTORE) {
+          'true'  { $scanArgs.NoRestore = $true }
+          'false' { }
+          default { Write-Host "::error::no-restore must be 'true' or 'false', got '$($env:LS_NO_RESTORE)'"; exit 1 }
+        }
+        & (Join-Path $env:GITHUB_ACTION_PATH 'scan-licenses.ps1') @scanArgs
+        exit $LASTEXITCODE

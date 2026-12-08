@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <!-- Load tier (rubric "load/stress at realistic volumes"): drives the framework's REAL persistence
-         stack (AddInfrastructure + AddApplication over a temp-file SQLite database) at volume and asserts
+         stack (AddInfrastructure + AddApplication over a temp-file SQLite database, or over SQL Server or
+         PostgreSQL in a Testcontainers container when MMCA_LOAD_ENGINE says so) at volume and asserts
          correctness plus a throughput floor or latency ceiling per scenario. NOT shipped and deliberately
          NOT in MMCA.Common.slnx: it seeds 100,000 rows and drains 10,000 outbox messages, which the fast
          solution-wide unit loop must not pay for. It runs weekly (and on demand) in its own workflow,
@@ -19,6 +20,10 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="AwesomeAssertions" />
+    <!-- The SQL Server and PostgreSQL runs: the same container modules as the sqlserver-integration
+         and postgresql-integration tiers. A SQLite run never starts a container. -->
+    <PackageReference Include="Testcontainers.MsSql" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>
 
   <ItemGroup>
