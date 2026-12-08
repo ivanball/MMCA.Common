@@ -32,15 +32,15 @@ public class LoginRequestValidator : AbstractValidator<LoginRequest>
     public LoginRequestValidator()
     {
         RuleFor(x => x.Email)
-            .NotEmpty().WithMessage("Email is required.")
-            .MaximumLength(EmailMaxLength).WithMessage(string.Create(CultureInfo.InvariantCulture, $"Email cannot be longer than {EmailMaxLength} characters."))
-            .EmailAddress().WithMessage("A valid email address is required.");
+            .NotEmpty().WithMessage("Email is required.").WithErrorCode("Login.Email.Required")
+            .MaximumLength(EmailMaxLength).WithMessage(string.Create(CultureInfo.InvariantCulture, $"Email cannot be longer than {EmailMaxLength} characters.")).WithErrorCode("Login.Email.MaxLength")
+            .EmailAddress().WithMessage("A valid email address is required.").WithErrorCode("Login.Email.Invalid");
 
         RuleFor(x => x.Password)
-            .NotEmpty().WithMessage("Password is required.")
-            .MaximumLength(PasswordMaxLength).WithMessage(string.Create(CultureInfo.InvariantCulture, $"Password cannot be longer than {PasswordMaxLength} characters."));
+            .NotEmpty().WithMessage("Password is required.").WithErrorCode("Login.Password.Required")
+            .MaximumLength(PasswordMaxLength).WithMessage(string.Create(CultureInfo.InvariantCulture, $"Password cannot be longer than {PasswordMaxLength} characters.")).WithErrorCode("Login.Password.MaxLength");
 
         RuleFor(x => x.TwoFactorCode)
-            .MaximumLength(TwoFactorCodeRequestValidator.MaxCodeLength).WithMessage("The two-factor code is not valid.");
+            .MaximumLength(TwoFactorCodeRequestValidator.MaxCodeLength).WithMessage("The two-factor code is not valid.").WithErrorCode("Login.TwoFactorCode.MaxLength");
     }
 }

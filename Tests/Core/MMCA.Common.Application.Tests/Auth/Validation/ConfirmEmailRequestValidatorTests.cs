@@ -59,5 +59,12 @@ public sealed class ConfirmEmailRequestValidatorTests
         {
             CurrentPassword = "whatever-it-was",
             NewPassword = "Owner-Claimed-Pass2!",
-        }).ShouldHaveValidationErrorFor(x => x.NewPassword);
+        }).ShouldHaveValidationErrorFor(x => x.NewPassword)
+            .WithErrorCode("ConfirmEmail.NewPassword.NotAllowed");
+
+    [Fact]
+    public void Validate_AWeakNewPassword_FailsUnderTheConfirmEmailPrefix() =>
+        _validator.TestValidate(new ConfirmEmailRequest(Email, Token) { NewPassword = "abcdefg1!" })
+            .ShouldHaveValidationErrorFor(x => x.NewPassword)
+            .WithErrorCode("ConfirmEmail.NewPassword.Uppercase");
 }

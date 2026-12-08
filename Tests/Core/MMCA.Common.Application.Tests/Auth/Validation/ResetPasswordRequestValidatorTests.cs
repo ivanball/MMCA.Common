@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using FluentValidation.TestHelper;
 using MMCA.Common.Application.Auth.Validation;
 using MMCA.Common.Shared.Auth.Requests;
@@ -60,6 +61,18 @@ public sealed class ResetPasswordRequestValidatorTests
         result.ShouldHaveValidationErrorFor(x => x.NewPassword)
             .WithErrorMessage(expectedMessage);
     }
+
+    // -- Wire codes: each rule answers under its own ResetPassword.* code --
+    [Theory]
+    [InlineData("", "x", "Abcdefg1!", "ResetPassword.Email.Required")]
+    [InlineData("not-an-email", "x", "Abcdefg1!", "ResetPassword.Email.Invalid")]
+    [InlineData(ValidEmail, "", "Abcdefg1!", "ResetPassword.Token.Required")]
+    [InlineData(ValidEmail, "x", "Ab1!def", "ResetPassword.NewPassword.MinLength")]
+    [InlineData(ValidEmail, "x", "abcdefg1!", "ResetPassword.NewPassword.Uppercase")]
+    [InlineData(ValidEmail, "x", "Abcdefg1", "ResetPassword.NewPassword.SpecialCharacter")]
+    public void Validate_EachRule_FailsUnderItsNamespacedCode(string email, string token, string password, string expectedCode) =>
+        _validator.TestValidate(new ResetPasswordRequest(email, token, password))
+            .Errors.Select(e => e.ErrorCode).Should().Contain(expectedCode);
 
     // ── Valid request ──
     [Fact]

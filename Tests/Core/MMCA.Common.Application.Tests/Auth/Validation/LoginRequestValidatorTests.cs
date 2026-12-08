@@ -9,6 +9,15 @@ public sealed class LoginRequestValidatorTests
 {
     private readonly LoginRequestValidator _validator = new();
 
+    // -- Wire codes: each rule answers under its own Login.* code --
+    [Theory]
+    [InlineData("", "password123", "Login.Email.Required")]
+    [InlineData("not-an-email", "password123", "Login.Email.Invalid")]
+    [InlineData("test@example.com", "", "Login.Password.Required")]
+    public void Validate_EachRule_FailsUnderItsNamespacedCode(string email, string password, string expectedCode) =>
+        _validator.TestValidate(new LoginRequest(email, password))
+            .Errors.Select(e => e.ErrorCode).Should().Contain(expectedCode);
+
     // ── Email ──
     [Fact]
     public void Validate_WhenEmailEmpty_HasValidationError()

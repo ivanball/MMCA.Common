@@ -34,6 +34,72 @@ The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the
 
 ## [Unreleased]
 
+**Breaking (validation wire codes):** the framework request validators answer under framework-namespaced codes (`<Request>.<Property>.<Rule>`) instead of the generic codes synthesized from a bare property name, and the shared `AddressValidator` answers under `Address.<Field>.<Rule>` wherever the address sits. A generic code such as `Email.Required` or `Title.Required` is also what a consumer's own validator emits, and the error localizer translates by code in every culture, so a framework resource key under it would have replaced the consumer's message. Every new code carries an English key equal to the message the rule shows today (an English response reads as before) and a Spanish key in `ErrorResources.es.resx`. Messages, status codes and `target` values are unchanged; only `code` moves. The address rule classes (`AddressLine1Rules<T>`, `AddressLine2Rules<T>`, `CityRules<T>`, `StateRules<T>`, `ZipCodeRules<T>`, `CountryRules<T>`) gain an optional `codePrefix` constructor parameter (source compatible; recompile), and without one keep the old codes. `ChangePreferencesHandlerBase` refuses a missing request with `User.Preferences.Required` (the code its validator uses) instead of failing on a null reference.
+
+| Validator | Old code | New code |
+|---|---|---|
+| `LoginRequestValidator` | `Email.Required` | `Login.Email.Required` |
+| | `Email.MaxLength` | `Login.Email.MaxLength` |
+| | `Email.Email` | `Login.Email.Invalid` |
+| | `Password.Required` | `Login.Password.Required` |
+| | `Password.MaxLength` | `Login.Password.MaxLength` |
+| | `TwoFactorCode.MaxLength` | `Login.TwoFactorCode.MaxLength` |
+| `RefreshTokenRequestValidator` | `AccessToken.Required` | `RefreshToken.AccessToken.Required` |
+| | `RefreshToken.Required` | `RefreshToken.RefreshToken.Required` |
+| `ForgotPasswordRequestValidator` | `Email.Required` | `ForgotPassword.Email.Required` |
+| | `Email.Email` | `ForgotPassword.Email.Invalid` |
+| `ResetPasswordRequestValidator` | `Email.Required` | `ResetPassword.Email.Required` |
+| | `Email.Email` | `ResetPassword.Email.Invalid` |
+| | `Token.Required` | `ResetPassword.Token.Required` |
+| | `NewPassword.Required` | `ResetPassword.NewPassword.Required` |
+| | `NewPassword.MinLength` | `ResetPassword.NewPassword.MinLength` |
+| | `NewPassword.MaxLength` | `ResetPassword.NewPassword.MaxLength` |
+| | `NewPassword.Format` | `ResetPassword.NewPassword.Uppercase`, `.Lowercase`, `.Digit` or `.SpecialCharacter` (one code per character class) |
+| `SendEmailConfirmationRequestValidator` | `Email.Required` | `SendEmailConfirmation.Email.Required` |
+| | `Email.Email` | `SendEmailConfirmation.Email.Invalid` |
+| `ConfirmEmailRequestValidator` | `Email.Required` | `ConfirmEmail.Email.Required` |
+| | `Email.Email` | `ConfirmEmail.Email.Invalid` |
+| | `Token.Required` | `ConfirmEmail.Token.Required` |
+| | `CurrentPassword.MaxLength` | `ConfirmEmail.CurrentPassword.MaxLength` |
+| | `NewPassword.Empty` | `ConfirmEmail.NewPassword.NotAllowed` |
+| | `NewPassword.Required` | `ConfirmEmail.NewPassword.Required` |
+| | `NewPassword.MinLength` | `ConfirmEmail.NewPassword.MinLength` |
+| | `NewPassword.MaxLength` | `ConfirmEmail.NewPassword.MaxLength` |
+| | `NewPassword.Format` | `ConfirmEmail.NewPassword.Uppercase`, `.Lowercase`, `.Digit` or `.SpecialCharacter` (one code per character class) |
+| `SendSignInLinkRequestValidator` | `Email.Required` | `SendSignInLink.Email.Required` |
+| | `Email.Email` | `SendSignInLink.Email.Invalid` |
+| `RedeemSignInLinkRequestValidator` | `Email.Required` | `RedeemSignInLink.Email.Required` |
+| | `Email.Email` | `RedeemSignInLink.Email.Invalid` |
+| | `Token.Required` | `RedeemSignInLink.Token.Required` |
+| `TwoFactorCodeRequestValidator` | `Code.Required` | `TwoFactorCode.Code.Required` |
+| | `Code.MaxLength` | `TwoFactorCode.Code.MaxLength` |
+| `SetUserRolesRequestValidator` | `Roles.Required` (null list) | `SetUserRoles.Roles.Required` |
+| | `Roles[n].Required` | `SetUserRoles.RoleName.Required` |
+| | `Roles[n].MaxLength` | `SetUserRoles.RoleName.MaxLength` |
+| `SetRolePermissionsRequestValidator` | `Permissions.Required` (null list) | `SetRolePermissions.Permissions.Required` |
+| | `Permissions[n].Required` | `SetRolePermissions.PermissionName.Required` |
+| | `Permissions[n].MaxLength` | `SetRolePermissions.PermissionName.MaxLength` |
+| `SendPushNotificationRequestValidator` | `Title.Required` | `SendPushNotification.Title.Required` |
+| | `Title.MaxLength` | `SendPushNotification.Title.MaxLength` |
+| | `Body.Required` | `SendPushNotification.Body.Required` |
+| | `Body.MaxLength` | `SendPushNotification.Body.MaxLength` |
+| | `ScopeKey.MaxLength` | `SendPushNotification.ScopeKey.MaxLength` |
+| | `ScopeKey.Invalid` | `SendPushNotification.ScopeKey.Invalid` |
+| `AddressValidator` run directly, or under a property not named `Address` (`{P}` below; nothing under `Address` changes) | `{P}.AddressLine1.Required` (`AddressLine1.Required` when run directly) | `Address.AddressLine1.Required` |
+| | `{P}.AddressLine1.MaxLength` | `Address.AddressLine1.MaxLength` |
+| | `{P}.AddressLine2.MaxLength` | `Address.AddressLine2.MaxLength` |
+| | `{P}.City.MaxLength` | `Address.City.MaxLength` |
+| | `{P}.State.MaxLength` | `Address.State.MaxLength` |
+| | `{P}.ZipCode.MaxLength` | `Address.ZipCode.MaxLength` |
+| | `{P}.Country.MaxLength` | `Address.Country.MaxLength` |
+
+Mechanical fix: search the consumer for each old code as a string literal (`.cs`, `.razor`, `.ts`, `.json`) and as a resource key (`.resx` `name="..."`), then:
+
+1. A `.resx` override of a framework message keyed by an old code is re-keyed to the new code. An entry keyed by an old code that the consumer's OWN validator emits stays: that is the consumer's code, not the framework's.
+2. A test that asserts an old code on a response from a framework endpoint (login, refresh, password reset, email confirmation, sign-in link, two-factor, user and role administration, push send, an address) asserts the new code.
+3. A client that maps a code to a field or a message (a form that switches on `Email.Required`) maps the new code.
+4. A direct construction of an address rule class needs no change; pass `codePrefix` to have it answer under a namespaced code.
+
 ## [1.335.0] - 2026-12-05
 
 **Breaking (AI):** `IAiTokenEstimator` is removed and `BoundedChatClient.EstimateInputTokens(messages, options)` loses its estimator parameter: the estimate is the built-in heuristic over message text, tool calls and tool results.

@@ -12,9 +12,9 @@ public class RefreshTokenRequestValidator : AbstractValidator<RefreshTokenReques
     public RefreshTokenRequestValidator()
     {
         RuleFor(x => x.AccessToken)
-            .NotEmpty().WithMessage("Access token is required.");
+            .NotEmpty().WithMessage("Access token is required.").WithErrorCode("RefreshToken.AccessToken.Required");
 
         RuleFor(x => x.RefreshToken)
-            .NotEmpty().WithMessage("Refresh token is required.");
+            .NotEmpty().WithMessage("Refresh token is required.").WithErrorCode("RefreshToken.RefreshToken.Required");
     }
 }

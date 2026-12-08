@@ -14,12 +14,12 @@ public class ResetPasswordRequestValidator : AbstractValidator<ResetPasswordRequ
     public ResetPasswordRequestValidator()
     {
         RuleFor(x => x.Email)
-            .NotEmpty().WithMessage("Email is required.")
-            .EmailAddress().WithMessage("A valid email address is required.");
+            .NotEmpty().WithMessage("Email is required.").WithErrorCode("ResetPassword.Email.Required")
+            .EmailAddress().WithMessage("A valid email address is required.").WithErrorCode("ResetPassword.Email.Invalid");
 
         RuleFor(x => x.Token)
-            .NotEmpty().WithMessage("Reset token is required.");
+            .NotEmpty().WithMessage("Reset token is required.").WithErrorCode("ResetPassword.Token.Required");
 
-        Include(new StrongPasswordRules<ResetPasswordRequest>(x => x.NewPassword));
+        Include(new StrongPasswordRules<ResetPasswordRequest>(x => x.NewPassword, codePrefix: "ResetPassword.NewPassword"));
     }
 }
