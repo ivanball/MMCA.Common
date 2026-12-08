@@ -156,9 +156,11 @@
 
 /* ── Nav items: inset pill, brand accent bar on the active item ──
    Cosmetic only (color, radius, margin, weight, inset shadow). The link stays MudBlazor's own
-   anchor with its own sizing and click area. */
+   anchor with its own sizing and click area. The colors are the theme's drawer and app-bar text
+   (BrandColors.ChromeTextMuted, white at 70%, and ChromeText). */
+/* Forced because MudBlazor's .mud-navmenu link color rules carry more classes than this scoped selector. */
 ::deep .mud-nav-link {
-    color: rgba(255, 255, 255, 0.72) !important;
+    color: var(--mud-palette-drawer-text) !important;
     font-size: 0.9rem;
     font-weight: 500;
     letter-spacing: 0.005em;
@@ -167,16 +169,18 @@
     transition: background-color 0.15s ease-in-out, color 0.15s ease-in-out;
 }
 
+/* Forced because MudBlazor's nav-link hover color and background rules outrank this scoped selector. */
 ::deep .mud-nav-link:hover {
-    color: #ffffff !important;
-    background-color: rgba(255, 255, 255, 0.08) !important;
+    color: var(--mud-palette-appbar-text) !important;
+    background-color: var(--mmca-nav-hover-background) !important;
 }
 
 /* Keyboard focus needs a visible indicator on the dark sidebar (WCAG 2.4.7): MudBlazor's default
    focus treatment is a faint overlay that disappears against it. Inset, so the margin-hugging
    pill does not clip the ring. */
+/* Forced because the focused link's color must beat MudBlazor's nav-menu color rules, as on hover. */
 ::deep .mud-nav-link:focus-visible {
-    color: #ffffff !important;
+    color: var(--mud-palette-appbar-text) !important;
     outline: 2px solid #ffffff;
     outline-offset: -2px;
 }
@@ -184,35 +188,41 @@
 /* Active item: a brand-tinted pill plus a left accent bar in the lightened primary. The flat
    white wash this replaces read as "disabled" on the dark sidebar and carried no brand cue. The
    background is that same lightened primary at 16% alpha (rgba, because a custom property cannot
-   be given an alpha channel here without color-mix). */
+   be given an alpha channel here without color-mix, so the token holds the rgba). */
+/* Forced because MudBlazor paints the active link in the primary color and tint with a more specific rule. */
 ::deep .mud-nav-link.active {
-    color: #ffffff !important;
+    color: var(--mud-palette-appbar-text) !important;
     font-weight: 600;
-    background-color: rgba(66, 165, 245, 0.16) !important;
+    background-color: var(--mmca-nav-active-background) !important;
     box-shadow: inset 3px 0 0 var(--mmca-primary-light);
 }
 
+/* Forced because MudBlazor colors the nav icon through its own nav-menu rule, which outranks this one. */
 ::deep .mud-nav-link .mud-nav-link-icon {
-    color: rgba(255, 255, 255, 0.7) !important;
+    color: var(--mud-palette-drawer-icon) !important;
 }
 
+/* Forced because MudBlazor's active-link icon takes the primary color through a more specific rule. */
 ::deep .mud-nav-link:hover .mud-nav-link-icon,
 ::deep .mud-nav-link.active .mud-nav-link-icon {
-    color: #ffffff !important;
+    color: var(--mud-palette-appbar-text) !important;
 }
 
 /* ── Nav group (collapsible) ── */
+/* Forced because MudBlazor's nav-group header color rule outranks this scoped selector. */
 ::deep .mud-nav-group .mud-nav-link {
-    color: rgba(255, 255, 255, 0.7) !important;
+    color: var(--mud-palette-drawer-text) !important;
 }
 
+/* Forced because MudBlazor's nav-group icon color rule outranks this scoped selector. */
 ::deep .mud-nav-group .mud-nav-link .mud-nav-link-icon {
-    color: rgba(255, 255, 255, 0.7) !important;
+    color: var(--mud-palette-drawer-icon) !important;
 }
 
+/* Forced because MudBlazor's nav-group hover rules outrank this scoped selector. */
 ::deep .mud-nav-group .mud-nav-link:hover {
-    background-color: rgba(255, 255, 255, 0.08) !important;
-    color: #ffffff !important;
+    background-color: var(--mmca-nav-hover-background) !important;
+    color: var(--mud-palette-appbar-text) !important;
 }
 
 /* Nested items sit on a slightly recessed panel so the hierarchy is legible without indentation
@@ -277,6 +287,7 @@
 }
 
 /* Compact icon buttons to fit the 3.5rem mobile top-row */
+/* Forced because MudBlazor's icon-button size variants set padding and size with more specific rules. */
 .toprow-actions ::deep .mud-icon-button {
     padding: 6px !important;
     width: 36px !important;
@@ -295,13 +306,15 @@
     outline-offset: 2px;
 }
 
-/* Ensure the bell/cart icon is white on the dark top-row */
+/* Ensure the bell/cart icon is white (the app-bar text) on the dark top-row */
+/* Forced because MudBlazor's color classes on the icon (mud-*-text, inherit) would otherwise set it. */
 .toprow-actions ::deep .mud-svg-icon {
-    color: white !important;
-    fill: white !important;
+    color: var(--mud-palette-appbar-text) !important;
+    fill: var(--mud-palette-appbar-text) !important;
 }
 
 /* Notification badge: position, size, and visual treatment for mobile top-row */
+/* Forced because MudBlazor places and sizes the overlap badge per anchor origin with more specific rules. */
 .toprow-actions ::deep .mud-badge.mud-badge-overlap {
     bottom: calc(100% - 20px) !important;
     left: calc(100% - 12px) !important;
@@ -320,6 +333,7 @@
         display: none;
     }
 
+    /* Forced because the checked-toggler sibling rule that shows the backdrop is more specific. */
     .nav-backdrop {
         display: none !important;
     }

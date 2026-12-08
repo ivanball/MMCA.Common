@@ -53,6 +53,11 @@
        palette slot carrying the same value in both light and dark, so they stay literal. */
     --mmca-sidebar-bg: var(--mud-palette-drawer-background);
     --mmca-sidebar-bg-dark: #141B2D;
+    /* Navigation washes with no palette slot (MudBlazor has no drawer hover or active background):
+       white at 8% under a hovered item, and the lightened primary (--mmca-primary-light) at 16% under
+       the active one. Literal rgba, because a custom property cannot take an alpha without color-mix. */
+    --mmca-nav-hover-background: rgba(255, 255, 255, 0.08);
+    --mmca-nav-active-background: rgba(66, 165, 245, 0.16);
     --mmca-sidebar-width: 220px;
     --mmca-divider: #E0E0E0;
     --mmca-content-max-width: 700px;

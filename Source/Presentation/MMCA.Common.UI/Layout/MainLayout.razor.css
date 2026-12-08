@@ -74,6 +74,7 @@ main {
 }
 
 /* Notification badge: position, size, and visual treatment for desktop app-bar */
+/* Forced because MudBlazor places and sizes the overlap badge per anchor origin with more specific rules. */
 .appbar-icon-actions ::deep .mud-badge.mud-badge-overlap {
     bottom: calc(100% - 18px) !important;
     left: calc(100% - 12px) !important;
@@ -146,6 +147,7 @@ main {
 
 /* ── Mobile / Tablet (< 1024px) — hamburger nav, full-width content ── */
 @media (max-width: 1023.98px) {
+    /* Forced because the article's px-4 MudBlazor spacing utility is itself forced. */
     main, article {
         font-size: 0.9rem;
         padding-left: 0.5rem !important;
@@ -209,6 +211,7 @@ main {
         overflow-x: clip;
     }
 
+    /* Forced because the article's px-4 MudBlazor spacing utility is itself forced. */
     article {
         padding-left: 2rem !important;
         padding-right: 1.5rem !important;
