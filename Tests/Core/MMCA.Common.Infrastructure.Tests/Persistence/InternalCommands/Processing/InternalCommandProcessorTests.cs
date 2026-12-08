@@ -21,7 +21,13 @@ namespace MMCA.Common.Infrastructure.Tests.Persistence.InternalCommands.Processi
 /// Tests for <see cref="InternalCommandProcessor"/>: which rows a cycle picks up, that execution
 /// goes through the decorated handler registration, the claim lease, the retry and dead-letter
 /// policy, and the principal restored around a deferred execution.
+/// <para>
+/// Runs in a non-parallel collection: <c>internal_commands.pending.depth</c> reads a process-wide
+/// static that every processor cycle writes, so a cycle in another test class running in parallel
+/// could overwrite it between this class's cycle and its gauge read.
+/// </para>
 /// </summary>
+[Collection(nameof(InternalCommandProcessorTests))]
 public sealed class InternalCommandProcessorTests : IDisposable
 {
     private readonly SqliteConnection _connection;
@@ -735,3 +741,7 @@ public sealed class InternalCommandProcessorTests : IDisposable
         }
     }
 }
+
+/// <summary>Keeps <see cref="InternalCommandProcessorTests"/> out of the parallel run (process-wide depth gauge).</summary>
+[CollectionDefinition(nameof(InternalCommandProcessorTests), DisableParallelization = true)]
+public sealed class InternalCommandProcessorTestsCollection;

@@ -4,6 +4,17 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [1.340.0] - 2026-12-07
+
+### Added
+
+- **Source-file length cap** (MMCA.Common.Testing.Architecture). `SourceFileLengthTestsBase` (rule `ArchitectureRules.SourceFilesStayShort`) fails the build for any hand-written `.cs` file under `Source/` over 400 lines (`MaxLines`), skipping build output, `Migrations` and generated files; tests are not capped. A repo lists today's offenders in a baseline file (`BaselinePath`, read by `ArchitectureRules.ReadSourceFileLengthBaseline`: one `<lines> <repo-relative path>` per line) that only shrinks: a listed file may not grow past its number, an entry for a file now within the cap or gone fails until removed, and a new file over the cap always fails. Common adopts it with a 51-entry baseline. Consumers opt in with a thin subclass; `Tools/Scripts/source-file-length-baseline.ps1` in the workspace writes a first baseline.
+
+### Changed
+
+- `FolderWidthTestsBase` counts a partial file `Type.Part.cs` with the `Type.cs` beside it as one unit, as it already counted a `.razor` component with its code-behind, so splitting a long type into partial files never widens its folder. The rule only counts fewer files than before, so no folder that passed starts failing. The two layout rules (folder width and source-file length) now sit under `Bases/Governance/Layout` and `Rules/Governance/Layout`; their namespace is unchanged.
+- The four longest framework types are split into partial files by concern, each file now under the cap: `DataGridListPageBase<TDto>` (MMCA.Common.UI, 10 files), `OutboxProcessor` (7), `ApplicationDbContext` (5) and `AuthenticationServiceBase<TUser>` (6). `ApplicationDbContext` and `AuthenticationServiceBase<TUser>` are now declared `partial`; members, signatures and behavior are unchanged (a moves-only split), so a subclass needs no change.
+
 ## [1.339.0] - 2026-12-07
 
 ### Breaking

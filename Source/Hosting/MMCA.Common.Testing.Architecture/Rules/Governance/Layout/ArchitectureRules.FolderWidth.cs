@@ -12,8 +12,10 @@ public static partial class ArchitectureRules
     /// <para>
     /// <b>What counts.</b> Files directly in the directory only, never its subdirectories. A
     /// <c>.razor</c> file counts once; its co-located code-behind <c>X.razor.cs</c> counts with it
-    /// rather than separately, so a component is one unit however many partial files back it. Every
-    /// other <c>.cs</c> file counts one. Resource files (<c>.resx</c>) never count, since a page and
+    /// rather than separately, so a component is one unit however many partial files back it. Likewise a
+    /// partial file named <c>Type.Part.cs</c> counts with the <c>Type.cs</c> beside it, so splitting a long
+    /// type into partial files (the source-file length cap) never widens its folder. Every other
+    /// <c>.cs</c> file counts one. Resource files (<c>.resx</c>) never count, since a page and
     /// its localization satellites are a single authoring unit. Generated files
     /// (<c>*.g.cs</c>, <c>*.generated.cs</c>, <c>*.Designer.cs</c>) never count, because nobody
     /// chose to put them there.
@@ -107,24 +109,26 @@ public static partial class ArchitectureRules
     private static bool IsExemptFolder(string relativeFolder, IReadOnlyCollection<string> exemptFolderSuffixes) =>
         exemptFolderSuffixes.Any(suffix => relativeFolder.EndsWith(suffix, StringComparison.Ordinal));
 
-    /// <summary>The number of direct code units in a directory, with each razor component counted once.</summary>
+    /// <summary>
+    /// The number of direct code units in a directory, with each razor component and each type split
+    /// into partial files counted once.
+    /// </summary>
     private static int DirectCodeUnitCount(string directory)
     {
-        var files = Directory.GetFiles(directory);
-
-        var razorFileNames = files
+        var fileNames = Directory.GetFiles(directory)
             .Select(Path.GetFileName)
-            .Where(static name => name is not null && name.EndsWith(".razor", StringComparison.OrdinalIgnoreCase))
+            .OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        return files.Count(file => IsCodeUnit(Path.GetFileName(file), razorFileNames));
+        return fileNames.Count(name => IsCodeUnit(name, fileNames));
     }
 
     /// <summary>
     /// True when a file name is a code unit in its own right: any <c>.razor</c> file, or a
-    /// non-generated <c>.cs</c> file that is not the code-behind of a <c>.razor</c> file beside it.
+    /// non-generated <c>.cs</c> file that is neither the code-behind of a <c>.razor</c> file beside it
+    /// nor a partial <c>Type.Part.cs</c> of a <c>Type.cs</c> beside it.
     /// </summary>
-    private static bool IsCodeUnit(string fileName, HashSet<string?> razorFileNames)
+    private static bool IsCodeUnit(string fileName, HashSet<string> folderFileNames)
     {
         if (fileName.EndsWith(".razor", StringComparison.OrdinalIgnoreCase))
         {
@@ -137,8 +141,16 @@ public static partial class ArchitectureRules
         }
 
         // X.razor.cs is part of the X.razor unit whenever that component sits beside it.
-        return !(fileName.EndsWith(".razor.cs", StringComparison.OrdinalIgnoreCase)
-            && razorFileNames.Contains(fileName[..^".cs".Length]));
+        if (fileName.EndsWith(".razor.cs", StringComparison.OrdinalIgnoreCase)
+            && folderFileNames.Contains(fileName[..^".cs".Length]))
+        {
+            return false;
+        }
+
+        // Type.Part.cs is part of the Type.cs unit whenever that file sits beside it.
+        var stemEnd = fileName.IndexOf('.', StringComparison.Ordinal);
+        return stemEnd == fileName.Length - ".cs".Length
+            || !folderFileNames.Contains(fileName[..stemEnd] + ".cs");
     }
 
     /// <summary>True for a generated file, which its author never placed in the folder by hand.</summary>

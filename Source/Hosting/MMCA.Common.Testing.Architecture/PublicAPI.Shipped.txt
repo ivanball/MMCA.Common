@@ -435,6 +435,9 @@ MMCA.Common.Testing.Architecture.SoftDeleteEnforcementTestsBase.SoftDeleteEnforc
 MMCA.Common.Testing.Architecture.SortableColumnConventionTestsBase
 MMCA.Common.Testing.Architecture.SortableColumnConventionTestsBase.SortableColumnConventionTestsBase() -> void
 MMCA.Common.Testing.Architecture.SortableColumnConventionTestsBase.SortableColumns_ShouldNotBe_TemplateColumns() -> void
+MMCA.Common.Testing.Architecture.SourceFileLengthTestsBase
+MMCA.Common.Testing.Architecture.SourceFileLengthTestsBase.SourceFileLengthTestsBase() -> void
+MMCA.Common.Testing.Architecture.SourceFileLengthTestsBase.Source_files_stay_short() -> void
 MMCA.Common.Testing.Architecture.SpanishAccentTestsBase
 MMCA.Common.Testing.Architecture.SpanishAccentTestsBase.SpanishAccentTestsBase() -> void
 MMCA.Common.Testing.Architecture.SpanishAccentTestsBase.Spanish_resources_keep_their_accents() -> void
@@ -569,6 +572,7 @@ abstract MMCA.Common.Testing.Architecture.SharedLayerTestsBase.Map.get -> MMCA.C
 abstract MMCA.Common.Testing.Architecture.SliceCohesionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.SoftDeleteEnforcementTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.SortableColumnConventionTestsBase.MarkupRoots.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+abstract MMCA.Common.Testing.Architecture.SourceFileLengthTestsBase.RepoRoot.get -> string!
 abstract MMCA.Common.Testing.Architecture.SpanishAccentTestsBase.ResourceRoot.get -> string!
 abstract MMCA.Common.Testing.Architecture.SpecificationConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.StateManagementConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
@@ -741,6 +745,7 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.QueryHandlersUseReadRe
 static MMCA.Common.Testing.Architecture.ArchitectureRules.RazorMarkupCarriesNoInlineStyles(System.Collections.Generic.IReadOnlyCollection<string!>! markupRoots, int minimumRazorFiles, System.Collections.Generic.IReadOnlyCollection<string!>? allowedViolations = null) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ReadConfiguredCultures(string! repoRoot, System.Collections.Generic.IEnumerable<string!>! settingsFiles) -> System.Collections.Generic.IReadOnlyList<string!>!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ReadOverridesDoNotRedeclarePublicCaching(System.Collections.Generic.IEnumerable<System.Type!>! controllerTypes) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.ReadSourceFileLengthBaseline(string? baselinePath) -> System.Collections.Generic.IReadOnlyDictionary<string!, int>!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.RepositoriesHaveRepositorySuffix(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ResolvePublishedContractRef(string! defaultRef) -> string!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ResourceTranslationsAreComplete(System.Collections.Generic.IReadOnlyCollection<string!>! requiredCultures, int minimumBaseResources = 0) -> void
@@ -754,6 +759,7 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.SharedDoesNotDependOnI
 static MMCA.Common.Testing.Architecture.ArchitectureRules.SharedDtosHaveDtoOrLookupSuffix(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.SharedIsFrameworkFree(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IEnumerable<string!>? extra = null) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.SortableGridColumnsUsePropertyColumn(System.Collections.Generic.IReadOnlyCollection<string!>! markupRoots) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.SourceFilesStayShort(string! repoRoot, int maxLines, System.Collections.Generic.IReadOnlyDictionary<string!, int>! baseline) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.SpecificationsAreSealedWithSpecificationSuffix(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.SpecificationsDoNotNavigateToOtherEntities(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.StronglyTypedIdsAreReadonlyRecordStructs(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
@@ -899,6 +905,8 @@ virtual MMCA.Common.Testing.Architecture.ServiceCallCycleTestsBase.AllowedCycles
 virtual MMCA.Common.Testing.Architecture.SharedLayerTestsBase.ModuleSharedSourceDirectories() -> System.Collections.Generic.IEnumerable<string!>!
 virtual MMCA.Common.Testing.Architecture.SoftDeleteEnforcementTestsBase.AllowedHardDeleteTypes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.SoftDeleteEnforcementTestsBase.AllowedParameterlessIgnoreQueryFiltersTypes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+virtual MMCA.Common.Testing.Architecture.SourceFileLengthTestsBase.BaselinePath.get -> string?
+virtual MMCA.Common.Testing.Architecture.SourceFileLengthTestsBase.MaxLines.get -> int
 virtual MMCA.Common.Testing.Architecture.SpanishAccentTestsBase.AllowedEntries.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.SpanishAccentTestsBase.MinimumResourceFileCount.get -> int
 virtual MMCA.Common.Testing.Architecture.SpanishAccentTestsBase.UnaccentedWords.get -> System.Collections.Generic.IReadOnlyCollection<string!>!

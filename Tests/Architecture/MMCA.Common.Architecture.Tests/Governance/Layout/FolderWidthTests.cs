@@ -1,6 +1,6 @@
 using MMCA.Common.Testing.Architecture;
 
-namespace MMCA.Common.Architecture.Tests.Governance;
+namespace MMCA.Common.Architecture.Tests.Governance.Layout;
 
 /// <summary>
 /// Folder-width rule (rubric §5), driven by the shared <see cref="FolderWidthTestsBase"/>: no folder under
