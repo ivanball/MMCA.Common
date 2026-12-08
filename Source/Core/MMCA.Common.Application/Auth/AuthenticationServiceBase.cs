@@ -167,8 +167,8 @@ public abstract partial class AuthenticationServiceBase<TUser>(
 }
 
 /// <summary>
-/// Source-generated log messages for <see cref="AuthenticationServiceBase{TUser}"/>. A separate
-/// non-generic companion so the public base does not have to be partial.
+/// Source-generated log messages for <see cref="AuthenticationServiceBase{TUser}"/>, kept in a
+/// separate non-generic companion class.
 /// </summary>
 internal static partial class AuthenticationServiceLog
 {

@@ -2,7 +2,6 @@
 # Format: <lines> <repo-relative path>. A listed file may not grow past its number; remove its
 # entry once it is split under the cap. Never add an entry or raise a number: split the file instead.
 439 Source/Core/MMCA.Common.AI/Guardrails/ContentPolicyGuardrail.cs
-1177 Source/Core/MMCA.Common.Application/Auth/AuthenticationServiceBase.cs
 847 Source/Core/MMCA.Common.Application/Auth/Sessions/AuthSessionIssuer.cs
 442 Source/Core/MMCA.Common.Application/DependencyInjection.cs
 510 Source/Core/MMCA.Common.Application/Interfaces/Infrastructure/Persistence/IRepository.cs
