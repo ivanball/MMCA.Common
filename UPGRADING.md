@@ -100,6 +100,19 @@ Mechanical fix: search the consumer for each old code as a string literal (`.cs`
 3. A client that maps a code to a field or a message (a form that switches on `Email.Required`) maps the new code.
 4. A direct construction of an address rule class needs no change; pass `codePrefix` to have it answer under a namespaced code.
 
+**Breaking (Testing.Architecture):** `ProtoContractTestsBase` gains `ProtoContracts_ShouldNotBreak_ThePublishedContract`, which reads the published `.proto` files through git at the merge base with `origin/<GITHUB_BASE_REF>` (pull requests) or `origin/main`. A pull-request job whose checkout cannot read that base FAILS CLOSED; outside a pull request the fact skips with the reason.
+
+**Breaking (privacy):** `PiiAttribute` now derives from `Microsoft.Extensions.Compliance.Classification.DataClassificationAttribute` (classification `PiiAttribute.PiiClassification`), so `MMCA.Common.Domain` takes a dependency on `Microsoft.Extensions.Compliance.Abstractions`, and `AddServiceDefaults()` enables log redaction: a `[Pii]` member logged through a source-generated logger (`[LoggerMessage]` with `[LogProperties]`) is erased unless the host maps the classification to another redactor. Ad-hoc `Log*` calls, destructuring and interpolated messages are not classified.
+
+**Breaking (configuration):** `AuditTrail:Enabled=true` without a call to `AddAuditTrail()` now fails startup and names the call, like the other capability tripwires.
+
+**Behavior (UI and API):** a throttled top-level navigation to `/auth/oauth*` (challenge or callback) is redirected to `/login?error=oauth_throttled` instead of answering a bodiless 429; every other throttled request keeps 429 + `Retry-After`. The session-cookie endpoints answer a cross-site request with 403 even on a host that re-executes status codes.
+
+5. Every job that runs a `ProtoContractTestsBase` subclass on pull requests checks out with `fetch-depth: 0` (or fetches the base branch). A breaking change you intend is listed in `AcceptedBreakingChanges` as the exact published line, with the reason.
+6. Pin `Microsoft.Extensions.Compliance.Abstractions` with the other `Microsoft.Extensions.*` packages if the consumer uses central package management with transitive pinning, and regenerate lock files (every project whose closure includes `MMCA.Common.Domain` gains it). To keep a `[Pii]` value visible in logs, map `PiiAttribute.PiiClassification` to a redactor of your choice with `AddRedaction`.
+7. A host that sets `AuditTrail:Enabled=true` calls `AddAuditTrail()`, or removes the setting.
+8. Optional: a host that configures `Localization:SupportedCultures` beyond `en-US` and `es` registers its translations of the framework resources with `AddUiResourceTranslations<TFrameworkResource, TTranslations>()` and subclasses `AddedCultureTranslationTestsBase` so a missing translation fails its build.
+
 ## [1.335.0] - 2026-12-05
 
 **Breaking (AI):** `IAiTokenEstimator` is removed and `BoundedChatClient.EstimateInputTokens(messages, options)` loses its estimator parameter: the estimate is the built-in heuristic over message text, tool calls and tool results.
