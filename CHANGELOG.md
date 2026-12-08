@@ -4,6 +4,12 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+### Fixed
+
+- **`/auth/oauth-complete` reads a second completion URL on the open page** (MMCA.Common.UI). The page processed its query only on first render, so a completion deep link re-delivered to the page already showing (a native head reopening the URL with a different error, or with no code) kept the previous error text. It now acts on each new query once (still after render, since the flow-state store needs JS interop), and stops once a successful exchange navigates away.
+
 ## [1.338.0] - 2026-12-06
 
 UI, Hosts and Hosting alignment pass: one Blazor Server sign-in fix, helpers ADC and Store each hand-copied move here, a palette guard, a bilingual offline page, and a comment pass over the UI and hosting packages. All additive; nothing to adopt for the fix.
