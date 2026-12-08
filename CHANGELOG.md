@@ -13,6 +13,7 @@ and are the git release tags (see [the published versioning policy](https://ivan
 ### Changed
 
 - `FolderWidthTestsBase` counts a partial file `Type.Part.cs` with the `Type.cs` beside it as one unit, as it already counted a `.razor` component with its code-behind, so splitting a long type into partial files never widens its folder. The rule only counts fewer files than before, so no folder that passed starts failing. The two layout rules (folder width and source-file length) now sit under `Bases/Governance/Layout` and `Rules/Governance/Layout`; their namespace is unchanged.
+- The four longest framework types are split into partial files by concern, each file now under the cap: `DataGridListPageBase<TDto>` (MMCA.Common.UI, 10 files), `OutboxProcessor` (7), `ApplicationDbContext` (5) and `AuthenticationServiceBase<TUser>` (6). `ApplicationDbContext` and `AuthenticationServiceBase<TUser>` are now declared `partial`; members, signatures and behavior are unchanged (a moves-only split), so a subclass needs no change.
 
 ## [1.339.0] - 2026-12-07
 
