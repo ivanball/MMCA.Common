@@ -46,6 +46,10 @@
     <PackageReference Include="StackExchange.Redis" />
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
     <PackageReference Include="Microsoft.Extensions.ServiceDiscovery" />
+    <!-- Log redaction in AddServiceDefaults (Logging/LogRedactionExtensions): EnableRedaction lives in
+         Telemetry, AddRedaction and ErasingRedactor in Compliance.Redaction. -->
+    <PackageReference Include="Microsoft.Extensions.Telemetry" />
+    <PackageReference Include="Microsoft.Extensions.Compliance.Redaction" />
     <!-- Direct reference to force transitive OpenTelemetry.Api resolution to the non-vulnerable version
          Directory.Packages.props pins. -->
     <PackageReference Include="OpenTelemetry.Api" />
