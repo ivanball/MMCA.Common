@@ -212,10 +212,14 @@ gh api -X PUT repos/ivanball/MMCA.Common/branches/main/protection \
       {"context": "UI a11y + render smoke (webkit)"},
       {"context": "coverage"},
       {"context": "Consumer source build (Helpdesk)"},
-      {"context": "Performance gate (BenchmarkDotNet Short + baseline verify)"}
+      {"context": "Performance gate (BenchmarkDotNet Short + baseline verify)"},
+      {"context": "Redis integration (Testcontainers)"},
+      {"context": "RabbitMQ integration (Testcontainers)"},
+      {"context": "Package-mode consumer (pack + local feed)"},
+      {"context": "AppHost integration (Aspire.Hosting.Testing)"}
     ]
   },
-  "enforce_admins": false,
+  "enforce_admins": true,
   "required_pull_request_reviews": {"required_approving_review_count": 0},
   "restrictions": null,
   "required_conversation_resolution": true,
@@ -225,9 +229,11 @@ gh api -X PUT repos/ivanball/MMCA.Common/branches/main/protection \
 JSON
 ```
 
-All eight contexts above are live today; a context is added here only after its job has a green
-streak and is promoted from advisory to required (the path webkit, the Helpdesk canary, and the
-performance gate each took). Do not add a `v*` tag protection rule: release tags must keep
+The twelve contexts above match the live ruleset, and so do the other settings (admins included,
+strict status checks, conversation resolution). Running this command replaces the whole rule, so
+keep it in step with the list in step 3: a context missing here is removed from the live gate. A
+context is added only after its job has a green streak and is promoted from advisory to required
+(the path webkit, the Helpdesk canary, the performance gate and the integration tiers each took). Do not add a `v*` tag protection rule: release tags must keep
 triggering `release.yml`.
 
 ## License
