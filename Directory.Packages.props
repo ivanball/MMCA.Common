@@ -462,7 +462,7 @@
          the target framework (MmcaSerilogAspNetCoreVersion above). -->
     <PackageVersion Include="Serilog.AspNetCore" Version="$(MmcaSerilogAspNetCoreVersion)" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.1" />
-    <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
     <!-- Redis client integrations (MMCA.Common.Aspire.Caching.RedisCachingExtensions). Held at the
          same version the hosting stack sits on, and matching the pins both consumer apps already
          carry, so a host that swaps its direct Aspire references for the framework wrapper resolves
