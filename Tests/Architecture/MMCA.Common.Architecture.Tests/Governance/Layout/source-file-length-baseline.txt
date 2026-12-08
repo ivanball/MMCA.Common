@@ -17,12 +17,10 @@
 445 Source/Core/MMCA.Common.Infrastructure/Messaging/Transports/PostgreSql/PostgreSqlReceiver.cs
 923 Source/Core/MMCA.Common.Infrastructure/Persistence/AuditTrail/AuditTrailSaveChangesInterceptor.cs
 531 Source/Core/MMCA.Common.Infrastructure/Persistence/DataSources/DataSourceResolver.cs
-1111 Source/Core/MMCA.Common.Infrastructure/Persistence/DbContexts/ApplicationDbContext.cs
 936 Source/Core/MMCA.Common.Infrastructure/Persistence/DbContexts/Factory/DbContextFactory.cs
 516 Source/Core/MMCA.Common.Infrastructure/Persistence/Interceptors/DomainEventSaveChangesInterceptor.cs
 799 Source/Core/MMCA.Common.Infrastructure/Persistence/InternalCommands/Processing/InternalCommandLaneProcessor.cs
 850 Source/Core/MMCA.Common.Infrastructure/Persistence/InternalCommands/Processing/InternalCommandProcessor.cs
-1373 Source/Core/MMCA.Common.Infrastructure/Persistence/Outbox/Processing/OutboxProcessor.cs
 761 Source/Core/MMCA.Common.Infrastructure/Persistence/Repositories/EFReadRepository.cs
 809 Source/Core/MMCA.Common.Infrastructure/Scheduling/ScheduledJobRunner.cs
 513 Source/Core/MMCA.Common.Shared/Http/ProblemDetailsResultReader.cs
