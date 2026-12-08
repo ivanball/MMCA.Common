@@ -4,6 +4,13 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [1.341.0] - 2026-12-08
+
+### Changed
+
+- **Dependency refresh (2026-12-08 NuGet audit, no API change).** The Aspire family moves to 17.0.1 (all twelve pins, including `Aspire.Hosting.AppHost` and `Aspire.Hosting.Dotnet`); xunit.v3 and xunit.v3.extensibility.core to 4.0.4, which resolves Microsoft.Testing.Platform 2.5.3 (matching the pinned Microsoft.Testing.Extensions.Retry 2.5.3 and replacing the Legacy-deprecated 2.5.2); Serilog.Sinks.File to 8.0.0 (flushes on Fatal events, fixes a disposal race in periodic flushing; no API change), Serilog.Sinks.Console to 6.1.2 and, on the net11.0 line, Serilog.AspNetCore to 11.0.1; StackExchange.Redis to 3.5.0; Anthropic to 13.18.0; ModelContextProtocol.AspNetCore to 2.4.1; AWSSDK.S3 to 4.1.4 and AWSSDK.RDS to 4.1.3; Google.Cloud.Storage.V1 to 5.1.0, Google.Cloud.SecretManager.V1 to 3.1.0 and Google.Apis.Auth to 1.79.0; AngleSharp to 1.11.1; SonarAnalyzer.CSharp to 10.38.0.16364.
+- SonarAnalyzer 10.38 adds S2365 (a property that copies a collection) and S4790 on HMAC-SHA1. Consumers building with TreatWarningsAsErrors will see S2365 on any property that returns a new collection on each read: turn it into a method, or suppress it with a justification where the property is public API. The framework's own hits are fixed the same way (`MiddlewarePipelineBuilder.StepNames` keeps its shape), and the RFC 6238 TOTP hash keeps HMAC-SHA1 under a documented suppression.
+
 ## [1.340.0] - 2026-12-07
 
 ### Added
