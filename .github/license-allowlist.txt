@@ -27,7 +27,7 @@ file:Microsoft.Data.SqlClient.SNI.runtime        # Microsoft Software License Te
 file:Microsoft.Identity.Client.NativeInterop     # Microsoft Software License Terms: MSAL's native broker interop, pulled by Azure.Identity
 file:Microsoft.Testing.Extensions.Retry          # Microsoft Testing Platform Tools licence: test-run retry extension, test projects only, never shipped
 
-# FLAGGED for owner review: allowed per package so the gate can run, but not permissive, so they
-# are NOT allowed as licence keys (a second package under the same licence still fails the scan).
-package:Deque.AxeCore.Commons         # MPL-2.0, weak (file-level) copyleft. The axe-core engine of MMCA.Common.Testing.E2E, shipped unmodified; MPL obligations attach to modified MPL files only. FLAGGED.
-file:SonarAnalyzer.CSharp             # Sonar Source-Available License v1.0, not OSI open source (non-compete clause). Build-time analyzer only (PrivateAssets=all), never redistributed. FLAGGED.
+# Owner-approved 2026-12-07, per package only: not permissive, so they are NOT allowed as licence
+# keys (a second package under the same licence still fails the scan).
+package:Deque.AxeCore.Commons         # MPL-2.0, weak (file-level) copyleft. The axe-core engine of MMCA.Common.Testing.E2E, shipped unmodified; MPL obligations attach to modified MPL files only. Test package only.
+file:SonarAnalyzer.CSharp             # Sonar Source-Available License v1.0, not OSI open source (non-compete clause). Build-time analyzer only (PrivateAssets=all), never redistributed.
