@@ -1,1 +1,9 @@
 #nullable enable
+MMCA.Common.Testing.Architecture.SourceFileLengthTestsBase
+MMCA.Common.Testing.Architecture.SourceFileLengthTestsBase.SourceFileLengthTestsBase() -> void
+MMCA.Common.Testing.Architecture.SourceFileLengthTestsBase.Source_files_stay_short() -> void
+abstract MMCA.Common.Testing.Architecture.SourceFileLengthTestsBase.RepoRoot.get -> string!
+static MMCA.Common.Testing.Architecture.ArchitectureRules.ReadSourceFileLengthBaseline(string? baselinePath) -> System.Collections.Generic.IReadOnlyDictionary<string!, int>!
+static MMCA.Common.Testing.Architecture.ArchitectureRules.SourceFilesStayShort(string! repoRoot, int maxLines, System.Collections.Generic.IReadOnlyDictionary<string!, int>! baseline) -> void
+virtual MMCA.Common.Testing.Architecture.SourceFileLengthTestsBase.BaselinePath.get -> string?
+virtual MMCA.Common.Testing.Architecture.SourceFileLengthTestsBase.MaxLines.get -> int
