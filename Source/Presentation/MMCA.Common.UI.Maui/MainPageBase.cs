@@ -124,11 +124,19 @@ public abstract class MainPageBase : ContentPage
     /// <c>max(env(safe-area-inset-top), var(--mmca-status-bar-fallback, 0px))</c>. The other platforms
     /// report the inset reliably, so only Android sends it. The navigation bar takes the same route
     /// (<c>MmcaNavigationBar/&lt;css px&gt;</c>, <c>--mmca-navigation-bar-fallback</c>): the system
-    /// resolves its height for the active mode, three-button or gesture.
+    /// resolves its height for the active mode, three-button or gesture. It also turns on pinch-zoom.
     /// </summary>
     private static void OnHostWebViewInitialized(object? sender, Microsoft.AspNetCore.Components.WebView.BlazorWebViewInitializedEventArgs e)
     {
         var webView = e.WebView;
+
+        // Pinch-zoom (WCAG 1.4.4). The page's viewport meta allows zoom, but the Android web view zooms
+        // only when its settings support it; the built-in controls carry the gesture, and their
+        // on-screen buttons stay hidden.
+        webView.Settings.SetSupportZoom(true);
+        webView.Settings.BuiltInZoomControls = true;
+        webView.Settings.DisplayZoomControls = false;
+
         var resources = webView.Resources;
         if (resources is null)
         {
