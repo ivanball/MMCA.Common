@@ -34,6 +34,7 @@ using MMCA.Common.Infrastructure.Persistence.Repositories;
 using MMCA.Common.Infrastructure.Persistence.Repositories.Factory;
 using MMCA.Common.Infrastructure.Persistence.Tenancy;
 using MMCA.Common.Infrastructure.Storage;
+using MMCA.Common.Shared.Globalization;
 using MMCA.Common.Shared.Identifiers;
 
 namespace MMCA.Common.Infrastructure;
@@ -58,6 +59,11 @@ public static partial class DependencyInjection
         /// <returns>The service collection for chaining.</returns>
         public IServiceCollection AddInfrastructure(IConfiguration configuration)
         {
+            // The supported culture list (ADR-027) is a startup-initialized static source: the domain's
+            // preferred-culture invariant reads it without dependency injection. Absent means en-US + es.
+            SupportedCultures.Configure(
+                configuration.GetSection(SupportedCultures.ConfigurationKey).GetChildren().Select(static c => c.Value));
+
             services.TryAddSingleton<IEntityConfigurationAssemblyProvider, DefaultEntityConfigurationAssemblyProvider>();
             services.TryAddSingleton<IDataSourceService, DataSourceService>();
 

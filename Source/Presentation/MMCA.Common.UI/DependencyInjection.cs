@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using MMCA.Common.DependencyInjection;
+using MMCA.Common.Shared.Globalization;
 using MMCA.Common.Shared.Notifications;
 using MMCA.Common.Shared.Resilience;
 using MMCA.Common.UI.Authorization;
@@ -44,6 +45,11 @@ public static class DependencyInjection
         /// </summary>
         public IServiceCollection AddUIShared(IConfiguration configuration)
         {
+            // The supported culture list (ADR-027), read on this head too: the culture switcher and the
+            // startup bootstrap iterate it. A WebAssembly client reads its own wwwroot appsettings.
+            SupportedCultures.Configure(
+                configuration.GetSection(SupportedCultures.ConfigurationKey).GetChildren().Select(static c => c.Value));
+
             // Bind and validate API settings at startup to fail fast on missing configuration. The
             // data annotations are checked by the source-generated ApiSettingsValidator, which needs
             // no reflection and no Options.DataAnnotations package on a WebAssembly client.
@@ -122,6 +128,11 @@ public static class DependencyInjection
             // culture is the pseudo locale. Registered unconditionally because it is inert under every
             // other culture; the pseudo locale is only ever activatable in Development (request
             // localization + the culture switcher add it there only).
+            // Host translations of framework UI resources for a culture the host adds (ADR-027,
+            // AddUiResourceTranslations). Inert with no registration; under the pseudo decorator so the
+            // pseudo locale still transforms every string.
+            services.DecorateWith<IStringLocalizerFactory, TranslationOverlayStringLocalizerFactory>();
+
             services.DecorateWith<IStringLocalizerFactory, PseudoStringLocalizerFactory>();
 
             // MudBlazor built-in component text (pager, filter menus, pickers, close buttons) follows
@@ -357,6 +368,24 @@ public static class DependencyInjection
         {
             services.TryAddScoped<IRoleAdminUIService, RoleAdminService>();
 
+            return services;
+        }
+
+        /// <summary>
+        /// Registers a host's translations of a framework UI resource (such as <c>SharedResource</c>
+        /// or <c>MudTranslations</c>) for a culture the host adds through
+        /// <c>Localization:SupportedCultures</c> (ADR-027), the UI counterpart of
+        /// <c>AddErrorResources&lt;TResource&gt;</c>. <typeparamref name="TTranslations"/> anchors
+        /// <c>.&lt;culture&gt;.resx</c> siblings keyed like the framework resource; keep its neutral
+        /// <c>.resx</c> empty or absent. Consulted only while the UI culture is outside the framework's
+        /// own cultures, with the framework's English as the fallback for a missing key.
+        /// </summary>
+        /// <typeparam name="TFrameworkResource">The framework resource anchor being translated.</typeparam>
+        /// <typeparam name="TTranslations">The host's resource anchor carrying the translations.</typeparam>
+        /// <returns>The service collection, for chaining.</returns>
+        public IServiceCollection AddUiResourceTranslations<TFrameworkResource, TTranslations>()
+        {
+            services.AddSingleton(new UiResourceTranslation(typeof(TFrameworkResource), typeof(TTranslations)));
             return services;
         }
 

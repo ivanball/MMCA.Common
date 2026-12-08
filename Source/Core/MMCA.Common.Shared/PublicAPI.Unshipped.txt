@@ -1,1 +1,5 @@
 #nullable enable
+const MMCA.Common.Shared.Globalization.SupportedCultures.ConfigurationKey = "Localization:SupportedCultures" -> string!
+static MMCA.Common.Shared.Globalization.SupportedCultures.Configure(System.Collections.Generic.IEnumerable<string?>? cultures) -> void
+static MMCA.Common.Shared.Globalization.SupportedCultures.FrameworkCultures.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static MMCA.Common.Shared.Globalization.SupportedCultures.Validate(System.Collections.Generic.IReadOnlyCollection<string!>! cultures) -> System.Collections.Generic.IReadOnlyList<string!>!

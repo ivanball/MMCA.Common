@@ -73,7 +73,21 @@
     private string GetCultureName(string culture)
     {
         var localized = L[$"Culture.Name.{culture}"];
-        return localized.ResourceNotFound ? culture : localized.Value;
+        return localized.ResourceNotFound ? NativeNameOf(culture) : localized.Value;
+    }
+
+    // A culture a host adds through configuration has no framework resource key: name it in its own
+    // language, or by its code where the head carries no culture data (invariant globalization).
+    private static string NativeNameOf(string culture)
+    {
+        try
+        {
+            return System.Globalization.CultureInfo.GetCultureInfo(culture).NativeName;
+        }
+        catch (System.Globalization.CultureNotFoundException)
+        {
+            return culture;
+        }
     }
 
     private async Task SetCulture(string culture)

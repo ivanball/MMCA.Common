@@ -1,1 +1,17 @@
 #nullable enable
+MMCA.Common.UI.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddUiResourceTranslations<TFrameworkResource, TTranslations>() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+MMCA.Common.UI.Globalization.UiResourceTranslation
+MMCA.Common.UI.Globalization.UiResourceTranslation.<Clone>$() -> MMCA.Common.UI.Globalization.UiResourceTranslation!
+MMCA.Common.UI.Globalization.UiResourceTranslation.Deconstruct(out System.Type! FrameworkResource, out System.Type! Translations) -> void
+MMCA.Common.UI.Globalization.UiResourceTranslation.Equals(MMCA.Common.UI.Globalization.UiResourceTranslation? other) -> bool
+MMCA.Common.UI.Globalization.UiResourceTranslation.FrameworkResource.get -> System.Type!
+MMCA.Common.UI.Globalization.UiResourceTranslation.FrameworkResource.init -> void
+MMCA.Common.UI.Globalization.UiResourceTranslation.Translations.get -> System.Type!
+MMCA.Common.UI.Globalization.UiResourceTranslation.Translations.init -> void
+MMCA.Common.UI.Globalization.UiResourceTranslation.UiResourceTranslation(System.Type! FrameworkResource, System.Type! Translations) -> void
+override MMCA.Common.UI.Globalization.UiResourceTranslation.Equals(object? obj) -> bool
+override MMCA.Common.UI.Globalization.UiResourceTranslation.GetHashCode() -> int
+override MMCA.Common.UI.Globalization.UiResourceTranslation.ToString() -> string!
+static MMCA.Common.UI.DependencyInjection.AddUiResourceTranslations<TFrameworkResource, TTranslations>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static MMCA.Common.UI.Globalization.UiResourceTranslation.operator !=(MMCA.Common.UI.Globalization.UiResourceTranslation? left, MMCA.Common.UI.Globalization.UiResourceTranslation? right) -> bool
+static MMCA.Common.UI.Globalization.UiResourceTranslation.operator ==(MMCA.Common.UI.Globalization.UiResourceTranslation? left, MMCA.Common.UI.Globalization.UiResourceTranslation? right) -> bool

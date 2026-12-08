@@ -4,6 +4,19 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+### Added
+
+- **`ProtoContractTestsBase.ProtoContracts_ShouldNotBreak_ThePublishedContract`** (MMCA.Common.Testing.Architecture): compares the `.proto` files against the PUBLISHED contract, read through git at the merge base of the branch the change merges into (`origin/<GITHUB_BASE_REF>` in a pull-request job, `origin/main` otherwise, `MMCA_PUBLISHED_CONTRACT_REF` to override). A removed, renumbered, retyped or renamed rpc, field or enum value fails unless `AcceptedBreakingChanges` names the published line with a written reason; additions pass. The frozen snapshot is regenerated in the change that edits it, so on its own it could not tell an addition from a removal. A pull-request job that cannot read the base fails closed (check out with `fetch-depth: 0`); elsewhere the fact skips and names why. Rule methods: `ArchitectureRules.BuildPublishedProtoContract`, `FindBreakingProtoChanges`, `AssertNoBreakingProtoChanges`, `ResolvePublishedContractRef`.
+- **`ServiceCallCycleTestsBase`** (MMCA.Common.Testing.Architecture): fails on a cycle in the synchronous service call graph, built from source (each host's `Add...Client(` calls, resolved to the `*.Contracts` project whose `Add...Client` registration calls `AddTypedGrpcClient`), unless `AllowedCycles` lists it with a reason; an allowed cycle that no longer exists also fails, so the list only shrinks. Rule methods: `ArchitectureRules.BuildServiceCallGraph`, `FindServiceCallCycles`, `AssertNoUnapprovedServiceCallCycles`.
+- **Configurable supported cultures** (MMCA.Common.Shared, Infrastructure, UI): `SupportedCultures` reads `Localization:SupportedCultures` from host configuration at startup (`AddInfrastructure` and `AddUIShared` apply it), validated by `SupportedCultures.Validate` (well-formed names, no pseudo locale, no repeats, must include `en-US`); absent or empty keeps `en-US` and `es`, now also exposed as `SupportedCultures.FrameworkCultures`. `IsSupported`, `ResolveClosest`, the domain's preferred-culture invariant, request localization and the culture switcher follow the configured list. A host translates the framework's resources for a culture it adds additively: error codes through `AddErrorResources<TResource>` as before, UI strings through the new `AddUiResourceTranslations<TFrameworkResource, TTranslations>()` (consulted only while the UI culture is outside the framework's own, English as the fallback). The culture switcher names a culture with no framework resource key by its native name.
+- **`AddedCultureTranslationTestsBase`** (MMCA.Common.Testing.Architecture): the consumer-side gate for added cultures. Every culture a listed host settings file configures beyond the framework's must translate every key of each framework resource the host maps to its translation anchors, and every one of the host's own `.resx` resources. Vacuous while no culture is added. Rule methods: `ArchitectureRules.ReadConfiguredCultures`, `FrameworkResourcesAreTranslated`.
+
+### Changed
+
+- The framework's own translation coverage gate is scoped to `SupportedCultures.FrameworkCultures`, so a host's configured culture never demands a framework `.resx` sibling.
+
 ## [1.338.0] - 2026-12-06
 
 UI, Hosts and Hosting alignment pass: one Blazor Server sign-in fix, helpers ADC and Store each hand-copied move here, a palette guard, a bilingual offline page, and a comment pass over the UI and hosting packages. All additive; nothing to adopt for the fix.

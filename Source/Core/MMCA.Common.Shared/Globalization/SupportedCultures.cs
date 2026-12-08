@@ -1,21 +1,29 @@
+using System.Text.RegularExpressions;
+
 namespace MMCA.Common.Shared.Globalization;
 
 /// <summary>
-/// The framework-wide allowlist of supported UI cultures (ADR-027). Adding a locale means adding a
-/// <c>.&lt;culture&gt;.resx</c> sibling set and one entry here, with no other infrastructure change.
-/// Referenced by the UI/service hosts' <c>UseRequestLocalization</c>, the culture switcher, and the
-/// preferred-culture guard (<c>CommonInvariants.EnsurePreferredCultureIsValid</c>) so they cannot drift apart.
+/// The allowlist of supported UI cultures (ADR-027). The framework ships translations for
+/// <see cref="FrameworkCultures"/>; a host widens the list through configuration
+/// (<see cref="ConfigurationKey"/>), applied at startup by <c>AddInfrastructure</c> and
+/// <c>AddUIShared</c>, and supplies the translations for any culture it adds (error codes through
+/// <c>AddErrorResources&lt;TResource&gt;</c>, framework UI strings through
+/// <c>AddUiResourceTranslations&lt;TFrameworkResource, TTranslations&gt;</c>), with English as the fallback.
+/// Read by request localization, the culture switcher, and the preferred-culture guard
+/// (<c>CommonInvariants.EnsurePreferredCultureIsValid</c>), so they cannot drift apart. The list is a
+/// static source rather than a service because the domain invariant reads it without dependency
+/// injection.
 /// </summary>
-public static class SupportedCultures
+public static partial class SupportedCultures
 {
     /// <summary>The default culture, used when no cookie/profile/Accept-Language preference resolves.</summary>
     public const string Default = "en-US";
 
     /// <summary>
-    /// All supported cultures, default first. Both the request-localization options and the culture
-    /// switcher iterate this list.
+    /// The configuration key holding the host's culture list, a string array such as
+    /// <c>["en-US", "es", "fr"]</c>. Absent or empty means <see cref="FrameworkCultures"/>.
     /// </summary>
-    public static IReadOnlyList<string> All { get; } = [Default, "es"];
+    public const string ConfigurationKey = "Localization:SupportedCultures";
 
     /// <summary>
     /// The Windows-standard pseudo-localization locale (ADR-027 §8). Deliberately <b>not</b> part of
@@ -26,6 +34,96 @@ public static class SupportedCultures
     /// truncation, and string concatenation without translating anything.
     /// </summary>
     public const string PseudoLocale = "qps-Ploc";
+
+    /// <summary>
+    /// The cultures the framework's own resources translate, default first. The framework's coverage
+    /// gate is scoped to these; a culture a host adds is covered by the host's own gate.
+    /// </summary>
+    public static IReadOnlyList<string> FrameworkCultures { get; } = [Default, "es"];
+
+    // Declared after FrameworkCultures: static initializers run in text order.
+    private static IReadOnlyList<string> _all = FrameworkCultures;
+
+    /// <summary>
+    /// All supported cultures, default first: <see cref="FrameworkCultures"/> unless the host
+    /// configured its own list (see <see cref="Configure"/>). Both the request-localization options and
+    /// the culture switcher iterate this list.
+    /// </summary>
+    public static IReadOnlyList<string> All => Volatile.Read(ref _all);
+
+    /// <summary>
+    /// Sets the supported list from host configuration. Called at startup by the framework's
+    /// registration calls; a host with no <see cref="ConfigurationKey"/> section keeps
+    /// <see cref="FrameworkCultures"/>.
+    /// </summary>
+    /// <param name="cultures">
+    /// The configured culture names. Null or empty restores <see cref="FrameworkCultures"/>. Blank
+    /// entries are ignored; the rest must pass <see cref="Validate"/>.
+    /// </param>
+    /// <exception cref="ArgumentException">The list fails validation; the message names every problem.</exception>
+    public static void Configure(IEnumerable<string?>? cultures)
+    {
+        var requested = (cultures ?? [])
+            .Where(static c => !string.IsNullOrWhiteSpace(c))
+            .Select(static c => c!.Trim())
+            .ToList();
+
+        if (requested.Count == 0)
+        {
+            Volatile.Write(ref _all, FrameworkCultures);
+            return;
+        }
+
+        var problems = Validate(requested);
+        if (problems.Count > 0)
+        {
+            throw new ArgumentException(
+                $"{ConfigurationKey} is invalid: {string.Join("; ", problems)}.",
+                nameof(cultures));
+        }
+
+        // Default first, the rest in configured order.
+        IReadOnlyList<string> normalized =
+        [
+            Default,
+            .. requested.Where(static c => !string.Equals(c, Default, StringComparison.OrdinalIgnoreCase)),
+        ];
+        Volatile.Write(ref _all, normalized);
+    }
+
+    /// <summary>
+    /// Checks a configured culture list: every entry is a well-formed culture name (a 2-3 letter
+    /// language with optional subtags), none is the pseudo locale or repeated, and the list contains
+    /// <see cref="Default"/>, the language every framework resource falls back to.
+    /// </summary>
+    /// <param name="cultures">The trimmed, non-blank culture names.</param>
+    /// <returns>One message per problem; empty when the list is valid.</returns>
+    public static IReadOnlyList<string> Validate(IReadOnlyCollection<string> cultures)
+    {
+        ArgumentNullException.ThrowIfNull(cultures);
+
+        var problems = new List<string>();
+
+        problems.AddRange(cultures
+            .Where(static c => !CultureName.IsMatch(c))
+            .Select(static c => $"'{c}' is not a culture name"));
+
+        problems.AddRange(cultures
+            .Where(IsPseudoLocale)
+            .Select(static c => $"'{c}' is the pseudo locale, which is enabled in Development only and never configured"));
+
+        problems.AddRange(cultures
+            .GroupBy(static c => c, StringComparer.OrdinalIgnoreCase)
+            .Where(static g => g.Skip(1).Any())
+            .Select(static g => $"'{g.Key}' is listed more than once"));
+
+        if (!cultures.Contains(Default, StringComparer.OrdinalIgnoreCase))
+        {
+            problems.Add($"the list must include '{Default}', the fallback for every resource");
+        }
+
+        return problems;
+    }
 
     /// <summary>
     /// Returns <see langword="true"/> when <paramref name="culture"/> is a non-empty, supported culture
@@ -55,14 +153,15 @@ public static class SupportedCultures
             return Default;
         }
 
-        var exact = All.FirstOrDefault(c => string.Equals(c, culture, StringComparison.OrdinalIgnoreCase));
+        var all = All;
+        var exact = all.FirstOrDefault(c => string.Equals(c, culture, StringComparison.OrdinalIgnoreCase));
         if (exact is not null)
         {
             return exact;
         }
 
         var language = LanguageOf(culture);
-        var byLanguage = All.FirstOrDefault(
+        var byLanguage = all.FirstOrDefault(
             c => string.Equals(LanguageOf(c), language, StringComparison.OrdinalIgnoreCase));
 
         return byLanguage ?? Default;
@@ -85,4 +184,9 @@ public static class SupportedCultures
         var separator = culture.IndexOf('-', StringComparison.Ordinal);
         return separator < 0 ? culture : culture[..separator];
     }
+
+    // Syntax only, not CultureInfo: a WebAssembly or invariant-globalization host cannot resolve
+    // culture data, and the list must validate identically on every head.
+    [GeneratedRegex("^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex CultureName { get; }
 }
