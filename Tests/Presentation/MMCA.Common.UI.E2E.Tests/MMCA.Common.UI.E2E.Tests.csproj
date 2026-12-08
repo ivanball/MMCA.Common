@@ -15,9 +15,19 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Matches the gallery host's framework posture for the in-memory graceful-shutdown boot
+         (Lifetime/GalleryGracefulShutdownTests), so the ASP.NET Core pieces MMCA.Common.Testing brings
+         resolve to the shared framework rather than standalone packages. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="AwesomeAssertions" />
     <PackageReference Include="Microsoft.Playwright" />
+    <!-- Referenced directly (not only through MMCA.Common.Testing) for its build targets, which record
+         the gallery's content root for WebApplicationFactory. -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
 
   <ItemGroup>
@@ -25,5 +35,7 @@
          shipped Testing.E2E fixtures/page-objects/axe helper exercised against it. -->
     <ProjectReference Include="..\MMCA.Common.UI.Gallery\MMCA.Common.UI.Gallery.csproj" />
     <ProjectReference Include="..\..\..\Source\Hosting\MMCA.Common.Testing.E2E\MMCA.Common.Testing.E2E.csproj" />
+    <!-- GracefulShutdownTestsBase and ProductionHostApplicationFactory (rubric section 29). -->
+    <ProjectReference Include="..\..\..\Source\Hosting\MMCA.Common.Testing\MMCA.Common.Testing.csproj" />
   </ItemGroup>
 </Project>

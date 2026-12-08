@@ -20,6 +20,7 @@ and are the git release tags (see [the published versioning policy](https://ivan
 ### Added
 
 - **Navigation color tokens** (MMCA.Common.UI): `--mmca-nav-hover-background` (white at 8%) and `--mmca-nav-active-background` (the lightened primary at 16%) in `app.css`, the two navigation washes MudBlazor has no palette slot for. The shared layout's nav color overrides now read the theme (`--mud-palette-appbar-text`, `--mud-palette-drawer-text`, `--mud-palette-drawer-icon`) or these tokens instead of raw literals, and every remaining forced override in `NavMenu.razor.css` and `MainLayout.razor.css` carries a one-line reason. The override count is unchanged (42); the idle nav-link text moves from white at 72% to the theme's 70%.
+- **Graceful-shutdown gate over the UI gallery host** (tests only; rubric section 29). `GalleryGracefulShutdownTests` in `MMCA.Common.UI.E2E.Tests` subclasses `GracefulShutdownTestsBase` over the gallery, which boots Production-pinned over its stub backends through the default `ProductionHostApplicationFactory`, so a framework hosted service in the Blazor Web host that refuses to drain now fails Common's own required `ui-e2e` check. No package change.
 
 ## [1.338.0] - 2026-12-06
 
