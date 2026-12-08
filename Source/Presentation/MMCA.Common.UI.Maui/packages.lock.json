@@ -65,9 +65,9 @@
       },
       "SonarAnalyzer.CSharp": {
         "type": "Direct",
-        "requested": "[10.37.0.15768, )",
-        "resolved": "10.37.0.15768",
-        "contentHash": "73Qo5UF1HSCwUGqiZ9XOKXWNRAe3WN8dfsj3pWIi5oIuenY1Uo9WuMinGibs3up9zcJ5CFk5Ex/Ei/S17mcBvg=="
+        "requested": "[10.38.0.16364, )",
+        "resolved": "10.38.0.16364",
+        "contentHash": "lbXCnpHwv0jJ0eqmkQ4IPxdS3ZQg82m0lTTLA3KZlds+m2rwziTBYwnjGAbM+nrmq/vdZoHV6dY52PeT2kJhOw=="
       },
       "StyleCop.Analyzers": {
         "type": "Direct",
@@ -2272,9 +2272,9 @@
       },
       "SonarAnalyzer.CSharp": {
         "type": "Direct",
-        "requested": "[10.37.0.15768, )",
-        "resolved": "10.37.0.15768",
-        "contentHash": "73Qo5UF1HSCwUGqiZ9XOKXWNRAe3WN8dfsj3pWIi5oIuenY1Uo9WuMinGibs3up9zcJ5CFk5Ex/Ei/S17mcBvg=="
+        "requested": "[10.38.0.16364, )",
+        "resolved": "10.38.0.16364",
+        "contentHash": "lbXCnpHwv0jJ0eqmkQ4IPxdS3ZQg82m0lTTLA3KZlds+m2rwziTBYwnjGAbM+nrmq/vdZoHV6dY52PeT2kJhOw=="
       },
       "StyleCop.Analyzers": {
         "type": "Direct",
@@ -2970,9 +2970,9 @@
       },
       "SonarAnalyzer.CSharp": {
         "type": "Direct",
-        "requested": "[10.37.0.15768, )",
-        "resolved": "10.37.0.15768",
-        "contentHash": "73Qo5UF1HSCwUGqiZ9XOKXWNRAe3WN8dfsj3pWIi5oIuenY1Uo9WuMinGibs3up9zcJ5CFk5Ex/Ei/S17mcBvg=="
+        "requested": "[10.38.0.16364, )",
+        "resolved": "10.38.0.16364",
+        "contentHash": "lbXCnpHwv0jJ0eqmkQ4IPxdS3ZQg82m0lTTLA3KZlds+m2rwziTBYwnjGAbM+nrmq/vdZoHV6dY52PeT2kJhOw=="
       },
       "StyleCop.Analyzers": {
         "type": "Direct",
@@ -3663,9 +3663,9 @@
       },
       "SonarAnalyzer.CSharp": {
         "type": "Direct",
-        "requested": "[10.37.0.15768, )",
-        "resolved": "10.37.0.15768",
-        "contentHash": "73Qo5UF1HSCwUGqiZ9XOKXWNRAe3WN8dfsj3pWIi5oIuenY1Uo9WuMinGibs3up9zcJ5CFk5Ex/Ei/S17mcBvg=="
+        "requested": "[10.38.0.16364, )",
+        "resolved": "10.38.0.16364",
+        "contentHash": "lbXCnpHwv0jJ0eqmkQ4IPxdS3ZQg82m0lTTLA3KZlds+m2rwziTBYwnjGAbM+nrmq/vdZoHV6dY52PeT2kJhOw=="
       },
       "StyleCop.Analyzers": {
         "type": "Direct",
@@ -4532,9 +4532,9 @@
       },
       "SonarAnalyzer.CSharp": {
         "type": "Direct",
-        "requested": "[10.37.0.15768, )",
-        "resolved": "10.37.0.15768",
-        "contentHash": "73Qo5UF1HSCwUGqiZ9XOKXWNRAe3WN8dfsj3pWIi5oIuenY1Uo9WuMinGibs3up9zcJ5CFk5Ex/Ei/S17mcBvg=="
+        "requested": "[10.38.0.16364, )",
+        "resolved": "10.38.0.16364",
+        "contentHash": "lbXCnpHwv0jJ0eqmkQ4IPxdS3ZQg82m0lTTLA3KZlds+m2rwziTBYwnjGAbM+nrmq/vdZoHV6dY52PeT2kJhOw=="
       },
       "StyleCop.Analyzers": {
         "type": "Direct",
@@ -6731,9 +6731,9 @@
       },
       "SonarAnalyzer.CSharp": {
         "type": "Direct",
-        "requested": "[10.37.0.15768, )",
-        "resolved": "10.37.0.15768",
-        "contentHash": "73Qo5UF1HSCwUGqiZ9XOKXWNRAe3WN8dfsj3pWIi5oIuenY1Uo9WuMinGibs3up9zcJ5CFk5Ex/Ei/S17mcBvg=="
+        "requested": "[10.38.0.16364, )",
+        "resolved": "10.38.0.16364",
+        "contentHash": "lbXCnpHwv0jJ0eqmkQ4IPxdS3ZQg82m0lTTLA3KZlds+m2rwziTBYwnjGAbM+nrmq/vdZoHV6dY52PeT2kJhOw=="
       },
       "StyleCop.Analyzers": {
         "type": "Direct",
@@ -7299,9 +7299,9 @@
       },
       "SonarAnalyzer.CSharp": {
         "type": "Direct",
-        "requested": "[10.37.0.15768, )",
-        "resolved": "10.37.0.15768",
-        "contentHash": "73Qo5UF1HSCwUGqiZ9XOKXWNRAe3WN8dfsj3pWIi5oIuenY1Uo9WuMinGibs3up9zcJ5CFk5Ex/Ei/S17mcBvg=="
+        "requested": "[10.38.0.16364, )",
+        "resolved": "10.38.0.16364",
+        "contentHash": "lbXCnpHwv0jJ0eqmkQ4IPxdS3ZQg82m0lTTLA3KZlds+m2rwziTBYwnjGAbM+nrmq/vdZoHV6dY52PeT2kJhOw=="
       },
       "StyleCop.Analyzers": {
         "type": "Direct",
@@ -7862,9 +7862,9 @@
       },
       "SonarAnalyzer.CSharp": {
         "type": "Direct",
-        "requested": "[10.37.0.15768, )",
-        "resolved": "10.37.0.15768",
-        "contentHash": "73Qo5UF1HSCwUGqiZ9XOKXWNRAe3WN8dfsj3pWIi5oIuenY1Uo9WuMinGibs3up9zcJ5CFk5Ex/Ei/S17mcBvg=="
+        "requested": "[10.38.0.16364, )",
+        "resolved": "10.38.0.16364",
+        "contentHash": "lbXCnpHwv0jJ0eqmkQ4IPxdS3ZQg82m0lTTLA3KZlds+m2rwziTBYwnjGAbM+nrmq/vdZoHV6dY52PeT2kJhOw=="
       },
       "StyleCop.Analyzers": {
         "type": "Direct",

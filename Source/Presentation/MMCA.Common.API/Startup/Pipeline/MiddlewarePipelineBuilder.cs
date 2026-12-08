@@ -21,6 +21,7 @@ public sealed class MiddlewarePipelineBuilder
     /// <summary>
     /// The names of the steps currently in the pipeline, in the order they will be applied.
     /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S2365:Properties should not make collection or array copies", Justification = "Public API shape kept; the copy is a deliberate snapshot that later Insert/Replace/Remove calls do not mutate.")]
     public IReadOnlyList<string> StepNames => [.. _steps.Select(step => step.Name)];
 
     /// <summary>

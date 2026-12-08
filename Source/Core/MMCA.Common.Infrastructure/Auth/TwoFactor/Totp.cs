@@ -105,9 +105,9 @@ internal static class Totp
         BinaryPrimitives.WriteInt64BigEndian(counter, step);
 
         Span<byte> hash = stackalloc byte[HMACSHA1.HashSizeInBytes];
-#pragma warning disable CA5350 // RFC 6238 authenticator apps speak HMAC-SHA1; HMAC does not rely on SHA-1 collision resistance.
+#pragma warning disable CA5350, S4790 // RFC 6238 authenticator apps speak HMAC-SHA1; HMAC does not rely on SHA-1 collision resistance.
         HMACSHA1.HashData(key, counter, hash);
-#pragma warning restore CA5350
+#pragma warning restore CA5350, S4790
 
         // RFC 4226 section 5.3 dynamic truncation: the low nibble of the last byte picks four bytes,
         // read big endian with the top bit cleared.
