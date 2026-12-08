@@ -13,6 +13,7 @@ and are the git release tags (see [the published versioning policy](https://ivan
 ### Changed
 
 - **`AuditTrail:Enabled` without `AddAuditTrail` fails startup** (MMCA.Common.Infrastructure). The `AddInfrastructure` startup tripwire now checks the audit trail as it checks native push, passkeys and machine clients: an enabled `AuditTrail` section whose interceptor was never registered fails the host with a message naming `services.AddAuditTrail(configuration)`, instead of starting with no trail table and no recorded change. A host that calls `AddAuditTrail`, or leaves the switch off, is unaffected.
+- **The weekly load tier also runs on SQL Server and PostgreSQL** (`Tests/Performance/MMCA.Common.LoadTests`, `load-tests.yml`). `MMCA_LOAD_ENGINE` (`sqlite`, the default; `sqlserver`; `postgresql`) selects the engine, the server engines run in a Testcontainers container on the images of the `sqlserver-integration` and `postgresql-integration` tiers, and the workflow runs one matrix leg per engine, so the outbox scenario now measures a server engine's write contention as well as SQLite's single writer. Each engine has its own floors (`Support/LoadEngine.cs`; the server floors come from one measured local run with about 4x headroom). It stays weekly plus dispatch, never a merge gate.
 
 ## [1.338.0] - 2026-12-06
 

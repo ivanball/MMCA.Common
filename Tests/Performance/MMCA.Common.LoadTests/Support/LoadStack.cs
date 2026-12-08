@@ -11,22 +11,23 @@ using MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 namespace MMCA.Common.LoadTests.Support;
 
 /// <summary>
-/// The framework's real persistence stack over one temp-file SQLite database, wired exactly the way a
-/// host wires it: <c>AddApplication()</c> plus <c>AddInfrastructure(configuration)</c> from an
+/// The framework's real persistence stack over one database of the engine <see cref="LoadEngine"/>
+/// selects (a temp-file SQLite database by default, or a fresh database on the shared SQL Server or
+/// PostgreSQL container), wired exactly the way a host wires it: <c>AddApplication()</c> plus <c>AddInfrastructure(configuration)</c> from an
 /// in-memory configuration, with this assembly registered for entity-configuration discovery. Nothing
 /// below the service registrations is substituted; a scenario may only pre-register a service the
 /// framework adds with <c>TryAdd</c> (the outbox scenario's counting <c>IMessageBus</c>).
 /// </summary>
 /// <remarks>
-/// A FILE database rather than <c>:memory:</c>, because the scenarios open one connection per scope
+/// For SQLite, a FILE database rather than <c>:memory:</c>, because the scenarios open one connection per scope
 /// (one per simulated request, and one per outbox cycle), as a deployed host does; an in-memory
 /// database is private to the single connection that created it.
 /// </remarks>
 internal sealed class LoadStack : IAsyncDisposable
 {
-    private readonly string _databasePath;
+    private readonly string? _databasePath;
 
-    private LoadStack(string databasePath, ServiceProvider services)
+    private LoadStack(string? databasePath, ServiceProvider services)
     {
         _databasePath = databasePath;
         Services = services;
@@ -48,25 +49,40 @@ internal sealed class LoadStack : IAsyncDisposable
         Action<IServiceCollection>? preRegister,
         CancellationToken cancellationToken)
     {
-        var databasePath = Path.Combine(Path.GetTempPath(), $"mmca-load-{name}-{Guid.NewGuid():N}.db");
+        string? databasePath = null;
+        var settings = new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            // The outbox lives in the same database as the entities, and the processor is
+            // registered: an in-process host leaves it off by default (MessageBusSettings).
+            ["Outbox:DataSource"] = LoadEngine.Current.ToString(),
+            ["MessageBus:EnableOutbox"] = "true",
+        };
 
-        IConfiguration configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
-            {
-                // Pooling off: with Microsoft.Data.Sqlite's pool on, about one full run in ten failed a
-                // concurrent read with SQLite Error 5 "unable to delete/modify collation sequence due
-                // to active statements" (2 of 22 local runs, 2026-10-01): EF re-registers its
-                // collation on every open of a pooled handle. That is a provider-level defect of the
-                // dev/test engine, not the framework read path this tier measures, so the tier opens
-                // a fresh handle per connection rather than shipping a weekly red.
-                ["ConnectionStrings:SqliteConnectionString"] = $"Data Source={databasePath};Pooling=False",
+        if (LoadEngine.Current == DataSource.SQLServer)
+        {
+            settings["ConnectionStrings:SQLServerConnectionString"] = await LoadDatabaseServer.GetDatabaseConnectionStringAsync(
+                $"MmcaLoad_{name}_{Guid.NewGuid():N}", cancellationToken);
+        }
+        else if (LoadEngine.Current == DataSource.PostgreSQL)
+        {
+            settings["ConnectionStrings:PostgreSQLConnectionString"] = await LoadDatabaseServer.GetDatabaseConnectionStringAsync(
+                $"mmca_load_{name}_{Guid.NewGuid():N}", cancellationToken);
+        }
+        else
+        {
+            databasePath = Path.Combine(Path.GetTempPath(), $"mmca-load-{name}-{Guid.NewGuid():N}.db");
 
-                // The outbox lives in the same SQLite database as the entities, and the processor is
-                // registered: an in-process host leaves it off by default (MessageBusSettings).
-                ["Outbox:DataSource"] = nameof(DataSource.Sqlite),
-                ["MessageBus:EnableOutbox"] = "true",
-            })
-            .Build();
+            // Pooling off: with Microsoft.Data.Sqlite's pool on, about one full run in ten failed a
+            // concurrent read with SQLite Error 5 "unable to delete/modify collation sequence due
+            // to active statements" (2 of 22 local runs, 2026-10-01): EF re-registers its
+            // collation on every open of a pooled handle. That is a provider-level defect of the
+            // dev/test engine, not the framework read path this tier measures, so the tier opens
+            // a fresh handle per connection rather than shipping a weekly red. The server engines
+            // keep their providers' default pooling, as a deployed host does.
+            settings["ConnectionStrings:SqliteConnectionString"] = $"Data Source={databasePath};Pooling=False";
+        }
+
+        IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
 
         var services = new ServiceCollection();
         services.AddLogging();
@@ -87,20 +103,26 @@ internal sealed class LoadStack : IAsyncDisposable
 
     /// <summary>
     /// Returns the context for the stack's one physical source, resolved the way the framework
-    /// resolves it (logical Default name on the SQLite engine).
+    /// resolves it (logical Default name on the engine this run measures).
     /// </summary>
     /// <param name="scopedServices">The scope's service provider.</param>
-    /// <returns>The scope's context for the SQLite database.</returns>
+    /// <returns>The scope's context for the stack's database.</returns>
     public static ApplicationDbContext GetContext(IServiceProvider scopedServices)
     {
         var resolver = scopedServices.GetRequiredService<IDataSourceResolver>();
-        var key = resolver.ResolveLogical(DataSource.Sqlite, DataSourceKey.DefaultName);
+        var key = resolver.ResolveLogical(LoadEngine.Current, DataSourceKey.DefaultName);
         return scopedServices.GetRequiredService<IDbContextFactory>().GetDbContext(key);
     }
 
     public async ValueTask DisposeAsync()
     {
         await Services.DisposeAsync();
+        if (_databasePath is null)
+        {
+            // A server database is dropped with the container (LoadDatabaseServerLifetime).
+            return;
+        }
+
         SqliteConnection.ClearAllPools();
 
         try
