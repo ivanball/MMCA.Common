@@ -15,8 +15,8 @@ public class SendEmailConfirmationRequestValidator : AbstractValidator<SendEmail
     /// <summary>Initializes the validator.</summary>
     public SendEmailConfirmationRequestValidator() =>
         RuleFor(x => x.Email)
-            .NotEmpty().WithMessage("Email is required.")
-            .EmailAddress().WithMessage("A valid email address is required.");
+            .NotEmpty().WithMessage("Email is required.").WithErrorCode("SendEmailConfirmation.Email.Required")
+            .EmailAddress().WithMessage("A valid email address is required.").WithErrorCode("SendEmailConfirmation.Email.Invalid");
 }
 
 /// <summary>
@@ -34,23 +34,23 @@ public class ConfirmEmailRequestValidator : AbstractValidator<ConfirmEmailReques
     public ConfirmEmailRequestValidator()
     {
         RuleFor(x => x.Email)
-            .NotEmpty().WithMessage("Email is required.")
-            .EmailAddress().WithMessage("A valid email address is required.");
+            .NotEmpty().WithMessage("Email is required.").WithErrorCode("ConfirmEmail.Email.Required")
+            .EmailAddress().WithMessage("A valid email address is required.").WithErrorCode("ConfirmEmail.Email.Invalid");
 
         RuleFor(x => x.Token)
-            .NotEmpty().WithMessage("A confirmation token is required.");
+            .NotEmpty().WithMessage("A confirmation token is required.").WithErrorCode("ConfirmEmail.Token.Required");
 
         RuleFor(x => x.CurrentPassword)
             .MaximumLength(LoginRequestValidator.PasswordMaxLength)
-            .WithMessage(string.Create(CultureInfo.InvariantCulture, $"Password cannot be longer than {LoginRequestValidator.PasswordMaxLength} characters."))
+            .WithMessage(string.Create(CultureInfo.InvariantCulture, $"Password cannot be longer than {LoginRequestValidator.PasswordMaxLength} characters.")).WithErrorCode("ConfirmEmail.CurrentPassword.MaxLength")
             .When(x => x.CurrentPassword is not null);
 
         RuleFor(x => x.NewPassword)
-            .Empty().WithMessage("Enter either your current password or a new password, not both.")
+            .Empty().WithMessage("Enter either your current password or a new password, not both.").WithErrorCode("ConfirmEmail.NewPassword.NotAllowed")
             .When(x => !string.IsNullOrEmpty(x.CurrentPassword));
 
         When(
             x => !string.IsNullOrEmpty(x.NewPassword) && string.IsNullOrEmpty(x.CurrentPassword),
-            () => Include(new StrongPasswordRules<ConfirmEmailRequest>(x => x.NewPassword!)));
+            () => Include(new StrongPasswordRules<ConfirmEmailRequest>(x => x.NewPassword!, codePrefix: "ConfirmEmail.NewPassword")));
     }
 }

@@ -13,8 +13,8 @@ public class SendSignInLinkRequestValidator : AbstractValidator<SendSignInLinkRe
     /// <summary>Initializes the validator.</summary>
     public SendSignInLinkRequestValidator() =>
         RuleFor(x => x.Email)
-            .NotEmpty().WithMessage("Email is required.")
-            .EmailAddress().WithMessage("A valid email address is required.");
+            .NotEmpty().WithMessage("Email is required.").WithErrorCode("SendSignInLink.Email.Required")
+            .EmailAddress().WithMessage("A valid email address is required.").WithErrorCode("SendSignInLink.Email.Invalid");
 }
 
 /// <summary>
@@ -27,10 +27,10 @@ public class RedeemSignInLinkRequestValidator : AbstractValidator<RedeemSignInLi
     public RedeemSignInLinkRequestValidator()
     {
         RuleFor(x => x.Email)
-            .NotEmpty().WithMessage("Email is required.")
-            .EmailAddress().WithMessage("A valid email address is required.");
+            .NotEmpty().WithMessage("Email is required.").WithErrorCode("RedeemSignInLink.Email.Required")
+            .EmailAddress().WithMessage("A valid email address is required.").WithErrorCode("RedeemSignInLink.Email.Invalid");
 
         RuleFor(x => x.Token)
-            .NotEmpty().WithMessage("A sign-in token is required.");
+            .NotEmpty().WithMessage("A sign-in token is required.").WithErrorCode("RedeemSignInLink.Token.Required");
     }
 }

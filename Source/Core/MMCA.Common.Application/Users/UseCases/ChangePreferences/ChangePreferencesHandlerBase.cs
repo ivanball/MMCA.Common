@@ -26,6 +26,9 @@ public abstract partial class ChangePreferencesHandlerBase<TUser, TCommand>(
     where TUser : AuditableAggregateRootEntity<UserIdentifierType>, IUserPreferences
     where TCommand : IUserScopedCommand<ChangePreferencesRequest>
 {
+    /// <summary>Error code for a missing request, the code the validator answers under too.</summary>
+    private const string PreferencesRequiredCode = "User.Preferences.Required";
+
     /// <summary>The unit of work (exposed for app-level extensions).</summary>
     protected IUnitOfWork UnitOfWork => unitOfWork;
 
@@ -42,6 +45,13 @@ public abstract partial class ChangePreferencesHandlerBase<TUser, TCommand>(
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
+
+        // The validator refuses a missing request first, under the same code; this check keeps a host
+        // that has not declared its validator subclass from failing with a null reference instead.
+        if (command.Request is null)
+        {
+            return Result.Failure(Error.Validation(PreferencesRequiredCode, "Preferences are required.", HandlerName, nameof(command.Request)));
+        }
 
         var repository = unitOfWork.GetRepository<TUser, UserIdentifierType>();
         var user = await repository.GetByIdAsync(command.UserId, cancellationToken).ConfigureAwait(false);

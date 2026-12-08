@@ -21,6 +21,6 @@ public class TwoFactorCodeRequestValidator : AbstractValidator<TwoFactorCodeRequ
     /// <summary>Initializes the validator.</summary>
     public TwoFactorCodeRequestValidator() =>
         RuleFor(x => x.Code)
-            .NotEmpty().WithMessage("A two-factor code is required.")
-            .MaximumLength(MaxCodeLength).WithMessage("The two-factor code is not valid.");
+            .NotEmpty().WithMessage("A two-factor code is required.").WithErrorCode("TwoFactorCode.Code.Required")
+            .MaximumLength(MaxCodeLength).WithMessage("The two-factor code is not valid.").WithErrorCode("TwoFactorCode.Code.MaxLength");
 }

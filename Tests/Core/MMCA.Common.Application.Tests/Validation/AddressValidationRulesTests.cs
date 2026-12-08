@@ -39,6 +39,29 @@ public sealed class AddressValidationRulesTests
     }
 
     [Fact]
+    public void AddressLine1_WithCodePrefix_EachRuleCarriesItsPrefixedCode()
+    {
+        var line1Validator = new AddressLine1Rules<TestAddressModel>(p => p.AddressLine1, codePrefix: "Address.AddressLine1");
+
+        line1Validator.TestValidate(new TestAddressModel { AddressLine1 = string.Empty })
+            .ShouldHaveValidationErrorFor(p => p.AddressLine1)
+            .WithErrorCode("Address.AddressLine1.Required");
+        line1Validator.TestValidate(new TestAddressModel { AddressLine1 = new string('A', AddressInvariants.AddressLine1MaxLength + 1) })
+            .ShouldHaveValidationErrorFor(p => p.AddressLine1)
+            .WithErrorCode("Address.AddressLine1.MaxLength");
+    }
+
+    [Fact]
+    public void AddressLine1_WithoutCodePrefix_KeepsTheDefaultCode()
+    {
+        var line1Validator = new AddressLine1Rules<TestAddressModel>(p => p.AddressLine1);
+
+        line1Validator.TestValidate(new TestAddressModel { AddressLine1 = string.Empty })
+            .ShouldHaveValidationErrorFor(p => p.AddressLine1)
+            .WithErrorCode("NotEmptyValidator");
+    }
+
+    [Fact]
     public void AddressLine1_WhenValid_HasNoValidationError()
     {
         var line1Validator = new AddressLine1Rules<TestAddressModel>(p => p.AddressLine1);

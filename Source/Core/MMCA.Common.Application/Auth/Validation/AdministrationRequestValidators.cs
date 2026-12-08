@@ -16,12 +16,12 @@ public class SetUserRolesRequestValidator : AbstractValidator<SetUserRolesReques
         // An empty list passes this shape check (an app whose aggregate holds a role set may read it
         // as stripping every role); UserAdministrationServiceBase refuses it. What is rejected here is
         // a null list, which is a malformed body rather than an intent.
-        RuleFor(x => x.Roles).NotNull().WithMessage("A role list is required.");
+        RuleFor(x => x.Roles).NotNull().WithMessage("A role list is required.").WithErrorCode("SetUserRoles.Roles.Required");
 
         RuleForEach(x => x.Roles)
-            .NotEmpty().WithMessage("A role name cannot be empty.")
+            .NotEmpty().WithMessage("A role name cannot be empty.").WithErrorCode("SetUserRoles.RoleName.Required")
             .MaximumLength(PermissionGrant.RoleMaxLength)
-                .WithMessage($"A role name cannot exceed {PermissionGrant.RoleMaxLength} characters.");
+                .WithMessage($"A role name cannot exceed {PermissionGrant.RoleMaxLength} characters.").WithErrorCode("SetUserRoles.RoleName.MaxLength");
     }
 }
 
@@ -35,11 +35,11 @@ public class SetRolePermissionsRequestValidator : AbstractValidator<SetRolePermi
     {
         // Empty means "this role gets no STORED permissions", which is how an operator undoes every
         // grant. It never removes what the host compiled in.
-        RuleFor(x => x.Permissions).NotNull().WithMessage("A permission list is required.");
+        RuleFor(x => x.Permissions).NotNull().WithMessage("A permission list is required.").WithErrorCode("SetRolePermissions.Permissions.Required");
 
         RuleForEach(x => x.Permissions)
-            .NotEmpty().WithMessage("A permission name cannot be empty.")
+            .NotEmpty().WithMessage("A permission name cannot be empty.").WithErrorCode("SetRolePermissions.PermissionName.Required")
             .MaximumLength(PermissionGrant.PermissionMaxLength)
-                .WithMessage($"A permission name cannot exceed {PermissionGrant.PermissionMaxLength} characters.");
+                .WithMessage($"A permission name cannot exceed {PermissionGrant.PermissionMaxLength} characters.").WithErrorCode("SetRolePermissions.PermissionName.MaxLength");
     }
 }

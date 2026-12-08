@@ -1,7 +1,6 @@
 using FluentValidation;
 using MMCA.Common.Domain.Invariants;
 using MMCA.Common.Shared.Auth.Requests;
-using MMCA.Common.Shared.Globalization;
 
 namespace MMCA.Common.Application.Users.UseCases.ChangePreferences;
 
@@ -20,7 +19,7 @@ namespace MMCA.Common.Application.Users.UseCases.ChangePreferences;
 /// same split as <see cref="ChangePreferencesHandlerBase{TUser, TCommand}"/>.
 /// <para>
 /// The accepted values come from the same definitions the aggregate enforces
-/// (<see cref="SupportedCultures.IsSupported"/> and
+/// (<see cref="CommonInvariants.EnsurePreferredCultureIsValid"/> and
 /// <see cref="CommonInvariants.EnsurePreferredThemeIsValid"/>), so this moves the rejection in front
 /// of the handler without introducing a second definition of what is valid.
 /// </para>
@@ -47,7 +46,7 @@ public abstract class ChangePreferencesCommandValidatorBase<TCommand> : Abstract
         When(c => c.Request is not null, () =>
         {
             RuleFor(c => c.Request.Culture)
-                .Must(SupportedCultures.IsSupported)
+                .Must(BeASupportedCulture)
                     .WithMessage("Culture is not supported.")
                     .WithErrorCode(CultureInvalidCode)
                 .When(c => c.Request.Culture is not null);
@@ -59,6 +58,13 @@ public abstract class ChangePreferencesCommandValidatorBase<TCommand> : Abstract
                 .When(c => c.Request.Theme is not null);
         });
     }
+
+    /// <summary>Delegates to the aggregate's own culture invariant, so the accepted set has one definition.</summary>
+    /// <param name="culture">The supplied culture name.</param>
+    /// <returns><see langword="true"/> when the aggregate would accept the culture.</returns>
+    private static bool BeASupportedCulture(string? culture) =>
+        CommonInvariants.EnsurePreferredCultureIsValid(
+            culture, CultureInvalidCode, string.Empty, nameof(ChangePreferencesCommandValidatorBase<>), nameof(ChangePreferencesRequest.Culture)).IsSuccess;
 
     /// <summary>Delegates to the aggregate's own theme invariant, so the accepted set has one definition.</summary>
     /// <param name="theme">The supplied theme name.</param>
