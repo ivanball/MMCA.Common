@@ -535,4 +535,97 @@
   <data name="Transaction.CommitOutcomeUnknown" xml:space="preserve">
     <value>The change may or may not have been saved: the commit failed after it was sent. Check the current state before trying again.</value>
   </data>
+  <data name="ChangePassword.CurrentPassword.Required" xml:space="preserve">
+    <value>Current password is required.</value>
+  </data>
+  <data name="ChangePassword.NewPassword.Required" xml:space="preserve">
+    <value>Password is required.</value>
+  </data>
+  <data name="ChangePassword.NewPassword.MinLength" xml:space="preserve">
+    <value>Password must be at least 8 characters.</value>
+  </data>
+  <data name="ChangePassword.NewPassword.MaxLength" xml:space="preserve">
+    <value>Password cannot be longer than 128 characters.</value>
+  </data>
+  <data name="ChangePassword.NewPassword.Uppercase" xml:space="preserve">
+    <value>Password must contain at least one uppercase letter.</value>
+  </data>
+  <data name="ChangePassword.NewPassword.Lowercase" xml:space="preserve">
+    <value>Password must contain at least one lowercase letter.</value>
+  </data>
+  <data name="ChangePassword.NewPassword.Digit" xml:space="preserve">
+    <value>Password must contain at least one digit.</value>
+  </data>
+  <data name="ChangePassword.NewPassword.SpecialCharacter" xml:space="preserve">
+    <value>Password must contain at least one special character.</value>
+  </data>
+  <data name="Register.Email.Required" xml:space="preserve">
+    <value>You must enter a Email</value>
+  </data>
+  <data name="Register.Email.Invalid" xml:space="preserve">
+    <value>You must enter a valid Email</value>
+  </data>
+  <data name="Register.Email.MaxLength" xml:space="preserve">
+    <value>Email cannot be longer than 100 characters</value>
+  </data>
+  <data name="Register.Password.Required" xml:space="preserve">
+    <value>Password is required.</value>
+  </data>
+  <data name="Register.Password.MinLength" xml:space="preserve">
+    <value>Password must be at least 8 characters.</value>
+  </data>
+  <data name="Register.Password.MaxLength" xml:space="preserve">
+    <value>Password cannot be longer than 128 characters.</value>
+  </data>
+  <data name="Register.Password.Uppercase" xml:space="preserve">
+    <value>Password must contain at least one uppercase letter.</value>
+  </data>
+  <data name="Register.Password.Lowercase" xml:space="preserve">
+    <value>Password must contain at least one lowercase letter.</value>
+  </data>
+  <data name="Register.Password.Digit" xml:space="preserve">
+    <value>Password must contain at least one digit.</value>
+  </data>
+  <data name="Register.Password.SpecialCharacter" xml:space="preserve">
+    <value>Password must contain at least one special character.</value>
+  </data>
+  <data name="Register.FirstName.Required" xml:space="preserve">
+    <value>You must enter a First name</value>
+  </data>
+  <data name="Register.FirstName.MaxLength" xml:space="preserve">
+    <value>First name cannot be longer than 100 characters</value>
+  </data>
+  <data name="Register.LastName.Required" xml:space="preserve">
+    <value>You must enter a Last name</value>
+  </data>
+  <data name="Register.LastName.MaxLength" xml:space="preserve">
+    <value>Last name cannot be longer than 100 characters</value>
+  </data>
+  <data name="User.Preferences.Required" xml:space="preserve">
+    <value>Preferences are required.</value>
+  </data>
+  <data name="User.PreferredCulture.Invalid" xml:space="preserve">
+    <value>Culture is not supported.</value>
+  </data>
+  <data name="Address.AddressLine1.Required" xml:space="preserve">
+    <value>You must enter an Address Line 1</value>
+  </data>
+  <data name="Address.AddressLine1.MaxLength" xml:space="preserve">
+    <value>Address Line 1 cannot be longer than 200 characters</value>
+  </data>
+  <data name="Address.AddressLine2.MaxLength" xml:space="preserve">
+    <value>Address Line 2 cannot be longer than 200 characters</value>
+  </data>
+  <data name="Address.City.MaxLength" xml:space="preserve">
+    <value>City cannot be longer than 100 characters</value>
+  </data>
+  <data name="Address.State.MaxLength" xml:space="preserve">
+    <value>State cannot be longer than 100 characters</value>
+  </data>
+  <data name="Address.ZipCode.MaxLength" xml:space="preserve">
+    <value>Zip Code cannot be longer than 20 characters</value>
+  </data>
+  <data name="Address.Country.MaxLength" xml:space="preserve">
+    <value>Country cannot be longer than 100 characters</value>
+  </data>
 </root>
