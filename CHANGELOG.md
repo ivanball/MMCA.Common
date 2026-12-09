@@ -12,6 +12,8 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 - **gRPC failures no longer send an inner exception's message** (MMCA.Common.Grpc). When a `ResultFailureException` carrying no errors wraps an inner exception, `GrpcResultExceptionInterceptor` used to answer `Internal` with the detail `"<message>: <inner message>"`. The inner message is whatever a lower layer wrote (a database driver, an HTTP client, a file call) and can name hosts, paths, connection details or data. The detail is now the application's own message only, and the inner exception is logged on the server at Warning with its stack. **Behavior change:** a client that read the inner cause out of `Status.Detail` finds it in the server log instead.
 
+- **The MCP rate limits hold through a Redis outage** (MMCA.Common.API, MMCA.Common.Mcp). With `RateLimiting:Distributed` on, the endpoint-wide `mcp` policy and the per-tool limit (`Mcp:Tools:<name>:PermitsPerMinute`) failed open on a Redis fault, so every tool call went through for as long as Redis was down. An MCP call can drive a paid model or an expensive tool, so both now count in this process for the outage, as the `auth-ip` login throttle already did. The allowance during an outage is per instance (the configured limit times the replica count), and it returns to one shared allowance when Redis recovers. The global and `wellknown` policies still fail open.
+
 ## [1.342.0] - 2026-12-08
 
 ### Added

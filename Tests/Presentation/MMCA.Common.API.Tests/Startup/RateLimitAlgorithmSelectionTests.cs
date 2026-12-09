@@ -99,6 +99,21 @@ public sealed class RateLimitAlgorithmSelectionTests
         CountsLocallyOnFault(limiter).Should().BeFalse("capacity protection must never reject a healthy request over a Redis outage");
     }
 
+    // STRIDE-D-005: an MCP call can drive a paid model or an expensive tool, so the endpoint limit
+    // counts locally over a Redis outage, like the login throttle, rather than lapsing.
+    [Fact]
+    public void McpPartition_WhenDistributed_CountsLocallyOnAFault()
+    {
+        var partition = WebApplicationBuilderExtensions.McpRateLimitPartition(
+            AuthenticatedContext(withRedis: true),
+            new RateLimitingSettings { Distributed = true });
+
+        using var limiter = ResolveLimiter(partition);
+
+        limiter.Should().BeOfType<RedisFixedWindowRateLimiter>();
+        CountsLocallyOnFault(limiter).Should().BeTrue("an MCP limit that lapses for an outage's length is a cost risk");
+    }
+
     [Fact]
     public void AuthIpPartition_WhenDistributedButRedisIsAbsent_FallsBackToTheInMemoryLimiter()
     {

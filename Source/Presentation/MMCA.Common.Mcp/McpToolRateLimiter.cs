@@ -16,8 +16,9 @@ namespace MMCA.Common.Mcp;
 /// <c>AddCommonRateLimiting</c> registered, so the two count in the same place: with
 /// <c>RateLimiting:Distributed</c> and a registered Redis client every replica counts against one
 /// shared allowance (the limit is the configured value, not that value times the replica count),
-/// otherwise each instance counts in memory with the configured algorithm. A Redis fault fails
-/// open, as it does for the <c>mcp</c> policy. A host that never called <c>AddCommonRateLimiting</c>
+/// otherwise each instance counts in memory with the configured algorithm. A Redis fault counts in
+/// this process for the outage rather than failing open, as the <c>mcp</c> policy does: the limit
+/// exists because the tool is expensive, so it must not lapse while Redis is down. A host that never called <c>AddCommonRateLimiting</c>
 /// counts in memory with the default settings.
 /// </remarks>
 internal sealed class McpToolRateLimiter : IDisposable
@@ -42,7 +43,7 @@ internal sealed class McpToolRateLimiter : IDisposable
                 permitLimit: call.PermitsPerMinute,
                 queueLimit: 0,
                 settings,
-                countLocallyOnRedisFault: false));
+                countLocallyOnRedisFault: true));
     }
 
     /// <summary>Takes one permit for <paramref name="caller"/> on <paramref name="tool"/>.</summary>

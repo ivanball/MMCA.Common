@@ -200,7 +200,10 @@ public static partial class WebApplicationBuilderExtensions
     /// <remarks>
     /// An unattributable caller (null IP: an in-process host) is limited in one shared bucket rather
     /// than waved through, so the endpoint and the per-tool limit agree on who a caller is and
-    /// neither fails open. Internal so the key selection is unit-testable via <c>InternalsVisibleTo</c>.
+    /// neither fails open. A Redis fault counts in this process for the outage, as the
+    /// <c>auth-ip</c> policy does: an MCP call can drive a paid model or an expensive tool, so a
+    /// limit switched off for an outage's length is a cost and capacity risk, not only a lost
+    /// request. Internal so the key selection is unit-testable via <c>InternalsVisibleTo</c>.
     /// </remarks>
     internal static RateLimitPartition<string> McpRateLimitPartition(HttpContext httpContext, RateLimitingSettings settings) =>
         CreateLimitedPartition(
@@ -210,7 +213,7 @@ public static partial class WebApplicationBuilderExtensions
             permitLimit: settings.McpPermitLimit,
             queueLimit: 0,
             settings,
-            countLocallyOnRedisFault: false);
+            countLocallyOnRedisFault: true);
 
     /// <summary>
     /// The namespace that qualifies a distributed rate-limit key: the configured
@@ -276,7 +279,8 @@ public static partial class WebApplicationBuilderExtensions
     /// What a Redis fault does to a partition on the shared counter. False fails open (the request is
     /// permitted, capacity protection never rejects a healthy request); true counts in this process
     /// for the outage, which the <c>auth-ip</c> policy takes because a login throttle that fails open
-    /// for an outage's length is a worse trade than one that stays local.
+    /// for an outage's length is a worse trade than one that stays local, and the <c>mcp</c> policy
+    /// and per-tool limit take because an MCP call can be expensive.
     /// </param>
     /// <returns>The partition.</returns>
     internal static RateLimitPartition<string> CreateLimitedPartition(
