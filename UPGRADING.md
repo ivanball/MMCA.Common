@@ -48,6 +48,25 @@ passkey already uses.
   `Passkeys.StepUpRequired` code and prompt for a fresh sign-in.
 - Renaming a passkey (`PATCH /auth/passkeys/{id}`) is not affected.
 
+### Passkey origins: https outside loopback, and inside the relying party
+
+**Breaking:** with `Passkeys:Enabled` true, `AddPasskeys` now refuses at startup (an
+`OptionsValidationException` naming `Passkeys:Origins`):
+
+- an `http` origin whose host is not loopback. `http` stays allowed for `localhost`, any
+  `*.localhost` name, `127.0.0.1` and `[::1]`, in every environment;
+- an origin whose host is neither `Passkeys:RelyingPartyId` nor a subdomain of it (for
+  `RelyingPartyId` `example.com`: `https://example.com` and `https://app.example.com` pass,
+  `https://example.org` and `https://example.com.attacker.test` fail).
+
+The fix:
+
+1. Serve the ceremony pages over https and list the `https://` origin. For local development on
+   a name other than localhost, use a `*.localhost` name or the ASP.NET Core development
+   certificate.
+2. Remove any origin outside the relying party. Browsers already refuse a ceremony whose `rp.id`
+   is not the origin's host or a parent of it, so such an origin never worked.
+
 ## [1.342.0] - 2026-12-08
 
 **Behavior change (entity controllers):** the built-in `UpdateAsync` (`CrudEntityControllerBase`) and `DeleteAsync` (`AggregateRootEntityControllerBase`) now refuse an entity the caller's read specification excludes, answering 404 as `GET {id}` does, and send no command. Nothing changes for a controller that overrides neither `GetReadSpecificationAsync` nor `GetExportSpecification`, or for a caller whose specification is `null`.

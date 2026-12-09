@@ -14,6 +14,8 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 - **The MCP rate limits hold through a Redis outage** (MMCA.Common.API, MMCA.Common.Mcp). With `RateLimiting:Distributed` on, the endpoint-wide `mcp` policy and the per-tool limit (`Mcp:Tools:<name>:PermitsPerMinute`) failed open on a Redis fault, so every tool call went through for as long as Redis was down. An MCP call can drive a paid model or an expensive tool, so both now count in this process for the outage, as the `auth-ip` login throttle already did. The allowance during an outage is per instance (the configured limit times the replica count), and it returns to one shared allowance when Redis recovers. The global and `wellknown` policies still fail open.
 
+- **Passkey origins must be https, or http on loopback, and inside the relying party** (MMCA.Common.Passkeys). The startup validation behind `AddPasskeys` accepted any absolute `http` or `https` origin. A ceremony page served over plain `http` on a real host can be rewritten by anyone on the network path, who can then drive a ceremony the user did not mean. `Passkeys:Origins` now accepts `http` only on a loopback host (`localhost`, `*.localhost`, `127.0.0.1`, `[::1]`), in every environment, and each origin's host must be `Passkeys:RelyingPartyId` or a subdomain of it (the rule browsers apply to `rp.id`, so such an origin could never complete a ceremony anyway). **Breaking:** a host configured with an `http` origin on any other host, or an origin outside the relying party, now fails at startup with an `OptionsValidationException` naming the key (see UPGRADING.md).
+
 ## [1.342.0] - 2026-12-08
 
 ### Added
