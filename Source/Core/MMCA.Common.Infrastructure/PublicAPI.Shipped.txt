@@ -152,6 +152,9 @@ MMCA.Common.Infrastructure.Context.TenantContext.SetAllTenants() -> void
 MMCA.Common.Infrastructure.Context.TenantContext.SetTenant(string! tenantId) -> void
 MMCA.Common.Infrastructure.Context.TenantContext.TenantContext() -> void
 MMCA.Common.Infrastructure.Context.TenantContext.TenantId.get -> string?
+MMCA.Common.Infrastructure.DataProtection.KeyRingPersistenceNoticeExtensions
+MMCA.Common.Infrastructure.DataProtection.KeyRingPersistenceNoticeExtensions.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!)
+MMCA.Common.Infrastructure.DataProtection.KeyRingPersistenceNoticeExtensions.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddKeyRingPersistenceNotice(string! protectedData) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Infrastructure.DependencyInjection
 MMCA.Common.Infrastructure.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!)
 MMCA.Common.Infrastructure.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddAuditTrail(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
@@ -1165,6 +1168,7 @@ static MMCA.Common.Infrastructure.Auth.JwtSettings.DecodeHmacSigningKey(string! 
 static MMCA.Common.Infrastructure.Caching.CacheOptions.DefaultDuration.get -> System.TimeSpan
 static MMCA.Common.Infrastructure.Configuration.ApplicationNamespace.Resolve(Microsoft.Extensions.Configuration.IConfiguration? configuration, Microsoft.Extensions.Hosting.IHostEnvironment? environment) -> string!
 static MMCA.Common.Infrastructure.Configuration.ApplicationNamespace.Sanitize(string! name) -> string!
+static MMCA.Common.Infrastructure.DataProtection.KeyRingPersistenceNoticeExtensions.AddKeyRingPersistenceNotice(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! protectedData) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Infrastructure.DependencyInjection.AddAuditTrail(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Infrastructure.DependencyInjection.AddBrokerMessaging(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, System.Action<MMCA.Common.Infrastructure.Messaging.Broker.IBrokerConsumerBuilder!>? configureConsumers = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Infrastructure.DependencyInjection.AddBrokerTransport(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, MMCA.Common.Infrastructure.Messaging.Transports.IBrokerTransport! transport) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

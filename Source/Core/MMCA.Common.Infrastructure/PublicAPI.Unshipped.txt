@@ -1,5 +1,1 @@
 #nullable enable
-MMCA.Common.Infrastructure.DataProtection.KeyRingPersistenceNoticeExtensions
-MMCA.Common.Infrastructure.DataProtection.KeyRingPersistenceNoticeExtensions.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!)
-MMCA.Common.Infrastructure.DataProtection.KeyRingPersistenceNoticeExtensions.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddKeyRingPersistenceNotice(string! protectedData) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static MMCA.Common.Infrastructure.DataProtection.KeyRingPersistenceNoticeExtensions.AddKeyRingPersistenceNotice(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! protectedData) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

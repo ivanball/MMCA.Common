@@ -1,3 +1,1 @@
 #nullable enable
-MMCA.Common.API.Controllers.AggregateRootEntityControllerBase<TEntity, TEntityDTO, TIdentifierType, TCreateRequest>.RefuseOutOfScopeWriteAsync(TIdentifierType id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult?>!
-virtual MMCA.Common.API.Controllers.AggregateRootEntityControllerBase<TEntity, TEntityDTO, TIdentifierType, TCreateRequest>.ScopeWritesToReadSpecification.get -> bool
