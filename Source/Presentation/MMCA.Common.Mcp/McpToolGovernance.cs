@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
@@ -15,7 +16,8 @@ namespace MMCA.Common.Mcp;
 /// The per-tool governance, applied through the SDK's request filters: <c>tools/list</c> drops every
 /// tool the caller could not call, and <c>tools/call</c> refuses a disabled tool, a tool whose
 /// permission the caller lacks, and a call over the tool's per-minute limit, each as an error result
-/// the model can read rather than an exception.
+/// the model can read rather than an exception. Every call, refused or not, is recorded by
+/// <see cref="McpToolAudit"/>.
 /// </summary>
 internal static class McpToolGovernance
 {
@@ -59,33 +61,62 @@ internal static class McpToolGovernance
             var services = context.Services ?? context.Server.Services
                 ?? throw new InvalidOperationException("The MCP request carries no service provider.");
             var settings = services.GetRequiredService<IOptionsMonitor<McpSettings>>().CurrentValue;
+            var auditedTool = IsServed(context.Server, context.MatchedPrimitive, name) ? name : McpToolAudit.UnregisteredTool;
+            var caller = McpToolAudit.Caller(context.User);
 
-            if (!IsEnabled(settings, name))
+            if (await RefusalAsync(context, services, settings, name, cancellationToken).ConfigureAwait(false) is { } refusal)
             {
-                return Refused("Mcp.ToolUnavailable", $"The tool '{name}' is not available.");
+                McpToolAudit.RecordRefusal(services, auditedTool, caller, refusal.Code);
+                return Refused(refusal.Code, refusal.Message);
             }
 
-            var permission = FindPermission(context.Server, context.MatchedPrimitive, name);
-            if (!await IsPermittedAsync(services, context.User, permission).ConfigureAwait(false))
+            var started = Stopwatch.GetTimestamp();
+            try
             {
-                return Refused(
-                    "Mcp.Forbidden",
-                    $"The tool '{name}' needs a bearer token for a user who holds its permission.");
+                var result = await next(context, cancellationToken).ConfigureAwait(false);
+                var outcome = result.IsError == true ? McpToolAudit.ToolError : McpToolAudit.Completed;
+                McpToolAudit.RecordCall(services, auditedTool, caller, outcome, Stopwatch.GetElapsedTime(started));
+                return result;
             }
-
-            if (settings.Tools.TryGetValue(name, out var tool)
-                && tool.PermitsPerMinute is int permitsPerMinute
-                && !await services.GetRequiredService<McpToolRateLimiter>()
-                    .TryAcquireAsync(name, CallerKey(services, context.User), permitsPerMinute, cancellationToken)
-                    .ConfigureAwait(false))
+            catch
             {
-                return Refused(
-                    "Mcp.RateLimited",
-                    $"The tool '{name}' allows {permitsPerMinute.ToString(CultureInfo.InvariantCulture)} calls per minute. Wait before calling it again.");
+                McpToolAudit.RecordCall(services, auditedTool, caller, McpToolAudit.Exception, Stopwatch.GetElapsedTime(started));
+                throw;
             }
-
-            return await next(context, cancellationToken).ConfigureAwait(false);
         };
+
+    // The first governance rule the call breaks, as a refusal code and message, or null when it may run.
+    private static async Task<(string Code, string Message)?> RefusalAsync(
+        RequestContext<CallToolRequestParams> context,
+        IServiceProvider services,
+        McpSettings settings,
+        string name,
+        CancellationToken cancellationToken)
+    {
+        if (!IsEnabled(settings, name))
+        {
+            return ("Mcp.ToolUnavailable", $"The tool '{name}' is not available.");
+        }
+
+        var permission = FindPermission(context.Server, context.MatchedPrimitive, name);
+        if (!await IsPermittedAsync(services, context.User, permission).ConfigureAwait(false))
+        {
+            return ("Mcp.Forbidden", $"The tool '{name}' needs a bearer token for a user who holds its permission.");
+        }
+
+        if (settings.Tools.TryGetValue(name, out var tool)
+            && tool.PermitsPerMinute is int permitsPerMinute
+            && !await services.GetRequiredService<McpToolRateLimiter>()
+                .TryAcquireAsync(name, CallerKey(services, context.User), permitsPerMinute, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            return (
+                "Mcp.RateLimited",
+                $"The tool '{name}' allows {permitsPerMinute.ToString(CultureInfo.InvariantCulture)} calls per minute. Wait before calling it again.");
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Throws when a registered tool declares neither <see cref="McpToolPermissionAttribute"/> nor
@@ -115,6 +146,11 @@ internal static class McpToolGovernance
 
     private static bool IsEnabled(McpSettings settings, string toolName) =>
         !settings.Tools.TryGetValue(toolName, out var tool) || tool.Enabled;
+
+    // Whether the endpoint serves a tool of this name, so the audit never records a caller's free text.
+    private static bool IsServed(McpServer server, IMcpServerPrimitive? matched, string toolName) =>
+        matched is McpServerTool
+        || (server.ServerOptions.ToolCollection?.TryGetPrimitive(toolName, out _) ?? false);
 
     private static string? FindPermission(McpServer server, IMcpServerPrimitive? matched, string toolName)
     {
