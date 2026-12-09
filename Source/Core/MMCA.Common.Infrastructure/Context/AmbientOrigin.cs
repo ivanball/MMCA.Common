@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Security.Claims;
-using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Shared.Auth;
@@ -12,7 +11,7 @@ namespace MMCA.Common.Infrastructure.Context;
 /// cannot stay on the same call stack for: a deferred command, an outbox row, a broker message.
 /// <para>
 /// Every such hop captures the same five values (user id, roles, permission claims, tenant,
-/// correlation id) and
+/// correlation id; a view-as caller's marker travels with the permissions) and
 /// restores them the same way, so the capture and the restore live here rather than once per
 /// mechanism: a single helper keeps one hop from carrying them while another carries none.
 /// </para>
@@ -94,67 +93,30 @@ internal static class AmbientOrigin
     }
 
     /// <summary>
-    /// Captures the principal's <see cref="AuthClaimTypes.Permission"/> claims (distinct, in claim
-    /// order) as a JSON array of strings, the form the <c>UserPermissions</c> columns and the
-    /// <c>MMCA-User-Permissions</c> header carry.
+    /// Captures the principal's <see cref="AuthClaimTypes.Permission"/> claims, and for a view-as
+    /// caller its view-as claims, in the form the <c>UserPermissions</c> columns and the
+    /// <c>MMCA-User-Permissions</c> header carry (see <see cref="OriginClaims"/>).
     /// </summary>
-    /// <remarks>
-    /// Full fidelity, unlike the roles list: the columns are unbounded and nothing is ever dropped
-    /// or cut, because a missing permission denies a deferred command the inline request was
-    /// allowed to run. JSON rather than a comma list because nothing constrains what a permission
-    /// name may contain, so no delimiter is safe.
-    /// </remarks>
     /// <param name="principal">The capturing principal, or null.</param>
-    /// <returns>The JSON array, or null when the principal holds no permission claim.</returns>
-    internal static string? FlattenPermissions(ClaimsPrincipal? principal)
-    {
-        if (principal is null)
-        {
-            return null;
-        }
-
-        string[] permissions =
-        [
-            .. principal.FindAll(AuthClaimTypes.Permission)
-                .Select(claim => claim.Value)
-                .Where(value => value.Length > 0)
-                .Distinct(StringComparer.Ordinal),
-        ];
-
-        return permissions.Length == 0 ? null : JsonSerializer.Serialize(permissions);
-    }
+    /// <returns>The captured value, or null when there is nothing to carry.</returns>
+    internal static string? FlattenPermissions(ClaimsPrincipal? principal) => OriginClaims.Flatten(principal);
 
     /// <summary>
-    /// Reads back what <see cref="FlattenPermissions"/> wrote. A malformed value is a writer bug,
-    /// not a reason to fail the hop, so it yields no permissions (the deferred work is then
-    /// authorized by its roles alone, never by more than was captured).
+    /// Reads back the permission names <see cref="FlattenPermissions"/> wrote. A malformed value
+    /// yields none (the deferred work is then authorized by its roles alone, never by more than was
+    /// captured).
     /// </summary>
-    /// <param name="userPermissions">The stored JSON array, or null.</param>
+    /// <param name="userPermissions">The stored value, or null.</param>
     /// <returns>The permission names.</returns>
-    internal static IReadOnlyList<string> ParsePermissions(string? userPermissions)
-    {
-        if (string.IsNullOrEmpty(userPermissions))
-        {
-            return [];
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<string[]>(userPermissions) is { } parsed
-                ? [.. parsed.Where(value => !string.IsNullOrEmpty(value))]
-                : [];
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
-    }
+    internal static IReadOnlyList<string> ParsePermissions(string? userPermissions) =>
+        OriginClaims.Parse(userPermissions).Permissions;
 
     /// <summary>
     /// Rebuilds a captured principal: the user id as the standard <c>sub</c> claim, each stored role
     /// as a role claim and each stored permission as an <see cref="AuthClaimTypes.Permission"/>
     /// claim, which is what <c>ClaimsPrincipalExtensions</c> and both halves of the authorization
-    /// gate read, so deferred work is granted exactly as the inline request was. Returns null when
+    /// gate read, so deferred work is granted exactly as the inline request was; a view-as capture
+    /// also gets back its view-as claims, so it stays read-only. Returns null when
     /// nothing was captured, so the execution stays anonymous rather than inventing an identity.
     /// </summary>
     /// <remarks>
@@ -168,7 +130,7 @@ internal static class AmbientOrigin
     /// </remarks>
     /// <param name="userId">The captured user id, or null for system-raised work.</param>
     /// <param name="userRoles">The captured roles as a comma-separated list, or null.</param>
-    /// <param name="userPermissions">The captured permission claims as written by <see cref="FlattenPermissions"/>, or null.</param>
+    /// <param name="userPermissions">The captured claims as written by <see cref="FlattenPermissions"/>, or null.</param>
     /// <param name="authenticationType">
     /// The authentication type stamped on the rebuilt identity. It is what makes
     /// <c>IsAuthenticated</c> true (without one the principal reads as anonymous no matter how many
@@ -198,8 +160,9 @@ internal static class AmbientOrigin
                 .Select(role => new Claim(ClaimTypes.Role, role)));
         }
 
-        claims.AddRange(ParsePermissions(userPermissions)
-            .Select(permission => new Claim(AuthClaimTypes.Permission, permission)));
+        // The permissions, and a view-as caller's act_sub and vag, so a deferred command is refused
+        // by ViewAsCommandDecorator exactly as the inline one was (ADR-137).
+        claims.AddRange(OriginClaims.Parse(userPermissions).ToClaims());
 
         return new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType));
     }
