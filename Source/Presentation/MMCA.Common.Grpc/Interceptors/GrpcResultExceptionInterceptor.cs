@@ -34,7 +34,7 @@ public sealed partial class GrpcResultExceptionInterceptor(ILogger<GrpcResultExc
         catch (ResultFailureException ex)
         {
             LogResultFailure(logger, context.Method, ex);
-            throw ToTransportException(ex);
+            throw ToTransportException(ex, context.Method);
         }
     }
 
@@ -55,7 +55,7 @@ public sealed partial class GrpcResultExceptionInterceptor(ILogger<GrpcResultExc
         catch (ResultFailureException ex)
         {
             LogResultFailure(logger, context.Method, ex);
-            throw ToTransportException(ex);
+            throw ToTransportException(ex, context.Method);
         }
     }
 
@@ -75,7 +75,7 @@ public sealed partial class GrpcResultExceptionInterceptor(ILogger<GrpcResultExc
         catch (ResultFailureException ex)
         {
             LogResultFailure(logger, context.Method, ex);
-            throw ToTransportException(ex);
+            throw ToTransportException(ex, context.Method);
         }
     }
 
@@ -96,7 +96,7 @@ public sealed partial class GrpcResultExceptionInterceptor(ILogger<GrpcResultExc
         catch (ResultFailureException ex)
         {
             LogResultFailure(logger, context.Method, ex);
-            throw ToTransportException(ex);
+            throw ToTransportException(ex, context.Method);
         }
     }
 
@@ -117,26 +117,37 @@ public sealed partial class GrpcResultExceptionInterceptor(ILogger<GrpcResultExc
     /// because that family maps to <see cref="StatusCode.InvalidArgument"/>
     /// (<c>ResultGrpcExtensions</c>), which would blame the caller for a server-side fault. So the
     /// empty case keeps <see cref="StatusCode.Internal"/>, the status the shared mapping already
-    /// chooses for an empty list, and replaces only the detail. An inner exception's message is
-    /// appended, since it is usually the one that names the actual cause.
+    /// chooses for an empty list, and replaces only the detail.
+    /// </para>
+    /// <para>
+    /// An inner exception's message is never sent. It is whatever a lower layer wrote (a database
+    /// driver, an HTTP client, a file system call) and routinely names hosts, paths, connection
+    /// details or data, none of which a remote caller should see. The detail carries only the
+    /// application's own message; the inner exception goes to the server log at Warning, with its
+    /// stack, where the operator can find it.
     /// </para>
     /// </remarks>
     /// <param name="exception">The caught result-failure exception.</param>
+    /// <param name="method">The gRPC method that failed, for the server log.</param>
     /// <returns>The <see cref="RpcException"/> to surface to the caller.</returns>
-    private static RpcException ToTransportException(ResultFailureException exception)
+    private RpcException ToTransportException(ResultFailureException exception, string method)
     {
         if (exception.Errors.Count > 0)
         {
             return exception.Errors.ToRpcException();
         }
 
-        var detail = exception.InnerException is null
-            ? exception.Message
-            : string.Concat(exception.Message, ": ", exception.InnerException.Message);
+        if (exception.InnerException is { } inner)
+        {
+            LogWithheldInnerException(logger, method, inner);
+        }
 
-        return new RpcException(new Status(StatusCode.Internal, detail));
+        return new RpcException(new Status(StatusCode.Internal, exception.Message));
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "gRPC method {Method} returned a result failure")]
     private static partial void LogResultFailure(ILogger logger, string method, ResultFailureException exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "gRPC method {Method} failed on an inner exception; its message was withheld from the caller")]
+    private static partial void LogWithheldInnerException(ILogger logger, string method, Exception exception);
 }

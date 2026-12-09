@@ -10,6 +10,8 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 - **Deleting a passkey needs a recent sign-in** (MMCA.Common.API, MMCA.Common.Application). `PasskeysControllerBase.DeleteAsync` now applies the same step-up check that registering a passkey already did (`PasskeyStepUp`: the token's `auth_time` within `PasskeyStepUp.MaxSignInAge`, 10 minutes; a token with no `auth_time` is refused, and a second factor does not stand in for it). Before this, any valid access token could remove the owner's passkeys, so a stolen token could strip a way into the account. A refused delete answers 403 with the existing `Passkeys.StepUpRequired` code (new factory `PasskeyErrors.StepUpRequiredToDelete`), so a client that already handles a refused registration handles this the same way. Renaming a passkey is unchanged. **Behavior change:** a client that deletes passkeys with an older token must send the user through a fresh sign-in first (see UPGRADING.md).
 
+- **gRPC failures no longer send an inner exception's message** (MMCA.Common.Grpc). When a `ResultFailureException` carrying no errors wraps an inner exception, `GrpcResultExceptionInterceptor` used to answer `Internal` with the detail `"<message>: <inner message>"`. The inner message is whatever a lower layer wrote (a database driver, an HTTP client, a file call) and can name hosts, paths, connection details or data. The detail is now the application's own message only, and the inner exception is logged on the server at Warning with its stack. **Behavior change:** a client that read the inner cause out of `Status.Detail` finds it in the server log instead.
+
 ## [1.342.0] - 2026-12-08
 
 ### Added
