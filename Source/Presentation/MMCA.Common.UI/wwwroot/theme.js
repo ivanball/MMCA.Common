@@ -38,7 +38,10 @@ export function get() {
 
 export function set(value) {
     const oneYearSeconds = 60 * 60 * 24 * 365;
-    document.cookie = `${THEME_PREFERENCE_NAME}=${encodeURIComponent(value)}; path=/; max-age=${oneYearSeconds}; samesite=lax`;
+    // Secure only over HTTPS: plain-HTTP development and the MAUI iOS WebView (app:// scheme) would
+    // drop a Secure cookie, leaving localStorage as the only copy.
+    const secure = location.protocol === 'https:' ? '; secure' : '';
+    document.cookie = `${THEME_PREFERENCE_NAME}=${encodeURIComponent(value)}; path=/; max-age=${oneYearSeconds}; samesite=lax${secure}`;
     try {
         localStorage.setItem(THEME_PREFERENCE_NAME, value);
     } catch {
