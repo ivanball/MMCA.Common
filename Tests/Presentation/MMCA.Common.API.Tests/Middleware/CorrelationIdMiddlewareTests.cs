@@ -69,6 +69,29 @@ public sealed class CorrelationIdMiddlewareTests
         capturedId.Should().NotBeNullOrWhiteSpace();
     }
 
+    // A line break as the LAST character is the case a `$`-anchored pattern would let through
+    // (`$` also matches before a trailing line feed), so it is pinned separately.
+    [Theory]
+    [InlineData(0x0A)]
+    [InlineData(0x0D)]
+    public async Task InvokeAsync_WithATrailingLineBreak_FallsBackToAGeneratedId(int codePoint)
+    {
+        var header = "abc-123" + (char)codePoint;
+        string? capturedId = null;
+        var correlationContext = new Mock<ICorrelationContext>();
+        correlationContext.Setup(x => x.SetCorrelationId(It.IsAny<string>()))
+            .Callback<string>(id => capturedId = id);
+
+        var sut = new CorrelationIdMiddleware(_ => Task.CompletedTask);
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Headers[CorrelationIdMiddleware.HeaderName] = header;
+
+        await sut.InvokeAsync(httpContext, correlationContext.Object);
+
+        capturedId.Should().NotBeNullOrWhiteSpace();
+        capturedId.Should().NotContainAny("\r", "\n");
+    }
+
     // ── Registers OnStarting callback for response header ──
     [Fact]
     public async Task InvokeAsync_RegistersOnStartingCallback_ThatSetsResponseHeader()
