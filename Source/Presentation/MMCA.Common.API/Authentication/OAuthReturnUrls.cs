@@ -17,6 +17,35 @@ internal static class OAuthReturnUrls
     /// </summary>
     internal const string FailedErrorCode = "oauth_failed";
 
+    /// <summary>
+    /// The error a native (custom-scheme) completion answers when its challenge carried no S256
+    /// <c>code_challenge</c>: another app registered for the same scheme could capture the code.
+    /// </summary>
+    internal const string CodeChallengeRequiredErrorCode = "code_challenge_required";
+
+    /// <summary>
+    /// The error code a completion is refused with before any token pair is minted, or
+    /// <see langword="null"/> when it may proceed. A challenge that was sent but cannot be verified is
+    /// refused with <paramref name="invalidErrorCode"/>. A native (custom-scheme) completion with no
+    /// challenge is refused with <see cref="CodeChallengeRequiredErrorCode"/>: a custom scheme is not
+    /// owned by one app, so any app registered for it could capture the code, and only a code bound to
+    /// the client's verifier is safe to hand over (RFC 8252 section 8.1).
+    /// </summary>
+    /// <param name="mobileReturnUrl">The allow-listed native return URL, or <see langword="null"/> for the web UI.</param>
+    /// <param name="codeChallenge">The challenge the challenge request stashed, if any.</param>
+    /// <param name="invalidMarker">The stand-in stashed for a challenge that is not a well-formed S256 challenge.</param>
+    /// <param name="invalidErrorCode">The error code for that case.</param>
+    /// <returns>The refusal's error code, or <see langword="null"/>.</returns>
+    internal static string? ChallengeRefusal(Uri? mobileReturnUrl, string? codeChallenge, string invalidMarker, string invalidErrorCode)
+    {
+        if (string.Equals(codeChallenge, invalidMarker, StringComparison.Ordinal))
+        {
+            return invalidErrorCode;
+        }
+
+        return mobileReturnUrl is not null && codeChallenge is null ? CodeChallengeRequiredErrorCode : null;
+    }
+
     /// <summary>The authentication-properties key the challenge stashes the client's return URL under.</summary>
     internal const string ReturnUrlItemKey = "returnUrl";
 

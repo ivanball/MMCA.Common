@@ -201,6 +201,7 @@ public abstract class OAuthControllerBase(
     /// the single-use <c>code</c> and, when the challenge stashed one, the client's opaque
     /// <c>state</c> value echoed back, so the client can bind the completion to the attempt it
     /// started. With an empty allowlist (the default) every completion redirects to <c>OAuth:UIBaseUrl</c>.
+    /// A native completion needs an S256 <c>code_challenge</c> on its challenge (RFC 8252 section 8.1).
     /// </para>
     /// </summary>
     [HttpGet("complete")]
@@ -225,11 +226,10 @@ public abstract class OAuthControllerBase(
         var mobileReturnUrl = OAuthReturnUrls.GetAllowedMobileReturnUrl(configuration, returnUrl);
         var codeChallenge = authenticateResult.Properties?.GetString(CodeChallengeItemKey);
 
-        if (string.Equals(codeChallenge, InvalidCodeChallengeMarker, StringComparison.Ordinal))
+        if (OAuthReturnUrls.ChallengeRefusal(mobileReturnUrl, codeChallenge, InvalidCodeChallengeMarker, InvalidCodeChallengeErrorCode) is { } refusal)
         {
-            // The client asked for a bound exchange with a challenge this server cannot verify: no
-            // token pair is minted for a flow whose completion nobody could redeem.
-            return Redirect(OAuthReturnUrls.ErrorRedirectUrl(uiBaseUrl, mobileReturnUrl, InvalidCodeChallengeErrorCode));
+            // An unverifiable challenge, or a native completion without one: no token pair is minted.
+            return Redirect(OAuthReturnUrls.ErrorRedirectUrl(uiBaseUrl, mobileReturnUrl, refusal));
         }
 
         var (providerName, providerKey, email, firstName, lastName, emailVerified) = ExtractClaims(authenticateResult.Principal);

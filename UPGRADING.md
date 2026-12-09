@@ -67,6 +67,26 @@ The fix:
 2. Remove any origin outside the relying party. Browsers already refuse a ceremony whose `rp.id`
    is not the origin's host or a parent of it, so such an origin never worked.
 
+### Native OAuth completions require PKCE
+
+**Breaking:** when the OAuth completion would redirect to a custom scheme listed in
+`OAuth:AllowedReturnUrlSchemes`, the challenge request must carry an S256 proof key.
+Otherwise the completion redirects to `<native callback>?error=code_challenge_required`, and the
+user is not signed in.
+
+The fix for a native client:
+
+1. Generate a random `code_verifier` (43 to 128 characters of `[A-Za-z0-9-._~]`) for each
+   sign-in attempt.
+2. Start the challenge with `code_challenge=<base64url(SHA-256(verifier)), no padding>` and
+   `code_challenge_method=S256` on the provider login URL (for example
+   `/auth/oauth/google?returnUrl=myapp://oauth-complete&code_challenge=...&code_challenge_method=S256`).
+3. Send the same verifier as `codeVerifier` in the `POST /auth/oauth/exchange` body.
+
+`MMCA.Common.UI.Maui`'s `MauiExternalAuthBroker` already does all three. Web completions (to
+`OAuth:UIBaseUrl`) do not need PKCE and are unchanged. A consumer test that drives a native
+completion through `CompleteAsync` must put a `codeChallenge` item on the ticket's properties.
+
 ## [1.342.0] - 2026-12-08
 
 **Behavior change (entity controllers):** the built-in `UpdateAsync` (`CrudEntityControllerBase`) and `DeleteAsync` (`AggregateRootEntityControllerBase`) now refuse an entity the caller's read specification excludes, answering 404 as `GET {id}` does, and send no command. Nothing changes for a controller that overrides neither `GetReadSpecificationAsync` nor `GetExportSpecification`, or for a caller whose specification is `null`.
