@@ -75,6 +75,10 @@
     <EmbeddedResource Include="..\..\..\.github\workflows\load-tests.yml">
       <LogicalName>workflows.load-tests.yml</LogicalName>
     </EmbeddedResource>
+    <!-- The SDK the publish jobs must install exactly (SampleDeploymentObservabilityTests). -->
+    <EmbeddedResource Include="..\..\..\global.json">
+      <LogicalName>global.json</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
     <!-- Text fixtures for the AddForwardedJwtBearer audience rule: scanned as .cs TEXT by

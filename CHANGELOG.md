@@ -26,6 +26,8 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 - **AI prompt logging is Development only** (MMCA.Common.AI). `AddMmcaChatClient` added the Microsoft.Extensions.AI logging client in every environment, and that client writes whole prompts and responses at Trace, so lowering the log level on a production host recorded user content (STRIDE-I-003, partial). The logging layer is now added only on a Development host, the same rule that already gated sensitive OpenTelemetry capture. **Behavior change:** outside Development the pipeline has no `LoggingChatClient`; usage, cost and the `gen_ai` traces are unchanged. Mandatory PII redaction (the other half of STRIDE-I-003) is not part of this change.
 
+- **The publish jobs install the exact pinned SDK** (`release.yml`). `publish` and `publish-maui` hold the nuget.org OIDC identity but installed a floating `11.0.x` SDK, so a release could push with an SDK nothing had been built or tested with (STRIDE-T-002, partial). Both now install exactly the version `global.json` pins (11.0.100), and `SampleDeploymentObservabilityTests` fails the build when the two drift, so a `global.json` bump must update the publish jobs in the same change. The CycloneDX tool in the pack jobs is still installed by version without a hash; that half of STRIDE-T-002 is open.
+
 ## [1.342.0] - 2026-12-08
 
 ### Added

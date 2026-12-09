@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using MMCA.Common.Testing.Architecture;
 
@@ -150,6 +151,24 @@ public sealed partial class SampleDeploymentObservabilityTests : ObservabilityCo
         }
 
         jobs["github-release"].Should().MatchRegex(@"gh release create [^\r\n]*\$\{sboms\[@\]\}", because: "the CycloneDX SBOMs must be attached to the GitHub release, not left to expire as workflow artifacts");
+    }
+
+    // STRIDE-T-002: the publish jobs hold the nuget.org OIDC identity, so they install the exact SDK
+    // global.json pins rather than whatever 11.0.x resolves to on the day of the release.
+    [Fact]
+    public void ReleaseWorkflow_PublishJobsInstallTheExactSdkGlobalJsonPins()
+    {
+        var jobs = Jobs(Read(ReleaseWorkflowResource));
+        using var globalJson = JsonDocument.Parse(Read("global.json"));
+        var pinned = globalJson.RootElement.GetProperty("sdk").GetProperty("version").GetString();
+
+        foreach (var name in PublishJobs)
+        {
+            var versions = DotnetVersionRegex.Matches(jobs[name]).Select(match => match.Groups["version"].Value).ToList();
+
+            versions.Should().NotBeEmpty(because: $"'{name}' installs the SDK that runs dotnet nuget push");
+            versions.Should().AllBe(pinned!, because: $"'{name}' must install exactly the SDK global.json pins, never a floating band");
+        }
     }
 
     [Fact]
@@ -335,6 +354,9 @@ public sealed partial class SampleDeploymentObservabilityTests : ObservabilityCo
 
     [GeneratedRegex(@"(?m)^\s*attestations:\s*write\b", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
     private static partial Regex AttestationsWriteRegex { get; }
+
+    [GeneratedRegex(@"(?m)^\s*dotnet-version:\s*(?<version>[^\s#]+)\s*$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex DotnetVersionRegex { get; }
 
     [GeneratedRegex(@"\bdotnet\s+(restore|build|test|pack)\b", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
     private static partial Regex RepositoryCodeCommandRegex { get; }
