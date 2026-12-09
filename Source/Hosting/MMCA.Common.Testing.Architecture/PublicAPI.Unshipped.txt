@@ -1,1 +1,12 @@
 #nullable enable
+MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase
+MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.EntityControllers() -> System.Collections.Generic.IEnumerable<System.Type!>!
+MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.EntityControllers_DeclareTheirReadScope() -> void
+MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.EntityReadScopeDeclarationTestsBase() -> void
+MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.ReviewedUnscopedControllers_HaveNoStaleEntries() -> void
+MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.ScannedEntityControllers_MeetTheFloor() -> void
+MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.UndeclaredControllers() -> System.Collections.Generic.IEnumerable<string!>!
+abstract MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.TargetAssemblies.get -> System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>!
+virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.IncludeController(System.Type! controller) -> bool
+virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.MinimumScannedControllers.get -> int
+virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.ReviewedUnscopedControllers.get -> System.Collections.Generic.IReadOnlyCollection<string!>!

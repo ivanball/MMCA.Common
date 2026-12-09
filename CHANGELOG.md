@@ -6,6 +6,10 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 ## [Unreleased]
 
+### Added
+
+- **`EntityReadScopeDeclarationTestsBase`** (MMCA.Common.Testing.Architecture). A fitness function that fails on any concrete controller built on `EntityControllerBase` that never says who may read its rows: it must override `GetReadSpecificationAsync` or `GetExportSpecification`, carry `[PublicCachedReads]`, or be a reviewed entry in `ReviewedUnscopedControllers` (a controller whose every admitted caller may read every row, such as an admin-only resource). The default hook scopes nothing, and since this release the built-in update and delete follow the same hook, so a forgotten override leaves reads and writes unscoped. Adopt it as a thin subclass naming `TargetAssemblies`, the reviewed entries and a `MinimumScannedControllers` floor; stale entries fail, and `IncludeController` narrows the scan.
+
 ### Security
 
 - **The gateway removes a client-supplied tenant header** (MMCA.Common.Gateway). `AddMmcaGateway` now strips the tenant header (`Tenancy:HeaderName`, default `X-Tenant-Id`) from every proxied request. A service that sets `Tenancy:TrustTenantHeader` assumes the header came from a trusted gateway, but this gateway set none and forwarded whatever the client sent, so a caller with no tenant claim, or any caller of an anonymous endpoint, could pick another tenant. A deployment whose own trusted edge sets the header in front of the gateway opts back in with `MmcaGateway:ForwardTenantHeader` (`GatewaySettings.ForwardTenantHeader`, default false). A host that never enables header trust sees no change.
