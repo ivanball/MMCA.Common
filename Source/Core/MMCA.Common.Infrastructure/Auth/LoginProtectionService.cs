@@ -23,12 +23,13 @@ namespace MMCA.Common.Infrastructure.Auth;
 ///     configurable time window.</item>
 /// </list>
 /// <para>
-/// <b>Fails open on a cache outage.</b> The cache is an optimization that never turns its own outage
-/// into an error (<c>CacheSettings</c>). When it throws, a check answers success and an increment or
-/// reset does nothing, each with a warning log, so an unreachable cache suspends the lockout instead
-/// of failing every sign-in and registration. The counter store does not throw on a Redis fault (it
-/// counts in this process instead, see <see cref="ICounterStore"/>), so the counts keep running per
-/// replica through an outage. Cancellation of the caller's own token still propagates.
+/// <b>The lockout holds through a cache outage.</b> The cache never turns its own outage into an
+/// error (<c>CacheSettings</c>): the shipped one answers a miss and drops a write, so a lockout kept
+/// only there would lapse for the outage's length. A lockout is therefore also recorded as a counter
+/// in <see cref="ICounterStore"/>, which counts in this process on a Redis fault, and the check
+/// honors either, so through an outage the lockout keeps applying per replica. Only when the counter
+/// store fails as well does a check answer success (with a warning log) rather than refuse every
+/// sign-in. Cancellation of the caller's own token still propagates.
 /// </para>
 /// <para>
 /// <b>The lockout carries its remaining time.</b> Beside the boolean lockout flag, a lockout also
@@ -90,6 +91,12 @@ public sealed partial class LoginProtectionService(
     /// </summary>
     private static string LockoutUntilKey(string email) => $"login:lockout-until:{EmailIdentity.KeySegment(email)}";
 
+    /// <summary>
+    /// The lockout as a counter that lives for the lockout's length, so it survives a cache outage
+    /// the way the attempt counter does (counted in this process on a Redis fault).
+    /// </summary>
+    private static string LockoutMarkerKey(string email) => $"login:lockout-mark:{EmailIdentity.KeySegment(email)}";
+
     /// <inheritdoc />
     public async Task<Result> CheckLockoutAsync(string email, CancellationToken cancellationToken = default)
     {
@@ -114,10 +121,12 @@ public sealed partial class LoginProtectionService(
         catch (Exception ex) when (IsCacheOutage(ex, cancellationToken))
         {
             LogCacheUnavailable(_logger, nameof(CheckLockoutAsync), ex);
-            return Result.Success();
+            isLockedOut = false;
         }
 
-        if (!isLockedOut)
+        // The flag can be absent because the cache is down (the shipped cache answers a miss), so the
+        // counter-store marker decides too. Read only when the flag says unlocked.
+        if (!isLockedOut && !await IsMarkedLockedOutAsync(email, cancellationToken).ConfigureAwait(false))
         {
             return Result.Success();
         }
@@ -127,6 +136,22 @@ public sealed partial class LoginProtectionService(
             "Too many failed login attempts. Please try again later.",
             nameof(CheckLockoutAsync));
         return Result.Failure(lockedOut with { RetryAfter = retryAfter });
+    }
+
+    /// <summary>
+    /// Whether the counter-store lockout marker is live. A counter store that fails too answers
+    /// <see langword="false"/>: with both stores down the check fails open rather than refusing everyone.
+    /// </summary>
+    private async Task<bool> IsMarkedLockedOutAsync(string email, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await counterStore.GetAsync(LockoutMarkerKey(email), cancellationToken).ConfigureAwait(false) > 0;
+        }
+        catch (Exception ex) when (IsCacheOutage(ex, cancellationToken))
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -173,6 +198,12 @@ public sealed partial class LoginProtectionService(
                 // MaxLockoutSeconds (range caps at 3600), so deep excess always lands on the cap.
                 var lockoutSeconds = Math.Min(1 << Math.Min(excessAttempts, 30), _settings.MaxLockoutSeconds);
                 var lockoutDuration = TimeSpan.FromSeconds(lockoutSeconds);
+
+                // The marker first, so a cache that throws on the flag write still leaves a lockout.
+                // Reset before the increment: a fixed-window counter keeps the first window, and this
+                // lockout's length is the one that counts.
+                await counterStore.ResetAsync(LockoutMarkerKey(email), cancellationToken).ConfigureAwait(false);
+                await counterStore.IncrementAsync(LockoutMarkerKey(email), lockoutDuration, cancellationToken).ConfigureAwait(false);
                 await cacheService.SetAsync(LockoutKey(email), true, lockoutDuration, cancellationToken).ConfigureAwait(false);
                 await cacheService.SetAsync(
                     LockoutUntilKey(email),
@@ -203,6 +234,7 @@ public sealed partial class LoginProtectionService(
         try
         {
             await counterStore.ResetAsync(AttemptsKey(email), cancellationToken).ConfigureAwait(false);
+            await counterStore.ResetAsync(LockoutMarkerKey(email), cancellationToken).ConfigureAwait(false);
             await cacheService.RemoveAsync(LockoutKey(email), cancellationToken).ConfigureAwait(false);
             await cacheService.RemoveAsync(LockoutUntilKey(email), cancellationToken).ConfigureAwait(false);
         }
@@ -302,7 +334,7 @@ public sealed partial class LoginProtectionService(
     private static string LogKeyHash(string email) => EmailIdentity.KeySegment(email)[..LogKeyHashLength];
 
     // The operation name is logged, never the key: the keys are derived from the email address or client IP.
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Login protection could not reach the cache during {Operation}; failing open, so this call applies no lockout and no registration limit.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Login protection could not reach the cache during {Operation}; a lockout recorded in the counter store still applies, and anything else fails open.")]
     private static partial void LogCacheUnavailable(ILogger logger, string operation, Exception exception);
 
     // A truncated hash of the protection key, never the key or the address it is derived from.
