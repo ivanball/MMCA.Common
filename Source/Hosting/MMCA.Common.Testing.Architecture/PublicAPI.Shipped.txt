@@ -150,6 +150,13 @@ MMCA.Common.Testing.Architecture.EntityConventionTestsBase.DomainFactories_Shoul
 MMCA.Common.Testing.Architecture.EntityConventionTestsBase.Domain_ShouldExpose_AggregateRoots() -> void
 MMCA.Common.Testing.Architecture.EntityConventionTestsBase.DtosAndRequests_ShouldNotResideIn_DomainOrInfrastructure() -> void
 MMCA.Common.Testing.Architecture.EntityConventionTestsBase.EntityConventionTestsBase() -> void
+MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase
+MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.EntityControllers() -> System.Collections.Generic.IEnumerable<System.Type!>!
+MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.EntityControllers_DeclareTheirReadScope() -> void
+MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.EntityReadScopeDeclarationTestsBase() -> void
+MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.ReviewedUnscopedControllers_HaveNoStaleEntries() -> void
+MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.ScannedEntityControllers_MeetTheFloor() -> void
+MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.UndeclaredControllers() -> System.Collections.Generic.IEnumerable<string!>!
 MMCA.Common.Testing.Architecture.ErrorCatalogTestsBase
 MMCA.Common.Testing.Architecture.ErrorCatalogTestsBase.ErrorCatalogTestsBase() -> void
 MMCA.Common.Testing.Architecture.ErrorCatalogTestsBase.ErrorCodeCatalog_ShouldNotBe_Empty() -> void
@@ -508,6 +515,7 @@ abstract MMCA.Common.Testing.Architecture.DomainEventHandlerSaveTestsBase.Map.ge
 abstract MMCA.Common.Testing.Architecture.DomainPurityTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.DomainThrowTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.EntityConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
+abstract MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.TargetAssemblies.get -> System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>!
 abstract MMCA.Common.Testing.Architecture.ErrorCatalogTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.EventConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.FeatureFlagLifecycleTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
@@ -830,6 +838,9 @@ virtual MMCA.Common.Testing.Architecture.DomainEventHandlerSaveTestsBase.Allowed
 virtual MMCA.Common.Testing.Architecture.DomainEventHandlerSaveTestsBase.MaxCallDepth.get -> int
 virtual MMCA.Common.Testing.Architecture.DomainPurityTestsBase.ExtraForbiddenDomainDependencies.get -> System.Collections.Generic.IEnumerable<string!>!
 virtual MMCA.Common.Testing.Architecture.DomainThrowTestsBase.AllowedThrowingTypes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.IncludeController(System.Type! controller) -> bool
+virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.MinimumScannedControllers.get -> int
+virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.ReviewedUnscopedControllers.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.ErrorCatalogTestsBase.AllowedCodePrefixes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.ErrorCatalogTestsBase.AllowedSharedCodes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.ErrorCatalogTestsBase.IsCodePrefixAllowed(string! code) -> bool
