@@ -63,6 +63,16 @@ public static class PasskeyErrors
     public static Error StepUpRequired(string? source = null) =>
         Error.Forbidden(StepUpRequiredCode, "Sign in again before adding a passkey.", source);
 
+    /// <summary>
+    /// Deleting a passkey needs the same recent sign-in as registering one (<see cref="PasskeyStepUp"/>):
+    /// removing a way into the account is as sensitive as adding one, since a stolen token could otherwise
+    /// strip the owner's passkeys. Carries <see cref="StepUpRequiredCode"/>, so a client handles both alike.
+    /// </summary>
+    /// <param name="source">The member that refused.</param>
+    /// <returns>The error.</returns>
+    public static Error StepUpRequiredToDelete(string? source = null) =>
+        Error.Forbidden(StepUpRequiredCode, "Sign in again before deleting a passkey.", source);
+
     /// <summary>The passkey is the account's only way to sign in, so it cannot be deleted.</summary>
     /// <param name="source">The member that refused.</param>
     /// <returns>The error.</returns>

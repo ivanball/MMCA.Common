@@ -32,6 +32,22 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [Unreleased]
+
+### Passkey delete requires a recent sign-in
+
+`DELETE /auth/passkeys/{id}` (`PasskeysControllerBase.DeleteAsync`) now answers **403** with the
+error code `Passkeys.StepUpRequired` when the access token's sign-in (`auth_time`) is older than the
+step-up window (`PasskeyStepUp.MaxSignInAge`, 10 minutes), or carries no `auth_time`. It is the same check, window and code that registering a
+passkey already uses.
+
+- A client that already handles a refused registration (sign the user in again, then retry) needs
+  no change: route the delete failure through the same handler. The `MMCA.Common.UI`
+  `PasskeysPanel` already does.
+- A client that treats every non-2xx delete as a generic error should look for the
+  `Passkeys.StepUpRequired` code and prompt for a fresh sign-in.
+- Renaming a passkey (`PATCH /auth/passkeys/{id}`) is not affected.
+
 ## [1.342.0] - 2026-12-08
 
 **Behavior change (entity controllers):** the built-in `UpdateAsync` (`CrudEntityControllerBase`) and `DeleteAsync` (`AggregateRootEntityControllerBase`) now refuse an entity the caller's read specification excludes, answering 404 as `GET {id}` does, and send no command. Nothing changes for a controller that overrides neither `GetReadSpecificationAsync` nor `GetExportSpecification`, or for a caller whose specification is `null`.

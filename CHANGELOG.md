@@ -4,6 +4,12 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+### Security
+
+- **Deleting a passkey needs a recent sign-in** (MMCA.Common.API, MMCA.Common.Application). `PasskeysControllerBase.DeleteAsync` now applies the same step-up check that registering a passkey already did (`PasskeyStepUp`: the token's `auth_time` within `PasskeyStepUp.MaxSignInAge`, 10 minutes; a token with no `auth_time` is refused, and a second factor does not stand in for it). Before this, any valid access token could remove the owner's passkeys, so a stolen token could strip a way into the account. A refused delete answers 403 with the existing `Passkeys.StepUpRequired` code (new factory `PasskeyErrors.StepUpRequiredToDelete`), so a client that already handles a refused registration handles this the same way. Renaming a passkey is unchanged. **Behavior change:** a client that deletes passkeys with an older token must send the user through a fresh sign-in first (see UPGRADING.md).
+
 ## [1.342.0] - 2026-12-08
 
 ### Added

@@ -196,7 +196,9 @@ public abstract class PasskeysControllerBase : ApiControllerBase
     /// <summary>
     /// Deletes one of the caller's passkeys. The last one goes only while the account still has a
     /// password or an external login (409 <c>Passkeys.LastPasskey</c> otherwise); another account's
-    /// passkey answers 404.
+    /// passkey answers 404. Like registering one, it needs a recent sign-in (<see cref="PasskeyStepUp"/>;
+    /// 403 <c>Passkeys.StepUpRequired</c> otherwise): removing a way into the account is as sensitive as
+    /// adding one, and a stolen or refreshed token alone must not be able to strip the owner's passkeys.
     /// </summary>
     /// <param name="id">The passkey row id.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -205,6 +207,7 @@ public abstract class PasskeysControllerBase : ApiControllerBase
     [Authorize]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
     public virtual async Task<ActionResult> DeleteAsync(Guid id, CancellationToken cancellationToken)
@@ -217,6 +220,11 @@ public abstract class PasskeysControllerBase : ApiControllerBase
         if (User.GetUserId() is not { } userId)
         {
             return Unauthorized();
+        }
+
+        if (!PasskeyStepUp.IsSatisfiedBy(User, UtcNow))
+        {
+            return HandleFailure([PasskeyErrors.StepUpRequiredToDelete(nameof(DeleteAsync))]);
         }
 
         var result = await passkeys.DeleteAsync(userId, id, cancellationToken).ConfigureAwait(false);

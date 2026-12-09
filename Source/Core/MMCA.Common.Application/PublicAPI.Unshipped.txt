@@ -1,1 +1,2 @@
 #nullable enable
+static MMCA.Common.Application.Auth.Passkeys.PasskeyErrors.StepUpRequiredToDelete(string? source = null) -> MMCA.Common.Shared.Abstractions.Error!
