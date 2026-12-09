@@ -26,7 +26,7 @@ namespace MMCA.Common.AI;
 ///       DistributedCaching     -- optional: Ai:EnableCache AND a registered IDistributedCache
 ///         OpenTelemetry        -- traces under the MMCA.Common.AI source
 ///           PromptTagging      -- the prompt identity as attributes on that trace
-///             Logging
+///             Logging          -- Development only: it writes whole prompts and responses at Trace
 ///               provider client -- whichever IAiProviderFactory matches Ai:Provider
 /// </code>
 /// <para>
@@ -191,12 +191,18 @@ public static class AiServiceCollectionExtensions
 
             var enableSensitiveData = IsDevelopmentHost(services);
 
-            builder
+            builder = builder
                 .UseOpenTelemetry(
                     sourceName: AiUsageMeter.MeterName,
                     configure: client => client.EnableSensitiveData = enableSensitiveData)
-                .Use(inner => new PromptTaggingChatClient(inner))
-                .UseLogging();
+                .Use(inner => new PromptTaggingChatClient(inner));
+
+            // The logging client writes whole messages and responses at Trace, so a log level lowered
+            // in production would record user content; like sensitive telemetry, Development only.
+            if (enableSensitiveData)
+            {
+                builder.UseLogging();
+            }
 
             return services;
         }
