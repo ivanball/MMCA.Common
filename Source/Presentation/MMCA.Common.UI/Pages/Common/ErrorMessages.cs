@@ -32,11 +32,11 @@ public static class ErrorMessages
     /// <param name="localizer">The <c>IStringLocalizer&lt;SharedResource&gt;</c> instance.</param>
     public static void Configure(IStringLocalizer localizer) => _localizer = localizer;
 
-    private static string Localize(string key, string fallbackFormat, params object[] args)
+    private static string Localize(string resourceName, string fallbackFormat, params object[] args)
     {
         if (_localizer is not null)
         {
-            LocalizedString localized = _localizer[key, args];
+            LocalizedString localized = _localizer[resourceName, args];
             if (!localized.ResourceNotFound)
             {
                 return localized.Value;

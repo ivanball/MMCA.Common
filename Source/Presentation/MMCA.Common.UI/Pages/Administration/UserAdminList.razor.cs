@@ -190,20 +190,20 @@ public partial class UserAdminList<TUser>
     /// component's resources. Arguments go through the localizer's indexer rather than
     /// <c>string.Format</c>, so a translation is free to reorder its placeholders.
     /// </summary>
-    /// <param name="key">The resource key.</param>
+    /// <param name="resourceName">The resource key.</param>
     /// <param name="args">Format arguments, if the string takes any.</param>
-    private string T(string key, params object[] args)
+    private string T(string resourceName, params object[] args)
     {
         if (Localizer is not null)
         {
-            var overridden = args.Length == 0 ? Localizer[key] : Localizer[key, args];
+            var overridden = args.Length == 0 ? Localizer[resourceName] : Localizer[resourceName, args];
             if (!overridden.ResourceNotFound)
             {
                 return overridden.Value;
             }
         }
 
-        return (args.Length == 0 ? L[key] : L[key, args]).Value;
+        return (args.Length == 0 ? L[resourceName] : L[resourceName, args]).Value;
     }
 
     /// <summary>The display name of a role value, or the raw value when the app supplied no map.</summary>
