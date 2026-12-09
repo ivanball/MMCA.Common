@@ -170,3 +170,18 @@ az containerapp revision copy -g $RG -n myapp-prod-api --from-revision <last-goo
   at 80%/100%, and a scheduled read-only cost-guard can fail if a temporary surge wasn't reverted
   (sample in [the published COST guide](https://ivanball.github.io/docs/guides/common-COST.html); worked example: MMCA.ADC `cost-guard.yml`).
 - **Resilience (§29):** define RTO/RPO and drill restores — see [the published RESILIENCE guide](https://ivanball.github.io/docs/guides/common-RESILIENCE.html).
+
+## DataProtection key ring
+
+The sample app scales to `maxReplicas: 2` and declares no key-ring storage, which is fine while it
+uses no feature that keeps data protected under the ring. A host that turns on two-factor sign-in,
+webhooks or the Blazor session cookie must persist the ring, or a restart or a second replica leaves
+the stored two-factor and webhook secrets unreadable and drops sessions written by another replica:
+
+- add a blob container for the ring and grant the app identity Storage Blob Data Contributor on it;
+- set `DataProtection__BlobStorageUri` (and, once a Key Vault key and its Crypto User grant exist,
+  `DataProtection__KeyVaultKeyUri`) on the container app;
+- call `builder.AddAzureDataProtection()` in the host.
+
+Outside Development, a host that registers one of those features with no persisted ring logs one
+startup Warning naming them (`KeyRingPersistenceNoticeService`).

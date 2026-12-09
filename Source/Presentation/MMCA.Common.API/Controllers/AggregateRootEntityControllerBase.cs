@@ -112,11 +112,66 @@ public abstract class AggregateRootEntityControllerBase<
         TIdentifierType id,
         CancellationToken cancellationToken = default)
     {
+        if (await RefuseOutOfScopeWriteAsync(id, cancellationToken).ConfigureAwait(false) is { } refusal)
+        {
+            return refusal;
+        }
+
         var result = await deleteHandler.HandleAsync(new DeleteEntityCommand<TEntity, TIdentifierType>(id), cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return result.IsFailure
             ? HandleFailure(result.Errors)
             : NoContent();
+    }
+
+    /// <summary>
+    /// Whether the built-in write endpoints (<see cref="DeleteAsync"/> here, and <c>UpdateAsync</c>
+    /// on <see cref="CrudEntityControllerBase{TEntity, TEntityDTO, TIdentifierType, TCreateRequest, TUpdateRequest}"/>)
+    /// refuse an entity the caller's read specification excludes. Defaults to <see langword="true"/>:
+    /// a caller who cannot read an entity cannot change or delete it either, and gets the same 404
+    /// the read endpoint answers, so the response does not reveal that the entity exists. Override
+    /// it to return <see langword="false"/> only where writes are deliberately broader than reads.
+    /// </summary>
+    protected virtual bool ScopeWritesToReadSpecification => true;
+
+    /// <summary>
+    /// Refuses a write to an entity outside the caller's read scope. When
+    /// <see cref="ScopeWritesToReadSpecification"/> is on and
+    /// <see cref="EntityControllerBase{TEntity, TEntityDTO, TIdentifierType}.GetReadSpecificationAsync"/>
+    /// returns a specification, the entity is looked up through it; a miss answers the same failure
+    /// <c>GET {id}</c> answers (404), and the write is not sent. A <see langword="null"/>
+    /// specification (an unscoped caller) costs no extra read.
+    /// </summary>
+    /// <param name="id">The identifier of the entity about to be written.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The failure response to return, or <see langword="null"/> when the write may proceed.</returns>
+    /// <remarks>
+    /// Only the built-in endpoints call this. A custom write action on a derived controller that
+    /// loads an entity by id should call it first as well.
+    /// </remarks>
+    protected async Task<ActionResult?> RefuseOutOfScopeWriteAsync(TIdentifierType id, CancellationToken cancellationToken)
+    {
+        if (!ScopeWritesToReadSpecification)
+        {
+            return null;
+        }
+
+        var specification = await GetReadSpecificationAsync(cancellationToken).ConfigureAwait(false);
+        if (specification is null)
+        {
+            return null;
+        }
+
+        var result = await QueryService.GetByIdAsync(
+            id,
+            includeFKs: false,
+            includeChildren: false,
+            specification: specification,
+            fields: null,
+            asTracking: false,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        return result.IsFailure ? HandleFailure(result.Errors) : null;
     }
 
     /// <summary>

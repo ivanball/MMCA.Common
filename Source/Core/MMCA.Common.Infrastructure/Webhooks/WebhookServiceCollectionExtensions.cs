@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Webhooks;
 using MMCA.Common.Application.Webhooks.Delivery;
 using MMCA.Common.Application.Webhooks.Subscriptions;
+using MMCA.Common.Infrastructure.DataProtection;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.Webhooks;
 
@@ -88,6 +89,7 @@ public static class WebhookServiceCollectionExtensions
             services.TryAddSingleton(TimeProvider.System);
 
             services.AddDataProtection();
+            services.AddKeyRingPersistenceNotice("webhook signing secrets");
 
             services.AddHttpClient(HttpWebhookSender.ClientName, (provider, client) =>
                     client.Timeout = TimeSpan.FromSeconds(provider.GetRequiredService<IOptions<WebhookSettings>>().Value.TimeoutSeconds))

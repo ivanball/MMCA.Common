@@ -1,1 +1,3 @@
 #nullable enable
+MMCA.Common.Gateway.GatewaySettings.ForwardTenantHeader.get -> bool
+MMCA.Common.Gateway.GatewaySettings.ForwardTenantHeader.init -> void

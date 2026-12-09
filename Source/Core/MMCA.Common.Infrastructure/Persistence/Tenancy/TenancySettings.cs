@@ -105,6 +105,9 @@ public sealed class TenancySettings
     /// public edge lets any caller pick any tenant. Set it only where every request reaching the
     /// host has passed a gateway or a server-side client that sets the header itself. Listing
     /// <c>Header</c> in <see cref="ResolutionOrder"/> without this set fails startup validation.
+    /// The framework gateway (<c>AddMmcaGateway</c>) removes a client-supplied tenant header from
+    /// every proxied request unless <c>MmcaGateway:ForwardTenantHeader</c> is set, so behind it the
+    /// header reaches a service only from a server-side client.
     /// </summary>
     public bool TrustTenantHeader { get; init; }
 

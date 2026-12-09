@@ -15,6 +15,7 @@ using MMCA.Common.API.SessionCookies;
 using MMCA.Common.API.Uploads;
 using MMCA.Common.Application.Modules;
 using MMCA.Common.Application.Settings;
+using MMCA.Common.Infrastructure.DataProtection;
 using MMCA.Common.Shared.Identifiers;
 using EnumerationJsonConverterFactory = MMCA.Common.Shared.ValueObjects.EnumerationJsonConverterFactory;
 
@@ -208,6 +209,7 @@ public static class DependencyInjection
             // peers); without that, a cookie another replica wrote reads as no access cookie and the
             // refresh cookie re-issues one.
             services.AddDataProtection();
+            services.AddKeyRingPersistenceNotice("session cookies");
             services.TryAddSingleton<ISessionCookieStore, SessionCookieStore>();
 
             // The refresher judges access-token expiry against the injected clock. A Blazor Web host
