@@ -172,14 +172,14 @@ internal sealed partial class PostgreSqlTransportSql
     /// digits or underscores, at most 63 characters), because both are written into DDL.
     /// </summary>
     /// <param name="value">The configured name.</param>
-    /// <param name="key">The configuration key, for the message.</param>
+    /// <param name="settingName">The configuration key, for the message.</param>
     /// <exception cref="InvalidOperationException">The name is not a plain identifier.</exception>
-    internal static void ValidateIdentifier(string value, string key)
+    internal static void ValidateIdentifier(string value, string settingName)
     {
         if (string.IsNullOrEmpty(value) || !IdentifierPattern.IsMatch(value))
         {
             throw new InvalidOperationException(
-                $"{key} is '{value}', which is not a plain PostgreSQL identifier: use a letter or underscore followed by letters, digits or underscores, at most {MaxIdentifierLength} characters.");
+                $"{settingName} is '{value}', which is not a plain PostgreSQL identifier: use a letter or underscore followed by letters, digits or underscores, at most {MaxIdentifierLength} characters.");
         }
     }
 

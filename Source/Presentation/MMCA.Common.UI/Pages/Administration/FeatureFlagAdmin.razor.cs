@@ -117,18 +117,18 @@ public partial class FeatureFlagAdmin : ComponentBase, IDisposable
             : [.. text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
 
     /// <summary>Resolves one key: the app's localizer when it carries the key, otherwise this component's resources.</summary>
-    private string T(string key, params object[] args)
+    private string T(string resourceName, params object[] args)
     {
         if (Localizer is not null)
         {
-            var overridden = args.Length == 0 ? Localizer[key] : Localizer[key, args];
+            var overridden = args.Length == 0 ? Localizer[resourceName] : Localizer[resourceName, args];
             if (!overridden.ResourceNotFound)
             {
                 return overridden.Value;
             }
         }
 
-        return (args.Length == 0 ? L[key] : L[key, args]).Value;
+        return (args.Length == 0 ? L[resourceName] : L[resourceName, args]).Value;
     }
 
     private string LifetimeText(FeatureFlagLifetime? lifetime) =>

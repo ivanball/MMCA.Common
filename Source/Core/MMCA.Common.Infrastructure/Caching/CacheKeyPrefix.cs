@@ -74,7 +74,7 @@ internal sealed class CacheKeyPrefixOptionsValidator : IValidateOptions<CacheKey
         return failures is null ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
 
-    private static void Check(string? prefix, string key, ref List<string>? failures)
+    private static void Check(string? prefix, string settingName, ref List<string>? failures)
     {
         if (string.IsNullOrEmpty(prefix) || prefix[^1] == ':')
         {
@@ -82,7 +82,7 @@ internal sealed class CacheKeyPrefixOptionsValidator : IValidateOptions<CacheKey
         }
 
         (failures ??= []).Add(
-            $"{key} '{prefix}' must end with ':' (for example '{prefix}:'), or be left empty to take the framework default.");
+            $"{settingName} '{prefix}' must end with ':' (for example '{prefix}:'), or be left empty to take the framework default.");
     }
 }
 

@@ -1,0 +1,13 @@
+# Snyk policy file (https://docs.snyk.io/manage-risk/policies/the-.snyk-file).
+#
+# Snyk Code (SAST) skips the test projects under Tests/. They are never packed or shipped, and
+# their findings are test fixtures by construction: fake credentials, hard-coded test keys,
+# reflection over the controllers under test. The test-support PACKAGES under
+# Source/Hosting/MMCA.Common.Testing* ship to consumers and stay scanned.
+#
+# The `exclude` section is honored by Snyk Code in the CLI and the IDE extensions. An `ignore`
+# entry would not suppress a Snyk Code finding, so none is used here.
+version: v1.25.1
+exclude:
+  global:
+    - Tests/**
