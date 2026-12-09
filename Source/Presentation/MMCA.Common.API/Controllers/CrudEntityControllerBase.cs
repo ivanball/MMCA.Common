@@ -103,6 +103,11 @@ public abstract class CrudEntityControllerBase<
     {
         var rowVersion = SupportsIfMatchAttribute.RequiredToken(HttpContext);
 
+        if (await RefuseOutOfScopeWriteAsync(id, cancellationToken).ConfigureAwait(false) is { } refusal)
+        {
+            return refusal;
+        }
+
         var result = await UpdateHandler.HandleAsync(
             new UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType>(id, request, rowVersion),
             cancellationToken).ConfigureAwait(false);
