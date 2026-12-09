@@ -48,6 +48,15 @@ public sealed class GatewaySettings
     /// destination is tried again. Off by default.
     /// </summary>
     public GatewayRetrySettings Retry { get; init; } = new();
+
+    /// <summary>
+    /// Whether the tenant header (<c>Tenancy:HeaderName</c>, default <c>X-Tenant-Id</c>) a client sent
+    /// is forwarded to the services. <see langword="false"/> by default: the gateway removes it from
+    /// every proxied request, because a service that trusts the header (<c>Tenancy:TrustTenantHeader</c>)
+    /// would otherwise let any caller choose its tenant. Set it only when a trusted edge in front of
+    /// this gateway sets the header itself and strips any value the client sent.
+    /// </summary>
+    public bool ForwardTenantHeader { get; init; }
 }
 
 /// <summary>

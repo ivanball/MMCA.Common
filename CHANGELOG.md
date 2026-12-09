@@ -4,6 +4,12 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+### Security
+
+- **The gateway removes a client-supplied tenant header** (MMCA.Common.Gateway). `AddMmcaGateway` now strips the tenant header (`Tenancy:HeaderName`, default `X-Tenant-Id`) from every proxied request. A service that sets `Tenancy:TrustTenantHeader` assumes the header came from a trusted gateway, but this gateway set none and forwarded whatever the client sent, so a caller with no tenant claim, or any caller of an anonymous endpoint, could pick another tenant. A deployment whose own trusted edge sets the header in front of the gateway opts back in with `MmcaGateway:ForwardTenantHeader` (`GatewaySettings.ForwardTenantHeader`, default false). A host that never enables header trust sees no change.
+
 ## [1.341.0] - 2026-12-08
 
 ### Changed

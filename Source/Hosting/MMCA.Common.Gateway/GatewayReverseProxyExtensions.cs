@@ -19,8 +19,8 @@ namespace MMCA.Common.Gateway;
 /// <c>ClusterRequestDefaults</c>, forwarded exactly as resolved: no global switch rewrites the HTTP
 /// version, so a cluster drops to HTTP/1.1 only through its own settings), destination health-check
 /// defaults, route/cluster trace headers, removal of the edge limiter's trusted-caller and
-/// synthetic-traffic headers from every proxied request, and the named per-route rate-limiter
-/// policies YARP routes reference by name.
+/// synthetic-traffic headers and of a client-supplied tenant header from every proxied request, and
+/// the named per-route rate-limiter policies YARP routes reference by name.
 /// <para>
 /// It deliberately does NOT load the route table: <c>LoadFromConfig</c> (or any other
 /// <c>IProxyConfigProvider</c>) stays the host's call, because which section owns the routes, and
@@ -113,11 +113,19 @@ public static class GatewayReverseProxyExtensions
         // Post-configured, so it wraps whatever selector the host's own ConfigureKestrel set.
         builder.Services.AddOptions<KestrelServerOptions>().PostConfigure(GatewayHeaderEncoding.Apply);
 
-        return builder
+        builder
             .AddConfigFilter<GatewayClusterProfileConfigFilter>()
             .AddConfigFilter<GatewayHealthCheckDefaultsConfigFilter>()
             .AddTransforms<GatewayTraceHeaderTransformProvider>()
             .AddTransforms<GatewayBypassHeaderTransformProvider>();
+
+        // A client-supplied tenant header ends here unless a trusted edge in front owns it.
+        if (!settings.ForwardTenantHeader)
+        {
+            builder.AddTransforms<GatewayTenantHeaderTransformProvider>();
+        }
+
+        return builder;
     }
 
     /// <summary>
