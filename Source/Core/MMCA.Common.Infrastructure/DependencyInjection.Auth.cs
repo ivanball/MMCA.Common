@@ -13,6 +13,7 @@ using MMCA.Common.Infrastructure.Auth;
 using MMCA.Common.Infrastructure.Auth.Administration;
 using MMCA.Common.Infrastructure.Auth.SignInLinks;
 using MMCA.Common.Infrastructure.Auth.TwoFactor;
+using MMCA.Common.Infrastructure.DataProtection;
 using MMCA.Common.Shared.Auth.Permissions;
 
 namespace MMCA.Common.Infrastructure;
@@ -61,6 +62,7 @@ public static partial class DependencyInjection
             // the host's, so a multi-replica host needs the shared one.
             services.TryAddSingleton<ITwoFactorSecretProtector, DataProtectionTwoFactorSecretProtector>();
             services.AddDataProtection();
+            services.AddKeyRingPersistenceNotice("two-factor secrets");
 
             // Scoped, because the store it challenges through shares the request's unit of work.
             services.TryAddScoped<ITwoFactorAuthenticator, TwoFactorAuthenticator>();
