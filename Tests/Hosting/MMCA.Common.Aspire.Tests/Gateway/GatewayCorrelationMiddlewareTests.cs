@@ -2,6 +2,7 @@ using System.Diagnostics;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Primitives;
 using MMCA.Common.Aspire.Gateway;
 
 namespace MMCA.Common.Aspire.Tests.Gateway;
@@ -118,6 +119,33 @@ public sealed class GatewayCorrelationMiddlewareTests
         forwarded.Should().NotBe(supplied);
         forwarded.Should().NotBeNullOrWhiteSpace();
         context.Response.Headers[Header].ToString().Should().Be(forwarded);
+    }
+
+    // A line break as the LAST character is the case a `$`-anchored pattern would let through
+    // (`$` also matches before a trailing line feed), so it is pinned separately.
+    [Theory]
+    [InlineData(0x0A)]
+    [InlineData(0x0D)]
+    public async Task InvokeAsync_WithATrailingLineBreak_ReplacesItOnRequestAndResponse(int codePoint)
+    {
+        var supplied = "abc-123" + (char)codePoint;
+
+        var context = await RunAsync(c => c.Request.Headers[Header] = supplied);
+
+        var forwarded = context.Request.Headers[Header].ToString();
+        forwarded.Should().NotBeNullOrWhiteSpace();
+        forwarded.Should().NotContainAny("\r", "\n");
+        context.Response.Headers[Header].ToString().Should().Be(forwarded);
+    }
+
+    // A header sent several times reaches the service as the one value the edge echoes.
+    [Fact]
+    public async Task InvokeAsync_WithARepeatedHeader_ForwardsOnlyTheEchoedValue()
+    {
+        var context = await RunAsync(c => c.Request.Headers[Header] = new StringValues(["first-id", "second-id"]));
+
+        context.Request.Headers[Header].Should().ContainSingle().Which.Should().Be("first-id");
+        context.Response.Headers[Header].ToString().Should().Be("first-id");
     }
 
     // The load-bearing difference from CorrelationIdMiddleware: nothing is resolved from DI, so

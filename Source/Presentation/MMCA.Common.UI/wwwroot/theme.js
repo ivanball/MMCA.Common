@@ -1,7 +1,7 @@
 // Persists and reads the Day/Dark theme preference (ADR-028). The value ("dark"/"light") is stored in a
 // non-HttpOnly cookie, because this module writes and reads it from script (no server-side code reads
 // it, so the theme is applied once the interactive runtime calls get()), and mirrored to localStorage.
-const KEY = 'mmca_theme';
+const THEME_PREFERENCE_NAME = 'mmca_theme';
 
 // localStorage is read first, the cookie second (theme-prepaint.js reads in the same order). set()
 // writes both, but an Android WebView flushes its cookie store only every ~30 s, so a MAUI app killed
@@ -9,7 +9,7 @@ const KEY = 'mmca_theme';
 // new one (Store local test run 2, X-30).
 export function get() {
     try {
-        const stored = localStorage.getItem(KEY);
+        const stored = localStorage.getItem(THEME_PREFERENCE_NAME);
         if (stored === 'dark' || stored === 'light') {
             return stored;
         }
@@ -23,7 +23,7 @@ export function get() {
         if (separator < 0) {
             continue;
         }
-        if (cookie.substring(0, separator) === KEY) {
+        if (cookie.substring(0, separator) === THEME_PREFERENCE_NAME) {
             try {
                 return decodeURIComponent(cookie.substring(separator + 1));
             } catch {
@@ -38,9 +38,12 @@ export function get() {
 
 export function set(value) {
     const oneYearSeconds = 60 * 60 * 24 * 365;
-    document.cookie = `${KEY}=${encodeURIComponent(value)}; path=/; max-age=${oneYearSeconds}; samesite=lax`;
+    // Secure only over HTTPS: plain-HTTP development and the MAUI iOS WebView (app:// scheme) would
+    // drop a Secure cookie, leaving localStorage as the only copy.
+    const secure = location.protocol === 'https:' ? '; secure' : '';
+    document.cookie = `${THEME_PREFERENCE_NAME}=${encodeURIComponent(value)}; path=/; max-age=${oneYearSeconds}; samesite=lax${secure}`;
     try {
-        localStorage.setItem(KEY, value);
+        localStorage.setItem(THEME_PREFERENCE_NAME, value);
     } catch {
         // localStorage may be unavailable (private mode); get() then falls back to the cookie.
     }

@@ -314,7 +314,7 @@ public static partial class Extensions
     /// exactly like a single-database one.
     /// </summary>
     /// <param name="configuration">Configuration carrying the connection strings.</param>
-    /// <param name="key">The engine's connection-string key, identical in both sections.</param>
+    /// <param name="connectionStringName">The engine's connection-string key, identical in both sections.</param>
     /// <returns>The databases to check, deduplicated by connection string.</returns>
     /// <remarks>
     /// The FIRST database keeps the historical check name for its engine (<c>sqlserver</c> /
@@ -323,9 +323,9 @@ public static partial class Extensions
     /// collapse onto one physical database (the resolver's single-database collapse) contribute one
     /// check, not one per logical name.
     /// </remarks>
-    private static List<(string Name, string ConnectionString)> RelationalSources(IConfiguration configuration, string key)
+    private static List<(string Name, string ConnectionString)> RelationalSources(IConfiguration configuration, string connectionStringName)
     {
-        var engineName = key switch
+        var engineName = connectionStringName switch
         {
             "SqliteConnectionString" => "sqlite",
             "PostgreSQLConnectionString" => "postgresql",
@@ -334,7 +334,7 @@ public static partial class Extensions
 
         var declared = new List<(string Source, string ConnectionString)>();
 
-        var topLevel = configuration.GetConnectionString(key);
+        var topLevel = configuration.GetConnectionString(connectionStringName);
         if (!string.IsNullOrWhiteSpace(topLevel))
         {
             declared.Add((engineName, topLevel));
@@ -342,7 +342,7 @@ public static partial class Extensions
 
         foreach (var entry in configuration.GetSection("DataSources").GetChildren())
         {
-            var connectionString = entry[key];
+            var connectionString = entry[connectionStringName];
             if (!string.IsNullOrWhiteSpace(connectionString))
             {
                 declared.Add(($"{engineName}:{entry.Key}", connectionString));

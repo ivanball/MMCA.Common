@@ -41,5 +41,5 @@ internal static class AuthFieldMessages
 
     internal static string TokenRequired => Get("Auth.Field.Token.Required");
 
-    private static string Get(string key) => Resources.GetString(key, CultureInfo.CurrentUICulture) ?? key;
+    private static string Get(string resourceName) => Resources.GetString(resourceName, CultureInfo.CurrentUICulture) ?? resourceName;
 }

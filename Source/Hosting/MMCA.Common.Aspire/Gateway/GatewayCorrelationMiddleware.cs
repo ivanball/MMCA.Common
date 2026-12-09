@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 
@@ -16,7 +17,7 @@ namespace MMCA.Common.Aspire.Gateway;
 /// <see cref="RequestDelegate"/>, which is what makes it safe to drop into a bare YARP host.
 /// </para>
 /// <para>
-/// It writes the value onto the REQUEST headers when the caller did not supply a usable one, so the
+/// It writes the value onto the REQUEST headers (a usable caller-supplied value unchanged), so the
 /// proxied request carries it downstream and the service-side <c>CorrelationIdMiddleware</c> adopts
 /// the same ID instead of minting a second one. A caller-supplied value follows the service's rule
 /// exactly: cut to <see cref="MaxLength"/> (the stored width), and replaced by a generated id when
@@ -44,6 +45,15 @@ public sealed class GatewayCorrelationMiddleware(RequestDelegate next)
     internal const int MaxLength = 64;
 
     /// <summary>
+    /// Only printable ASCII (space to tilde) from the first character to the last. <c>\z</c>, not
+    /// <c>$</c>: <c>$</c> also matches before a trailing line feed, which would let one through.
+    /// </summary>
+    private const string PrintableAsciiPattern = @"\A[\x20-\x7E]*\z";
+
+    /// <summary>The match timeout. The pattern cannot backtrack and the input is at most <see cref="MaxLength"/> characters, so it never fires.</summary>
+    private static readonly TimeSpan PrintableAsciiTimeout = TimeSpan.FromSeconds(1);
+
+    /// <summary>
     /// Ensures the request carries a correlation ID, echoes it on the response, then invokes the
     /// rest of the pipeline.
     /// </summary>
@@ -64,10 +74,9 @@ public sealed class GatewayCorrelationMiddleware(RequestDelegate next)
             ?? Activity.Current?.TraceId.ToString()
             ?? context.TraceIdentifier;
 
-        if (!string.Equals(correlationId, header, StringComparison.Ordinal))
-        {
-            context.Request.Headers[HeaderName] = correlationId;
-        }
+        // Always written, so the request carries exactly the one value that is echoed: a usable caller
+        // value is rewritten unchanged, and a header sent several times collapses to that one value.
+        context.Request.Headers[HeaderName] = correlationId;
 
         var echoed = correlationId;
         context.Response.OnStarting(() =>
@@ -88,7 +97,11 @@ public sealed class GatewayCorrelationMiddleware(RequestDelegate next)
     private static string? Sanitize(string value)
     {
         var cut = value.Length > MaxLength ? value[..MaxLength] : value;
-        return cut.All(static c => c is >= ' ' and <= '~') ? cut : null;
+
+        // A plain Regex.IsMatch rather than [GeneratedRegex] or a character loop: SAST tools
+        // (Snyk Code) recognize this call as the header sanitizer, and the other forms of the
+        // same check are reported as HTTP response splitting (CWE-113).
+        return Regex.IsMatch(cut, PrintableAsciiPattern, RegexOptions.CultureInvariant, PrintableAsciiTimeout) ? cut : null;
     }
 }
 

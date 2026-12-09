@@ -505,7 +505,7 @@ public abstract class EntityControllerBase<
             Logger.LogWarning(
                 "Operation failed for {EntityName}: {ErrorCode} - {ErrorMessage}",
                 EntityName,
-                firstError.Code,
+                SingleLine(firstError.Code),
                 SingleLine(firstError.Message));
         }
 

@@ -145,20 +145,20 @@ public partial class SupportAccessLog : ComponentBase, IDisposable
     /// Resolves one key: the app's own localizer when it carries the key, otherwise this component's
     /// resources.
     /// </summary>
-    /// <param name="key">The resource key.</param>
+    /// <param name="resourceName">The resource key.</param>
     /// <returns>The resolved string.</returns>
-    private string T(string key)
+    private string T(string resourceName)
     {
         if (Localizer is not null)
         {
-            var overridden = Localizer[key];
+            var overridden = Localizer[resourceName];
             if (!overridden.ResourceNotFound)
             {
                 return overridden.Value;
             }
         }
 
-        return L[key].Value;
+        return L[resourceName].Value;
     }
 
     private string StatusText(ViewAsGrantStatus status) => T($"Status.{status}");
