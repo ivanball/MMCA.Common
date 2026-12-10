@@ -117,6 +117,11 @@ Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.Infrastructure.Configu
 MMCA.Common.Infrastructure.Persistence.Outbox.Processing.IOutboxSignal [Singleton] type MMCA.Common.Infrastructure.Persistence.Outbox.Processing.OutboxSignal
 Microsoft.Extensions.Hosting.IHostedService [Singleton] type MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxDisabledNoticeService
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IOutboxAdministration [Scoped] type MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxAdministration
+Microsoft.Extensions.Options.IOptionsChangeTokenSource<MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings> [Singleton] instance Microsoft.Extensions.Options.ConfigurationChangeTokenSource<MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings>
+Microsoft.Extensions.Options.IConfigureOptions<MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings> [Singleton] instance Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings>
+Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings> [Singleton] type MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettingsValidator
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigner [Singleton] type MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigner
+MMCA.Common.Infrastructure.Persistence.Interceptors.OriginSigningSaveChangesInterceptor [Singleton] type MMCA.Common.Infrastructure.Persistence.Interceptors.OriginSigningSaveChangesInterceptor
 Microsoft.Extensions.Options.IOptionsChangeTokenSource<MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandsSettings> [Singleton] instance Microsoft.Extensions.Options.ConfigurationChangeTokenSource<MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandsSettings>
 Microsoft.Extensions.Options.IConfigureOptions<MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandsSettings> [Singleton] instance Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandsSettings>
 Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandsSettings> [Singleton] instance Microsoft.Extensions.Options.DataAnnotationValidateOptions<MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandsSettings>
@@ -124,6 +129,7 @@ MMCA.Common.Infrastructure.Persistence.InternalCommands.Processing.IInternalComm
 MMCA.Common.Infrastructure.Persistence.InternalCommands.InternalCommandOriginCapture [Scoped] type MMCA.Common.Infrastructure.Persistence.InternalCommands.InternalCommandOriginCapture
 MMCA.Common.Application.InternalCommands.IInternalCommandScheduler [Scoped] type MMCA.Common.Infrastructure.Persistence.InternalCommands.InternalCommandScheduler
 MMCA.Common.Application.InternalCommands.IInternalCommandAdministration [Scoped] type MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandAdministration
+Microsoft.Extensions.Hosting.IHostedService [Singleton] type MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningNoticeService
 Microsoft.Extensions.Hosting.IHostedService [Singleton] type MMCA.Common.Infrastructure.Persistence.InternalCommands.Processing.InternalCommandProcessor
 Microsoft.Extensions.Hosting.IHostedService [Singleton] type MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration.InternalCommandCleanupService
 MMCA.Common.Application.Interfaces.ICorrelationContext [Scoped] type MMCA.Common.Infrastructure.Context.CorrelationContext
