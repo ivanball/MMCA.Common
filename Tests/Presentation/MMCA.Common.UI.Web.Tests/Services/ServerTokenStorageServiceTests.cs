@@ -224,6 +224,65 @@ public sealed class ServerTokenStorageServiceTests : TokenStorageServiceTestsBas
         notifications.Should().Be(1);
     }
 
+    // == Run 23 O-53: a refused token is renewed by a forced refresh, never by validate-or-refresh ==
+    [Fact]
+    public async Task RenewRejectedAccessTokenAsync_OnTheCircuit_ForcesARefresh()
+    {
+        var refresher = new ForcedRefreshFake(TokenAcquisition.Acquired("renewed-token"));
+        var (sut, _) = CreateCircuitSut(refresher);
+        await sut.SetTokensAsync("refused-token", "refresh-1");
+
+        var renewed = await sut.RenewRejectedAccessTokenAsync("refused-token");
+
+        renewed.Should().Be("renewed-token");
+        refresher.ForcedCalls.Should().Be(1);
+        refresher.PlainCalls.Should().Be(0, "validate-or-refresh hands the unexpired refused cookie token straight back");
+    }
+
+    [Fact]
+    public async Task RenewRejectedAccessTokenAsync_WhenTheForcedRefreshIsRefused_EndsTheSession()
+    {
+        // A locked account: the identity endpoint refuses the refresh, the handoff answers 401.
+        var refresher = new ForcedRefreshFake(TokenAcquisition.NoSession);
+        var (sut, provider) = CreateCircuitSut(refresher);
+        await sut.SetTokensAsync("refused-token", "refresh-1");
+        var notifications = 0;
+        provider.AuthenticationStateChanged += _ => notifications++;
+
+        (await sut.RenewRejectedAccessTokenAsync("refused-token")).Should().BeNull();
+
+        notifications.Should().Be(1, "the circuit signs the locked user out");
+    }
+
+    [Fact]
+    public async Task RenewRejectedAccessTokenAsync_WhenTheForcedRefreshIsUnavailable_KeepsTheSession()
+    {
+        var refresher = new ForcedRefreshFake(TokenAcquisition.Unavailable);
+        var (sut, provider) = CreateCircuitSut(refresher);
+        await sut.SetTokensAsync("refused-token", "refresh-1");
+        var notifications = 0;
+        provider.AuthenticationStateChanged += _ => notifications++;
+
+        (await sut.RenewRejectedAccessTokenAsync("refused-token")).Should().BeNull();
+
+        notifications.Should().Be(0, "a blip at the identity endpoint is not a sign-out");
+    }
+
+    private static (ServerTokenStorageService Sut, JwtAuthenticationStateProvider Provider) CreateCircuitSut(ITokenRefresher refresher)
+    {
+        var accessor = new Mock<IHttpContextAccessor>();
+        accessor.SetupGet(a => a.HttpContext).Returns((HttpContext?)null);
+        var cookieSync = new Mock<ISessionCookieSync>();
+        cookieSync.Setup(c => c.SyncAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(true);
+        var sut = new ServerTokenStorageService(
+            accessor.Object,
+            new CookieTokenReader(accessor.Object, TestCookieProtection.Provider, TimeProvider.System),
+            cookieSync.Object,
+            refresher,
+            timeProvider: null);
+        return (sut, new JwtAuthenticationStateProvider(sut));
+    }
+
     protected override ISessionAwareTokenStorage CreateStorage(
         ISessionCookieSync sessionCookieSync,
         ITokenRefresher tokenRefresher,
@@ -257,6 +316,29 @@ public sealed class ServerTokenStorageServiceTests : TokenStorageServiceTestsBas
             refresher.Object,
             timeProvider: null);
         return (sut, new JwtAuthenticationStateProvider(sut));
+    }
+
+    /// <summary>Counts plain and forced acquisitions; both answer the same outcome.</summary>
+    private sealed class ForcedRefreshFake(TokenAcquisition outcome) : IForcedRefreshTokenRefresher
+    {
+        public int PlainCalls { get; private set; }
+
+        public int ForcedCalls { get; private set; }
+
+        public async Task<string?> AcquireAccessTokenAsync(CancellationToken cancellationToken = default) =>
+            (await TryAcquireAccessTokenAsync(cancellationToken)).AccessToken;
+
+        public Task<TokenAcquisition> TryAcquireAccessTokenAsync(CancellationToken cancellationToken = default)
+        {
+            PlainCalls++;
+            return Task.FromResult(outcome);
+        }
+
+        public Task<TokenAcquisition> TryRefreshAccessTokenAsync(CancellationToken cancellationToken = default)
+        {
+            ForcedCalls++;
+            return Task.FromResult(outcome);
+        }
     }
 
     /// <summary>Stands in for Blazor's internal ComponentHub in the connection endpoint's metadata.</summary>

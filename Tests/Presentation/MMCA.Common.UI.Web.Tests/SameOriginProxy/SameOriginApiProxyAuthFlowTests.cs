@@ -162,6 +162,71 @@ public sealed class SameOriginApiProxyAuthFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TokenHandoff_WithAnUnexpiredAccessCookie_DoesNotCallTheIdentityEndpoint()
+    {
+        using var host = await ProxyHost.StartAsync(_gateway);
+        using var client = host.GetTestClient();
+        using var request = ProxyHost.Request(HttpMethod.Post, "/auth/session/handoff", Jwt.Create(DateTime.UtcNow.AddMinutes(10)), "refresh-1", csrf: true);
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        _gateway.RefreshCalls.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task TokenHandoff_ForcedRefresh_RefreshesEvenWithAnUnexpiredAccessCookie()
+    {
+        // Run 23 O-53: the circuit renews a token an API refused, and the cookie still holds it.
+        var refused = Jwt.Create(DateTime.UtcNow.AddMinutes(10));
+        using var host = await ProxyHost.StartAsync(_gateway);
+        using var client = host.GetTestClient();
+        using var request = ProxyHost.Request(HttpMethod.Post, "/auth/session/handoff?refresh=1", refused, "refresh-1", csrf: true);
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        _gateway.RefreshCalls.Should().Be(1);
+        var handoff = JsonElement.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).GetProperty("handoff").GetString();
+        host.Services.GetRequiredService<SessionHandoffProtector>().UnprotectAccessToken(handoff)
+            .Should().Be(_gateway.RotatedAccessToken, "the refused token must never come back");
+    }
+
+    [Fact]
+    public async Task TokenHandoff_ForcedRefreshRefused_Is401_SoTheCircuitSignsOut()
+    {
+        // A locked account: the identity endpoint refuses the refresh token.
+        _gateway.FailRefresh = true;
+        using var host = await ProxyHost.StartAsync(_gateway);
+        using var client = host.GetTestClient();
+        using var request = ProxyHost.Request(HttpMethod.Post, "/auth/session/handoff?refresh=1", Jwt.Create(DateTime.UtcNow.AddMinutes(10)), "refresh-1", csrf: true);
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Should().Contain("no_session");
+    }
+
+    [Theory]
+    [InlineData("/auth/session/handoff?refresh=1", true)]
+    [InlineData("/auth/session/handoff", false)]
+    public async Task TokenHandoff_RefreshUnavailable_Is503WithRetryAfter_NotASignOut(string path, bool unexpiredAccessCookie)
+    {
+        _gateway.RefreshFailureStatus = HttpStatusCode.ServiceUnavailable;
+        _gateway.RefreshRetryAfter = "17";
+        using var host = await ProxyHost.StartAsync(_gateway);
+        using var client = host.GetTestClient();
+        var access = unexpiredAccessCookie ? Jwt.Create(DateTime.UtcNow.AddMinutes(10)) : null;
+        using var request = ProxyHost.Request(HttpMethod.Post, path, access, "refresh-1", csrf: true);
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable, "a blip at the identity endpoint is not a sign-out");
+        response.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromSeconds(17));
+        ProxyHost.SetCookies(response).Should().BeEmpty("the session cookies must survive a transient refresh failure");
+    }
+
+    [Fact]
     public async Task TokenHandoff_WithoutTheCsrfHeader_Is403()
     {
         using var host = await ProxyHost.StartAsync(_gateway);
