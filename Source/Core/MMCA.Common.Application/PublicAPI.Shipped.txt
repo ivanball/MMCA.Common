@@ -1987,6 +1987,7 @@ static MMCA.Common.Application.Auth.Passkeys.PasskeyErrors.NotFound(string? sour
 static MMCA.Common.Application.Auth.Passkeys.PasskeyErrors.NotSupported(string? source = null) -> MMCA.Common.Shared.Abstractions.Error!
 static MMCA.Common.Application.Auth.Passkeys.PasskeyErrors.RegistrationFailed(string? source = null) -> MMCA.Common.Shared.Abstractions.Error!
 static MMCA.Common.Application.Auth.Passkeys.PasskeyErrors.StepUpRequired(string? source = null) -> MMCA.Common.Shared.Abstractions.Error!
+static MMCA.Common.Application.Auth.Passkeys.PasskeyErrors.StepUpRequiredToDelete(string? source = null) -> MMCA.Common.Shared.Abstractions.Error!
 static MMCA.Common.Application.Auth.Passkeys.PasskeyService.UserHandleFor(int userId) -> byte[]!
 static MMCA.Common.Application.Auth.Passkeys.PasskeyStepUp.IsSatisfiedBy(System.Security.Claims.ClaimsPrincipal? principal, System.DateTimeOffset now) -> bool
 static MMCA.Common.Application.Auth.Passkeys.PasskeyStoredKey.operator !=(MMCA.Common.Application.Auth.Passkeys.PasskeyStoredKey? left, MMCA.Common.Application.Auth.Passkeys.PasskeyStoredKey? right) -> bool
