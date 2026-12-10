@@ -853,6 +853,7 @@ virtual MMCA.Common.Testing.Architecture.DomainThrowTestsBase.AllowedThrowingTyp
 virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.IncludeController(System.Type! controller) -> bool
 virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.MinimumScannedControllers.get -> int
 virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.ReviewedUnscopedControllers.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.ScopeProviderAssemblies.get -> System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>!
 virtual MMCA.Common.Testing.Architecture.ErrorCatalogTestsBase.AllowedCodePrefixes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.ErrorCatalogTestsBase.AllowedSharedCodes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.ErrorCatalogTestsBase.IsCodePrefixAllowed(string! code) -> bool

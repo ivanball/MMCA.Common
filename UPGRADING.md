@@ -108,6 +108,9 @@ any other path loads by id alone. To scope every write path:
    `services.AddScoped<IEntityScopeProvider<Order, OrderIdentifierType>, OrderScopeProvider>();`
 2. Delete the controller's `GetReadSpecificationAsync` override. The default now returns the
    provider's scope, so the read endpoints and the export keep the same filter.
+   `EntityReadScopeDeclarationTestsBase` counts a concrete provider for the controller's entity as
+   its declaration; when the providers live outside the scanned controller assemblies (usually in
+   the Application assemblies), override `ScopeProviderAssemblies` to name them.
 3. A handler that overrides `LoadAsync` loads through
    `EntityScope.LoadAsync(unitOfWork, repository, id, includes, asTracking, unscopedLoad, ct)` (or
    applies `EntityScope.ById(scope, id)`), or it bypasses the scope.

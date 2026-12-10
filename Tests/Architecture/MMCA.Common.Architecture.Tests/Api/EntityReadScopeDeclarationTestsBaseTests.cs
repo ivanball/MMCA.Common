@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.API.Controllers;
 using MMCA.Common.Application.Interfaces.Mapping;
+using MMCA.Common.Application.UseCases.Crud.Scoping;
 using MMCA.Common.Architecture.Tests.ControllerConventionFixtures;
+using MMCA.Common.Domain.Entities;
 using MMCA.Common.Domain.Specifications;
 using MMCA.Common.Testing.Architecture;
 using static MMCA.Common.Architecture.Tests.Api.AnonymousEndpointTestsBaseTests;
@@ -25,6 +27,7 @@ public sealed class EntityReadScopeDeclarationTestsBaseTests
         typeof(ExportHookFixtureController),
         typeof(ScopedUncachedFixtureController),
         typeof(InheritsPublicCachedReadsFixtureController),
+        typeof(ProviderScopedFixtureController),
     ];
 
     [Fact]
@@ -44,7 +47,17 @@ public sealed class EntityReadScopeDeclarationTestsBaseTests
 
         reported.Should().Equal(
             [typeof(UnscopedFixtureController).FullName!],
-            "either hook override declares a scope, and [PublicCachedReads] (inherited here) declares the rows public");
+            "either hook override declares a scope, a scope provider for the entity declares one, and [PublicCachedReads] (inherited here) declares the rows public");
+    }
+
+    [Fact]
+    public void Base_CountsAScopeProvider_OnlyWhereItIsSearched()
+    {
+        var reported = new ProviderElsewhereTests().UndeclaredControllersForTest();
+
+        reported.Should().Contain(
+            typeof(ProviderScopedFixtureController).FullName!,
+            "a provider declared outside ScopeProviderAssemblies is not seen, so the controller declares nothing");
     }
 
     [Fact]
@@ -97,6 +110,23 @@ public sealed class EntityReadScopeDeclarationTestsBaseTests
         protected override Specification<ControllerConventionFixtureEntity, int>? GetExportSpecification() => null;
     }
 
+    /// <summary>The entity whose scope a provider declares, so its controller needs no override.</summary>
+    public sealed class ProviderScopedFixtureEntity : AuditableBaseEntity<int>;
+
+    /// <summary>Declares the scope of <see cref="ProviderScopedFixtureEntity"/>.</summary>
+    public sealed class ProviderScopedFixtureScopeProvider : IEntityScopeProvider<ProviderScopedFixtureEntity, int>
+    {
+        public ValueTask<Specification<ProviderScopedFixtureEntity, int>?> GetScopeAsync(CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Specification<ProviderScopedFixtureEntity, int>?>(null);
+    }
+
+    /// <summary>Compliant: overrides no hook, but a scope provider declares its entity's scope.</summary>
+    [Authorize]
+    public sealed class ProviderScopedFixtureController(
+        IEntityQueryService<ProviderScopedFixtureEntity, ControllerConventionFixtureDto, int> queryService,
+        ILogger<EntityControllerBase<ProviderScopedFixtureEntity, ControllerConventionFixtureDto, int>> logger)
+        : EntityControllerBase<ProviderScopedFixtureEntity, ControllerConventionFixtureDto, int>(queryService, logger);
+
     private abstract class FixtureScopedTests : EntityReadScopeDeclarationTestsBase
     {
         protected override IReadOnlyCollection<Assembly> TargetAssemblies =>
@@ -107,6 +137,14 @@ public sealed class EntityReadScopeDeclarationTestsBaseTests
 
     private sealed class DriftedTests : FixtureScopedTests
     {
+        internal IReadOnlyCollection<string> UndeclaredControllersForTest() => [.. UndeclaredControllers()];
+    }
+
+    private sealed class ProviderElsewhereTests : FixtureScopedTests
+    {
+        // The Shared package declares no scope provider.
+        protected override IReadOnlyCollection<Assembly> ScopeProviderAssemblies => [typeof(Shared.Abstractions.Result).Assembly];
+
         internal IReadOnlyCollection<string> UndeclaredControllersForTest() => [.. UndeclaredControllers()];
     }
 
