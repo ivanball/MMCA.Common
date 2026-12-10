@@ -1,16 +1,1 @@
 #nullable enable
-MMCA.Common.Testing.Architecture.RequestAuthorizationDeclarationTestsBase
-MMCA.Common.Testing.Architecture.RequestAuthorizationDeclarationTestsBase.RequestAuthorizationDeclarationTestsBase() -> void
-MMCA.Common.Testing.Architecture.RequestAuthorizationDeclarationTestsBase.Requests() -> System.Collections.Generic.IEnumerable<System.Type!>!
-MMCA.Common.Testing.Architecture.RequestAuthorizationDeclarationTestsBase.Requests_DeclareTheirAuthorization() -> void
-MMCA.Common.Testing.Architecture.RequestAuthorizationDeclarationTestsBase.ReviewedUndeclaredRequests_HaveNoStaleEntries() -> void
-MMCA.Common.Testing.Architecture.RequestAuthorizationDeclarationTestsBase.ScannedRequests_MeetTheFloor() -> void
-MMCA.Common.Testing.Architecture.RequestAuthorizationDeclarationTestsBase.UndeclaredRequests() -> System.Collections.Generic.IEnumerable<string!>!
-abstract MMCA.Common.Testing.Architecture.RequestAuthorizationDeclarationTestsBase.TargetAssemblies.get -> System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>!
-const MMCA.Common.Testing.Architecture.ArchitectureRules.UndeclaredAuthorizationProblem = "declares neither IRequiresPermission nor [AuthorizationNotRequired]" -> string!
-static MMCA.Common.Testing.Architecture.ArchitectureRules.AuthorizationDeclarationProblem(System.Type! request) -> string?
-static MMCA.Common.Testing.Architecture.ArchitectureRules.CqrsRequestTypes(System.Collections.Generic.IEnumerable<System.Reflection.Assembly!>! assemblies) -> System.Collections.Generic.IEnumerable<System.Type!>!
-static MMCA.Common.Testing.Architecture.ArchitectureRules.RequestsDeclareAuthorization(System.Collections.Generic.IEnumerable<System.Reflection.Assembly!>! assemblies, System.Collections.Generic.IReadOnlyCollection<string!>? reviewedUndeclared = null) -> void
-virtual MMCA.Common.Testing.Architecture.RequestAuthorizationDeclarationTestsBase.IncludeRequest(System.Type! request) -> bool
-virtual MMCA.Common.Testing.Architecture.RequestAuthorizationDeclarationTestsBase.MinimumScannedRequests.get -> int
-virtual MMCA.Common.Testing.Architecture.RequestAuthorizationDeclarationTestsBase.ReviewedUndeclaredRequests.get -> System.Collections.Generic.IReadOnlyCollection<string!>!

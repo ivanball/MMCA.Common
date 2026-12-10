@@ -337,6 +337,8 @@ MMCA.Common.API.RateLimiting.RateLimitingSettings.Algorithm.get -> MMCA.Common.A
 MMCA.Common.API.RateLimiting.RateLimitingSettings.Algorithm.init -> void
 MMCA.Common.API.RateLimiting.RateLimitingSettings.AnonymousHubPermitLimit.get -> int
 MMCA.Common.API.RateLimiting.RateLimitingSettings.AnonymousHubPermitLimit.init -> void
+MMCA.Common.API.RateLimiting.RateLimitingSettings.AnonymousPermitLimit.get -> int?
+MMCA.Common.API.RateLimiting.RateLimitingSettings.AnonymousPermitLimit.init -> void
 MMCA.Common.API.RateLimiting.RateLimitingSettings.AuthIpPermitLimit.get -> int
 MMCA.Common.API.RateLimiting.RateLimitingSettings.AuthIpPermitLimit.init -> void
 MMCA.Common.API.RateLimiting.RateLimitingSettings.Distributed.get -> bool
@@ -350,6 +352,10 @@ MMCA.Common.API.RateLimiting.RateLimitingSettings.McpPermitLimit.init -> void
 MMCA.Common.API.RateLimiting.RateLimitingSettings.RateLimitingSettings() -> void
 MMCA.Common.API.RateLimiting.RateLimitingSettings.SegmentsPerWindow.get -> int
 MMCA.Common.API.RateLimiting.RateLimitingSettings.SegmentsPerWindow.init -> void
+MMCA.Common.API.RateLimiting.RateLimitingSettings.TrustedCallerHeaderName.get -> string!
+MMCA.Common.API.RateLimiting.RateLimitingSettings.TrustedCallerHeaderName.init -> void
+MMCA.Common.API.RateLimiting.RateLimitingSettings.TrustedCallerSecret.get -> string?
+MMCA.Common.API.RateLimiting.RateLimitingSettings.TrustedCallerSecret.init -> void
 MMCA.Common.API.RateLimiting.RateLimitingSettings.WellKnownPermitLimit.get -> int
 MMCA.Common.API.RateLimiting.RateLimitingSettings.WellKnownPermitLimit.init -> void
 MMCA.Common.API.RateLimiting.RedisFixedWindowRateLimiter
