@@ -20,6 +20,7 @@ namespace MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send;
 /// first page.
 /// </param>
 [InternalCommandName("MMCA.Notifications.DeliverPushNotificationPage.v1")]
+[AuthorizationNotRequired("Scheduled only by SendPushNotificationCommand (which requires its permission) and by the page before it; delivery is system work with no caller of its own.")]
 public sealed record DeliverPushNotificationPageInternalCommand(
     PushNotificationIdentifierType PushNotificationId,
     UserIdentifierType? AfterUserId) : IInternalCommand, ITransactional;

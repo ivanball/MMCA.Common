@@ -1,4 +1,5 @@
 using MMCA.Common.Application.InternalCommands;
+using MMCA.Common.Application.UseCases.Markers;
 
 namespace MMCA.Common.Application.Webhooks.Delivery;
 
@@ -14,6 +15,7 @@ namespace MMCA.Common.Application.Webhooks.Delivery;
 /// <param name="OccurredOn">The integration event's <c>DateOccurred</c>.</param>
 /// <param name="PayloadJson">The event serialized by its runtime type with web defaults.</param>
 [InternalCommandName("MMCA.Webhooks.Deliver.v1")]
+[AuthorizationNotRequired("Scheduled only by the webhook fan-out for an integration event; delivery is system work, and the subscriptions it targets are managed through permission-gated endpoints.")]
 public sealed record DeliverWebhookInternalCommand(
     Guid SubscriptionId,
     Guid DeliveryId,

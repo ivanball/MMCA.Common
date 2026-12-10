@@ -1,1 +1,4 @@
 #nullable enable
+MMCA.Common.Application.UseCases.Markers.AuthorizationNotRequiredAttribute
+MMCA.Common.Application.UseCases.Markers.AuthorizationNotRequiredAttribute.AuthorizationNotRequiredAttribute(string! reason) -> void
+MMCA.Common.Application.UseCases.Markers.AuthorizationNotRequiredAttribute.Reason.get -> string!
