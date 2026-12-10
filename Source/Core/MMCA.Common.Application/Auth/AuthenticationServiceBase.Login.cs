@@ -43,7 +43,7 @@ public abstract partial class AuthenticationServiceBase<TUser>
         }
 
         // ADR-029 / BR-212: exponential-backoff lockout.
-        var lockoutResult = await loginProtection.CheckLockoutAsync(request.Email, cancellationToken).ConfigureAwait(false);
+        var lockoutResult = await loginProtection.CheckLockoutAsync(request.Email, ipAddress, cancellationToken).ConfigureAwait(false);
         if (lockoutResult.IsFailure)
         {
             return SignInFailed(
@@ -70,7 +70,7 @@ public abstract partial class AuthenticationServiceBase<TUser>
         if (!CanSignInWithPassword(untracked))
         {
             BurnPasswordVerificationCost(request.Password);
-            await loginProtection.IncrementFailedAttemptsAsync(request.Email, cancellationToken).ConfigureAwait(false);
+            await loginProtection.IncrementFailedAttemptsAsync(request.Email, ipAddress, cancellationToken).ConfigureAwait(false);
             return SignInFailed(
                 AuthSignInMetrics.InvalidCredentials,
                 request.Email,
@@ -80,7 +80,7 @@ public abstract partial class AuthenticationServiceBase<TUser>
 
         if (!passwordHasher.VerifyPassword(request.Password, untracked.PasswordHash, untracked.PasswordSalt))
         {
-            await loginProtection.IncrementFailedAttemptsAsync(request.Email, cancellationToken).ConfigureAwait(false);
+            await loginProtection.IncrementFailedAttemptsAsync(request.Email, ipAddress, cancellationToken).ConfigureAwait(false);
             return SignInFailed(
                 AuthSignInMetrics.InvalidCredentials,
                 request.Email,
@@ -114,7 +114,7 @@ public abstract partial class AuthenticationServiceBase<TUser>
                 Result.Failure<AuthenticationResponse>(confirmationResult.Errors));
         }
 
-        var secondFactor = await ChallengeSecondFactorCountingFailuresAsync(untracked.Id, request, cancellationToken)
+        var secondFactor = await ChallengeSecondFactorCountingFailuresAsync(untracked.Id, request, ipAddress, cancellationToken)
             .ConfigureAwait(false);
         if (secondFactor.IsFailure)
         {
@@ -141,7 +141,7 @@ public abstract partial class AuthenticationServiceBase<TUser>
         }
 
         // Reset failed attempts and lockout on successful login.
-        await loginProtection.ResetFailedAttemptsAsync(request.Email, cancellationToken).ConfigureAwait(false);
+        await loginProtection.ResetFailedAttemptsAsync(request.Email, ipAddress, cancellationToken).ConfigureAwait(false);
 
         Result<AuthenticationResponse> issued;
         _multiFactorMethod = MultiFactorMethodFor(secondFactor.Value);

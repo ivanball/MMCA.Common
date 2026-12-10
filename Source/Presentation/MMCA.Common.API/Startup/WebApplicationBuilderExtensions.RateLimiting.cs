@@ -22,9 +22,10 @@ public static partial class WebApplicationBuilderExtensions
     /// <summary>
     /// Named rate-limit policy throttling ANONYMOUS authentication attempts per client IP. Apply it
     /// with <c>[EnableRateLimiting(WebApplicationBuilderExtensions.RateLimitPolicyAuthIp)]</c> on
-    /// login/register actions. It exists because the global limiter deliberately no-ops for
-    /// anonymous traffic and per-account lockout is per-email, which leaves a password spray (one
-    /// password, many emails) from a single source otherwise unthrottled.
+    /// login/register actions. It exists because the global limiter's anonymous window
+    /// (<see cref="RateLimitingSettings.AnonymousPermitLimit"/>) is sized for browsing, far too loose
+    /// for credentials, and per-account lockout is per account, which leaves a password spray (one
+    /// password, many emails) from a single source otherwise barely throttled.
     /// </summary>
     public const string RateLimitPolicyAuthIp = "auth-ip";
 
@@ -76,48 +77,6 @@ public static partial class WebApplicationBuilderExtensions
         || IsGrpcEndpoint(httpContext);
 
     /// <summary>
-    /// The partition an UNAUTHENTICATED request counts against: none, except on a real-time hub
-    /// path, where it is metered per client IP (SEC-ADC-25).
-    /// </summary>
-    /// <remarks>
-    /// Anonymous traffic is exempt everywhere else on purpose: public reads are output-cached and
-    /// server-rendered Blazor traffic shares one host IP. A gateway that bypasses <c>/hubs</c> at the
-    /// edge (ADR-024 requires it, because the hub authenticates from a query-string token the edge
-    /// cannot read) left an anonymous negotiate flood metered nowhere at all.
-    /// </remarks>
-    private static RateLimitPartition<string> AnonymousPartition(HttpContext httpContext, RateLimitingSettings settings) =>
-        IsAnonymousHubRequest(httpContext, settings)
-            ? CreateLimitedPartition(
-                httpContext,
-                partitionKey: ClientAddressKey.For(httpContext.Connection.RemoteIpAddress) ?? "anonymous-hub",
-                redisScope: "hub",
-                permitLimit: settings.AnonymousHubPermitLimit,
-                queueLimit: 0,
-                settings,
-                countLocallyOnRedisFault: false)
-            : RateLimitPartition.GetNoLimiter("__anonymous");
-
-    /// <summary>
-    /// Whether an unauthenticated request targets one of the configured hub path prefixes
-    /// (SEC-ADC-25).
-    /// </summary>
-    /// <param name="httpContext">The request.</param>
-    /// <param name="settings">The bound rate-limiting settings.</param>
-    /// <returns><see langword="true"/> when the anonymous request must be metered per client IP.</returns>
-    /// <remarks>Internal so the path match is unit-testable via <c>InternalsVisibleTo</c>.</remarks>
-    internal static bool IsAnonymousHubRequest(HttpContext httpContext, RateLimitingSettings settings)
-    {
-        ArgumentNullException.ThrowIfNull(httpContext);
-        ArgumentNullException.ThrowIfNull(settings);
-
-        var path = httpContext.Request.Path;
-
-        return settings.HubPathPrefixes.Any(prefix =>
-            !string.IsNullOrWhiteSpace(prefix)
-            && path.StartsWithSegments(prefix, StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary>
     /// The namespace every metadata type Grpc.AspNetCore.Server attaches to a mapped gRPC method
     /// lives in. Matched by name so MMCA.Common.API needs no package reference on the gRPC server
     /// stack, which only the extracted service hosts take.
@@ -151,8 +110,8 @@ public static partial class WebApplicationBuilderExtensions
         return false;
     }
 
-    /// <summary>Global rate-limit partition: bypasses infrastructure traffic and anonymous requests
-    /// (except an anonymous hub request, metered per client IP), and limits authenticated callers
+    /// <summary>Global rate-limit partition: bypasses infrastructure traffic, meters anonymous requests
+    /// per client address (see <c>AnonymousPartition</c>), and limits authenticated callers
     /// per user (subject claim, then name, then IP). The subject claim leads
     /// because it is unique per account; the name claim carries the full name, which two users can share.</summary>
     /// <remarks>Internal (not private) so the partition-key selection is unit-testable via
@@ -408,11 +367,10 @@ public static partial class WebApplicationBuilderExtensions
         /// <summary>
         /// Registers rate limiting. A <b>global</b> limiter (active on every request through
         /// <c>UseRateLimiter</c>) rejects with <c>429</c> over <paramref name="globalPermitLimit"/>
-        /// requests/minute <b>per authenticated user</b>. It deliberately does <b>not</b> limit
-        /// anonymous traffic — public endpoints are output-cached, login brute-force is handled by
-        /// the login-protection service, and anonymous server-rendered (Blazor Server) traffic shares
-        /// the UI host's IP, so an IP partition would throttle legitimate public browsing at scale.
-        /// The one exception is an anonymous request to a real-time hub path, metered per client IP
+        /// requests/minute <b>per authenticated user</b>, and anonymous requests per client address
+        /// (<see cref="RateLimitingSettings.AnonymousPermitLimit"/>, default 300, 0 for a service behind
+        /// <c>MmcaGateway</c>; a proven trusted UI host counts per visitor it forwards, STRIDE-D-001).
+        /// An anonymous request to a real-time hub path keeps its own window
         /// (<see cref="RateLimitingSettings.HubPathPrefixes"/>, <see cref="RateLimitingSettings.AnonymousHubPermitLimit"/>).
         /// Health/liveness (<c>/health</c>, <c>/alive</c>), every <c>/.well-known/*</c> document (JWKS,
         /// OIDC discovery, app association) and

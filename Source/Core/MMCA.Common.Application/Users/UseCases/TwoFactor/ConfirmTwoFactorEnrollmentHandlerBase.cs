@@ -73,7 +73,9 @@ public abstract partial class ConfirmTwoFactorEnrollmentHandlerBase<TCommand>(
         }
 
         var protectionKey = TwoFactorAttemptKey.For(command.UserId);
-        var lockout = await loginProtection.CheckLockoutAsync(protectionKey, cancellationToken).ConfigureAwait(false);
+        // Keyed by the signed-in user's id, not an address anyone can name, so no client address is
+        // needed: the unknown-network bucket keeps this check's limit exactly as it was.
+        var lockout = await loginProtection.CheckLockoutAsync(protectionKey, clientIpAddress: null, cancellationToken).ConfigureAwait(false);
         if (lockout.IsFailure)
         {
             return Result.Failure<TwoFactorRecoveryCodesResponse>(lockout.Errors);
@@ -84,11 +86,11 @@ public abstract partial class ConfirmTwoFactorEnrollmentHandlerBase<TCommand>(
             .ConfigureAwait(false);
         if (!verified)
         {
-            await loginProtection.IncrementFailedAttemptsAsync(protectionKey, cancellationToken).ConfigureAwait(false);
+            await loginProtection.IncrementFailedAttemptsAsync(protectionKey, clientIpAddress: null, cancellationToken).ConfigureAwait(false);
             return Result.Failure<TwoFactorRecoveryCodesResponse>(TwoFactorErrors.TwoFactorInvalid(HandlerName));
         }
 
-        await loginProtection.ResetFailedAttemptsAsync(protectionKey, cancellationToken).ConfigureAwait(false);
+        await loginProtection.ResetFailedAttemptsAsync(protectionKey, clientIpAddress: null, cancellationToken).ConfigureAwait(false);
 
         var recoveryCodes = twoFactorService.GenerateRecoveryCodes();
 

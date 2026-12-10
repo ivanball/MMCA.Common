@@ -1,1 +1,15 @@
 #nullable enable
+MMCA.Common.Application.UseCases.Markers.AuthorizationNotRequiredAttribute
+MMCA.Common.Application.UseCases.Markers.AuthorizationNotRequiredAttribute.AuthorizationNotRequiredAttribute(string! reason) -> void
+MMCA.Common.Application.UseCases.Markers.AuthorizationNotRequiredAttribute.Reason.get -> string!
+MMCA.Common.Application.Auth.ILoginProtectionService.CheckLockoutAsync(string! email, string? clientIpAddress, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
+MMCA.Common.Application.Auth.ILoginProtectionService.IncrementFailedAttemptsAsync(string! email, string? clientIpAddress, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MMCA.Common.Application.Auth.ILoginProtectionService.ResetFailedAttemptsAsync(string! email, string? clientIpAddress, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MMCA.Common.Application.UseCases.Crud.Scoping.EntityScope
+MMCA.Common.Application.UseCases.Crud.Scoping.IEntityScopeProvider<TEntity, TIdentifierType>
+MMCA.Common.Application.UseCases.Crud.Scoping.IEntityScopeProvider<TEntity, TIdentifierType>.GetScopeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<MMCA.Common.Domain.Specifications.Specification<TEntity!, TIdentifierType>?>
+MMCA.Common.Application.UseCases.Crud.Scoping.IEntityScopeSource
+MMCA.Common.Application.UseCases.Crud.Scoping.IEntityScopeSource.GetScopeAsync<TEntity, TIdentifierType>(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<MMCA.Common.Domain.Specifications.Specification<TEntity!, TIdentifierType>?>
+static MMCA.Common.Application.UseCases.Crud.Scoping.EntityScope.ById<TEntity, TIdentifierType>(MMCA.Common.Domain.Specifications.Specification<TEntity!, TIdentifierType>! scope, TIdentifierType id) -> System.Linq.Expressions.Expression<System.Func<TEntity!, bool>!>!
+static MMCA.Common.Application.UseCases.Crud.Scoping.EntityScope.GetAsync<TEntity, TIdentifierType>(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<MMCA.Common.Domain.Specifications.Specification<TEntity!, TIdentifierType>?>
+static MMCA.Common.Application.UseCases.Crud.Scoping.EntityScope.LoadAsync<TEntity, TIdentifierType>(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IRepository<TEntity!, TIdentifierType>! repository, TIdentifierType id, System.Collections.Generic.IEnumerable<string!>! includes, bool asTracking, System.Func<System.Threading.Tasks.Task<TEntity?>!>! unscopedLoad, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TEntity?>!

@@ -28,6 +28,9 @@ public sealed class CryptographyUsageTests : CryptographyUsageTestsBase
         // Webhook payload signatures (HMAC-SHA256).
         "MMCA.Common.Application.Webhooks.Delivery.WebhookSignature",
 
+        // Origin signatures on the broker, outbox and internal-command hops (HMAC-SHA256, STRIDE-S-001/T-001).
+        "MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigner",
+
         // Column encryption at rest (AES-GCM).
         "MMCA.Common.Infrastructure.Persistence.Encryption.EncryptedStringConverter",
     ];

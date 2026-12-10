@@ -1,1 +1,7 @@
 #nullable enable
+MMCA.Common.API.RateLimiting.RateLimitingSettings.AnonymousPermitLimit.get -> int?
+MMCA.Common.API.RateLimiting.RateLimitingSettings.AnonymousPermitLimit.init -> void
+MMCA.Common.API.RateLimiting.RateLimitingSettings.TrustedCallerHeaderName.get -> string!
+MMCA.Common.API.RateLimiting.RateLimitingSettings.TrustedCallerHeaderName.init -> void
+MMCA.Common.API.RateLimiting.RateLimitingSettings.TrustedCallerSecret.get -> string?
+MMCA.Common.API.RateLimiting.RateLimitingSettings.TrustedCallerSecret.init -> void

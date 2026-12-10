@@ -67,6 +67,95 @@ The fix:
 2. Remove any origin outside the relying party. Browsers already refuse a ceremony whose `rp.id`
    is not the origin's host or a parent of it, so such an origin never worked.
 
+### Background hops verify the identity they restore
+
+Nothing changes until a key is configured: the default `MessageBus:OriginSigning` is Permissive with
+no key, which signs and checks nothing. To turn the protection on:
+
+1. Generate one random key of at least 32 characters per environment (for example 48 random bytes,
+   base64) and store it in the secret store each service already reads (Key Vault, Secrets
+   Manager), never in `appsettings.json` or source control.
+2. Give **every service that shares a broker or a database** the same settings:
+   `MessageBus__OriginSigning__Keys__<id>` (the secret), `MessageBus__OriginSigning__CurrentKeyId=<id>`,
+   `MessageBus__OriginSigning__Mode=Enforce` and `MessageBus__OriginSigning__EnforceAfterUtc` set
+   24 to 48 hours after the deployment (ISO 8601, UTC). A key id holds only letters, digits, `-` and `_`.
+3. Deploy every service together. Until `EnforceAfterUtc`, an unsigned or failed origin still runs
+   (one Warning per origin), so messages and rows written by the previous version drain normally,
+   and the internal-command processor signs pending rows due after the cutoff once at startup.
+4. Before the cutoff, watch `mmca.origin.verifications`: `outcome=unsigned` should fall to zero
+   and `outcome=mismatch` should never appear. A mismatch means two services hold different keys.
+
+From the cutoff, a broker message that fails verification is dead-lettered with reason
+`origin-unverified`, and an outbox or internal-command row that fails runs with no user and no
+tenant (one Error each). To rotate a key, add the new one beside the old, move `CurrentKeyId` to it,
+and remove the old key once no message or row signed with it can still be pending.
+
+A consumer test that publishes through `BrokerMessageBus` or seeds outbox or internal-command rows
+is unaffected unless it configures `MessageBus:OriginSigning`. The startup validation fails on a key
+shorter than 32 characters, a `CurrentKeyId` that names no key, or Enforce with no key.
+
+### Move a read scope into an entity scope provider
+
+Opt-in, nothing changes until you register a provider. A controller that scopes rows by
+overriding `GetReadSpecificationAsync` (or `GetExportSpecification`) still has its built-in
+update and delete checked against that scope, but only through the controller; a command sent by
+any other path loads by id alone. To scope every write path:
+
+1. Move the scope into a class implementing
+   `IEntityScopeProvider<TEntity, TIdentifierType>` (`MMCA.Common.Application.UseCases.Crud.Scoping`),
+   returning the same specification from `GetScopeAsync` (`null` for an unscoped caller, such as
+   an administrator or a system context), and register it scoped:
+   `services.AddScoped<IEntityScopeProvider<Order, OrderIdentifierType>, OrderScopeProvider>();`
+2. Delete the controller's `GetReadSpecificationAsync` override. The default now returns the
+   provider's scope, so the read endpoints and the export keep the same filter.
+3. A handler that overrides `LoadAsync` loads through
+   `EntityScope.LoadAsync(unitOfWork, repository, id, includes, asTracking, unscopedLoad, ct)` (or
+   applies `EntityScope.ById(scope, id)`), or it bypasses the scope.
+
+With a provider registered the built-in update, delete and child-entity handlers filter the
+target by the scope in the query that loads it, and the built-in endpoints skip their pre-check
+read, so a scoped write costs one query. `RefuseOutOfScopeWriteAsync` in a custom action still
+runs its check against the same scope, now as defense in depth. An out-of-scope id still answers
+404.
+
+### Anonymous traffic is metered per client address
+
+**Behavior change:** the global limiter now allows 300 anonymous requests a minute per client
+address (IPv6 /64) outside the hub paths, where it allowed any number. Decide per service:
+
+- **A service behind `MmcaGateway`**: set `RateLimiting__AnonymousPermitLimit=0`. Every request
+  reaches it from the gateway's address, so a window there counts all visitors as one client; the
+  gateway already meters anonymous traffic per visitor at the edge.
+- **An API exposed directly that a Blazor Server UI host calls**: give the API
+  `RateLimiting__TrustedCallerSecret` with the same secret the UI host has as
+  `GatewayRateLimiting__TrustedCallerSecret` (from the secret store, never from source). The UI
+  host's `AddTrustedCallerHeader` stamps it on calls to `Api:ApiEndpoint`, and those calls then
+  count per visitor it forwards. Without it, all of the UI host's anonymous calls share one window.
+- **An API exposed directly to browsers and apps** (the sample deployment): nothing to change.
+  Raise `RateLimiting__AnonymousPermitLimit` if legitimate clients share an address (a corporate
+  NAT) and exceed 300 a minute.
+
+A test that floods an anonymous route from a fixed address (not an in-process TestServer, whose
+address is unknown and never limited) sets `RateLimiting:AnonymousPermitLimit` to 0 or higher.
+
+### Sign-in lockout counts per client network
+
+Nothing to change for a host that signs in through `AuthControllerBase`: it already passes
+`ClientIpAddress`, which is the caller's address when the forwarded-headers step runs (the service
+pipeline's does; a custom host behind a proxy must call `UseForwardedHeaders` first, or every caller
+shares the proxy's network). What changes:
+
+- A lockout tripped from one network (IPv4 /24, IPv6 /64) refuses only that network. The account is
+  locked everywhere only at `LoginProtection:MaxFailedAttemptsPerAccount` failures (default 50 in
+  `FailedAttemptWindowMinutes`); keep it well above `MaxFailedAttempts`.
+- A password reset or an email-confirmation claim clears the per-account count and the
+  unknown-network bucket. A lockout on a specific network is not lifted by them; it expires on its
+  own, after `MaxLockoutSeconds` at most.
+- Code that calls `ILoginProtectionService` directly gets CS0618 on the email-only overloads under
+  `TreatWarningsAsErrors`: pass the client address (or `clientIpAddress: null` where there is none).
+  A test that mocks the interface sets up the three-argument overloads, since a loose mock answers the
+  unconfigured ones with a null result. An implementation of the interface keeps compiling unchanged.
+
 ### Native OAuth completions require PKCE
 
 **Breaking:** when the OAuth completion would redirect to a custom scheme listed in

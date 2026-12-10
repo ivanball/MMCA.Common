@@ -49,13 +49,12 @@ public static partial class Extensions
     /// broker consumer faults and outbox circuit-breaker openings; failed output-cache tag evictions;
     /// swallowed best-effort failures; internal-command completions, dead letters, latency and
     /// backlog; optimistic-concurrency conflicts; password sign-in outcomes; MCP tool calls and
-    /// refusals; and the optional AI package's token spend and call duration.
+    /// refusals; origin signature verifications; and the optional AI package's token spend and calls.
     /// </summary>
     /// <remarks>
     /// Literal names, because this package references none of the defining assemblies (the AI one is
-    /// barred outright). A meter with no publisher in a host is inert, so subscribing all of them
-    /// costs nothing where a capability is off. A fitness test holds this list equal to the meters
-    /// the Common packages actually create, so a new meter cannot ship unexported.
+    /// barred outright). A meter with no publisher is inert, so subscribing all costs nothing; a
+    /// fitness test holds this list equal to the meters the Common packages create.
     /// </remarks>
     public static IReadOnlyList<string> FrameworkMeterNames { get; } =
     [
@@ -70,6 +69,7 @@ public static partial class Extensions
         "MMCA.Common.Persistence",
         "MMCA.Common.Auth",
         "MMCA.Common.Mcp",
+        "MMCA.Common.OriginSigning",
         AiTelemetryName,
     ];
 

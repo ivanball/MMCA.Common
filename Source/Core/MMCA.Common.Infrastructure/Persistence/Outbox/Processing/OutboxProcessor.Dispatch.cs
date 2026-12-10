@@ -125,8 +125,12 @@ public sealed partial class OutboxProcessor
                     // Before anything reads the scope: the publish path stamps headers from these
                     // services and the in-process path hands them to the handlers. The handle keeps the
                     // origin published for scopes the handlers open themselves, until this row is done.
-                    using var origin = Context.AmbientOrigin.Restore(
+                    using var origin = Context.AmbientOrigin.RestoreRow(
                         rowScope.ServiceProvider,
+                        Messaging.OriginSigning.OriginHop.Outbox,
+                        message.Id,
+                        message.EventType,
+                        message.Payload,
                         message.UserId,
                         message.UserRoles,
                         message.UserPermissions,

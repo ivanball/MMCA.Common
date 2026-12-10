@@ -78,7 +78,7 @@ public sealed class ResetPasswordHandlerBaseTests
         user.PasswordSalt.Should().BeEquivalentTo(NewSalt);
         mocks.UnitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         mocks.LoginProtection.Verify(
-            x => x.ResetFailedAttemptsAsync(Email, It.IsAny<CancellationToken>()),
+            x => x.ResetFailedAttemptsAsync(Email, It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Once,
             "a user who reset because of a lockout must not stay locked out");
     }
@@ -105,7 +105,7 @@ public sealed class ResetPasswordHandlerBaseTests
             Times.Never,
             "an invariant failure must not persist");
         mocks.LoginProtection.Verify(
-            x => x.ResetFailedAttemptsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            x => x.ResetFailedAttemptsAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -211,7 +211,7 @@ public sealed class ResetPasswordHandlerBaseTests
         await act.Should().ThrowAsync<TimeoutException>();
         mocks.UnitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         mocks.LoginProtection.Verify(
-            x => x.ResetFailedAttemptsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            x => x.ResetFailedAttemptsAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 

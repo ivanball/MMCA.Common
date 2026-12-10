@@ -63,18 +63,20 @@ public abstract partial class AuthenticationServiceBase<TUser>
     /// </summary>
     /// <param name="userId">The account that passed the password check.</param>
     /// <param name="request">The login request (email for the counter, the presented code).</param>
+    /// <param name="ipAddress">The client's address, which scopes the counter to its network.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The challenge result, unchanged.</returns>
     private async Task<Result<TwoFactorOutcome>> ChallengeSecondFactorCountingFailuresAsync(
         UserIdentifierType userId,
         LoginRequest request,
+        string? ipAddress,
         CancellationToken cancellationToken)
     {
         var secondFactor = await ChallengeSecondFactorAsync(userId, request.TwoFactorCode, cancellationToken)
             .ConfigureAwait(false);
         if (secondFactor.IsFailure && secondFactor.Errors.Any(e => e.Code == TwoFactorErrors.TwoFactorInvalidCode))
         {
-            await loginProtection.IncrementFailedAttemptsAsync(request.Email, cancellationToken).ConfigureAwait(false);
+            await loginProtection.IncrementFailedAttemptsAsync(request.Email, ipAddress, cancellationToken).ConfigureAwait(false);
         }
 
         return secondFactor;

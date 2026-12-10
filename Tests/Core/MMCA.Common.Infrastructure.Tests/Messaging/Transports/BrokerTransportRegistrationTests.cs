@@ -7,6 +7,7 @@ using MMCA.Common.Infrastructure.Messaging.Broker;
 using MMCA.Common.Infrastructure.Messaging.Transports;
 using MMCA.Common.Infrastructure.Messaging.Transports.PostgreSql;
 using MMCA.Common.Infrastructure.Messaging.Transports.RabbitMq;
+using Moq;
 
 namespace MMCA.Common.Infrastructure.Tests.Messaging.Transports;
 
@@ -68,7 +69,12 @@ public sealed class BrokerTransportRegistrationTests
         transport.Context.Settings.RetryLimit.Should().Be(3);
         transport.Context.Configuration.Should().BeSameAs(configuration);
         transport.Context.Topology.QueueName.Should().Be("demo-orders");
-        services.Should().Contain(d => d.ServiceType == typeof(IMessageBus) && d.ImplementationType == typeof(BrokerMessageBus));
+
+        // A factory registration (it sets the origin signer), so the resolved bus is what is checked.
+        services.AddSingleton(Mock.Of<IBrokerPublisher>());
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IMessageBus>().Should().BeOfType<BrokerMessageBus>();
     }
 
     [Fact]
@@ -135,7 +141,8 @@ public sealed class BrokerTransportRegistrationTests
         // Resolving the publisher opens nothing: both transports connect on first use.
         await using var serviceProvider = services.BuildServiceProvider();
         serviceProvider.GetRequiredService<IBrokerPublisher>().Should().BeOfType(publisherType);
-        services.Should().Contain(d => d.ServiceType == typeof(IMessageBus) && d.ImplementationType == typeof(BrokerMessageBus));
+        using var scope = serviceProvider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IMessageBus>().Should().BeOfType<BrokerMessageBus>();
     }
 
     [Fact]

@@ -17,6 +17,7 @@ using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.UseCases.Decorators;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Infrastructure.Context;
+using MMCA.Common.Infrastructure.Messaging.OriginSigning;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.Interceptors;
@@ -175,7 +176,11 @@ internal static class InternalCommandTestHarness
         {
         }
 
-        public static InternalCommandTestContext Create(SqliteConnection connection)
+        /// <summary>Creates the context over <paramref name="connection"/>.</summary>
+        /// <param name="connection">The open SQLite connection.</param>
+        /// <param name="originSigner">When set, the context signs the rows it adds, as AddInfrastructure wires it.</param>
+        /// <returns>The created context, its schema ensured.</returns>
+        public static InternalCommandTestContext Create(SqliteConnection connection, OriginSigner? originSigner = null)
         {
             var recorder = new NegativeParameterRecorder();
             var options = new DbContextOptionsBuilder<InternalCommandTestContext>()
@@ -183,7 +188,7 @@ internal static class InternalCommandTestHarness
                 .AddInterceptors(recorder)
                 .Options;
 
-            var context = new InternalCommandTestContext(options, BuildContextServices()) { NegativeParameters = recorder };
+            var context = new InternalCommandTestContext(options, BuildContextServices(originSigner)) { NegativeParameters = recorder };
             context.Database.EnsureCreated();
             return context;
         }
@@ -213,9 +218,14 @@ internal static class InternalCommandTestHarness
             });
         }
 
-        private static ServiceProvider BuildContextServices()
+        private static ServiceProvider BuildContextServices(OriginSigner? originSigner)
         {
             var services = new ServiceCollection();
+            if (originSigner is not null)
+            {
+                services.AddSingleton(new OriginSigningSaveChangesInterceptor(originSigner));
+            }
+
             services.AddSingleton(new AuditSaveChangesInterceptor(TimeProvider.System));
             services.AddSingleton(_ => new DomainEventSaveChangesInterceptor(
                 Mock.Of<IDomainEventDispatcher>(),

@@ -40,6 +40,13 @@ public abstract partial class ApplicationDbContext
             optionsBuilder.AddInterceptors(auditInterceptor, domainEventInterceptor);
         }
 
+        // After the domain-event interceptor, so the outbox rows it adds are signed too (STRIDE-S-001/T-001).
+        // GetService: a context built without AddInfrastructure signs nothing.
+        if (serviceProvider.GetService<OriginSigningSaveChangesInterceptor>() is { } originSigningInterceptor)
+        {
+            optionsBuilder.AddInterceptors(originSigningInterceptor);
+        }
+
         // Registration order IS execution order, and the change trail must run last: it diffs the
         // final values, after the audit stamps are written and after the outbox rows are added.
         // GetService, not GetRequiredService: a host that never calls AddAuditTrail registers no

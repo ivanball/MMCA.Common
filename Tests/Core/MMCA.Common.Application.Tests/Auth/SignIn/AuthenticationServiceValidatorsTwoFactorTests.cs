@@ -114,7 +114,7 @@ public sealed class AuthenticationServiceValidatorsTwoFactorTests
 
             var loginProtection = new Mock<ILoginProtectionService>();
             loginProtection
-                .Setup(x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Setup(x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Result.Success());
 
             var validators = bundleTwoFactor is null

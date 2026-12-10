@@ -131,7 +131,7 @@ public sealed class AuthenticationServiceIdentityCompletionsTests
         await harness.Sut.LoginAsync(new LoginRequest("user@example.com", "pw") { TwoFactorCode = "000000" });
 
         harness.LoginProtection.Verify(
-            x => x.IncrementFailedAttemptsAsync("user@example.com", It.IsAny<CancellationToken>()),
+            x => x.IncrementFailedAttemptsAsync("user@example.com", It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -144,7 +144,7 @@ public sealed class AuthenticationServiceIdentityCompletionsTests
         await harness.Sut.LoginAsync(new LoginRequest("user@example.com", "pw"));
 
         harness.LoginProtection.Verify(
-            x => x.IncrementFailedAttemptsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            x => x.IncrementFailedAttemptsAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -316,7 +316,7 @@ public sealed class AuthenticationServiceIdentityCompletionsTests
                 .Returns(passwordVerifies);
 
             LoginProtection
-                .Setup(x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Setup(x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Result.Success());
 
             var validators = new AuthenticationValidators(

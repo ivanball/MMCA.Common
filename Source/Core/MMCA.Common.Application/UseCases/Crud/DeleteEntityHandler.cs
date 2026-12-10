@@ -1,5 +1,6 @@
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.UseCases.Contracts;
+using MMCA.Common.Application.UseCases.Crud.Scoping;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Shared.Abstractions;
 
@@ -108,9 +109,17 @@ public class DeleteEntityHandler<TEntity, TIdentifierType>(
 
         var includes = Includes as IReadOnlyCollection<string> ?? [.. Includes];
 
-        return includes.Count == 0
-            ? repository.GetByIdAsync(command.Id, cancellationToken)
-            : repository.GetByIdAsync(command.Id, includes, AsTracking, cancellationToken);
+        // Filtered by the caller's scope in the same query when one is registered (STRIDE-E-003).
+        return EntityScope.LoadAsync(
+            unitOfWork,
+            repository,
+            command.Id,
+            includes,
+            AsTracking,
+            () => includes.Count == 0
+                ? repository.GetByIdAsync(command.Id, cancellationToken)
+                : repository.GetByIdAsync(command.Id, includes, AsTracking, cancellationToken),
+            cancellationToken);
     }
 
     /// <summary>

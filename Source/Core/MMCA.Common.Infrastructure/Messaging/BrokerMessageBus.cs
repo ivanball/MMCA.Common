@@ -50,6 +50,12 @@ public sealed class BrokerMessageBus(
     ITenantContext? tenantContext = null,
     ICorrelationContext? correlationContext = null) : IMessageBus
 {
+    /// <summary>
+    /// Gets the signer that stamps <see cref="MessageHeaders.OriginSignature"/> (STRIDE-S-001/T-001).
+    /// Set by <c>AddBrokerMessaging</c>; a bus constructed without it publishes unsigned messages.
+    /// </summary>
+    internal OriginSigning.OriginSigner? OriginSigner { get; init; }
+
     /// <inheritdoc />
     public async Task PublishAsync(IIntegrationEvent integrationEvent, CancellationToken cancellationToken = default)
     {
@@ -81,6 +87,13 @@ public sealed class BrokerMessageBus(
         InjectTraceContext(activity ?? Activity.Current, headers);
 
         var body = JsonSerializer.SerializeToUtf8Bytes(integrationEvent, eventType, BrokerWire.JsonOptions);
+
+        // Last, over the final headers and body: the consumer verifies the same envelope before it
+        // restores any of the identity these headers claim.
+        if (OriginSigner?.Sign(OriginSigning.OriginEnvelope.ForBroker(headers, body)) is { } signature)
+        {
+            headers[MessageHeaders.OriginSignature] = signature;
+        }
 
         await publisher.PublishAsync(
             new OutgoingBrokerMessage(topic, eventName, messageId, body, headers),

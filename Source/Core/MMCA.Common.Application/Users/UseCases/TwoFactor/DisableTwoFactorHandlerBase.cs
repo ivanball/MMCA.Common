@@ -52,7 +52,9 @@ public abstract partial class DisableTwoFactorHandlerBase<TCommand>(
         ArgumentNullException.ThrowIfNull(command);
 
         var protectionKey = TwoFactorAttemptKey.For(command.UserId);
-        var lockout = await loginProtection.CheckLockoutAsync(protectionKey, cancellationToken).ConfigureAwait(false);
+        // Keyed by the signed-in user's id, not an address anyone can name, so no client address is
+        // needed: the unknown-network bucket keeps this check's limit exactly as it was.
+        var lockout = await loginProtection.CheckLockoutAsync(protectionKey, clientIpAddress: null, cancellationToken).ConfigureAwait(false);
         if (lockout.IsFailure)
         {
             return lockout;
@@ -65,7 +67,7 @@ public abstract partial class DisableTwoFactorHandlerBase<TCommand>(
         {
             if (challenge.Errors.Any(e => e.Code == TwoFactorErrors.TwoFactorInvalidCode))
             {
-                await loginProtection.IncrementFailedAttemptsAsync(protectionKey, cancellationToken).ConfigureAwait(false);
+                await loginProtection.IncrementFailedAttemptsAsync(protectionKey, clientIpAddress: null, cancellationToken).ConfigureAwait(false);
             }
 
             return Result.Failure(challenge.Errors);
@@ -79,7 +81,7 @@ public abstract partial class DisableTwoFactorHandlerBase<TCommand>(
             return Result.Failure(TwoFactorErrors.TwoFactorNotEnrolled(HandlerName));
         }
 
-        await loginProtection.ResetFailedAttemptsAsync(protectionKey, cancellationToken).ConfigureAwait(false);
+        await loginProtection.ResetFailedAttemptsAsync(protectionKey, clientIpAddress: null, cancellationToken).ConfigureAwait(false);
 
         var disabled = await store.DisableAsync(command.UserId, cancellationToken).ConfigureAwait(false);
         if (disabled.IsFailure)

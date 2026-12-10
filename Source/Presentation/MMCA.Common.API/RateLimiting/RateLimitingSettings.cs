@@ -70,12 +70,13 @@ public sealed class RateLimitingSettings
 
     /// <summary>
     /// Path prefixes that host a real-time hub. Anonymous traffic to these paths is metered per
-    /// client IP instead of taking the anonymous no-limiter partition (SEC-ADC-25).
+    /// client IP in a window of its own, <see cref="AnonymousHubPermitLimit"/>, rather than
+    /// <see cref="AnonymousPermitLimit"/> (SEC-ADC-25).
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The global limiter exempts anonymous callers on purpose: public reads are output-cached and
-    /// server-rendered Blazor traffic shares one host IP. A hub is the exception. A gateway that
+    /// A hub gets its own anonymous window, metered even where <see cref="AnonymousPermitLimit"/> is
+    /// off (a service behind a gateway). A gateway that
     /// bypasses <c>/hubs</c> at the edge (which ADR-024 requires, because the hub authenticates from
     /// a query-string token the edge cannot read) left <c>/hubs/*/negotiate</c> metered NOWHERE: an
     /// unauthenticated loop cost full middleware plus auth-reject CPU on every request with nothing
@@ -104,4 +105,44 @@ public sealed class RateLimitingSettings
     /// </summary>
     [Range(1, 1_000_000)]
     public int WellKnownPermitLimit { get; init; } = 60;
+
+    /// <summary>
+    /// Requests per minute per client address for ANONYMOUS traffic in the global limiter, outside
+    /// <see cref="HubPathPrefixes"/> (STRIDE-D-001). Default 300, generous enough for browsing;
+    /// <see langword="null"/> or 0 turns it off.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Set 0 on a service behind <c>MmcaGateway</c>.</b> The gateway already meters anonymous
+    /// traffic per visitor at the edge, and every request it forwards reaches the service from the
+    /// gateway's own address, so a window here would count every visitor as one client.
+    /// </para>
+    /// <para>
+    /// A host whose anonymous calls come from a server-rendered UI host keeps those per visitor by
+    /// sharing <see cref="TrustedCallerSecret"/> with it. A Redis fault fails open for this window, as
+    /// it does for the global window: it protects capacity, while the credential endpoints keep the
+    /// <c>auth-ip</c> policy, which counts locally through an outage.
+    /// </para>
+    /// </remarks>
+    [Range(0, 1_000_000)]
+    public int? AnonymousPermitLimit { get; init; } = 300;
+
+    /// <summary>
+    /// The secret a trusted internal caller (a server-rendered UI host) presents in
+    /// <see cref="TrustedCallerHeaderName"/>, so its anonymous calls count per visitor it forwards in
+    /// <c>X-Forwarded-For</c> instead of all against its own address. Give this host the value the UI
+    /// host has as <c>GatewayRateLimiting:TrustedCallerSecret</c> (its <c>AddTrustedCallerHeader</c>
+    /// stamps the header on calls to <c>Api:ApiEndpoint</c>), from a secret store, never from source.
+    /// </summary>
+    /// <remarks>
+    /// <see langword="null"/> (the default) trusts no caller, so <c>X-Forwarded-For</c> is never read
+    /// beyond the forwarded-headers step. A request presenting any other value is an ordinary client.
+    /// </remarks>
+    public string? TrustedCallerSecret { get; init; }
+
+    /// <summary>
+    /// The header <see cref="TrustedCallerSecret"/> arrives in: <c>X-Internal-Caller-Key</c>, the
+    /// header the UI host's <c>AddTrustedCallerHeader</c> and the gateway use by default.
+    /// </summary>
+    public string TrustedCallerHeaderName { get; init; } = "X-Internal-Caller-Key";
 }

@@ -31,7 +31,11 @@ public sealed class AuthCacheKeyPrivacyTests
     private const string LocalPart = "Privacy.Probe";
     private const UserIdentifierType TestUserId = 42;
 
-    private static readonly string[] LoginPrefixes = ["login:lockout:", "login:lockout-until:", "login:lockout-mark:", "login:attempts:"];
+    private static readonly string[] LoginPrefixes =
+    [
+        "login:lockout:", "login:lockout-until:", "login:lockout-mark:", "login:attempts:",
+        "login:account-lockout:", "login:account-lockout-until:", "login:account-lockout-mark:", "login:account-attempts:",
+    ];
     private static readonly string[] PasswordResetPrefixes = ["pwdreset:token:", "pwdreset:req:"];
     private static readonly string[] EmailConfirmationPrefixes = ["emailconfirm:token:", "emailconfirm:req:"];
 
@@ -44,6 +48,23 @@ public sealed class AuthCacheKeyPrivacyTests
         await RunLoginFlowAsync(cache, TestEmail, TestContext.Current.CancellationToken);
 
         AssertKeysArePseudonymous(cache.Keys, LoginPrefixes);
+    }
+
+    // STRIDE-D-002: the per-network keys hash the network as well, so neither the address nor its
+    // network prefix reaches a Redis key name.
+    [Theory]
+    [InlineData("203.0.113.77", "203.0.113")]
+    [InlineData("2001:db8:5:6::1234", "2001:db8")]
+    public async Task LoginProtection_WithAClientAddress_NeverPutsTheAddressOrItsNetworkInACacheKey(string clientIpAddress, string networkText)
+    {
+        var cache = new RecordingCacheService();
+
+        await RunLoginFlowAsync(cache, TestEmail, TestContext.Current.CancellationToken, clientIpAddress);
+
+        AssertKeysArePseudonymous(cache.Keys, LoginPrefixes);
+        cache.Keys.Should().Contain(k => k.Contains(":net:", StringComparison.Ordinal), "a known address counts in its network's own keys");
+        cache.Keys.Where(k => k.Contains(networkText, StringComparison.OrdinalIgnoreCase)).Should().BeEmpty(
+            "a cache key reaches Redis key names, log lines and exception messages, so it must never carry a client address");
     }
 
     [Fact]
@@ -127,8 +148,8 @@ public sealed class AuthCacheKeyPrivacyTests
 
         for (var attempt = 1; attempt <= settings.MaxFailedAttempts + 1; attempt++)
         {
-            await sut.CheckLockoutAsync(TestEmail, cancellationToken);
-            await sut.IncrementFailedAttemptsAsync(TestEmail, cancellationToken);
+            await sut.CheckLockoutAsync(TestEmail, null, cancellationToken);
+            await sut.IncrementFailedAttemptsAsync(TestEmail, null, cancellationToken);
         }
 
         var captured = logs.Entries.ToList();
@@ -147,22 +168,22 @@ public sealed class AuthCacheKeyPrivacyTests
     }
 
     // ── Flows ──
-    private static async Task RunLoginFlowAsync(RecordingCacheService cache, string email, CancellationToken cancellationToken)
+    private static async Task RunLoginFlowAsync(RecordingCacheService cache, string email, CancellationToken cancellationToken, string? clientIpAddress = null)
     {
         var settings = new LoginProtectionSettings();
         var sut = new LoginProtectionService(cache, cache, Options.Create(settings));
 
         for (var attempt = 1; attempt <= settings.MaxFailedAttempts; attempt++)
         {
-            Result allowed = await sut.CheckLockoutAsync(email, cancellationToken);
+            Result allowed = await sut.CheckLockoutAsync(email, clientIpAddress, cancellationToken);
             allowed.IsSuccess.Should().BeTrue(string.Create(CultureInfo.InvariantCulture, $"attempt {attempt} is within the {settings.MaxFailedAttempts} permitted failures"));
-            await sut.IncrementFailedAttemptsAsync(email, cancellationToken);
+            await sut.IncrementFailedAttemptsAsync(email, clientIpAddress, cancellationToken);
         }
 
-        Result locked = await sut.CheckLockoutAsync(email, cancellationToken);
+        Result locked = await sut.CheckLockoutAsync(email, clientIpAddress, cancellationToken);
         locked.IsFailure.Should().BeTrue("the flow must reach the lockout so the lockout key is written and read");
 
-        await sut.ResetFailedAttemptsAsync(email, cancellationToken);
+        await sut.ResetFailedAttemptsAsync(email, clientIpAddress, cancellationToken);
     }
 
     private static async Task RunPasswordResetFlowAsync(

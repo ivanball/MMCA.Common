@@ -10,7 +10,7 @@ using MMCA.Common.Infrastructure.Caching;
 using MMCA.Common.Shared.Abstractions;
 using Moq;
 
-namespace MMCA.Common.Infrastructure.Tests.Auth;
+namespace MMCA.Common.Infrastructure.Tests.Auth.LoginProtection;
 
 /// <summary>
 /// Verifies the ADR-029 brute-force protections: lockout checks, the exponential-backoff
@@ -29,6 +29,7 @@ public sealed class LoginProtectionServiceTests
     private static readonly string LockoutKey = $"login:lockout:{EmailIdentity.KeySegment(TestEmail)}";
     private static readonly string LockoutUntilKey = $"login:lockout-until:{EmailIdentity.KeySegment(TestEmail)}";
     private static readonly string LockoutMarkerKey = $"login:lockout-mark:{EmailIdentity.KeySegment(TestEmail)}";
+    private static readonly string AccountAttemptsKey = $"login:account-attempts:{EmailIdentity.KeySegment(TestEmail)}";
 
     // ── Lockout check ──
     [Fact]
@@ -36,7 +37,7 @@ public sealed class LoginProtectionServiceTests
     {
         var (sut, _) = CreateSut();
 
-        Result result = await sut.CheckLockoutAsync(TestEmail);
+        Result result = await sut.CheckLockoutAsync(TestEmail, null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -47,7 +48,7 @@ public sealed class LoginProtectionServiceTests
         var (sut, cache) = CreateSut();
         cache.Seed(LockoutKey, true);
 
-        Result result = await sut.CheckLockoutAsync(TestEmail);
+        Result result = await sut.CheckLockoutAsync(TestEmail, null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle(e =>
@@ -63,7 +64,7 @@ public sealed class LoginProtectionServiceTests
         cache.Setup(c => c.GetFromSharedStoreAsync<bool?>(LockoutKey, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var sut = new LoginProtectionService(cache.Object, new InMemoryCounterStore(), Options.Create(new LoginProtectionSettings()));
 
-        Result result = await sut.CheckLockoutAsync(TestEmail);
+        Result result = await sut.CheckLockoutAsync(TestEmail, null);
 
         result.IsFailure.Should().BeTrue("the shared store holds the lockout");
         cache.Verify(c => c.GetFromSharedStoreAsync<bool?>(LockoutKey, It.IsAny<CancellationToken>()), Times.Once);
@@ -78,7 +79,7 @@ public sealed class LoginProtectionServiceTests
         cache.Setup(c => c.GetFromSharedStoreAsync<bool?>(LockoutKey, It.IsAny<CancellationToken>())).ReturnsAsync((bool?)null);
         var sut = new LoginProtectionService(cache.Object, new InMemoryCounterStore(), Options.Create(new LoginProtectionSettings()));
 
-        Result result = await sut.CheckLockoutAsync(TestEmail);
+        Result result = await sut.CheckLockoutAsync(TestEmail, null);
 
         result.IsSuccess.Should().BeTrue("a reset on another replica cleared the shared lockout");
     }
@@ -89,7 +90,7 @@ public sealed class LoginProtectionServiceTests
     {
         var (sut, cache) = CreateSut(failedAttemptWindowMinutes: 30);
 
-        await sut.IncrementFailedAttemptsAsync(TestEmail);
+        await sut.IncrementFailedAttemptsAsync(TestEmail, null);
 
         cache.Values[AttemptsKey].Should().Be(1L);
         cache.Ttls[AttemptsKey].Should().Be(TimeSpan.FromMinutes(30));
@@ -102,7 +103,7 @@ public sealed class LoginProtectionServiceTests
         var (sut, cache) = CreateSut(maxFailedAttempts: 5);
         cache.Seed(AttemptsKey, 3L);
 
-        await sut.IncrementFailedAttemptsAsync(TestEmail);
+        await sut.IncrementFailedAttemptsAsync(TestEmail, null);
 
         cache.Values[AttemptsKey].Should().Be(4L);
         cache.Values.Should().NotContainKey(LockoutKey);
@@ -115,7 +116,7 @@ public sealed class LoginProtectionServiceTests
         var (sut, cache) = CreateSut(maxFailedAttempts: 5, maxLockoutSeconds: 300);
         cache.Seed(AttemptsKey, 4L);
 
-        await sut.IncrementFailedAttemptsAsync(TestEmail);
+        await sut.IncrementFailedAttemptsAsync(TestEmail, null);
 
         cache.Values[LockoutKey].Should().Be(true);
         cache.Ttls[LockoutKey].Should().Be(TimeSpan.FromSeconds(1));
@@ -129,7 +130,7 @@ public sealed class LoginProtectionServiceTests
         var (sut, cache) = CreateSut(maxFailedAttempts: 5, maxLockoutSeconds: 300, timeProvider: time);
         cache.Seed(AttemptsKey, 6L);
 
-        await sut.IncrementFailedAttemptsAsync(TestEmail);
+        await sut.IncrementFailedAttemptsAsync(TestEmail, null);
 
         // Two past the threshold: 1 << 2 = 4 seconds.
         cache.Values[LockoutUntilKey].Should().Be(time.GetUtcNow().AddSeconds(4).ToUnixTimeMilliseconds());
@@ -142,10 +143,10 @@ public sealed class LoginProtectionServiceTests
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 11, 15, 12, 0, 0, TimeSpan.Zero));
         var (sut, cache) = CreateSut(maxFailedAttempts: 5, maxLockoutSeconds: 300, timeProvider: time);
         cache.Seed(AttemptsKey, 9L);
-        await sut.IncrementFailedAttemptsAsync(TestEmail);
+        await sut.IncrementFailedAttemptsAsync(TestEmail, null);
         time.Advance(TimeSpan.FromSeconds(10));
 
-        Result result = await sut.CheckLockoutAsync(TestEmail);
+        Result result = await sut.CheckLockoutAsync(TestEmail, null);
 
         // Five past the threshold: 1 << 5 = 32 seconds, ten of them gone.
         var error = result.Errors.Should().ContainSingle().Subject;
@@ -160,7 +161,7 @@ public sealed class LoginProtectionServiceTests
         var (sut, cache) = CreateSut();
         cache.Seed(LockoutKey, true);
 
-        Result result = await sut.CheckLockoutAsync(TestEmail);
+        Result result = await sut.CheckLockoutAsync(TestEmail, null);
 
         result.IsFailure.Should().BeTrue("the flag, not the expiry, decides whether the account is locked");
         result.Errors.Should().ContainSingle().Which.RetryAfter.Should().BeNull();
@@ -174,7 +175,7 @@ public sealed class LoginProtectionServiceTests
         cache.Seed(LockoutKey, true);
         cache.Seed(LockoutUntilKey, time.GetUtcNow().AddSeconds(-1).ToUnixTimeMilliseconds());
 
-        Result result = await sut.CheckLockoutAsync(TestEmail);
+        Result result = await sut.CheckLockoutAsync(TestEmail, null);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle().Which.RetryAfter.Should().BeNull("a zero hint would send the client straight back into the lockout");
@@ -187,7 +188,7 @@ public sealed class LoginProtectionServiceTests
         cache.Setup(c => c.GetFromSharedStoreAsync<bool?>(LockoutKey, It.IsAny<CancellationToken>())).ReturnsAsync((bool?)null);
         var sut = new LoginProtectionService(cache.Object, new InMemoryCounterStore(), Options.Create(new LoginProtectionSettings()));
 
-        Result result = await sut.CheckLockoutAsync(TestEmail);
+        Result result = await sut.CheckLockoutAsync(TestEmail, null);
 
         result.IsSuccess.Should().BeTrue();
         cache.Verify(c => c.GetFromSharedStoreAsync<long?>(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -200,7 +201,7 @@ public sealed class LoginProtectionServiceTests
         cache.Seed(LockoutKey, true);
         cache.Seed(LockoutUntilKey, 1L);
 
-        await sut.ResetFailedAttemptsAsync(TestEmail);
+        await sut.ResetFailedAttemptsAsync(TestEmail, null);
 
         cache.Values.Should().NotContainKey(LockoutUntilKey);
     }
@@ -223,7 +224,7 @@ public sealed class LoginProtectionServiceTests
         var (sut, cache) = CreateSut(maxFailedAttempts: 5, maxLockoutSeconds: 300);
         cache.Seed(AttemptsKey, (long)previousAttempts);
 
-        await sut.IncrementFailedAttemptsAsync(TestEmail);
+        await sut.IncrementFailedAttemptsAsync(TestEmail, null);
 
         cache.Values[LockoutKey].Should().Be(true);
         cache.Ttls[LockoutKey].Should().Be(TimeSpan.FromSeconds(expectedLockoutSeconds));
@@ -237,7 +238,7 @@ public sealed class LoginProtectionServiceTests
         var (sut, cache) = CreateSut(maxFailedAttempts: 5, failedAttemptWindowMinutes: 15);
         cache.Seed(AttemptsKey, 7L, TimeSpan.FromMinutes(5));
 
-        await sut.IncrementFailedAttemptsAsync(TestEmail);
+        await sut.IncrementFailedAttemptsAsync(TestEmail, null);
 
         cache.Values[AttemptsKey].Should().Be(8L);
         cache.Ttls[AttemptsKey].Should().Be(TimeSpan.FromMinutes(5), "the window opened by the first failure is never extended");
@@ -259,7 +260,7 @@ public sealed class LoginProtectionServiceTests
 
         for (var attempt = 1; attempt <= 2; attempt++)
         {
-            await sut.IncrementFailedAttemptsAsync(TestEmail);
+            await sut.IncrementFailedAttemptsAsync(TestEmail, null);
         }
 
         // Each recorded attempt writes its own Information line; the lockout Warning is what this pins.
@@ -267,7 +268,7 @@ public sealed class LoginProtectionServiceTests
 
         for (var attempt = 3; attempt <= 8; attempt++)
         {
-            await sut.IncrementFailedAttemptsAsync(TestEmail);
+            await sut.IncrementFailedAttemptsAsync(TestEmail, null);
         }
 
         var warning = logged.Where(e => e.Level == LogLevel.Warning).Should()
@@ -298,7 +299,7 @@ public sealed class LoginProtectionServiceTests
 
         for (var attempt = 1; attempt <= 3; attempt++)
         {
-            await sut.IncrementFailedAttemptsAsync(TestEmail);
+            await sut.IncrementFailedAttemptsAsync(TestEmail, null);
         }
 
         var lines = logged.Where(e => e.Level == LogLevel.Information).Select(e => e.Message).ToList();
@@ -326,7 +327,7 @@ public sealed class LoginProtectionServiceTests
         cache.Seed(AttemptsKey, 6L);
         cache.Seed(LockoutKey, true);
 
-        await sut.ResetFailedAttemptsAsync(TestEmail);
+        await sut.ResetFailedAttemptsAsync(TestEmail, null);
 
         cache.Values.Should().NotContainKey(AttemptsKey);
         cache.Values.Should().NotContainKey(LockoutKey);
@@ -449,10 +450,11 @@ public sealed class LoginProtectionServiceTests
         var (sut, cache) = CreateSut(maxFailedAttempts: 5);
         cache.Seed(AttemptsKey, 3L);
 
-        await sut.IncrementFailedAttemptsAsync(variant);
+        await sut.IncrementFailedAttemptsAsync(variant, null);
 
         cache.Values[AttemptsKey].Should().Be(4L, "the variant must not get its own counter");
-        cache.Values.Should().HaveCount(1);
+        cache.Values[AccountAttemptsKey].Should().Be(1L, "the per-account count normalizes the address the same way");
+        cache.Values.Should().HaveCount(2, "one counter per scope, never one per spelling");
     }
 
     [Theory]
@@ -464,7 +466,7 @@ public sealed class LoginProtectionServiceTests
         var (sut, cache) = CreateSut();
         cache.Seed(LockoutKey, true);
 
-        Result result = await sut.CheckLockoutAsync(variant);
+        Result result = await sut.CheckLockoutAsync(variant, null);
 
         result.IsFailure.Should().BeTrue("a lockout recorded for the normalized address applies to every variant");
     }
@@ -476,7 +478,7 @@ public sealed class LoginProtectionServiceTests
         cache.Seed(AttemptsKey, 6L);
         cache.Seed(LockoutKey, true);
 
-        await sut.ResetFailedAttemptsAsync("User@Example.COM");
+        await sut.ResetFailedAttemptsAsync("User@Example.COM", null);
 
         cache.Values.Should().NotContainKey(AttemptsKey);
         cache.Values.Should().NotContainKey(LockoutKey);
@@ -489,11 +491,12 @@ public sealed class LoginProtectionServiceTests
         // trim-and-lowercase fallback keeps its variants on one key rather than one key each.
         var (sut, cache) = CreateSut();
 
-        await sut.IncrementFailedAttemptsAsync("Not-An-Email");
-        await sut.IncrementFailedAttemptsAsync("  not-an-email  ");
+        await sut.IncrementFailedAttemptsAsync("Not-An-Email", null);
+        await sut.IncrementFailedAttemptsAsync("  not-an-email  ", null);
 
         cache.Values[$"login:attempts:{EmailIdentity.KeySegment("not-an-email")}"].Should().Be(2L);
-        cache.Values.Should().HaveCount(1);
+        cache.Values[$"login:account-attempts:{EmailIdentity.KeySegment("not-an-email")}"].Should().Be(2L);
+        cache.Values.Should().HaveCount(2, "one counter per scope, never one per spelling");
     }
 
     // ── Cache outage: fail open (CacheSettings: a cache outage never becomes an error) ──
@@ -502,7 +505,7 @@ public sealed class LoginProtectionServiceTests
     {
         var sut = CreateOutageSut(out _);
 
-        Result result = await sut.CheckLockoutAsync(TestEmail);
+        Result result = await sut.CheckLockoutAsync(TestEmail, null);
 
         result.IsSuccess.Should().BeTrue("an unreachable cache holds no lockout, so sign-in proceeds");
     }
@@ -515,9 +518,9 @@ public sealed class LoginProtectionServiceTests
         var counters = new FakeCacheService();
         var sut = new LoginProtectionService(new SoftOutageCache(), counters, Options.Create(new LoginProtectionSettings { MaxFailedAttempts = 2 }));
 
-        await sut.IncrementFailedAttemptsAsync(TestEmail);
-        await sut.IncrementFailedAttemptsAsync(TestEmail);
-        Result result = await sut.CheckLockoutAsync(TestEmail);
+        await sut.IncrementFailedAttemptsAsync(TestEmail, null);
+        await sut.IncrementFailedAttemptsAsync(TestEmail, null);
+        Result result = await sut.CheckLockoutAsync(TestEmail, null);
 
         result.IsFailure.Should().BeTrue("the lockout is recorded in the counter store, which counts locally through the outage");
         result.Errors.Single().Code.Should().Be("Auth.TooManyAttempts");
@@ -530,9 +533,9 @@ public sealed class LoginProtectionServiceTests
         var cache = new ThrowingCacheService(new InvalidOperationException("It was not possible to connect to the redis server(s)."));
         var sut = new LoginProtectionService(cache, counters, Options.Create(new LoginProtectionSettings { MaxFailedAttempts = 2 }));
 
-        await sut.IncrementFailedAttemptsAsync(TestEmail);
-        await sut.IncrementFailedAttemptsAsync(TestEmail);
-        Result result = await sut.CheckLockoutAsync(TestEmail);
+        await sut.IncrementFailedAttemptsAsync(TestEmail, null);
+        await sut.IncrementFailedAttemptsAsync(TestEmail, null);
+        Result result = await sut.CheckLockoutAsync(TestEmail, null);
 
         result.IsFailure.Should().BeTrue();
     }
@@ -542,11 +545,11 @@ public sealed class LoginProtectionServiceTests
     {
         var counters = new FakeCacheService();
         var sut = new LoginProtectionService(new SoftOutageCache(), counters, Options.Create(new LoginProtectionSettings { MaxFailedAttempts = 2 }));
-        await sut.IncrementFailedAttemptsAsync(TestEmail);
-        await sut.IncrementFailedAttemptsAsync(TestEmail);
+        await sut.IncrementFailedAttemptsAsync(TestEmail, null);
+        await sut.IncrementFailedAttemptsAsync(TestEmail, null);
 
-        await sut.ResetFailedAttemptsAsync(TestEmail);
-        Result result = await sut.CheckLockoutAsync(TestEmail);
+        await sut.ResetFailedAttemptsAsync(TestEmail, null);
+        Result result = await sut.CheckLockoutAsync(TestEmail, null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -556,7 +559,7 @@ public sealed class LoginProtectionServiceTests
     {
         var (sut, cache) = CreateSut(maxFailedAttempts: 1);
 
-        await sut.IncrementFailedAttemptsAsync(TestEmail);
+        await sut.IncrementFailedAttemptsAsync(TestEmail, null);
 
         cache.Ttls[LockoutMarkerKey].Should().Be(TimeSpan.FromSeconds(1));
     }
@@ -576,7 +579,7 @@ public sealed class LoginProtectionServiceTests
     {
         var sut = CreateOutageSut(out _);
 
-        Func<Task> act = () => sut.IncrementFailedAttemptsAsync(TestEmail);
+        Func<Task> act = () => sut.IncrementFailedAttemptsAsync(TestEmail, null);
 
         await act.Should().NotThrowAsync();
     }
@@ -586,7 +589,7 @@ public sealed class LoginProtectionServiceTests
     {
         var sut = CreateOutageSut(out _);
 
-        Func<Task> act = () => sut.ResetFailedAttemptsAsync(TestEmail);
+        Func<Task> act = () => sut.ResetFailedAttemptsAsync(TestEmail, null);
 
         await act.Should().NotThrowAsync();
     }
@@ -606,7 +609,7 @@ public sealed class LoginProtectionServiceTests
     {
         var sut = CreateOutageSut(out List<(LogLevel Level, string Message)> logged);
 
-        await sut.CheckLockoutAsync(TestEmail);
+        await sut.CheckLockoutAsync(TestEmail, null);
 
         var entry = logged.Should().ContainSingle().Subject;
         entry.Level.Should().Be(LogLevel.Warning);
@@ -621,7 +624,7 @@ public sealed class LoginProtectionServiceTests
         var store = new ThrowingCacheService(new OperationCanceledException("store timeout"));
         var sut = new LoginProtectionService(store, store, Options.Create(new LoginProtectionSettings()));
 
-        Result result = await sut.CheckLockoutAsync(TestEmail);
+        Result result = await sut.CheckLockoutAsync(TestEmail, null);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -640,9 +643,9 @@ public sealed class LoginProtectionServiceTests
 
         Func<Task> act = method switch
         {
-            nameof(LoginProtectionService.CheckLockoutAsync) => () => sut.CheckLockoutAsync(TestEmail, cts.Token),
-            nameof(LoginProtectionService.IncrementFailedAttemptsAsync) => () => sut.IncrementFailedAttemptsAsync(TestEmail, cts.Token),
-            nameof(LoginProtectionService.ResetFailedAttemptsAsync) => () => sut.ResetFailedAttemptsAsync(TestEmail, cts.Token),
+            nameof(LoginProtectionService.CheckLockoutAsync) => () => sut.CheckLockoutAsync(TestEmail, null, cts.Token),
+            nameof(LoginProtectionService.IncrementFailedAttemptsAsync) => () => sut.IncrementFailedAttemptsAsync(TestEmail, null, cts.Token),
+            nameof(LoginProtectionService.ResetFailedAttemptsAsync) => () => sut.ResetFailedAttemptsAsync(TestEmail, null, cts.Token),
             nameof(LoginProtectionService.CheckRegistrationRateLimitAsync) => () => sut.CheckRegistrationRateLimitAsync(TestIp, cts.Token),
             _ => () => sut.IncrementRegistrationCountAsync(TestIp, cts.Token),
         };
@@ -658,7 +661,7 @@ public sealed class LoginProtectionServiceTests
         cache.Seed(AttemptsKey, 4L);
         using var recorder = new LockoutCounterRecorder();
 
-        await sut.IncrementFailedAttemptsAsync(TestEmail);
+        await sut.IncrementFailedAttemptsAsync(TestEmail, null);
 
         var measurement = recorder.Measurements.Should().ContainSingle("an account entering lockout is one increment").Subject;
         measurement.Value.Should().Be(1);
@@ -677,7 +680,7 @@ public sealed class LoginProtectionServiceTests
 
         for (int attempt = 0; attempt < 9; attempt++)
         {
-            await sut.IncrementFailedAttemptsAsync(TestEmail);
+            await sut.IncrementFailedAttemptsAsync(TestEmail, null);
         }
 
         recorder.Measurements.Should().ContainSingle("guesses past the threshold extend the lockout, they do not enter it again");
@@ -698,7 +701,7 @@ public sealed class LoginProtectionServiceTests
 
         using var recorder = new LockoutCounterRecorder();
 
-        await sut.IncrementFailedAttemptsAsync(TestEmail);
+        await sut.IncrementFailedAttemptsAsync(TestEmail, null);
 
         recorder.Measurements.Should().BeEmpty();
     }

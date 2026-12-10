@@ -2,12 +2,15 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Application.Interfaces.Events;
+using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Messaging;
 using MMCA.Common.Infrastructure.Configuration;
 using MMCA.Common.Infrastructure.Messaging;
 using MMCA.Common.Infrastructure.Messaging.Broker;
 using MMCA.Common.Infrastructure.Messaging.Consumers;
+using MMCA.Common.Infrastructure.Messaging.OriginSigning;
 using MMCA.Common.Infrastructure.Messaging.Transports;
 using MMCA.Common.Infrastructure.Messaging.Transports.PostgreSql;
 using MMCA.Common.Infrastructure.Messaging.Transports.RabbitMq;
@@ -98,6 +101,11 @@ public static partial class DependencyInjection
 
             services.AddSingleton(topology);
 
+            // Origin signing (STRIDE-S-001/T-001): the bus signs, the pipeline verifies, and a host
+            // without a key gets one startup Warning outside Development.
+            services.AddOriginSigning(configuration);
+            services.AddOriginSigningNotice();
+
             // One scoped consumer per subscription, resolved by the receive pipeline from the fresh
             // scope of each attempt.
             foreach (var subscription in topology.Subscriptions)
@@ -121,11 +129,22 @@ public static partial class DependencyInjection
                 maxRedeliveryDelay,
                 sp.GetService<TimeProvider>() ?? TimeProvider.System,
                 sp.GetRequiredService<ILogger<BrokerReceivePipeline>>(),
-                inboxHorizon));
+                inboxHorizon)
+            {
+                OriginSigner = sp.GetService<OriginSigner>(),
+            });
 
             // Swap the default in-process bus for the broker-backed one. Use Replace so we
             // overwrite the AddServices() registration rather than appending a second one.
-            services.Replace(ServiceDescriptor.Scoped<IMessageBus, BrokerMessageBus>());
+            services.Replace(ServiceDescriptor.Scoped<IMessageBus>(sp => new BrokerMessageBus(
+                sp.GetRequiredService<IBrokerPublisher>(),
+                sp.GetRequiredService<BrokerTopology>(),
+                sp.GetService<ICurrentUserService>(),
+                sp.GetService<ITenantContext>(),
+                sp.GetService<ICorrelationContext>())
+            {
+                OriginSigner = sp.GetService<OriginSigner>(),
+            }));
 
             // Also replace IEventBus so application code that publishes integration events
             // (via IEventBus.PublishAsync) writes to the outbox

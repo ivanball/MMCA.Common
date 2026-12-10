@@ -114,12 +114,15 @@ public sealed class RateLimitEdgeCaseSecurityTests
         partition.PartitionKey.Should().Be("203.0.113.9");
     }
 
+    // STRIDE-D-001: other anonymous traffic is exempt only where the anonymous window is turned off
+    // (a service behind MmcaGateway); by default it is metered per client address
+    // (AnonymousRateLimitPartitionTests).
     [Fact]
-    public void GlobalRateLimitPartition_ForOtherAnonymousTraffic_StaysExempt()
+    public void GlobalRateLimitPartition_ForOtherAnonymousTraffic_WithTheAnonymousWindowOff_StaysExempt()
     {
         var partition = WebApplicationBuilderExtensions.GlobalRateLimitPartition(
             Ctx(path: "/api/events", ip: "203.0.113.9"),
-            new RateLimitingSettings());
+            new RateLimitingSettings { AnonymousPermitLimit = 0 });
 
         partition.PartitionKey.Should().Be("__anonymous");
     }

@@ -1,4 +1,5 @@
 using MMCA.Common.Application.InternalCommands;
+using MMCA.Common.Application.UseCases.Markers;
 
 namespace MMCA.Common.Application.Users.UseCases.DeleteUser;
 
@@ -15,4 +16,5 @@ namespace MMCA.Common.Application.Users.UseCases.DeleteUser;
 /// </remarks>
 /// <param name="UserId">The erased account.</param>
 [InternalCommandName("MMCA.Users.DeletePushInstallations.v1")]
+[AuthorizationNotRequired("Scheduled only inside an account erasure, which its own command authorizes; the cleanup must run even when the erased user was the caller.")]
 public sealed record DeleteUserPushInstallationsInternalCommand(UserIdentifierType UserId) : IInternalCommand;

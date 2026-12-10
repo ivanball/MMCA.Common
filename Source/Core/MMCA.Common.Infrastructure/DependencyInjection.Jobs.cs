@@ -150,6 +150,10 @@ public static partial class DependencyInjection
     /// <param name="configuration">Application configuration for binding the section.</param>
     private static void AddInternalCommands(IServiceCollection services, IConfiguration configuration)
     {
+        // Origin signing (STRIDE-S-001/T-001), here because every AddInfrastructure host runs this:
+        // the outbox and internal-command rows a save adds are signed, and verified before restore.
+        Messaging.OriginSigning.OriginSigningRegistration.AddOriginSigning(services, configuration);
+
         services.AddOptions<Persistence.InternalCommands.Administration.InternalCommandsSettings>()
             .Bind(configuration.GetSection(
                 Persistence.InternalCommands.Administration.InternalCommandsSettings.SectionName))
@@ -178,6 +182,7 @@ public static partial class DependencyInjection
 
         if (internalCommandSettings.Enabled)
         {
+            Messaging.OriginSigning.OriginSigningRegistration.AddOriginSigningNotice(services);
             services.AddHostedService<Persistence.InternalCommands.Processing.InternalCommandProcessor>();
             services.AddHostedService<Persistence.InternalCommands.Administration.InternalCommandCleanupService>();
         }
