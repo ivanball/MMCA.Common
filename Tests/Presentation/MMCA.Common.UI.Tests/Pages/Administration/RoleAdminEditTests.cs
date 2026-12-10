@@ -326,8 +326,37 @@ public sealed class RoleAdminEditTests : BunitTestBase
             .BeFalse("the edit is persisted, so leaving the page loses nothing"));
     }
 
-    /// <summary>Whether the guard would prompt: the NavigationLock the component renders says so.</summary>
-    /// <param name="cut">The rendered component.</param>
+    // -- Role label --
+
+    /// <summary>
+    /// A host's role label replaces the raw name in the title, and only there: the load and the
+    /// save still address the role by its raw value.
+    /// </summary>
+    [Fact]
+    public async Task WithARoleLabel_TheTitleShowsTheLabelAndTheServiceGetsTheRawRole()
+    {
+        var cut = RenderEdit(p => p.Add(x => x.RoleLabel, role => role == Role ? "Site operators" : role));
+        await cut.WaitForAssertionAsync(() => Checkboxes(cut).Should().HaveCount(4));
+
+        cut.Find("h1").TextContent.Should().Contain("Permissions for Site operators");
+
+        await cut.Find("[data-testid=\"save-permissions\"]").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        _roles.Verify(x => x.GetAsync(Role, It.IsAny<CancellationToken>()), Times.Once);
+        _roles.Verify(x => x.SetStoredPermissionsAsync(
+            Role, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task WithoutARoleLabel_TheTitleShowsTheRawRole()
+    {
+        var cut = RenderEdit();
+        await cut.WaitForAssertionAsync(() => Checkboxes(cut).Should().HaveCount(4));
+
+        cut.Find("h1").TextContent.Trim().Should().Be("Permissions for Admin");
+    }
+
+    /// <summary>Whether the guard would prompt: the NavigationLock the component renders says so.</summary>    /// <param name="cut">The rendered component.</param>
     /// <returns>The lock's current external-navigation posture.</returns>
     private static bool ConfirmsNavigation(IRenderedComponent<RoleAdminEdit> cut) =>
         cut.FindComponent<NavigationLock>().Instance.ConfirmExternalNavigation;
@@ -339,11 +368,13 @@ public sealed class RoleAdminEditTests : BunitTestBase
         _roles.Setup(x => x.GetCatalogAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(new PermissionCatalogResponse([Role], permissions)));
 
-    private IRenderedComponent<RoleAdminEdit> RenderEdit() =>
+    private IRenderedComponent<RoleAdminEdit> RenderEdit(
+        Action<ComponentParameterCollectionBuilder<RoleAdminEdit>>? extra = null) =>
         RenderUnderTest<RoleAdminEdit>(p =>
         {
             p.Add(x => x.Role, Role);
             p.Add(x => x.ListHref, "/admin/roles");
+            extra?.Invoke(p);
         });
 
     // MudCheckBox splats unmatched attributes straight onto its <input>, so the test hooks are on

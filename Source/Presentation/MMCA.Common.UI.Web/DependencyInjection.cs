@@ -38,7 +38,8 @@ public static class DependencyInjection
         /// prerender, the circuit's connection afterwards), the same values the cookie-session refresh
         /// already forwards, so per-client limits such as the registration rate limit key on the
         /// visitor instead of on this host and a sign-in records the visitor's device. Nothing is sent
-        /// when no request is in scope.
+        /// when no request is in scope. A host with its own server-side client adds the same
+        /// forwarding to it with <c>AddBrowserOriginForwarding()</c>.
         /// </para>
         /// </summary>
         public IServiceCollection AddCommonServerTokenStorage()
@@ -47,8 +48,7 @@ public static class DependencyInjection
 
             // The UI services' named client (AddUIShared); a second AddHttpClient call with the same
             // name appends to that client's pipeline, whichever of the two registrations runs first.
-            services.AddTransient<BrowserOriginHandler>();
-            services.AddHttpClient("APIClient").AddHttpMessageHandler<BrowserOriginHandler>();
+            services.AddHttpClient("APIClient").AddBrowserOriginForwarding();
 
             // The "APIClient" handlers live in an IHttpClientFactory handler scope shared by every circuit,
             // so the storage the auth handler resolves there forwards each call to the calling circuit's
@@ -156,6 +156,45 @@ public static class DependencyInjection
                         new TrustedCallerHandler(headerName, secret, gatewayOrigin))));
 
             return services;
+        }
+    }
+
+    extension(IHttpClientBuilder builder)
+    {
+        /// <summary>
+        /// Forwards the visitor's origin on this client's calls: each request carries
+        /// <c>X-Forwarded-For</c> set to the remote IP, and <c>User-Agent</c> set to the browser's
+        /// user-agent, of the HTTP request behind the render (the page request during prerender, the
+        /// circuit's connection afterwards). Chain it onto the typed or named client a Blazor Server
+        /// host calls its API with when that client is not the framework's <c>"APIClient"</c>, which
+        /// <c>AddCommonServerTokenStorage()</c> already forwards on; the values and their semantics
+        /// are the same.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// <b>Pair it with the trusted-caller secret.</b> Forwarding alone changes nothing at the API,
+        /// which never reads <c>X-Forwarded-For</c> from an ordinary sender beyond its
+        /// forwarded-headers step, so every anonymous call this host makes still counts against this
+        /// host's one address. For the API to count those calls per visitor, this host also calls
+        /// <c>AddTrustedCallerHeader</c> (with <c>GatewayRateLimiting:TrustedCallerSecret</c>), and the
+        /// API takes the same value as <c>RateLimiting:TrustedCallerSecret</c>; the API then keys its
+        /// anonymous window on the visitor this handler forwards.
+        /// </para>
+        /// <para>
+        /// <b>Server only.</b> The handler reads the request in scope through
+        /// <c>IHttpContextAccessor</c>, which only a server host has. A WebAssembly client's calls
+        /// leave the browser itself and carry the browser's own headers, so never add this there.
+        /// When no request is in scope (a background call with no visitor behind it) nothing is sent.
+        /// </para>
+        /// </remarks>
+        /// <returns>The same builder, for further chaining.</returns>
+        public IHttpClientBuilder AddBrowserOriginForwarding()
+        {
+            ArgumentNullException.ThrowIfNull(builder);
+
+            builder.Services.AddHttpContextAccessor();
+            builder.Services.TryAddTransient<BrowserOriginHandler>();
+            return builder.AddHttpMessageHandler<BrowserOriginHandler>();
         }
     }
 }

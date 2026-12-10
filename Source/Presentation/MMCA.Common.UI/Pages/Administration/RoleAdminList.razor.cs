@@ -46,6 +46,14 @@ public partial class RoleAdminList : ComponentBase, IDisposable
     /// </summary>
     [Parameter] public IStringLocalizer? Localizer { get; set; }
 
+    /// <summary>
+    /// Maps a role value to its display name (an app might show "Administrator" for its stored
+    /// "Admin" value), the <see cref="UserAdminList{TUser}.RoleLabel"/> contract. When null the raw
+    /// value is shown. Used in the Role column and in each edit link's accessible name; the edit
+    /// route (<see cref="EditHref"/>) always receives the raw value.
+    /// </summary>
+    [Parameter] public Func<string, string>? RoleLabel { get; set; }
+
     [Inject] private IRoleAdminUIService Roles { get; set; } = default!;
 
     [Inject] private IStringLocalizer<RoleAdminListResources> L { get; set; } = default!;
@@ -54,6 +62,8 @@ public partial class RoleAdminList : ComponentBase, IDisposable
     protected bool IsLoading { get; private set; }
 
     private string Title => Heading ?? T("Title");
+
+    private string RoleText(string role) => RoleLabel?.Invoke(role) ?? role;
 
     /// <summary>The last load attempt's outcome; a failure is rendered inline with a retry.</summary>
     private Result? _loadResult;

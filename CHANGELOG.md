@@ -4,6 +4,13 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+### Added
+
+- **Visitor-origin forwarding on any server-side client** (MMCA.Common.UI.Web). The new `AddBrowserOriginForwarding()` extension on `IHttpClientBuilder` attaches the handler that stamps `X-Forwarded-For` (the visitor's remote IP) and `User-Agent` (the browser's user-agent) of the request behind the render onto that client's calls, so a Blazor Server host that calls its API through its own typed or named client forwards the visitor exactly as the framework's `"APIClient"` already does. Nothing is sent when no request is in scope. It is server only (never on a WebAssembly client), and it pairs with `AddTrustedCallerHeader` on this host plus `RateLimiting:TrustedCallerSecret` on the API, which together let the API count this host's anonymous calls per visitor instead of against the host's one address. `AddCommonServerTokenStorage()` now attaches the handler to `"APIClient"` through the same extension, with no change in behavior.
+- **Role display names on the role administration pages** (MMCA.Common.UI). `RoleAdminList` and `RoleAdminEdit` take the optional `RoleLabel` parameter (`Func<string, string>?`) that `UserAdminList` already has: the list shows the label in the Role column and in each edit link's accessible name, the editor in its default title, while the edit route, the load and the save keep the raw role value. Not set, both render the raw name as before.
+
 ## [1.343.0] - 2026-12-10
 
 ### Added

@@ -1,1 +1,5 @@
 #nullable enable
+MMCA.Common.UI.Pages.Administration.RoleAdminEdit.RoleLabel.get -> System.Func<string!, string!>?
+MMCA.Common.UI.Pages.Administration.RoleAdminEdit.RoleLabel.set -> void
+MMCA.Common.UI.Pages.Administration.RoleAdminList.RoleLabel.get -> System.Func<string!, string!>?
+MMCA.Common.UI.Pages.Administration.RoleAdminList.RoleLabel.set -> void
