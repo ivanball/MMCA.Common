@@ -10,6 +10,8 @@ MMCA.Common.UI.Web.ClientConfig.ClientConfigEndpointExtensions.extension(Microso
 MMCA.Common.UI.Web.Components.Pages.Error
 MMCA.Common.UI.Web.Components.Pages.Error.Error() -> void
 MMCA.Common.UI.Web.DependencyInjection
+MMCA.Common.UI.Web.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!)
+MMCA.Common.UI.Web.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!).AddBrowserOriginForwarding() -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
 MMCA.Common.UI.Web.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!)
 MMCA.Common.UI.Web.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddCommonBlazorCsp() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.UI.Web.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddCommonServerTokenStorage() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
@@ -131,6 +133,7 @@ override MMCA.Common.UI.Web.Hardening.BoundedCircuitHandler.OnCircuitClosedAsync
 override MMCA.Common.UI.Web.Hardening.BoundedCircuitHandler.OnCircuitOpenedAsync(Microsoft.AspNetCore.Components.Server.Circuits.Circuit! circuit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Web.Hardening.BoundedCircuitHandler.Order.get -> int
 static MMCA.Common.UI.Web.ClientConfig.ClientConfigEndpointExtensions.MapClientConfigEndpoint(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, System.Action<MMCA.Common.UI.Web.ClientConfig.ClientConfigBuilder!>? extras = null) -> Microsoft.AspNetCore.Builder.RouteHandlerBuilder!
+static MMCA.Common.UI.Web.DependencyInjection.AddBrowserOriginForwarding(this Microsoft.Extensions.DependencyInjection.IHttpClientBuilder! builder) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
 static MMCA.Common.UI.Web.DependencyInjection.AddCommonBlazorCsp(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.UI.Web.DependencyInjection.AddCommonServerTokenStorage(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.UI.Web.DependencyInjection.AddTrustedCallerHeader(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

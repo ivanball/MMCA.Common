@@ -1,4 +1,1 @@
 #nullable enable
-MMCA.Common.UI.Web.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!)
-MMCA.Common.UI.Web.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!).AddBrowserOriginForwarding() -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
-static MMCA.Common.UI.Web.DependencyInjection.AddBrowserOriginForwarding(this Microsoft.Extensions.DependencyInjection.IHttpClientBuilder! builder) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!

@@ -713,6 +713,8 @@ MMCA.Common.UI.Pages.Administration.RoleAdminEdit.Localizer.set -> void
 MMCA.Common.UI.Pages.Administration.RoleAdminEdit.Role.get -> string!
 MMCA.Common.UI.Pages.Administration.RoleAdminEdit.Role.set -> void
 MMCA.Common.UI.Pages.Administration.RoleAdminEdit.RoleAdminEdit() -> void
+MMCA.Common.UI.Pages.Administration.RoleAdminEdit.RoleLabel.get -> System.Func<string!, string!>?
+MMCA.Common.UI.Pages.Administration.RoleAdminEdit.RoleLabel.set -> void
 MMCA.Common.UI.Pages.Administration.RoleAdminEditResources
 MMCA.Common.UI.Pages.Administration.RoleAdminEditResources.RoleAdminEditResources() -> void
 MMCA.Common.UI.Pages.Administration.RoleAdminList
@@ -725,6 +727,8 @@ MMCA.Common.UI.Pages.Administration.RoleAdminList.IsLoading.get -> bool
 MMCA.Common.UI.Pages.Administration.RoleAdminList.Localizer.get -> Microsoft.Extensions.Localization.IStringLocalizer?
 MMCA.Common.UI.Pages.Administration.RoleAdminList.Localizer.set -> void
 MMCA.Common.UI.Pages.Administration.RoleAdminList.RoleAdminList() -> void
+MMCA.Common.UI.Pages.Administration.RoleAdminList.RoleLabel.get -> System.Func<string!, string!>?
+MMCA.Common.UI.Pages.Administration.RoleAdminList.RoleLabel.set -> void
 MMCA.Common.UI.Pages.Administration.RoleAdminListResources
 MMCA.Common.UI.Pages.Administration.RoleAdminListResources.RoleAdminListResources() -> void
 MMCA.Common.UI.Pages.Administration.SupportAccessLog
