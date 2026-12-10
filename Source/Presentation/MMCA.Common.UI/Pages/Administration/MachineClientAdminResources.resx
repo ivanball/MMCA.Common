@@ -70,7 +70,7 @@
     <value>Role</value>
   </data>
   <data name="Field.RoleHelp" xml:space="preserve">
-    <value>The role the client&apos;s service account gets. A role that can view as users or manage users is refused.</value>
+    <value>The role the client&apos;s service account gets. A role that can view as users, manage users, manage roles or manage clients is refused.</value>
   </data>
   <data name="Action.Create" xml:space="preserve">
     <value>Create</value>

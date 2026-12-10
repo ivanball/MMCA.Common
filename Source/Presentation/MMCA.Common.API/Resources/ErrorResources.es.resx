@@ -470,7 +470,7 @@
     <value>El cliente de máquina ha sido revocado.</value>
   </data>
   <data name="MachineClients.RoleNotAllowed" xml:space="preserve">
-    <value>Un rol que permite ver como otros usuarios o administrar usuarios no puede respaldar a un cliente de máquina.</value>
+    <value>Un rol que permite ver como otros usuarios, administrar usuarios, administrar roles o administrar clientes no puede respaldar a un cliente de máquina.</value>
   </data>
   <data name="MachineClients.RoleRequired" xml:space="preserve">
     <value>El cliente de máquina necesita un rol.</value>

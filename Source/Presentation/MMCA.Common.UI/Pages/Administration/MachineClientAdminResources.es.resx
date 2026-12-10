@@ -70,7 +70,7 @@
     <value>Rol</value>
   </data>
   <data name="Field.RoleHelp" xml:space="preserve">
-    <value>El rol que recibe la cuenta de servicio del cliente. Se rechaza un rol que pueda ver como otros usuarios o administrar usuarios.</value>
+    <value>El rol que recibe la cuenta de servicio del cliente. Se rechaza un rol que pueda ver como otros usuarios, administrar usuarios, administrar roles o administrar clientes.</value>
   </data>
   <data name="Action.Create" xml:space="preserve">
     <value>Crear</value>

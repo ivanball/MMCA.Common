@@ -63,18 +63,40 @@ export function sessionRemoveByPrefix(prefix) {
 // ── History helpers ─────────────────────────────────────────────────────────
 
 // Used by MauiBackNavigationBridge: attempt to go back inside the WebView's
-// own history stack. Returns { handled, atRoot } so the MAUI host can decide
+// own history stack. Resolves { handled, atRoot } so the MAUI host can decide
 // whether to bubble the back gesture (e.g. exit the app on Android root).
+//
+// history.length cannot tell: it counts FORWARD entries too, so after a deep-link
+// cold start (landing entry + the link's entry) Back returned to the landing entry,
+// which still reported length 2, and the app never closed (ADC Run 23 A-75). Nor can
+// history.state: Blazor stamps _index only on entries it pushes, not on the landing
+// entry or a native anchor jump. So go back and see: a traversal fires popstate; at
+// the first entry history.back() does nothing and the wait times out.
+const backTraversalTimeoutMs = 400;
+
 export function tryGoBack() {
     try {
-        const len = window.history.length || 0;
-        // history.length includes the current entry, so > 1 means there is a previous entry.
-        if (len > 1) {
-            window.history.back();
-            return { handled: true, atRoot: false };
+        if ((window.history.length || 0) <= 1) {
+            return Promise.resolve({ handled: false, atRoot: true });
         }
-        return { handled: false, atRoot: true };
+
+        return new Promise(resolve => {
+            let settled = false;
+            const finish = result => {
+                if (settled) {
+                    return;
+                }
+                settled = true;
+                clearTimeout(timer);
+                window.removeEventListener('popstate', onPopState);
+                resolve(result);
+            };
+            const onPopState = () => finish({ handled: true, atRoot: false });
+            const timer = setTimeout(() => finish({ handled: false, atRoot: true }), backTraversalTimeoutMs);
+            window.addEventListener('popstate', onPopState);
+            window.history.back();
+        });
     } catch {
-        return { handled: false, atRoot: true };
+        return Promise.resolve({ handled: false, atRoot: true });
     }
 }

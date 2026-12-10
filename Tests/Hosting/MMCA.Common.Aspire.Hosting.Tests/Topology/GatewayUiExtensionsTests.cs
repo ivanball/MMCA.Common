@@ -162,6 +162,23 @@ public sealed class GatewayUiExtensionsTests
     }
 
     [Fact]
+    public async Task WithMmcaUi_GivesTheGatewayTheUiOriginForTheThrottledSignInRedirect()
+    {
+        // ADC Run 23 U-23: the gateway's edge limiter builds /login?error=oauth_throttled from
+        // OAuth:UIBaseUrl, which only Identity had, so the browser landed on the gateway's /login.
+        var model = Arrange();
+        var control = model.Builder.AddResource(new DotnetProjectResource("control", "."))
+            .WithEnvironment("UiHttps", model.Ui.GetEndpoint("https"));
+
+        model.Ui.WithMmcaUi(model.Gateway, UiPort, model.Identity);
+
+        var uiHttps = (await EnvironmentOf(model.Builder, control.Resource))["UiHttps"];
+        var environment = await EnvironmentOf(model.Builder, model.Gateway.Resource);
+        environment.Should().ContainKey("OAuth__UIBaseUrl").WhoseValue.Should().Be(uiHttps);
+        WaitNames(model.Gateway).Should().NotContain("ui", "the gateway starts before the UI");
+    }
+
+    [Fact]
     public void WithMmcaUi_ReturnsTheSameBuilder()
     {
         var model = Arrange();

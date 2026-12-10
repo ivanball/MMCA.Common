@@ -28,6 +28,25 @@ public sealed class SessionHandoffServicesTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Refresher_TellsTheScriptWhetherToForceARefresh(bool forced)
+    {
+        object?[]? sent = null;
+        _js.Setup(j => j.InvokeAsync<string?>("mmcaAuthHandoff.getToken", It.IsAny<CancellationToken>(), It.IsAny<object?[]?>()))
+            .Callback<string, CancellationToken, object?[]?>((_, _, args) => sent = args)
+            .ReturnsAsync(_protector.ProtectAccessToken("access-1"));
+        var refresher = new HandoffTokenRefresher(_js.Object, _protector);
+
+        var acquisition = forced
+            ? await refresher.TryRefreshAccessTokenAsync(TestContext.Current.CancellationToken)
+            : await refresher.TryAcquireAccessTokenAsync(TestContext.Current.CancellationToken);
+
+        acquisition.AccessToken.Should().Be("access-1");
+        sent.Should().Equal(forced);
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("forged")]
     public async Task Refresher_AMissingOrForgedHandoff_IsNoSession(string? handoff)

@@ -70,9 +70,10 @@ window.mmcaAuthHandoff = {
     },
     // Validate-or-refresh from the session cookies; returns a protected access token for the circuit,
     // or null ONLY when the endpoint answers 401 (no valid session). Any other failure throws, for the
-    // same reason as mmcaAuthSession.getToken.
-    getToken: async function () {
-        const response = await fetch('/auth/session/handoff', {
+    // same reason as mmcaAuthSession.getToken. forceRefresh is set when the circuit renews a token an
+    // API refused: the access cookie still holds that token, so only a real refresh can end the session.
+    getToken: async function (forceRefresh) {
+        const response = await fetch(forceRefresh ? '/auth/session/handoff?refresh=1' : '/auth/session/handoff', {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Accept': 'application/json', 'X-CSRF': '1' }
