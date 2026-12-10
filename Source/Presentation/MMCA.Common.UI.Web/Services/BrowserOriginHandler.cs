@@ -4,7 +4,7 @@ namespace MMCA.Common.UI.Web.Services;
 
 /// <summary>
 /// Stamps the browser's origin (<c>X-Forwarded-For</c> with its address, <c>User-Agent</c> with its
-/// user-agent) on the server-side <c>"APIClient"</c> calls a Blazor Server host makes for a visitor
+/// user-agent) on the server-side API calls a Blazor Server host makes for a visitor
 /// (the SSR prerender and the interactive circuit), so the API keys per-client policy (the
 /// registration rate limit, the session's recorded IP and device) on the visitor rather than on this
 /// host, whose own address every visitor shares and whose HTTP client sends no user-agent at all.
@@ -21,8 +21,9 @@ namespace MMCA.Common.UI.Web.Services;
 /// value already on the request; a blank user-agent is not forwarded.
 /// </para>
 /// <para>
-/// <b>Server only.</b> Registered by <c>AddCommonServerTokenStorage()</c>, which only a Blazor
-/// Server host calls; the WebAssembly client's calls leave the browser itself, directly or through
+/// <b>Server only.</b> Attached by <c>AddBrowserOriginForwarding()</c>, on the <c>"APIClient"</c> by
+/// <c>AddCommonServerTokenStorage()</c> and on any client a host chains it onto, which only a Blazor
+/// Server host does; the WebAssembly client's calls leave the browser itself, directly or through
 /// the same-origin proxy, which forwards the browser's own headers. When no request is in scope (a background call with no
 /// visitor behind it) nothing is sent.
 /// </para>

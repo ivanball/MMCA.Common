@@ -10,12 +10,14 @@ namespace MMCA.Common.UI.Web.Tests.Services;
 /// Pins <see cref="BrowserOriginHandler"/>: a server-side API call made for a visitor carries that
 /// visitor's address in <c>X-Forwarded-For</c> and the browser's user-agent in <c>User-Agent</c>, each
 /// as the single value, nothing is sent when no visitor request is in scope, and
-/// <c>AddCommonServerTokenStorage()</c> composes the handler onto the <c>"APIClient"</c> pipeline.
+/// <c>AddBrowserOriginForwarding()</c> composes the handler onto any client it is chained onto, which is how
+/// <c>AddCommonServerTokenStorage()</c> composes it onto the <c>"APIClient"</c> pipeline.
 /// </summary>
 public sealed class BrowserOriginHandlerTests
 {
     private const string HeaderName = "X-Forwarded-For";
     private const string UserAgentHeaderName = "User-Agent";
+    private const string HostClientName = "HostApiClient";
     private const string BrowserIp = "198.51.100.23";
     private const string BrowserUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
     private static readonly Uri ApiUri = new("https://gateway.example.com/Auth/register");
@@ -137,6 +139,57 @@ public sealed class BrowserOriginHandlerTests
         inner.LastRequest.Headers.UserAgent.ToString().Should().Be(BrowserUserAgent);
     }
 
+    [Fact]
+    public async Task AddBrowserOriginForwarding_StampsTheVisitorOriginOnTheClientItIsChainedOnto()
+    {
+        var inner = new CapturingHandler();
+        var services = new ServiceCollection();
+        services.AddHttpClient(HostClientName)
+            .AddBrowserOriginForwarding()
+            .ConfigurePrimaryHttpMessageHandler(() => inner);
+        await using var provider = services.BuildServiceProvider();
+        provider.GetRequiredService<IHttpContextAccessor>().HttpContext = VisitorContext(BrowserIp, BrowserUserAgent);
+
+        using var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(HostClientName);
+        await client.GetAsync(ApiUri, TestContext.Current.CancellationToken);
+
+        inner.LastRequest!.Headers.GetValues(HeaderName).Should().ContainSingle().Which.Should().Be(BrowserIp);
+        inner.LastRequest.Headers.UserAgent.ToString().Should().Be(BrowserUserAgent);
+    }
+
+    [Fact]
+    public async Task AddBrowserOriginForwarding_WithNoRequestInScope_SendsNoHeader()
+    {
+        var inner = new CapturingHandler();
+        var services = new ServiceCollection();
+        services.AddHttpClient(HostClientName)
+            .AddBrowserOriginForwarding()
+            .ConfigurePrimaryHttpMessageHandler(() => inner);
+        await using var provider = services.BuildServiceProvider();
+
+        using var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(HostClientName);
+        await client.GetAsync(ApiUri, TestContext.Current.CancellationToken);
+
+        inner.LastRequest!.Headers.Contains(HeaderName).Should().BeFalse();
+        inner.LastRequest.Headers.Contains(UserAgentHeaderName).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AddBrowserOriginForwarding_LeavesOtherClientsUntouched()
+    {
+        var inner = new CapturingHandler();
+        var services = new ServiceCollection();
+        services.AddHttpClient(HostClientName).AddBrowserOriginForwarding();
+        services.AddHttpClient("OtherClient").ConfigurePrimaryHttpMessageHandler(() => inner);
+        await using var provider = services.BuildServiceProvider();
+        provider.GetRequiredService<IHttpContextAccessor>().HttpContext = VisitorContext(BrowserIp, BrowserUserAgent);
+
+        using var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("OtherClient");
+        await client.GetAsync(ApiUri, TestContext.Current.CancellationToken);
+
+        inner.LastRequest!.Headers.Contains(HeaderName).Should().BeFalse();
+        inner.LastRequest.Headers.Contains(UserAgentHeaderName).Should().BeFalse();
+    }
     private static DefaultHttpContext VisitorContext(string remoteIp, string? userAgent = null)
     {
         var context = new DefaultHttpContext();
