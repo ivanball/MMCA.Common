@@ -1,1 +1,16 @@
 #nullable enable
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningMode
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningMode.Enforce = 2 -> MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningMode
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningMode.Off = 0 -> MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningMode
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningMode.Permissive = 1 -> MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningMode
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.CurrentKeyId.get -> string?
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.CurrentKeyId.set -> void
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.EnforceAfterUtc.get -> System.DateTimeOffset?
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.EnforceAfterUtc.set -> void
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.Keys.get -> System.Collections.Generic.IDictionary<string!, string!>!
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.Mode.get -> MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningMode
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.Mode.set -> void
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.OriginSigningSettings() -> void
+const MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.MinimumKeyLength = 32 -> int
+const MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.SectionName = "MessageBus:OriginSigning" -> string!

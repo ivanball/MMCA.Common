@@ -12,7 +12,7 @@ namespace MMCA.Common.Aws.Messaging;
 /// Maps between the framework's broker messages and SNS/SQS messages. The body travels as the UTF-8
 /// JSON text. Every framework header travels packed into ONE string message attribute,
 /// <see cref="HeadersAttribute"/>, holding a JSON object of string to string: a fully stamped message
-/// carries up to 11 headers, and SNS and SQS both reject a message with more than 10 attributes, so one
+/// carries up to 12 headers, and SNS and SQS both reject a message with more than 10 attributes, so one
 /// attribute keeps the cap out of reach whatever the framework stamps. SNS raw message delivery copies
 /// the attribute onto the SQS message unchanged, and the receiver unpacks it with the key case intact.
 /// </summary>

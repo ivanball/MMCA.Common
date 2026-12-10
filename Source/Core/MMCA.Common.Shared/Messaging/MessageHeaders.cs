@@ -39,4 +39,12 @@ public static class MessageHeaders
 
     /// <summary>The correlation id of the interaction that produced the message.</summary>
     public const string CorrelationId = "MMCA-Correlation-Id";
+
+    /// <summary>
+    /// The HMAC signature over the origin headers above, the message id, the event name and the body
+    /// (STRIDE-S-001/T-001), written as <c>v1.{keyId}.{mac}</c> when the publisher has an origin signing
+    /// key. A consumer that enforces origin signing dead-letters a message whose signature is missing
+    /// or does not verify, instead of restoring the identity and tenant it claims.
+    /// </summary>
+    public const string OriginSignature = "MMCA-Origin-Signature";
 }

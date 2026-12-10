@@ -118,6 +118,7 @@ public sealed partial class InternalCommandProcessor(
     /// <remarks>Internal so tests can drive one cycle without advancing the loop's timers.</remarks>
     internal async Task<InternalCommandCycleResult> ProcessDueCommandsAsync(CancellationToken cancellationToken)
     {
+        await SignLegacyRowsOnceAsync(cancellationToken).ConfigureAwait(false);
         var (hasMoreDueWork, earliestUpcoming, pendingDepth) = await PollingLoop.DrainAllAsync(
             GetTargets(),
             async (target, ct) =>
@@ -526,11 +527,10 @@ public sealed partial class InternalCommandProcessor(
     {
         using var executionScope = scopeFactory.CreateScope();
 
-        // One shared restore for every background hop (see AmbientOrigin): tenant first, because it
-        // routes the scoped context factory to the right database and every repository the handler
-        // resolves reads its query filter from it, then the principal, then the correlation id.
-        using var origin = AmbientOrigin.Restore(
-            executionScope.ServiceProvider,
+        // One shared, signature-checked restore for every background hop (see AmbientOrigin): tenant first
+        // (it routes the context factory and every query filter), then the principal, then the correlation id.
+        using var origin = AmbientOrigin.RestoreRow(
+            executionScope.ServiceProvider, Messaging.OriginSigning.OriginHop.InternalCommand, row.Id, row.CommandType, row.Payload,
             row.UserId,
             row.UserRoles,
             row.UserPermissions,
@@ -685,8 +685,8 @@ public sealed partial class InternalCommandProcessor(
         CancellationToken cancellationToken)
     {
         using var scope = scopeFactory.CreateScope();
-        using var origin = AmbientOrigin.Restore(
-            scope.ServiceProvider,
+        using var origin = AmbientOrigin.RestoreRow(
+            scope.ServiceProvider, Messaging.OriginSigning.OriginHop.InternalCommand, row.Id, row.CommandType, row.Payload,
             row.UserId,
             row.UserRoles,
             row.UserPermissions,

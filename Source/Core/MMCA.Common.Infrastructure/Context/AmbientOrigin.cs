@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Infrastructure.Messaging.OriginSigning;
 using MMCA.Common.Shared.Auth;
 
 namespace MMCA.Common.Infrastructure.Context;
@@ -259,6 +260,51 @@ internal static class AmbientOrigin
             authenticationType);
 
         return new RestoreHandle(previous);
+    }
+
+    /// <summary>
+    /// Restores the origin captured on an outbox or internal-command row after verifying its signature
+    /// (STRIDE-S-001/T-001, see <see cref="OriginSigner"/>). A row whose origin is refused under an
+    /// enforced <c>MessageBus:OriginSigning</c> runs with no user and no tenant (the signer logs the
+    /// Error); every other row restores exactly as <see cref="Restore"/> does. A scope with no signer
+    /// registered (a directly-constructed test fixture) restores without checking.
+    /// </summary>
+    /// <param name="services">The scope to restore the context onto.</param>
+    /// <param name="hop">The row's hop.</param>
+    /// <param name="rowId">The row id.</param>
+    /// <param name="rowType">The stored event or command type.</param>
+    /// <param name="payload">The stored payload.</param>
+    /// <param name="userId">The captured user id, or null.</param>
+    /// <param name="userRoles">The captured roles, or null.</param>
+    /// <param name="userPermissions">The captured permissions value, signature included, or null.</param>
+    /// <param name="tenantId">The captured tenant, or null.</param>
+    /// <param name="correlationId">The captured correlation id, or null.</param>
+    /// <param name="authenticationType">The authentication type to stamp on the rebuilt identity.</param>
+    /// <returns>The handle <see cref="Restore"/> returns.</returns>
+    internal static IDisposable RestoreRow(
+        IServiceProvider services,
+        OriginHop hop,
+        Guid rowId,
+        string? rowType,
+        string? payload,
+        UserIdentifierType? userId,
+        string? userRoles,
+        string? userPermissions,
+        string? tenantId,
+        string? correlationId,
+        string authenticationType)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        if (services.GetService<OriginSigner>() is { } signer
+            && signer.Verify(
+                OriginEnvelope.ForRow(hop, rowId, rowType, payload, userId, userRoles, userPermissions, tenantId, correlationId),
+                OriginClaims.Parse(userPermissions).Signature) == OriginVerdict.Rejected)
+        {
+            return Restore(services, null, null, null, null, correlationId, authenticationType);
+        }
+
+        return Restore(services, userId, userRoles, userPermissions, tenantId, correlationId, authenticationType);
     }
 
     /// <summary>

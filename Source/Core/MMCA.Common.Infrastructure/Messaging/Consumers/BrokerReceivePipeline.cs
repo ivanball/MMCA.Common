@@ -5,7 +5,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.Domain.Interfaces;
 using MMCA.Common.Infrastructure.Messaging.Broker;
+using MMCA.Common.Infrastructure.Messaging.OriginSigning;
 using MMCA.Common.Infrastructure.Messaging.Transports;
+using MMCA.Common.Shared.Messaging;
 
 namespace MMCA.Common.Infrastructure.Messaging.Consumers;
 
@@ -41,6 +43,14 @@ internal sealed partial class BrokerReceivePipeline : IBrokerReceivePipeline
     /// could repeat work the inbox can no longer prove was done.
     /// </summary>
     internal const string PastInboxHorizonReason = "past-inbox-horizon";
+
+    internal const string OriginUnverifiedReason = "origin-unverified";
+
+    /// <summary>
+    /// Gets the signer that verifies each message's origin before any handler runs (STRIDE-S-001/T-001).
+    /// Set by <c>AddBrokerMessaging</c>; a pipeline constructed without it verifies nothing.
+    /// </summary>
+    internal OriginSigner? OriginSigner { get; init; }
 
     /// <summary>The longest dead-letter detail written; brokers cap the description they store.</summary>
     private const int MaxDetailLength = 1024;
@@ -109,6 +119,17 @@ internal sealed partial class BrokerReceivePipeline : IBrokerReceivePipeline
 
         activity?.SetTag("mmca.event.name", subscription.EventName);
 
+        // STRIDE-S-001/T-001: before any handler, and before any retry (no retry can make a forged
+        // origin genuine). The signer logs and counts; enforced, the message is dead-lettered rather
+        // than run as the identity and tenant its headers claim.
+        if (IsOriginRejected(message))
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, OriginUnverifiedReason);
+            return new BrokerDisposition.DeadLetter(
+                OriginUnverifiedReason,
+                "The message's origin (user, roles, permissions, tenant) is unsigned or does not verify against this host's MessageBus:OriginSigning keys, and origin signing is enforced.");
+        }
+
         if (IsPastInboxHorizon(integrationEvent, out var age))
         {
             LogPastInboxHorizon(_logger, subscription.EventType.Name, integrationEvent.MessageId, _topology.QueueName, age, _inboxHorizon!.Value);
@@ -128,6 +149,14 @@ internal sealed partial class BrokerReceivePipeline : IBrokerReceivePipeline
         activity?.SetStatus(ActivityStatusCode.Error, failure.Message);
         return AfterRetriesExhausted(message.RedeliveryCount, subscription, integrationEvent, failure);
     }
+
+    /// <summary>Verifies the message's origin signature; true when enforcement refuses it.</summary>
+    private bool IsOriginRejected(IncomingBrokerMessage message) =>
+        OriginSigner is { } signer
+        && signer.Verify(
+            OriginEnvelope.ForBroker(message.Headers, message.Body.Span),
+            message.Headers.TryGetValue(MessageHeaders.OriginSignature, out var signature) ? signature : null)
+            == OriginVerdict.Rejected;
 
     /// <summary>
     /// Resolves the subscription from the event-name header and deserializes the body. A delivery

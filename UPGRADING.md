@@ -67,6 +67,33 @@ The fix:
 2. Remove any origin outside the relying party. Browsers already refuse a ceremony whose `rp.id`
    is not the origin's host or a parent of it, so such an origin never worked.
 
+### Background hops verify the identity they restore
+
+Nothing changes until a key is configured: the default `MessageBus:OriginSigning` is Permissive with
+no key, which signs and checks nothing. To turn the protection on:
+
+1. Generate one random key of at least 32 characters per environment (for example 48 random bytes,
+   base64) and store it in the secret store each service already reads (Key Vault, Secrets
+   Manager), never in `appsettings.json` or source control.
+2. Give **every service that shares a broker or a database** the same settings:
+   `MessageBus__OriginSigning__Keys__<id>` (the secret), `MessageBus__OriginSigning__CurrentKeyId=<id>`,
+   `MessageBus__OriginSigning__Mode=Enforce` and `MessageBus__OriginSigning__EnforceAfterUtc` set
+   24 to 48 hours after the deployment (ISO 8601, UTC). A key id holds only letters, digits, `-` and `_`.
+3. Deploy every service together. Until `EnforceAfterUtc`, an unsigned or failed origin still runs
+   (one Warning per origin), so messages and rows written by the previous version drain normally,
+   and the internal-command processor signs pending rows due after the cutoff once at startup.
+4. Before the cutoff, watch `mmca.origin.verifications`: `outcome=unsigned` should fall to zero
+   and `outcome=mismatch` should never appear. A mismatch means two services hold different keys.
+
+From the cutoff, a broker message that fails verification is dead-lettered with reason
+`origin-unverified`, and an outbox or internal-command row that fails runs with no user and no
+tenant (one Error each). To rotate a key, add the new one beside the old, move `CurrentKeyId` to it,
+and remove the old key once no message or row signed with it can still be pending.
+
+A consumer test that publishes through `BrokerMessageBus` or seeds outbox or internal-command rows
+is unaffected unless it configures `MessageBus:OriginSigning`. The startup validation fails on a key
+shorter than 32 characters, a `CurrentKeyId` that names no key, or Enforce with no key.
+
 ### Native OAuth completions require PKCE
 
 **Breaking:** when the OAuth completion would redirect to a custom scheme listed in

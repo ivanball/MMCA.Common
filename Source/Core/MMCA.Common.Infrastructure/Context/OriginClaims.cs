@@ -24,10 +24,19 @@ namespace MMCA.Common.Infrastructure.Context;
 /// A reader on an earlier version cannot parse the object and restores no permissions from it, so
 /// mixed versions during a rollout lose permissions on view-as rows; they never gain any.
 /// </para>
+/// <para>
+/// An outbox or internal-command row whose origin is signed (STRIDE-S-001/T-001, see
+/// <c>OriginSigner</c>) is always written as the object, with the signature as a <c>sig</c> member
+/// (<see cref="WithSignature"/>). The signature covers the permissions and view-as claims as
+/// <see cref="Parse"/> reads them, never the JSON layout, so it is not part of what it signs. A
+/// broker message carries its signature in its own header instead.
+/// </para>
 /// </remarks>
 internal static class OriginClaims
 {
     private const string PermissionsProperty = "permissions";
+
+    private const string SignatureProperty = "sig";
 
     /// <summary>
     /// Captures the principal's permission claims (distinct, in claim order, nothing dropped: a
@@ -58,6 +67,25 @@ internal static class OriginClaims
             return permissions.Length == 0 ? null : JsonSerializer.Serialize(permissions);
         }
 
+        return WriteObject(permissions, actor.Value, principal.FindFirst(AuthClaimTypes.ViewAsGrant)?.Value, signature: null);
+    }
+
+    /// <summary>
+    /// Returns <paramref name="captured"/> rewritten as the object form with <paramref name="signature"/>
+    /// as its <c>sig</c> member, keeping the permissions and view-as claims exactly as
+    /// <see cref="Parse"/> reads them (so the signature computed over them still verifies).
+    /// </summary>
+    /// <param name="captured">The value <see cref="Flatten"/> wrote, or null.</param>
+    /// <param name="signature">The signature to carry.</param>
+    /// <returns>The object form carrying the signature.</returns>
+    internal static string WithSignature(string? captured, string signature)
+    {
+        var claims = Parse(captured);
+        return WriteObject(claims.Permissions, claims.ViewAsActor, claims.ViewAsGrant, signature);
+    }
+
+    private static string WriteObject(IReadOnlyList<string> permissions, string? actor, string? grant, string? signature)
+    {
         using var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer))
         {
@@ -69,10 +97,18 @@ internal static class OriginClaims
             }
 
             writer.WriteEndArray();
-            writer.WriteString(AuthClaimTypes.ViewAsActor, actor.Value);
-            if (principal.FindFirst(AuthClaimTypes.ViewAsGrant)?.Value is { } grant)
+            if (actor is not null)
             {
-                writer.WriteString(AuthClaimTypes.ViewAsGrant, grant);
+                writer.WriteString(AuthClaimTypes.ViewAsActor, actor);
+                if (grant is not null)
+                {
+                    writer.WriteString(AuthClaimTypes.ViewAsGrant, grant);
+                }
+            }
+
+            if (signature is not null)
+            {
+                writer.WriteString(SignatureProperty, signature);
             }
 
             writer.WriteEndObject();
@@ -100,7 +136,7 @@ internal static class OriginClaims
             var root = document.RootElement;
             if (root.ValueKind == JsonValueKind.Array)
             {
-                return new Captured(Names(root), ViewAsActor: null, ViewAsGrant: null);
+                return new Captured(Names(root), ViewAsActor: null, ViewAsGrant: null, Signature: null);
             }
 
             if (root.ValueKind != JsonValueKind.Object)
@@ -112,7 +148,8 @@ internal static class OriginClaims
             return new Captured(
                 names,
                 StringOrNull(root, AuthClaimTypes.ViewAsActor),
-                StringOrNull(root, AuthClaimTypes.ViewAsGrant));
+                StringOrNull(root, AuthClaimTypes.ViewAsGrant),
+                StringOrNull(root, SignatureProperty));
         }
         catch (JsonException)
         {
@@ -137,10 +174,11 @@ internal static class OriginClaims
     /// <param name="Permissions">The permission names.</param>
     /// <param name="ViewAsActor">The staff user behind a view-as capture, or null for an ordinary caller.</param>
     /// <param name="ViewAsGrant">The view-as grant id, or null.</param>
-    internal sealed record Captured(IReadOnlyList<string> Permissions, string? ViewAsActor, string? ViewAsGrant)
+    /// <param name="Signature">The origin signature a signed row carries, or null.</param>
+    internal sealed record Captured(IReadOnlyList<string> Permissions, string? ViewAsActor, string? ViewAsGrant, string? Signature)
     {
         /// <summary>Nothing captured.</summary>
-        public static readonly Captured None = new([], null, null);
+        public static readonly Captured None = new([], null, null, null);
 
         /// <summary>Gets the claims to add to a rebuilt principal.</summary>
         /// <returns>The permission claims, then the view-as claims when the capture was view-as.</returns>
