@@ -94,6 +94,26 @@ A consumer test that publishes through `BrokerMessageBus` or seeds outbox or int
 is unaffected unless it configures `MessageBus:OriginSigning`. The startup validation fails on a key
 shorter than 32 characters, a `CurrentKeyId` that names no key, or Enforce with no key.
 
+### Anonymous traffic is metered per client address
+
+**Behavior change:** the global limiter now allows 300 anonymous requests a minute per client
+address (IPv6 /64) outside the hub paths, where it allowed any number. Decide per service:
+
+- **A service behind `MmcaGateway`**: set `RateLimiting__AnonymousPermitLimit=0`. Every request
+  reaches it from the gateway's address, so a window there counts all visitors as one client; the
+  gateway already meters anonymous traffic per visitor at the edge.
+- **An API exposed directly that a Blazor Server UI host calls**: give the API
+  `RateLimiting__TrustedCallerSecret` with the same secret the UI host has as
+  `GatewayRateLimiting__TrustedCallerSecret` (from the secret store, never from source). The UI
+  host's `AddTrustedCallerHeader` stamps it on calls to `Api:ApiEndpoint`, and those calls then
+  count per visitor it forwards. Without it, all of the UI host's anonymous calls share one window.
+- **An API exposed directly to browsers and apps** (the sample deployment): nothing to change.
+  Raise `RateLimiting__AnonymousPermitLimit` if legitimate clients share an address (a corporate
+  NAT) and exceed 300 a minute.
+
+A test that floods an anonymous route from a fixed address (not an in-process TestServer, whose
+address is unknown and never limited) sets `RateLimiting:AnonymousPermitLimit` to 0 or higher.
+
 ### Sign-in lockout counts per client network
 
 Nothing to change for a host that signs in through `AuthControllerBase`: it already passes
