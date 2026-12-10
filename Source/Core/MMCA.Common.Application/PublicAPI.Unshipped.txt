@@ -2,3 +2,6 @@
 MMCA.Common.Application.UseCases.Markers.AuthorizationNotRequiredAttribute
 MMCA.Common.Application.UseCases.Markers.AuthorizationNotRequiredAttribute.AuthorizationNotRequiredAttribute(string! reason) -> void
 MMCA.Common.Application.UseCases.Markers.AuthorizationNotRequiredAttribute.Reason.get -> string!
+MMCA.Common.Application.Auth.ILoginProtectionService.CheckLockoutAsync(string! email, string? clientIpAddress, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
+MMCA.Common.Application.Auth.ILoginProtectionService.IncrementFailedAttemptsAsync(string! email, string? clientIpAddress, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MMCA.Common.Application.Auth.ILoginProtectionService.ResetFailedAttemptsAsync(string! email, string? clientIpAddress, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!

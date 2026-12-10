@@ -99,7 +99,9 @@ public abstract partial class ChangePasswordHandlerBase<TUser, TCommand>(
         }
 
         var protectionKey = ProtectionKey(command.UserId);
-        var lockout = await loginProtection.CheckLockoutAsync(protectionKey, cancellationToken).ConfigureAwait(false);
+        // Keyed by the signed-in user's id, not an address anyone can name, so no client address is
+        // needed: the unknown-network bucket keeps this check's limit exactly as it was.
+        var lockout = await loginProtection.CheckLockoutAsync(protectionKey, clientIpAddress: null, cancellationToken).ConfigureAwait(false);
         if (lockout.IsFailure)
         {
             return lockout;
@@ -107,12 +109,12 @@ public abstract partial class ChangePasswordHandlerBase<TUser, TCommand>(
 
         if (!passwordHasher.VerifyPassword(command.Request.CurrentPassword, user.PasswordHash, user.PasswordSalt))
         {
-            await loginProtection.IncrementFailedAttemptsAsync(protectionKey, cancellationToken).ConfigureAwait(false);
+            await loginProtection.IncrementFailedAttemptsAsync(protectionKey, clientIpAddress: null, cancellationToken).ConfigureAwait(false);
             return Result.Failure(
                 Error.Unauthorized("Auth.InvalidCurrentPassword", "Current password is incorrect.", HandlerName));
         }
 
-        await loginProtection.ResetFailedAttemptsAsync(protectionKey, cancellationToken).ConfigureAwait(false);
+        await loginProtection.ResetFailedAttemptsAsync(protectionKey, clientIpAddress: null, cancellationToken).ConfigureAwait(false);
 
         var (newHash, newSalt) = passwordHasher.HashPassword(command.Request.NewPassword);
         var result = user.ChangePassword(newHash, newSalt);

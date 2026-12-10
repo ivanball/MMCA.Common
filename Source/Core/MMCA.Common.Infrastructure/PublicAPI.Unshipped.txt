@@ -14,3 +14,8 @@ MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.Mode.se
 MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.OriginSigningSettings() -> void
 const MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.MinimumKeyLength = 32 -> int
 const MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.SectionName = "MessageBus:OriginSigning" -> string!
+MMCA.Common.Infrastructure.Auth.LoginProtectionService.CheckLockoutAsync(string! email, string? clientIpAddress, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
+MMCA.Common.Infrastructure.Auth.LoginProtectionService.IncrementFailedAttemptsAsync(string! email, string? clientIpAddress, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MMCA.Common.Infrastructure.Auth.LoginProtectionService.ResetFailedAttemptsAsync(string! email, string? clientIpAddress, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MMCA.Common.Infrastructure.Auth.LoginProtectionSettings.MaxFailedAttemptsPerAccount.get -> int
+MMCA.Common.Infrastructure.Auth.LoginProtectionSettings.MaxFailedAttemptsPerAccount.init -> void

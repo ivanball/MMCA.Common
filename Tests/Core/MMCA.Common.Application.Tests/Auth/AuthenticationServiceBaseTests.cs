@@ -46,7 +46,7 @@ public sealed class AuthenticationServiceBaseTests
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().OnlyContain(e => e.Type == ErrorType.Validation);
         mocks.LoginProtection.Verify(
-            x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -56,7 +56,7 @@ public sealed class AuthenticationServiceBaseTests
         var (sut, mocks) = CreateSut();
         var lockoutError = Error.TooManyRequests("Auth.TooManyAttempts", "Too many failed login attempts.");
         mocks.LoginProtection
-            .Setup(x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure(lockoutError));
         sut.UntrackedUser = CreateTestUser(id: 1);
 
@@ -81,7 +81,7 @@ public sealed class AuthenticationServiceBaseTests
         result.Errors.Should().ContainSingle(e =>
             e.Code == "Auth.InvalidCredentials" && e.Type == ErrorType.Unauthorized);
         mocks.LoginProtection.Verify(
-            x => x.IncrementFailedAttemptsAsync("unknown@example.com", It.IsAny<CancellationToken>()),
+            x => x.IncrementFailedAttemptsAsync("unknown@example.com", It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -102,7 +102,7 @@ public sealed class AuthenticationServiceBaseTests
             Times.Once,
             "the gate's distinct status is told only to a caller who proved the password, so account state is not readable without a credential");
         mocks.LoginProtection.Verify(
-            x => x.IncrementFailedAttemptsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            x => x.IncrementFailedAttemptsAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Never,
             "a gate rejection after a correct password is not a failed credential attempt");
     }
@@ -123,7 +123,7 @@ public sealed class AuthenticationServiceBaseTests
         result.Errors.Should().ContainSingle(e => e.Code == "Auth.InvalidCredentials",
             "an attacker with no credential must not be able to tell a deactivated account from a live one");
         mocks.LoginProtection.Verify(
-            x => x.IncrementFailedAttemptsAsync("user@example.com", It.IsAny<CancellationToken>()),
+            x => x.IncrementFailedAttemptsAsync("user@example.com", It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Once,
             "a wrong password against a gated account is still a failed attempt and must count toward lockout");
     }
@@ -213,7 +213,7 @@ public sealed class AuthenticationServiceBaseTests
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle(e => e.Code == "Auth.InvalidCredentials");
         mocks.LoginProtection.Verify(
-            x => x.IncrementFailedAttemptsAsync("user@example.com", It.IsAny<CancellationToken>()),
+            x => x.IncrementFailedAttemptsAsync("user@example.com", It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -255,7 +255,7 @@ public sealed class AuthenticationServiceBaseTests
         session.UserAgent.Should().Be("unit-test-agent");
 
         mocks.LoginProtection.Verify(
-            x => x.ResetFailedAttemptsAsync("user@example.com", It.IsAny<CancellationToken>()),
+            x => x.ResetFailedAttemptsAsync("user@example.com", It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Once);
         mocks.Sessions.SaveCount.Should().Be(1);
     }
@@ -343,7 +343,7 @@ public sealed class AuthenticationServiceBaseTests
         sut.Lookup.LastPredicateMatches(new TestAuthUser { Id = 2, Email = Email.Create("other@example.com").Value! })
             .Should().BeFalse();
         mocks.LoginProtection.Verify(
-            x => x.IncrementFailedAttemptsAsync("Mixed.Case@Example.COM", It.IsAny<CancellationToken>()),
+            x => x.IncrementFailedAttemptsAsync("Mixed.Case@Example.COM", It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Once,
             "the failed-attempt key uses the raw request email");
     }
@@ -1094,7 +1094,7 @@ public sealed class AuthenticationServiceBaseTests
             .Returns((HashedPassword, GeneratedSalt));
 
         loginProtection
-            .Setup(x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
         loginProtection
             .Setup(x => x.CheckRegistrationRateLimitAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))

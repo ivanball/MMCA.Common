@@ -12,10 +12,22 @@ public sealed class LoginProtectionSettings
     public const string SectionName = "LoginProtection";
 
     /// <summary>
-    /// Maximum number of failed login attempts before exponential lockout is applied.
+    /// Maximum number of failed login attempts of one account from one client network (IPv4 /24,
+    /// IPv6 /64; one shared bucket per account when the address is unknown) before exponential
+    /// lockout is applied to that network.
     /// </summary>
     [Range(1, 100)]
     public int MaxFailedAttempts { get; init; } = 5;
+
+    /// <summary>
+    /// The per-account ceiling: failures of one account from ANY networks within
+    /// <see cref="FailedAttemptWindowMinutes"/> after which the account is locked on every network
+    /// (STRIDE-D-002). <see cref="MaxFailedAttempts"/> counts per account and client network, so this is
+    /// the backstop against guessing spread across many networks; keep it well above
+    /// <see cref="MaxFailedAttempts"/>, since anyone who knows the address can spend it. Defaults to 50.
+    /// </summary>
+    [Range(1, 100000)]
+    public int MaxFailedAttemptsPerAccount { get; init; } = 50;
 
     /// <summary>
     /// Maximum lockout duration in seconds. Exponential backoff is capped at this value.

@@ -8,7 +8,7 @@ using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Auth;
 using MMCA.Common.Shared.Abstractions;
 
-namespace MMCA.Common.Infrastructure.Tests.Auth;
+namespace MMCA.Common.Infrastructure.Tests.Auth.LoginProtection;
 
 /// <summary>
 /// Runs <see cref="LoginProtectionService"/> over the REAL two-level cache that
@@ -60,12 +60,12 @@ public sealed class LoginProtectionServiceHybridCacheTests
         // MaxFailedAttempts attempts are let through to the password check.
         for (var attempt = 1; attempt <= settings.MaxFailedAttempts; attempt++)
         {
-            Result allowed = await sut.CheckLockoutAsync(TestEmail, cancellationToken);
+            Result allowed = await sut.CheckLockoutAsync(TestEmail, null, cancellationToken);
             allowed.IsSuccess.Should().BeTrue(string.Create(CultureInfo.InvariantCulture, $"attempt {attempt} is within the {settings.MaxFailedAttempts} permitted failures"));
-            await sut.IncrementFailedAttemptsAsync(TestEmail, cancellationToken);
+            await sut.IncrementFailedAttemptsAsync(TestEmail, null, cancellationToken);
         }
 
-        Result locked = await sut.CheckLockoutAsync(TestEmail, cancellationToken);
+        Result locked = await sut.CheckLockoutAsync(TestEmail, null, cancellationToken);
 
         locked.IsFailure.Should().BeTrue(
             string.Create(CultureInfo.InvariantCulture, $"{settings.MaxFailedAttempts} consecutive failures were recorded, so the next attempt must be locked out"));
@@ -97,7 +97,7 @@ public sealed class LoginProtectionServiceHybridCacheTests
         new(provider.GetRequiredService<ICacheService>(), provider.GetRequiredService<ICounterStore>(), Options.Create(new LoginProtectionSettings()));
 
     /// <summary>In-memory <see cref="IDistributedCache"/> playing the shared store (Redis) every replica reads.</summary>
-    private sealed class SharedStore : IDistributedCache
+    internal sealed class SharedStore : IDistributedCache
     {
         private readonly ConcurrentDictionary<string, byte[]> _store = new(StringComparer.Ordinal);
 

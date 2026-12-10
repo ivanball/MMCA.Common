@@ -163,7 +163,7 @@ public sealed class ChangePasswordHandlerBaseTests
         await sut.HandleAsync(new TestChangePasswordCommand(1, new ChangePasswordRequest("wrong", "new")));
 
         mocks.LoginProtection.Verify(
-            x => x.IncrementFailedAttemptsAsync("password-change:1", It.IsAny<CancellationToken>()),
+            x => x.IncrementFailedAttemptsAsync("password-change:1", It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -173,7 +173,7 @@ public sealed class ChangePasswordHandlerBaseTests
         var (sut, mocks) = CreateSut();
         ArrangeUser(mocks, new TestIdentityUser { Id = 1 });
         mocks.LoginProtection
-            .Setup(x => x.CheckLockoutAsync("password-change:1", It.IsAny<CancellationToken>()))
+            .Setup(x => x.CheckLockoutAsync("password-change:1", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure(Error.TooManyRequests("Auth.TooManyAttempts", "Too many attempts.")));
 
         Result result = await sut.HandleAsync(new TestChangePasswordCommand(1, new ChangePasswordRequest("old", "new")));
@@ -194,7 +194,7 @@ public sealed class ChangePasswordHandlerBaseTests
         await sut.HandleAsync(new TestChangePasswordCommand(1, new ChangePasswordRequest("old", "new")));
 
         mocks.LoginProtection.Verify(
-            x => x.ResetFailedAttemptsAsync("password-change:1", It.IsAny<CancellationToken>()),
+            x => x.ResetFailedAttemptsAsync("password-change:1", It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -285,7 +285,7 @@ public sealed class ChangePasswordHandlerBaseTests
 
         var loginProtection = new Mock<ILoginProtectionService>();
         loginProtection
-            .Setup(x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
 
         var sut = new TestChangePasswordHandler(

@@ -94,6 +94,24 @@ A consumer test that publishes through `BrokerMessageBus` or seeds outbox or int
 is unaffected unless it configures `MessageBus:OriginSigning`. The startup validation fails on a key
 shorter than 32 characters, a `CurrentKeyId` that names no key, or Enforce with no key.
 
+### Sign-in lockout counts per client network
+
+Nothing to change for a host that signs in through `AuthControllerBase`: it already passes
+`ClientIpAddress`, which is the caller's address when the forwarded-headers step runs (the service
+pipeline's does; a custom host behind a proxy must call `UseForwardedHeaders` first, or every caller
+shares the proxy's network). What changes:
+
+- A lockout tripped from one network (IPv4 /24, IPv6 /64) refuses only that network. The account is
+  locked everywhere only at `LoginProtection:MaxFailedAttemptsPerAccount` failures (default 50 in
+  `FailedAttemptWindowMinutes`); keep it well above `MaxFailedAttempts`.
+- A password reset or an email-confirmation claim clears the per-account count and the
+  unknown-network bucket. A lockout on a specific network is not lifted by them; it expires on its
+  own, after `MaxLockoutSeconds` at most.
+- Code that calls `ILoginProtectionService` directly gets CS0618 on the email-only overloads under
+  `TreatWarningsAsErrors`: pass the client address (or `clientIpAddress: null` where there is none).
+  A test that mocks the interface sets up the three-argument overloads, since a loose mock answers the
+  unconfigured ones with a null result. An implementation of the interface keeps compiling unchanged.
+
 ### Native OAuth completions require PKCE
 
 **Breaking:** when the OAuth completion would redirect to a custom scheme listed in

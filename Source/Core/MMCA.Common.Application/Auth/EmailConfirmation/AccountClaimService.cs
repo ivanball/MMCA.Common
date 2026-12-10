@@ -33,7 +33,10 @@ public sealed class AccountClaimService(
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        var lockout = await loginProtection.CheckLockoutAsync(email, cancellationToken).ConfigureAwait(false);
+        // No client address reaches a claim (it runs as a command), so it counts in the account's
+        // unknown-network bucket. Not an anonymous lockout lever: the caller already presented the
+        // emailed confirmation token.
+        var lockout = await loginProtection.CheckLockoutAsync(email, clientIpAddress: null, cancellationToken).ConfigureAwait(false);
         if (lockout.IsFailure)
         {
             return lockout;
@@ -44,7 +47,7 @@ public sealed class AccountClaimService(
             return Result.Success();
         }
 
-        await loginProtection.IncrementFailedAttemptsAsync(email, cancellationToken).ConfigureAwait(false);
+        await loginProtection.IncrementFailedAttemptsAsync(email, clientIpAddress: null, cancellationToken).ConfigureAwait(false);
         return Result.Failure(
             Error.Unauthorized("Auth.InvalidCredentials", "The password is incorrect.", nameof(VerifyCurrentPasswordAsync)));
     }
@@ -83,5 +86,5 @@ public sealed class AccountClaimService(
 
     /// <inheritdoc />
     public Task ClearFailedAttemptsAsync(string email, CancellationToken cancellationToken = default) =>
-        loginProtection.ResetFailedAttemptsAsync(email, cancellationToken);
+        loginProtection.ResetFailedAttemptsAsync(email, clientIpAddress: null, cancellationToken);
 }

@@ -192,7 +192,7 @@ public sealed class AuthenticationServicePasswordRehashTests
             PasswordHasher.Setup(x => x.HashPassword(It.IsAny<string>())).Returns((CurrentHash, CurrentSalt));
 
             LoginProtection
-                .Setup(x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Setup(x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Result.Success());
 
             Logger.Setup(x => x.IsEnabled(It.IsAny<LogLevel>())).Returns(true);

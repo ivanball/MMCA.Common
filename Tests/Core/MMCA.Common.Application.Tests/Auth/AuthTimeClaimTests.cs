@@ -169,7 +169,7 @@ public sealed class AuthTimeClaimTests
                 .Returns(true);
             var loginProtection = new Mock<ILoginProtectionService>();
             loginProtection
-                .Setup(x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Setup(x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Result.Success());
 
             Sut = new ConfirmableAuthenticationService(

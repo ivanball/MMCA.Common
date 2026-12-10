@@ -117,7 +117,9 @@ public abstract partial class ResetPasswordHandlerBase<TUser, TCommand>(
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         // A user who reset the password because of a lockout must not stay locked out.
-        await loginProtection.ResetFailedAttemptsAsync(request.Email, cancellationToken).ConfigureAwait(false);
+        // The command carries no client address: this clears the per-account ceiling and the
+        // unknown-network bucket, and a per-network lockout simply expires (MaxLockoutSeconds at most).
+        await loginProtection.ResetFailedAttemptsAsync(request.Email, clientIpAddress: null, cancellationToken).ConfigureAwait(false);
 
         PasswordResetCompleted(logger, userId);
         return result;

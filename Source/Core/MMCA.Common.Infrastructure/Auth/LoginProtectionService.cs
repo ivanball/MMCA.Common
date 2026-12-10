@@ -8,7 +8,6 @@ using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.RateLimiting;
 using MMCA.Common.Shared.Abstractions;
-using MMCA.Common.Shared.ValueObjects.Contact;
 
 namespace MMCA.Common.Infrastructure.Auth;
 
@@ -17,8 +16,10 @@ namespace MMCA.Common.Infrastructure.Auth;
 /// (atomic, fixed window) and the lockout flag and its expiry in <see cref="ICacheService"/>.
 /// <list type="bullet">
 ///   <item><b>Login lockout</b>: after <see cref="LoginProtectionSettings.MaxFailedAttempts"/>
-///     consecutive failures, applies exponential backoff lockout (1s, 2s, 4s, ...)
-///     capped at <see cref="LoginProtectionSettings.MaxLockoutSeconds"/>.</item>
+///     failures of one account from one client network (IPv4 /24, IPv6 /64), applies exponential
+///     backoff lockout (1s, 2s, 4s, ...) capped at <see cref="LoginProtectionSettings.MaxLockoutSeconds"/>
+///     to that network only, and after <see cref="LoginProtectionSettings.MaxFailedAttemptsPerAccount"/>
+///     failures from any networks, to the account everywhere (STRIDE-D-002).</item>
 ///   <item><b>Registration rate limit</b>: limits registrations per IP address within a
 ///     configurable time window.</item>
 /// </list>
@@ -60,7 +61,8 @@ public sealed partial class LoginProtectionService(
     private static readonly Meter AuthMeter = new(AuthMeterName);
 
     /// <summary>
-    /// One increment per account entering lockout, untagged: never an address, a key hash or a client IP.
+    /// One increment per lockout entered, tagged only with its scope (<c>network</c> or <c>account</c>):
+    /// never an address, a key hash or a client IP.
     /// </summary>
     private static readonly Counter<long> Lockouts = AuthMeter.CreateCounter<long>(
         "mmca.auth.lockout",
@@ -70,179 +72,6 @@ public sealed partial class LoginProtectionService(
     private readonly LoginProtectionSettings _settings = settings.Value;
     private readonly ILogger _logger = logger ?? NullLogger<LoginProtectionService>.Instance;
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
-
-    /// <summary>
-    /// Normalizes the supplied address the same way <see cref="Email"/> does before it is used in a
-    /// counter key. Without this the keys are built from raw request input while the user lookup
-    /// runs against the normalized value object, so <c>User@x.com</c>, <c>user@x.com</c> and
-    /// <c>" user@x.com "</c> resolve to one account but get independent attempt counters and
-    /// lockouts: an attacker defeats the ADR-029 backoff just by varying capitalization.
-    /// A malformed address (which never matches a user, but still increments a counter) falls back
-    /// to the same trim-and-lowercase shape so its attempts collapse onto one key too.
-    /// </summary>
-    private static string LockoutKey(string email) => $"login:lockout:{EmailIdentity.KeySegment(email)}";
-
-    private static string AttemptsKey(string email) => $"login:attempts:{EmailIdentity.KeySegment(email)}";
-
-    /// <summary>
-    /// When the lockout ends, as Unix milliseconds. A separate key rather than a richer value under
-    /// <see cref="LockoutKey"/>: a lockout flag already cached as <see langword="true"/> must keep reading as
-    /// locked, and the shared-store read drops an entry it cannot deserialize as the requested type.
-    /// </summary>
-    private static string LockoutUntilKey(string email) => $"login:lockout-until:{EmailIdentity.KeySegment(email)}";
-
-    /// <summary>
-    /// The lockout as a counter that lives for the lockout's length, so it survives a cache outage
-    /// the way the attempt counter does (counted in this process on a Redis fault).
-    /// </summary>
-    private static string LockoutMarkerKey(string email) => $"login:lockout-mark:{EmailIdentity.KeySegment(email)}";
-
-    /// <inheritdoc />
-    public async Task<Result> CheckLockoutAsync(string email, CancellationToken cancellationToken = default)
-    {
-        var lockoutKey = LockoutKey(email);
-        bool isLockedOut;
-        TimeSpan? retryAfter = null;
-        try
-        {
-            // Read from the shared store, never from this replica's L1 copy: a reset clears only the
-            // resetting replica's L1, so a local read would keep another replica locking the account
-            // out for up to the local cache duration after the lockout was lifted.
-            isLockedOut = await cacheService.GetFromSharedStoreAsync<bool?>(lockoutKey, cancellationToken).ConfigureAwait(false) ?? false;
-
-            // The expiry is read only for an account that is locked, so an unlocked sign-in costs
-            // the same single read as before.
-            if (isLockedOut)
-            {
-                var lockedUntil = await cacheService.GetFromSharedStoreAsync<long?>(LockoutUntilKey(email), cancellationToken).ConfigureAwait(false);
-                retryAfter = RemainingLockout(lockedUntil);
-            }
-        }
-        catch (Exception ex) when (IsCacheOutage(ex, cancellationToken))
-        {
-            LogCacheUnavailable(_logger, nameof(CheckLockoutAsync), ex);
-            isLockedOut = false;
-        }
-
-        // The flag can be absent because the cache is down (the shipped cache answers a miss), so the
-        // counter-store marker decides too. Read only when the flag says unlocked.
-        if (!isLockedOut && !await IsMarkedLockedOutAsync(email, cancellationToken).ConfigureAwait(false))
-        {
-            return Result.Success();
-        }
-
-        var lockedOut = Error.TooManyRequests(
-            "Auth.TooManyAttempts",
-            "Too many failed login attempts. Please try again later.",
-            nameof(CheckLockoutAsync));
-        return Result.Failure(lockedOut with { RetryAfter = retryAfter });
-    }
-
-    /// <summary>
-    /// Whether the counter-store lockout marker is live. A counter store that fails too answers
-    /// <see langword="false"/>: with both stores down the check fails open rather than refusing everyone.
-    /// </summary>
-    private async Task<bool> IsMarkedLockedOutAsync(string email, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await counterStore.GetAsync(LockoutMarkerKey(email), cancellationToken).ConfigureAwait(false) > 0;
-        }
-        catch (Exception ex) when (IsCacheOutage(ex, cancellationToken))
-        {
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// The time left until <paramref name="lockedUntilUnixMilliseconds"/>, or <see langword="null"/>
-    /// when no expiry was stored (a lockout written before the expiry key existed) or it has already
-    /// passed while the flag lives on. A zero hint would tell the client to retry into the lockout.
-    /// </summary>
-    private TimeSpan? RemainingLockout(long? lockedUntilUnixMilliseconds)
-    {
-        if (lockedUntilUnixMilliseconds is not { } until)
-        {
-            return null;
-        }
-
-        var remaining = DateTimeOffset.FromUnixTimeMilliseconds(until) - _timeProvider.GetUtcNow();
-        return remaining > TimeSpan.Zero ? remaining : null;
-    }
-
-    /// <inheritdoc />
-    public async Task IncrementFailedAttemptsAsync(string email, CancellationToken cancellationToken = default)
-    {
-        // Atomic in the counter store, so a burst of genuinely concurrent guesses counts every one,
-        // and the window is fixed by the first failure: later failures never extend it.
-        try
-        {
-            var newCount = await counterStore.IncrementAsync(
-                AttemptsKey(email),
-                TimeSpan.FromMinutes(_settings.FailedAttemptWindowMinutes),
-                cancellationToken).ConfigureAwait(false);
-
-            if (_logger.IsEnabled(LogLevel.Information))
-            {
-                var keyHash = LogKeyHash(email);
-                LogFailedAttemptRecorded(_logger, keyHash, newCount);
-            }
-
-            if (newCount >= _settings.MaxFailedAttempts)
-            {
-                var excessAttempts = (int)Math.Min(newCount - _settings.MaxFailedAttempts, int.MaxValue);
-
-                // Clamp the shift exponent: C# masks int shift counts to 5 bits, so 1 << 31 is negative
-                // and 1 << 32 wraps back to 1, silently shrinking (or negating) the lockout TTL for a
-                // sufficiently persistent attacker. 1 << 30 already exceeds any permitted
-                // MaxLockoutSeconds (range caps at 3600), so deep excess always lands on the cap.
-                var lockoutSeconds = Math.Min(1 << Math.Min(excessAttempts, 30), _settings.MaxLockoutSeconds);
-                var lockoutDuration = TimeSpan.FromSeconds(lockoutSeconds);
-
-                // The marker first, so a cache that throws on the flag write still leaves a lockout.
-                // Reset before the increment: a fixed-window counter keeps the first window, and this
-                // lockout's length is the one that counts.
-                await counterStore.ResetAsync(LockoutMarkerKey(email), cancellationToken).ConfigureAwait(false);
-                await counterStore.IncrementAsync(LockoutMarkerKey(email), lockoutDuration, cancellationToken).ConfigureAwait(false);
-                await cacheService.SetAsync(LockoutKey(email), true, lockoutDuration, cancellationToken).ConfigureAwait(false);
-                await cacheService.SetAsync(
-                    LockoutUntilKey(email),
-                    _timeProvider.GetUtcNow().Add(lockoutDuration).ToUnixTimeMilliseconds(),
-                    lockoutDuration,
-                    cancellationToken).ConfigureAwait(false);
-
-                // Only the attempt that first reaches the threshold logs the lockout Warning and counts
-                // it on mmca.auth.lockout, so a credential-stuffing run that keeps guessing past it adds
-                // one lockout line and one increment per locked account. Each failed attempt still
-                // writes its own Information line above.
-                if (newCount == _settings.MaxFailedAttempts)
-                {
-                    LogLockoutTripped(_logger, LogKeyHash(email), lockoutSeconds);
-                    Lockouts.Add(1);
-                }
-            }
-        }
-        catch (Exception ex) when (IsCacheOutage(ex, cancellationToken))
-        {
-            LogCacheUnavailable(_logger, nameof(IncrementFailedAttemptsAsync), ex);
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task ResetFailedAttemptsAsync(string email, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            await counterStore.ResetAsync(AttemptsKey(email), cancellationToken).ConfigureAwait(false);
-            await counterStore.ResetAsync(LockoutMarkerKey(email), cancellationToken).ConfigureAwait(false);
-            await cacheService.RemoveAsync(LockoutKey(email), cancellationToken).ConfigureAwait(false);
-            await cacheService.RemoveAsync(LockoutUntilKey(email), cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsCacheOutage(ex, cancellationToken))
-        {
-            LogCacheUnavailable(_logger, nameof(ResetFailedAttemptsAsync), ex);
-        }
-    }
 
     /// <inheritdoc />
     public async Task<Result> CheckRegistrationRateLimitAsync(string? ipAddress, CancellationToken cancellationToken = default)
@@ -342,6 +171,6 @@ public sealed partial class LoginProtectionService(
     private static partial void LogFailedAttemptRecorded(ILogger logger, string keyHash, long attemptCount);
 
     // A truncated hash of the protection key, never the key or the address it is derived from.
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Login protection lockout tripped for key {KeyHash}; locked out for {LockoutSeconds}s")]
-    private static partial void LogLockoutTripped(ILogger logger, string keyHash, int lockoutSeconds);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Login protection lockout tripped for key {KeyHash}; locked out for {LockoutSeconds}s ({LockoutScope} scope)")]
+    private static partial void LogLockoutTripped(ILogger logger, string keyHash, int lockoutSeconds, string lockoutScope);
 }

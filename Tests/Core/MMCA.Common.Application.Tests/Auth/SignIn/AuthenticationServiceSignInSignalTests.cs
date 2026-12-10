@@ -140,7 +140,7 @@ public sealed class AuthenticationServiceSignInSignalTests
                 break;
             case "locked-out":
                 harness.LoginProtection
-                    .Setup(x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                    .Setup(x => x.CheckLockoutAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
                     .ReturnsAsync(Result.Failure(Error.TooManyRequests("Auth.TooManyAttempts", "Too many failed login attempts.")));
                 break;
             case "second-factor-missing":
