@@ -103,9 +103,17 @@ public sealed class OAuthControllerBaseTests
             .Setup(x => x.AuthenticateAsync(It.IsAny<HttpContext>(), ExternalAuthExtensions.ExternalLoginScheme))
             .ReturnsAsync(result);
 
-    private static AuthenticateResult SuccessfulAuthentication(ClaimsPrincipal principal, string returnUrl = "/")
+    // The RFC 7636 appendix B S256 challenge: a native completion is refused without one (STRIDE-S-008).
+    private const string NativeCodeChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+
+    private static AuthenticateResult SuccessfulAuthentication(ClaimsPrincipal principal, string returnUrl = "/", string? codeChallenge = null)
     {
         var properties = new AuthenticationProperties { Items = { ["returnUrl"] = returnUrl } };
+        if (codeChallenge is not null)
+        {
+            properties.Items["codeChallenge"] = codeChallenge;
+        }
+
         return AuthenticateResult.Success(
             new AuthenticationTicket(principal, properties, ExternalAuthExtensions.ExternalLoginScheme));
     }
@@ -510,7 +518,7 @@ public sealed class OAuthControllerBaseTests
     {
         var (sut, mocks) = CreateSut(allowedReturnUrlSchemes: ["myapp"]);
         SetupExternalAuthentication(mocks, SuccessfulAuthentication(
-            CreatePrincipal(), returnUrl: "myapp://oauth-complete"));
+            CreatePrincipal(), returnUrl: "myapp://oauth-complete", codeChallenge: NativeCodeChallenge));
         mocks.AuthService
             .Setup(x => x.ExternalLoginAsync(
                 It.IsAny<string>(),
@@ -534,12 +542,29 @@ public sealed class OAuthControllerBaseTests
         code.Should().HaveLength(64).And.MatchRegex("^[0-9A-F]{64}$");
     }
 
+    // STRIDE-S-008 (RFC 8252 section 8.1): any app registered for a custom scheme can capture the
+    // redirect, so a native completion without an S256 challenge mints nothing it could redeem.
+    [Fact]
+    public async Task CompleteAsync_WithAllowListedSchemeAndNoCodeChallenge_RefusesBeforeSignInOrMintingACode()
+    {
+        var (sut, mocks) = CreateSut(allowedReturnUrlSchemes: ["myapp"]);
+        SetupExternalAuthentication(mocks, SuccessfulAuthentication(
+            CreatePrincipal(), returnUrl: "myapp://oauth-complete"));
+
+        var result = await sut.CompleteAsync();
+
+        result.Should().BeOfType<RedirectResult>()
+            .Which.Url.Should().Be("myapp://oauth-complete?error=code_challenge_required");
+        mocks.AuthService.VerifyNoOtherCalls();
+        mocks.CacheService.VerifyNoOtherCalls();
+    }
+
     [Fact]
     public async Task CompleteAsync_SchemeMatchIsCaseInsensitive()
     {
         var (sut, mocks) = CreateSut(allowedReturnUrlSchemes: ["MyApp"]);
         SetupExternalAuthentication(mocks, SuccessfulAuthentication(
-            CreatePrincipal(), returnUrl: "myapp://oauth-complete"));
+            CreatePrincipal(), returnUrl: "myapp://oauth-complete", codeChallenge: NativeCodeChallenge));
         mocks.AuthService
             .Setup(x => x.ExternalLoginAsync(
                 It.IsAny<string>(),
@@ -612,7 +637,7 @@ public sealed class OAuthControllerBaseTests
     {
         var (sut, mocks) = CreateSut(allowedReturnUrlSchemes: ["myapp"]);
         SetupExternalAuthentication(mocks, SuccessfulAuthentication(
-            CreatePrincipal(), returnUrl: "myapp://oauth-complete"));
+            CreatePrincipal(), returnUrl: "myapp://oauth-complete", codeChallenge: NativeCodeChallenge));
         mocks.AuthService
             .Setup(x => x.ExternalLoginAsync(
                 It.IsAny<string>(),
@@ -636,7 +661,7 @@ public sealed class OAuthControllerBaseTests
     {
         var (sut, mocks) = CreateSut(allowedReturnUrlSchemes: ["myapp"]);
         SetupExternalAuthentication(mocks, SuccessfulAuthentication(
-            CreatePrincipal(providerKey: null), returnUrl: "myapp://oauth-complete"));
+            CreatePrincipal(providerKey: null), returnUrl: "myapp://oauth-complete", codeChallenge: NativeCodeChallenge));
 
         var result = await sut.CompleteAsync();
 

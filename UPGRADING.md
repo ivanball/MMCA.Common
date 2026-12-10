@@ -32,6 +32,61 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [1.343.0] - 2026-12-09
+
+### Passkey delete requires a recent sign-in
+
+`DELETE /auth/passkeys/{id}` (`PasskeysControllerBase.DeleteAsync`) now answers **403** with the
+error code `Passkeys.StepUpRequired` when the access token's sign-in (`auth_time`) is older than the
+step-up window (`PasskeyStepUp.MaxSignInAge`, 10 minutes), or carries no `auth_time`. It is the same check, window and code that registering a
+passkey already uses.
+
+- A client that already handles a refused registration (sign the user in again, then retry) needs
+  no change: route the delete failure through the same handler. The `MMCA.Common.UI`
+  `PasskeysPanel` already does.
+- A client that treats every non-2xx delete as a generic error should look for the
+  `Passkeys.StepUpRequired` code and prompt for a fresh sign-in.
+- Renaming a passkey (`PATCH /auth/passkeys/{id}`) is not affected.
+
+### Passkey origins: https outside loopback, and inside the relying party
+
+**Breaking:** with `Passkeys:Enabled` true, `AddPasskeys` now refuses at startup (an
+`OptionsValidationException` naming `Passkeys:Origins`):
+
+- an `http` origin whose host is not loopback. `http` stays allowed for `localhost`, any
+  `*.localhost` name, `127.0.0.1` and `[::1]`, in every environment;
+- an origin whose host is neither `Passkeys:RelyingPartyId` nor a subdomain of it (for
+  `RelyingPartyId` `example.com`: `https://example.com` and `https://app.example.com` pass,
+  `https://example.org` and `https://example.com.attacker.test` fail).
+
+The fix:
+
+1. Serve the ceremony pages over https and list the `https://` origin. For local development on
+   a name other than localhost, use a `*.localhost` name or the ASP.NET Core development
+   certificate.
+2. Remove any origin outside the relying party. Browsers already refuse a ceremony whose `rp.id`
+   is not the origin's host or a parent of it, so such an origin never worked.
+
+### Native OAuth completions require PKCE
+
+**Breaking:** when the OAuth completion would redirect to a custom scheme listed in
+`OAuth:AllowedReturnUrlSchemes`, the challenge request must carry an S256 proof key.
+Otherwise the completion redirects to `<native callback>?error=code_challenge_required`, and the
+user is not signed in.
+
+The fix for a native client:
+
+1. Generate a random `code_verifier` (43 to 128 characters of `[A-Za-z0-9-._~]`) for each
+   sign-in attempt.
+2. Start the challenge with `code_challenge=<base64url(SHA-256(verifier)), no padding>` and
+   `code_challenge_method=S256` on the provider login URL (for example
+   `/auth/oauth/google?returnUrl=myapp://oauth-complete&code_challenge=...&code_challenge_method=S256`).
+3. Send the same verifier as `codeVerifier` in the `POST /auth/oauth/exchange` body.
+
+`MMCA.Common.UI.Maui`'s `MauiExternalAuthBroker` already does all three. Web completions (to
+`OAuth:UIBaseUrl`) do not need PKCE and are unchanged. A consumer test that drives a native
+completion through `CompleteAsync` must put a `codeChallenge` item on the ticket's properties.
+
 ## [1.342.0] - 2026-12-08
 
 **Behavior change (entity controllers):** the built-in `UpdateAsync` (`CrudEntityControllerBase`) and `DeleteAsync` (`AggregateRootEntityControllerBase`) now refuse an entity the caller's read specification excludes, answering 404 as `GET {id}` does, and send no command. Nothing changes for a controller that overrides neither `GetReadSpecificationAsync` nor `GetExportSpecification`, or for a caller whose specification is `null`.

@@ -222,10 +222,12 @@ jobs:
             ./sbom/*.cdx.json
 
       # Installs the CLI that runs `dotnet nuget push`. Nothing is checked out in this job, so no
-      # global.json, nuget.config or MSBuild file of the repository is read.
+      # global.json, nuget.config or MSBuild file of the repository is read. The exact SDK global.json
+      # pins, never a floating 11.0.x: this job holds the publishing identity, so it takes no SDK
+      # that nobody has built with (SampleDeploymentObservabilityTests keeps the two in step).
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
-          dotnet-version: 11.0.x
+          dotnet-version: 11.0.101
 
       # Both keys reach the command through env, never spliced into the script text (the
       # lint-workflows rule this repository's ci.yml runs over its own workflows).
@@ -482,10 +484,12 @@ jobs:
             ./sbom-maui/*.cdx.json
 
       # Installs the CLI that runs `dotnet nuget push`. Nothing is checked out in this job, so no
-      # global.json, nuget.config or MSBuild file of the repository is read.
+      # global.json, nuget.config or MSBuild file of the repository is read. The exact SDK global.json
+      # pins, never a floating 11.0.x: this job holds the publishing identity, so it takes no SDK
+      # that nobody has built with (SampleDeploymentObservabilityTests keeps the two in step).
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
-          dotnet-version: 11.0.x
+          dotnet-version: 11.0.101
 
       # Keys through env, as in the `publish` job.
       - name: Push to GitHub Packages

@@ -28,6 +28,7 @@ public sealed class LoginProtectionServiceTests
     private static readonly string AttemptsKey = $"login:attempts:{EmailIdentity.KeySegment(TestEmail)}";
     private static readonly string LockoutKey = $"login:lockout:{EmailIdentity.KeySegment(TestEmail)}";
     private static readonly string LockoutUntilKey = $"login:lockout-until:{EmailIdentity.KeySegment(TestEmail)}";
+    private static readonly string LockoutMarkerKey = $"login:lockout-mark:{EmailIdentity.KeySegment(TestEmail)}";
 
     // ── Lockout check ──
     [Fact]
@@ -506,6 +507,60 @@ public sealed class LoginProtectionServiceTests
         result.IsSuccess.Should().BeTrue("an unreachable cache holds no lockout, so sign-in proceeds");
     }
 
+    // STRIDE-S-003: the shipped cache answers a miss and drops a write on an outage, so a lockout kept
+    // only there lapsed for the outage's length while the attempt counter kept counting locally.
+    [Fact]
+    public async Task ALockoutTrippedWhileTheCacheFailsSoft_StillRefusesTheNextSignIn()
+    {
+        var counters = new FakeCacheService();
+        var sut = new LoginProtectionService(new SoftOutageCache(), counters, Options.Create(new LoginProtectionSettings { MaxFailedAttempts = 2 }));
+
+        await sut.IncrementFailedAttemptsAsync(TestEmail);
+        await sut.IncrementFailedAttemptsAsync(TestEmail);
+        Result result = await sut.CheckLockoutAsync(TestEmail);
+
+        result.IsFailure.Should().BeTrue("the lockout is recorded in the counter store, which counts locally through the outage");
+        result.Errors.Single().Code.Should().Be("Auth.TooManyAttempts");
+    }
+
+    [Fact]
+    public async Task ALockoutTrippedWhileTheCacheThrows_StillRefusesTheNextSignIn()
+    {
+        var counters = new FakeCacheService();
+        var cache = new ThrowingCacheService(new InvalidOperationException("It was not possible to connect to the redis server(s)."));
+        var sut = new LoginProtectionService(cache, counters, Options.Create(new LoginProtectionSettings { MaxFailedAttempts = 2 }));
+
+        await sut.IncrementFailedAttemptsAsync(TestEmail);
+        await sut.IncrementFailedAttemptsAsync(TestEmail);
+        Result result = await sut.CheckLockoutAsync(TestEmail);
+
+        result.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AResetWhileTheCacheFailsSoft_LiftsTheCounterStoreLockout()
+    {
+        var counters = new FakeCacheService();
+        var sut = new LoginProtectionService(new SoftOutageCache(), counters, Options.Create(new LoginProtectionSettings { MaxFailedAttempts = 2 }));
+        await sut.IncrementFailedAttemptsAsync(TestEmail);
+        await sut.IncrementFailedAttemptsAsync(TestEmail);
+
+        await sut.ResetFailedAttemptsAsync(TestEmail);
+        Result result = await sut.CheckLockoutAsync(TestEmail);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ALockout_LivesInTheCounterStoreForTheLockoutsLength()
+    {
+        var (sut, cache) = CreateSut(maxFailedAttempts: 1);
+
+        await sut.IncrementFailedAttemptsAsync(TestEmail);
+
+        cache.Ttls[LockoutMarkerKey].Should().Be(TimeSpan.FromSeconds(1));
+    }
+
     [Fact]
     public async Task CheckRegistrationRateLimitAsync_WhenTheCacheIsDown_ReturnsSuccess()
     {
@@ -847,6 +902,32 @@ public sealed class LoginProtectionServiceTests
 
             return Task.CompletedTask;
         }
+    }
+
+    /// <summary>
+    /// An <see cref="ICacheService"/> over an unreachable Redis, the way the shipped two-level cache
+    /// behaves: every read answers a miss and every write is dropped, with no exception.
+    /// </summary>
+    private sealed class SoftOutageCache : ICacheService
+    {
+        public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default) => Task.FromResult<T?>(default);
+
+        public Task<T?> GetFromSharedStoreAsync<T>(string key, CancellationToken cancellationToken = default) => Task.FromResult<T?>(default);
+
+        public Task<(bool Found, T? Value)> TryGetAsync<T>(string key, CancellationToken cancellationToken = default) =>
+            Task.FromResult<(bool Found, T? Value)>((false, default));
+
+        public Task SetAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task RemoveAsync(string key, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task RemoveByPrefixAsync(string prefix, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task<T> GetOrCreateAsync<T>(
+            string key,
+            Func<CancellationToken, Task<T>> factory,
+            TimeSpan? expiration = null,
+            CancellationToken cancellationToken = default) => factory(cancellationToken);
     }
 
     /// <summary>

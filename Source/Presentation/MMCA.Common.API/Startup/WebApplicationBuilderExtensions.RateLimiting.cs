@@ -198,9 +198,9 @@ public static partial class WebApplicationBuilderExtensions
     /// unattributable bucket), the key the per-tool limit in <c>MMCA.Common.Mcp</c> uses too.
     /// </summary>
     /// <remarks>
-    /// An unattributable caller (null IP: an in-process host) is limited in one shared bucket rather
-    /// than waved through, so the endpoint and the per-tool limit agree on who a caller is and
-    /// neither fails open. Internal so the key selection is unit-testable via <c>InternalsVisibleTo</c>.
+    /// An unattributable caller (null IP: an in-process host) shares one limited bucket, and a Redis
+    /// fault counts in this process (an MCP call can drive a paid model), so neither limit fails open.
+    /// Internal so the key selection is unit-testable via <c>InternalsVisibleTo</c>.
     /// </remarks>
     internal static RateLimitPartition<string> McpRateLimitPartition(HttpContext httpContext, RateLimitingSettings settings) =>
         CreateLimitedPartition(
@@ -210,7 +210,7 @@ public static partial class WebApplicationBuilderExtensions
             permitLimit: settings.McpPermitLimit,
             queueLimit: 0,
             settings,
-            countLocallyOnRedisFault: false);
+            countLocallyOnRedisFault: true);
 
     /// <summary>
     /// The namespace that qualifies a distributed rate-limit key: the configured
@@ -275,8 +275,8 @@ public static partial class WebApplicationBuilderExtensions
     /// <param name="countLocallyOnRedisFault">
     /// What a Redis fault does to a partition on the shared counter. False fails open (the request is
     /// permitted, capacity protection never rejects a healthy request); true counts in this process
-    /// for the outage, which the <c>auth-ip</c> policy takes because a login throttle that fails open
-    /// for an outage's length is a worse trade than one that stays local.
+    /// for the outage, which the <c>auth-ip</c> and <c>mcp</c> limits take: a login throttle, or a
+    /// limit on expensive calls, that fails open for an outage's length is worse than one kept local.
     /// </param>
     /// <returns>The partition.</returns>
     internal static RateLimitPartition<string> CreateLimitedPartition(

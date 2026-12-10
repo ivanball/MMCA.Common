@@ -48,6 +48,65 @@ public sealed class AddPasskeysTests
         act.Should().Throw<OptionsValidationException>().WithMessage("*Passkeys:Origins*");
     }
 
+    // STRIDE-S-007: a ceremony page served over plain http on a real host can be rewritten in transit.
+    [Theory]
+    [InlineData("http://app.example.com")]
+    [InlineData("http://10.0.0.5")]
+    public void Enabled_WithAnHttpOriginOnANonLoopbackHost_FailsValidation(string origin)
+    {
+        var values = Valid();
+        values["Passkeys:RelyingPartyId"] = origin.Contains("10.0.0.5", StringComparison.Ordinal) ? "10.0.0.5" : "example.com";
+        values["Passkeys:Origins:0"] = origin;
+
+        var act = () => Resolve(values).GetRequiredService<IOptions<PasskeySettings>>().Value;
+
+        act.Should().Throw<OptionsValidationException>().WithMessage("*Passkeys:Origins*not loopback*");
+    }
+
+    [Theory]
+    [InlineData("localhost", "http://localhost:5000")]
+    [InlineData("app.localhost", "http://app.localhost:5000")]
+    [InlineData("127.0.0.1", "http://127.0.0.1:5000")]
+    [InlineData("::1", "http://[::1]:5000")]
+    public void Enabled_WithAnHttpOriginOnLoopback_IsAccepted(string relyingPartyId, string origin)
+    {
+        var values = Valid();
+        values["Passkeys:RelyingPartyId"] = relyingPartyId;
+        values["Passkeys:Origins:0"] = origin;
+
+        var act = () => Resolve(values).GetRequiredService<IOptions<PasskeySettings>>().Value;
+
+        act.Should().NotThrow();
+    }
+
+    [Theory]
+    [InlineData("https://example.com")]
+    [InlineData("https://app.example.com")]
+    [InlineData("https://a.b.example.com:8443")]
+    public void Enabled_WithAnOriginOnTheRelyingPartyOrASubdomain_IsAccepted(string origin)
+    {
+        var values = Valid();
+        values["Passkeys:Origins:0"] = origin;
+
+        var act = () => Resolve(values).GetRequiredService<IOptions<PasskeySettings>>().Value;
+
+        act.Should().NotThrow();
+    }
+
+    [Theory]
+    [InlineData("https://example.org")]
+    [InlineData("https://notexample.com")]
+    [InlineData("https://example.com.attacker.test")]
+    public void Enabled_WithAnOriginOutsideTheRelyingParty_FailsValidationNamingTheKey(string origin)
+    {
+        var values = Valid();
+        values["Passkeys:Origins:0"] = origin;
+
+        var act = () => Resolve(values).GetRequiredService<IOptions<PasskeySettings>>().Value;
+
+        act.Should().Throw<OptionsValidationException>().WithMessage("*Passkeys:RelyingPartyId*subdomain*");
+    }
+
     [Fact]
     public void Enabled_WithEveryValue_ResolvesAnEnabledService()
     {

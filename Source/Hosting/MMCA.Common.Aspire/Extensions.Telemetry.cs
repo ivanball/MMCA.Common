@@ -44,13 +44,12 @@ public static partial class Extensions
 
     /// <summary>
     /// Gets every meter the MMCA.Common packages publish, the one list <c>AddServiceDefaults</c>
-    /// subscribes: outbox counters and dispatch lag; CQRS RED histograms plus query cache hit/miss;
-    /// the idempotency filter's replay, conflict and degraded counters; the recurring scheduler's run
-    /// outcomes, duration and schedule lag; the broker transport's consumer faults and outbox
-    /// circuit-breaker openings; the output-cache eviction consumer's failed tag evictions; the
-    /// swallowed failures of best-effort side effects; the internal-command queue's completions,
-    /// dead letters, latency and backlog; the optimistic-concurrency conflicts the API answers; the
-    /// password sign-in outcomes; and the optional AI package's token spend and call duration.
+    /// subscribes: outbox counters and dispatch lag; CQRS RED histograms and query cache hit/miss;
+    /// idempotency replay, conflict and degraded counts; scheduler run outcomes, duration and lag;
+    /// broker consumer faults and outbox circuit-breaker openings; failed output-cache tag evictions;
+    /// swallowed best-effort failures; internal-command completions, dead letters, latency and
+    /// backlog; optimistic-concurrency conflicts; password sign-in outcomes; MCP tool calls and
+    /// refusals; and the optional AI package's token spend and call duration.
     /// </summary>
     /// <remarks>
     /// Literal names, because this package references none of the defining assemblies (the AI one is
@@ -70,6 +69,7 @@ public static partial class Extensions
         "MMCA.Common.InternalCommands",
         "MMCA.Common.Persistence",
         "MMCA.Common.Auth",
+        "MMCA.Common.Mcp",
         AiTelemetryName,
     ];
 

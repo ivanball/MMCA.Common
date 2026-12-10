@@ -5,9 +5,16 @@
 # reflection over the controllers under test. The test-support PACKAGES under
 # Source/Hosting/MMCA.Common.Testing* ship to consumers and stay scanned.
 #
+# It also skips build/, the repo's own developer and CI tools (facts, perfgate, consumer-check,
+# publicapi, LocalSource). None of them is packed or shipped. Their only input is the caller's own
+# command line, so Snyk's command-line taint findings there (CommandInjection on a fixed
+# `git describe` with UseShellExecute=false, PathTraversal on the results or repo directory the
+# caller names) describe the caller attacking themselves.
+#
 # The `exclude` section is honored by Snyk Code in the CLI and the IDE extensions. An `ignore`
 # entry would not suppress a Snyk Code finding, so none is used here.
 version: v1.25.1
 exclude:
   global:
     - Tests/**
+    - build/**

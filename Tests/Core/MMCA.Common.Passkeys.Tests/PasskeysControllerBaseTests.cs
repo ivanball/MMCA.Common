@@ -236,6 +236,55 @@ public sealed class PasskeysControllerBaseTests
         host.Store.Rows.Should().ContainSingle();
     }
 
+    // == Deleting a passkey needs the same recent sign-in as registering one ==
+    [Fact]
+    public async Task Delete_WhenTheSignInIsTwentyMinutesOld_IsRefused_EvenWithMfa()
+    {
+        await using var host = await PasskeyTestHost.StartAsync();
+        host.Users.Add(UserId, hasPassword: true);
+        using var authenticator = new SoftwareAuthenticator(PasskeyTestHost.RelyingPartyId, PasskeyTestHost.Origin);
+        await RegisterAsync(host, authenticator, signCount: 0);
+        using var stale = host.SignedInClient(UserId, signedInAgo: TimeSpan.FromMinutes(20), multiFactor: AuthClaimTypes.MultiFactorMethodTotp);
+
+        using var response = await stale.DeleteAsync(Rel($"/auth/passkeys/{host.Store.Rows.Single().Id}"), Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden, "a token alone must not be able to strip the owner's passkeys");
+        (await ProblemCodeAsync(response)).Should().Be(PasskeyErrors.StepUpRequiredCode);
+        host.Store.Rows.Should().ContainSingle("the refused delete must leave the passkey in place");
+    }
+
+    [Fact]
+    public async Task Delete_WithATokenThatHasNoAuthTime_IsRefused()
+    {
+        await using var host = await PasskeyTestHost.StartAsync();
+        host.Users.Add(UserId, hasPassword: true);
+        using var authenticator = new SoftwareAuthenticator(PasskeyTestHost.RelyingPartyId, PasskeyTestHost.Origin);
+        await RegisterAsync(host, authenticator, signCount: 0);
+        using var legacy = host.SignedInClient(UserId, withAuthTime: false);
+
+        using var response = await legacy.DeleteAsync(Rel($"/auth/passkeys/{host.Store.Rows.Single().Id}"), Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden, "a token minted before auth_time shipped cannot prove a recent sign-in");
+        (await ProblemCodeAsync(response)).Should().Be(PasskeyErrors.StepUpRequiredCode);
+        host.Store.Rows.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Rename_WhenTheSignInIsTwentyMinutesOld_IsStillAllowed()
+    {
+        // Renaming changes a label only; it neither adds nor removes a way in, so it stays a plain [Authorize].
+        await using var host = await PasskeyTestHost.StartAsync();
+        host.Users.Add(UserId, hasPassword: true);
+        using var authenticator = new SoftwareAuthenticator(PasskeyTestHost.RelyingPartyId, PasskeyTestHost.Origin);
+        await RegisterAsync(host, authenticator, signCount: 0);
+        using var stale = host.SignedInClient(UserId, signedInAgo: TimeSpan.FromMinutes(20));
+
+        using var response = await stale.PatchAsJsonAsync(
+            $"/auth/passkeys/{host.Store.Rows.Single().Id}", new PasskeyRenameRequest("Work laptop"), Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     // == Registration needs a sign-in (auth_time) within the last 10 minutes ==
     [Theory]
     [InlineData("/auth/passkeys/register/options")]

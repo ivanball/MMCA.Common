@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Grpc.Core;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MMCA.Common.Grpc.Exceptions;
 using MMCA.Common.Grpc.Interceptors;
@@ -16,7 +17,8 @@ namespace MMCA.Common.Grpc.Tests;
 /// The error-carrying case keeps the shared <c>ToRpcException</c> mapping. The empty-errors case
 /// (what the message-only constructors produce) used to discard the exception message entirely and
 /// answer the placeholder "Unspecified failure", leaving the caller with a failure and no cause.
-/// It now keeps <see cref="StatusCode.Internal"/> and carries the real message: synthesizing an
+/// It now keeps <see cref="StatusCode.Internal"/> and carries the application's message (never an
+/// inner exception's, which goes to the server log instead): synthesizing an
 /// <c>Error.Failure</c> instead would have downgraded a server-side fault to
 /// <see cref="StatusCode.InvalidArgument"/>, blaming the caller.
 /// </para>
@@ -66,16 +68,49 @@ public sealed class GrpcResultExceptionInterceptorTests
     }
 
     [Fact]
-    public async Task UnaryServerHandler_WhenTheFailureHasAnInnerException_AppendsItsMessage()
+    public async Task UnaryServerHandler_WhenTheFailureHasAnInnerException_WithholdsItsMessageFromTheCaller()
     {
+        const string lowerLayerDetail = "connection to db-prod-07.internal:5432 refused";
         Func<Task> act = async () => await _sut.UnaryServerHandler<string, string>(
             "request",
             _context,
-            (_, _) => throw new ResultFailureException(Boom, new InvalidOperationException("socket closed")));
+            (_, _) => throw new ResultFailureException(Boom, new InvalidOperationException(lowerLayerDetail)));
 
         RpcException thrown = (await act.Should().ThrowAsync<RpcException>()).Which;
         thrown.StatusCode.Should().Be(StatusCode.Internal);
-        thrown.Status.Detail.Should().Be($"{Boom}: socket closed");
+        thrown.Status.Detail.Should().Be(Boom, "a lower layer's message can name hosts, paths or data");
+        thrown.Status.Detail.Should().NotContain("db-prod-07");
+    }
+
+    [Fact]
+    public async Task UnaryServerHandler_WhenTheFailureHasAnInnerException_LogsItServerSideAtWarning()
+    {
+        var logger = new CapturingLogger();
+        var sut = new GrpcResultExceptionInterceptor(logger);
+        var inner = new InvalidOperationException("socket closed");
+        Func<Task> act = async () => await sut.UnaryServerHandler<string, string>(
+            "request",
+            _context,
+            (_, _) => throw new ResultFailureException(Boom, inner));
+
+        await act.Should().ThrowAsync<RpcException>();
+
+        logger.Entries.Should().Contain(entry => entry.Level == LogLevel.Warning && ReferenceEquals(entry.Exception, inner));
+    }
+
+    [Fact]
+    public async Task UnaryServerHandler_WhenTheFailureHasNoInnerException_LogsNoWarning()
+    {
+        var logger = new CapturingLogger();
+        var sut = new GrpcResultExceptionInterceptor(logger);
+        Func<Task> act = async () => await sut.UnaryServerHandler<string, string>(
+            "request",
+            _context,
+            (_, _) => throw new ResultFailureException(Boom));
+
+        await act.Should().ThrowAsync<RpcException>();
+
+        logger.Entries.Should().NotContain(entry => entry.Level == LogLevel.Warning);
     }
 
     [Fact]
@@ -100,6 +135,20 @@ public sealed class GrpcResultExceptionInterceptorTests
             (request, _) => Task.FromResult(request + "-ok"));
 
         response.Should().Be("request-ok");
+    }
+
+    /// <summary>Records every log entry, so a test can assert on level and exception.</summary>
+    private sealed class CapturingLogger : ILogger<GrpcResultExceptionInterceptor>
+    {
+        public List<(LogLevel Level, Exception? Exception)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Entries.Add((logLevel, exception));
     }
 
     /// <summary>Minimal call context: the interceptor only reads <c>Method</c> for the log line.</summary>

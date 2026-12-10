@@ -113,15 +113,17 @@ public sealed class OAuthControllerBaseProofKeyTests
         AssertInvalidCode(second);
     }
 
+    // STRIDE-S-008 (RFC 8252 section 8.1): another app registered for the custom scheme could capture
+    // a native redirect, so a native flow without a challenge is refused before any code is minted.
     [Fact]
-    public async Task NoChallengeFlow_WithoutAVerifier_ReturnsTheTokenPairAsBefore()
+    public async Task NoChallengeFlow_NativeReturnUrl_IsRefusedBeforeAnyCodeIsMinted()
     {
         var harness = new Harness();
-        var code = await harness.SignInAsync(codeChallenge: null);
 
-        var result = await harness.ExchangeAsync(code, codeVerifier: null);
+        var redirect = await harness.CompleteAsync(codeChallenge: null);
 
-        result.Should().BeOfType<OkObjectResult>().Which.Value.Should().Be(harness.TokenPair);
+        redirect.Should().StartWith(NativeReturnUrl).And.EndWith("?error=code_challenge_required").And.NotContain("code=");
+        harness.Stored.Should().BeEmpty("a code nobody but the right app may redeem is never minted without the binding");
     }
 
     [Fact]
@@ -141,7 +143,7 @@ public sealed class OAuthControllerBaseProofKeyTests
     public async Task NoChallengeFlow_WithAVerifierPresented_IsRefusedWith400()
     {
         var harness = new Harness();
-        var code = await harness.SignInAsync(codeChallenge: null);
+        var code = await harness.SignInAsync(codeChallenge: null, returnUrl: "https://app.example.com/dashboard");
 
         var result = await harness.ExchangeAsync(code, RfcVerifier);
 

@@ -1,6 +1,8 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Options;
 using MMCA.Common.AI.Chat;
 using MMCA.Common.AI.Providers;
@@ -31,10 +33,18 @@ public sealed class AiProviderSelectionTests
             })
             .Build();
 
-    private static ServiceProvider Build(IConfiguration configuration, params IAiProviderFactory[] factories)
+    private static ServiceProvider Build(IConfiguration configuration, params IAiProviderFactory[] factories) =>
+        Build(configuration, environmentName: null, factories);
+
+    private static ServiceProvider Build(IConfiguration configuration, string? environmentName, params IAiProviderFactory[] factories)
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        if (environmentName is not null)
+        {
+            services.AddSingleton<IHostEnvironment>(new HostingEnvironment { EnvironmentName = environmentName });
+        }
+
         foreach (var factory in factories)
         {
             // Plain AddSingleton: the fakes share one implementation type, and TryAddEnumerable
@@ -149,6 +159,29 @@ public sealed class AiProviderSelectionTests
 
         client.GetService(typeof(PromptTaggingChatClient)).Should().NotBeNull();
         client.GetService(typeof(OpenTelemetryChatClient)).Should().NotBeNull();
+    }
+
+    // STRIDE-I-003: the logging client writes whole prompts and responses at Trace, so it is in the
+    // pipeline only on a Development host; elsewhere a lowered log level must not record user content.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Production")]
+    [InlineData("Staging")]
+    public void Pipeline_OutsideDevelopment_HasNoLoggingLayer(string? environmentName)
+    {
+        using var inner = new StubChatClient();
+        using var provider = Build(EnabledConfiguration("Fake"), environmentName, new FakeProviderFactory("Fake", inner));
+
+        provider.GetRequiredService<IChatClient>().GetService(typeof(LoggingChatClient)).Should().BeNull();
+    }
+
+    [Fact]
+    public void Pipeline_InDevelopment_KeepsTheLoggingLayer()
+    {
+        using var inner = new StubChatClient();
+        using var provider = Build(EnabledConfiguration("Fake"), Environments.Development, new FakeProviderFactory("Fake", inner));
+
+        provider.GetRequiredService<IChatClient>().GetService(typeof(LoggingChatClient)).Should().NotBeNull();
     }
 
     private sealed class FakeProviderFactory(string name, IChatClient client) : IAiProviderFactory
