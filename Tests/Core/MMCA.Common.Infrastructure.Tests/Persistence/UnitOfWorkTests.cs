@@ -1,7 +1,10 @@
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.UseCases.Crud.Scoping;
 using MMCA.Common.Domain.Entities;
+using MMCA.Common.Domain.Specifications;
 using MMCA.Common.Infrastructure.Persistence;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
@@ -56,6 +59,37 @@ public sealed class UnitOfWorkTests
         sut.Should().BeAssignableTo<IUniqueConstraintViolationDetector>(
             "AddChildEntityHandlerBase reaches the detector through the unit of work it already holds");
         sut.IsUniqueConstraintViolation(exception).Should().Be(isViolation);
+    }
+
+    // -- The unit of work hands the write handlers the caller's scope (STRIDE-E-003) --
+    [Fact]
+    public async Task GetScopeAsync_AnswersThroughTheRegisteredProvider()
+    {
+        var scope = new InlineSpecification<ScopedEntity, int>(e => e.Id > 0);
+        var provider = new Mock<IEntityScopeProvider<ScopedEntity, int>>();
+        provider.Setup(p => p.GetScopeAsync(It.IsAny<CancellationToken>())).ReturnsAsync(scope);
+        await using var services = new ServiceCollection().AddSingleton(provider.Object).BuildServiceProvider();
+        await using var sut = new UnitOfWork(
+            new Mock<IDbContextFactory>().Object,
+            new Mock<IDataSourceService>().Object,
+            new Mock<IRepositoryFactory>().Object,
+            serviceProvider: services);
+
+        sut.Should().BeAssignableTo<IEntityScopeSource>("the handler bases reach the scope through the unit of work they already hold");
+        (await sut.GetScopeAsync<ScopedEntity, int>(TestContext.Current.CancellationToken)).Should().BeSameAs(scope);
+    }
+
+    [Fact]
+    public async Task GetScopeAsync_WithNoProviderRegistered_ScopesNothing()
+    {
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        await using var sut = new UnitOfWork(
+            new Mock<IDbContextFactory>().Object,
+            new Mock<IDataSourceService>().Object,
+            new Mock<IRepositoryFactory>().Object,
+            serviceProvider: services);
+
+        (await sut.GetScopeAsync<ScopedEntity, int>(TestContext.Current.CancellationToken)).Should().BeNull();
     }
 
     [Fact]
@@ -211,3 +245,6 @@ public sealed class UnitOfWorkTests
         public string Name { get; set; } = string.Empty;
     }
 }
+
+/// <summary>An entity the scope tests resolve a provider for.</summary>
+public sealed class ScopedEntity : AuditableBaseEntity<int>;

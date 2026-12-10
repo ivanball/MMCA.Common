@@ -1,5 +1,8 @@
+using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.UseCases.Crud.Scoping;
 using MMCA.Common.Domain.Entities;
+using MMCA.Common.Domain.Specifications;
 using MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 using MMCA.Common.Infrastructure.Persistence.Repositories.Factory;
 
@@ -16,12 +19,18 @@ namespace MMCA.Common.Infrastructure.Persistence;
 /// save that lost an insert race. With no detector it classifies nothing and the exception
 /// propagates.
 /// </para>
+/// <para>
+/// It answers <see cref="IEntityScopeSource"/> the same way, through the scope's registered
+/// <see cref="IEntityScopeProvider{TEntity, TIdentifierType}"/>, so the write handler bases apply a
+/// caller's row scope in their load without a new constructor dependency (STRIDE-E-003).
+/// </para>
 /// </summary>
 internal sealed class UnitOfWork(
     IDbContextFactory dbContextFactory,
     IDataSourceService dataSourceService,
     IRepositoryFactory repositoryFactory,
-    IUniqueConstraintViolationDetector? uniqueConstraintViolationDetector = null) : IUnitOfWork, IUniqueConstraintViolationDetector
+    IUniqueConstraintViolationDetector? uniqueConstraintViolationDetector = null,
+    IServiceProvider? serviceProvider = null) : IUnitOfWork, IUniqueConstraintViolationDetector, IEntityScopeSource
 {
     private readonly IDbContextFactory _dbContextFactory = dbContextFactory ?? throw new ArgumentNullException(nameof(dbContextFactory));
     private readonly IRepositoryFactory _repositoryFactory = repositoryFactory ?? throw new ArgumentNullException(nameof(repositoryFactory));
@@ -38,6 +47,14 @@ internal sealed class UnitOfWork(
     /// <inheritdoc />
     public bool IsUniqueConstraintViolation(Exception exception) =>
         uniqueConstraintViolationDetector?.IsUniqueConstraintViolation(exception) ?? false;
+
+    /// <inheritdoc />
+    public ValueTask<Specification<TEntity, TIdentifierType>?> GetScopeAsync<TEntity, TIdentifierType>(CancellationToken cancellationToken)
+        where TEntity : AuditableBaseEntity<TIdentifierType>
+        where TIdentifierType : notnull =>
+        serviceProvider?.GetService<IEntityScopeProvider<TEntity, TIdentifierType>>() is { } provider
+            ? provider.GetScopeAsync(cancellationToken)
+            : ValueTask.FromResult<Specification<TEntity, TIdentifierType>?>(null);
 
     /// <inheritdoc />
     /// <remarks>

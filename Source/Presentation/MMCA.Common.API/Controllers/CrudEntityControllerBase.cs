@@ -103,7 +103,9 @@ public abstract class CrudEntityControllerBase<
     {
         var rowVersion = SupportsIfMatchAttribute.RequiredToken(HttpContext);
 
-        if (await RefuseOutOfScopeWriteAsync(id, cancellationToken).ConfigureAwait(false) is { } refusal)
+        // With a scope provider registered the update handler applies the scope in its own load.
+        if (!HandlersApplyScope
+            && await RefuseOutOfScopeWriteAsync(id, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
             return refusal;
         }

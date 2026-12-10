@@ -141,9 +141,9 @@ public abstract class MutateEntityHandlerCore<TCommand, TEntity, TIdentifierType
         MutateAsync(entity, command, cancellationToken);
 
     /// <summary>
-    /// Loads the aggregate. The default is a by-id load using <see cref="Includes"/> and
-    /// <see cref="AsTracking"/>. Override only when the command can address the aggregate some other
-    /// way, for example resolving the owning root from a join-entity id.
+    /// Loads the aggregate. The default is a by-id load using <see cref="Includes"/> and <see cref="AsTracking"/>, filtered in the same query by a registered caller scope (STRIDE-E-003).
+    /// Override only when the command can address the aggregate some other way, for example resolving the
+    /// owning root from a join-entity id, and load through <see cref="Scoping.EntityScope"/> to keep the scope.
     /// </summary>
     /// <param name="repository">The aggregate's repository, already resolved from the unit of work.</param>
     /// <param name="command">The command being handled.</param>
@@ -155,8 +155,8 @@ public abstract class MutateEntityHandlerCore<TCommand, TEntity, TIdentifierType
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(repository);
-
-        return repository.GetByIdAsync(EntityId(command), Includes, AsTracking, cancellationToken);
+        var id = EntityId(command);
+        return Scoping.EntityScope.LoadAsync(unitOfWork, repository, id, Includes, AsTracking, () => repository.GetByIdAsync(id, Includes, AsTracking, cancellationToken), cancellationToken);
     }
 
     /// <summary>

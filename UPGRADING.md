@@ -94,6 +94,30 @@ A consumer test that publishes through `BrokerMessageBus` or seeds outbox or int
 is unaffected unless it configures `MessageBus:OriginSigning`. The startup validation fails on a key
 shorter than 32 characters, a `CurrentKeyId` that names no key, or Enforce with no key.
 
+### Move a read scope into an entity scope provider
+
+Opt-in, nothing changes until you register a provider. A controller that scopes rows by
+overriding `GetReadSpecificationAsync` (or `GetExportSpecification`) still has its built-in
+update and delete checked against that scope, but only through the controller; a command sent by
+any other path loads by id alone. To scope every write path:
+
+1. Move the scope into a class implementing
+   `IEntityScopeProvider<TEntity, TIdentifierType>` (`MMCA.Common.Application.UseCases.Crud.Scoping`),
+   returning the same specification from `GetScopeAsync` (`null` for an unscoped caller, such as
+   an administrator or a system context), and register it scoped:
+   `services.AddScoped<IEntityScopeProvider<Order, OrderIdentifierType>, OrderScopeProvider>();`
+2. Delete the controller's `GetReadSpecificationAsync` override. The default now returns the
+   provider's scope, so the read endpoints and the export keep the same filter.
+3. A handler that overrides `LoadAsync` loads through
+   `EntityScope.LoadAsync(unitOfWork, repository, id, includes, asTracking, unscopedLoad, ct)` (or
+   applies `EntityScope.ById(scope, id)`), or it bypasses the scope.
+
+With a provider registered the built-in update, delete and child-entity handlers filter the
+target by the scope in the query that loads it, and the built-in endpoints skip their pre-check
+read, so a scoped write costs one query. `RefuseOutOfScopeWriteAsync` in a custom action still
+runs its check against the same scope, now as defense in depth. An out-of-scope id still answers
+404.
+
 ### Anonymous traffic is metered per client address
 
 **Behavior change:** the global limiter now allows 300 anonymous requests a minute per client

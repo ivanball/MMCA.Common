@@ -112,7 +112,8 @@ public abstract class AggregateRootEntityControllerBase<
         TIdentifierType id,
         CancellationToken cancellationToken = default)
     {
-        if (await RefuseOutOfScopeWriteAsync(id, cancellationToken).ConfigureAwait(false) is { } refusal)
+        if (!HandlersApplyScope
+            && await RefuseOutOfScopeWriteAsync(id, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
             return refusal;
         }
@@ -135,6 +136,15 @@ public abstract class AggregateRootEntityControllerBase<
     protected virtual bool ScopeWritesToReadSpecification => true;
 
     /// <summary>
+    /// Whether an <see cref="Application.UseCases.Crud.Scoping.IEntityScopeProvider{TEntity, TIdentifierType}"/>
+    /// is registered for the entity, in which case the built-in write handlers apply the scope in
+    /// their own load (STRIDE-E-003) and the built-in endpoints skip the
+    /// <see cref="RefuseOutOfScopeWriteAsync"/> pre-check read.
+    /// </summary>
+    private protected bool HandlersApplyScope =>
+        Scoping.EntityReadScope.HandlersApplyScope<TEntity, TIdentifierType>(HttpContext);
+
+    /// <summary>
     /// Refuses a write to an entity outside the caller's read scope. When
     /// <see cref="ScopeWritesToReadSpecification"/> is on and
     /// <see cref="EntityControllerBase{TEntity, TEntityDTO, TIdentifierType}.GetReadSpecificationAsync"/>
@@ -146,8 +156,16 @@ public abstract class AggregateRootEntityControllerBase<
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The failure response to return, or <see langword="null"/> when the write may proceed.</returns>
     /// <remarks>
+    /// <para>
     /// Only the built-in endpoints call this. A custom write action on a derived controller that
     /// loads an entity by id should call it first as well.
+    /// </para>
+    /// <para>
+    /// With an <see cref="Application.UseCases.Crud.Scoping.IEntityScopeProvider{TEntity, TIdentifierType}"/>
+    /// registered for the entity, the built-in update, delete and child-entity handlers apply the
+    /// scope in the query that loads the target (STRIDE-E-003), so the built-in endpoints skip this
+    /// check and the write costs one query. A custom action still runs it, as defense in depth.
+    /// </para>
     /// </remarks>
     protected async Task<ActionResult?> RefuseOutOfScopeWriteAsync(TIdentifierType id, CancellationToken cancellationToken)
     {

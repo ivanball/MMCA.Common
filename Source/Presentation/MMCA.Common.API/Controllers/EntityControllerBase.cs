@@ -645,7 +645,7 @@ public abstract class EntityControllerBase<
     /// <summary>
     /// Gets the specification every read action applies: both <see cref="GetAllAsync(string, bool, bool, CancellationToken)"/>
     /// overloads, <see cref="GetAllForLookupAsync"/>, <see cref="GetByIdAsync"/>, <see cref="ExportAsync"/>,
-    /// <see cref="GetCursorPageAsync"/> and <see cref="GetChangesAsync"/>. Returns <see cref="GetExportSpecification"/> by default, itself
+    /// <see cref="GetCursorPageAsync"/> and <see cref="GetChangesAsync"/>. Returns the scope of a registered <see cref="Application.UseCases.Crud.Scoping.IEntityScopeProvider{TEntity, TIdentifierType}"/> by default (the one the write handlers apply), else <see cref="GetExportSpecification"/>, itself
     /// <see langword="null"/>, so a controller that overrides neither queries its JSON read endpoints
     /// unscoped, while its export is refused unless
     /// <see cref="AllowUnscopedExport"/> opts in.
@@ -680,7 +680,7 @@ public abstract class EntityControllerBase<
     /// </remarks>
     protected virtual ValueTask<Specification<TEntity, TIdentifierType>?> GetReadSpecificationAsync(
         CancellationToken cancellationToken) =>
-        ValueTask.FromResult(GetExportSpecification());
+        Scoping.EntityReadScope.ForAsync<TEntity, TIdentifierType>(HttpContext, GetExportSpecification, cancellationToken);
 
     /// <summary>
     /// Gets the specification <see cref="ExportAsync"/> applies to every page it streams. Returns

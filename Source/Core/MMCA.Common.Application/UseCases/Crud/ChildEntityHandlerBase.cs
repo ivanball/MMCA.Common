@@ -1,5 +1,6 @@
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.UseCases.Contracts;
+using MMCA.Common.Application.UseCases.Crud.Scoping;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Shared.Abstractions;
 
@@ -127,8 +128,16 @@ public abstract class AddChildEntityHandlerBase<TCommand, TParent, TIdentifierTy
 
         // The join collection has to be loaded, or the aggregate's duplicate check runs against an
         // empty in-memory list and the double-submit surfaces as a raw unique-index 409.
-        var parent = await repository
-            .GetByIdAsync(ParentId(command), Includes, AsTracking, cancellationToken)
+        // Filtered by the caller's scope in the same query when one is registered (STRIDE-E-003).
+        var parentId = ParentId(command);
+        var parent = await EntityScope.LoadAsync(
+                unitOfWork,
+                repository,
+                parentId,
+                Includes,
+                AsTracking,
+                () => repository.GetByIdAsync(parentId, Includes, AsTracking, cancellationToken),
+                cancellationToken)
             .ConfigureAwait(false);
         if (parent is null)
             return Result.Failure<TChildDTO>(Error.NotFound.For<TParent>(HandlerName));
