@@ -34,3 +34,13 @@ internal sealed record BothFixtureQuery : IQuery<Result>, IRequiresPermission
 /// <summary>Violation: marked open with no reason.</summary>
 [AuthorizationNotRequired(" ")]
 internal sealed record BlankReasonFixtureCommand : ICommand<Result>;
+
+/// <summary>Violation: carries no result-type marker and declares nothing; only its handler names it.</summary>
+internal sealed record UnmarkedFixtureCommand;
+
+/// <summary>The handler through which the scan must find <see cref="UnmarkedFixtureCommand"/>.</summary>
+internal sealed class UnmarkedFixtureCommandHandler : ICommandHandler<UnmarkedFixtureCommand, Result>
+{
+    public Task<Result> HandleAsync(UnmarkedFixtureCommand command, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Success());
+}

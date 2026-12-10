@@ -1000,6 +1000,7 @@ MMCA.Common.Application.Notifications.PushNotifications.UseCases.GetHistory.GetN
 MMCA.Common.Application.Notifications.PushNotifications.UseCases.GetHistory.GetNotificationHistoryQuery.PageNumber.init -> void
 MMCA.Common.Application.Notifications.PushNotifications.UseCases.GetHistory.GetNotificationHistoryQuery.PageSize.get -> int
 MMCA.Common.Application.Notifications.PushNotifications.UseCases.GetHistory.GetNotificationHistoryQuery.PageSize.init -> void
+MMCA.Common.Application.Notifications.PushNotifications.UseCases.GetHistory.GetNotificationHistoryQuery.Permission.get -> string!
 MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.DeliverPushNotificationPageInternalCommand
 MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.DeliverPushNotificationPageInternalCommand.<Clone>$() -> MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.DeliverPushNotificationPageInternalCommand!
 MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.DeliverPushNotificationPageInternalCommand.AfterUserId.get -> int?
@@ -1015,6 +1016,7 @@ MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.SendPushNo
 MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.SendPushNotificationCommand.DedupKey.get -> string?
 MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.SendPushNotificationCommand.DedupKey.init -> void
 MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.SendPushNotificationCommand.Equals(MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.SendPushNotificationCommand? other) -> bool
+MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.SendPushNotificationCommand.Permission.get -> string!
 MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.SendPushNotificationCommand.Request.get -> MMCA.Common.Shared.Notifications.PushNotifications.SendPushNotificationRequest!
 MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.SendPushNotificationCommand.Request.init -> void
 MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.SendPushNotificationCommand.SendPushNotificationCommand(MMCA.Common.Shared.Notifications.PushNotifications.SendPushNotificationRequest! Request, int SentByUserId) -> void

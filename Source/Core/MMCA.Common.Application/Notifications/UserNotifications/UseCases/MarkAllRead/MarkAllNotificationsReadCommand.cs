@@ -1,3 +1,5 @@
+using MMCA.Common.Application.UseCases.Markers;
+
 namespace MMCA.Common.Application.Notifications.UserNotifications.UseCases.MarkAllRead;
 
 /// <summary>Command to mark all of a user's notifications as read.</summary>
@@ -7,6 +9,7 @@ namespace MMCA.Common.Application.Notifications.UserNotifications.UseCases.MarkA
 /// notifications carrying that scope plus the unscoped ones, so a scoped client never silently
 /// clears rows it could not see.
 /// </param>
+[AuthorizationNotRequired("Any signed-in user acts on their own inbox: the endpoint passes the caller's own UserId and the handler reads and writes only that user's rows.")]
 public sealed record MarkAllNotificationsReadCommand(
     UserIdentifierType UserId,
     string? ScopeKey = null);

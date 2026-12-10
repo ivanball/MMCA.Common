@@ -51,6 +51,17 @@ public sealed class RequestAuthorizationDeclarationTestsBaseTests
     }
 
     [Fact]
+    public void Base_FindsAnUnmarkedRequestThroughItsHandler()
+    {
+        var scan = new UnmarkedTests();
+
+        scan.ScannedRequestNames.Should().Contain(typeof(UnmarkedFixtureCommand).FullName!,
+            "a request without the optional result-type marker still runs through its handler");
+        FluentActions.Invoking(scan.Requests_DeclareTheirAuthorization)
+            .Should().Throw<Exception>().Which.Message.Should().Contain(nameof(UnmarkedFixtureCommand) + " declares neither");
+    }
+
+    [Fact]
     public void Base_Fails_WhenNothingWasScanned() =>
         FluentActions.Invoking(new EmptyScanTests().ScannedRequests_MeetTheFloor).Should().Throw<Exception>();
 
@@ -92,6 +103,11 @@ public sealed class RequestAuthorizationDeclarationTestsBaseTests
     {
         protected override IReadOnlyCollection<string> ReviewedUndeclaredRequests { get; } =
             [typeof(GatedFixtureCommand).FullName!, "Fixture.NoLongerThere"];
+    }
+
+    private sealed class UnmarkedTests() : FixtureScopedTests([.. Compliant, typeof(UnmarkedFixtureCommand)])
+    {
+        public IReadOnlyList<string> ScannedRequestNames => [.. Requests().Select(request => request.FullName!)];
     }
 
     private sealed class EmptyScanTests() : FixtureScopedTests([])
