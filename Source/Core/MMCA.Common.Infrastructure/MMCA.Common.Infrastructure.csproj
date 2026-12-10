@@ -48,6 +48,8 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Security pin, see Microsoft.Bcl.Cryptography in Directory.Packages.props. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" />
     <!-- Options type only: AddCaching namespaces the Redis output-cache store (InstanceName) with the
          same per-application prefix as the cache and lock keys (SEC-Common-53, ADR-135). The store

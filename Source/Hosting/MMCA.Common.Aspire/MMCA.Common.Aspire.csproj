@@ -23,6 +23,8 @@
     <Compile Include="..\..\Build\RateLimiting\RetryAfterRejection.cs" Link="RateLimiting\RetryAfterRejection.cs" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Security pin, see Microsoft.Bcl.Cryptography in Directory.Packages.props. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <!-- The dependency readiness checks are the framework's own IHealthCheck classes (Health/), one
          per engine, so each driver below is referenced directly. RabbitMQ.Client: the broker check
          (Health/RabbitMqHealthCheck over Health/RabbitMqHealthConnection). -->

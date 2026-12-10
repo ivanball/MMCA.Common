@@ -12,6 +12,8 @@
     <Compile Include="..\..\Build\MailDev\MailDevDefaults.cs" Link="MailDev\MailDevDefaults.cs" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Security pin, see Microsoft.Bcl.Cryptography in Directory.Packages.props. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Aspire.Hosting" />
     <!-- Aspire 17 project resources: AddDotnetProject returns IResourceBuilder<DotnetProjectResource>,
          the receiver and return type of every service-wiring extension in this package. -->

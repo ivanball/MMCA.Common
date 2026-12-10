@@ -43,8 +43,8 @@
                             closure, so the .NET 10 line stays on 10.x and only net11.0 takes 11.x.
   -->
   <PropertyGroup>
-    <MmcaFrameworkVersion>10.0.15</MmcaFrameworkVersion>
-    <MmcaEfCoreVersion>10.0.15</MmcaEfCoreVersion>
+    <MmcaFrameworkVersion>10.0.16</MmcaFrameworkVersion>
+    <MmcaEfCoreVersion>10.0.16</MmcaEfCoreVersion>
     <MmcaNpgsqlVersion>10.0.4</MmcaNpgsqlVersion>
     <MmcaMauiVersion>10.0.130</MmcaMauiVersion>
     <MmcaMauiToolkitVersion>16.0.0</MmcaMauiToolkitVersion>
@@ -54,8 +54,8 @@
     <MmcaSerilogAspNetCoreVersion>10.0.0</MmcaSerilogAspNetCoreVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(TargetFramework)' != '' And $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
-    <MmcaFrameworkVersion>11.0.0</MmcaFrameworkVersion>
-    <MmcaEfCoreVersion>11.0.0</MmcaEfCoreVersion>
+    <MmcaFrameworkVersion>11.0.1</MmcaFrameworkVersion>
+    <MmcaEfCoreVersion>11.0.1</MmcaEfCoreVersion>
     <MmcaNpgsqlVersion>11.0.0</MmcaNpgsqlVersion>
     <MmcaMauiVersion>11.0.10</MmcaMauiVersion>
     <MmcaMauiToolkitVersion>17.0.0</MmcaMauiToolkitVersion>
@@ -136,6 +136,12 @@
          reference that package carries none of it; EnforcePasskeysBoundary keeps it there. -->
     <PackageVersion Include="Fido2" Version="4.3.3" />
     <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
+    <!-- Security pin (GHSA-jhxf-6qff-p2jg, CVE-2026-128145): Microsoft.Bcl.Cryptography arrives transitively
+         through Microsoft.IdentityModel.Tokens (floors 10.0.2) and the Microsoft.Data.SqlClient family
+         (floors 10.0.15), both vulnerable. The projects that reference those packages reference this one
+         directly so the patched version flows to every consumer. Retire it, pin and references, once both
+         parents floor a patched version. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="$(MmcaFrameworkVersion)" />
     <!-- AI (MMCA.Common.AI) -->
     <!-- Microsoft.Extensions.AI is the abstraction the governed client is written against
          (IChatClient, ChatOptions, UsageDetails) plus the pipeline pieces it composes (UseLogging,
