@@ -43,7 +43,7 @@ else
             <MudTh>@T("Column.Actions")</MudTh>
         </HeaderContent>
         <RowTemplate>
-            <MudTd DataLabel="@T("Column.Role")">@context.Role</MudTd>
+            <MudTd DataLabel="@T("Column.Role")">@RoleText(context.Role)</MudTd>
             <MudTd DataLabel="@T("Column.Compiled")" data-testid="compiled-count">@context.RegisteredPermissions.Count</MudTd>
             <MudTd DataLabel="@T("Column.Stored")" data-testid="stored-count">@context.StoredPermissions.Count</MudTd>
             <MudTd DataLabel="@T("Column.Actions")">
@@ -56,7 +56,7 @@ else
                            StartIcon="@Icons.Material.Filled.Edit"
                            Href="@EditHref(context.Role)"
                            data-testid="edit-role"
-                           aria-label="@T("Aria.Edit", context.Role)">
+                           aria-label="@T("Aria.Edit", RoleText(context.Role))">
                     @T("Action.Edit")
                 </MudButton>
             </MudTd>

@@ -128,6 +128,37 @@ public sealed class RoleAdminListTests : BunitTestBase
         cut.Markup.Should().Contain("Role", "an unmapped key falls back to the component's own resources");
     }
 
+    /// <summary>
+    /// A host's role label replaces the raw name wherever the roster SHOWS a role (the Role column
+    /// and the edit link's accessible name), while the route it builds still gets the raw value.
+    /// </summary>
+    [Fact]
+    public async Task WithARoleLabel_ShowsTheLabelButLinksTheRawRole()
+    {
+        var cut = RenderList(p => p.Add(x => x.RoleLabel, SiteOperatorsLabel));
+
+        await cut.WaitForAssertionAsync(() => cut.FindAll("tbody tr").Should().HaveCount(2));
+        RoleCells(cut).Should().Equal("Site operators", "Member");
+        var link = cut.FindAll("[data-testid=\"edit-role\"]")[0];
+        link.GetAttribute("aria-label").Should().Be("Edit permissions for Site operators");
+        link.GetAttribute("href").Should().Be("/admin/roles/Admin");
+    }
+
+    [Fact]
+    public async Task WithoutARoleLabel_ShowsTheRawRole()
+    {
+        var cut = RenderList();
+
+        await cut.WaitForAssertionAsync(() => cut.FindAll("tbody tr").Should().HaveCount(2));
+        RoleCells(cut).Should().Equal("Admin", "Member");
+    }
+
+    private static string SiteOperatorsLabel(string role) =>
+        string.Equals(role, "Admin", StringComparison.Ordinal) ? "Site operators" : role;
+
+    private static IEnumerable<string> RoleCells(IRenderedComponent<RoleAdminList> cut) =>
+        cut.FindAll("tbody tr").Select(row => row.QuerySelector("td")!.TextContent.Trim());
+
     private void SetupRoles(params RolePermissionsResponse[] roles) =>
         _roles.Setup(x => x.GetAllAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<IReadOnlyList<RolePermissionsResponse>>(roles));

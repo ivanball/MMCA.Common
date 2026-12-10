@@ -77,6 +77,14 @@ public partial class RoleAdminEdit : ComponentBase, IDisposable
     /// </summary>
     [Parameter] public IStringLocalizer? Localizer { get; set; }
 
+    /// <summary>
+    /// Maps a role value to its display name (an app might show "Administrator" for its stored
+    /// "Admin" value), the <see cref="UserAdminList{TUser}.RoleLabel"/> contract. When null the raw
+    /// value is shown. Used in the default title; the load and the save always send the raw
+    /// <see cref="Role"/>.
+    /// </summary>
+    [Parameter] public Func<string, string>? RoleLabel { get; set; }
+
     [Inject] private IRoleAdminUIService Roles { get; set; } = default!;
 
     [Inject] private IToastService Toast { get; set; } = default!;
@@ -89,7 +97,9 @@ public partial class RoleAdminEdit : ComponentBase, IDisposable
     /// <summary>True while a save is in flight, which is what disables the save button.</summary>
     protected bool IsSaving { get; private set; }
 
-    private string Title => Heading ?? T("Title", Role);
+    private string Title => Heading ?? T("Title", RoleText(Role));
+
+    private string RoleText(string role) => RoleLabel?.Invoke(role) ?? role;
 
     /// <inheritdoc />
     public void Dispose()
