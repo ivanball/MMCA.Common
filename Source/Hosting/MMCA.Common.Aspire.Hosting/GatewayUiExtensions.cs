@@ -80,6 +80,13 @@ public static class GatewayUiExtensions
         /// (the E2E suite, a developer's browser) then gates on a real 200 rather than on the process
         /// being up.
         /// </para>
+        /// <para>
+        /// It also gives the GATEWAY the UI's https endpoint as <c>OAuth__UIBaseUrl</c>: the gateway's
+        /// edge rate limiter refuses a throttled external sign-in itself and redirects the browser to
+        /// the UI's <c>/login?error=oauth_throttled</c>, so it needs the UI origin as Identity does
+        /// (<c>WithUiLinks</c>). Without it the redirect is relative to the gateway and lands on the
+        /// gateway's own <c>/login</c>. Adds no wait: the gateway starts before the UI.
+        /// </para>
         /// </summary>
         /// <param name="gateway">The gateway resource the UI calls.</param>
         /// <param name="httpsPort">The fixed host port of the UI's <c>https</c> endpoint.</param>
@@ -97,6 +104,10 @@ public static class GatewayUiExtensions
             ui.WithExternalHttpEndpoints()
                 .WithReference(gateway)
                 .WaitFor(gateway);
+
+            gateway.WithEnvironment(
+                IdentityLinkExtensions.EnvironmentKey(IdentityLinkExtensions.OAuthSection, IdentityLinkExtensions.OAuthUiBaseUrlProperty),
+                ui.GetEndpoint(HttpsEndpointName));
 
             foreach (var service in services)
             {
