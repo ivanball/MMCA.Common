@@ -34,7 +34,10 @@ public static partial class ArchitectureRules
 
     /// <summary>
     /// The concrete commands and queries in <paramref name="assemblies"/>: every non-abstract, closed type
-    /// implementing <c>ICommand&lt;TResult&gt;</c> or <c>IQuery&lt;TResult&gt;</c> (matched by full name).
+    /// implementing <c>ICommand&lt;TResult&gt;</c> or <c>IQuery&lt;TResult&gt;</c>, plus the request type of
+    /// every closed <c>ICommandHandler&lt;TCommand, TResult&gt;</c> or <c>IQueryHandler&lt;TQuery, TResult&gt;</c>
+    /// a concrete type there implements (all matched by full name). The result-type marker is optional, so a
+    /// request without it is still found through its handler, wherever the request type is declared.
     /// </summary>
     /// <param name="assemblies">The assemblies to scan.</param>
     /// <returns>The request types, distinct.</returns>
@@ -42,13 +45,25 @@ public static partial class ArchitectureRules
     {
         ArgumentNullException.ThrowIfNull(assemblies);
 
-        return assemblies
+        var concrete = assemblies
             .Distinct()
             .SelectMany(assembly => assembly.LoadableTypes)
-            .Where(type => type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false }
-                && type.GetInterfaces().Any(IsCqrsContractMarker))
-            .Distinct();
+            .Where(IsConcreteClosedType)
+            .ToList();
+
+        var marked = concrete.Where(type => type.GetInterfaces().Any(IsCqrsContractMarker));
+        var handled = concrete
+            .SelectMany(type => type.GetInterfaces())
+            .Where(contract => contract.IsGenericType
+                && contract.GetGenericTypeDefinition().FullName is CommandHandlerInterfaceFullName or QueryHandlerInterfaceFullName)
+            .Select(contract => contract.GetGenericArguments()[0])
+            .Where(IsConcreteClosedType);
+
+        return marked.Concat(handled).Distinct();
     }
+
+    private static bool IsConcreteClosedType(Type type) =>
+        type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false };
 
     /// <summary>
     /// What is wrong with <paramref name="request"/>'s authorization declaration, or null when it declares

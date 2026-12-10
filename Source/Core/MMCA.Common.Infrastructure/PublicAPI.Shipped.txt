@@ -68,17 +68,22 @@ MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm.PS256 = 2 -> MMCA.Common.Inf
 MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm.RS256 = 1 -> MMCA.Common.Infrastructure.Auth.JwtSigningAlgorithm
 MMCA.Common.Infrastructure.Auth.LoginProtectionService
 MMCA.Common.Infrastructure.Auth.LoginProtectionService.CheckLockoutAsync(string! email, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
+MMCA.Common.Infrastructure.Auth.LoginProtectionService.CheckLockoutAsync(string! email, string? clientIpAddress, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
 MMCA.Common.Infrastructure.Auth.LoginProtectionService.CheckRegistrationRateLimitAsync(string? ipAddress, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
 MMCA.Common.Infrastructure.Auth.LoginProtectionService.IncrementFailedAttemptsAsync(string! email, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MMCA.Common.Infrastructure.Auth.LoginProtectionService.IncrementFailedAttemptsAsync(string! email, string? clientIpAddress, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Auth.LoginProtectionService.IncrementRegistrationCountAsync(string? ipAddress, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Auth.LoginProtectionService.LoginProtectionService(MMCA.Common.Application.Interfaces.ICacheService! cacheService, MMCA.Common.Application.Interfaces.ICounterStore! counterStore, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Auth.LoginProtectionSettings!>! settings, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Auth.LoginProtectionService!>? logger = null, System.TimeProvider? timeProvider = null) -> void
 MMCA.Common.Infrastructure.Auth.LoginProtectionService.ResetFailedAttemptsAsync(string! email, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MMCA.Common.Infrastructure.Auth.LoginProtectionService.ResetFailedAttemptsAsync(string! email, string? clientIpAddress, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Auth.LoginProtectionSettings
 MMCA.Common.Infrastructure.Auth.LoginProtectionSettings.FailedAttemptWindowMinutes.get -> int
 MMCA.Common.Infrastructure.Auth.LoginProtectionSettings.FailedAttemptWindowMinutes.init -> void
 MMCA.Common.Infrastructure.Auth.LoginProtectionSettings.LoginProtectionSettings() -> void
 MMCA.Common.Infrastructure.Auth.LoginProtectionSettings.MaxFailedAttempts.get -> int
 MMCA.Common.Infrastructure.Auth.LoginProtectionSettings.MaxFailedAttempts.init -> void
+MMCA.Common.Infrastructure.Auth.LoginProtectionSettings.MaxFailedAttemptsPerAccount.get -> int
+MMCA.Common.Infrastructure.Auth.LoginProtectionSettings.MaxFailedAttemptsPerAccount.init -> void
 MMCA.Common.Infrastructure.Auth.LoginProtectionSettings.MaxLockoutSeconds.get -> int
 MMCA.Common.Infrastructure.Auth.LoginProtectionSettings.MaxLockoutSeconds.init -> void
 MMCA.Common.Infrastructure.Auth.LoginProtectionSettings.MaxRegistrationsPerIpPerHour.get -> int
@@ -344,6 +349,19 @@ MMCA.Common.Infrastructure.Messaging.MessageBusSettings.RetryMaxIntervalSeconds.
 MMCA.Common.Infrastructure.Messaging.MessageBusSettings.RetryMaxIntervalSeconds.init -> void
 MMCA.Common.Infrastructure.Messaging.MessageBusSettings.RetryMinIntervalSeconds.get -> int
 MMCA.Common.Infrastructure.Messaging.MessageBusSettings.RetryMinIntervalSeconds.init -> void
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningMode
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningMode.Enforce = 2 -> MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningMode
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningMode.Off = 0 -> MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningMode
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningMode.Permissive = 1 -> MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningMode
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.CurrentKeyId.get -> string?
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.CurrentKeyId.set -> void
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.EnforceAfterUtc.get -> System.DateTimeOffset?
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.EnforceAfterUtc.set -> void
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.Keys.get -> System.Collections.Generic.IDictionary<string!, string!>!
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.Mode.get -> MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningMode
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.Mode.set -> void
+MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.OriginSigningSettings() -> void
 MMCA.Common.Infrastructure.Messaging.Transports.BrokerTransportContext
 MMCA.Common.Infrastructure.Messaging.Transports.BrokerTransportContext.BrokerTransportContext(MMCA.Common.Infrastructure.Messaging.MessageBusSettings! settings, string? connectionString, Microsoft.Extensions.Configuration.IConfiguration! configuration, MMCA.Common.Infrastructure.Messaging.Broker.BrokerTopology! topology) -> void
 MMCA.Common.Infrastructure.Messaging.Transports.BrokerTransportContext.Configuration.get -> Microsoft.Extensions.Configuration.IConfiguration!
@@ -1074,6 +1092,8 @@ const MMCA.Common.Infrastructure.Messaging.Broker.BrokerHeaders.MessageId = "mmc
 const MMCA.Common.Infrastructure.Messaging.Broker.BrokerHeaders.RedeliveryCount = "mmca-redelivery-count" -> string!
 const MMCA.Common.Infrastructure.Messaging.Broker.BrokerHeaders.TraceParent = "traceparent" -> string!
 const MMCA.Common.Infrastructure.Messaging.Broker.BrokerHeaders.TraceState = "tracestate" -> string!
+const MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.MinimumKeyLength = 32 -> int
+const MMCA.Common.Infrastructure.Messaging.OriginSigning.OriginSigningSettings.SectionName = "MessageBus:OriginSigning" -> string!
 const MMCA.Common.Infrastructure.Messaging.Transports.MessageBusProviders.InProcess = "InProcess" -> string!
 const MMCA.Common.Infrastructure.Messaging.Transports.MessageBusProviders.PostgreSql = "PostgreSql" -> string!
 const MMCA.Common.Infrastructure.Messaging.Transports.MessageBusProviders.RabbitMq = "RabbitMq" -> string!

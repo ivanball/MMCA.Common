@@ -1126,6 +1126,7 @@ const MMCA.Common.Shared.Legal.LegalAcceptanceErrorCodes.VersionNotCurrent = "Le
 const MMCA.Common.Shared.Legal.LegalAcceptanceRoutes.Action = "me/legal-acceptance" -> string!
 const MMCA.Common.Shared.Legal.LegalAcceptanceRoutes.Path = "Users/me/legal-acceptance" -> string!
 const MMCA.Common.Shared.Messaging.MessageHeaders.CorrelationId = "MMCA-Correlation-Id" -> string!
+const MMCA.Common.Shared.Messaging.MessageHeaders.OriginSignature = "MMCA-Origin-Signature" -> string!
 const MMCA.Common.Shared.Messaging.MessageHeaders.TenantId = "MMCA-Tenant-Id" -> string!
 const MMCA.Common.Shared.Messaging.MessageHeaders.UserId = "MMCA-User-Id" -> string!
 const MMCA.Common.Shared.Messaging.MessageHeaders.UserPermissions = "MMCA-User-Permissions" -> string!

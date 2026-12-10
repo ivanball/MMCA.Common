@@ -1,5 +1,6 @@
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.UseCases.Markers;
+using MMCA.Common.Shared.Notifications;
 using MMCA.Common.Shared.Notifications.PushNotifications;
 
 namespace MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send;
@@ -20,8 +21,14 @@ namespace MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send;
 /// </summary>
 public sealed record SendPushNotificationCommand(
     SendPushNotificationRequest Request,
-    UserIdentifierType SentByUserId) : ICommandWithRequest<SendPushNotificationRequest>, ITransactional
+    UserIdentifierType SentByUserId) : ICommandWithRequest<SendPushNotificationRequest>, ITransactional, IRequiresPermission
 {
+    /// <summary>
+    /// Gets the permission every hop checks: <see cref="NotificationPermissions.Manage"/>, the one the
+    /// send endpoint's policy already requires.
+    /// </summary>
+    public string Permission => NotificationPermissions.Manage;
+
     /// <summary>
     /// Gets an optional deduplication key for the send (typically the caller's
     /// <c>Idempotency-Key</c> header). When present, a send whose key has already been seen
