@@ -6,10 +6,14 @@ namespace MMCA.Common.Testing.Architecture;
 /// cursor, change feed) and, since the write-scope check, the built-in update and delete all follow
 /// <c>GetReadSpecificationAsync</c>, which by default scopes nothing; a controller that forgets the
 /// override serves every row to every caller its authorization admits. A controller passes here when
-/// it declares its scope in one of three ways:
+/// it declares its scope in one of four ways:
 /// <list type="bullet">
 /// <item>it overrides <c>GetReadSpecificationAsync</c> or <c>GetExportSpecification</c> (the hook the
 /// default read hook returns) anywhere below <c>EntityControllerBase</c> in its chain;</item>
+/// <item>a concrete <c>IEntityScopeProvider&lt;TEntity, TId&gt;</c> for its entity is declared in
+/// <see cref="ScopeProviderAssemblies"/>: the default read hook and the write handlers apply that
+/// provider's scope, so the controller needs no override (registering the provider is the host's job,
+/// which its registration tests cover);</item>
 /// <item>it carries <c>[PublicCachedReads]</c>, on the type or inherited, which declares its rows public
 /// (one shared cache for every caller);</item>
 /// <item>it is a reviewed entry in <see cref="ReviewedUnscopedControllers"/>, by its type's
@@ -29,12 +33,19 @@ public abstract class EntityReadScopeDeclarationTestsBase
     private const string ControllerBaseFullName = "Microsoft.AspNetCore.Mvc.ControllerBase";
     private const string PublicCachedReadsAttributeFullName = "MMCA.Common.API.Caching.PublicCachedReadsAttribute";
     private const string EntityControllerBaseFullName = "MMCA.Common.API.Controllers.EntityControllerBase`3";
+    private const string EntityScopeProviderFullName = "MMCA.Common.Application.UseCases.Crud.Scoping.IEntityScopeProvider`2";
 
     /// <summary>The two hooks that set the read scope: the asynchronous one and the synchronous one it defaults to.</summary>
     private static readonly string[] ReadScopeHookNames = ["GetReadSpecificationAsync", "GetExportSpecification"];
 
     /// <summary>The assemblies whose controllers are scanned.</summary>
     protected abstract IReadOnlyCollection<Assembly> TargetAssemblies { get; }
+
+    /// <summary>
+    /// The assemblies searched for <c>IEntityScopeProvider&lt;TEntity, TId&gt;</c> implementations, usually
+    /// the modules' Application assemblies. Defaults to <see cref="TargetAssemblies"/>.
+    /// </summary>
+    protected virtual IReadOnlyCollection<Assembly> ScopeProviderAssemblies => TargetAssemblies;
 
     /// <summary>
     /// Entity controllers reviewed as needing no read scope, each by its type's <c>FullName</c>: every
@@ -65,7 +76,7 @@ public abstract class EntityReadScopeDeclarationTestsBase
             .ToList();
 
         offenders.Should().BeEmpty(
-            "an entity controller's reads, update and delete follow GetReadSpecificationAsync, which scopes nothing by default, so a controller that never declares a scope serves every row to every caller its authorization admits; override GetReadSpecificationAsync (or GetExportSpecification), mark the controller [PublicCachedReads] when its rows are public, or list it in ReviewedUnscopedControllers once you have confirmed every admitted caller may read every row; undeclared: {0}",
+            "an entity controller's reads, update and delete follow GetReadSpecificationAsync, which scopes nothing by default, so a controller that never declares a scope serves every row to every caller its authorization admits; implement an IEntityScopeProvider for its entity, override GetReadSpecificationAsync (or GetExportSpecification), mark the controller [PublicCachedReads] when its rows are public, or list it in ReviewedUnscopedControllers once you have confirmed every admitted caller may read every row; undeclared: {0}",
             string.Join("; ", offenders));
     }
 
@@ -102,16 +113,49 @@ public abstract class EntityReadScopeDeclarationTestsBase
             .Where(type => !type.IsAbstract && !type.IsGenericTypeDefinition && IsEntityController(type) && IncludeController(type));
 
     /// <summary>
-    /// The <c>FullName</c> of every scanned controller that neither overrides a read-scope hook nor
-    /// carries <c>[PublicCachedReads]</c>, ordered.
+    /// The <c>FullName</c> of every scanned controller that neither overrides a read-scope hook, nor has
+    /// a scope provider for its entity, nor carries <c>[PublicCachedReads]</c>, ordered.
     /// </summary>
     /// <returns>The identifiers checked against <see cref="ReviewedUnscopedControllers"/>.</returns>
-    protected IEnumerable<string> UndeclaredControllers() =>
-        EntityControllers()
-            .Where(type => !OverridesReadScopeHook(type) && !CarriesPublicCachedReads(type))
+    protected IEnumerable<string> UndeclaredControllers()
+    {
+        var scopedEntities = ScopedEntities();
+
+        return EntityControllers()
+            .Where(type => !OverridesReadScopeHook(type)
+                && !(EntityOf(type) is { } entity && scopedEntities.Contains(entity))
+                && !CarriesPublicCachedReads(type))
             .Select(type => type.FullName!)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal);
+    }
+
+    /// <summary>The entity types a concrete scope provider in <see cref="ScopeProviderAssemblies"/> scopes.</summary>
+    private HashSet<Type> ScopedEntities() =>
+    [
+        .. ScopeProviderAssemblies
+            .Distinct()
+            .SelectMany(assembly => assembly.LoadableTypes)
+            .Where(type => type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false })
+            .SelectMany(type => type.GetInterfaces())
+            .Where(contract => contract.IsGenericType
+                && string.Equals(contract.GetGenericTypeDefinition().FullName, EntityScopeProviderFullName, StringComparison.Ordinal))
+            .Select(contract => contract.GetGenericArguments()[0]),
+    ];
+
+    /// <summary>The <c>TEntity</c> of the <c>EntityControllerBase</c> in the controller's chain.</summary>
+    private static Type? EntityOf(Type controller)
+    {
+        for (var current = controller.BaseType; current is not null; current = current.BaseType)
+        {
+            if (IsEntityControllerBase(current))
+            {
+                return current.GetGenericArguments()[0];
+            }
+        }
+
+        return null;
+    }
 
     private static bool IsEntityController(Type type)
     {
