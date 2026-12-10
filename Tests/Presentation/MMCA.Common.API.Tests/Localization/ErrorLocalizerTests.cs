@@ -56,6 +56,18 @@ public sealed class ErrorLocalizerTests
     }
 
     [Fact]
+    public void Localize_MachineClientRoleNotAllowed_UnderEnglish_MatchesTheRefusalItTranslates()
+    {
+        // ADC Run 23 O-111: the rule grew from two refused permissions to four and the resource kept
+        // naming two, so the API answered with a stale English text over a current refusal.
+        IErrorLocalizer localizer = CreateLocalizer();
+        var refusal = MMCA.Common.Application.Auth.MachineClients.MachineClientErrors.RoleNotAllowed("test");
+
+        WithCulture("en-US", () =>
+            localizer.Localize(refusal.Code, "ignored fallback").Should().Be(refusal.Message));
+    }
+
+    [Fact]
     public void Localize_UnknownCode_ReturnsFallbackMessage()
     {
         IErrorLocalizer localizer = CreateLocalizer();

@@ -470,7 +470,7 @@
     <value>The machine client has been revoked.</value>
   </data>
   <data name="MachineClients.RoleNotAllowed" xml:space="preserve">
-    <value>A role that grants viewing as users or managing users cannot back a machine client.</value>
+    <value>A role that grants viewing as users, managing users, managing roles or managing clients cannot back a machine client.</value>
   </data>
   <data name="MachineClients.RoleRequired" xml:space="preserve">
     <value>A machine client requires a role.</value>

@@ -170,7 +170,11 @@ public sealed class ServerTokenStorageService(
             _anonymousUntil = default;
             _memoryIsAuthoritative = true;
             _sessionHeld = true;
-            _hydrateInFlight ??= HydrateAsync();
+
+            // Forced: the cookie still holds the refused token, so validate-or-refresh would return it
+            // unchanged and a locked account would keep the circuit (Run 23 O-53). A plain hydrate
+            // already in flight is joined; if it brings the same token back, the next refusal forces.
+            _hydrateInFlight ??= HydrateAsync(forceRefresh: true);
             inFlight = _hydrateInFlight;
         }
 
@@ -248,7 +252,25 @@ public sealed class ServerTokenStorageService(
         }
     }
 
-    private async Task<string?> HydrateAsync()
+    /// <summary>
+    /// One acquisition: a forced refresh when renewing a refused token and the refresher can force one,
+    /// otherwise validate-or-refresh. Only a session-aware refresher can report unavailable.
+    /// </summary>
+    private async Task<(string? Acquired, bool Unavailable, bool DefinitiveNoSession)> AcquireAsync(bool forceRefresh)
+    {
+        if (tokenRefresher is not ISessionAwareTokenRefresher sessionAware)
+        {
+            return (await tokenRefresher.AcquireAccessTokenAsync().ConfigureAwait(false), false, false);
+        }
+
+        var acquisition = forceRefresh && tokenRefresher is IForcedRefreshTokenRefresher forced
+            ? await forced.TryRefreshAccessTokenAsync().ConfigureAwait(false)
+            : await sessionAware.TryAcquireAccessTokenAsync().ConfigureAwait(false);
+        var acquired = acquisition.AccessToken;
+        return (acquired, acquisition.IsUnavailable, acquired is null && !acquisition.IsUnavailable);
+    }
+
+    private async Task<string?> HydrateAsync(bool forceRefresh = false)
     {
         // Only a DEFINITIVE "no session" starts the grace. A refresher that can tell (the browser
         // ones) reports a 429, a 5xx, a dropped connection or unavailable interop as unavailable, and
@@ -259,20 +281,7 @@ public sealed class ServerTokenStorageService(
         // Only a session-aware refresher can say "no session" for certain; a plain refresher's null is
         // read as no session for the grace, but is not proof enough to sign a held session out.
         var version = Volatile.Read(ref _tokenVersion);
-        string? acquired;
-        var unavailable = false;
-        var definitiveNoSession = false;
-        if (tokenRefresher is ISessionAwareTokenRefresher sessionAware)
-        {
-            var acquisition = await sessionAware.TryAcquireAccessTokenAsync().ConfigureAwait(false);
-            acquired = acquisition.AccessToken;
-            unavailable = acquisition.IsUnavailable;
-            definitiveNoSession = acquired is null && !unavailable;
-        }
-        else
-        {
-            acquired = await tokenRefresher.AcquireAccessTokenAsync().ConfigureAwait(false);
-        }
+        var (acquired, unavailable, definitiveNoSession) = await AcquireAsync(forceRefresh).ConfigureAwait(false);
 
         if (Volatile.Read(ref _tokenVersion) != version)
         {

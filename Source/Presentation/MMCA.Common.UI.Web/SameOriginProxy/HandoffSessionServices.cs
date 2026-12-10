@@ -2,6 +2,7 @@ using Microsoft.JSInterop;
 using MMCA.Common.UI.Common;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.Tokens;
+using MMCA.Common.UI.Web.Services;
 
 namespace MMCA.Common.UI.Web.SameOriginProxy;
 
@@ -12,17 +13,23 @@ namespace MMCA.Common.UI.Web.SameOriginProxy;
 /// handoff instead and opens it here, on the server, so the token only ever exists in circuit memory.
 /// Registered by <c>AddCommonSameOriginApiProxy</c>.
 /// </summary>
-internal sealed class HandoffTokenRefresher(IJSRuntime jsRuntime, SessionHandoffProtector protector) : ISessionAwareTokenRefresher
+internal sealed class HandoffTokenRefresher(IJSRuntime jsRuntime, SessionHandoffProtector protector) : IForcedRefreshTokenRefresher
 {
     public async Task<string?> AcquireAccessTokenAsync(CancellationToken cancellationToken = default) =>
         (await TryAcquireAccessTokenAsync(cancellationToken)).AccessToken;
 
-    public async Task<TokenAcquisition> TryAcquireAccessTokenAsync(CancellationToken cancellationToken = default)
+    public Task<TokenAcquisition> TryAcquireAccessTokenAsync(CancellationToken cancellationToken = default) =>
+        AcquireAsync(forceRefresh: false, cancellationToken);
+
+    public Task<TokenAcquisition> TryRefreshAccessTokenAsync(CancellationToken cancellationToken = default) =>
+        AcquireAsync(forceRefresh: true, cancellationToken);
+
+    private async Task<TokenAcquisition> AcquireAsync(bool forceRefresh, CancellationToken cancellationToken)
     {
         try
         {
             // The script answers null only for the endpoint's 401 and throws for any other failure.
-            var handoff = await jsRuntime.InvokeAsync<string?>("mmcaAuthHandoff.getToken", cancellationToken);
+            var handoff = await jsRuntime.InvokeAsync<string?>("mmcaAuthHandoff.getToken", cancellationToken, forceRefresh);
             if (handoff is null)
             {
                 return TokenAcquisition.NoSession;

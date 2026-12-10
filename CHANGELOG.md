@@ -4,7 +4,7 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
-## [Unreleased]
+## [1.343.0] - 2026-12-09
 
 ### Security
 
@@ -27,6 +27,18 @@ and are the git release tags (see [the published versioning policy](https://ivan
 - **AI prompt logging is Development only** (MMCA.Common.AI). `AddMmcaChatClient` added the Microsoft.Extensions.AI logging client in every environment, and that client writes whole prompts and responses at Trace, so lowering the log level on a production host recorded user content (STRIDE-I-003, partial). The logging layer is now added only on a Development host, the same rule that already gated sensitive OpenTelemetry capture. **Behavior change:** outside Development the pipeline has no `LoggingChatClient`; usage, cost and the `gen_ai` traces are unchanged. Mandatory PII redaction (the other half of STRIDE-I-003) is not part of this change.
 
 - **The publish jobs install the exact pinned SDK** (`release.yml`). `publish` and `publish-maui` hold the nuget.org OIDC identity but installed a floating `11.0.x` SDK, so a release could push with an SDK nothing had been built or tested with (STRIDE-T-002, partial). Both now install exactly the version `global.json` pins (11.0.100), and `SampleDeploymentObservabilityTests` fails the build when the two drift, so a `global.json` bump must update the publish jobs in the same change. The CycloneDX tool in the pack jobs is still installed by version without a hash; that half of STRIDE-T-002 is open.
+
+- **A locked or revoked account no longer keeps a Blazor Server circuit** (MMCA.Common.UI.Web, MMCA.Common.UI). When an API refused the circuit's token, the circuit renewed it through `POST /auth/session/handoff`, which ran validate-or-refresh: the access cookie still held that unexpired token, so the handoff returned it unchanged and the session never ended. WebAssembly was not affected (its calls go through the same-origin proxy, which forces a refresh on a 401). The circuit now asks the handoff to force a refresh (`?refresh=1`), so the identity endpoint decides and a refused refresh signs the circuit out.
+
+### Fixed
+
+- **The session handoff no longer reads an identity outage as a sign-out** (MMCA.Common.UI.Web). A refresh the identity endpoint could not decide (5xx, 429, timeout) answered 401 `no_session`, which the circuit treats as a definitive end. It now answers 503 `session_refresh_unavailable` with `Retry-After`, as the same-origin proxy does, and the circuit keeps the session.
+
+- **A throttled external sign-in lands on the UI login page** (MMCA.Common.Aspire.Hosting). The gateway's edge limiter redirects a throttled `/auth/oauth/*` request to `/login?error=oauth_throttled` under `OAuth:UIBaseUrl`, which the AppHost set on Identity only, so the browser landed on the gateway's own `/login`. `WithMmcaUi` now sets it on the gateway as well. Deployed hosts set `OAuth__UIBaseUrl` on their gateway in their infra.
+
+- **Android Back closes the app at the first history entry** (MMCA.Common.UI). `nav-interop.js` `tryGoBack` read `history.length`, which counts forward entries too, so after a deep-link cold start Back returned to the landing page and then never closed the app. It now goes back and waits for the `popstate` a real traversal fires; none within 400 ms means the first entry, and the MAUI host closes the app.
+
+- The machine-client role refusal (`MachineClients.RoleNotAllowed`, English and Spanish) and the admin page's role hint name all four refused permissions (viewing as users, managing users, managing roles, managing clients), not only the first two.
 
 ## [1.342.0] - 2026-12-08
 
