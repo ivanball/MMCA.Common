@@ -4,6 +4,20 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [1.345.0] - 2026-12-13
+
+### Added
+
+- **`ISignInLinkTokenService.HasOutstandingAsync`** (MMCA.Common.Application, MMCA.Common.Infrastructure). Tells whether a token of a purpose is still outstanding for an address (issued, not redeemed, not expired, not discarded), read from the shared store so a token consumed on another replica reads as gone. A handler uses it to avoid re-issuing, and so superseding, an invitation the recipient may still hold. **Breaking** for a type that implements `ISignInLinkTokenService` itself (the framework's `SignInLinkTokenService` implements it); see UPGRADING.md.
+- **A fitness rule against `{EventId}` in log templates** (MMCA.Common.Testing.Architecture). Microsoft.Extensions.Logging stamps every entry with its own `EventId` (the id and method name the `[LoggerMessage]` generator assigns), and the Serilog provider writes it under the same name, so a template's `{EventId}` is overwritten and the domain id never reaches the log store. The new `ArchitectureRules.LogTemplatesAvoidReservedPropertyNames` (with `ReservedLogTemplatePropertyNames`) fails on such a template in any assembly of the map, case-insensitive and with or without `@` or `$`. `NamingConventionTestsBase` runs it as `LogTemplates_ShouldNotUse_ReservedPropertyNames`, so every repo that subclasses the base gets it. **Behavior change:** a consumer whose `[LoggerMessage]` templates use `{EventId}` fails that test until it renames the placeholder and the parameter; see UPGRADING.md.
+
+### Fixed
+
+- **A multipart upload cut off before its closing boundary answers 400, not 500** (MMCA.Common.API). `OversizeFormResourceFilter` reads the form before model binding and let the `IOException` ("Unexpected end of Stream") of a body that ends before the closing boundary escape to the exception handler, which answered 500 and logged an Error. It now catches exactly that type (a subclass, such as a reset connection, still escapes), so model binding reports the form as unreadable and the action answers the 400 "Failed to read the request form" as for any other malformed form.
+- **The role-change confirmation on the user list names the lock as the way to cut access now** (MMCA.Common.UI). `UserAdminList`'s `Confirm.Role.Message` now reads "... The new permissions apply when their session next refreshes, within a few minutes. Lock the account to cut access now." (Spanish to match), so the list and a consumer's user detail page can state the same rule in the same words.
+- **The open notification inbox follows the badge** (MMCA.Common.UI). `NotificationInbox` loaded its list once and on real-time pushes, while `NotificationBell` polls the unread count every 30 seconds through the same scope, so an inbox left open across a scope change showed the old list beside the new count until it was left and re-opened. The page now reloads when the shared count changes from anywhere but the page itself (marking one or all read does not reload it).
+- **The webhook payload-too-large warning keeps its event id** (MMCA.Common.Application). `WebhookFanOutHandler`'s warning named the webhook event `{EventId}`, which the logger's own EventId overwrote; it is now `{WebhookEventId}`.
+
 ## [1.344.0] - 2026-12-10
 
 ### Added

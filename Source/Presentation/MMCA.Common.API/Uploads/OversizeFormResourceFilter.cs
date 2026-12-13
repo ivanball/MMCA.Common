@@ -49,6 +49,12 @@ internal sealed class OversizeFormResourceFilter : IAsyncResourceFilter
             {
                 // A malformed form or one over a form limit: model binding reports it as before.
             }
+            catch (IOException ex) when (ex.GetType() == typeof(IOException))
+            {
+                // A body that ends before the closing multipart boundary ("Unexpected end of Stream"):
+                // model binding reports it as a 400, where escaping here answered 500. Only that exact
+                // type: a subclass such as a reset connection is not a malformed form.
+            }
         }
 
         await next().ConfigureAwait(false);
