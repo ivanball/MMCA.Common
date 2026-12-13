@@ -1,5 +1,7 @@
 using AwesomeAssertions;
 using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.UI.Common.Interfaces;
@@ -15,6 +17,11 @@ namespace MMCA.Common.UI.Tests.Components.Auth;
 /// password is incorrect." once the user edited the field and its own message had cleared. The card
 /// now re-renders when the form's errors change, so the summary follows the field.
 /// </summary>
+/// <remarks>
+/// MudForm re-renders on its own after a field change, so an element found outside the renderer can
+/// carry a retired event handler id by the time the event is dispatched. Each find-and-dispatch runs
+/// inside one <c>cut.InvokeAsync</c>, as in <see cref="ChangePasswordCardTests"/>.
+/// </remarks>
 public sealed class ChangePasswordCardErrorSummaryTests : BunitTestBase
 {
     private const string Refusal = "The current password is incorrect.";
@@ -28,29 +35,27 @@ public sealed class ChangePasswordCardErrorSummaryTests : BunitTestBase
     }
 
     [Fact]
-    public void WrongCurrentPassword_ThenEditingTheField_ClearsTheSummary()
+    public async Task WrongCurrentPassword_ThenEditingTheField_ClearsTheSummary()
     {
         _auth.Setup(a => a.ChangePasswordAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure(Error.Validation("Auth.InvalidCurrentPassword", Refusal)));
         var cut = RenderUnderTest<ChangePasswordCard>(_ => { });
 
-        Fill(cut, "Wrong-1", "New-Password-1", "New-Password-1");
-        cut.Find(".mud-card-actions button").Click();
-        cut.WaitForAssertion(() => Summary(cut).Should().Contain(Refusal));
+        await ChangeAsync(cut, 0, "Wrong-1");
+        await ChangeAsync(cut, 1, "New-Password-1");
+        await ChangeAsync(cut, 2, "New-Password-1");
+        await cut.InvokeAsync(() => cut.Find(".mud-card-actions button").ClickAsync(new MouseEventArgs()));
+        await cut.WaitForAssertionAsync(() => Summary(cut).Should().Contain(Refusal));
 
-        cut.FindAll("input[type=password]")[0].Change("Right-1");
+        await ChangeAsync(cut, 0, "Right-1");
 
-        cut.WaitForAssertion(() => Summary(cut).Should().NotContain(Refusal));
+        await cut.WaitForAssertionAsync(() => Summary(cut).Should().NotContain(Refusal));
     }
 
     // The ErrorSummary is the only role="alert" block the card renders; empty when it rendered nothing.
     private static string Summary(IRenderedComponent<ChangePasswordCard> cut) =>
         string.Concat(cut.FindAll("[role=alert]").Select(alert => alert.TextContent));
 
-    private static void Fill(IRenderedComponent<ChangePasswordCard> cut, string current, string next, string confirm)
-    {
-        cut.FindAll("input[type=password]")[0].Change(current);
-        cut.FindAll("input[type=password]")[1].Change(next);
-        cut.FindAll("input[type=password]")[2].Change(confirm);
-    }
+    private static Task ChangeAsync(IRenderedComponent<ChangePasswordCard> cut, int field, string value) =>
+        cut.InvokeAsync(() => cut.FindAll("input[type=password]")[field].ChangeAsync(new ChangeEventArgs { Value = value }));
 }

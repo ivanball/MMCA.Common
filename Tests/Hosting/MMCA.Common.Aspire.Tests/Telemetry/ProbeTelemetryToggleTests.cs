@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using MMCA.Common.Aspire.Tests.Gateway;
 using OpenTelemetry.Instrumentation.AspNetCore;
 using OpenTelemetry.Instrumentation.Http;
 using OpenTelemetry.Trace;
@@ -17,6 +18,7 @@ namespace MMCA.Common.Aspire.Tests.Telemetry;
 /// processor) must appear together when the knob is left at its default and disappear together when
 /// a host sets it to <see langword="false"/>.
 /// </summary>
+[Collection(InProcessHttpPipelineCollection.Name)]
 public sealed class ProbeTelemetryToggleTests
 {
     [Fact]
