@@ -85,7 +85,10 @@ public sealed class CachePrefixGenerationsTests
     [Fact]
     public async Task SuffixAsync_WithAnExpiredButRetainedToken_ServesItAtOnceAndRefreshesOnceInTheBackground()
     {
-        var sut = Create(TimeSpan.FromMilliseconds(50));
+        // A token expires one local duration after it was read and is retained for ten more
+        // (RetentionMultiplier), so the wait below must land between 1 s and 11 s: it is just past the
+        // first bound, leaving a busy machine almost 10 s of overshoot before the token is dropped.
+        var sut = Create(TimeSpan.FromSeconds(1));
         _database.Setup(d => d.StringGetAsync(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>()))
             .Returns((RedisKey key, CommandFlags _) =>
             {
@@ -93,7 +96,7 @@ public sealed class CachePrefixGenerationsTests
                 return Task.FromResult(key.ToString() == "hcg:catalog:" ? (RedisValue)"known" : RedisValue.Null);
             });
         (await sut.SuffixAsync("catalog:1", TestContext.Current.CancellationToken)).Should().Be("|known");
-        await Task.Delay(TimeSpan.FromMilliseconds(120), TestContext.Current.CancellationToken);
+        await Task.Delay(TimeSpan.FromMilliseconds(1_200), TestContext.Current.CancellationToken);
 
         // Redis now hangs: a caller that waited on it would hang too.
         var gate = new TaskCompletionSource<RedisValue>(TaskCreationOptions.RunContinuationsAsynchronously);

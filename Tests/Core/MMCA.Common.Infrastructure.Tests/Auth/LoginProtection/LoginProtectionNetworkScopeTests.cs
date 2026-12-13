@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Auth;
 using MMCA.Common.Infrastructure.Caching;
@@ -78,7 +79,11 @@ public sealed class LoginProtectionNetworkScopeTests
     public async Task ThePerAccountCeiling_LocksTheAccountOnEveryNetwork_WhenGuessesAreSpreadAcrossNetworks()
     {
         await using var provider = BuildProvider();
-        var sut = CreateSut(provider, maxFailedAttempts: 5, maxFailedAttemptsPerAccount: 12);
+
+        // A frozen clock: the first account lockout lasts one second, so on the system clock a slow
+        // run could read its expiry after it passed and see no time left.
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 13, 12, 0, 0, TimeSpan.Zero));
+        var sut = CreateSut(provider, maxFailedAttempts: 5, maxFailedAttemptsPerAccount: 12, time);
         var cancellationToken = TestContext.Current.CancellationToken;
 
         // Eleven failures over four networks (3, 3, 3, 2): no network reaches its own limit of five.
@@ -96,7 +101,8 @@ public sealed class LoginProtectionNetworkScopeTests
         Result refused = await sut.CheckLockoutAsync(TestEmail, "203.0.113.7", cancellationToken);
         refused.IsFailure.Should().BeTrue("the 12th failure across networks reaches the per-account ceiling, which locks every network");
         var error = refused.Errors.Should().ContainSingle(e => e.Code == "Auth.TooManyAttempts").Subject;
-        error.RetryAfter.Should().NotBeNull("the account lockout stores when it ends, as the network lockout does");
+        error.RetryAfter.Should().Be(
+            TimeSpan.FromSeconds(1), "the account lockout stores when it ends, as the network lockout does, and the first one lasts one second");
     }
 
     [Fact]
@@ -172,7 +178,11 @@ public sealed class LoginProtectionNetworkScopeTests
         return services.BuildServiceProvider();
     }
 
-    private static LoginProtectionService CreateSut(ServiceProvider provider, int maxFailedAttempts, int maxFailedAttemptsPerAccount = 50) =>
+    private static LoginProtectionService CreateSut(
+        ServiceProvider provider,
+        int maxFailedAttempts,
+        int maxFailedAttemptsPerAccount = 50,
+        TimeProvider? timeProvider = null) =>
         new(
             provider.GetRequiredService<ICacheService>(),
             provider.GetRequiredService<ICounterStore>(),
@@ -180,5 +190,6 @@ public sealed class LoginProtectionNetworkScopeTests
             {
                 MaxFailedAttempts = maxFailedAttempts,
                 MaxFailedAttemptsPerAccount = maxFailedAttemptsPerAccount,
-            }));
+            }),
+            timeProvider: timeProvider);
 }
