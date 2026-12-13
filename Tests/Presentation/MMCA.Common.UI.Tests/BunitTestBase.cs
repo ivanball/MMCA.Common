@@ -1,3 +1,4 @@
+using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using MMCA.Common.Testing.UI;
@@ -15,6 +16,13 @@ namespace MMCA.Common.UI.Tests;
 /// </summary>
 public abstract class BunitTestBase : BunitComponentTestBase
 {
+    // bUnit's WaitFor helpers AND every JSInterop call held open by a handler with no result yet give up
+    // after DefaultWaitTimeout (1 s by default). On a loaded machine a test that deliberately holds a
+    // call (ProbeListPageDeepLinkRestoreTests holds the sessionStorage hydrate while rows load) lost it
+    // to that bound. Passing waits return as soon as they pass, so the larger bound only makes a real
+    // failure report later. Static in bUnit, so it is set once here for every Common UI test.
+    static BunitTestBase() => BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(5);
+
     protected BunitTestBase()
     {
         // NavMenu's mobile top-row renders ThemeToggle/CultureSwitcher unconditionally (the ADR-027/028

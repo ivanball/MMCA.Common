@@ -1,6 +1,8 @@
 using System.Globalization;
 using AwesomeAssertions;
 using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.UI.Common.Interfaces;
@@ -46,58 +48,58 @@ public sealed class ChangePasswordCardTests : BunitTestBase
     }
 
     [Fact]
-    public void EmptySubmit_ShowsTheRequiredMessages_AndCallsNoService()
+    public async Task EmptySubmit_ShowsTheRequiredMessages_AndCallsNoService()
     {
         var cut = RenderUnderTest<ChangePasswordCard>(_ => { });
 
-        SubmitButton(cut).Click();
+        await SubmitAsync(cut);
 
-        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Current password is required."));
+        await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("Current password is required."));
         _auth.Verify(a => a.ChangePasswordAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public void ShortNewPassword_IsRejectedClientSide()
+    public async Task ShortNewPassword_IsRejectedClientSide()
     {
         var cut = RenderUnderTest<ChangePasswordCard>(_ => { });
 
-        Fill(cut, "Current-1", "short", "short");
-        SubmitButton(cut).Click();
+        await FillAsync(cut, "Current-1", "short", "short");
+        await SubmitAsync(cut);
 
-        cut.WaitForAssertion(() => cut.Markup.Should().Contain("New password must be at least 8 characters."));
+        await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("New password must be at least 8 characters."));
         _auth.Verify(a => a.ChangePasswordAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public void MismatchedConfirmation_IsRejectedClientSide()
+    public async Task MismatchedConfirmation_IsRejectedClientSide()
     {
         var cut = RenderUnderTest<ChangePasswordCard>(_ => { });
 
-        Fill(cut, "Current-1", "New-Password-1", "New-Password-2");
-        SubmitButton(cut).Click();
+        await FillAsync(cut, "Current-1", "New-Password-1", "New-Password-2");
+        await SubmitAsync(cut);
 
-        cut.WaitForAssertion(() => cut.Markup.Should().Contain("New passwords do not match."));
+        await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("New passwords do not match."));
         _auth.Verify(a => a.ChangePasswordAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public void ValidSubmit_ChangesThePassword_ToastsSuccess_AndRaisesOnChanged()
+    public async Task ValidSubmit_ChangesThePassword_ToastsSuccess_AndRaisesOnChanged()
     {
         _auth.Setup(a => a.ChangePasswordAsync("Current-1", "New-Password-1", It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
         var changed = false;
         var cut = RenderUnderTest<ChangePasswordCard>(p => p.Add(c => c.OnChanged, () => changed = true));
 
-        Fill(cut, "Current-1", "New-Password-1", "New-Password-1");
-        SubmitButton(cut).Click();
+        await FillAsync(cut, "Current-1", "New-Password-1", "New-Password-1");
+        await SubmitAsync(cut);
 
-        cut.WaitForAssertion(() => changed.Should().BeTrue());
+        await cut.WaitForAssertionAsync(() => changed.Should().BeTrue());
         _toast.Verify(t => t.Success("Password changed successfully."), Times.Once);
         _toast.Verify(t => t.Error(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
-    public void RefusedChange_ToastsTheServersReason_AndRaisesOnFailedWithTheResult()
+    public async Task RefusedChange_ToastsTheServersReason_AndRaisesOnFailedWithTheResult()
     {
         var refusal = Result.Failure(Error.Validation("Auth.InvalidCurrentPassword", "The current password is incorrect."));
         _auth.Setup(a => a.ChangePasswordAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -105,10 +107,10 @@ public sealed class ChangePasswordCardTests : BunitTestBase
         Result? reported = null;
         var cut = RenderUnderTest<ChangePasswordCard>(p => p.Add(c => c.OnFailed, r => reported = r));
 
-        Fill(cut, "Wrong-1", "New-Password-1", "New-Password-1");
-        SubmitButton(cut).Click();
+        await FillAsync(cut, "Wrong-1", "New-Password-1", "New-Password-1");
+        await SubmitAsync(cut);
 
-        cut.WaitForAssertion(() => reported.Should().BeSameAs(refusal));
+        await cut.WaitForAssertionAsync(() => reported.Should().BeSameAs(refusal));
         _toast.Verify(t => t.Error("The current password is incorrect."), Times.Once);
         _toast.Verify(t => t.Error(It.IsAny<string>()), Times.Once);
         _toast.Verify(t => t.Success(It.IsAny<string>()), Times.Never);
@@ -125,7 +127,7 @@ public sealed class ChangePasswordCardTests : BunitTestBase
         _auth.Setup(a => a.ChangePasswordAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Returns(pending.Task);
         var cut = RenderUnderTest<ChangePasswordCard>(_ => { });
-        Fill(cut, "Current-1", "New-Password-1", "New-Password-1");
+        await FillAsync(cut, "Current-1", "New-Password-1", "New-Password-1");
         var save = typeof(ChangePasswordCard).GetMethod("SavePasswordAsync", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
 
         Task first = Task.CompletedTask;
@@ -151,15 +153,15 @@ public sealed class ChangePasswordCardTests : BunitTestBase
     }
 
     [Fact]
-    public void NewPasswordFailingComplexity_ShowsTheComplexityMessageUnderTheNewPasswordField_AndCallsNoService()
+    public async Task NewPasswordFailingComplexity_ShowsTheComplexityMessageUnderTheNewPasswordField_AndCallsNoService()
     {
         var cut = RenderUnderTest<ChangePasswordCard>(_ => { });
 
         // Long enough for MinLength, but no uppercase letter and no special character.
-        Fill(cut, "Current-1", "alllowercase1", "alllowercase1");
-        SubmitButton(cut).Click();
+        await FillAsync(cut, "Current-1", "alllowercase1", "alllowercase1");
+        await SubmitAsync(cut);
 
-        cut.WaitForAssertion(() => NewPasswordField(cut).TextContent.Should().Contain(
+        await cut.WaitForAssertionAsync(() => NewPasswordField(cut).TextContent.Should().Contain(
             "Password must be at least 8 characters and include uppercase, lowercase, a digit, and a special character."));
         _auth.Verify(a => a.ChangePasswordAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -173,7 +175,7 @@ public sealed class ChangePasswordCardTests : BunitTestBase
     }
 
     [Fact]
-    public void RefusalTargetedAtTheNewPassword_ShowsTheServersMessageUnderTheNewPasswordField()
+    public async Task RefusalTargetedAtTheNewPassword_ShowsTheServersMessageUnderTheNewPasswordField()
     {
         const string message = "This password has appeared in a known data breach.";
         var refusal = Result.Failure(Error.Validation("Password.Breached", message, target: "Request.NewPassword"));
@@ -181,10 +183,10 @@ public sealed class ChangePasswordCardTests : BunitTestBase
             .ReturnsAsync(refusal);
         var cut = RenderUnderTest<ChangePasswordCard>(_ => { });
 
-        Fill(cut, "Current-1", "New-Password-1", "New-Password-1");
-        SubmitButton(cut).Click();
+        await FillAsync(cut, "Current-1", "New-Password-1", "New-Password-1");
+        await SubmitAsync(cut);
 
-        cut.WaitForAssertion(() => NewPasswordField(cut).TextContent.Should().Contain(message));
+        await cut.WaitForAssertionAsync(() => NewPasswordField(cut).TextContent.Should().Contain(message));
         _toast.Verify(t => t.Error(message), Times.Once);
     }
 
@@ -223,13 +225,20 @@ public sealed class ChangePasswordCardTests : BunitTestBase
     private static AngleSharp.Dom.IElement NewPasswordField(IRenderedComponent<ChangePasswordCard> cut) =>
         cut.FindAll(".mud-input-control")[1];
 
-    private static void Fill(IRenderedComponent<ChangePasswordCard> cut, string current, string next, string confirm)
+    // MudForm re-renders on its own after a field changes (ErrorsChanged), so a render can land between
+    // finding an element and dispatching its event, which then names a handler id that render retired
+    // (bUnit UnknownEventHandlerIdException). Each find-then-dispatch therefore runs in one renderer
+    // turn, where no other render can interleave.
+    private static Task SubmitAsync(IRenderedComponent<ChangePasswordCard> cut) =>
+        cut.InvokeAsync(() => SubmitButton(cut).ClickAsync(new MouseEventArgs()));
+
+    private static async Task FillAsync(IRenderedComponent<ChangePasswordCard> cut, string current, string next, string confirm)
     {
-        var inputs = cut.FindAll("input[type=password]");
-        inputs[0].Change(current);
-        inputs = cut.FindAll("input[type=password]");
-        inputs[1].Change(next);
-        inputs = cut.FindAll("input[type=password]");
-        inputs[2].Change(confirm);
+        string[] values = [current, next, confirm];
+        for (var index = 0; index < values.Length; index++)
+        {
+            var field = index;
+            await cut.InvokeAsync(() => cut.FindAll("input[type=password]")[field].ChangeAsync(new ChangeEventArgs { Value = values[field] }));
+        }
     }
 }
