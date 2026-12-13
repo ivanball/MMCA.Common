@@ -166,6 +166,36 @@ public sealed class SignInLinkTokenServiceTests
         entry.ToString().Should().NotContain(issued.Value!, "a cache dump must not hand out working links");
     }
 
+    [Fact]
+    public async Task HasOutstandingAsync_TracksTheInviteThroughIssueAndRedeem_PerPurpose()
+    {
+        var (sut, _) = CreateSut();
+
+        (await sut.HasOutstandingAsync(TestEmail, SignInLinkPurpose.Invite)).Should().BeFalse("nothing was issued yet");
+
+        Result<string> invite = await sut.IssueAsync(TestEmail, SignInLinkPurpose.Invite, new SignInLinkProfile("Ada", "Lovelace"));
+
+        (await sut.HasOutstandingAsync("USER@Example.com", SignInLinkPurpose.Invite)).Should().BeTrue("the address is normalized");
+        (await sut.HasOutstandingAsync(TestEmail, SignInLinkPurpose.SignIn)).Should().BeFalse("each purpose has its own record");
+
+        await sut.ValidateAndConsumeAsync(TestEmail, invite.Value!);
+
+        (await sut.HasOutstandingAsync(TestEmail, SignInLinkPurpose.Invite)).Should().BeFalse("a redeemed invite is gone");
+    }
+
+    [Fact]
+    public async Task HasOutstandingAsync_PastTheLifetime_IsFalseEvenIfTheRecordLingers()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var (sut, cache) = CreateSut(timeProvider: clock);
+        await sut.IssueAsync(TestEmail, SignInLinkPurpose.SignIn);
+
+        clock.Advance(TimeSpan.FromMinutes(16));
+
+        cache.Values.Should().ContainKey(SignInKey, "the fake cache does not reap by TTL");
+        (await sut.HasOutstandingAsync(TestEmail, SignInLinkPurpose.SignIn)).Should().BeFalse();
+    }
+
     private static (SignInLinkTokenService Sut, FakeCacheService Cache) CreateSut(
         int maxValidationAttempts = 5,
         int maxRequestsPerEmail = 100,

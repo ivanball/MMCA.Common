@@ -32,6 +32,17 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [1.345.0] - 2026-12-13
+
+**Breaking (implementers of `ISignInLinkTokenService`):** the interface gains `Task<bool> HasOutstandingAsync(string email, SignInLinkPurpose purpose, CancellationToken cancellationToken = default)`. A host that uses the framework's `SignInLinkTokenService` changes nothing.
+
+**Behavior change (`NamingConventionTestsBase`):** the new `LogTemplates_ShouldNotUse_ReservedPropertyNames` fails on any `[LoggerMessage]` template that names `{EventId}` (any case, with or without `@` or `$`), because the logger's own EventId overwrites it.
+
+Mechanical fixes:
+
+1. An implementation of `ISignInLinkTokenService` adds `HasOutstandingAsync`: true when a redeemable token of that purpose exists for the normalized address. A test double built with Moq needs nothing unless the code under test calls it.
+2. Rename each flagged placeholder for what the id is (`{ConferenceEventId}`, `{WebhookEventId}`), and rename the logging method's parameter to match, since the generator pairs placeholders with parameters by name. A query or dashboard that read the old property reads the new name.
+
 ## [1.343.0] - 2026-12-10
 
 ### Passkey delete requires a recent sign-in

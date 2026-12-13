@@ -16,7 +16,10 @@ namespace MMCA.Common.UI.Pages.Notifications;
 /// Code-behind for the notification inbox page.
 /// Displays the current user's notifications with read/unread state and pagination.
 /// Reloads the current page when a real-time push requests a refresh via
-/// <see cref="NotificationState.OnRefreshRequested"/>.
+/// <see cref="NotificationState.OnRefreshRequested"/>, and when the shared unread count moves
+/// (<see cref="NotificationState.OnChange"/>): the bell polls that count through the same scope, so
+/// a count that changed while the page is open (a scope change, a notification read elsewhere)
+/// means the list may have moved too, and the page follows the badge instead of going stale.
 /// <para>
 /// The page is also the target of a typed deep link (<c>/notifications/inbox/{Id:int}</c>, rubric
 /// §25): a push payload or an email can point straight at one notification. The route constraint is
@@ -64,6 +67,12 @@ public partial class NotificationInbox : IDisposable
     /// <summary>A push arrived while a load was in flight and still owes the list one reload.</summary>
     private bool _refreshPending;
 
+    /// <summary>
+    /// The shared unread count the list on screen is known to match: stamped after every successful
+    /// load and before every count this page sets itself, so only a change from elsewhere reloads.
+    /// </summary>
+    private int _countSeen;
+
     /// <summary>The deep-linked notification found on the loaded page, or null when there is none.</summary>
     private UserNotificationIdentifierType? _highlightedId;
 
@@ -87,6 +96,7 @@ public partial class NotificationInbox : IDisposable
         ];
 
         NotificationState.OnRefreshRequested += HandleRefreshRequested;
+        NotificationState.OnChange += HandleUnreadCountChanged;
 
         return LoadNotificationsAsync();
     }
@@ -196,6 +206,16 @@ public partial class NotificationInbox : IDisposable
         _ = InvokeAsync(RefreshFromPushAsync);
     }
 
+    private void HandleUnreadCountChanged(object? sender, EventArgs e)
+    {
+        if (_disposed || NotificationState.UnreadCount == _countSeen)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(RefreshFromPushAsync);
+    }
+
     private async Task RefreshFromPushAsync()
     {
         if (_disposed)
@@ -229,6 +249,7 @@ public partial class NotificationInbox : IDisposable
             if (result.TryGetValue(out var page))
             {
                 loaded = true;
+                _countSeen = NotificationState.UnreadCount;
                 _notifications = [.. page.Items];
                 _totalPages = (int)Math.Ceiling((double)page.PaginationMetadata.TotalItemCount / PageSize);
                 if (_totalPages < 1)
@@ -306,6 +327,7 @@ public partial class NotificationInbox : IDisposable
             var count = await InboxService.GetUnreadCountAsync(_cts.LifetimeToken());
             if (count.TryGetValue(out var unread))
             {
+                _countSeen = unread;
                 NotificationState.SetUnreadCount(unread);
             }
         }
@@ -340,6 +362,7 @@ public partial class NotificationInbox : IDisposable
                 }
             }
 
+            _countSeen = 0;
             NotificationState.SetUnreadCount(0);
             Toast.Success(L["Notif.AllMarkedRead"]);
         }
@@ -362,6 +385,7 @@ public partial class NotificationInbox : IDisposable
         if (disposing)
         {
             NotificationState.OnRefreshRequested -= HandleRefreshRequested;
+            NotificationState.OnChange -= HandleUnreadCountChanged;
             _cts.Cancel();
             _cts.Dispose();
         }

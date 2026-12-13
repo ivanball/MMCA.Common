@@ -332,6 +332,7 @@ MMCA.Common.Testing.Architecture.NamingConventionTestsBase.DomainEvents_ShouldBe
 MMCA.Common.Testing.Architecture.NamingConventionTestsBase.EfConfigurations_ShouldBeSealed_WithConfigurationSuffix() -> void
 MMCA.Common.Testing.Architecture.NamingConventionTestsBase.Handlers_ShouldBeSealed_WithHandlerSuffix() -> void
 MMCA.Common.Testing.Architecture.NamingConventionTestsBase.InvariantClasses_ShouldBe_Static() -> void
+MMCA.Common.Testing.Architecture.NamingConventionTestsBase.LogTemplates_ShouldNotUse_ReservedPropertyNames() -> void
 MMCA.Common.Testing.Architecture.NamingConventionTestsBase.NamingConventionTestsBase() -> void
 MMCA.Common.Testing.Architecture.NamingConventionTestsBase.Queries_ShouldHave_QuerySuffix() -> void
 MMCA.Common.Testing.Architecture.NamingConventionTestsBase.Repositories_ShouldHave_RepositorySuffix() -> void
@@ -728,6 +729,7 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.LanguageModelSdksStayA
 static MMCA.Common.Testing.Architecture.ArchitectureRules.LayerMapDeclaresLayers(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IEnumerable<MMCA.Common.Testing.Architecture.Layer>! required) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.LinkedManualCaseCount(string! repoRoot, string! testsRoot, string! suiteFolder) -> int
 static MMCA.Common.Testing.Architecture.ArchitectureRules.LockedBlazorProjectsStateWebAssets(string! repoRoot) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.LogTemplatesAvoidReservedPropertyNames(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ManualCaseTraitsResolve(string! repoRoot, string! testsRoot, string! suiteFolder) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.McpToolsDeclareAccess(System.Collections.Generic.IEnumerable<System.Reflection.Assembly!>! assemblies) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ModuleApisAreIsolated(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
@@ -822,6 +824,7 @@ static readonly MMCA.Common.Testing.Architecture.ArchitectureRules.CloudVendorDe
 static readonly MMCA.Common.Testing.Architecture.ArchitectureRules.DefaultPerMessageLogPlaceholders -> System.Collections.Generic.IReadOnlyList<string!>!
 static readonly MMCA.Common.Testing.Architecture.ArchitectureRules.ForbiddenDomainDependencies -> System.Collections.Generic.IReadOnlyList<string!>!
 static readonly MMCA.Common.Testing.Architecture.ArchitectureRules.LanguageModelDependencies -> System.Collections.Generic.IReadOnlyList<string!>!
+static readonly MMCA.Common.Testing.Architecture.ArchitectureRules.ReservedLogTemplatePropertyNames -> System.Collections.Generic.IReadOnlyList<string!>!
 static readonly MMCA.Common.Testing.Architecture.ArchitectureRules.RestrictedCryptographyPrimitives -> System.Collections.Generic.IReadOnlyList<string!>!
 static readonly MMCA.Common.Testing.Architecture.ArchitectureRules.TransportDependencies -> System.Collections.Generic.IReadOnlyList<string!>!
 virtual MMCA.Common.Testing.Architecture.AnonymousEndpointTestsBase.EndpointsWithoutAuthorizationAttribute.get -> System.Collections.Generic.IReadOnlyCollection<string!>!

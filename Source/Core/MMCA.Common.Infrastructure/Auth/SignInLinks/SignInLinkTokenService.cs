@@ -144,6 +144,21 @@ public sealed class SignInLinkTokenService(
         return Result.Failure<SignInLinkGrant>(SignInLinkErrors.InvalidLink(nameof(ValidateAndConsumeAsync)));
     }
 
+    /// <inheritdoc />
+    public async Task<bool> HasOutstandingAsync(
+        string email,
+        SignInLinkPurpose purpose,
+        CancellationToken cancellationToken = default)
+    {
+        // Shared-store read, as redemption does: a token consumed on another replica must read as gone.
+        var entry = await cacheService.GetFromSharedStoreAsync<SignInLinkEntry>(TokenKey(email, purpose), cancellationToken).ConfigureAwait(false);
+
+        // The stamp backs up the cache TTL, so a record past its lifetime never counts as outstanding.
+        return entry is not null
+            && TryReadHash(entry, out _)
+            && entry.ExpiresAtUnixSeconds > timeProvider.GetUtcNow().ToUnixTimeSeconds();
+    }
+
     /// <summary>
     /// Normalizes the supplied address the same way the other token services do before it is used in
     /// a key, so <c>User@x.com</c> and <c>user@x.com</c> share one token and one request counter.

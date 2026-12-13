@@ -77,6 +77,34 @@ public sealed class OversizeFormResourceFilterTests
             .Should().BeGreaterThan(100, "the raw multipart body reached the action unread");
     }
 
+    [Fact]
+    public async Task AFileCutOffBeforeItsClosingBoundary_AnswersA400NotA500()
+    {
+        // Run 24 O-86: a multipart body that ends before the closing boundary, with a Content-Length
+        // equal to the bytes actually sent, used to escape the filter and answer 500.
+        var logs = new RecordingLoggerProvider();
+        await using var app = await StartHostAsync(logs);
+        using var client = CreateClient(app);
+
+        const string boundary = "run24-o86";
+        var head = "--" + boundary + "\r\n"
+            + "Content-Disposition: form-data; name=\"file\"; filename=\"roster.csv\"\r\n"
+            + "Content-Type: text/csv\r\n\r\n"
+            + "Email,FirstName,LastName\r\nada@example.com,Ada,Lovelace\r\n";
+        using var content = new ByteArrayContent(System.Text.Encoding.ASCII.GetBytes(head));
+        content.Headers.ContentType = MediaTypeHeaderValue.Parse("multipart/form-data; boundary=" + boundary);
+
+        using var response = await client.PostAsync(
+            new Uri("/probe-upload", UriKind.Relative),
+            content,
+            TestContext.Current.CancellationToken);
+
+        logs.Errors.Should().BeEmpty("a truncated upload is the client's fault, not a server fault");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        body.Should().Contain("Failed to read the request form");
+    }
+
     private static MultipartFormDataContent FileForm(int size)
     {
         var file = new ByteArrayContent(new byte[size]);
@@ -90,11 +118,15 @@ public sealed class OversizeFormResourceFilterTests
         return new HttpClient { BaseAddress = new Uri(address) };
     }
 
-    private static async Task<WebApplication> StartHostAsync()
+    private static async Task<WebApplication> StartHostAsync(ILoggerProvider? logs = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
         builder.WebHost.UseKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, 0));
         builder.Logging.ClearProviders();
+        if (logs is not null)
+        {
+            builder.Logging.AddProvider(logs);
+        }
 
         builder.Services.AddAPI();
         builder.Services.AddCommonExceptionHandlers();
@@ -127,6 +159,41 @@ public sealed class OversizeFormResourceFilterTests
     {
         public void PopulateFeature(IEnumerable<ApplicationPart> parts, ControllerFeature feature)
             => feature.Controllers.Add(typeof(UploadProbeController).GetTypeInfo());
+    }
+
+    /// <summary>Records every Error-or-worse entry, with the exception type, so a test can name what escaped.</summary>
+    private sealed class RecordingLoggerProvider : ILoggerProvider
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<string> _errors = new();
+
+        public IReadOnlyList<string> Errors => [.. _errors];
+
+        public ILogger CreateLogger(string categoryName) => new RecordingLogger(categoryName, _errors);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class RecordingLogger(string category, System.Collections.Concurrent.ConcurrentQueue<string> errors) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
+
+            public void Log<TState>(
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter)
+            {
+                if (logLevel >= LogLevel.Error)
+                {
+                    errors.Enqueue($"{category}: {exception?.GetType().FullName}: {exception?.Message} | {formatter(state, exception)}");
+                }
+            }
+        }
     }
 }
 

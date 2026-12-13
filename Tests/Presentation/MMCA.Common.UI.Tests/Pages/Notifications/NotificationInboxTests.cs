@@ -248,6 +248,48 @@ public sealed class NotificationInboxTests : BunitTestBase
     }
 
     [Fact]
+    public void WhenTheSharedCountChangesElsewhere_TheOpenInboxReloads()
+    {
+        // Run 24 A-29 observation: the bell's poll moved the badge after a scope change while the
+        // open inbox kept the old list until it was left and re-opened.
+        _inbox
+            .Setup(x => x.GetInboxAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Inbox(Unread(1)));
+
+        var cut = RenderUnderTest<NotificationInbox>(_ => { });
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Notice 1"));
+
+        _inbox
+            .Setup(x => x.GetInboxAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Inbox(Unread(1), Unread(2)));
+
+        cut.InvokeAsync(() => _state.SetUnreadCount(2));
+
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Notice 2"));
+        _inbox.Verify(x => x.GetInboxAsync(1, It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    [Fact]
+    public void WhenThePageSetsTheCountItself_ItDoesNotReload()
+    {
+        _state.SetUnreadCount(2);
+        _inbox
+            .Setup(x => x.GetInboxAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Inbox(Unread(1), Unread(2)));
+        _inbox
+            .Setup(x => x.MarkAllReadAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
+
+        var cut = RenderUnderTest<NotificationInbox>(_ => { });
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Notice 2"));
+
+        cut.ClickButtonByText("Mark All as Read");
+
+        cut.WaitForAssertion(() => _state.UnreadCount.Should().Be(0));
+        _inbox.Verify(x => x.GetInboxAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Once());
+    }
+
+    [Fact]
     public async Task WhenRefreshRequestedAfterDispose_DoesNotReload()
     {
         _inbox

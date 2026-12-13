@@ -57,6 +57,21 @@ public interface ISignInLinkTokenService
         string email,
         string token,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tells whether a token of <paramref name="purpose"/> is still outstanding (issued, not yet
+    /// redeemed, not expired and not discarded) for <paramref name="email"/>. Read from the shared
+    /// store, so a token consumed on another replica reads as gone. A caller uses it to avoid
+    /// re-issuing, and so superseding, a link the recipient may still be holding.
+    /// </summary>
+    /// <param name="email">The address the token was issued for. Normalized by the implementation.</param>
+    /// <param name="purpose">The purpose whose token to look for.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns><see langword="true"/> when a redeemable token of that purpose exists.</returns>
+    Task<bool> HasOutstandingAsync(
+        string email,
+        SignInLinkPurpose purpose,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>Why a sign-in link was sent. Each purpose has its own lifetime and its own active token.</summary>

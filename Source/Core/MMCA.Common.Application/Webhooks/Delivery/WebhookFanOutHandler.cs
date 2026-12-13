@@ -123,6 +123,6 @@ internal sealed partial class WebhookFanOutHandler<TEvent> : ScopedIntegrationEv
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Webhook event {EventType} {EventId} was not delivered: its payload is {PayloadBytes} bytes, over the {MaxPayloadBytes}-byte limit (Webhooks:MaxPayloadBytes)")]
-    private static partial void LogPayloadTooLarge(ILogger logger, string eventType, Guid eventId, int payloadBytes, int maxPayloadBytes);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Webhook event {EventType} {WebhookEventId} was not delivered: its payload is {PayloadBytes} bytes, over the {MaxPayloadBytes}-byte limit (Webhooks:MaxPayloadBytes)")]
+    private static partial void LogPayloadTooLarge(ILogger logger, string eventType, Guid webhookEventId, int payloadBytes, int maxPayloadBytes);
 }

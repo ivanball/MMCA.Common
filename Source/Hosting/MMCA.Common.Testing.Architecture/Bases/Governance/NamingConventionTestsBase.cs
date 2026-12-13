@@ -3,7 +3,8 @@ namespace MMCA.Common.Testing.Architecture;
 /// <summary>
 /// Naming/sealing fitness functions across the CQRS + DDD building blocks: handlers, command/query
 /// messages, validators, DTOs, domain events, invariants, EF configurations, specifications and
-/// repositories each follow their established suffix (and sealing) convention.
+/// repositories each follow their established suffix (and sealing) convention, and no
+/// <c>[LoggerMessage]</c> template names a property the logging pipeline already writes (<c>{EventId}</c>).
 /// </summary>
 public abstract class NamingConventionTestsBase
 {
@@ -38,4 +39,7 @@ public abstract class NamingConventionTestsBase
 
     [Fact]
     public void Repositories_ShouldHave_RepositorySuffix() => ArchitectureRules.RepositoriesHaveRepositorySuffix(Map);
+
+    [Fact]
+    public void LogTemplates_ShouldNotUse_ReservedPropertyNames() => ArchitectureRules.LogTemplatesAvoidReservedPropertyNames(Map);
 }
