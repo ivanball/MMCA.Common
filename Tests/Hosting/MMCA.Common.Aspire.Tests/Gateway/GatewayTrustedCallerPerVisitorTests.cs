@@ -200,7 +200,10 @@ public sealed class GatewayTrustedCallerPerVisitorTests
 /// <summary>
 /// Runs the test classes that serve real ASP.NET Core requests in process on their own, never beside
 /// another class: the telemetry tests subscribe to the process-wide ASP.NET Core and HttpClient
-/// activity sources, so a request served concurrently would land in their exported spans.
+/// activity sources, so a request served concurrently would land in their exported spans. The
+/// telemetry tests that assert on an exported request span run here too, because the ASP.NET Core
+/// instrumentation of every live host enriches every request in the process: a host started
+/// concurrently with the default query redaction rewrites a span's <c>url.query</c> to its own form.
 /// </summary>
 [CollectionDefinition(Name, DisableParallelization = true)]
 public sealed class InProcessHttpPipelineCollection

@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MMCA.Common.Aspire.Tests.Gateway;
 using OpenTelemetry.Trace;
 
 namespace MMCA.Common.Aspire.Tests.Telemetry;
@@ -20,6 +21,7 @@ namespace MMCA.Common.Aspire.Tests.Telemetry;
 /// both with the instrumentation's own query redaction left on and with it turned off (so only the
 /// framework's guarantee stands between the token and the exporter).
 /// </summary>
+[Collection(InProcessHttpPipelineCollection.Name)]
 public sealed class AccessTokenQueryRedactionTests
 {
     private const string DisableAspNetCoreQueryRedactionKey = "OTEL_DOTNET_EXPERIMENTAL_ASPNETCORE_DISABLE_URL_QUERY_REDACTION";

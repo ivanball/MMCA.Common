@@ -319,15 +319,21 @@ public sealed class AzureNotificationHubDeviceRegistrarTests
         using var httpClient = new HttpClient(handler);
         var sut = StalledRegistrar(httpClient, Timeout.InfiniteTimeSpan);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cts.CancelAfter(TimeSpan.FromMilliseconds(50));
 
-        var act = () => sut.UpsertAsync(
+        // Cancel only once the request is stalled inside the hub: a timer started before the call can
+        // fire before the request reaches the handler on a loaded machine, which cancels before any
+        // attempt and leaves nothing to assert about a stall.
+        var upsert = sut.UpsertAsync(
             Owner,
             new() { InstallationId = InstallationId, Platform = "FCMV1", PushChannel = "channel" },
             cts.Token);
+        await handler.FirstAttempt.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await cts.CancelAsync();
+
+        var act = () => upsert;
 
         await act.Should().ThrowAsync<OperationCanceledException>("the caller's own cancellation is never a hub failure");
-        handler.Attempts.Should().Be(1);
+        handler.Attempts.Should().Be(1, "a cancellation the caller asked for is not retried");
     }
 
     /// <summary>
@@ -350,13 +356,18 @@ public sealed class AzureNotificationHubDeviceRegistrarTests
     /// <summary>A hub that accepts the request and never answers until the request is cancelled.</summary>
     private sealed class StalledHandler : HttpMessageHandler
     {
+        private readonly TaskCompletionSource _firstAttempt = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _attempts;
 
         public int Attempts => Volatile.Read(ref _attempts);
 
+        /// <summary>Completes when the first request has reached the hub and is stalled there.</summary>
+        public Task FirstAttempt => _firstAttempt.Task;
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _attempts);
+            _firstAttempt.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             throw new InvalidOperationException("unreachable: the delay only ends by cancellation");
         }
