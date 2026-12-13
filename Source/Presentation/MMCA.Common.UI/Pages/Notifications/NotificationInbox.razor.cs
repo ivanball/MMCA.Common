@@ -16,10 +16,8 @@ namespace MMCA.Common.UI.Pages.Notifications;
 /// Code-behind for the notification inbox page.
 /// Displays the current user's notifications with read/unread state and pagination.
 /// Reloads the current page when a real-time push requests a refresh via
-/// <see cref="NotificationState.OnRefreshRequested"/>, and when the shared unread count moves
-/// (<see cref="NotificationState.OnChange"/>): the bell polls that count through the same scope, so
-/// a count that changed while the page is open (a scope change, a notification read elsewhere)
-/// means the list may have moved too, and the page follows the badge instead of going stale.
+/// <see cref="NotificationState.OnRefreshRequested"/>, and when the bell's polled unread count moves
+/// (<see cref="NotificationState.OnChange"/>), so an open page follows the badge across a scope change.
 /// <para>
 /// The page is also the target of a typed deep link (<c>/notifications/inbox/{Id:int}</c>, rubric
 /// §25): a push payload or an email can point straight at one notification. The route constraint is
@@ -67,10 +65,7 @@ public partial class NotificationInbox : IDisposable
     /// <summary>A push arrived while a load was in flight and still owes the list one reload.</summary>
     private bool _refreshPending;
 
-    /// <summary>
-    /// The shared unread count the list on screen is known to match: stamped after every successful
-    /// load and before every count this page sets itself, so only a change from elsewhere reloads.
-    /// </summary>
+    /// <summary>The unread count the list matches (set on load and before this page sets it), so only outside changes reload.</summary>
     private int _countSeen;
 
     /// <summary>The deep-linked notification found on the loaded page, or null when there is none.</summary>
