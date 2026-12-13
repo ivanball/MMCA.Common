@@ -33,30 +33,38 @@ internal static class LoadEngine
         FilteredSortedCeilingMs: 65,
         ConcurrentP95CeilingMs: 750);
 
-    // SQL Server and PostgreSQL: from ONE measured local run each (same box, Release build,
-    // 2026-12-07, Docker Desktop on WSL2, the ci.yml tier images), not a 25-run sample, so each number
-    // carries about 4x headroom (a quarter of the run for the throughput floor) instead of the
-    // SQLite 3x. A server engine pays a network round trip per statement that the in-process SQLite
-    // driver does not, so a slower absolute number than SQLite's is expected, not a regression.
-    // Re-derive them from the uploaded weekly results once a few runs exist (each JSON carries every
-    // number next to the threshold it was checked against).
-    // SQL Server: outbox 770.66 msg/s; first page 13.75 ms, deep page 32.26 ms, filtered+sorted
-    // 81.00 ms; 50 concurrent reads p95 395.15 ms.
+    // SQL Server and PostgreSQL: from five runs each, one local (same box, Release build, 2026-12-07,
+    // Docker Desktop on WSL2) and four on the load-tests.yml runner (ubuntu-latest, 2026-12-13: the
+    // weekly run 49066578162 plus dispatched runs 49126889516, 49127183261, 49127419058), all on the
+    // ci.yml tier images. Every number is about 3x the worst of the five (1/3 of it for the
+    // throughput floor), the SQLite convention. The worst comes from whichever box was slower: the
+    // runner for every latency, the local run for both outbox floors. The 50-concurrent-reads p95 is
+    // the noisy one on the runner: it spread 2.4x across the four runs on PostgreSQL and 2x on SQL Server, and ran 3x
+    // to 9x the local run, while the sequential shapes stayed within about 2x of local. A
+    // server engine pays a network round trip per statement that the in-process SQLite driver does
+    // not, so a slower absolute number than SQLite's is expected, not a regression. Each uploaded
+    // JSON carries every number next to the threshold it was checked against.
+    // SQL Server, local then runner: outbox 770.66 / 4,212.87 / 5,310.05 / 5,504.00 / 4,776.30
+    // msg/s; first page 13.75 / 21.93 / 15.61 / 13.23 / 18.27 ms; deep page 32.26 / 55.75 / 41.68 /
+    // 33.47 / 43.88 ms; filtered+sorted 81.00 / 142.29 / 98.93 / 94.55 / 106.25 ms; 50 concurrent
+    // reads p95 395.15 / 2,139.33 / 1,365.49 / 1,053.78 / 1,525.56 ms.
     private static readonly LoadFloors SqlServerFloors = new(
-        MinMessagesPerSecond: 190,
-        FirstPageCeilingMs: 55,
-        DeepPageCeilingMs: 130,
-        FilteredSortedCeilingMs: 325,
-        ConcurrentP95CeilingMs: 1_600);
+        MinMessagesPerSecond: 250,
+        FirstPageCeilingMs: 70,
+        DeepPageCeilingMs: 170,
+        FilteredSortedCeilingMs: 430,
+        ConcurrentP95CeilingMs: 6_500);
 
-    // PostgreSQL: outbox 2,516.19 msg/s; first page 8.19 ms, deep page 36.98 ms, filtered+sorted
-    // 16.44 ms; 50 concurrent reads p95 130.84 ms.
+    // PostgreSQL, local then runner: outbox 2,516.19 / 2,986.84 / 5,543.91 / 4,783.04 / 5,882.27
+    // msg/s; first page 8.19 / 12.06 / 7.42 / 9.01 / 7.64 ms; deep page 36.98 / 74.68 / 37.55 /
+    // 53.29 / 43.81 ms; filtered+sorted 16.44 / 26.33 / 17.29 / 24.82 / 20.78 ms; 50 concurrent
+    // reads p95 130.84 / 1,198.28 / 498.44 / 889.33 / 656.99 ms.
     private static readonly LoadFloors PostgreSqlFloors = new(
-        MinMessagesPerSecond: 600,
-        FirstPageCeilingMs: 35,
-        DeepPageCeilingMs: 150,
-        FilteredSortedCeilingMs: 70,
-        ConcurrentP95CeilingMs: 550);
+        MinMessagesPerSecond: 800,
+        FirstPageCeilingMs: 40,
+        DeepPageCeilingMs: 225,
+        FilteredSortedCeilingMs: 80,
+        ConcurrentP95CeilingMs: 3_600);
 
     /// <summary>Gets the engine this process measures.</summary>
     public static DataSource Current { get; } = Parse(Environment.GetEnvironmentVariable(EnvironmentVariable));
