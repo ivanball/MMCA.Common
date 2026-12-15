@@ -57,7 +57,7 @@ dotnet test --solution MMCA.Common.slnx -c Release
 
 1. Branch from an up-to-date `main` (e.g. `feature/<short-name>` or `fix/<short-name>`).
 2. Commit your work (Scoped Commits, above), push the branch, and open a PR against `main`.
-3. CI runs automatically. The twelve required merge gates are:
+3. CI runs automatically. The thirteen required merge gates are:
    - `build-and-test` (includes the FACTS drift gate, the vuln audit, and the tests)
    - `Build MMCA.Common.UI.Maui (windows)`
    - `UI a11y + render smoke (chromium)`, `UI a11y + render smoke (firefox)`, and
@@ -69,6 +69,9 @@ dotnet test --solution MMCA.Common.slnx -c Release
      benchmark results against the committed `Tests/Performance/perf-baseline.json` (allocation
      ceilings + ratio floors). Moving a number deliberately means updating the baseline in the
      same PR; raising a ceiling to silence a red gate defeats it.
+   - `coverage-risk` - merges unit and integration coverage and fails on new risk only (ADR-147): a
+     method above CRAP 30 that is missing from `.github/coverage-baselines/crap.txt`, or a baselined
+     method whose CRAP rose
    - `Redis integration (Testcontainers)` - the shipped two-level cache against a real Redis
      (promoted to required on 2026-12-02)
    - `RabbitMQ integration (Testcontainers)` - the built-in RabbitMQ broker transport against a
@@ -211,6 +214,7 @@ gh api -X PUT repos/ivanball/MMCA.Common/branches/main/protection \
       {"context": "UI a11y + render smoke (firefox)"},
       {"context": "UI a11y + render smoke (webkit)"},
       {"context": "coverage"},
+      {"context": "coverage-risk"},
       {"context": "Consumer source build (Helpdesk)"},
       {"context": "Performance gate (BenchmarkDotNet Short + baseline verify)"},
       {"context": "Redis integration (Testcontainers)"},
@@ -229,7 +233,7 @@ gh api -X PUT repos/ivanball/MMCA.Common/branches/main/protection \
 JSON
 ```
 
-The twelve contexts above match the live ruleset, and so do the other settings (admins included,
+The thirteen contexts above match the live ruleset, and so do the other settings (admins included,
 strict status checks, conversation resolution). Running this command replaces the whole rule, so
 keep it in step with the list in step 3: a context missing here is removed from the live gate. A
 context is added only after its job has a green streak and is promoted from advisory to required

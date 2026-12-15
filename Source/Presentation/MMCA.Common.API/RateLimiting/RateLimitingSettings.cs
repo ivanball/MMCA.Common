@@ -58,7 +58,7 @@ public sealed class RateLimitingSettings
     public int SegmentsPerWindow { get; init; } = 4;
 
     /// <summary>
-    /// Whether the global limiter, the anonymous hub partition, the <c>mcp</c> policy (and the per-tool
+    /// Whether the global limiter, its anonymous and anonymous hub partitions, the <c>mcp</c> policy (and the per-tool
     /// MCP limit), the <c>wellknown</c> policy and the <c>auth-ip</c> policy should count against a
     /// shared Redis counter instead of per-instance
     /// memory, so a limit means the same thing behind a load balancer as it does on one node. Requires

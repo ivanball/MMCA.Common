@@ -7,7 +7,8 @@ namespace MMCA.Common.UI.Services.Auth.Tokens;
 /// Browser (Blazor Server + WebAssembly) token refresher. Calls the same-origin
 /// <c>POST /auth/session/token</c> endpoint via JS <c>fetch</c> (<c>credentials:'same-origin'</c>) so the
 /// browser sends its HttpOnly auth cookies; the UI host validates-or-refreshes server-side and returns
-/// only the access token. The refresh token never reaches JS. Registered on the Web Server and WASM hosts.
+/// a claims-only, unsigned copy of the access token, enough to render the user's state. Neither the
+/// access token nor the refresh token reaches JS. Registered on the Web Server and WASM hosts.
 /// </summary>
 /// <remarks>
 /// The script answers <see langword="null"/> only for the endpoint's 401 ("no session") and throws for

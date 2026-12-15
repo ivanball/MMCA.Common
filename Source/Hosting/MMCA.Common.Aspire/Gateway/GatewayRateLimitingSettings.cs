@@ -54,9 +54,9 @@ public sealed class GatewayRateLimitingSettings
 
     /// <summary>
     /// Requests per window per client IP, counted per replica. Applies to ANONYMOUS traffic too:
-    /// unlike the service-side global limiter (which exempts anonymous callers because public reads
-    /// are output-cached and Blazor Server traffic shares one host IP), the edge is exactly where an
-    /// unauthenticated flood has to be stopped.
+    /// the edge sees each visitor's own address, so it is where an unauthenticated flood has to be
+    /// stopped. A service behind the gateway sees only the gateway's address, so its own anonymous
+    /// window (<c>RateLimitingSettings.AnonymousPermitLimit</c>) is set to 0 there.
     /// </summary>
     [Range(1, 1_000_000)]
     public int PermitLimit { get; init; } = 120;
