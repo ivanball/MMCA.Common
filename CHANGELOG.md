@@ -4,6 +4,22 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+### Added
+
+- **The deployment sample defines health probes** (`samples/deployment/main.bicep`). The container app declares startup and liveness probes on `/alive` and a readiness probe on `/health/ready`, so a new revision takes traffic only once it can serve.
+
+### Changed
+
+- **Dependency refresh (2026-12-15 NuGet audit, no API change).** OpenTelemetry.Api, .Exporter.InMemory, .Exporter.OpenTelemetryProtocol and .Extensions.Hosting to 1.22.0; Google.Protobuf to 3.37.0; MudBlazor to 9.15.0; Anthropic to 13.21.0; RabbitMQ.Client to 7.3.1; System.Linq.Dynamic.Core to 1.8.1; the seven AWSSDK pins to their current 4.1 patches; Microsoft.Playwright to 1.66.0; Meziantou.Analyzer to 3.0.357, Microsoft.VisualStudio.Threading.Analyzers to 18.13.4 and Roslynator.Analyzers to 5.1.0. On the net11.0 line only: Microsoft.Extensions.* (the `MmcaExtensionsVersion` family) to 11.1.0, .NET MAUI to 11.0.20 and CommunityToolkit.Maui to 18.0.0 (the framework uses only its speech-to-text).
+- **MudBlazor 9.15 changes component behavior a consumer can see**: `MudAutocomplete` opens on interaction instead of on focus, pickers no longer raise their changed events for values the parent assigns, and charts pick round axis steps. Check the pages that use them when adopting the release.
+- **`coverage-risk` is listed as a required check** (`CONTRIBUTING.md`, `AGENTS.md`, ADR-147). Branch protection is the authority and moves separately.
+
+### Fixed
+
+- Source and workflow comments that no longer matched the code: the chat client's bounds, the browser token endpoint's claims-only answer, command cache eviction on an exception, the fixed gRPC transport message, the password burn's work factor, the anonymous rate-limit windows, and the CI notes on required checks and the test floor.
+
 ## [1.345.0] - 2026-12-13
 
 ### Added
