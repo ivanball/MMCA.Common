@@ -57,10 +57,10 @@
     <MmcaFrameworkVersion>11.0.1</MmcaFrameworkVersion>
     <MmcaEfCoreVersion>11.0.1</MmcaEfCoreVersion>
     <MmcaNpgsqlVersion>11.0.0</MmcaNpgsqlVersion>
-    <MmcaMauiVersion>11.0.10</MmcaMauiVersion>
-    <MmcaMauiToolkitVersion>17.0.0</MmcaMauiToolkitVersion>
+    <MmcaMauiVersion>11.0.20</MmcaMauiVersion>
+    <MmcaMauiToolkitVersion>18.0.0</MmcaMauiToolkitVersion>
     <MmcaAndroidBiometricVersion>1.1.0.33</MmcaAndroidBiometricVersion>
-    <MmcaExtensionsVersion>11.0.1</MmcaExtensionsVersion>
+    <MmcaExtensionsVersion>11.1.0</MmcaExtensionsVersion>
     <MmcaAspNetOAuthVersion>11.0.0</MmcaAspNetOAuthVersion>
     <MmcaSerilogAspNetCoreVersion>11.0.1</MmcaSerilogAspNetCoreVersion>
   </PropertyGroup>
@@ -94,7 +94,7 @@
     <PackageVersion Include="MiniProfiler.Shared" Version="4.5.4" />
     <PackageVersion Include="MiniProfiler.AspNetCore.Mvc" Version="4.5.4" />
     <PackageVersion Include="Scrutor" Version="7.0.0" />
-    <PackageVersion Include="System.Linq.Dynamic.Core" Version="1.8.0" />
+    <PackageVersion Include="System.Linq.Dynamic.Core" Version="1.8.1" />
     <!-- Infrastructure -->
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="$(MmcaFrameworkVersion)" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Cosmos" Version="$(MmcaEfCoreVersion)" />
@@ -157,7 +157,7 @@
          hand-rolled HttpClient against the Messages API, and the request/response shapes track the
          API from the vendor instead of from this repo. Its only non-BCL dependency is
          Microsoft.Extensions.AI.Abstractions, the same package the entry above already brings. -->
-    <PackageVersion Include="Anthropic" Version="13.18.0" />
+    <PackageVersion Include="Anthropic" Version="13.21.0" />
     <!-- The OpenAI adapter (MMCA.Common.AI.OpenAI): Microsoft.Extensions.AI.OpenAI is Microsoft's
          AsIChatClient adapter over the official OpenAI .NET SDK and tracks the Microsoft.Extensions.AI
          line above, so the two bump together; OpenAI is referenced directly by the adapter project so
@@ -191,32 +191,32 @@
     <!-- S3-compatible file storage (MMCA.Common.Aws.AddS3FileStorage): AWS S3, Cloudflare R2, MinIO
          and the GCS XML API through one client. The 4.x line sends request checksums by default,
          which the adapter turns down to WHEN_REQUIRED for the S3-compatible services. -->
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.4" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.4.4" />
     <!-- The AWS telemetry exporter (MMCA.Common.Aws.AddAwsTelemetryExporter) signs its OTLP requests
          with Amazon.Runtime.Signing.AWSSigV4Signer, which AWSSDK.Core 4.0.3.17 lacks. Direct pin so the
          signer is guaranteed rather than inherited from whichever service package floors highest.
          Same AWS SDK v4 line as AWSSDK.S3. -->
-    <PackageVersion Include="AWSSDK.Core" Version="4.1.1.3" />
+    <PackageVersion Include="AWSSDK.Core" Version="4.1.4" />
     <!-- Secrets Manager configuration source (MMCA.Common.Aws.AddAwsSecretsManagerConfiguration):
          a hand-written provider that lists the secrets under one name prefix and reads them in
          batches. Same AWS SDK v4 line as AWSSDK.S3, so both share one AWSSDK.Core. -->
-    <PackageVersion Include="AWSSDK.SecretsManager" Version="4.1.1.3" />
+    <PackageVersion Include="AWSSDK.SecretsManager" Version="4.1.1.7" />
     <!-- RDS IAM database authentication for PostgreSQL (MMCA.Common.Aws.AddAwsRdsIamAuthentication):
          only RDSAuthTokenGenerator is used, which signs the token locally with SigV4. Same AWS SDK
          v4 line as AWSSDK.S3. -->
-    <PackageVersion Include="AWSSDK.RDS" Version="4.1.3" />
+    <PackageVersion Include="AWSSDK.RDS" Version="4.1.3.4" />
     <!-- SNS mobile push (MMCA.Common.Aws.AddAmazonSnsPush): platform endpoints and
          per-endpoint publishes; also the publish half of the native SQS/SNS broker transport
          (AddAmazonSqsTransport). Same AWS SDK v4 line as AWSSDK.S3. -->
-    <PackageVersion Include="AWSSDK.SimpleNotificationService" Version="4.1.0.3" />
+    <PackageVersion Include="AWSSDK.SimpleNotificationService" Version="4.1.0.7" />
     <!-- The receive half of the native SQS/SNS broker transport (AddAmazonSqsTransport): queues,
          long-poll receive, delayed redelivery and the error queue. Same AWS SDK v4 line and the
          same AWSSDK.Core floor as AWSSDK.SimpleNotificationService. -->
-    <PackageVersion Include="AWSSDK.SQS" Version="4.1.0.3" />
+    <PackageVersion Include="AWSSDK.SQS" Version="4.1.0.7" />
     <!-- The native push installation registry (MMCA.Common.Aws.AddAmazonSnsPush): one DynamoDB item
          per installation, a conditional put for the ownership rule and a UserId index for
          user-targeted sends. Low-level client only. Same AWS SDK v4 line as AWSSDK.S3. -->
-    <PackageVersion Include="AWSSDK.DynamoDBv2" Version="4.1.0.4" />
+    <PackageVersion Include="AWSSDK.DynamoDBv2" Version="4.1.0.8" />
     <!-- Google Cloud Storage file storage (MMCA.Common.Gcp.AddGoogleCloudStorage): the JSON API
          client over Application Default Credentials (workload identity, no HMAC keys). Brings the
          Google.Apis.* REST stack and Google.Api.Gax.Rest; no gRPC. Apache-2.0. -->
@@ -257,7 +257,7 @@
          Key Vault Secrets User role on the vault (samples/deployment/DEPLOYMENT.md, bootstrap step 3). -->
     <PackageVersion Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.5.2" />
     <!-- gRPC -->
-    <PackageVersion Include="Google.Protobuf" Version="3.36.2" />
+    <PackageVersion Include="Google.Protobuf" Version="3.37.0" />
     <PackageVersion Include="Grpc.AspNetCore" Version="2.85.0" />
     <PackageVersion Include="Grpc.AspNetCore.Server.Reflection" Version="2.85.0" />
     <PackageVersion Include="Grpc.Net.ClientFactory" Version="2.85.0" />
@@ -272,7 +272,7 @@
     <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="$(MmcaFrameworkVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Http" Version="$(MmcaFrameworkVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Localization" Version="$(MmcaFrameworkVersion)" />
-    <PackageVersion Include="MudBlazor" Version="9.14.0" />
+    <PackageVersion Include="MudBlazor" Version="9.15.0" />
     <PackageVersion Include="Polly" Version="8.9.1" />
     <!-- Circuit breaker on the outbox broker-publish path (MMCA.Common.Infrastructure). Polly.Core
          rather than the Polly meta-package: Core carries the v8 resilience-pipeline API on its own,
@@ -348,7 +348,7 @@
     <!-- Pin the transitive Commons explicitly to 4.12.0 (= Playwright 4.12.0's floor): CPM does not pin
          transitives, so a stale-cache restore could otherwise drift it down to 4.7.2 and dirty the lock. -->
     <PackageVersion Include="Deque.AxeCore.Commons" Version="4.14.0" />
-    <PackageVersion Include="Microsoft.Playwright" Version="1.65.2" />
+    <PackageVersion Include="Microsoft.Playwright" Version="1.66.0" />
     <!-- Redis integration tier only (Tests/Core/MMCA.Common.Infrastructure.Redis.Tests, outside the
          .slnx, own CI job): a real Redis is the only way to assert the storage FORMAT the cache
          writes, which a Mock<IDistributedCache> answers for and therefore cannot get wrong.
@@ -434,7 +434,7 @@
          a host carries one client version. -->
     <PackageVersion Include="Npgsql" Version="$(MmcaNpgsqlVersion)" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="$(MmcaEfCoreVersion)" />
-    <PackageVersion Include="RabbitMQ.Client" Version="7.3.0" />
+    <PackageVersion Include="RabbitMQ.Client" Version="7.3.1" />
     <!-- Gateway (MMCA.Common.Gateway and MMCA.Common.Testing) — the YARP reverse proxy the shared
          gateway building blocks are written against; MMCA.Common.Testing takes it for the gateway
          hardening test base and its recording forwarder. Deliberately not referenced from
