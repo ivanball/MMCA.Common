@@ -44,7 +44,7 @@ concurrency:
 jobs:
   # Docs-only short-circuit (ported from MMCA.Store / MMCA.ADC deploy.yml). Classifies the diff and
   # exposes `code`; every heavy STEP below is guarded on it. Guarding steps rather than jobs is
-  # deliberate: all 9 required contexts must still post green on a docs-only PR, or branch
+  # deliberate: every required context must still post green on a docs-only PR, or branch
   # protection blocks the merge forever. Fail-safe: anything unexpected sets code=true.
   changes:
     runs-on: ubuntu-latest
@@ -658,13 +658,13 @@ jobs:
           test -n "$line" || { echo "::error::could not parse unit line coverage"; exit 1; }
           awk -v l="$line" -v m="68.3" 'BEGIN{ if (l+0 < m+0) { printf("::error::Unit line coverage %.1f%% is below the %.1f%% floor\n", l, m); exit 1 } printf("Unit line coverage %.1f%% meets the %.1f%% floor\n", l, m) }'
 
-  # Coverage risk ratchet (ADR-147). NOT a required check, and deliberately separate from the required
+  # Coverage risk ratchet (ADR-147). A required check, and deliberately separate from the required
   # `coverage` job above: that job's `needs` must stay [changes, build-and-test], because a failed
   # non-required integration job in its `needs` would SKIP it, and a skipped required check posts
   # green, silently passing the line floor. This job merges the unit report with the eight Testcontainers
   # and emulator tiers' reports and fails only on NEW risk: a method not in .github/coverage-baselines/crap.txt
-  # above CRAP 30, or a baselined method whose CRAP rose. Promote it to required after about ten green
-  # runs. Regenerate the baseline by running the action with mode: write-baseline on a downloaded set.
+  # above CRAP 30, or a baselined method whose CRAP rose. A red tier in its `needs` removes that
+  # coverage, so this check can go red with it: fix or re-run the tier first. Regenerate the baseline by running the action with mode: write-baseline on a downloaded set.
   coverage-risk:
     needs: [changes, build-and-test, redis-integration, postgresql-integration, rabbitmq-integration, sqlserver-integration, aws-integration, gcp-integration, azure-integration]
     if: always() && needs.changes.outputs.code == 'true'
@@ -1117,7 +1117,7 @@ jobs:
         # invalidation + 1 rate limiter, 2026-11-04): a tier that silently discovers fewer tests
         # fails here. Adding a test means raising this number in the same PR.
         # dotnet-coverage wraps the run and returns its exit code, so a test failure still fails the step;
-        # the cobertura file feeds the non-required coverage-risk job (ADR-147).
+        # the cobertura file feeds the coverage-risk job (ADR-147).
         run: |
           dotnet tool install --global dotnet-coverage --version 18.11.0
           export PATH="$PATH:$HOME/.dotnet/tools"
@@ -1177,7 +1177,7 @@ jobs:
         # PostgreSqlLeaseRenewalTests.cs (2), 20 on 2026-11-23; adding a test means raising this number
         # in the same PR.
         # dotnet-coverage wraps the run and returns its exit code, so a test failure still fails the step;
-        # the cobertura file feeds the non-required coverage-risk job (ADR-147).
+        # the cobertura file feeds the coverage-risk job (ADR-147).
         run: |
           dotnet tool install --global dotnet-coverage --version 18.11.0
           export PATH="$PATH:$HOME/.dotnet/tools"
@@ -1288,7 +1288,7 @@ jobs:
         # postgresql-integration. Floor = the exact [Fact] count in SQLServerPersistenceTests.cs (5,
         # 2026-11-08); adding a test means raising this number in the same PR.
         # dotnet-coverage wraps the run and returns its exit code, so a test failure still fails the step;
-        # the cobertura file feeds the non-required coverage-risk job (ADR-147).
+        # the cobertura file feeds the coverage-risk job (ADR-147).
         run: |
           dotnet tool install --global dotnet-coverage --version 18.11.0
           export PATH="$PATH:$HOME/.dotnet/tools"
@@ -1348,7 +1348,7 @@ jobs:
         # Manager + 1 DataProtection + 5 SNS push, 2026-11-07: the broadcast-topic test went with
         # BroadcastAsync); adding a test means raising this number in the same PR.
         # dotnet-coverage wraps the run and returns its exit code, so a test failure still fails the step;
-        # the cobertura file feeds the non-required coverage-risk job (ADR-147).
+        # the cobertura file feeds the coverage-risk job (ADR-147).
         run: |
           dotnet tool install --global dotnet-coverage --version 18.11.0
           export PATH="$PATH:$HOME/.dotnet/tools"
@@ -1414,7 +1414,7 @@ jobs:
         # DataProtection key ring + 8 FCM installation registry, 2026-10-25); adding a test means
         # raising this number in the same PR.
         # dotnet-coverage wraps the run and returns its exit code, so a test failure still fails the step;
-        # the cobertura file feeds the non-required coverage-risk job (ADR-147).
+        # the cobertura file feeds the coverage-risk job (ADR-147).
         run: |
           dotnet tool install --global dotnet-coverage --version 18.11.0
           export PATH="$PATH:$HOME/.dotnet/tools"
@@ -1474,7 +1474,7 @@ jobs:
         # aws-integration. Floor = the exact [Fact] count in the project (6 Service Bus transport,
         # 2026-11-23); adding a test means raising this number in the same PR.
         # dotnet-coverage wraps the run and returns its exit code, so a test failure still fails the step;
-        # the cobertura file feeds the non-required coverage-risk job (ADR-147).
+        # the cobertura file feeds the coverage-risk job (ADR-147).
         run: |
           dotnet tool install --global dotnet-coverage --version 18.11.0
           export PATH="$PATH:$HOME/.dotnet/tools"
@@ -1496,8 +1496,8 @@ jobs:
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    # BLOCKING: a red here fails the run. This is the only tier that starts a real orchestrator and
-    # the slowest thing in the repo per assertion; it is not a required merge check.
+    # BLOCKING and a required merge check. This is the only tier that starts a real orchestrator and
+    # the slowest thing in the repo per assertion.
     #
     # It closes the one layer nothing else executes: the AppHost wiring itself. The solution build
     # never runs an AppHost, and every in-process test tier boots hosts directly through

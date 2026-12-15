@@ -193,7 +193,7 @@ public static class ResultGrpcExtensions
         /// Converts a caught <see cref="RpcException"/> back into a failed <see cref="Result"/>,
         /// closing the round trip opened by <see cref="ToRpcException"/>. The structured
         /// <c>error-{i}-*</c> trailers win when present; a transport-level fault that carries none
-        /// degrades to a single error coded <c>Grpc.{StatusCode}</c> carrying the RPC detail:
+        /// degrades to a single error coded <c>Grpc.{StatusCode}</c> with a fixed message (never the RPC detail):
         /// <see cref="ErrorType.Unexpected"/> (HTTP 500) for Unauthenticated, PermissionDenied and
         /// Unimplemented, a fault in this service's credentials or contract, and
         /// <see cref="ErrorType.Unavailable"/> (HTTP 503) for every other status, a peer that failed or
@@ -219,7 +219,7 @@ public static class ResultGrpcExtensions
         /// Converts a caught <see cref="RpcException"/> back into a failed <see cref="Result{T}"/>,
         /// closing the round trip opened by <see cref="ToRpcException"/>. The structured
         /// <c>error-{i}-*</c> trailers win when present; a transport-level fault that carries none
-        /// degrades to a single error coded <c>Grpc.{StatusCode}</c> carrying the RPC detail:
+        /// degrades to a single error coded <c>Grpc.{StatusCode}</c> with a fixed message (never the RPC detail):
         /// <see cref="ErrorType.Unexpected"/> (HTTP 500) for Unauthenticated, PermissionDenied and
         /// Unimplemented, a fault in this service's credentials or contract, and
         /// <see cref="ErrorType.Unavailable"/> (HTTP 503) for every other status, a peer that failed or

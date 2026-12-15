@@ -285,6 +285,38 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
             // §31: raise idle outbox polling in deployed envs (real messages still flow in ~5s).
             { name: 'Outbox__PollingIntervalSeconds', value: '300' }
           ]
+          // Health probes (§29) on the endpoints MapDefaultEndpoints serves. Startup and liveness use
+          // /alive, which checks the process only, so a database outage never restarts the replica.
+          // Readiness uses /health/ready, which also checks the dependencies, so a new revision takes
+          // traffic only once it can serve. Startup allows about 2.5 minutes for a cold start.
+          // A host that serves HTTP/2 cleartext only on 8080 needs a separate HTTP/1.1 probe port:
+          // set HealthProbe__Port (ConfigureEndpointsWithHealthProbe) and point the probes at it.
+          probes: [
+            {
+              type: 'Startup'
+              httpGet: { path: '/alive', port: 8080, scheme: 'HTTP' }
+              initialDelaySeconds: 5
+              periodSeconds: 5
+              timeoutSeconds: 3
+              failureThreshold: 30
+            }
+            {
+              type: 'Liveness'
+              httpGet: { path: '/alive', port: 8080, scheme: 'HTTP' }
+              periodSeconds: 30
+              timeoutSeconds: 3
+              failureThreshold: 3
+            }
+            {
+              type: 'Readiness'
+              httpGet: { path: '/health/ready', port: 8080, scheme: 'HTTP' }
+              initialDelaySeconds: 3
+              periodSeconds: 30
+              timeoutSeconds: 6
+              successThreshold: 1
+              failureThreshold: 3
+            }
+          ]
         }
       ]
       // §29/§31: one replica is a documented, cost-conscious posture; scale rules backed by real load.

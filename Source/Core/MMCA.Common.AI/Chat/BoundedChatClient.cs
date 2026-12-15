@@ -10,7 +10,7 @@ namespace MMCA.Common.AI.Chat;
 /// The outermost layer of the governed chat pipeline: the one that decides what a call is ALLOWED to
 /// do, before any other layer gets to log it, cache it or count it.
 /// <para>
-/// Four bounds, all read from <see cref="AiSettings"/> and all applied to both the buffered and the
+/// Five bounds, all read from <see cref="AiSettings"/> and all applied to both the buffered and the
 /// streaming path:
 /// </para>
 /// <list type="number">

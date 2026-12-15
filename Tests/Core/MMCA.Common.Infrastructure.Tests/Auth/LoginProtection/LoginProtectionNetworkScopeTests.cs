@@ -17,10 +17,16 @@ namespace MMCA.Common.Infrastructure.Tests.Auth.LoginProtection;
 /// failures from one network never lock the account's owner out on another, while the per-account
 /// ceiling still stops guessing spread across many networks. Runs over the real two-level cache and
 /// counter store that <c>AddCaching</c> and <c>AddCommonHybridCache</c> register.
+/// <para>
+/// Everything runs on one frozen clock, the stores included: the first lockout lasts one second, so on
+/// the system clock it could expire before a loaded machine reaches the check.
+/// </para>
 /// </summary>
 public sealed class LoginProtectionNetworkScopeTests
 {
     private const string TestEmail = "user@example.com";
+
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 13, 12, 0, 0, TimeSpan.Zero));
 
     [Fact]
     public async Task ALockoutFromOneNetwork_NeverRefusesTheAccountOnAnotherNetwork()
@@ -79,11 +85,7 @@ public sealed class LoginProtectionNetworkScopeTests
     public async Task ThePerAccountCeiling_LocksTheAccountOnEveryNetwork_WhenGuessesAreSpreadAcrossNetworks()
     {
         await using var provider = BuildProvider();
-
-        // A frozen clock: the first account lockout lasts one second, so on the system clock a slow
-        // run could read its expiry after it passed and see no time left.
-        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 13, 12, 0, 0, TimeSpan.Zero));
-        var sut = CreateSut(provider, maxFailedAttempts: 5, maxFailedAttemptsPerAccount: 12, time);
+        var sut = CreateSut(provider, maxFailedAttempts: 5, maxFailedAttemptsPerAccount: 12);
         var cancellationToken = TestContext.Current.CancellationToken;
 
         // Eleven failures over four networks (3, 3, 3, 2): no network reaches its own limit of five.
@@ -128,7 +130,7 @@ public sealed class LoginProtectionNetworkScopeTests
         // during an outage. The counter-store marker keeps the account lockout.
         var softOutage = new Mock<ICacheService>();
         var settings = new LoginProtectionSettings { MaxFailedAttempts = 50, MaxFailedAttemptsPerAccount = 3 };
-        var sut = new LoginProtectionService(softOutage.Object, new InMemoryCounterStore(), Options.Create(settings));
+        var sut = new LoginProtectionService(softOutage.Object, new InMemoryCounterStore(_time), Options.Create(settings), timeProvider: _time);
         var cancellationToken = TestContext.Current.CancellationToken;
 
         foreach (var address in new[] { "198.51.1.7", "198.51.2.7", "198.51.3.7" })
@@ -168,10 +170,11 @@ public sealed class LoginProtectionNetworkScopeTests
         }
     }
 
-    private static ServiceProvider BuildProvider()
+    private ServiceProvider BuildProvider()
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton<TimeProvider>(_time);
         services.AddSingleton<IDistributedCache>(new LoginProtectionServiceHybridCacheTests.SharedStore());
         services.AddCaching();
         services.AddCommonHybridCache();
@@ -181,8 +184,7 @@ public sealed class LoginProtectionNetworkScopeTests
     private static LoginProtectionService CreateSut(
         ServiceProvider provider,
         int maxFailedAttempts,
-        int maxFailedAttemptsPerAccount = 50,
-        TimeProvider? timeProvider = null) =>
+        int maxFailedAttemptsPerAccount = 50) =>
         new(
             provider.GetRequiredService<ICacheService>(),
             provider.GetRequiredService<ICounterStore>(),
@@ -191,5 +193,5 @@ public sealed class LoginProtectionNetworkScopeTests
                 MaxFailedAttempts = maxFailedAttempts,
                 MaxFailedAttemptsPerAccount = maxFailedAttemptsPerAccount,
             }),
-            timeProvider: timeProvider);
+            timeProvider: provider.GetRequiredService<TimeProvider>());
 }

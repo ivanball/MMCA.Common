@@ -131,8 +131,8 @@ public static partial class DependencyInjection
         /// INSIDE caching for a deliberate reason: a cached entry can only exist because the same
         /// query already passed validation when that entry was first produced, so re-validating on a
         /// cache hit spends work to reach a conclusion already reached.</item>
-        /// <item>Cache invalidation sits outside validation so cache is only cleared after a valid,
-        /// committed mutation — a rollback or validation failure leaves cache intact.</item>
+        /// <item>Cache invalidation sits outside validation: a failure result leaves the cache intact,
+        /// and an exception still evicts, because the write may have committed before it.</item>
         /// <item>The timeout budget sits inside validation and outside the transaction, so it covers
         /// the database work that actually hangs, does not charge the caller for validation, and
         /// cancels the transaction instead of leaving it open. On the query side it is innermost, so

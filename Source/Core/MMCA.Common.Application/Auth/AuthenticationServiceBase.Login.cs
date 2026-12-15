@@ -187,9 +187,9 @@ public abstract partial class AuthenticationServiceBase<TUser>
     /// </summary>
     /// <remarks>
     /// The derivation is the hasher's own <see cref="IPasswordHasher.BurnVerificationCost"/>, which
-    /// costs what verifying the most expensive record the hasher can have stored costs (for the shipped
-    /// hasher, the larger of its current and legacy work factors), so an unknown address costs the
-    /// same as an account still on an older record. A verification against fixed decoy material would
+    /// costs what verifying a record at the hasher's CURRENT parameters costs, so an unknown address
+    /// costs the same as every new, changed, reset or rehashed account. A record still on an older work
+    /// factor takes longer until its first sign-in re-derives it. A verification against fixed decoy material would
     /// not do: a hasher that rejects material of the wrong size before deriving anything (the shipped
     /// one does) answers it instantly once the decoy's sizes stop matching its own, which silently
     /// reopens the timing gap.
