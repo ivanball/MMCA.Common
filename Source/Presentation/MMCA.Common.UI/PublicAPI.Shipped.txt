@@ -131,11 +131,15 @@ MMCA.Common.UI.Common.Settings.LegalSettings.TermsUrl.get -> string!
 MMCA.Common.UI.Common.Settings.LegalSettings.TermsUrl.init -> void
 MMCA.Common.UI.Common.Settings.MmcaClientConfigBootstrap
 MMCA.Common.UI.Common.Settings.NotificationBellOptions
+MMCA.Common.UI.Common.Settings.NotificationBellOptions.ConnectedPollInterval.get -> System.TimeSpan
+MMCA.Common.UI.Common.Settings.NotificationBellOptions.ConnectedPollInterval.init -> void
 MMCA.Common.UI.Common.Settings.NotificationBellOptions.NavigationRefreshMaxAge.get -> System.TimeSpan
 MMCA.Common.UI.Common.Settings.NotificationBellOptions.NavigationRefreshMaxAge.init -> void
 MMCA.Common.UI.Common.Settings.NotificationBellOptions.NotificationBellOptions() -> void
 MMCA.Common.UI.Common.Settings.NotificationBellOptions.PollInterval.get -> System.TimeSpan
 MMCA.Common.UI.Common.Settings.NotificationBellOptions.PollInterval.init -> void
+MMCA.Common.UI.Common.Settings.NotificationBellOptions.PushRefreshWindow.get -> System.TimeSpan
+MMCA.Common.UI.Common.Settings.NotificationBellOptions.PushRefreshWindow.init -> void
 MMCA.Common.UI.Common.Settings.RegistrationSettings
 MMCA.Common.UI.Common.Settings.RegistrationSettings.CollectAddress.get -> bool
 MMCA.Common.UI.Common.Settings.RegistrationSettings.CollectAddress.set -> void

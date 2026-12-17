@@ -1,5 +1,1 @@
 #nullable enable
-MMCA.Common.UI.Common.Settings.NotificationBellOptions.ConnectedPollInterval.get -> System.TimeSpan
-MMCA.Common.UI.Common.Settings.NotificationBellOptions.ConnectedPollInterval.init -> void
-MMCA.Common.UI.Common.Settings.NotificationBellOptions.PushRefreshWindow.get -> System.TimeSpan
-MMCA.Common.UI.Common.Settings.NotificationBellOptions.PushRefreshWindow.init -> void
