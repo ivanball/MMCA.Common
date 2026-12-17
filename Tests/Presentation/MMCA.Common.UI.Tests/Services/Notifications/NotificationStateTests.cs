@@ -163,6 +163,62 @@ public sealed class NotificationStateTests
         act.Should().NotThrow();
     }
 
+    // == Push source and the relaxed poll ==
+    [Fact]
+    public void IsPushLive_FollowsTheAttachedSource()
+    {
+        var connected = false;
+        _sut.IsPushLive.Should().BeFalse("nothing handles pushes yet");
+
+        _sut.AttachPushSource(new object(), () => connected);
+        _sut.IsPushLive.Should().BeFalse();
+
+        connected = true;
+        _sut.IsPushLive.Should().BeTrue();
+    }
+
+    [Fact]
+    public void DetachPushSource_ByTheOwner_StopsReportingPushesLive()
+    {
+        var owner = new object();
+        _sut.AttachPushSource(owner, () => true);
+
+        _sut.DetachPushSource(owner);
+
+        _sut.IsPushLive.Should().BeFalse();
+    }
+
+    [Fact]
+    public void DetachPushSource_ByAnOwnerThatWasReplaced_DoesNothing()
+    {
+        var replaced = new object();
+        var current = new object();
+        _sut.AttachPushSource(replaced, () => false);
+        _sut.AttachPushSource(current, () => true);
+
+        _sut.DetachPushSource(replaced);
+        _sut.IsPushLive.Should().BeTrue("the current listener still receives pushes");
+
+        _sut.DetachPushSource(current);
+        _sut.IsPushLive.Should().BeFalse();
+    }
+
+    [Fact]
+    public void RequireReadAfter_AnEarlierInstant_DoesNotShortenALaterOne()
+    {
+        _sut.AttachPushSource(new object(), () => true);
+        _sut.RequireReadAfter(TimeSpan.FromSeconds(30));
+        _sut.RequireReadAfter(TimeSpan.Zero);
+
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        _sut.SetUnreadCount(1);
+        _sut.IsConfirmedByPush(TimeSpan.FromMinutes(10)).Should().BeFalse("the read must land after the instant, not on it");
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        _sut.SetUnreadCount(1);
+        _sut.IsConfirmedByPush(TimeSpan.FromMinutes(10)).Should().BeTrue();
+    }
+
     // == Poller registration ==
     // The slot is owner-based rather than counted: a counter leaked one increment per teardown that
     // never unregistered, and after the first leak no bell could ever win the slot again.

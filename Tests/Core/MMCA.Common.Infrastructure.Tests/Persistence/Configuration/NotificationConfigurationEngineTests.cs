@@ -42,7 +42,7 @@ public sealed class NotificationConfigurationEngineTests
                 options.AddConfigurationAssembly(typeof(UserNotificationConfiguration).Assembly);
             });
 
-        UserNotificationIndexFilters(context).Should().AllBe("\"IsDeleted\" = false");
+        AssertUserNotificationIndexes(context, softDeleteFilter: "\"IsDeleted\" = false");
         DedupKeyIndex(context).GetFilter().Should().Be("\"DedupKey\" IS NOT NULL AND \"IsDeleted\" = false");
     }
 
@@ -64,16 +64,22 @@ public sealed class NotificationConfigurationEngineTests
                 options.AddConfigurationAssembly(typeof(UserNotificationConfiguration).Assembly);
             });
 
-        UserNotificationIndexFilters(context).Should().AllBe("[IsDeleted] = 0");
+        AssertUserNotificationIndexes(context, softDeleteFilter: "[IsDeleted] = 0");
         DedupKeyIndex(context).GetFilter().Should().Be("[DedupKey] IS NOT NULL AND [IsDeleted] = 0");
     }
 
-    private static IEnumerable<string?> UserNotificationIndexFilters(ApplicationDbContext context)
-    {
-        var indexes = context.Model.FindEntityType(typeof(UserNotification))!.GetIndexes().ToList();
-        indexes.Should().HaveCount(2);
-        return indexes.Select(i => i.GetFilter());
-    }
+    // The delivery retry guard counts soft-deleted rows too, so its index must carry no filter: a
+    // filtered one could not answer the query, on either engine. Column order is part of the contract.
+    private static void AssertUserNotificationIndexes(ApplicationDbContext context, string softDeleteFilter) =>
+        context.Model.FindEntityType(typeof(UserNotification))!
+            .GetIndexes()
+            .Select(i => (Columns: string.Join(", ", i.Properties.Select(p => p.Name)), i.IsUnique, Filter: i.GetFilter()))
+            .Should().BeEquivalentTo<(string Columns, bool IsUnique, string? Filter)>(
+            [
+                ("UserId, PushNotificationId", true, softDeleteFilter),
+                ("UserId, IsRead", false, softDeleteFilter),
+                ("PushNotificationId, UserId", false, null),
+            ]);
 
     private static IIndex DedupKeyIndex(ApplicationDbContext context) =>
         context.Model.FindEntityType(typeof(PushNotification))!

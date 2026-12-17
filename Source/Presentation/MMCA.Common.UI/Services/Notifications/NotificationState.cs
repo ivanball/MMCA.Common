@@ -28,6 +28,12 @@ public sealed class NotificationState(TimeProvider? timeProvider = null)
     /// </summary>
     private object? _pollerOwner;
 
+    /// <summary>The component that receives real-time pushes, with its probe for whether they are arriving.</summary>
+    private (object Owner, Func<bool> IsLive)? _pushSource;
+
+    /// <summary>The instant after which a read must have landed before the poll may relax.</summary>
+    private DateTimeOffset _readRequiredAfterUtc = DateTimeOffset.MinValue;
+
     /// <summary>Gets the current unread notification count.</summary>
     public int UnreadCount { get; private set; }
 
@@ -90,6 +96,55 @@ public sealed class NotificationState(TimeProvider? timeProvider = null)
     /// where age is no longer evidence of freshness.
     /// </summary>
     public void MarkStale() => LastFetchedUtc = null;
+
+    /// <summary>
+    /// Gets a value indicating whether real-time pushes are reaching this client now. The component
+    /// that handles them answers, not the connection alone: a connection opened for something else
+    /// delivers no notification, and the badge must not rely on it.
+    /// </summary>
+    internal bool IsPushLive => _pushSource?.IsLive() ?? false;
+
+    /// <summary>Records <paramref name="owner"/> as the component receiving pushes; a later call replaces it.</summary>
+    /// <param name="owner">The component that handles pushes.</param>
+    /// <param name="isLive">Answers whether its connection is up.</param>
+    internal void AttachPushSource(object owner, Func<bool> isLive) => _pushSource = (owner, isLive);
+
+    /// <summary>
+    /// Forgets the push source, but only when <paramref name="owner"/> is the current one, so a listener
+    /// torn down after its replacement was built does not detach the replacement.
+    /// </summary>
+    /// <param name="owner">The component that stopped handling pushes.</param>
+    internal void DetachPushSource(object owner)
+    {
+        if (ReferenceEquals(_pushSource?.Owner, owner))
+        {
+            _pushSource = null;
+        }
+    }
+
+    /// <summary>
+    /// Keeps the periodic poll reading until a read lands later than now plus <paramref name="delay"/>.
+    /// Called when the count may be about to change without a push to say so: the connection was down,
+    /// or a push arrived before the rows it announces were committed.
+    /// </summary>
+    /// <param name="delay">How long after now the confirming read must land.</param>
+    internal void RequireReadAfter(TimeSpan delay)
+    {
+        var instant = _timeProvider.GetUtcNow() + delay;
+        if (instant > _readRequiredAfterUtc)
+        {
+            _readRequiredAfterUtc = instant;
+        }
+    }
+
+    /// <summary>
+    /// Whether a periodic tick may keep the count it has: pushes are arriving, the count was read after
+    /// the last moment one could have been missed, and it is younger than <paramref name="maxAge"/>.
+    /// </summary>
+    /// <param name="maxAge">How old the count may be while pushes are arriving.</param>
+    /// <returns><see langword="true"/> when the tick needs no read.</returns>
+    internal bool IsConfirmedByPush(TimeSpan maxAge) =>
+        IsPushLive && LastFetchedUtc > _readRequiredAfterUtc && !IsStale(maxAge);
 
     /// <summary>Increments the unread count by one (e.g., real-time notification received).</summary>
     public void IncrementUnreadCount()

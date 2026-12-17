@@ -14,9 +14,10 @@ namespace MMCA.Common.UI.Components.Notifications;
 /// (periodic + on-navigation refresh) so duplicate bell placements never duplicate API calls.
 /// <para>
 /// Its staleness policy is explicit and configurable (<see cref="NotificationBellOptions"/>): the
-/// first read and the periodic tick are unconditional, a navigation reads only when the count is
-/// older than the configured window, and a real-time push marks the count stale and reads
-/// regardless. Both the timer and the age comparison run off the injected <see cref="TimeProvider"/>.
+/// first read is unconditional, the periodic tick reads unless real-time pushes are keeping the count
+/// current, a navigation reads only when the count is older than the configured window, and a
+/// real-time push marks the count stale and reads regardless. Both the timer and the age comparison
+/// run off the injected <see cref="TimeProvider"/>.
 /// </para>
 /// <para>
 /// The periodic tick runs only while the session is accepted: an Unauthorized read stops it, and the
@@ -89,6 +90,10 @@ public partial class NotificationBell : IDisposable
 
         // The first read is unconditional: nothing has established the count yet.
         var sessionRejected = await RefreshUnreadCountAsync();
+
+        // The connection usually comes up after this read, and a notification sent in between reaches
+        // neither, so the first tick reads again even when it finds the connection up.
+        State.RequireReadAfter(TimeSpan.Zero);
 
         // Then the periodic backstop starts, even after a transient failure (retrying is its job),
         // but not when the server rejected the session: a dead session never starts a timer at all.
@@ -171,7 +176,20 @@ public partial class NotificationBell : IDisposable
         {
             while (await pollTimer.WaitForNextTickAsync(_cts.LifetimeToken()))
             {
+                if (State.IsConfirmedByPush(Options.Value.ConnectedPollInterval))
+                {
+                    continue;
+                }
+
+                var pushWasLive = State.IsPushLive;
                 await RefreshUnreadCountAsync();
+
+                // Read while disconnected: whatever is sent before the connection returns is in neither
+                // this count nor a push, so one more read is owed once it does.
+                if (!pushWasLive)
+                {
+                    State.RequireReadAfter(TimeSpan.Zero);
+                }
             }
         }
         catch (OperationCanceledException)
@@ -212,10 +230,16 @@ public partial class NotificationBell : IDisposable
     /// so the age of the number carries no information any more. This is the one path that must never
     /// be throttled by the navigation window.
     /// </para>
+    /// <para>
+    /// The push is sent before the server commits the rows it announces, so this read can still return
+    /// the old count and undo the increment. The periodic tick therefore keeps reading until one read
+    /// has landed a full interval after the push.
+    /// </para>
     /// </summary>
     private void HandleRefreshRequested(object? sender, EventArgs e)
     {
         State.MarkStale();
+        State.RequireReadAfter(Options.Value.PollInterval);
         _ = RefreshUnreadCountAsync();
     }
 

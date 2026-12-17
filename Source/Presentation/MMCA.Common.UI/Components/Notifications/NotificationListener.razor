@@ -1,10 +1,4 @@
-@using MMCA.Common.UI.Services.Notifications
 @using Microsoft.AspNetCore.Components.Authorization
-@inject NotificationHubService HubService
-@inject NotificationState NotificationState
-@inject IToastService Toast
-@inject INotificationScopeProvider ScopeProvider
-@implements IAsyncDisposable
 
 <CascadingAuthenticationState>
     <AuthorizeView>
@@ -13,73 +7,3 @@
         </Authorized>
     </AuthorizeView>
 </CascadingAuthenticationState>
-
-@code {
-    [CascadingParameter]
-    private Task<AuthenticationState>? AuthState { get; set; }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender)
-        {
-            return;
-        }
-
-        if (AuthState is not null)
-        {
-            var state = await AuthState;
-            if (state.User.Identity?.IsAuthenticated == true)
-            {
-                await StartListeningAsync();
-            }
-        }
-    }
-
-    private async Task StartListeningAsync()
-    {
-        // The inbox and the badge count only the current scope, so a live notification sent for
-        // another scope (another conference event, another tenant) must not toast or bump the badge.
-        HubService.NotificationFilter = IsForCurrentScopeAsync;
-        HubService.NotificationCallback = async (title, body) =>
-        {
-            try
-            {
-                await InvokeAsync(() =>
-                {
-                    // Optimistic: increment immediately so the badge updates without waiting for an API round-trip
-                    NotificationState.IncrementUnreadCount();
-                    // Ask NotificationBell to also fetch the authoritative count from the API
-                    NotificationState.RequestRefresh();
-                    Toast.ShowPersistent(title, body);
-                });
-            }
-            catch (ObjectDisposedException)
-            {
-                // Component was disposed between the hub event and the render dispatch.
-            }
-            catch (InvalidOperationException)
-            {
-                // Same race, surfaced by the renderer as a disposed/unavailable dispatcher.
-            }
-        };
-
-        await HubService.StartAsync();
-    }
-
-    // An unscoped send (no scope key in the metadata) and an unscoped host (no current scope) both
-    // pass; otherwise the notification passes only when its scope is the one in force here.
-    private async Task<bool> IsForCurrentScopeAsync(IReadOnlyDictionary<string, string>? metadata)
-    {
-        if (metadata is null
-            || !metadata.TryGetValue(MMCA.Common.Shared.Notifications.NotificationScopeKey.MetadataKey, out var scopeKey)
-            || string.IsNullOrEmpty(scopeKey))
-        {
-            return true;
-        }
-
-        var currentScopeKey = await ScopeProvider.GetCurrentScopeKeyAsync();
-        return currentScopeKey is null || string.Equals(scopeKey, currentScopeKey, StringComparison.Ordinal);
-    }
-
-    public async ValueTask DisposeAsync() => await HubService.StopAsync();
-}
