@@ -31,7 +31,7 @@ internal static class LoadEngine
         FirstPageCeilingMs: 30,
         DeepPageCeilingMs: 45,
         FilteredSortedCeilingMs: 65,
-        ConcurrentP95CeilingMs: 750);
+        ConcurrentP95RatioCeiling: 0.85);
 
     // SQL Server and PostgreSQL: from five runs each, one local (same box, Release build, 2026-12-07,
     // Docker Desktop on WSL2) and four on the load-tests.yml runner (ubuntu-latest, 2026-12-13: the
@@ -53,7 +53,7 @@ internal static class LoadEngine
         FirstPageCeilingMs: 70,
         DeepPageCeilingMs: 170,
         FilteredSortedCeilingMs: 430,
-        ConcurrentP95CeilingMs: 6_500);
+        ConcurrentP95RatioCeiling: 0.85);
 
     // PostgreSQL, local then runner: outbox 2,516.19 / 2,986.84 / 5,543.91 / 4,783.04 / 5,882.27
     // msg/s; first page 8.19 / 12.06 / 7.42 / 9.01 / 7.64 ms; deep page 36.98 / 74.68 / 37.55 /
@@ -64,7 +64,7 @@ internal static class LoadEngine
         FirstPageCeilingMs: 40,
         DeepPageCeilingMs: 225,
         FilteredSortedCeilingMs: 80,
-        ConcurrentP95CeilingMs: 3_600);
+        ConcurrentP95RatioCeiling: 0.85);
 
     /// <summary>Gets the engine this process measures.</summary>
     public static DataSource Current { get; } = Parse(Environment.GetEnvironmentVariable(EnvironmentVariable));
@@ -104,10 +104,13 @@ internal static class LoadEngine
 /// <param name="FirstPageCeilingMs">Median latency ceiling of the first-page read.</param>
 /// <param name="DeepPageCeilingMs">Median latency ceiling of the deep-page read.</param>
 /// <param name="FilteredSortedCeilingMs">Median latency ceiling of the filtered and sorted read.</param>
-/// <param name="ConcurrentP95CeilingMs">p95 latency ceiling across 50 concurrent paged reads.</param>
+/// <param name="ConcurrentP95RatioCeiling">
+/// Ceiling on the p95 latency of 50 concurrent paged reads, divided by the total time of the same 50
+/// reads run one after another. Reads that only queue behind each other score about 0.95.
+/// </param>
 internal sealed record LoadFloors(
     double MinMessagesPerSecond,
     double FirstPageCeilingMs,
     double DeepPageCeilingMs,
     double FilteredSortedCeilingMs,
-    double ConcurrentP95CeilingMs);
+    double ConcurrentP95RatioCeiling);

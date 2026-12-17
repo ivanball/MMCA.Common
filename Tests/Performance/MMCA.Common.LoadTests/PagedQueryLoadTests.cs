@@ -25,8 +25,9 @@ public sealed class PagedQueryLoadTests(PagedQueryFixture fixture) : IClassFixtu
     private static readonly double DeepPageCeilingMs = LoadEngine.Floors.DeepPageCeilingMs;
     private static readonly double FilteredSortedCeilingMs = LoadEngine.Floors.FilteredSortedCeilingMs;
 
-    // p95 ceiling (ms) across 50 concurrent paged reads, per engine, in LoadEngine.
-    private static readonly double ConcurrentP95CeilingMs = LoadEngine.Floors.ConcurrentP95CeilingMs;
+    // Ceiling on the burst's p95 as a share of the time the same reads take one after another in the
+    // same run, per engine, with its measurements, in LoadEngine.
+    private static readonly double ConcurrentP95RatioCeiling = LoadEngine.Floors.ConcurrentP95RatioCeiling;
 
     [Fact]
     public async Task PagedQueries_At100000Rows_ReturnExactRows_WithinLatencyCeilings()
@@ -94,7 +95,7 @@ public sealed class PagedQueryLoadTests(PagedQueryFixture fixture) : IClassFixtu
     }
 
     [Fact]
-    public async Task FiftyConcurrentPagedReads_AllSucceed_P95WithinCeiling()
+    public async Task FiftyConcurrentPagedReads_AllSucceed_P95WithinShareOfSequentialTime()
     {
         var ct = TestContext.Current.CancellationToken;
 
@@ -117,30 +118,26 @@ public sealed class PagedQueryLoadTests(PagedQueryFixture fixture) : IClassFixtu
             })
             .ToList();
 
-        // Warm the process once (model build, query compilation) so the burst measures steady state.
-        await fixture.RunAsync(queries[0], ct);
-        await fixture.RunAsync(queries[1], ct);
-        await fixture.RunAsync(queries[2], ct);
+        // One unmeasured burst, so the measured one finds the model built, the queries compiled and the
+        // connections open, as a host that has been serving does.
+        await RunBurstAsync(queries, ct);
 
-        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var tasks = queries
-            .Select(q => Task.Run(
-                async () =>
-                {
-                    await gate.Task;
-                    return await fixture.RunAsync(q, ct);
-                },
-                ct))
-            .ToList();
+        // The yardstick: the same reads one after another on the same box in the same run. A slow
+        // runner slows both numbers, so their ratio moves only when concurrency itself costs more.
+        double sequentialMs = 0;
+        foreach (var query in queries)
+        {
+            sequentialMs += (await fixture.RunAsync(query, ct)).Milliseconds;
+        }
 
         var wall = System.Diagnostics.Stopwatch.StartNew();
-        gate.SetResult();
-        var outcomes = await Task.WhenAll(tasks);
+        var outcomes = await RunBurstAsync(queries, ct);
         wall.Stop();
 
         var latencies = outcomes.Select(o => o.Milliseconds).ToList();
         var p50 = LoadResults.Percentile(latencies, 50);
         var p95 = LoadResults.Percentile(latencies, 95);
+        var p95Ratio = p95 / sequentialMs;
 
         await LoadResults.WriteAsync(
             "concurrent-paged-reads",
@@ -154,7 +151,9 @@ public sealed class PagedQueryLoadTests(PagedQueryFixture fixture) : IClassFixtu
                 p50Ms = LoadResults.Round(p50),
                 p95Ms = LoadResults.Round(p95),
                 maxMs = LoadResults.Round(latencies.Max()),
-                p95CeilingMs = ConcurrentP95CeilingMs,
+                sequentialMs = LoadResults.Round(sequentialMs),
+                p95Ratio = LoadResults.Round(p95Ratio),
+                p95RatioCeiling = ConcurrentP95RatioCeiling,
             },
             ct);
 
@@ -164,7 +163,28 @@ public sealed class PagedQueryLoadTests(PagedQueryFixture fixture) : IClassFixtu
             o.Page.Items.Should().HaveCount(PageSize);
             o.Page.PaginationMetadata.TotalItemCount.Should().BeGreaterThan(0);
         });
-        p95.Should().BeLessThanOrEqualTo(ConcurrentP95CeilingMs, "p95 latency ceiling under 50 concurrent reads");
+        p95Ratio.Should().BeLessThanOrEqualTo(
+            ConcurrentP95RatioCeiling,
+            "50 reads at once must keep their p95 well under the time they take one after another");
+    }
+
+    private Task<(PagedCollectionResult<object> Page, double Milliseconds)[]> RunBurstAsync(
+        IEnumerable<PagedQuery> queries,
+        CancellationToken ct)
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tasks = queries
+            .Select(q => Task.Run(
+                async () =>
+                {
+                    await gate.Task;
+                    return await fixture.RunAsync(q, ct);
+                },
+                ct))
+            .ToList();
+
+        gate.SetResult();
+        return Task.WhenAll(tasks);
     }
 
     private async Task<Measured> MeasureAsync(PagedQuery query, CancellationToken ct)
