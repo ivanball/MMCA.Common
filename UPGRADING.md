@@ -32,7 +32,7 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
-## [Unreleased]
+## [1.346.0] - 2026-12-17
 
 **Migration required (hosts that map `UserNotification`):** the entity gains a non-unique, unfiltered index on `(PushNotificationId, UserId)`. No public API breaks.
 
