@@ -43,5 +43,10 @@ internal sealed class UserNotificationConfiguration
         // Fast lookup for user's unread notifications
         builder.HasIndex(p => new { p.UserId, p.IsRead })
             .HasSoftDeleteFilter(EffectiveEngine);
+
+        // The push-delivery retry guard: does this notification have an inbox row past the page's
+        // cursor? Deliberately unfiltered, because the guard also counts soft-deleted rows
+        // (DeliverPushNotificationPageInternalCommandHandler), which a filtered index cannot answer.
+        builder.HasIndex(p => new { p.PushNotificationId, p.UserId });
     }
 }

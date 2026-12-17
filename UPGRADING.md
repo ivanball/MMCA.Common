@@ -32,6 +32,18 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [Unreleased]
+
+**Migration required (hosts that map `UserNotification`):** the entity gains a non-unique, unfiltered index on `(PushNotificationId, UserId)`. No public API breaks.
+
+1. In each such host, add a migration in the version-bump PR: `dotnet ef migrations add AddUserNotificationPushIndex`, against the data source that holds the notification tables. It contains one `CreateIndex`.
+2. A host that does not map the entity needs nothing.
+
+**Behavior changes, no action needed:**
+
+- `UseMmcaBlazorWebPipeline` compresses responses outside Development. A host that added its own `UseResponseCompression()` for pages removes it.
+- The notification badge polls every 10 minutes, not every 30 seconds, while real-time pushes are arriving, and reads the API 2 to 4 seconds after a push. To keep the earlier behavior, set `NotificationBell:ConnectedPollInterval` and `NotificationBell:PushRefreshWindow` to `00:00:00`.
+
 ## [1.345.0] - 2026-12-13
 
 **Breaking (implementers of `ISignInLinkTokenService`):** the interface gains `Task<bool> HasOutstandingAsync(string email, SignInLinkPurpose purpose, CancellationToken cancellationToken = default)`. A host that uses the framework's `SignInLinkTokenService` changes nothing.

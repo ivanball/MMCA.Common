@@ -58,7 +58,7 @@ public static class BlazorWebHostExtensions
         /// not-found page consults, the same-origin proxy refresher and then the same-origin
         /// API proxy, the authentication state provider, cascading authentication state, the distributed
         /// memory cache, the antiforgery cookie policy (Secure whenever the
-        /// request is https), the Blazor CSP and finally the security headers.
+        /// request is https), response compression, the Blazor CSP and finally the security headers.
         /// <para>
         /// The head registers its UI modules, <c>IHomePageContent</c> and any <c>IOAuthUISettings</c> of
         /// its own after this call (the shared default is a TryAdd, so a later registration wins). It must
@@ -152,6 +152,9 @@ public static class BlazorWebHostExtensions
             // form on a host reached without TLS (a local container, a probe).
             services.AddAntiforgery(static antiforgery => antiforgery.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest);
 
+            // The same providers and levels as the API hosts; UseMmcaBlazorWebPipeline places the middleware.
+            services.AddCommonResponseCompression();
+
             // The dynamic Blazor CSP before the security headers, whose static default is a TryAdd.
             services.AddCommonBlazorCsp();
             services.AddCommonSecurityHeaders(configuration);
@@ -164,7 +167,8 @@ public static class BlazorWebHostExtensions
     {
         /// <summary>
         /// Builds the shared Blazor web request pipeline, in this order: forwarded headers, security
-        /// headers, the UI rate limiter (ahead of the exception handler and the status-code re-execute,
+        /// headers, response compression (outside Development), the UI rate limiter (ahead of the
+        /// exception handler and the status-code re-execute,
         /// so a throttled request answers 429 without re-rendering a page), the Development callback or
         /// the <c>/Error</c> exception handler, the <c>/not-found</c> re-execute, the health endpoints,
         /// HTTPS redirection, request localization, the authenticated no-store header, the cookie session
@@ -184,6 +188,17 @@ public static class BlazorWebHostExtensions
 
             app.UseCommonUiForwardedHeaders();
             app.UseCommonSecurityHeaders();
+
+            // Ahead of everything that writes a body, so a rendered page, the /Error page and the
+            // /not-found re-execute are all compressed. Static assets are untouched: MapStaticAssets
+            // serves its precompressed files with their own Content-Encoding, which this middleware
+            // skips. Not in Development: hot reload's browser-refresh middleware injects its script
+            // into the HTML and cannot do so once the body is encoded.
+            if (!app.Environment.IsDevelopment())
+            {
+                app.UseResponseCompression();
+            }
+
             app.UseUiRateLimiting();
 
             if (app.Environment.IsDevelopment())
