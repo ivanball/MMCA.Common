@@ -4,6 +4,12 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+### Fixed
+
+- **The PKCE requirement on native OAuth completions treats an empty challenge as absent** (MMCA.Common.API). A native client that sends no `code_challenge` gets `code_challenge_required`, as 1.343.0 documents. Before deploying, check that every native app version still in use sends one: the framework's own client does since 1.332.0 (see UPGRADING.md, "Native OAuth completions require PKCE").
+
 ## [1.346.0] - 2026-12-17
 
 ### Added

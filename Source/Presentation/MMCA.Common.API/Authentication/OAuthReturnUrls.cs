@@ -32,7 +32,10 @@ internal static class OAuthReturnUrls
     /// the client's verifier is safe to hand over (RFC 8252 section 8.1).
     /// </summary>
     /// <param name="mobileReturnUrl">The allow-listed native return URL, or <see langword="null"/> for the web UI.</param>
-    /// <param name="codeChallenge">The challenge the challenge request stashed, if any.</param>
+    /// <param name="codeChallenge">
+    /// The challenge the challenge request stashed. Null or empty means none was sent: the authentication
+    /// properties serializer restores a null item as an empty string.
+    /// </param>
     /// <param name="invalidMarker">The stand-in stashed for a challenge that is not a well-formed S256 challenge.</param>
     /// <param name="invalidErrorCode">The error code for that case.</param>
     /// <returns>The refusal's error code, or <see langword="null"/>.</returns>
@@ -43,7 +46,7 @@ internal static class OAuthReturnUrls
             return invalidErrorCode;
         }
 
-        return mobileReturnUrl is not null && codeChallenge is null ? CodeChallengeRequiredErrorCode : null;
+        return mobileReturnUrl is not null && string.IsNullOrEmpty(codeChallenge) ? CodeChallengeRequiredErrorCode : null;
     }
 
     /// <summary>The authentication-properties key the challenge stashes the client's return URL under.</summary>
