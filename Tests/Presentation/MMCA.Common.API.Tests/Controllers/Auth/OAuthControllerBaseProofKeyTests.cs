@@ -267,15 +267,17 @@ public sealed class OAuthControllerBaseProofKeyTests
 
             _httpContext.Request.QueryString = query.Count == 0 ? QueryString.Empty : new QueryString("?" + string.Join('&', query));
 
-            // The challenge properties are what the provider round trip hands back to the callback.
+            // The provider round trip hands the challenge properties back through the framework's own
+            // serializer (the state parameter, then the external cookie), never as the same instance.
             var challenge = _sut.GoogleLogin(new Uri(returnUrl), state: "client-state");
+            var properties = PropertiesSerializer.Default.Deserialize(PropertiesSerializer.Default.Serialize(challenge.Properties!));
             var principal = new ClaimsPrincipal(new ClaimsIdentity(
                 [new Claim(ClaimTypes.NameIdentifier, "provider-key-1"), new Claim(ClaimTypes.Email, "user@example.com")],
                 "Google"));
             _httpAuth
                 .Setup(x => x.AuthenticateAsync(It.IsAny<HttpContext>(), ExternalAuthExtensions.ExternalLoginScheme))
                 .ReturnsAsync(AuthenticateResult.Success(
-                    new AuthenticationTicket(principal, challenge.Properties, ExternalAuthExtensions.ExternalLoginScheme)));
+                    new AuthenticationTicket(principal, properties, ExternalAuthExtensions.ExternalLoginScheme)));
 
             _httpContext.Request.QueryString = QueryString.Empty;
             var result = await _sut.CompleteAsync();
