@@ -399,12 +399,13 @@ var sloAlertSpecs = [
     severity: 2
   }
   {
-    // Consumer health: integration events dead-lettered by the broker receive pipeline after their
-    // retries and redeliveries ran out (broker.fault.count on the MMCA.Common.Broker meter, which
-    // the framework telemetry always subscribes; tags event_type and queue). This sample deploys no
-    // broker, so the rule stays quiet until a host wires one, and is safe to provision either way.
+    // Consumer health: every integration event the framework dead-letters, whether its handlers
+    // failed through every retry and redelivery or the pipeline refused it before any handler ran
+    // (broker.fault.count on the MMCA.Common.Broker meter, which the framework telemetry always
+    // subscribes; tags event_type, queue and reason). This sample deploys no broker, so the rule
+    // stays quiet until a host wires one, and is safe to provision either way.
     key: 'broker-faults'
-    description: 'Integration events dead-lettered (broker.fault.count) above the ceiling over 15 min: a consumer handler failing on every delivery, a poison message, or a downstream dependency that stayed down through every redelivery.'
+    description: 'Integration events dead-lettered (broker.fault.count) above the ceiling over 15 min: a consumer handler failing on every delivery, a downstream dependency that stayed down through every redelivery, or a message refused before any handler ran (unknown event, undeserializable body, past the inbox horizon, unverified origin). Split by the reason tag.'
     query: 'AppMetrics | where Name == "broker.fault.count" | summarize AggregatedValue = sum(Sum) | where isnotnull(AggregatedValue)'
     timeAggregation: 'Total'
     metricMeasureColumn: 'AggregatedValue'

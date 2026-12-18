@@ -17,9 +17,11 @@ namespace MMCA.Common.Infrastructure.Messaging.Consumers;
 /// subscription from <see cref="BrokerHeaders.EventName"/>, deserializes the body, and runs the
 /// subscription's consumer (inbox, origin restore, handlers) with in-process exponential retry, each
 /// attempt in a FRESH DI scope. When every retry fails it asks the transport for a second-level
-/// redelivery on the host's queue, and once those are spent too it dead-letters the message, logging
-/// one Error and counting <c>broker.fault.count</c>. An event older than the host's inbox horizon
-/// (<c>Inbox:RetentionDays</c>) is dead-lettered with one Warning before any handler runs.
+/// redelivery on the host's queue, and once those are spent too it dead-letters the message with one
+/// Error. A message it refuses before any handler runs (an event this host does not consume, a body
+/// that does not deserialize, an event older than the inbox horizon of <c>Inbox:RetentionDays</c>) is
+/// dead-lettered with one Warning; the origin signer logs the one it refuses. Every dead letter counts
+/// once on <c>broker.fault.count</c>, tagged with its reason.
 /// <para>
 /// It never throws for a handler or payload failure. The only exception it lets out is the
 /// <see cref="OperationCanceledException"/> of the host's own token, and the transport then leaves the
@@ -44,6 +46,7 @@ internal sealed partial class BrokerReceivePipeline : IBrokerReceivePipeline
     /// </summary>
     internal const string PastInboxHorizonReason = "past-inbox-horizon";
 
+    /// <summary>The dead-letter reason for a message whose origin does not verify while origin signing is enforced.</summary>
     internal const string OriginUnverifiedReason = "origin-unverified";
 
     /// <summary>
@@ -125,7 +128,8 @@ internal sealed partial class BrokerReceivePipeline : IBrokerReceivePipeline
         if (IsOriginRejected(message))
         {
             activity?.SetStatus(ActivityStatusCode.Error, OriginUnverifiedReason);
-            return new BrokerDisposition.DeadLetter(
+            return DeadLetter(
+                subscription,
                 OriginUnverifiedReason,
                 "The message's origin (user, roles, permissions, tenant) is unsigned or does not verify against this host's MessageBus:OriginSigning keys, and origin signing is enforced.");
         }
@@ -134,7 +138,8 @@ internal sealed partial class BrokerReceivePipeline : IBrokerReceivePipeline
         {
             LogPastInboxHorizon(_logger, subscription.EventType.Name, integrationEvent.MessageId, _topology.QueueName, age, _inboxHorizon!.Value);
             activity?.SetStatus(ActivityStatusCode.Error, PastInboxHorizonReason);
-            return new BrokerDisposition.DeadLetter(
+            return DeadLetter(
+                subscription,
                 PastInboxHorizonReason,
                 $"The event occurred {age} ago, beyond this host's inbox horizon of {_inboxHorizon.Value} (Inbox:RetentionDays): its inbox rows may be purged, so its handlers were not run.");
         }
@@ -175,7 +180,8 @@ internal sealed partial class BrokerReceivePipeline : IBrokerReceivePipeline
         {
             subscription = null;
             LogUnknownEvent(_logger, eventName ?? "<missing>", _topology.QueueName, message.BrokerMessageId);
-            rejection = new BrokerDisposition.DeadLetter(
+            rejection = DeadLetter(
+                subscription: null,
                 UnknownEventReason,
                 $"The host consuming '{_topology.QueueName}' has no subscription for event '{eventName ?? "<missing " + BrokerHeaders.EventName + " header>"}'.");
             return false;
@@ -188,14 +194,14 @@ internal sealed partial class BrokerReceivePipeline : IBrokerReceivePipeline
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
             LogPoison(_logger, ex, subscription.EventType.Name, _topology.QueueName, message.BrokerMessageId);
-            rejection = new BrokerDisposition.DeadLetter(PoisonReason, Truncate(ex.Message));
+            rejection = DeadLetter(subscription, PoisonReason, Truncate(ex.Message));
             return false;
         }
 
         if (integrationEvent is null)
         {
             LogPoison(_logger, null, subscription.EventType.Name, _topology.QueueName, message.BrokerMessageId);
-            rejection = new BrokerDisposition.DeadLetter(PoisonReason, $"The body is not a {subscription.EventType.Name}.");
+            rejection = DeadLetter(subscription, PoisonReason, $"The body is not a {subscription.EventType.Name}.");
             return false;
         }
 
@@ -205,7 +211,7 @@ internal sealed partial class BrokerReceivePipeline : IBrokerReceivePipeline
 
     /// <summary>
     /// The disposition once every in-process retry failed: the next second-level redelivery while one
-    /// is left, otherwise a dead-letter with one Error log and one <c>broker.fault.count</c>.
+    /// is left, otherwise a dead-letter with one Error log.
     /// </summary>
     private BrokerDisposition AfterRetriesExhausted(
         int redeliveryCount,
@@ -222,12 +228,17 @@ internal sealed partial class BrokerReceivePipeline : IBrokerReceivePipeline
 
         var detail = Describe(failure);
         LogDeadLettered(_logger, failure, subscription.EventType.Name, integrationEvent.MessageId, _topology.QueueName, detail);
-        BrokerMetrics.FaultCounter.Add(
-            1,
-            new KeyValuePair<string, object?>("event_type", subscription.EventType.Name),
-            new KeyValuePair<string, object?>("queue", _topology.QueueName));
+        return DeadLetter(subscription, HandlerFailedReason, detail);
+    }
 
-        return new BrokerDisposition.DeadLetter(HandlerFailedReason, detail);
+    /// <summary>
+    /// The one place this pipeline creates a dead-letter disposition, so no reason can be added without
+    /// being counted. <paramref name="subscription"/> is null when this host does not consume the event.
+    /// </summary>
+    private BrokerDisposition.DeadLetter DeadLetter(BrokerSubscription? subscription, string reason, string detail)
+    {
+        BrokerMetrics.CountDeadLetter(subscription?.EventType.Name, _topology.QueueName, reason);
+        return new BrokerDisposition.DeadLetter(reason, detail);
     }
 
     /// <summary>

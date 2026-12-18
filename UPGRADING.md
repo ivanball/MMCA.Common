@@ -32,6 +32,13 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [Unreleased]
+
+**Behavior change, no code change needed:** `broker.fault.count` counts every message the framework dead-letters and carries a `reason` tag.
+
+- An alert on the counter can fire for `unknown-event`, `poison`, `past-inbox-horizon` and `origin-unverified` messages, which were dead-lettered before without reaching it. Check the dead-letter queues before adopting the release: a leftover broker subscription that steadily feeds unknown events will show up as a steady count. Filter on `reason` to keep the earlier scope (`handler-failed` and, on PostgreSQL, `delivery-limit`).
+- On the PostgreSQL transport, a `delivery-limit` dead letter is tagged with the event's type name, like every other reason, instead of the event name from the message header.
+
 ## [1.346.0] - 2026-12-17
 
 **Migration required (hosts that map `UserNotification`):** the entity gains a non-unique, unfiltered index on `(PushNotificationId, UserId)`. No public API breaks.
