@@ -282,10 +282,10 @@ internal sealed partial class PostgreSqlReceiver : BackgroundService
         var eventName = message.Headers.TryGetValue(BrokerHeaders.EventName, out var name) ? name : "unknown";
         var claims = UnexplainedClaims(message);
         LogDeliveryLimitReached(_logger, message.Id, eventName, _topology.QueueName, claims);
-        BrokerMetrics.FaultCounter.Add(
-            1,
-            new KeyValuePair<string, object?>("event_type", eventName),
-            new KeyValuePair<string, object?>("queue", _topology.QueueName));
+        BrokerMetrics.CountDeadLetter(
+            _topology.TryGetSubscription(eventName, out var subscription) ? subscription.EventType.Name : null,
+            _topology.QueueName,
+            DeliveryLimitReason);
 
         return new BrokerDisposition.DeadLetter(
             DeliveryLimitReason,

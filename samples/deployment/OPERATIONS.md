@@ -165,22 +165,36 @@ failures continue past two windows after the edge block.
 ### `<prefix>-alert-broker-faults` (sev 2): integration events dead-lettered over 15 minutes
 
 **Symptom.** The `broker.fault.count` counter (meter `MMCA.Common.Broker`) recorded more than
-`brokerFaultAlertThreshold` dead letters in one window. Each one is an integration event whose
-handler failed through every in-process retry and every broker redelivery (or, on the PostgreSQL
-transport, was claimed too often without a decision), so a consumer has NOT applied it. The rule is
-quiet in a host that wires no broker.
+`brokerFaultAlertThreshold` dead letters in one window. Each one is a message a consumer has NOT
+applied, and its `reason` tag says why:
+
+| `reason` | What happened | Log level |
+|---|---|---|
+| `handler-failed` | The handlers failed through every in-process retry and every broker redelivery | Error |
+| `delivery-limit` | PostgreSQL transport only: claimed too often without a decision (the consumer crashed or hung) | Error |
+| `unknown-event` | The host has no subscription for the event: a renamed event, or a leftover broker subscription | Warning |
+| `poison` | The body does not deserialize to the subscribed type: a breaking contract change | Warning |
+| `past-inbox-horizon` | The event is older than `Inbox:RetentionDays`, so a duplicate could not be detected | Warning |
+| `origin-unverified` | Origin signing is enforced and the signature is missing or does not verify | Error |
+
+The rule is quiet in a host that wires no broker.
 
 **First checks.**
-- `AppMetrics | where Name == "broker.fault.count" | summarize sum(Sum) by tostring(Properties["event_type"]), tostring(Properties["queue"])`:
-  one event type on one queue is a handler bug or a poison message; every type at once is a shared
-  dependency (the consumer's database, a downstream API) that stayed down.
-- `AppExceptions` and `AppTraces` for the consuming service in the same window: the receive pipeline
-  logs one Error per dead letter, with the message id and the failure detail.
+- `AppMetrics | where Name == "broker.fault.count" | summarize sum(Sum) by tostring(Properties["event_type"]), tostring(Properties["queue"]), tostring(Properties["reason"])`:
+  `handler-failed` for one event type on one queue is a handler bug; for every type at once it is a
+  shared dependency (the consumer's database, a downstream API) that stayed down. `unknown-event` or
+  `poison` right after a release is a contract change that reached the broker before its consumers.
+- `AppExceptions` and `AppTraces` for the consuming service in the same window, at Warning and
+  above: each dead letter logs one entry with the message id and the detail. An unknown event is
+  tagged `event_type` = `unknown`; its name is in the log entry and in the dead-letter description.
+- `origin-unverified`: treat it as a possible forged message until a key rotation or a service still
+  publishing unsigned explains it. Do not replay it as it is.
 - `broker.settle.failure.count` and `broker.circuit.open.count` over the same window: a broker that is
   itself unhealthy shows there first.
 
 **Recovery.**
-- Fix the cause first (roll back the consumer release, or restore the dependency), then replay the
+- Fix the cause first (roll back the release, restore the dependency, or deploy the consumer that
+  knows the event), then replay the
   dead letters through the transport's own tooling. Replay stays a human decision on purpose: an
   automatic replay of a poison message loops.
 - The consumer dedupes through the inbox, so replaying a message that was in fact applied is safe.

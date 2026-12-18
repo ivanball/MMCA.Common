@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using MMCA.Common.Infrastructure.Messaging.Broker;
@@ -230,6 +231,46 @@ public sealed class PostgreSqlReceiverTests
         reason.Should().Be(PostgreSqlReceiver.DeliveryLimitReason);
         detail.Should().Contain($"{PostgreSqlReceiverOptions.MaxUnexplainedClaims} times");
         pipeline.Verify(p => p.ProcessAsync(It.IsAny<IncomingBrokerMessage>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("order-cancelled", nameof(String))]
+    [InlineData("not-consumed-here", "unknown")]
+    public async Task ARowClaimedPastTheUnexplainedLimit_IsCountedOnceWithItsReason(string eventName, string expectedEventType)
+    {
+        List<(long Value, string? EventType)> counts = [];
+        using var listener = new MeterListener
+        {
+            InstrumentPublished = (instrument, l) =>
+            {
+                if (instrument.Meter.Name == "MMCA.Common.Broker" && instrument.Name == "broker.fault.count")
+                {
+                    l.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        listener.SetMeasurementEventCallback<long>((_, value, tags, _) =>
+        {
+            // Other classes count on the same static meter; only this receiver records this reason.
+            var map = tags.ToArray().ToDictionary(t => t.Key, t => t.Value as string, StringComparer.Ordinal);
+            if (map.GetValueOrDefault("reason") == PostgreSqlReceiver.DeliveryLimitReason && map["queue"] == Topology.QueueName)
+            {
+                lock (counts)
+                {
+                    counts.Add((value, map["event_type"]));
+                }
+            }
+        });
+        listener.Start();
+        var store = new FakePostgreSqlMessageStore();
+        store.Enqueue(eventName, deliveryCount: PostgreSqlReceiverOptions.MaxUnexplainedClaims + 1);
+        using var receiver = Receiver(store, Mock.Of<IBrokerReceivePipeline>());
+
+        await receiver.StartAsync(Ct);
+        await WaitUntilAsync(() => !store.DeadLettered.IsEmpty);
+        await receiver.StopAsync(Ct);
+
+        counts.Should().ContainSingle().Which.Should().Be((1L, expectedEventType));
     }
 
     [Fact]

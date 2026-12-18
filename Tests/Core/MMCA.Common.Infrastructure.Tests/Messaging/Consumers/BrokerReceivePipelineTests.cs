@@ -15,7 +15,9 @@ using MMCA.Common.Infrastructure.Messaging.Broker;
 using MMCA.Common.Infrastructure.Messaging.Consumers;
 using MMCA.Common.Infrastructure.Persistence.Inbox;
 using MMCA.Common.Infrastructure.Tests.Messaging.Broker;
+using MMCA.Common.Infrastructure.Tests.Messaging.OriginSigning;
 using MMCA.Common.Infrastructure.Tests.TestDoubles;
+using MMCA.Common.Shared.Messaging;
 
 namespace MMCA.Common.Infrastructure.Tests.Messaging.Consumers;
 
@@ -216,6 +218,67 @@ public sealed class BrokerReceivePipelineTests
         measurements[0].Value.Should().Be(1);
         measurements[0].Tags["event_type"].Should().Be(nameof(PipelineEvent));
         measurements[0].Tags["queue"].Should().Be(harness.QueueName);
+        measurements[0].Tags["reason"].Should().Be(BrokerReceivePipeline.HandlerFailedReason);
+    }
+
+    /// <summary>
+    /// A message the pipeline refuses before any handler runs is as lost as one whose handlers failed,
+    /// so it reaches the same counter. The event name of an unknown event comes from the publisher's
+    /// header, so it is never used as a tag value: it would make the metric's cardinality unbounded.
+    /// </summary>
+    [Theory]
+    [InlineData(BrokerReceivePipeline.UnknownEventReason, "unknown")]
+    [InlineData(BrokerReceivePipeline.PoisonReason, nameof(PipelineEvent))]
+    [InlineData(BrokerReceivePipeline.PastInboxHorizonReason, nameof(PipelineEvent))]
+    [InlineData(BrokerReceivePipeline.OriginUnverifiedReason, nameof(PipelineEvent))]
+    public async Task AMessageThePipelineRefuses_IsCountedOnceWithItsReason(string reason, string eventType)
+    {
+        var harness = Harness.Create(
+            timeProvider: new FakeTimeProvider(HorizonNow),
+            extraSettings: new Dictionary<string, string?>
+            {
+                ["MessageBus:OriginSigning:Mode"] = "Enforce",
+                ["MessageBus:OriginSigning:CurrentKeyId"] = "a",
+                ["MessageBus:OriginSigning:Keys:a"] = OriginSignerTests.KeyA,
+            });
+        var age = string.Equals(reason, BrokerReceivePipeline.PastInboxHorizonReason, StringComparison.Ordinal) ? 31 : 0;
+        var message = await harness.PublishAsync(
+            string.Equals(reason, BrokerReceivePipeline.UnknownEventReason, StringComparison.Ordinal)
+                ? new NotSubscribedEvent()
+                : new PipelineEvent("refused") { DateOccurred = HorizonNow.UtcDateTime.AddDays(-age) });
+        var body = string.Equals(reason, BrokerReceivePipeline.PoisonReason, StringComparison.Ordinal) ? "not json"u8.ToArray() : message.Body;
+        var headers = message.Headers.ToDictionary(StringComparer.Ordinal);
+        if (string.Equals(reason, BrokerReceivePipeline.OriginUnverifiedReason, StringComparison.Ordinal))
+        {
+            headers[MessageHeaders.UserId] = "1";
+        }
+
+        List<(long Value, Dictionary<string, object?> Tags)> measurements = [];
+        using var listener = FaultListener(harness.QueueName, measurements);
+
+        var disposition = await harness.Pipeline.ProcessAsync(
+            new IncomingBrokerMessage(body, headers, "b-1"),
+            TestContext.Current.CancellationToken);
+
+        disposition.Should().BeOfType<BrokerDisposition.DeadLetter>().Which.Reason.Should().Be(reason);
+        harness.Handler.Calls.Should().Be(0);
+        measurements.Should().ContainSingle("a refused message is a lost event, so the dead-letter alert must see it");
+        measurements[0].Value.Should().Be(1);
+        measurements[0].Tags["event_type"].Should().Be(eventType);
+        measurements[0].Tags["reason"].Should().Be(reason);
+    }
+
+    [Fact]
+    public async Task ACompletedMessage_IsNotCountedAsAFault()
+    {
+        var harness = Harness.Create();
+        var message = await harness.PublishAsync(new PipelineEvent("fine"));
+        List<(long Value, Dictionary<string, object?> Tags)> measurements = [];
+        using var listener = FaultListener(harness.QueueName, measurements);
+
+        await InMemoryBroker.DeliverAsync(harness.Pipeline, message, TestContext.Current.CancellationToken);
+
+        measurements.Should().BeEmpty();
     }
 
     [Fact]

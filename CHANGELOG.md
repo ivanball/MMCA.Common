@@ -6,6 +6,10 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 ## [Unreleased]
 
+### Changed
+
+- **`broker.fault.count` counts every dead letter, tagged with its `reason`** (MMCA.Common.Infrastructure). Messages refused before any handler runs (`unknown-event`, `poison`, `past-inbox-horizon`, `origin-unverified`) were dead-lettered without reaching the counter, so an alert on it stayed silent for a renamed event or a breaking contract. `event_type` is the subscribed event's type name, or `unknown` when the host does not consume the event. An existing alert on the counter can fire for messages it used to miss (see UPGRADING.md). The deployment sample's alert text and runbook cover each reason.
+
 ### Fixed
 
 - **The PKCE requirement on native OAuth completions treats an empty challenge as absent** (MMCA.Common.API). A native client that sends no `code_challenge` gets `code_challenge_required`, as 1.343.0 documents. Before deploying, check that every native app version still in use sends one: the framework's own client does since 1.332.0 (see UPGRADING.md, "Native OAuth completions require PKCE").

@@ -24,15 +24,21 @@ internal static class BrokerMetrics
 
     private static readonly Meter Meter = new(MeterName);
 
+    /// <summary>The <c>event_type</c> tag of a dead letter whose event this host does not consume.</summary>
+    internal const string UnknownEventType = "unknown";
+
     /// <summary>
-    /// Messages dead-lettered after exhausting their in-process retries and second-level redeliveries,
-    /// or (PostgreSQL) after too many claims without a decision, tagged by <c>event_type</c> and <c>queue</c>. A non-zero rate here means events
-    /// are being lost to the dead-letter location, so it is the natural alert target for consumer health.
+    /// Every message the framework dead-letters, tagged by <c>event_type</c>, <c>queue</c> and
+    /// <c>reason</c> (the dead-letter reason written on the message): handlers that failed every retry
+    /// and redelivery, a message refused before any handler ran (unknown event, undeserializable body,
+    /// past the inbox horizon, unverified origin), and (PostgreSQL) too many claims without a decision.
+    /// A non-zero rate here means events are being lost to the dead-letter location, so it is the
+    /// natural alert target for consumer health. Record it through <see cref="CountDeadLetter"/> only.
     /// </summary>
-    internal static readonly Counter<long> FaultCounter = Meter.CreateCounter<long>(
+    private static readonly Counter<long> FaultCounter = Meter.CreateCounter<long>(
         "broker.fault.count",
         unit: "messages",
-        description: "Number of integration events that exhausted retries and redeliveries and were dead-lettered, tagged by event type and queue.");
+        description: "Number of broker messages dead-lettered by the framework, tagged by event type, queue and reason.");
 
     /// <summary>
     /// Messages whose settle failed after the pipeline decided (the ack, delete, redelivery or
@@ -67,4 +73,19 @@ internal static class BrokerMetrics
         "broker.circuit.open.count",
         unit: "messages",
         description: "Number of outbox publishes short-circuited by the open broker circuit breaker, tagged by event type.");
+
+    /// <summary>Counts one dead-lettered message on <c>broker.fault.count</c>.</summary>
+    /// <param name="eventType">
+    /// The subscribed event's CLR type name, or <see langword="null"/> when this host does not consume
+    /// the event. Never the event name a message carries: a publisher controls that header, so as a tag
+    /// value it would make the number of metric series unbounded.
+    /// </param>
+    /// <param name="queue">The host's queue.</param>
+    /// <param name="reason">The dead-letter reason, one of the framework's fixed values.</param>
+    internal static void CountDeadLetter(string? eventType, string queue, string reason) =>
+        FaultCounter.Add(
+            1,
+            new KeyValuePair<string, object?>("event_type", eventType ?? UnknownEventType),
+            new KeyValuePair<string, object?>("queue", queue),
+            new KeyValuePair<string, object?>("reason", reason));
 }
