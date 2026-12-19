@@ -127,6 +127,9 @@ MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO.Operation.get -> string!
 MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO.Operation.init -> void
 MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO.PropertyName.get -> string?
 MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO.PropertyName.init -> void
+MMCA.Common.Shared.Auditing.AuditHistoryOrder
+MMCA.Common.Shared.Auditing.AuditHistoryOrder.NewestFirst = 0 -> MMCA.Common.Shared.Auditing.AuditHistoryOrder
+MMCA.Common.Shared.Auditing.AuditHistoryOrder.OldestFirst = 1 -> MMCA.Common.Shared.Auditing.AuditHistoryOrder
 MMCA.Common.Shared.Auth.Administration.IUserAdminDTO
 MMCA.Common.Shared.Auth.Administration.IUserAdminDTO.Email.get -> string!
 MMCA.Common.Shared.Auth.Administration.IUserAdminDTO.IsLocked.get -> bool

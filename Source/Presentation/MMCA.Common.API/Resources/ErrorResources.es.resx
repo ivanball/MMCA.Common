@@ -496,6 +496,9 @@
   <data name="AuditHistory.KeyRequired" xml:space="preserve">
     <value>La clave de la entidad es obligatoria.</value>
   </data>
+  <data name="AuditHistory.OrderInvalid" xml:space="preserve">
+    <value>El orden debe ser NewestFirst u OldestFirst.</value>
+  </data>
   <data name="Webhooks.NotFound" xml:space="preserve">
     <value>No existe ninguna suscripción de webhook con ese identificador.</value>
   </data>

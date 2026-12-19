@@ -12,7 +12,8 @@ namespace MMCA.Common.API.Controllers.Administration;
 
 /// <summary>
 /// Base controller for the opt-in audit-history endpoint (ADR-075): one page of the recorded change
-/// history of one entity, newest change first, read through <see cref="IAuditTrailReader"/>.
+/// history of one entity, newest change first unless the caller asks for oldest first, read through
+/// <see cref="IAuditTrailReader"/>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -26,16 +27,19 @@ namespace MMCA.Common.API.Controllers.Administration;
 ///     : AuditHistoryControllerBase(reader, typeof(Ticket));
 /// </code>
 /// <para>
-/// <b>Route contract.</b> <c>GET {prefix}/{entity}/{key}?page={p}&amp;pageSize={s}</c>, where
-/// <c>entity</c> is the entity's simple type name (case-insensitive) and <c>key</c> the invariant string
-/// form of its primary key. The 200 body is a bare JSON array of <see cref="AuditHistoryEntryDTO"/>,
-/// newest first; the reader has no total, so there is no envelope.
+/// <b>Route contract.</b> <c>GET {prefix}/{entity}/{key}?page={p}&amp;pageSize={s}&amp;order={o}</c>,
+/// where <c>entity</c> is the entity's simple type name (case-insensitive), <c>key</c> the invariant
+/// string form of its primary key, and <c>order</c> an <see cref="AuditHistoryOrder"/> name matched
+/// without regard to case (<c>OldestFirst</c>; omitted, the order is newest first). The 200 body is a
+/// bare JSON array of <see cref="AuditHistoryEntryDTO"/> in the requested order; the reader has no
+/// total, so there is no envelope.
 /// </para>
 /// <para>
 /// <b>Refusals a client has to expect:</b> <see cref="UnknownEntityErrorCode"/> (404) for an entity name
-/// the controller does not serve, <see cref="KeyRequiredErrorCode"/> (400) for a blank key, and the
-/// automatic 400 of a <c>page</c> or <c>pageSize</c> outside its range. Neither refusal reaches the
-/// reader.
+/// the controller does not serve, <see cref="KeyRequiredErrorCode"/> (400) for a blank key,
+/// <see cref="OrderInvalidErrorCode"/> (400) for an <c>order</c> number outside the enum, and the
+/// automatic 400 of a <c>page</c> or <c>pageSize</c> outside its range or an <c>order</c> that names no
+/// value. No refusal reaches the reader.
 /// </para>
 /// <para>
 /// <c>AddAuditTrail(configuration)</c> registers the reader. The reader reads the host's Default
@@ -52,6 +56,9 @@ public abstract class AuditHistoryControllerBase : ApiControllerBase
 
     /// <summary>Error code of the 400 answered for a blank entity key.</summary>
     public const string KeyRequiredErrorCode = "AuditHistory.KeyRequired";
+
+    /// <summary>Error code of the 400 answered for an <c>order</c> that is not a defined <see cref="AuditHistoryOrder"/> value.</summary>
+    public const string OrderInvalidErrorCode = "AuditHistory.OrderInvalid";
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AuditHistoryControllerBase"/> class.
@@ -82,12 +89,17 @@ public abstract class AuditHistoryControllerBase : ApiControllerBase
     protected IReadOnlyDictionary<string, Type> AuditedEntityTypes { get; }
 
     /// <summary>
-    /// Returns one page of the recorded change history of one entity, newest change first.
+    /// Returns one page of the recorded change history of one entity, in the requested order.
     /// </summary>
     /// <param name="entity">The entity's simple type name, case-insensitive.</param>
     /// <param name="key">The invariant string form of the entity's primary key.</param>
     /// <param name="page">The 1-based page number.</param>
     /// <param name="pageSize">The page size, 1 to 500.</param>
+    /// <param name="order">
+    /// The row order, bound from the query string (<c>?order=OldestFirst</c>, the name matched without
+    /// regard to case); a missing value means <see cref="AuditHistoryOrder.NewestFirst"/>, and an
+    /// undefined value is refused with a 400 and never reaches the reader.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The entries as a bare array, or a Problem Details refusal.</returns>
     [HttpGet("{entity}/{key}")]
@@ -101,6 +113,7 @@ public abstract class AuditHistoryControllerBase : ApiControllerBase
         string key,
         [Range(1, int.MaxValue)] int page = 1,
         [Range(1, 500)] int pageSize = 50,
+        AuditHistoryOrder order = AuditHistoryOrder.NewestFirst,
         CancellationToken cancellationToken = default)
     {
         if (entity is null || !AuditedEntityTypes.TryGetValue(entity, out var entityType))
@@ -121,7 +134,18 @@ public abstract class AuditHistoryControllerBase : ApiControllerBase
                 nameof(key))]);
         }
 
-        var entries = await Reader.GetForEntityAsync(entityType.FullName!, key, page, pageSize, cancellationToken)
+        // Model binding already refuses a name that is not a member (automatic 400), but a number
+        // binds as-is, so an undefined value is refused here rather than handed to the reader.
+        if (!Enum.IsDefined(order))
+        {
+            return HandleFailure([Error.Validation(
+                OrderInvalidErrorCode,
+                "The order must be NewestFirst or OldestFirst.",
+                nameof(AuditHistoryControllerBase),
+                nameof(order))]);
+        }
+
+        var entries = await Reader.GetForEntityAsync(entityType.FullName!, key, page, pageSize, order, cancellationToken)
             .ConfigureAwait(false);
 
         return Ok(entries);

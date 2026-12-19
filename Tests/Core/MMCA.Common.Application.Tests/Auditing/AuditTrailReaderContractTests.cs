@@ -33,4 +33,33 @@ public sealed class AuditTrailReaderContractTests
         returnType.Should().Be<Task<IReadOnlyList<AuditHistoryEntryDTO>>>(
             "one DTO type travels end to end, from the reader through the endpoint to the UI panel");
     }
+
+    [Fact]
+    public void IAuditTrailReader_OrderArgument_DefaultsToNewestFirst_BeforeTheCancellationToken()
+    {
+        var parameters = typeof(IAuditTrailReader)
+            .GetMethod(nameof(IAuditTrailReader.GetForEntityAsync))!
+            .GetParameters();
+
+        parameters.Select(p => p.Name).Should().Equal("entityType", "entityKey", "page", "pageSize", "order", "cancellationToken");
+        var order = parameters.Single(p => p.Name == "order");
+        order.ParameterType.Should().Be<AuditHistoryOrder>();
+        order.HasDefaultValue.Should().BeTrue();
+        order.DefaultValue.Should().Be(AuditHistoryOrder.NewestFirst, "a caller that does not ask for an order keeps today's newest-first read");
+    }
+
+    [Fact]
+    public void IAuditTrailReader_HasOneGetForEntityAsync_TheOldSignatureIsReplacedNotOverloaded() =>
+        typeof(IAuditTrailReader).GetMethods()
+            .Where(m => m.Name == nameof(IAuditTrailReader.GetForEntityAsync))
+            .Should().ContainSingle("the order argument replaces the member; no second overload is kept");
+
+    [Fact]
+    public void AuditHistoryOrder_HasExactlyNewestFirstZeroAndOldestFirstOne()
+    {
+        Enum.GetValues<AuditHistoryOrder>().Should().HaveCount(2);
+        ((int)AuditHistoryOrder.NewestFirst).Should().Be(0);
+        ((int)AuditHistoryOrder.OldestFirst).Should().Be(1);
+        default(AuditHistoryOrder).Should().Be(AuditHistoryOrder.NewestFirst);
+    }
 }

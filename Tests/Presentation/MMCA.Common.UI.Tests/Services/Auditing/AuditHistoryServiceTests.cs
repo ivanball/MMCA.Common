@@ -1,6 +1,7 @@
 using System.Net;
 using AwesomeAssertions;
 using MMCA.Common.Shared.Abstractions;
+using MMCA.Common.Shared.Auditing;
 using MMCA.Common.UI.Services.Api;
 using MMCA.Common.UI.Services.Auditing;
 using MMCA.Common.UI.Services.Auth.Tokens;
@@ -44,7 +45,7 @@ public sealed class AuditHistoryServiceTests : IDisposable
     {
         var sut = CreateSut(HttpStatusCode.OK, "[]");
 
-        await sut.GetPageAsync("Admin/Catalog/AuditHistory/", "Order Line", "a/b c", 3, 25, Ct);
+        await sut.GetPageAsync("Admin/Catalog/AuditHistory/", "Order Line", "a/b c", 3, 25, AuditHistoryOrder.NewestFirst, Ct);
 
         _handler.CallCount.Should().Be(1, "one GET per page");
         _handler.LastRequest.Method.Should().Be(HttpMethod.Get);
@@ -60,7 +61,7 @@ public sealed class AuditHistoryServiceTests : IDisposable
     {
         var sut = CreateSut(HttpStatusCode.OK, TwoEntries);
 
-        var result = await sut.GetPageAsync("Admin/Catalog/AuditHistory", "Product", "17", 1, 20, Ct);
+        var result = await sut.GetPageAsync("Admin/Catalog/AuditHistory", "Product", "17", 1, 20, AuditHistoryOrder.NewestFirst, Ct);
 
         result.IsSuccess.Should().BeTrue();
         var entries = result.Value!;
@@ -83,7 +84,7 @@ public sealed class AuditHistoryServiceTests : IDisposable
     {
         var sut = CreateSut(HttpStatusCode.NotFound);
 
-        var result = await sut.GetPageAsync("Admin/Catalog/AuditHistory", "Product", "17", 1, 20, Ct);
+        var result = await sut.GetPageAsync("Admin/Catalog/AuditHistory", "Product", "17", 1, 20, AuditHistoryOrder.NewestFirst, Ct);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle().Subject.Type.Should().Be(ErrorType.NotFound);
@@ -94,7 +95,7 @@ public sealed class AuditHistoryServiceTests : IDisposable
     {
         var sut = CreateSut(HttpStatusCode.Forbidden);
 
-        var act = () => sut.GetPageAsync("Admin/Catalog/AuditHistory", "Product", "17", 1, 20, Ct);
+        var act = () => sut.GetPageAsync("Admin/Catalog/AuditHistory", "Product", "17", 1, 20, AuditHistoryOrder.NewestFirst, Ct);
 
         var result = (await act.Should().NotThrowAsync()).Subject;
         result.IsFailure.Should().BeTrue();
@@ -113,7 +114,7 @@ public sealed class AuditHistoryServiceTests : IDisposable
             : StubHttpMessageHandler.CreateResponse(HttpStatusCode.OK, TwoEntries));
         var sut = new AuditHistoryService(new StubHttpClientFactory(_handler), _tokenStorage.Object);
 
-        var result = await sut.GetPageAsync("Admin/Catalog/AuditHistory", "Product", "17", 1, 20, Ct);
+        var result = await sut.GetPageAsync("Admin/Catalog/AuditHistory", "Product", "17", 1, 20, AuditHistoryOrder.NewestFirst, Ct);
 
         result.IsSuccess.Should().BeTrue();
         _handler.CallCount.Should().Be(2);
@@ -127,7 +128,7 @@ public sealed class AuditHistoryServiceTests : IDisposable
         _handler = new StubHttpMessageHandler(_ => throw new IOException("The connection was reset."));
         var sut = new AuditHistoryService(new StubHttpClientFactory(_handler), _tokenStorage.Object);
 
-        var result = await sut.GetPageAsync("Admin/Catalog/AuditHistory", "Product", "17", 1, 20, Ct);
+        var result = await sut.GetPageAsync("Admin/Catalog/AuditHistory", "Product", "17", 1, 20, AuditHistoryOrder.NewestFirst, Ct);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle().Subject.Code.Should().Be(HttpResultExecutor.TransportErrorCode);
@@ -140,7 +141,7 @@ public sealed class AuditHistoryServiceTests : IDisposable
     {
         var sut = CreateSut(HttpStatusCode.OK, "[]");
 
-        var act = () => sut.GetPageAsync("Admin/Catalog/AuditHistory", alias, "17", 1, 20, Ct);
+        var act = () => sut.GetPageAsync("Admin/Catalog/AuditHistory", alias, "17", 1, 20, AuditHistoryOrder.NewestFirst, Ct);
 
         await act.Should().ThrowAsync<ArgumentException>();
         _handler.CallCount.Should().Be(0);
@@ -155,10 +156,74 @@ public sealed class AuditHistoryServiceTests : IDisposable
     {
         var sut = CreateSut(HttpStatusCode.OK, "[]");
 
-        var act = () => sut.GetPageAsync(routePrefix, "Product", entityKey, 1, 20, Ct);
+        var act = () => sut.GetPageAsync(routePrefix, "Product", entityKey, 1, 20, AuditHistoryOrder.NewestFirst, Ct);
 
         await act.Should().ThrowAsync<ArgumentException>();
         _handler.CallCount.Should().Be(0);
+    }
+
+    // A4: the order on the wire.
+    [Fact]
+    public async Task GetPage_NewestFirst_UrlIsExactlyTheUrlWithoutAnyOrder()
+    {
+        var sut = CreateSut(HttpStatusCode.OK, "[]");
+
+        await sut.GetPageAsync("Admin/Catalog/AuditHistory", "Product", "17", 2, 20, AuditHistoryOrder.NewestFirst, Ct);
+
+        _handler.LastRequest.Uri!.PathAndQuery.Should().Be("/Admin/Catalog/AuditHistory/Product/17?page=2&pageSize=20");
+        _handler.LastRequest.Uri.Query.Should().NotContainEquivalentOf("order");
+    }
+
+    [Fact]
+    public async Task GetPage_OrderOmitted_UrlIsExactlyTheUrlWithoutAnyOrder()
+    {
+        var sut = CreateSut(HttpStatusCode.OK, "[]");
+
+        await sut.GetPageAsync("Admin/Catalog/AuditHistory", "Product", "17", 2, 20, cancellationToken: Ct);
+
+        _handler.LastRequest.Uri!.PathAndQuery.Should().Be("/Admin/Catalog/AuditHistory/Product/17?page=2&pageSize=20");
+    }
+
+    [Fact]
+    public async Task GetPage_OldestFirst_UrlEndsWithTheOrder()
+    {
+        var sut = CreateSut(HttpStatusCode.OK, "[]");
+
+        await sut.GetPageAsync("Admin/Catalog/AuditHistory/", "Order Line", "a/b c", 3, 25, AuditHistoryOrder.OldestFirst, Ct);
+
+        _handler.CallCount.Should().Be(1);
+        _handler.LastRequest.Uri!.PathAndQuery.Should().Be(
+            "/Admin/Catalog/AuditHistory/Order%20Line/a%2Fb%20c?page=3&pageSize=25&order=OldestFirst");
+        _handler.LastRequest.Uri.PathAndQuery.Should().EndWith("&order=OldestFirst");
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(-1)]
+    public async Task GetPage_UndefinedOrder_Throws_AndSendsNothing(int value)
+    {
+        var sut = CreateSut(HttpStatusCode.OK, "[]");
+
+        var act = () => sut.GetPageAsync("Admin/Catalog/AuditHistory", "Product", "17", 1, 20, (AuditHistoryOrder)value, Ct);
+
+        await act.Should().ThrowAsync<ArgumentOutOfRangeException>();
+        _handler.CallCount.Should().Be(0);
+    }
+
+    [Fact]
+    public void IAuditHistoryUIService_GetPageAsync_TakesOrderDefaultingToNewestFirst_AndIsNotOverloaded()
+    {
+        var methods = typeof(IAuditHistoryUIService).GetMethods()
+            .Where(m => m.Name == nameof(IAuditHistoryUIService.GetPageAsync))
+            .ToList();
+
+        methods.Should().ContainSingle("the order argument replaces the member; no second overload is kept");
+        var parameters = methods[0].GetParameters();
+        parameters.Select(p => p.Name).Should().Equal(
+            "routePrefix", "entityAlias", "entityKey", "page", "pageSize", "order", "cancellationToken");
+        var order = parameters.Single(p => p.Name == "order");
+        order.ParameterType.Should().Be<AuditHistoryOrder>();
+        order.DefaultValue.Should().Be(AuditHistoryOrder.NewestFirst);
     }
 
     private AuditHistoryService CreateSut(HttpStatusCode statusCode, string? json = null)

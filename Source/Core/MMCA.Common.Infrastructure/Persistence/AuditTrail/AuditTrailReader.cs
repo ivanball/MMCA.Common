@@ -50,8 +50,14 @@ internal sealed class AuditTrailReader(
         string entityKey,
         int page = 1,
         int pageSize = 50,
+        AuditHistoryOrder order = AuditHistoryOrder.NewestFirst,
         CancellationToken cancellationToken = default)
     {
+        if (!Enum.IsDefined(order))
+        {
+            throw new ArgumentOutOfRangeException(nameof(order), order, "The audit history order is not a defined AuditHistoryOrder value.");
+        }
+
         var effectivePage = page < 1 ? 1 : page;
         var effectivePageSize = Math.Clamp(pageSize, 1, MaxPageSize);
 
@@ -71,10 +77,16 @@ internal sealed class AuditTrailReader(
             return [];
         }
 
-        return await context.Set<AuditTrailEntry>().AsNoTracking()
-            .Where(row => row.EntityType == entityType && row.EntityKey == entityKey)
-            .OrderByDescending(row => row.ChangedOn)
-            .ThenByDescending(row => row.Id)
+        var rows = context.Set<AuditTrailEntry>().AsNoTracking()
+            .Where(row => row.EntityType == entityType && row.EntityKey == entityKey);
+
+        // Ordered before paging, so page 1 is the most recent changes or the earliest; the row id
+        // breaks a tie between changes saved in the same instant, in the same direction.
+        var ordered = order == AuditHistoryOrder.OldestFirst
+            ? rows.OrderBy(row => row.ChangedOn).ThenBy(row => row.Id)
+            : rows.OrderByDescending(row => row.ChangedOn).ThenByDescending(row => row.Id);
+
+        return await ordered
             .Skip((int)skip)
             .Take(effectivePageSize)
             .Select(row => new AuditHistoryEntryDTO

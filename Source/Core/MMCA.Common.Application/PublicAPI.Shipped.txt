@@ -609,7 +609,7 @@ MMCA.Common.Application.Interfaces.Events.IInboxRecorder.Stage(System.Guid messa
 MMCA.Common.Application.Interfaces.Events.IIntegrationEventHandler<TIntegrationEvent>
 MMCA.Common.Application.Interfaces.Events.IIntegrationEventHandler<TIntegrationEvent>.HandleAsync(TIntegrationEvent integrationEvent, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Application.Interfaces.IAuditTrailReader
-MMCA.Common.Application.Interfaces.IAuditTrailReader.GetForEntityAsync(string! entityType, string! entityKey, int page = 1, int pageSize = 50, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO!>!>!
+MMCA.Common.Application.Interfaces.IAuditTrailReader.GetForEntityAsync(string! entityType, string! entityKey, int page = 1, int pageSize = 50, MMCA.Common.Shared.Auditing.AuditHistoryOrder order = MMCA.Common.Shared.Auditing.AuditHistoryOrder.NewestFirst, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO!>!>!
 MMCA.Common.Application.Interfaces.IAuditTrailWriter
 MMCA.Common.Application.Interfaces.IAuditTrailWriter.RecordAsync(string! entityType, string! entityKey, string! operation, int? actorId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Application.Interfaces.ICacheService

@@ -1,6 +1,6 @@
 @* The opt-in "who changed what, and when" panel of a detail page: one table row per recorded change,
-   in the order the endpoint returns them (newest first), paged by "Load more" while a page comes
-   back full. It reads through the page's FetchPage delegate (usually IAuditHistoryUIService) and
+   in the order the fetcher returns them, each further page appended below, paged by "Load more"
+   while a page comes back full. It reads through the page's FetchPage delegate (usually IAuditHistoryUIService) and
    fetches nothing during prerender. *@
 <MudPaper Outlined="true" Class="pa-4 mt-4">
     <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2">@(Title ?? L["AuditHistory.Title"])</MudText>

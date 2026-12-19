@@ -35,8 +35,9 @@ internal sealed class AuditTrailModelContributor(IOptions<AuditTrailSettings> se
             entity.Property(e => e.CorrelationId).HasMaxLength(64).IsUnicode(false);
             entity.Property(e => e.TenantId).HasMaxLength(64).IsUnicode(false);
 
-            // Read path: one entity's history, newest first. Every shipped query and every consumer
-            // screen asks the same question, so the index carries the whole predicate plus the sort.
+            // Read path: one entity's history, newest or oldest first. Every shipped query and every
+            // consumer screen asks the same question, so the index carries the whole predicate plus
+            // the sort (scanned forward or backward, one index serves both orders).
             entity.HasIndex(e => new { e.EntityType, e.EntityKey, e.ChangedOn })
                   .HasDatabaseName("IX_AuditTrailEntries_Entity");
 
