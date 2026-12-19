@@ -1,10 +1,1 @@
 #nullable enable
-MMCA.Common.UI.Web.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!).AddTenantFromBrowserHost(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
-MMCA.Common.UI.Web.Services.BrowserHostTenantSettings
-MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.BrowserHostTenantSettings() -> void
-MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.HeaderName.get -> string!
-MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.HeaderName.set -> void
-MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.Hosts.get -> System.Collections.Generic.IDictionary<string!, string!>!
-const MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.DefaultHeaderName = "X-Tenant-Id" -> string!
-const MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.SectionName = "BrowserHostTenants" -> string!
-static MMCA.Common.UI.Web.DependencyInjection.AddTenantFromBrowserHost(this Microsoft.Extensions.DependencyInjection.IHttpClientBuilder! builder, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!

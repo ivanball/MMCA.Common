@@ -12,6 +12,7 @@ MMCA.Common.UI.Web.Components.Pages.Error.Error() -> void
 MMCA.Common.UI.Web.DependencyInjection
 MMCA.Common.UI.Web.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!)
 MMCA.Common.UI.Web.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!).AddBrowserOriginForwarding() -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
+MMCA.Common.UI.Web.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!).AddTenantFromBrowserHost(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
 MMCA.Common.UI.Web.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!)
 MMCA.Common.UI.Web.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddCommonBlazorCsp() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.UI.Web.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddCommonServerTokenStorage() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
@@ -108,6 +109,11 @@ MMCA.Common.UI.Web.Security.BlazorCspSettings.BlazorCspSettings() -> void
 MMCA.Common.UI.Web.Security.BlazorCspSettings.FrameSources.get -> System.Collections.Generic.IList<string!>!
 MMCA.Common.UI.Web.Security.TrustedCallerHandler
 MMCA.Common.UI.Web.Security.TrustedCallerHandler.TrustedCallerHandler(string! headerName, string! secret, System.Uri! gatewayOrigin) -> void
+MMCA.Common.UI.Web.Services.BrowserHostTenantSettings
+MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.BrowserHostTenantSettings() -> void
+MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.HeaderName.get -> string!
+MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.HeaderName.set -> void
+MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.Hosts.get -> System.Collections.Generic.IDictionary<string!, string!>!
 MMCA.Common.UI.Web.Services.ServerTokenStorageService
 MMCA.Common.UI.Web.Services.ServerTokenStorageService.ClearTokensAsync() -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Web.Services.ServerTokenStorageService.GetAccessTokenAsync() -> System.Threading.Tasks.Task<string?>!
@@ -128,6 +134,8 @@ const MMCA.Common.UI.Web.Pwa.ServiceWorkerEndpointExtensions.EnabledKey = "Pwa:S
 const MMCA.Common.UI.Web.Pwa.ServiceWorkerEndpointExtensions.ServiceWorkerPath = "/service-worker.js" -> string!
 const MMCA.Common.UI.Web.SameOriginProxy.SameOriginApiProxySettings.SectionName = "SameOriginApiProxy" -> string!
 const MMCA.Common.UI.Web.Security.BlazorCspSettings.SectionName = "BlazorCsp" -> string!
+const MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.DefaultHeaderName = "X-Tenant-Id" -> string!
+const MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.SectionName = "BrowserHostTenants" -> string!
 override MMCA.Common.UI.Web.Components.Pages.Error.OnInitialized() -> void
 override MMCA.Common.UI.Web.Hardening.BoundedCircuitHandler.OnCircuitClosedAsync(Microsoft.AspNetCore.Components.Server.Circuits.Circuit! circuit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Web.Hardening.BoundedCircuitHandler.OnCircuitOpenedAsync(Microsoft.AspNetCore.Components.Server.Circuits.Circuit! circuit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
@@ -136,6 +144,7 @@ static MMCA.Common.UI.Web.ClientConfig.ClientConfigEndpointExtensions.MapClientC
 static MMCA.Common.UI.Web.DependencyInjection.AddBrowserOriginForwarding(this Microsoft.Extensions.DependencyInjection.IHttpClientBuilder! builder) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
 static MMCA.Common.UI.Web.DependencyInjection.AddCommonBlazorCsp(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.UI.Web.DependencyInjection.AddCommonServerTokenStorage(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static MMCA.Common.UI.Web.DependencyInjection.AddTenantFromBrowserHost(this Microsoft.Extensions.DependencyInjection.IHttpClientBuilder! builder, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
 static MMCA.Common.UI.Web.DependencyInjection.AddTrustedCallerHeader(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.UI.Web.Hardening.BlazorCircuitLimitExtensions.AddBoundedBlazorCircuits(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.UI.Web.Hardening.BlazorCircuitLimitExtensions.RetentionFrom(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> System.Action<Microsoft.AspNetCore.Components.Server.CircuitOptions!>!

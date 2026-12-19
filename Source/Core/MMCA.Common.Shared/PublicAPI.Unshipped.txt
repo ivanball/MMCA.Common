@@ -1,4 +1,1 @@
 #nullable enable
-MMCA.Common.Shared.Auditing.AuditHistoryOrder
-MMCA.Common.Shared.Auditing.AuditHistoryOrder.NewestFirst = 0 -> MMCA.Common.Shared.Auditing.AuditHistoryOrder
-MMCA.Common.Shared.Auditing.AuditHistoryOrder.OldestFirst = 1 -> MMCA.Common.Shared.Auditing.AuditHistoryOrder
