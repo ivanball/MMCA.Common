@@ -30,15 +30,25 @@ public sealed class AuditHistoryService(
         string entityKey,
         int page,
         int pageSize,
+        AuditHistoryOrder order = AuditHistoryOrder.NewestFirst,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(routePrefix);
         ArgumentException.ThrowIfNullOrWhiteSpace(entityAlias);
         ArgumentException.ThrowIfNullOrWhiteSpace(entityKey);
 
+        // NewestFirst is the endpoint's default, so it adds nothing and the URL stays the one an
+        // endpoint without the order choice accepts; only OldestFirst names itself.
+        var orderQuery = order switch
+        {
+            AuditHistoryOrder.NewestFirst => string.Empty,
+            AuditHistoryOrder.OldestFirst => "&order=OldestFirst",
+            _ => throw new ArgumentOutOfRangeException(nameof(order), order, "The audit history order is not a defined AuditHistoryOrder value."),
+        };
+
         var url = string.Create(
             CultureInfo.InvariantCulture,
-            $"{routePrefix.TrimEnd('/')}/{Uri.EscapeDataString(entityAlias)}/{Uri.EscapeDataString(entityKey)}?page={page}&pageSize={pageSize}");
+            $"{routePrefix.TrimEnd('/')}/{Uri.EscapeDataString(entityAlias)}/{Uri.EscapeDataString(entityKey)}?page={page}&pageSize={pageSize}{orderQuery}");
 
         return HttpResultExecutor.ExecuteAsync(
             async () =>

@@ -496,6 +496,9 @@
   <data name="AuditHistory.KeyRequired" xml:space="preserve">
     <value>The entity key is required.</value>
   </data>
+  <data name="AuditHistory.OrderInvalid" xml:space="preserve">
+    <value>The order must be NewestFirst or OldestFirst.</value>
+  </data>
   <data name="Webhooks.NotFound" xml:space="preserve">
     <value>No webhook subscription with that id exists.</value>
   </data>

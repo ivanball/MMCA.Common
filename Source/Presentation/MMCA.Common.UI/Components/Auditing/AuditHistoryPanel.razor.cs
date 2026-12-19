@@ -35,7 +35,8 @@ public partial class AuditHistoryPanel : IDisposable
 
     /// <summary>
     /// Gets or sets the page fetcher: 1-based page number, page size and a cancellation token in, the
-    /// page's entries (newest first) or a failure out. Required.
+    /// page's entries or a failure out. Required. The panel shows the entries in the order the fetcher
+    /// returns them and appends each further page below; it never re-sorts them.
     /// </summary>
     [Parameter]
     [EditorRequired]

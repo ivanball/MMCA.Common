@@ -107,7 +107,7 @@ public sealed class AuditHistoryControllerBaseTests
     public async Task AliasIsCaseInsensitive()
     {
         var entries = Entries();
-        _reader.Setup(r => r.GetForEntityAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        _reader.Setup(r => r.GetForEntityAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<AuditHistoryOrder>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(entries);
         var sut = CreateController(typeof(AuditedOrder));
 
@@ -115,7 +115,7 @@ public sealed class AuditHistoryControllerBaseTests
 
         result.Result.Should().BeOfType<OkObjectResult>();
         _reader.Verify(
-            r => r.GetForEntityAsync(typeof(AuditedOrder).FullName!, "42", It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+            r => r.GetForEntityAsync(typeof(AuditedOrder).FullName!, "42", It.IsAny<int>(), It.IsAny<int>(), It.IsAny<AuditHistoryOrder>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -142,14 +142,14 @@ public sealed class AuditHistoryControllerBaseTests
     public async Task KnownAlias_PassesFullTypeNameKeyPageAndSize()
     {
         using var cts = new CancellationTokenSource();
-        _reader.Setup(r => r.GetForEntityAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        _reader.Setup(r => r.GetForEntityAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<AuditHistoryOrder>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Entries());
         var sut = CreateController(typeof(AuditedOrder), typeof(AuditedInvoice));
 
         await sut.GetHistoryAsync("AuditedInvoice", "inv-7", page: 3, pageSize: 25, cancellationToken: cts.Token);
 
         _reader.Verify(
-            r => r.GetForEntityAsync(typeof(AuditedInvoice).FullName!, "inv-7", 3, 25, cts.Token),
+            r => r.GetForEntityAsync(typeof(AuditedInvoice).FullName!, "inv-7", 3, 25, It.IsAny<AuditHistoryOrder>(), cts.Token),
             Times.Once);
         _reader.VerifyNoOtherCalls();
     }
@@ -158,7 +158,7 @@ public sealed class AuditHistoryControllerBaseTests
     public async Task Success_Returns200_BareListInReaderOrder()
     {
         IReadOnlyList<AuditHistoryEntryDTO> entries = Entries();
-        _reader.Setup(r => r.GetForEntityAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+        _reader.Setup(r => r.GetForEntityAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<AuditHistoryOrder>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(entries);
         var sut = CreateController(typeof(AuditedOrder));
 
