@@ -213,6 +213,34 @@ public sealed class AuditHistoryPanelTests : BunitTestBase
         LoadMoreButtons(cut).Should().BeEmpty("the second page came back short");
     }
 
+    // A5: a fetcher that reads oldest first is rendered as fetched, and the next page goes below.
+    [Fact]
+    public async Task OldestFirstFetcher_RendersInFetchedOrder_AndAppendsTheNextPageBelow()
+    {
+        // ChangedOn ascending across both pages (larger minutesBeforeBase is earlier): a panel that
+        // re-sorted newest first would show these upside down, or put page two above page one.
+        var cut = RenderPanel(
+            Serve(
+                [Entry(50, oldValue: "oldest"), Entry(40, oldValue: "second"), Entry(30, oldValue: "third")],
+                [Entry(20, oldValue: "fourth"), Entry(10, oldValue: "newest")]),
+            p => p.Add(c => c.PageSize, 3));
+        await cut.WaitForAssertionAsync(() => cut.FindAll("tbody tr").Should().HaveCount(3), TimeSpan.FromSeconds(5));
+        cut.FindAll("tbody tr").Select(r => Cells(r)[4]).Should().Equal("oldest", "second", "third");
+
+        await cut.FindButtonByText("Load more").ClickAsync(new MouseEventArgs());
+
+        await cut.WaitForAssertionAsync(() => cut.FindAll("tbody tr").Should().HaveCount(5), TimeSpan.FromSeconds(5));
+        cut.FindAll("tbody tr").Select(r => Cells(r)[4]).Should().Equal("oldest", "second", "third", "fourth", "newest");
+        _calls.Should().Equal((1, 3), (2, 3));
+    }
+
+    [Fact]
+    public void Panel_GainsNoOrderParameter() =>
+        typeof(AuditHistoryPanel).GetProperties()
+            .Where(p => p.GetCustomAttributes(typeof(ParameterAttribute), inherit: true).Length > 0)
+            .Should().NotContain(p => p.PropertyType == typeof(AuditHistoryOrder) || p.PropertyType == typeof(AuditHistoryOrder?),
+                "the order is the fetcher's business; the panel renders whatever order it is handed");
+
     [Fact]
     public void ShortPage_HidesLoadMore()
     {

@@ -14,13 +14,15 @@ namespace MMCA.Common.Application.Interfaces;
 /// exposes nothing, and a consumer remains free to wrap this reader in its own query instead.
 /// </para>
 /// <para>
-/// Rows come back newest first, so the first page is the most recent activity.
+/// Rows come back in the order the caller asks for (<see cref="AuditHistoryOrder"/>): newest first by
+/// default, so the first page is the most recent activity, or oldest first, so the first page is the
+/// earliest.
 /// </para>
 /// </remarks>
 public interface IAuditTrailReader
 {
     /// <summary>
-    /// Returns one page of the change history recorded for a single entity, newest change first.
+    /// Returns one page of the change history recorded for a single entity, in the requested order.
     /// </summary>
     /// <param name="entityType">
     /// The full CLR type name of the entity, as recorded on the trail row (for example
@@ -35,12 +37,22 @@ public interface IAuditTrailReader
     /// <see cref="int.MaxValue"/> rows returns an empty list.
     /// </param>
     /// <param name="pageSize">The page size, clamped to 1..500.</param>
+    /// <param name="order">
+    /// The row order: <see cref="AuditHistoryOrder.NewestFirst"/> (the default) is change time
+    /// descending, then row id descending; <see cref="AuditHistoryOrder.OldestFirst"/> is change time
+    /// ascending, then row id ascending. Paging is applied after ordering, so page 1 of
+    /// <see cref="AuditHistoryOrder.OldestFirst"/> holds the earliest changes.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The recorded changes for that entity, or an empty list when it has no history.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="order"/> is not a defined <see cref="AuditHistoryOrder"/> value.
+    /// </exception>
     Task<IReadOnlyList<AuditHistoryEntryDTO>> GetForEntityAsync(
         string entityType,
         string entityKey,
         int page = 1,
         int pageSize = 50,
+        AuditHistoryOrder order = AuditHistoryOrder.NewestFirst,
         CancellationToken cancellationToken = default);
 }

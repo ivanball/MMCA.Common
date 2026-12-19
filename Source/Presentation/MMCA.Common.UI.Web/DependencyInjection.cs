@@ -196,5 +196,60 @@ public static class DependencyInjection
             builder.Services.TryAddTransient<BrowserOriginHandler>();
             return builder.AddHttpMessageHandler<BrowserOriginHandler>();
         }
+
+        /// <summary>
+        /// Names the tenant on this client's calls from the host name of the visitor's request: binds
+        /// <see cref="BrowserHostTenantSettings"/> from the <c>"BrowserHostTenants"</c> section,
+        /// validates it at startup, registers <c>IHttpContextAccessor</c> and adds
+        /// <see cref="BrowserHostTenantHandler"/> to the client's pipeline. Each request carries the
+        /// header named by <c>BrowserHostTenants:HeaderName</c> (default <c>X-Tenant-Id</c>) set to the
+        /// tenant <c>BrowserHostTenants:Hosts</c> maps the visitor's host name to (the page request
+        /// during prerender, the circuit's connection afterwards; compared without regard to case and
+        /// without the port).
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// <b>Not a tenant resolution strategy.</b> The API keeps resolving the tenant from the header
+        /// it already trusts (<c>Tenancy:ResolutionOrder</c> listing <c>Header</c>, with
+        /// <c>Tenancy:TrustTenantHeader</c> true); this host is the one caller that sets that header,
+        /// from the address the visitor typed, which only this host sees.
+        /// </para>
+        /// <para>
+        /// <b>Trust model.</b> The host name is the one the browser used, as this host sees it after
+        /// its own forwarded-headers middleware. This separates tenants by address; it is not
+        /// authentication, and it is only safe when the API is reachable only from this host.
+        /// </para>
+        /// <para>
+        /// <b>No fallback.</b> Any tenant header already on a request (default request headers
+        /// included) is always removed. A host name that is not mapped, or a call with no request in
+        /// scope (a background call), carries no tenant header, so the API's
+        /// <c>Tenancy:RequireTenant</c> refuses it; no default tenant is ever sent.
+        /// </para>
+        /// <para>
+        /// <b>Fails the boot</b>, naming the configuration key, when <c>BrowserHostTenants:Hosts</c> is
+        /// empty, when a host name or tenant identifier in it is blank, or when
+        /// <c>BrowserHostTenants:HeaderName</c> is blank. <b>Server only</b>, like
+        /// <c>AddBrowserOriginForwarding()</c>.
+        /// </para>
+        /// </remarks>
+        /// <param name="configuration">The host's configuration.</param>
+        /// <returns>The same builder, for further chaining.</returns>
+        public IHttpClientBuilder AddTenantFromBrowserHost(IConfiguration configuration)
+        {
+            ArgumentNullException.ThrowIfNull(builder);
+            ArgumentNullException.ThrowIfNull(configuration);
+
+            builder.Services.AddOptions<BrowserHostTenantSettings>()
+                .Bind(configuration.GetSection(BrowserHostTenantSettings.SectionName))
+                .ValidateOnStart();
+
+            // TryAddEnumerable: chaining this onto two clients must not run the same validation twice.
+            builder.Services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<IValidateOptions<BrowserHostTenantSettings>, BrowserHostTenantSettingsValidator>());
+
+            builder.Services.AddHttpContextAccessor();
+            builder.Services.TryAddTransient<BrowserHostTenantHandler>();
+            return builder.AddHttpMessageHandler<BrowserHostTenantHandler>();
+        }
     }
 }

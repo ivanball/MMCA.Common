@@ -34,6 +34,32 @@ The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the
 
 ## [Unreleased]
 
+### Audit history takes an order
+
+**Breaking:** three audit-history members gain an `AuditHistoryOrder order` parameter
+(`MMCA.Common.Shared.Auditing`) before the cancellation token, and the old signatures are removed,
+with no overload kept:
+
+| Old | New |
+| --- | --- |
+| `IAuditTrailReader.GetForEntityAsync(string entityType, string entityKey, int page = 1, int pageSize = 50, CancellationToken cancellationToken = default)` | `IAuditTrailReader.GetForEntityAsync(string entityType, string entityKey, int page = 1, int pageSize = 50, AuditHistoryOrder order = AuditHistoryOrder.NewestFirst, CancellationToken cancellationToken = default)` |
+| `AuditHistoryControllerBase.GetHistoryAsync(string entity, string key, int page = 1, int pageSize = 50, CancellationToken cancellationToken = default)` | `AuditHistoryControllerBase.GetHistoryAsync(string entity, string key, int page = 1, int pageSize = 50, AuditHistoryOrder order = AuditHistoryOrder.NewestFirst, CancellationToken cancellationToken = default)` |
+| `IAuditHistoryUIService.GetPageAsync(string routePrefix, string entityAlias, string entityKey, int page, int pageSize, CancellationToken cancellationToken = default)` (and `AuditHistoryService.GetPageAsync`) | `IAuditHistoryUIService.GetPageAsync(string routePrefix, string entityAlias, string entityKey, int page, int pageSize, AuditHistoryOrder order = AuditHistoryOrder.NewestFirst, CancellationToken cancellationToken = default)` |
+
+The default keeps the earlier behavior (newest first, and the UI client's request URL is unchanged).
+Mechanical fixes:
+
+1. A call that passes the cancellation token by position adds the order argument before it
+   (`AuditHistoryOrder.NewestFirst` keeps the earlier order), or names the token
+   (`cancellationToken: ct`). A call that names the token or omits it needs nothing.
+2. A Moq `Setup` or `Verify` on one of these members adds `It.IsAny<AuditHistoryOrder>()` before
+   the token matcher: an expression tree cannot use the optional parameter.
+3. A class that implements `IAuditTrailReader` or `IAuditHistoryUIService`, or overrides
+   `GetHistoryAsync`, adds the `AuditHistoryOrder order = AuditHistoryOrder.NewestFirst` parameter
+   before the token and honors it (the reader throws `ArgumentOutOfRangeException` for an undefined
+   value).
+4. Add `using MMCA.Common.Shared.Auditing;` where the file does not have it.
+
 **Behavior change, no code change needed:** `broker.fault.count` counts every message the framework dead-letters and carries a `reason` tag.
 
 - An alert on the counter can fire for `unknown-event`, `poison`, `past-inbox-horizon` and `origin-unverified` messages, which were dead-lettered before without reaching it. Check the dead-letter queues before adopting the release: a leftover broker subscription that steadily feeds unknown events will show up as a steady count. Filter on `reason` to keep the earlier scope (`handler-failed` and, on PostgreSQL, `delivery-limit`).

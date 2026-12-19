@@ -160,6 +160,7 @@ public sealed class ApiClientRegistrationTests
             string entityKey,
             int page,
             int pageSize,
+            AuditHistoryOrder order = AuditHistoryOrder.NewestFirst,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(Result.Success<IReadOnlyList<AuditHistoryEntryDTO>>([]));
     }
