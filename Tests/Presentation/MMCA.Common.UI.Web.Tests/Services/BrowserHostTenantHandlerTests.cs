@@ -7,12 +7,13 @@ using MMCA.Common.UI.Web.Services;
 namespace MMCA.Common.UI.Web.Tests.Services;
 
 /// <summary>
-/// Pins <see cref="BrowserHostTenantHandler"/>: the tenant header on a server-side API call is set
+/// Pins <see cref="BrowserHostTenantHandler"/> over the list form of
+/// <see cref="BrowserHostTenantSettings.Hosts"/>: the tenant header on a server-side API call is set
 /// only by this handler, from the host name of the visitor's request in scope. A header already on the
-/// request (default request headers included) is always removed; a mapped host name, matched without
-/// regard to case or port, sets the mapped tenant; an unmapped host name or no request in scope sends
-/// no tenant header at all (never a default tenant); and the header name follows
-/// <see cref="BrowserHostTenantSettings.HeaderName"/>.
+/// request (default request headers included) is always removed; a listed host, matched without regard
+/// to case or port, sets that entry's tenant; an unlisted host or no request in scope sends no tenant
+/// header at all (never a default tenant); the header name follows
+/// <see cref="BrowserHostTenantSettings.HeaderName"/>; and the lookup is built once, not per call.
 /// </summary>
 public sealed class BrowserHostTenantHandlerTests
 {
@@ -23,9 +24,9 @@ public sealed class BrowserHostTenantHandlerTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // -- A mapped host --
+    // -- A listed host --
     [Fact]
-    public async Task KnownHost_SetsTheMappedTenant()
+    public async Task KnownHost_SetsTheListedTenant()
     {
         var (client, inner) = CreateClient(Visitor(AcmeHost));
 
@@ -35,7 +36,7 @@ public sealed class BrowserHostTenantHandlerTests
     }
 
     [Fact]
-    public async Task KnownHost_EachHostGetsItsOwnTenant()
+    public async Task KnownHost_EachEntryGetsItsOwnTenant()
     {
         var (client, inner) = CreateClient(Visitor(GlobexHost));
 
@@ -54,6 +55,18 @@ public sealed class BrowserHostTenantHandlerTests
         await client.GetAsync(ApiUri, Ct);
 
         inner.LastRequest!.Headers.GetValues(DefaultHeader).Should().ContainSingle().Which.Should().Be("acme");
+    }
+
+    [Fact]
+    public async Task HostMatch_IgnoresCase_WhenTheEntryItselfIsMixedCase()
+    {
+        var settings = Settings();
+        settings.Hosts.Add(new BrowserHostTenantEntry { Host = "Initech.Example.COM", Tenant = "initech" });
+        var (client, inner) = CreateClient(Visitor("initech.example.com"), settings);
+
+        await client.GetAsync(ApiUri, Ct);
+
+        inner.LastRequest!.Headers.GetValues(DefaultHeader).Should().ContainSingle().Which.Should().Be("initech");
     }
 
     [Theory]
@@ -91,7 +104,7 @@ public sealed class BrowserHostTenantHandlerTests
         inner.LastRequest!.Headers.GetValues(DefaultHeader).Should().ContainSingle().Which.Should().Be("acme");
     }
 
-    // -- No tenant: an unmapped host, or no request in scope --
+    // -- No tenant: an unlisted host, or no request in scope --
     [Fact]
     public async Task UnknownHost_SendsNoTenantHeader()
     {
@@ -99,7 +112,7 @@ public sealed class BrowserHostTenantHandlerTests
 
         await client.GetAsync(ApiUri, Ct);
 
-        inner.LastRequest!.Headers.Contains(DefaultHeader).Should().BeFalse("an unmapped host never falls back to a default tenant");
+        inner.LastRequest!.Headers.Contains(DefaultHeader).Should().BeFalse("an unlisted host never falls back to a default tenant");
     }
 
     [Fact]
@@ -180,7 +193,7 @@ public sealed class BrowserHostTenantHandlerTests
     }
 
     [Fact]
-    public async Task DefaultRequestHeaderTenant_IsReplacedByTheMappedTenant_WhenTheHostIsKnown()
+    public async Task DefaultRequestHeaderTenant_IsReplacedByTheListedTenant_WhenTheHostIsKnown()
     {
         var (client, inner) = CreateClient(Visitor(AcmeHost));
         client.DefaultRequestHeaders.TryAddWithoutValidation(DefaultHeader, "globex");
@@ -194,7 +207,7 @@ public sealed class BrowserHostTenantHandlerTests
     [Fact]
     public async Task CustomHeaderName_CarriesTheTenant_AndTheDefaultNameIsNotUsed()
     {
-        var (client, inner) = CreateClient(Visitor(AcmeHost), headerName: "X-Organization");
+        var (client, inner) = CreateClient(Visitor(AcmeHost), Settings("X-Organization"));
 
         await client.GetAsync(ApiUri, Ct);
 
@@ -205,7 +218,7 @@ public sealed class BrowserHostTenantHandlerTests
     [Fact]
     public async Task CustomHeaderName_AHeaderOfThatNameAlreadyOnTheRequest_IsRemoved_WhenTheHostIsUnknown()
     {
-        var (client, inner) = CreateClient(Visitor("initech.example.com"), headerName: "X-Organization");
+        var (client, inner) = CreateClient(Visitor("initech.example.com"), Settings("X-Organization"));
         using var request = new HttpRequestMessage(HttpMethod.Get, ApiUri);
         request.Headers.TryAddWithoutValidation("X-Organization", "acme");
 
@@ -217,7 +230,7 @@ public sealed class BrowserHostTenantHandlerTests
     [Fact]
     public async Task CustomHeaderName_AHeaderOfThatNameAlreadyOnTheRequest_IsReplaced_WhenTheHostIsKnown()
     {
-        var (client, inner) = CreateClient(Visitor(GlobexHost), headerName: "X-Organization");
+        var (client, inner) = CreateClient(Visitor(GlobexHost), Settings("X-Organization"));
         using var request = new HttpRequestMessage(HttpMethod.Get, ApiUri);
         request.Headers.TryAddWithoutValidation("X-Organization", "acme");
 
@@ -226,15 +239,54 @@ public sealed class BrowserHostTenantHandlerTests
         inner.LastRequest!.Headers.GetValues("X-Organization").Should().ContainSingle().Which.Should().Be("globex");
     }
 
-    // -- Helpers --
-    private static DefaultHttpContext Visitor(string host, int? port = null)
+    // -- The lookup is built once, not per call --
+    [Fact]
+    public async Task ManyCallsThroughOneHandler_EachResolvesItsOwnHost()
     {
-        var context = new DefaultHttpContext();
-        context.Request.Host = port is null ? new HostString(host) : new HostString(host, port.Value);
-        return context;
+        var accessor = new HttpContextAccessor();
+        var inner = new CapturingHandler();
+        using var client = new HttpClient(new BrowserHostTenantHandler(accessor, Options.Create(Settings())) { InnerHandler = inner });
+        (string Host, string? Tenant)[] visits = [(AcmeHost, "acme"), (GlobexHost, "globex"), ("initech.example.com", null), ("ACME.example.com", "acme")];
+
+        for (var call = 0; call < 200; call++)
+        {
+            var (host, tenant) = visits[call % visits.Length];
+            accessor.HttpContext = Visitor(host, 8443);
+
+            await client.GetAsync(ApiUri, Ct);
+
+            if (tenant is null)
+            {
+                inner.LastRequest!.Headers.Contains(DefaultHeader).Should().BeFalse();
+            }
+            else
+            {
+                inner.LastRequest!.Headers.GetValues(DefaultHeader).Should().ContainSingle().Which.Should().Be(tenant);
+            }
+        }
     }
 
-    private static (HttpClient Client, CapturingHandler Inner) CreateClient(HttpContext? httpContext, string? headerName = null)
+    [Fact]
+    public async Task SettingsChangedAfterTheHandlerWasBuilt_DoNotChangeWhatItSends()
+    {
+        // The handler reads the list once when it is built: an edit to the same settings instance
+        // afterwards is invisible to it, which a lookup rebuilt on every call could not be.
+        var settings = Settings();
+        var (client, inner) = CreateClient(Visitor(AcmeHost), settings);
+        settings.Hosts.Clear();
+        settings.Hosts.Add(new BrowserHostTenantEntry { Host = AcmeHost, Tenant = "changed" });
+        settings.Hosts.Add(new BrowserHostTenantEntry { Host = "initech.example.com", Tenant = "initech" });
+
+        await client.GetAsync(ApiUri, Ct);
+        inner.LastRequest!.Headers.GetValues(DefaultHeader).Should().ContainSingle().Which.Should().Be("acme");
+
+        new HttpContextAccessor().HttpContext = Visitor("initech.example.com");
+        await client.GetAsync(ApiUri, Ct);
+        inner.LastRequest!.Headers.Contains(DefaultHeader).Should().BeFalse();
+    }
+
+    // -- Helpers --
+    private static BrowserHostTenantSettings Settings(string? headerName = null)
     {
         var settings = new BrowserHostTenantSettings();
         if (headerName is not null)
@@ -242,11 +294,22 @@ public sealed class BrowserHostTenantHandlerTests
             settings.HeaderName = headerName;
         }
 
-        settings.Hosts[AcmeHost] = "acme";
-        settings.Hosts[GlobexHost] = "globex";
+        settings.Hosts.Add(new BrowserHostTenantEntry { Host = AcmeHost, Tenant = "acme" });
+        settings.Hosts.Add(new BrowserHostTenantEntry { Host = GlobexHost, Tenant = "globex" });
+        return settings;
+    }
 
+    private static DefaultHttpContext Visitor(string host, int? port = null)
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Host = port is null ? new HostString(host) : new HostString(host, port.Value);
+        return context;
+    }
+
+    private static (HttpClient Client, CapturingHandler Inner) CreateClient(HttpContext? httpContext, BrowserHostTenantSettings? settings = null)
+    {
         var inner = new CapturingHandler();
-        var handler = new BrowserHostTenantHandler(new HttpContextAccessor { HttpContext = httpContext }, Options.Create(settings))
+        var handler = new BrowserHostTenantHandler(new HttpContextAccessor { HttpContext = httpContext }, Options.Create(settings ?? Settings()))
         {
             InnerHandler = inner,
         };

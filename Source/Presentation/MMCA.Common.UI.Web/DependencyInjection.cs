@@ -203,9 +203,9 @@ public static class DependencyInjection
         /// validates it at startup, registers <c>IHttpContextAccessor</c> and adds
         /// <see cref="BrowserHostTenantHandler"/> to the client's pipeline. Each request carries the
         /// header named by <c>BrowserHostTenants:HeaderName</c> (default <c>X-Tenant-Id</c>) set to the
-        /// tenant <c>BrowserHostTenants:Hosts</c> maps the visitor's host name to (the page request
-        /// during prerender, the circuit's connection afterwards; compared without regard to case and
-        /// without the port).
+        /// <c>Tenant</c> of the <c>BrowserHostTenants:Hosts</c> entry whose <c>Host</c> is the visitor's
+        /// host name (the page request during prerender, the circuit's connection afterwards; compared
+        /// without regard to case and without the port).
         /// </summary>
         /// <remarks>
         /// <para>
@@ -221,14 +221,15 @@ public static class DependencyInjection
         /// </para>
         /// <para>
         /// <b>No fallback.</b> Any tenant header already on a request (default request headers
-        /// included) is always removed. A host name that is not mapped, or a call with no request in
+        /// included) is always removed. A host name that no entry lists, or a call with no request in
         /// scope (a background call), carries no tenant header, so the API's
         /// <c>Tenancy:RequireTenant</c> refuses it; no default tenant is ever sent.
         /// </para>
         /// <para>
         /// <b>Fails the boot</b>, naming the configuration key, when <c>BrowserHostTenants:Hosts</c> is
-        /// empty, when a host name or tenant identifier in it is blank, or when
-        /// <c>BrowserHostTenants:HeaderName</c> is blank. <b>Server only</b>, like
+        /// empty, when an entry's <c>Host</c> or <c>Tenant</c> is blank, when a <c>Host</c> is not a
+        /// bare host name (it contains <c>:</c>, <c>/</c> or white space), when two entries name the
+        /// same host (ignoring case), or when <c>BrowserHostTenants:HeaderName</c> is blank. <b>Server only</b>, like
         /// <c>AddBrowserOriginForwarding()</c>.
         /// </para>
         /// </remarks>

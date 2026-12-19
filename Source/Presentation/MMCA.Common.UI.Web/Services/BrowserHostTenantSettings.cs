@@ -12,13 +12,23 @@ namespace MMCA.Common.UI.Web.Services;
 /// <code>
 /// "BrowserHostTenants": {
 ///   "HeaderName": "X-Tenant-Id",
-///   "Hosts": { "acme.example.com": "acme", "globex.example.com": "globex" }
+///   "Hosts": [
+///     { "Host": "acme.example.com", "Tenant": "acme" },
+///     { "Host": "globex.example.com", "Tenant": "globex" }
+///   ]
 /// }
 /// </code>
 /// <para>
+/// A list rather than a map keyed by host name, so every configuration key stays a plain name: as
+/// environment variables the entries above are <c>BrowserHostTenants__Hosts__0__Host=acme.example.com</c>
+/// and <c>BrowserHostTenants__Hosts__0__Tenant=acme</c>, with no dot in any variable name.
+/// </para>
+/// <para>
 /// Validated at startup (<c>ValidateOnStart</c>): the host fails to start, naming the configuration
-/// key, when <see cref="Hosts"/> is empty, when a host name or a tenant identifier in it is blank, or
-/// when <see cref="HeaderName"/> is blank.
+/// key, when <see cref="Hosts"/> is empty, when an entry's <see cref="BrowserHostTenantEntry.Host"/>
+/// or <see cref="BrowserHostTenantEntry.Tenant"/> is blank, when a host is not a bare host name
+/// (it contains <c>:</c>, <c>/</c> or white space), when two entries name the same host (ignoring
+/// case), or when <see cref="HeaderName"/> is blank.
 /// </para>
 /// <para>
 /// <b>Trust model.</b> The host name is the one the browser used, as this host sees it after its own
@@ -43,8 +53,10 @@ public sealed class BrowserHostTenantSettings
     public string HeaderName { get; set; } = DefaultHeaderName;
 
     /// <summary>
-    /// Gets the browser host names this host serves, each mapped to the tenant identifier it stands
-    /// for. Host names are compared without regard to case and without the port.
+    /// Gets the browser host names this host serves, each with the tenant identifier it stands for
+    /// (configuration keys <c>BrowserHostTenants:Hosts:{index}:Host</c> and <c>:Tenant</c>). A
+    /// request's host name is matched against <see cref="BrowserHostTenantEntry.Host"/> without regard
+    /// to case and without the port. Empty by default, which fails startup validation.
     /// </summary>
-    public IDictionary<string, string> Hosts { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    public IList<BrowserHostTenantEntry> Hosts { get; } = [];
 }

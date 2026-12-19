@@ -6,7 +6,7 @@ namespace MMCA.Common.UI.Web.Services;
 /// <summary>
 /// Names the tenant on the server-side API calls a Blazor Server host makes for a visitor, from the
 /// host name the visitor's browser used: the request's host name is looked up in
-/// <see cref="BrowserHostTenantSettings.Hosts"/> and the mapped tenant identifier is sent in
+/// <see cref="BrowserHostTenantSettings.Hosts"/> and the matching entry's tenant identifier is sent in
 /// <see cref="BrowserHostTenantSettings.HeaderName"/>.
 /// </summary>
 /// <remarks>
@@ -19,7 +19,7 @@ namespace MMCA.Common.UI.Web.Services;
 /// <b>Only this handler names the tenant.</b> Any header named
 /// <see cref="BrowserHostTenantSettings.HeaderName"/> already on the outgoing request (default request
 /// headers included) is always removed first, so no other code can name a tenant on this client.
-/// When the host name is not mapped, or no request is in scope (a background call with no visitor
+/// When no entry lists the host name, or no request is in scope (a background call with no visitor
 /// behind it), no tenant header is sent and the API's <c>Tenancy:RequireTenant</c> refuses the call;
 /// there is no fallback to a default tenant.
 /// </para>
@@ -34,11 +34,18 @@ namespace MMCA.Common.UI.Web.Services;
 /// </remarks>
 /// <param name="httpContextAccessor">Reads the request in scope; an async-local, so it crosses the
 /// handler's own DI scope.</param>
-/// <param name="options">The bound host-to-tenant map and header name.</param>
+/// <param name="options">The bound host list and header name, read once when the handler is built.</param>
 internal sealed class BrowserHostTenantHandler(
     IHttpContextAccessor httpContextAccessor,
     IOptions<BrowserHostTenantSettings> options) : DelegatingHandler
 {
+    private readonly string _headerName = options.Value.HeaderName;
+
+    // Built once per handler instance, never per call. IHttpClientFactory builds a client's handler
+    // chain once per handler lifetime (two minutes by default) and shares it across every request in
+    // that window, so this lookup is rebuilt at most that often.
+    private readonly Dictionary<string, string> _tenantByHost = BuildLookup(options.Value.Hosts);
+
     /// <inheritdoc />
     protected override Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
@@ -46,19 +53,33 @@ internal sealed class BrowserHostTenantHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var settings = options.Value;
-
         // Always, whatever the lookup below finds: a tenant named anywhere else on this client is
         // never forwarded.
-        request.Headers.Remove(settings.HeaderName);
+        request.Headers.Remove(_headerName);
 
-        // HostString.Host is the host name without the port; the map's comparer ignores case.
+        // HostString.Host is the host name without the port; the lookup's comparer ignores case.
         var host = httpContextAccessor.HttpContext?.Request.Host.Host;
-        if (!string.IsNullOrEmpty(host) && settings.Hosts.TryGetValue(host, out var tenant) && !string.IsNullOrWhiteSpace(tenant))
+        if (!string.IsNullOrEmpty(host) && _tenantByHost.TryGetValue(host, out var tenant))
         {
-            request.Headers.TryAddWithoutValidation(settings.HeaderName, tenant);
+            request.Headers.TryAddWithoutValidation(_headerName, tenant);
         }
 
         return base.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Maps each listed host to its tenant, ignoring case. Startup validation refuses blank values
+    /// and repeated hosts; should an unvalidated list reach here, a blank entry is skipped and the
+    /// first entry for a host wins, so the handler never throws for its configuration.
+    /// </summary>
+    private static Dictionary<string, string> BuildLookup(IList<BrowserHostTenantEntry> entries)
+    {
+        var lookup = new Dictionary<string, string>(entries.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in entries.Where(e => !string.IsNullOrWhiteSpace(e?.Host) && !string.IsNullOrWhiteSpace(e.Tenant)))
+        {
+            lookup.TryAdd(entry.Host, entry.Tenant);
+        }
+
+        return lookup;
     }
 }

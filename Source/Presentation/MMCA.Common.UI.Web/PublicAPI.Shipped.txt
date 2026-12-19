@@ -109,11 +109,17 @@ MMCA.Common.UI.Web.Security.BlazorCspSettings.BlazorCspSettings() -> void
 MMCA.Common.UI.Web.Security.BlazorCspSettings.FrameSources.get -> System.Collections.Generic.IList<string!>!
 MMCA.Common.UI.Web.Security.TrustedCallerHandler
 MMCA.Common.UI.Web.Security.TrustedCallerHandler.TrustedCallerHandler(string! headerName, string! secret, System.Uri! gatewayOrigin) -> void
+MMCA.Common.UI.Web.Services.BrowserHostTenantEntry
+MMCA.Common.UI.Web.Services.BrowserHostTenantEntry.BrowserHostTenantEntry() -> void
+MMCA.Common.UI.Web.Services.BrowserHostTenantEntry.Host.get -> string!
+MMCA.Common.UI.Web.Services.BrowserHostTenantEntry.Host.set -> void
+MMCA.Common.UI.Web.Services.BrowserHostTenantEntry.Tenant.get -> string!
+MMCA.Common.UI.Web.Services.BrowserHostTenantEntry.Tenant.set -> void
 MMCA.Common.UI.Web.Services.BrowserHostTenantSettings
 MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.BrowserHostTenantSettings() -> void
 MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.HeaderName.get -> string!
 MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.HeaderName.set -> void
-MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.Hosts.get -> System.Collections.Generic.IDictionary<string!, string!>!
+MMCA.Common.UI.Web.Services.BrowserHostTenantSettings.Hosts.get -> System.Collections.Generic.IList<MMCA.Common.UI.Web.Services.BrowserHostTenantEntry!>!
 MMCA.Common.UI.Web.Services.ServerTokenStorageService
 MMCA.Common.UI.Web.Services.ServerTokenStorageService.ClearTokensAsync() -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Web.Services.ServerTokenStorageService.GetAccessTokenAsync() -> System.Threading.Tasks.Task<string?>!
