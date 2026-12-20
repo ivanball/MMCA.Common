@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces;
-using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Infrastructure.Persistence.Conversions;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
 using MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
@@ -10,7 +9,8 @@ namespace MMCA.Common.Infrastructure.Persistence.AuditTrail;
 
 /// <summary>
 /// Writes explicit, non-change events to the <c>AuditTrailEntries</c> table: one row per call, in
-/// the database <see cref="AuditTrailReader"/> reads, so the event shows in the entity's history.
+/// the database <see cref="AuditTrailReader"/> reads for the same entity type (the shared rule is
+/// <see cref="AuditTrailSource"/>), so the event shows in the entity's history.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -33,11 +33,16 @@ namespace MMCA.Common.Infrastructure.Persistence.AuditTrail;
 /// <param name="dataSourceResolver">Resolver mapping the configured engine to its physical Default source.</param>
 /// <param name="options">Bound audit-trail settings.</param>
 /// <param name="timeProvider">Provides the UTC capture timestamp.</param>
+/// <param name="entityDataSources">
+/// Maps an entity type name to the database that holds the entity, and so its trail rows. Defaulted:
+/// without it every row goes to the configured Default source.
+/// </param>
 internal sealed class AuditTrailWriter(
     IDbContextFactory dbContextFactory,
     IDataSourceResolver dataSourceResolver,
     IOptions<AuditTrailSettings> options,
-    TimeProvider timeProvider) : IAuditTrailWriter
+    TimeProvider timeProvider,
+    IEntityDataSourceRegistry? entityDataSources = null) : IAuditTrailWriter
 {
     /// <summary>Column width of <c>Operation</c> (the model contributor maps it as varchar(16)).</summary>
     internal const int MaxOperationLength = 16;
@@ -70,10 +75,8 @@ internal sealed class AuditTrailWriter(
             return;
         }
 
-        var context = dbContextFactory.GetDbContext(
-            dataSourceResolver.ResolveLogical(_settings.DataSource, DataSourceKey.DefaultName));
-
-        if (context.Model.FindEntityType(typeof(AuditTrailEntry)) is null)
+        var context = AuditTrailSource.FindContext(entityType, dbContextFactory, dataSourceResolver, entityDataSources, _settings);
+        if (context is null)
         {
             return;
         }

@@ -19,6 +19,11 @@ namespace MMCA.Common.Infrastructure.Persistence.AuditTrail;
 /// cost centre and an unbounded data-protection liability (ADR-005).
 /// </para>
 /// <para>
+/// <b>A retention of <c>0</c> days turns the purge off.</b> The job then deletes nothing and logs
+/// that it is disabled on each run. That is the host's explicit choice to keep the whole history
+/// (an archive the business or a regulator requires) and to take over both consequences above.
+/// </para>
+/// <para>
 /// <b>It only runs if the host also runs the scheduler.</b> <c>AddAuditTrail</c> registers this job,
 /// but a job with no runner never executes: the host must also call <c>AddScheduledJobs</c> and set
 /// <c>Scheduler:Enabled</c>. A host that records the trail without the scheduler is fully supported
@@ -64,6 +69,14 @@ internal sealed partial class AuditTrailCleanupJob(
     {
         if (!_settings.Enabled)
         {
+            return;
+        }
+
+        // 0 means "keep for ever". Returning here, before a cutoff exists, is what keeps the value
+        // from ever being read as "older than now", which would purge the whole table.
+        if (_settings.RetentionDays <= 0)
+        {
+            LogCleanupDisabled(logger);
             return;
         }
 
@@ -129,6 +142,9 @@ internal sealed partial class AuditTrailCleanupJob(
             },
             cancellationToken);
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Audit trail cleanup disabled: AuditTrail:RetentionDays is 0")]
+    private static partial void LogCleanupDisabled(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Purged {Count} audit trail rows older than retention from {DataSourceName}")]
     private static partial void LogPurged(ILogger logger, int count, string dataSourceName);

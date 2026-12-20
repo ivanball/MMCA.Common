@@ -27,21 +27,36 @@ public sealed class AuditTrailSettings
 
     /// <summary>
     /// Gets the number of days a trail row is kept before <c>AuditTrailCleanupJob</c> purges it.
-    /// Defaults to <c>90</c>.
+    /// Defaults to <c>90</c>. <c>0</c> turns the purge off: rows are kept until an operator removes
+    /// them, the same meaning <c>0</c> has for the outbox, internal-command and refresh-session
+    /// retention settings.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Retention only happens if the host also runs the scheduler (<c>AddScheduledJobs</c> plus
     /// <c>Scheduler:Enabled</c>). Without it the trail still records and this value is inert: the
     /// table grows until an operator prunes it.
+    /// </para>
+    /// <para>
+    /// <b>Choosing <c>0</c> is a data-protection decision, not a tuning one.</b> The retention window
+    /// is the backstop for a value that reached the trail before it was classified: a property the
+    /// erasure path overwrites but <c>[Pii]</c> does not cover keeps its earlier value in the trail
+    /// until the row ages out (ADR-075). With the purge off that value is kept indefinitely, so a
+    /// host that sets <c>0</c> owns the removal of a data subject's trail rows itself, and the growth
+    /// of the table.
+    /// </para>
     /// </remarks>
-    [Range(1, 3650)]
+    [Range(0, 3650)]
     public int RetentionDays { get; init; } = 90;
 
     /// <summary>
-    /// Gets the engine whose <c>Default</c> database the read surface (<c>IAuditTrailReader</c>)
-    /// queries. Trail rows are written to every relational source alongside the data they describe;
-    /// this only says which one the v1 reader looks in. Defaults to
-    /// <see cref="DataSource.SQLServer"/>. Cosmos DB is not a valid value (the table is relational).
+    /// Gets the engine whose <c>Default</c> database serves a trail read or an explicit trail write
+    /// that the entity's own database does not. Trail rows are written to every relational source
+    /// alongside the data they describe, and <c>IAuditTrailReader</c> / <c>IAuditTrailWriter</c>
+    /// follow the entity to its own database; this is the fallback for an entity type name no entity
+    /// configuration claims and for an entity held in a non-relational source. In a single-database
+    /// host it names the one database. Defaults to <see cref="DataSource.SQLServer"/>. Cosmos DB is
+    /// not a valid value (the table is relational).
     /// </summary>
     public DataSource DataSource { get; init; } = DataSource.SQLServer;
 }

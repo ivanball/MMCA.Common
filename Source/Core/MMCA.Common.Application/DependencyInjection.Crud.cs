@@ -4,8 +4,10 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.UseCases.Crud;
+using MMCA.Common.Application.UseCases.Crud.Restore;
 using MMCA.Common.Application.Validation;
 using MMCA.Common.Domain.Entities;
+using MMCA.Common.Domain.Interfaces;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.DTOs;
 
@@ -94,6 +96,65 @@ public static partial class DependencyInjection
             services.AddCommandRequestValidator<
                 UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType>,
                 TUpdateRequest>();
+
+            return services;
+        }
+
+        /// <summary>
+        /// Registers the framework's generic restore side for one aggregate: the handler that brings
+        /// a soft-deleted ("removed") row back, and the handler that reads the removed rows so an
+        /// operator can find the one to restore. Opt-in and separate from
+        /// <see cref="AddEntityCrud{TEntity, TEntityDTO, TIdentifierType, TCreateRequest, TUpdateRequest}"/>.
+        /// </summary>
+        /// <typeparam name="TEntity">The aggregate root, which must publish <see cref="IReactivatable"/>.</typeparam>
+        /// <typeparam name="TEntityDTO">The DTO the removed-rows read maps each row to.</typeparam>
+        /// <typeparam name="TIdentifierType">The aggregate's primary key type.</typeparam>
+        /// <returns>The service collection for chaining.</returns>
+        /// <exception cref="InvalidOperationException">
+        /// <c>AddApplicationDecorators()</c> has already run on this collection, so handlers registered
+        /// now would never be wrapped.
+        /// </exception>
+        /// <remarks>
+        /// <para>
+        /// <b>Why it is not part of <c>AddEntityCrud</c>.</b> Bringing a removed row back is a business
+        /// decision each aggregate makes for itself (BR-135): the <see cref="IReactivatable"/>
+        /// constraint refuses, at compile time, an aggregate that did not publish its own
+        /// <c>Reactivate()</c>.
+        /// </para>
+        /// <para>
+        /// <b>What the aggregate still owns.</b> Its <c>Reactivate()</c> (the invariants and the domain
+        /// event of a restore) and its <see cref="IEntityDTOMapper{TEntity, TEntityDTO, TIdentifierType}"/>.
+        /// A restore that has to refuse on something outside the aggregate (an active row that took
+        /// the removed row's name) subclasses <see cref="RestoreEntityHandler{TEntity, TIdentifierType}"/>,
+        /// overrides <c>OnRestoringAsync</c> and registers the subclass before this call:
+        /// registrations are closed and use <c>TryAdd</c>, exactly as in <c>AddEntityCrud</c>.
+        /// </para>
+        /// <para>
+        /// The endpoints are mounted by deriving a one-line controller from
+        /// <c>RemovedEntityControllerBase</c> (MMCA.Common.API).
+        /// </para>
+        /// <example>
+        /// <code>
+        /// services.AddEntityRestore&lt;Product, ProductDTO, ProductIdentifierType&gt;();
+        /// </code>
+        /// </example>
+        /// </remarks>
+        public IServiceCollection AddEntityRestore<TEntity, TEntityDTO, TIdentifierType>()
+            where TEntity : AuditableAggregateRootEntity<TIdentifierType>, IReactivatable
+            where TEntityDTO : class, IBaseDTO<TIdentifierType>
+            where TIdentifierType : notnull
+        {
+            ThrowIfPipelineSealed(services, nameof(AddEntityRestore));
+
+            services.TryAddScoped<
+                ICommandHandler<RestoreEntityCommand<TEntity, TIdentifierType>, Result>,
+                RestoreEntityHandler<TEntity, TIdentifierType>>();
+
+            services.TryAddScoped<
+                IQueryHandler<
+                    GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>,
+                    Result<PagedCollectionResult<RemovedEntityDTO<TEntityDTO>>>>,
+                GetRemovedEntitiesHandler<TEntity, TEntityDTO, TIdentifierType>>();
 
             return services;
         }

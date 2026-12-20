@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces;
-using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
 using MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 using MMCA.Common.Shared.Auditing;
@@ -13,14 +12,14 @@ namespace MMCA.Common.Infrastructure.Persistence.AuditTrail;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Known v1 limitation: the Default source only.</b> Trail rows are written to whichever database
+/// <b>The history is read where the entity lives.</b> Trail rows are written to whichever database
 /// holds the entity that changed (that is what makes the write atomic), so a host that splits its
-/// modules across several databases has several trail tables. This reader queries exactly one of
-/// them: the <c>Default</c> database of the engine named by <c>AuditTrail:DataSource</c>. For the
-/// monolith, where every source collapses onto <c>Default</c>, that is the whole trail. For a
-/// database-per-module host it is the trail of the modules living in the default database; reading
-/// another module's history needs a per-source overload, which is deliberately deferred rather than
-/// guessed at.
+/// modules across several databases has several trail tables. The reader follows the entity: the
+/// type name it is asked about is looked up in the entity data source registry, and the history is
+/// read from that entity's own database. A name the registry does not know is read from the
+/// <c>Default</c> database of the engine named by <c>AuditTrail:DataSource</c>; for the monolith,
+/// where every source collapses onto <c>Default</c>, both are the same database. The rule lives in
+/// <see cref="AuditTrailSource"/>, shared with <see cref="AuditTrailWriter"/>.
 /// </para>
 /// <para>
 /// Returns an empty list rather than throwing when the trail is not enabled: the read surface is
@@ -31,10 +30,15 @@ namespace MMCA.Common.Infrastructure.Persistence.AuditTrail;
 /// <param name="dbContextFactory">Scoped factory resolving the context for the trail's data source.</param>
 /// <param name="dataSourceResolver">Resolver mapping the configured engine to its physical Default source.</param>
 /// <param name="options">Bound audit-trail settings.</param>
+/// <param name="entityDataSources">
+/// Maps an entity type name to the database that holds the entity, and so its trail rows. Defaulted:
+/// without it every read goes to the configured Default source.
+/// </param>
 internal sealed class AuditTrailReader(
     IDbContextFactory dbContextFactory,
     IDataSourceResolver dataSourceResolver,
-    IOptions<AuditTrailSettings> options) : IAuditTrailReader
+    IOptions<AuditTrailSettings> options,
+    IEntityDataSourceRegistry? entityDataSources = null) : IAuditTrailReader
 {
     /// <summary>
     /// The largest page one call returns, the same cap <c>OutboxAdministration.MaxPageSize</c>
@@ -69,10 +73,8 @@ internal sealed class AuditTrailReader(
             return [];
         }
 
-        var context = dbContextFactory.GetDbContext(
-            dataSourceResolver.ResolveLogical(_settings.DataSource, DataSourceKey.DefaultName));
-
-        if (context.Model.FindEntityType(typeof(AuditTrailEntry)) is null)
+        var context = AuditTrailSource.FindContext(entityType, dbContextFactory, dataSourceResolver, entityDataSources, _settings);
+        if (context is null)
         {
             return [];
         }
