@@ -1,6 +1,5 @@
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
-using MMCA.Common.Infrastructure.Persistence.DataSources.Engines;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 
@@ -21,10 +20,15 @@ namespace MMCA.Common.Infrastructure.Persistence.AuditTrail;
 /// <para>
 /// Everything else falls back to the <c>Default</c> database of the engine named by
 /// <c>AuditTrail:DataSource</c>: a name no configuration claims (a free-form name passed to the
-/// writer, or an audited entity mapped with no configuration class of its own), and an entity whose
-/// own database holds no trail table (a non-relational engine, which the interceptor never records
-/// to). In a single-database host every source collapses onto <c>Default</c>, so both branches
-/// name the same database.
+/// writer), and an entity whose own database holds no trail table (a non-relational engine, which
+/// the interceptor never records to). In a single-database host every source collapses onto
+/// <c>Default</c>, so both branches name the same database.
+/// </para>
+/// <para>
+/// <b>Known limit.</b> The registry knows an entity by its configuration class. An audited entity
+/// mapped without one of its own (through its parent's configuration) is therefore read from
+/// <c>Default</c>, which is the wrong database when its parent lives elsewhere in a split host:
+/// give such an entity its own configuration class.
 /// </para>
 /// </remarks>
 internal static class AuditTrailSource
@@ -48,8 +52,7 @@ internal static class AuditTrailSource
     {
         if (entityDataSources is not null
             && !string.IsNullOrWhiteSpace(entityType)
-            && entityDataSources.TryGetDataSourceKey(entityType, out var ownSource)
-            && DataSourceEngines.For(ownSource.Engine).Capabilities.IsRelational)
+            && entityDataSources.TryGetDataSourceKey(entityType, out var ownSource))
         {
             var ownContext = dbContextFactory.GetDbContext(ownSource);
             if (HasTrailTable(ownContext))
@@ -65,8 +68,8 @@ internal static class AuditTrailSource
     }
 
     /// <summary>
-    /// Whether the context's model maps the trail table. A relational source can still lack it when
-    /// the host has not enabled the trail, so the model is the authority.
+    /// Whether the context's model maps the trail table. A non-relational source never maps it and a
+    /// relational one lacks it while the trail is off, so the model is the one authority for both.
     /// </summary>
     private static bool HasTrailTable(ApplicationDbContext context) =>
         context.Model.FindEntityType(typeof(AuditTrailEntry)) is not null;

@@ -44,7 +44,15 @@ namespace MMCA.Common.API.Controllers.Restore;
 /// <para>
 /// <b>Authorization.</b> The permission is the application's vocabulary, so the derived controller
 /// declares it. The class-level <see cref="AuthorizeAttribute"/> is the floor: a derived controller
-/// that forgets its permission still refuses an anonymous caller rather than exposing removed rows.
+/// that forgets its permission still refuses an anonymous caller, but admits every signed-in one, so
+/// the permission attribute is not optional.
+/// </para>
+/// <para>
+/// <b>Row scope.</b> This controller is separate from the aggregate's own controller and does not see
+/// a row scope declared there by overriding <c>GetReadSpecificationAsync</c> or
+/// <c>GetExportSpecification</c>. The handlers apply the scope of a registered
+/// <c>IEntityScopeProvider</c> only; with none registered, every caller the permission admits reads
+/// and restores every removed row of the tenant.
 /// </para>
 /// </remarks>
 /// <typeparam name="TEntity">The aggregate root entity type.</typeparam>
@@ -78,7 +86,7 @@ public abstract class RemovedEntityControllerBase<TEntity, TEntityDTO, TIdentifi
 
     /// <summary>
     /// Returns one page of the removed rows, newest removal first, each with when it was removed and
-    /// by whom.
+    /// by whom. Rows with no recorded removal time sort where the database engine puts null values.
     /// </summary>
     /// <param name="page">The 1-based page number.</param>
     /// <param name="pageSize">The page size, 1 to 500.</param>

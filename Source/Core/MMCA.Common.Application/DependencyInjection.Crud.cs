@@ -130,6 +130,13 @@ public static partial class DependencyInjection
         /// registrations are closed and use <c>TryAdd</c>, exactly as in <c>AddEntityCrud</c>.
         /// </para>
         /// <para>
+        /// <b>Row scope.</b> Both handlers apply the scope of a registered
+        /// <c>IEntityScopeProvider</c> and no other. An aggregate whose
+        /// row scope is declared only by overriding a read hook on its controller has no scope here:
+        /// register that rule as a provider before calling this, or every caller the restore
+        /// permission admits sees and restores every removed row of the tenant.
+        /// </para>
+        /// <para>
         /// The endpoints are mounted by deriving a one-line controller from
         /// <c>RemovedEntityControllerBase</c> (MMCA.Common.API).
         /// </para>

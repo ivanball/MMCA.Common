@@ -25,9 +25,17 @@ namespace MMCA.Common.Application.UseCases.Crud.Restore;
 /// <para>
 /// <b>The load lifts the soft-delete filter and nothing else.</b> A removed row is invisible behind
 /// the <c>SoftDelete</c> query filter, so the load drops that one filter; the <c>Tenant</c> filter
-/// stays in force, and the caller's entity scope (STRIDE-E-003) is applied in the same query, so a
-/// removed row the caller could not read while it was active answers <c>NotFound</c> exactly like a
-/// missing one.
+/// stays in force, and the scope of a registered <c>IEntityScopeProvider</c> (STRIDE-E-003) is
+/// applied in the same query, so a removed row outside that scope answers <c>NotFound</c> exactly
+/// like a missing one.
+/// </para>
+/// <para>
+/// <b>Two limits of that scope.</b> Only a provider's scope reaches this handler: a scope declared
+/// by overriding a read hook on the aggregate's own controller is invisible here, so an aggregate
+/// scoped that way must register the same rule as a provider before it is given a restore. And the
+/// filter is lifted for the whole query, so a scope predicate that reads other soft-deletable rows
+/// (a membership, an assignment, a parent reached through a navigation) sees their removed rows
+/// too; such a predicate must test <c>IsDeleted</c> on those rows itself.
 /// </para>
 /// <para>
 /// <b>Unique indexes cover active rows only.</b> While a row is removed, another row may take its

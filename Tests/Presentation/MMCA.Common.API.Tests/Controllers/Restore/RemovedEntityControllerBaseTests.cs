@@ -1,4 +1,5 @@
 using System.Reflection;
+using Asp.Versioning;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -127,7 +128,13 @@ public sealed class RemovedEntityControllerBaseTests
         };
 }
 
-/// <summary>A one-line derived controller, as a consumer writes it.</summary>
+/// <summary>
+/// A one-line derived controller, as a consumer writes it: the route and the API version are the
+/// consumer's part, and a public controller in this assembly is discovered by every test host that
+/// scans it, so it must be attribute routed.
+/// </summary>
+[ApiVersion("1.0")]
+[Route("Restorables/Removed")]
 public sealed class RestorableApiController(
     IQueryHandler<
         GetRemovedEntitiesQuery<RestorableApiAggregate, RestorableApiDTO, int>,

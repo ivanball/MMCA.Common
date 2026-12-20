@@ -18,13 +18,16 @@ namespace MMCA.Common.Application.UseCases.Crud.Restore;
 /// <remarks>
 /// <para>
 /// The read lifts the <c>SoftDelete</c> query filter and only that one, so the <c>Tenant</c> filter
-/// stays in force, and it is narrowed by the caller's entity scope when one is registered: a caller
-/// sees the removed rows it could have read while they were active, and no others.
+/// stays in force, and it is narrowed by the scope of a registered <c>IEntityScopeProvider</c>. The
+/// two limits stated on <see cref="RestoreEntityHandler{TEntity, TIdentifierType}"/> apply here as
+/// well: a scope declared only on the aggregate's own controller is not seen, and a scope predicate
+/// that reads other soft-deletable rows must test <c>IsDeleted</c> on them itself.
 /// </para>
 /// <para>
 /// Rows are ordered by removal time descending, then by id descending. A row removed before the
 /// framework stamped removals has no removal time; where such rows sort is the database engine's
-/// decision for null values.
+/// decision for null values (PostgreSQL puts them first in a descending order, SQL Server and
+/// SQLite last).
 /// </para>
 /// <para>
 /// Registered per aggregate by <c>AddEntityRestore</c>, beside

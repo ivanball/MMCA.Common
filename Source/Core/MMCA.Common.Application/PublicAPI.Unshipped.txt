@@ -12,8 +12,6 @@ MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, T
 MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>.PageSize.init -> void
 MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>
 MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.<Clone>$() -> MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>!
-MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.CachePrefix.get -> string!
-MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.CachePrefix.init -> void
 MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.Deconstruct(out TIdentifierType Id) -> void
 MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.Equals(MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>? other) -> bool
 MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.Id.get -> TIdentifierType

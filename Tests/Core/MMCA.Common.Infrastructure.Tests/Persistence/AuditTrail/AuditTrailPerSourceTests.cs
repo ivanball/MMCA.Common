@@ -1,10 +1,17 @@
+using System.Reflection;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Infrastructure.Persistence.AuditTrail;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
+using MMCA.Common.Infrastructure.Persistence.DbContexts;
+using MMCA.Common.Infrastructure.Persistence.Interceptors;
+using MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
 using MMCA.Common.Infrastructure.Tests.TestDoubles;
 using Moq;
 using IDbContextFactory = MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.IDbContextFactory;
@@ -22,9 +29,11 @@ public sealed class AuditTrailPerSourceTests : IDisposable
 {
     private const string RegisteredType = "MMCA.Tests.PerSource.Ticket";
     private const string UnregisteredType = "MMCA.Tests.PerSource.Unregistered";
+    private const string NoTrailHomeType = "MMCA.Tests.PerSource.NoTrailHome";
 
     private static readonly DataSourceKey DefaultSource = DataSourceKey.Default(DataSource.Sqlite);
     private static readonly DataSourceKey SecondSource = new(DataSource.Sqlite, "Helpdesk");
+    private static readonly DataSourceKey NoTrailSource = new(DataSource.Sqlite, "NoTrail");
 
     private readonly FakeTimeProvider _timeProvider = AuditTrailTestHarness.CreateTimeProvider();
     private readonly AuditTrailTestContext _defaultContext;
@@ -111,6 +120,93 @@ public sealed class AuditTrailPerSourceTests : IDisposable
             .Should().Be(0);
     }
 
+    // -- Registered, but the entity's own database has no trail table --
+    [Fact]
+    public async Task Reader_RegisteredEntityTypeWhoseDatabaseHasNoTrailTable_IsReadFromTheConfiguredDefault()
+    {
+        await using var noTrailHome = NoTrailContext.Create();
+        RegisterNoTrailHome(noTrailHome);
+        await SeedBothAsync(NoTrailHomeType);
+
+        var rows = await CreateReader(_registry.Object)
+            .GetForEntityAsync(NoTrailHomeType, "1", cancellationToken: TestContext.Current.CancellationToken);
+
+        rows.Select(r => r.PropertyName).Should().Equal(
+            ["held-in-default"],
+            "an entity whose own database carries no trail table has its history in the configured Default");
+    }
+
+    [Fact]
+    public async Task Writer_RegisteredEntityTypeWhoseDatabaseHasNoTrailTable_WritesTheRowToTheConfiguredDefault()
+    {
+        await using var noTrailHome = NoTrailContext.Create();
+        RegisterNoTrailHome(noTrailHome);
+
+        await CreateWriter(_registry.Object)
+            .RecordAsync(NoTrailHomeType, "7", "Restored", actorId: 9, TestContext.Current.CancellationToken);
+
+        (await _defaultContext.TrailRows.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken))
+            .Should().ContainSingle(
+                r => r.EntityType == NoTrailHomeType && r.EntityKey == "7" && r.Operation == "Restored",
+                "an entity whose own database carries no trail table has its events recorded in the configured Default");
+        (await _secondContext.TrailRows.AsNoTracking().CountAsync(TestContext.Current.CancellationToken))
+            .Should().Be(0);
+        noTrailHome.ChangeTracker.Entries().Should().BeEmpty("nothing may be staged on a context with no trail table");
+    }
+
+    // -- Neither the entity's own database nor Default has a trail table --
+    [Fact]
+    public async Task Reader_NoTrailTableInTheEntityDatabaseOrDefault_ReturnsAnEmptyList()
+    {
+        await using var noTrailHome = NoTrailContext.Create();
+        await using var noTrailDefault = NoTrailContext.Create();
+        RegisterNoTrailHome(noTrailHome);
+        var factory = CreateFactory(noTrailHome, noTrailDefault);
+
+        var rows = await new AuditTrailReader(factory, new DefaultDataSourceResolver(), EnabledSettings(), _registry.Object)
+            .GetForEntityAsync(NoTrailHomeType, "1", cancellationToken: TestContext.Current.CancellationToken);
+
+        rows.Should().BeEmpty("with no trail table anywhere there is no history to read");
+    }
+
+    [Fact]
+    public async Task Writer_NoTrailTableInTheEntityDatabaseOrDefault_RecordsNothingAndDoesNotThrow()
+    {
+        await using var noTrailHome = NoTrailContext.Create();
+        await using var noTrailDefault = NoTrailContext.Create();
+        RegisterNoTrailHome(noTrailHome);
+        var factory = CreateFactory(noTrailHome, noTrailDefault);
+        var writer = new AuditTrailWriter(factory, new DefaultDataSourceResolver(), EnabledSettings(), _timeProvider, _registry.Object);
+
+        var record = () => writer.RecordAsync(NoTrailHomeType, "7", "Restored", actorId: 9, TestContext.Current.CancellationToken);
+
+        await record.Should().NotThrowAsync("with no trail table anywhere the event is dropped, not failed");
+        noTrailHome.ChangeTracker.Entries().Should().BeEmpty();
+        noTrailDefault.ChangeTracker.Entries().Should().BeEmpty();
+        (await _defaultContext.TrailRows.AsNoTracking().CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+        (await _secondContext.TrailRows.AsNoTracking().CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+    }
+
+    /// <summary>
+    /// Registers <see cref="NoTrailHomeType"/> to <see cref="NoTrailSource"/> and points the shared
+    /// factory at <paramref name="noTrailHome"/> for that key.
+    /// </summary>
+    private void RegisterNoTrailHome(NoTrailContext noTrailHome)
+    {
+        var noTrailKey = NoTrailSource;
+        _registry.Setup(r => r.TryGetDataSourceKey(NoTrailHomeType, out noTrailKey)).Returns(true);
+        _dbContextFactory.Setup(f => f.GetDbContext(NoTrailSource)).Returns(noTrailHome);
+    }
+
+    /// <summary>A factory in which neither the entity's own source nor Default maps the trail table.</summary>
+    private static IDbContextFactory CreateFactory(NoTrailContext noTrailHome, NoTrailContext noTrailDefault)
+    {
+        var factory = new Mock<IDbContextFactory>();
+        factory.Setup(f => f.GetDbContext(NoTrailSource)).Returns(noTrailHome);
+        factory.Setup(f => f.GetDbContext(DefaultSource)).Returns(noTrailDefault);
+        return factory.Object;
+    }
+
     private static IOptions<AuditTrailSettings> EnabledSettings() =>
         Options.Create(new AuditTrailSettings { Enabled = true, DataSource = DataSource.Sqlite });
 
@@ -139,5 +235,56 @@ public sealed class AuditTrailPerSourceTests : IDisposable
         });
 
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// A relational context whose model has no <see cref="AuditTrailEntry"/>: a database built with
+    /// the trail off. It maps one ordinary entity so the model is not empty.
+    /// </summary>
+    private sealed class NoTrailContext : ApplicationDbContext
+    {
+        private NoTrailContext(DbContextOptions<NoTrailContext> options, IServiceProvider serviceProvider)
+            : base(options, serviceProvider, new NullAssemblyProvider(), TestPhysicalDataSources.Sqlite())
+        {
+        }
+
+        public static NoTrailContext Create()
+        {
+            var services = new ServiceCollection();
+            services.AddSingleton(new AuditSaveChangesInterceptor(TimeProvider.System));
+            services.AddSingleton(_ =>
+            {
+                var dispatcher = new Mock<IDomainEventDispatcher>();
+                var logger = new Mock<ILogger<DomainEventSaveChangesInterceptor>>();
+                var outboxSignal = new Mock<IOutboxSignal>();
+                return new DomainEventSaveChangesInterceptor(dispatcher.Object, logger.Object, outboxSignal.Object, timeProvider: TimeProvider.System);
+            });
+            services.AddSingleton<IEntityDataSourceRegistry>(new EmptyEntityDataSourceRegistry());
+
+            var options = new DbContextOptionsBuilder<NoTrailContext>()
+                .UseSqlite("DataSource=:memory:")
+                .Options;
+
+            var context = new NoTrailContext(options, services.BuildServiceProvider());
+            context.Database.OpenConnection();
+            context.Database.EnsureCreated();
+            return context;
+        }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            ArgumentNullException.ThrowIfNull(modelBuilder);
+
+            modelBuilder.Entity<PlainThing>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Id).ValueGeneratedNever();
+            });
+        }
+    }
+
+    private sealed class NullAssemblyProvider : IEntityConfigurationAssemblyProvider
+    {
+        public IReadOnlyList<Assembly> GetConfigurationAssemblies() => [];
     }
 }
