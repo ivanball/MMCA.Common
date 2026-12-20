@@ -541,6 +541,7 @@ MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.Depen
 MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddApplicationProfiling() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddCommandRequestValidator<TCommand, TRequest>() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddEntityCrud<TEntity, TEntityDTO, TIdentifierType, TCreateRequest, TUpdateRequest>() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddEntityRestore<TEntity, TEntityDTO, TIdentifierType>() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddEntityUpdate<TCommand, TEntity, TEntityDTO, TIdentifierType, TUpdateRequest>() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddEntityUpdateVerb<TEntity, TEntityDTO, TIdentifierType, TUpdateRequest, TApplier>() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Application.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddEventUpcaster<TSource, TTarget, TUpcaster>() -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
@@ -1346,6 +1347,26 @@ MMCA.Common.Application.UseCases.Crud.MutationContext.SkipSave() -> void
 MMCA.Common.Application.UseCases.Crud.MutationContext.TryGet<TValue>(string! key, out TValue value) -> bool
 MMCA.Common.Application.UseCases.Crud.RemoveChildEntityHandlerBase<TCommand, TParent, TIdentifierType>
 MMCA.Common.Application.UseCases.Crud.RemoveChildEntityHandlerBase<TCommand, TParent, TIdentifierType>.RemoveChildEntityHandlerBase(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork) -> void
+MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesHandler<TEntity, TEntityDTO, TIdentifierType>
+MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesHandler<TEntity, TEntityDTO, TIdentifierType>.GetRemovedEntitiesHandler(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, MMCA.Common.Application.Interfaces.Mapping.IEntityDTOMapper<TEntity!, TEntityDTO, TIdentifierType>! mapper) -> void
+MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesHandler<TEntity, TEntityDTO, TIdentifierType>.HandleAsync(MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity!, TEntityDTO, TIdentifierType>! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Abstractions.PagedCollectionResult<MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>!>!>!>!
+MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>
+MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>.Deconstruct(out int Page, out int PageSize) -> void
+MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>.GetRemovedEntitiesQuery(int Page = 1, int PageSize = 50) -> void
+MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>.Page.get -> int
+MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>.Page.init -> void
+MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>.PageSize.get -> int
+MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>.PageSize.init -> void
+MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>
+MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.<Clone>$() -> MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>!
+MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.Deconstruct(out TIdentifierType Id) -> void
+MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.Equals(MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>? other) -> bool
+MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.Id.get -> TIdentifierType
+MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.Id.init -> void
+MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.RestoreEntityCommand(TIdentifierType Id) -> void
+MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityHandler<TEntity, TIdentifierType>
+MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityHandler<TEntity, TIdentifierType>.RestoreEntityHandler(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork) -> void
+MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityHandler<TEntity, TIdentifierType>.UnitOfWork.get -> MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork!
 MMCA.Common.Application.UseCases.Crud.Scoping.EntityScope
 MMCA.Common.Application.UseCases.Crud.Scoping.IEntityScopeProvider<TEntity, TIdentifierType>
 MMCA.Common.Application.UseCases.Crud.Scoping.IEntityScopeProvider<TEntity, TIdentifierType>.GetScopeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<MMCA.Common.Domain.Specifications.Specification<TEntity!, TIdentifierType>?>
@@ -1825,6 +1846,7 @@ const MMCA.Common.Application.Services.Filtering.QueryFilterService.MaxFilters =
 const MMCA.Common.Application.Services.Navigation.NavigationLoader.MaxChildRowsPerLoad = 10000 -> int
 const MMCA.Common.Application.Services.Query.EntityQueryPipeline.MaxUnboundedResultLimit = 1000 -> int
 const MMCA.Common.Application.Services.Query.QueryFieldContract.MaxNavigationDepth = 3 -> int
+const MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesHandler<TEntity, TEntityDTO, TIdentifierType>.MaxPageSize = 500 -> int
 const MMCA.Common.Application.Users.UseCases.ExportUserData.ExportUserDataHandlerBase<TUser, TQuery>.CurrentFormatVersion = "1.0" -> string!
 const MMCA.Common.Application.Users.UseCases.ExportUserData.ExportUserDataHandlerBase<TUser, TQuery>.ExportedAuditOperation = "Exported" -> string!
 const MMCA.Common.Application.Users.UseCases.ExportUserData.RefreshSessionUserDataExportSection.Name = "SignInSessions" -> string!
@@ -1927,6 +1949,12 @@ override MMCA.Common.Application.UseCases.CqrsContractMismatch.ToString() -> str
 override MMCA.Common.Application.UseCases.Crud.DeleteEntityCommand<TEntity, TIdentifierType>.Equals(object? obj) -> bool
 override MMCA.Common.Application.UseCases.Crud.DeleteEntityCommand<TEntity, TIdentifierType>.GetHashCode() -> int
 override MMCA.Common.Application.UseCases.Crud.DeleteEntityCommand<TEntity, TIdentifierType>.ToString() -> string!
+override MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>.Equals(object? obj) -> bool
+override MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>.GetHashCode() -> int
+override MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>.ToString() -> string!
+override MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.Equals(object? obj) -> bool
+override MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.GetHashCode() -> int
+override MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.ToString() -> string!
 override MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>.EqualityContract.get -> System.Type!
 override MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>.Equals(object? obj) -> bool
 override MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>.GetHashCode() -> int
@@ -2036,6 +2064,7 @@ static MMCA.Common.Application.DependencyInjection.AddApplicationDecorators(this
 static MMCA.Common.Application.DependencyInjection.AddApplicationProfiling(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Application.DependencyInjection.AddCommandRequestValidator<TCommand, TRequest>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Application.DependencyInjection.AddEntityCrud<TEntity, TEntityDTO, TIdentifierType, TCreateRequest, TUpdateRequest>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static MMCA.Common.Application.DependencyInjection.AddEntityRestore<TEntity, TEntityDTO, TIdentifierType>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Application.DependencyInjection.AddEntityUpdate<TCommand, TEntity, TEntityDTO, TIdentifierType, TUpdateRequest>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Application.DependencyInjection.AddEntityUpdateVerb<TEntity, TEntityDTO, TIdentifierType, TUpdateRequest, TApplier>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static MMCA.Common.Application.DependencyInjection.AddEventUpcaster<TSource, TTarget, TUpcaster>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
@@ -2134,6 +2163,8 @@ static MMCA.Common.Application.UseCases.CqrsContractMismatch.operator !=(MMCA.Co
 static MMCA.Common.Application.UseCases.CqrsContractMismatch.operator ==(MMCA.Common.Application.UseCases.CqrsContractMismatch? left, MMCA.Common.Application.UseCases.CqrsContractMismatch? right) -> bool
 static MMCA.Common.Application.UseCases.Crud.DeleteEntityCommand<TEntity, TIdentifierType>.operator !=(MMCA.Common.Application.UseCases.Crud.DeleteEntityCommand<TEntity, TIdentifierType>? left, MMCA.Common.Application.UseCases.Crud.DeleteEntityCommand<TEntity, TIdentifierType>? right) -> bool
 static MMCA.Common.Application.UseCases.Crud.DeleteEntityCommand<TEntity, TIdentifierType>.operator ==(MMCA.Common.Application.UseCases.Crud.DeleteEntityCommand<TEntity, TIdentifierType>? left, MMCA.Common.Application.UseCases.Crud.DeleteEntityCommand<TEntity, TIdentifierType>? right) -> bool
+static MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.operator !=(MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>? left, MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>? right) -> bool
+static MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>.operator ==(MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>? left, MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity, TIdentifierType>? right) -> bool
 static MMCA.Common.Application.UseCases.Crud.Scoping.EntityScope.ById<TEntity, TIdentifierType>(MMCA.Common.Domain.Specifications.Specification<TEntity!, TIdentifierType>! scope, TIdentifierType id) -> System.Linq.Expressions.Expression<System.Func<TEntity!, bool>!>!
 static MMCA.Common.Application.UseCases.Crud.Scoping.EntityScope.GetAsync<TEntity, TIdentifierType>(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<MMCA.Common.Domain.Specifications.Specification<TEntity!, TIdentifierType>?>
 static MMCA.Common.Application.UseCases.Crud.Scoping.EntityScope.LoadAsync<TEntity, TIdentifierType>(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IRepository<TEntity!, TIdentifierType>! repository, TIdentifierType id, System.Collections.Generic.IEnumerable<string!>! includes, bool asTracking, System.Func<System.Threading.Tasks.Task<TEntity?>!>! unscopedLoad, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TEntity?>!
@@ -2238,6 +2269,12 @@ virtual MMCA.Common.Application.UseCases.Crud.MutateEntityHandlerCore<TCommand, 
 virtual MMCA.Common.Application.UseCases.Crud.MutateEntityHandlerCore<TCommand, TEntity, TIdentifierType>.OnMutatedAsync(TEntity! entity, TCommand command, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 virtual MMCA.Common.Application.UseCases.Crud.MutateEntityHandlerCore<TCommand, TEntity, TIdentifierType>.RowVersion(TCommand command) -> byte[]?
 virtual MMCA.Common.Application.UseCases.Crud.MutateEntityPayloadHandlerBase<TCommand, TEntity, TIdentifierType, TResultPayload>.HandleAsync(TCommand command, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<TResultPayload>!>!
+virtual MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityHandler<TEntity, TIdentifierType>.HandleAsync(MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity!, TIdentifierType>! command, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
+virtual MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityHandler<TEntity, TIdentifierType>.HandlerName.get -> string!
+virtual MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityHandler<TEntity, TIdentifierType>.Includes.get -> System.Collections.Generic.IEnumerable<string!>!
+virtual MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityHandler<TEntity, TIdentifierType>.LoadAsync(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IRepository<TEntity!, TIdentifierType>! repository, MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity!, TIdentifierType>! command, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TEntity?>!
+virtual MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityHandler<TEntity, TIdentifierType>.LogRestored(TEntity! entity, MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity!, TIdentifierType>! command) -> void
+virtual MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityHandler<TEntity, TIdentifierType>.OnRestoringAsync(TEntity! entity, MMCA.Common.Application.UseCases.Crud.Restore.RestoreEntityCommand<TEntity!, TIdentifierType>! command, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
 virtual MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType>.<Clone>$() -> MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType>!
 virtual MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType>.EqualityContract.get -> System.Type!
 virtual MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType>.Equals(MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType>? other) -> bool
@@ -2269,6 +2306,8 @@ virtual MMCA.Common.Application.Users.UseCases.TwoFactor.BeginTwoFactorEnrollmen
 virtual MMCA.Common.Application.Users.UseCases.TwoFactor.ConfirmTwoFactorEnrollmentHandlerBase<TCommand>.HandlerName.get -> string!
 virtual MMCA.Common.Application.Users.UseCases.TwoFactor.DisableTwoFactorHandlerBase<TCommand>.HandlerName.get -> string!
 virtual MMCA.Common.Application.Users.UseCases.TwoFactor.RegenerateRecoveryCodesHandlerBase<TCommand>.HandlerName.get -> string!
+~MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>.<Clone>$() -> MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>!
+~MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>.Equals(MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>? other) -> bool
 ~MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>.UpdateEntityCommand(MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>! original) -> void
 ~override MMCA.Common.Application.Interfaces.Infrastructure.Notifications.NativePushPlatformCounts.Equals(object obj) -> bool
 ~override MMCA.Common.Application.Interfaces.Infrastructure.Notifications.NativePushPlatformCounts.ToString() -> string
@@ -2276,6 +2315,8 @@ virtual MMCA.Common.Application.Users.UseCases.TwoFactor.RegenerateRecoveryCodes
 ~override MMCA.Common.Application.Services.Query.PageWindow.Equals(object obj) -> bool
 ~override MMCA.Common.Application.Services.Query.PageWindow.ToString() -> string
 ~override MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>.<Clone>$() -> MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>!
+~static MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>.operator !=(MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>? left, MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>? right) -> bool
+~static MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>.operator ==(MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>? left, MMCA.Common.Application.UseCases.Crud.Restore.GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>? right) -> bool
 ~static MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>.operator !=(MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>? left, MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>? right) -> bool
 ~static MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>.operator ==(MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>? left, MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>? right) -> bool
 ~virtual MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>.Equals(MMCA.Common.Application.UseCases.Crud.UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier>? other) -> bool
