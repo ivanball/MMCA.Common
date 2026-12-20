@@ -790,4 +790,7 @@
   <data name="SendPushNotification.ScopeKey.Invalid" xml:space="preserve">
     <value>La clave de ámbito de la notificación debe tener el formato event:{id} o session:{id}.</value>
   </data>
+  <data name="Restore.RowScopeRequired" xml:space="preserve">
+    <value>Los registros eliminados no están disponibles: no hay un alcance de filas registrado para estos datos y el controlador no ha optado por servirlos sin alcance.</value>
+  </data>
 </root>

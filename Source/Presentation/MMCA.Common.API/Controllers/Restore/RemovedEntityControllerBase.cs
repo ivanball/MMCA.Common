@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using MMCA.Common.API.Idempotency;
+using MMCA.Common.API.Scoping;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.UseCases.Crud.Restore;
 using MMCA.Common.Domain.Entities;
@@ -18,7 +19,8 @@ namespace MMCA.Common.API.Controllers.Restore;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A derived controller supplies the route, the API version and the permission, and nothing else:
+/// A derived controller supplies the route, the API version, the permission and, for an aggregate
+/// with no registered row scope, the explicit opt-in:
 /// </para>
 /// <code>
 /// [Route("Products/Removed")]
@@ -27,15 +29,21 @@ namespace MMCA.Common.API.Controllers.Restore;
 /// public sealed class RemovedProductsController(
 ///     IQueryHandler&lt;GetRemovedEntitiesQuery&lt;Product, ProductDTO, ProductIdentifierType&gt;, Result&lt;PagedCollectionResult&lt;RemovedEntityDTO&lt;ProductDTO&gt;&gt;&gt;&gt; removedHandler,
 ///     ICommandHandler&lt;RestoreEntityCommand&lt;Product, ProductIdentifierType&gt;, Result&gt; restoreHandler)
-///     : RemovedEntityControllerBase&lt;Product, ProductDTO, ProductIdentifierType&gt;(removedHandler, restoreHandler);
+///     : RemovedEntityControllerBase&lt;Product, ProductDTO, ProductIdentifierType&gt;(removedHandler, restoreHandler)
+/// {
+///     // Only when no IEntityScopeProvider is registered for Product: every products:manage caller
+///     // may see every removed product.
+///     protected override bool AllowUnscopedRestore =&gt; true;
+/// }
 /// </code>
 /// <para>
 /// <b>Route contract.</b> <c>GET {prefix}?page={p}&amp;pageSize={s}</c> answers a
 /// <see cref="PagedCollectionResult{T}"/> of <see cref="RemovedEntityDTO{TEntityDTO}"/>;
 /// <c>POST {prefix}/{id}/restore</c> answers 204, a 404 for an id that is missing or outside the
-/// caller's scope, and the aggregate's own refusal for a row that is not removed or that an
-/// invariant refuses. The restore honors the <c>Idempotency-Key</c> header like every other
-/// framework write that creates or revives a resource.
+/// caller's scope, a 403 when no row scope is registered and the controller has not opted in, and
+/// the aggregate's own refusal for a row that is not removed or that an invariant refuses. The
+/// restore honors the <c>Idempotency-Key</c> header like every other framework write that creates
+/// or revives a resource.
 /// </para>
 /// <para>
 /// <b>Registration.</b> <c>AddEntityRestore&lt;TEntity, TEntityDTO, TIdentifierType&gt;()</c>
@@ -48,11 +56,13 @@ namespace MMCA.Common.API.Controllers.Restore;
 /// the permission attribute is not optional.
 /// </para>
 /// <para>
-/// <b>Row scope.</b> This controller is separate from the aggregate's own controller and does not see
-/// a row scope declared there by overriding <c>GetReadSpecificationAsync</c> or
+/// <b>Row scope: fail-closed.</b> This controller is separate from the aggregate's own controller and
+/// does not see a row scope declared there by overriding <c>GetReadSpecificationAsync</c> or
 /// <c>GetExportSpecification</c>. The handlers apply the scope of a registered
-/// <c>IEntityScopeProvider</c> only; with none registered, every caller the permission admits reads
-/// and restores every removed row of the tenant.
+/// <c>IEntityScopeProvider</c> only. With none registered, both actions answer 403
+/// <see cref="RowScopeRequiredErrorCode"/> and call no handler, unless the derived controller
+/// overrides <see cref="AllowUnscopedRestore"/> to say that every caller its permission admits may
+/// read and restore every removed row of the tenant.
 /// </para>
 /// </remarks>
 /// <typeparam name="TEntity">The aggregate root entity type.</typeparam>
@@ -71,6 +81,33 @@ public abstract class RemovedEntityControllerBase<TEntity, TEntityDTO, TIdentifi
     where TEntityDTO : IBaseDTO<TIdentifierType>
     where TIdentifierType : notnull
 {
+    /// <summary>
+    /// Error code of the 403 both actions answer when no row scope is registered for the aggregate and
+    /// the controller has not opted in through <see cref="AllowUnscopedRestore"/>.
+    /// </summary>
+    public const string RowScopeRequiredErrorCode = "Restore.RowScopeRequired";
+
+    /// <summary>
+    /// Gets a value indicating whether the removed rows may be read and restored when NO
+    /// <c>IEntityScopeProvider</c> is registered for the aggregate. Defaults to <see langword="false"/>:
+    /// both actions are fail-closed, so a controller that never said who may see the removed rows
+    /// answers 403 <see cref="RowScopeRequiredErrorCode"/> without calling a handler.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Override it to <see langword="true"/> only for an aggregate whose removed rows are genuinely
+    /// visible to every caller the controller's permission admits (a catalog, reference data, an
+    /// admin-only table). It is read per request, so it may depend on the principal.
+    /// </para>
+    /// <para>
+    /// Why the default refuses: this controller is separate from the aggregate's own controller, so a
+    /// row scope declared there by overriding a read hook cannot be seen here. Without this gate an
+    /// aggregate scoped that way would hand every removed row of the tenant to any caller holding the
+    /// restore permission. A registered provider is always honored and never consults this property.
+    /// </para>
+    /// </remarks>
+    protected virtual bool AllowUnscopedRestore => false;
+
     /// <summary>
     /// Gets the removed-rows query handler, for a derived controller that overrides
     /// <see cref="GetRemovedAsync"/>.
@@ -102,6 +139,11 @@ public abstract class RemovedEntityControllerBase<TEntity, TEntityDTO, TIdentifi
         [Range(1, 500)] int pageSize = 50,
         CancellationToken cancellationToken = default)
     {
+        if (RefuseUnscoped(nameof(GetRemovedAsync)) is { } refusal)
+        {
+            return refusal;
+        }
+
         var result = await RemovedHandler
             .HandleAsync(new GetRemovedEntitiesQuery<TEntity, TEntityDTO, TIdentifierType>(page, pageSize), cancellationToken)
             .ConfigureAwait(false);
@@ -130,6 +172,11 @@ public abstract class RemovedEntityControllerBase<TEntity, TEntityDTO, TIdentifi
         TIdentifierType id,
         CancellationToken cancellationToken = default)
     {
+        if (RefuseUnscoped(nameof(RestoreAsync)) is { } refusal)
+        {
+            return refusal;
+        }
+
         var result = await RestoreHandler
             .HandleAsync(new RestoreEntityCommand<TEntity, TIdentifierType>(id), cancellationToken)
             .ConfigureAwait(false);
@@ -137,5 +184,28 @@ public abstract class RemovedEntityControllerBase<TEntity, TEntityDTO, TIdentifi
         return result.IsFailure
             ? HandleFailure(result.Errors)
             : NoContent();
+    }
+
+    /// <summary>
+    /// The fail-closed gate both actions run before their handler: no registered scope provider and
+    /// no opt-in means a 403, never the whole table.
+    /// </summary>
+    /// <param name="action">The refusing action, reported as the error's source.</param>
+    /// <returns>The 403 Problem Details result, or <see langword="null"/> to proceed.</returns>
+    private ObjectResult? RefuseUnscoped(string action)
+    {
+        if (EntityReadScope.HandlersApplyScope<TEntity, TIdentifierType>(HttpContext) || AllowUnscopedRestore)
+        {
+            return null;
+        }
+
+        return HandleFailure(
+        [
+            Error.Forbidden(
+                RowScopeRequiredErrorCode,
+                "Removed records are not available: no row scope is registered for this data and the controller has not opted in to serve it unscoped.",
+                action,
+                typeof(TEntity).Name),
+        ]);
     }
 }

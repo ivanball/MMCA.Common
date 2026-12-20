@@ -133,8 +133,10 @@ public static partial class DependencyInjection
         /// <b>Row scope.</b> Both handlers apply the scope of a registered
         /// <c>IEntityScopeProvider</c> and no other. An aggregate whose
         /// row scope is declared only by overriding a read hook on its controller has no scope here:
-        /// register that rule as a provider before calling this, or every caller the restore
-        /// permission admits sees and restores every removed row of the tenant.
+        /// register that rule as a provider before calling this. <c>RemovedEntityControllerBase</c>
+        /// refuses to serve an aggregate with no registered provider unless the derived controller
+        /// opts in (<c>AllowUnscopedRestore</c>); a caller that sends the command or the query
+        /// directly has no such gate.
         /// </para>
         /// <para>
         /// The endpoints are mounted by deriving a one-line controller from
