@@ -42,9 +42,10 @@ namespace MMCA.Common.API.Controllers.Administration;
 /// value. No refusal reaches the reader.
 /// </para>
 /// <para>
-/// <c>AddAuditTrail(configuration)</c> registers the reader. The reader reads the host's Default
-/// database, so each database-per-service host mounts its own derived controller for the entities it
-/// owns. The class-level <see cref="AdministrationPermissions.ViewAuditTrail"/> gate applies to every
+/// <c>AddAuditTrail(configuration)</c> registers the reader. The reader reads each entity's
+/// history from the database that holds the entity, so one derived controller serves entities held
+/// in different databases of the same host; a database-per-service host still mounts its own derived
+/// controller, for the entities it owns. The class-level <see cref="AdministrationPermissions.ViewAuditTrail"/> gate applies to every
 /// derived controller, so a forgotten attribute denies rather than exposes.
 /// </para>
 /// </remarks>

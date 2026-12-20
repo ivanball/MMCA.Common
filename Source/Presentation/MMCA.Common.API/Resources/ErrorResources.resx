@@ -790,4 +790,7 @@
   <data name="SendPushNotification.ScopeKey.Invalid" xml:space="preserve">
     <value>Notification scope key must have the form event:{id} or session:{id}.</value>
   </data>
+  <data name="Restore.RowScopeRequired" xml:space="preserve">
+    <value>Removed records are not available: no row scope is registered for this data and the controller has not opted in to serve it unscoped.</value>
+  </data>
 </root>

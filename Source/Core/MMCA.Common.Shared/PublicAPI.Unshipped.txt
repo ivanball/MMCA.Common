@@ -1,1 +1,16 @@
 #nullable enable
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.<Clone>$() -> MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>!
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.DeletedBy.get -> int?
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.DeletedBy.init -> void
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.DeletedOn.get -> System.DateTime?
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.DeletedOn.init -> void
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.Equals(MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>? other) -> bool
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.Item.get -> TEntityDTO
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.Item.init -> void
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.RemovedEntityDTO() -> void
+override MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.Equals(object? obj) -> bool
+override MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.GetHashCode() -> int
+override MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.ToString() -> string!
+static MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.operator !=(MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>? left, MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>? right) -> bool
+static MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.operator ==(MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>? left, MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>? right) -> bool

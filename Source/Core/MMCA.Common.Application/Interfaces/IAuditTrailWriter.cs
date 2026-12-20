@@ -17,8 +17,10 @@ namespace MMCA.Common.Application.Interfaces;
 /// Always registered by <c>AddInfrastructure</c> and inert until the trail is on: with
 /// <c>AuditTrail:Enabled</c> false, or in a host that never called <c>AddAuditTrail</c> (so the
 /// trail table is not in the model), a call records nothing and touches no database. Rows go to the
-/// database <see cref="IAuditTrailReader"/> reads (the <c>Default</c> source of the engine named
-/// by <c>AuditTrail:DataSource</c>), so what is written here is what the history endpoint shows.
+/// database <see cref="IAuditTrailReader"/> reads for the same entity type (the database that holds
+/// the entity when the type name is an entity's full CLR type name; otherwise the <c>Default</c>
+/// source of the engine named by <c>AuditTrail:DataSource</c>), so what is written here is what the
+/// history endpoint shows.
 /// </para>
 /// </remarks>
 public interface IAuditTrailWriter
