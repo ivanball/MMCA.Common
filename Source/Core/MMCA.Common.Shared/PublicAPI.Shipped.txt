@@ -672,6 +672,16 @@ MMCA.Common.Shared.DTOs.IBaseDTO<TIdentifierType>.Id.init -> void
 MMCA.Common.Shared.DTOs.IConcurrencyAware
 MMCA.Common.Shared.DTOs.IConcurrencyAware.RowVersion.get -> byte[]!
 MMCA.Common.Shared.DTOs.IConcurrencyAware.RowVersion.init -> void
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.<Clone>$() -> MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>!
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.DeletedBy.get -> int?
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.DeletedBy.init -> void
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.DeletedOn.get -> System.DateTime?
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.DeletedOn.init -> void
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.Equals(MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>? other) -> bool
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.Item.get -> TEntityDTO
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.Item.init -> void
+MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.RemovedEntityDTO() -> void
 MMCA.Common.Shared.FeatureFlags.FeatureFlagAttribute
 MMCA.Common.Shared.FeatureFlags.FeatureFlagAttribute.FeatureFlagAttribute(MMCA.Common.Shared.FeatureFlags.FeatureFlagLifetime lifetime) -> void
 MMCA.Common.Shared.FeatureFlags.FeatureFlagAttribute.Lifetime.get -> MMCA.Common.Shared.FeatureFlags.FeatureFlagLifetime
@@ -1281,6 +1291,9 @@ override MMCA.Common.Shared.Concurrency.KeyedSemaphoreStripe.Releaser.GetHashCod
 override MMCA.Common.Shared.DTOs.BaseLookup<TIdentifierType>.Equals(object? obj) -> bool
 override MMCA.Common.Shared.DTOs.BaseLookup<TIdentifierType>.GetHashCode() -> int
 override MMCA.Common.Shared.DTOs.BaseLookup<TIdentifierType>.ToString() -> string!
+override MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.Equals(object? obj) -> bool
+override MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.GetHashCode() -> int
+override MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.ToString() -> string!
 override MMCA.Common.Shared.FeatureFlags.FeatureFlagDescriptor.Equals(object? obj) -> bool
 override MMCA.Common.Shared.FeatureFlags.FeatureFlagDescriptor.GetHashCode() -> int
 override MMCA.Common.Shared.FeatureFlags.FeatureFlagDescriptor.ToString() -> string!
@@ -1534,6 +1547,8 @@ static MMCA.Common.Shared.Concurrency.KeyedSemaphoreStripe.Releaser.operator ==(
 static MMCA.Common.Shared.Conventions.ModuleNameConventions.GetModuleName(System.Type! type) -> string?
 static MMCA.Common.Shared.DTOs.BaseLookup<TIdentifierType>.operator !=(MMCA.Common.Shared.DTOs.BaseLookup<TIdentifierType>? left, MMCA.Common.Shared.DTOs.BaseLookup<TIdentifierType>? right) -> bool
 static MMCA.Common.Shared.DTOs.BaseLookup<TIdentifierType>.operator ==(MMCA.Common.Shared.DTOs.BaseLookup<TIdentifierType>? left, MMCA.Common.Shared.DTOs.BaseLookup<TIdentifierType>? right) -> bool
+static MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.operator !=(MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>? left, MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>? right) -> bool
+static MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>.operator ==(MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>? left, MMCA.Common.Shared.DTOs.RemovedEntityDTO<TEntityDTO>? right) -> bool
 static MMCA.Common.Shared.FeatureFlags.FeatureFlagAttribute.TryParseRemoveBy(string? removeBy, out System.DateOnly date) -> bool
 static MMCA.Common.Shared.FeatureFlags.FeatureFlagDescriptor.operator !=(MMCA.Common.Shared.FeatureFlags.FeatureFlagDescriptor? left, MMCA.Common.Shared.FeatureFlags.FeatureFlagDescriptor? right) -> bool
 static MMCA.Common.Shared.FeatureFlags.FeatureFlagDescriptor.operator ==(MMCA.Common.Shared.FeatureFlags.FeatureFlagDescriptor? left, MMCA.Common.Shared.FeatureFlags.FeatureFlagDescriptor? right) -> bool
