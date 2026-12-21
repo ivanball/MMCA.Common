@@ -57,6 +57,7 @@ public sealed class OwnerRoutedTwoDatabaseSqlServerTests : IAsyncLifetime
 {
     private const string DatabaseA = "MmcaOwnerRoutedA";
     private const string DatabaseB = "MmcaOwnerRoutedB";
+    private const string DefaultDatabase = "MmcaOwnerRoutedDefault";
 
     // Same pinned image as SQLServerPersistenceTests, so the tier moves as one when the pin is bumped.
     private readonly MsSqlContainer _sqlServer = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04").Build();
@@ -77,7 +78,7 @@ public sealed class OwnerRoutedTwoDatabaseSqlServerTests : IAsyncLifetime
         await using (var master = new SqlConnection(_sqlServer.GetConnectionString()))
         {
             await master.OpenAsync(ct);
-            foreach (var database in new[] { DatabaseA, DatabaseB })
+            foreach (var database in new[] { DatabaseA, DatabaseB, DefaultDatabase })
             {
                 await using var create = master.CreateCommand();
                 create.CommandText = "CREATE DATABASE " + database;
@@ -85,8 +86,10 @@ public sealed class OwnerRoutedTwoDatabaseSqlServerTests : IAsyncLifetime
             }
         }
 
-        // The top-level string names a database nobody creates: no entity of this proof maps to Default.
-        var connectionStrings = new ConnectionStringSettings { SQLServerConnectionString = ConnectionString("MmcaOwnerRoutedUnused") };
+        // No entity of this proof maps to Default, but its database has to exist: an ITransactional
+        // command that runs before any repository call begins its unit on the Default source
+        // (DbContextFactory.ExecuteInTransactionAsync takes the execution strategy from it).
+        var connectionStrings = new ConnectionStringSettings { SQLServerConnectionString = ConnectionString(DefaultDatabase) };
         var dataSources = new DataSourcesSettings(new Dictionary<string, DataSourceEntrySettings>(StringComparer.Ordinal)
         {
             ["SourceA"] = new() { SQLServerConnectionString = ConnectionString(DatabaseA) },

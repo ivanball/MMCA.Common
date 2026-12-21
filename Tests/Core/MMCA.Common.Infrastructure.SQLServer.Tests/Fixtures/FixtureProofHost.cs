@@ -99,7 +99,11 @@ internal sealed class FixtureProofDatabaseCreator(IConfiguration configuration, 
         {
             await connection.OpenAsync(cancellationToken);
             await using var create = connection.CreateCommand();
-            create.CommandText = "IF DB_ID(@database) IS NULL EXEC(N'CREATE DATABASE ' + QUOTENAME(@database))";
+            // EXEC(...) takes string literals and variables only, never a function call, so the
+            // quoted statement is built into a variable first.
+            create.CommandText =
+                "DECLARE @statement nvarchar(max) = N'CREATE DATABASE ' + QUOTENAME(@database); " +
+                "IF DB_ID(@database) IS NULL EXEC(@statement)";
             create.Parameters.AddWithValue("@database", database);
             await create.ExecuteNonQueryAsync(cancellationToken);
         }
