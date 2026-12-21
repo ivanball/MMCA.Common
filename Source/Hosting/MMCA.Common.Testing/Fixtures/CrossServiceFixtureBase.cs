@@ -43,6 +43,13 @@ public sealed record CrossServiceDataSource(string LogicalName, string DatabaseN
 /// factory therefore calls <see cref="CrossServiceHostIsolation.IsolateCrossServiceHost{TEntryPoint}"/> from
 /// <c>ConfigureTestServices</c>, which narrows the host to its own modules as in production.
 /// </para>
+/// <para><b>One fixture at a time.</b> The environment this base pushes stays set for the fixture's whole
+/// life, so two fixtures alive at once would overwrite each other's settings. Every fixture of this base and
+/// of <see cref="SqlServerIntegrationTestFixtureBase{TEntryPoint}"/> therefore takes one process-wide gate
+/// in <see cref="InitializeAsync"/> and lets it go in <see cref="DisposeAsync"/>: such fixtures run one after
+/// the other in a process, and a second one alive on the same test class or collection waits until
+/// <see cref="EnvironmentGateTimeout"/> and throws.
+/// </para>
 /// </summary>
 public abstract class CrossServiceFixtureBase : IAsyncLifetime
 {
@@ -57,6 +64,7 @@ public abstract class CrossServiceFixtureBase : IAsyncLifetime
 
     private MsSqlContainer? _sqlContainer;
     private RabbitMqContainer? _rabbitContainer;
+    private bool _holdsEnvironmentGate;
 
     /// <summary>The Testcontainers RabbitMQ AMQP connection string wired into every host's broker.</summary>
     public string RabbitMqConnectionString { get; private set; } = string.Empty;
@@ -74,6 +82,12 @@ public abstract class CrossServiceFixtureBase : IAsyncLifetime
     /// <c>{prefix}.{LogicalName}</c> as its <c>SQLServerMigrationsAssembly</c>, matching production.
     /// </summary>
     protected abstract string MigrationsAssemblyPrefix { get; }
+
+    /// <summary>
+    /// How long <see cref="InitializeAsync"/> waits for another fixture that pushes process environment
+    /// to end before it throws a <see cref="TimeoutException"/> (see the class remarks). Default 30 minutes.
+    /// </summary>
+    protected virtual TimeSpan EnvironmentGateTimeout => TimeSpan.FromMinutes(30);
 
     /// <summary>The SQL Server container's base connection string (server, credentials, master catalog).</summary>
     protected string SqlServerBaseConnectionString =>
@@ -107,21 +121,20 @@ public abstract class CrossServiceFixtureBase : IAsyncLifetime
     /// <inheritdoc />
     public async ValueTask InitializeAsync()
     {
-        (_sqlContainer, _rabbitContainer) = CreateContainers();
-        await Task.WhenAll(_sqlContainer.StartAsync(), _rabbitContainer.StartAsync()).ConfigureAwait(false);
+        await ProcessEnvironmentGate.EnterAsync(GetType(), EnvironmentGateTimeout, TestContext.Current.CancellationToken).ConfigureAwait(false);
+        _holdsEnvironmentGate = true;
 
-        RabbitMqConnectionString = _rabbitContainer.GetConnectionString();
-        await OnContainersStartedAsync().ConfigureAwait(false);
-
-        // Pre-create the databases so no host's EF MigrateAsync issues CREATE DATABASE. CREATE DATABASE
-        // runs BEFORE EF's migration lock (sp_getapplock) is acquired, so a host booted twice (the
-        // real-Kestrel double-boot pattern) would otherwise race itself; with the databases pre-created EF
-        // skips CREATE (Exists() is true) and the migration lock serializes the actual migration run.
-        await CreateDatabasesAsync().ConfigureAwait(false);
-
-        SetSharedEnvironment();
-
-        await BootHostsAsync().ConfigureAwait(false);
+        try
+        {
+            await InitializeHoldingEnvironmentGateAsync().ConfigureAwait(false);
+        }
+        catch
+        {
+            // Put the environment back and let the next fixture in before the exception leaves; the hosts
+            // and containers are still disposed by a later DisposeAsync.
+            LeaveEnvironmentGate();
+            throw;
+        }
     }
 
     /// <inheritdoc />
@@ -129,19 +142,26 @@ public abstract class CrossServiceFixtureBase : IAsyncLifetime
     {
         GC.SuppressFinalize(this);
 
-        await DisposeHostsAsync().ConfigureAwait(false);
-
-        if (_rabbitContainer is not null)
+        try
         {
-            await _rabbitContainer.DisposeAsync().ConfigureAwait(false);
-        }
+            await DisposeHostsAsync().ConfigureAwait(false);
 
-        if (_sqlContainer is not null)
+            if (_rabbitContainer is not null)
+            {
+                await _rabbitContainer.DisposeAsync().ConfigureAwait(false);
+            }
+
+            if (_sqlContainer is not null)
+            {
+                await _sqlContainer.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+        finally
         {
-            await _sqlContainer.DisposeAsync().ConfigureAwait(false);
+            // Without the gate (the initialisation threw, or this is a second dispose) the values this
+            // fixture recorded were already put back, so this restores nothing and releases nothing.
+            LeaveEnvironmentGate();
         }
-
-        RestoreEnvironment();
     }
 
     /// <summary>
@@ -212,6 +232,25 @@ public abstract class CrossServiceFixtureBase : IAsyncLifetime
     private static (MsSqlContainer Sql, RabbitMqContainer Rabbit) CreateContainers() =>
         (new MsSqlBuilder().Build(), new RabbitMqBuilder().Build());
 #pragma warning restore CS0618
+
+    private async Task InitializeHoldingEnvironmentGateAsync()
+    {
+        (_sqlContainer, _rabbitContainer) = CreateContainers();
+        await Task.WhenAll(_sqlContainer.StartAsync(), _rabbitContainer.StartAsync()).ConfigureAwait(false);
+
+        RabbitMqConnectionString = _rabbitContainer.GetConnectionString();
+        await OnContainersStartedAsync().ConfigureAwait(false);
+
+        // Pre-create the databases so no host's EF MigrateAsync issues CREATE DATABASE. CREATE DATABASE
+        // runs BEFORE EF's migration lock (sp_getapplock) is acquired, so a host booted twice (the
+        // real-Kestrel double-boot pattern) would otherwise race itself; with the databases pre-created EF
+        // skips CREATE (Exists() is true) and the migration lock serializes the actual migration run.
+        await CreateDatabasesAsync().ConfigureAwait(false);
+
+        SetSharedEnvironment();
+
+        await BootHostsAsync().ConfigureAwait(false);
+    }
 
     private async Task CreateDatabasesAsync()
     {
@@ -297,5 +336,18 @@ public abstract class CrossServiceFixtureBase : IAsyncLifetime
         }
 
         _originalEnvironment.Clear();
+    }
+
+    // Restores what this fixture recorded and lets the gate go if it holds it. A thrown initialisation
+    // runs this before the exception leaves, so a later dispose finds nothing recorded and no gate held,
+    // and touches neither the environment nor the gate (a second dispose likewise).
+    private void LeaveEnvironmentGate()
+    {
+        RestoreEnvironment();
+        if (_holdsEnvironmentGate)
+        {
+            _holdsEnvironmentGate = false;
+            ProcessEnvironmentGate.Exit();
+        }
     }
 }

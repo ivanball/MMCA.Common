@@ -1,5 +1,7 @@
+using System.Reflection;
 using System.Text.Json;
 using AwesomeAssertions;
+using Microsoft.Data.SqlClient;
 using MMCA.Common.Testing.Fixtures;
 using Xunit;
 
@@ -14,6 +16,17 @@ namespace MMCA.Common.Testing.Tests.Fixtures;
 public sealed class SqlServerIntegrationTestFixtureBaseTests : IDisposable
 {
     private const string TestDatabase = "Server=test;Database=Throwaway_1";
+
+    // Item 6: the host-free entry point of the database-per-source mode (assumed name, see the test).
+    private const string PerSourceEntryPointName = "PushDataSourceDatabaseOverrides";
+
+    private static readonly string[] PerSourceNames = ["Conference", "Engagement"];
+
+    private static readonly string[] PerSourceVariables =
+    [
+        "DataSources__Conference__SQLServerConnectionString",
+        "DataSources__Engagement__SQLServerConnectionString",
+    ];
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"mmca-sqlfixture-{Guid.NewGuid():N}");
 
@@ -136,6 +149,60 @@ public sealed class SqlServerIntegrationTestFixtureBaseTests : IDisposable
             (key, value) => pushed[key] = value, TestDatabase, BaseDirectory);
 
         pushed.Should().BeEmpty();
+    }
+
+    // Item 6 (database per data source, opt-in). The host-free half of the new mode: every declared SQL
+    // Server entry gets a database of its own on the same server, and the per-source strings come back
+    // keyed by source name so the fixture can expose them beside ConnectionString. The entry point does
+    // not exist yet, so it is reached by name; the default mode is pinned by the two tests above.
+    [Fact]
+    public void PushDataSourceDatabaseOverrides_GivesEveryDeclaredSqlServerEntryItsOwnThrowawayDatabase()
+    {
+        const string serverBase = "Server=ci-sql,1433;User Id=sa;Password=secret;TrustServerCertificate=True";
+        const string databaseName = "App_IntegrationTest_0123456789abcdef";
+        WriteManifest(new() { [EntryPointFullName] = ProjectDirectory });
+        WriteSettings(ProjectDirectory, "appsettings.json", """
+            { "ConnectionStrings": { "SQLServerConnectionString": "Server=localhost;Database=App" }, "DataSources": {
+            """ + """
+            "Conference": { "SQLServerConnectionString": "Server=localhost;Database=App_Conference" },
+            """ + """
+            "Engagement": { "SQLServerConnectionString": "Server=localhost;Database=App_Engagement" },
+            """ + """
+            "Reporting": { "PostgreSQLConnectionString": "Host=localhost;Database=reporting" } } }
+            """);
+        var pushed = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var topLevel = CrossServiceFixtureBase.ComposeConnectionString(serverBase, databaseName);
+
+        var entryPoint = typeof(SqlServerIntegrationTestFixtureBase<FakeEntryPoint>).GetMethod(
+            PerSourceEntryPointName,
+            BindingFlags.NonPublic | BindingFlags.Static,
+            [typeof(Action<string, string?>), typeof(string), typeof(string), typeof(string)]);
+        entryPoint.Should().NotBeNull(
+            "item 6 adds an opt-in mode in which each declared DataSources entry gets its own throwaway database, " +
+            "reached without a host through internal static {0}(setEnvironmentVariable, serverBase, databaseName, baseDirectory)",
+            PerSourceEntryPointName);
+
+        var exposed = entryPoint!.Invoke(
+            null,
+            [(Action<string, string?>)((key, value) => pushed[key] = value), serverBase, databaseName, BaseDirectory])
+            .Should().BeAssignableTo<IReadOnlyDictionary<string, string>>().Subject;
+
+        pushed.Keys.Should().BeEquivalentTo(
+            PerSourceVariables,
+            "only the SQL Server entries the host declares get a database; the PostgreSQL entry is left alone");
+        exposed.Keys.Should().BeEquivalentTo(PerSourceNames, "the test reads each database by source name");
+        exposed["Conference"].Should().Be(pushed["DataSources__Conference__SQLServerConnectionString"]);
+        exposed["Engagement"].Should().Be(pushed["DataSources__Engagement__SQLServerConnectionString"]);
+
+        var catalogs = exposed.Values.Select(static value => new SqlConnectionStringBuilder(value).InitialCatalog).ToList();
+        catalogs.Should().OnlyHaveUniqueItems("each source is migrated, reset and dropped on its own database");
+        catalogs.Should().NotContain(databaseName, "the top-level string keeps the fixture's own database");
+        catalogs.Should().AllSatisfy(catalog => catalog.Should().StartWith(
+            databaseName,
+            "a per-source database carries the fixture's unique throwaway name, so two runs on one server never share it"));
+        exposed.Values.Should().NotContain(topLevel);
+        exposed.Values.Should().AllSatisfy(value =>
+            new SqlConnectionStringBuilder(value).DataSource.Should().Be("ci-sql,1433", "every database lives on the configured server"));
     }
 
     private static void WriteSettings(string directory, string fileName, string json) =>

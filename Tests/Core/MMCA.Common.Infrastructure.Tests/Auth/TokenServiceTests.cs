@@ -636,4 +636,87 @@ public sealed class TokenServiceTests : IDisposable
         second.GetPrincipalFromExpiredToken(token).Should().NotBeNull(
             "a token signed with the shared key stays readable by the service still running");
     }
+
+    // The same pair for the other two asymmetric algorithms. PS256 wraps an RSA key like RS256 under a
+    // different algorithm name; ES384 goes through the ECDsa key type, a separate branch of the key wrap.
+    [Fact]
+    public void Ps256_TwoServicesFromTheSameKey_TheSecondSignsAfterTheFirstIsDisposed() =>
+        AssertTheSecondSignsAfterTheFirstIsDisposed(JwtSigningAlgorithm.PS256);
+
+    [Fact]
+    public void Ps256_TwoServicesFromTheSameKey_TheSecondValidatesAfterTheFirstIsDisposed() =>
+        AssertTheSecondValidatesAfterTheFirstIsDisposed(JwtSigningAlgorithm.PS256);
+
+    [Fact]
+    public void Es384_TwoServicesFromTheSameKey_TheSecondSignsAfterTheFirstIsDisposed() =>
+        AssertTheSecondSignsAfterTheFirstIsDisposed(JwtSigningAlgorithm.ES384);
+
+    [Fact]
+    public void Es384_TwoServicesFromTheSameKey_TheSecondValidatesAfterTheFirstIsDisposed() =>
+        AssertTheSecondValidatesAfterTheFirstIsDisposed(JwtSigningAlgorithm.ES384);
+
+    private static void AssertTheSecondSignsAfterTheFirstIsDisposed(JwtSigningAlgorithm algorithm)
+    {
+        var key = GenerateAsymmetricKeyPair(algorithm);
+        using (var first = new TokenService(CreateAsymmetricSettings(algorithm, key), NoPermissions, TimeProvider.System, NullLogger<TokenService>.Instance))
+        {
+            first.GenerateAccessToken(1, "user@test.com", "Manager", "Test User");
+        }
+
+        using var second = new TokenService(CreateAsymmetricSettings(algorithm, key), NoPermissions, TimeProvider.System, NullLogger<TokenService>.Instance);
+
+        var act = () => second.GenerateAccessToken(2, "other@test.com", "Member", "Other User");
+
+        var token = act.Should().NotThrow("the second service owns a live key of its own").Subject;
+        new JwtSecurityTokenHandler().ReadJwtToken(token).Claims
+            .Should().Contain(c => c.Type == JwtRegisteredClaimNames.Sub && c.Value == "2");
+    }
+
+    private static void AssertTheSecondValidatesAfterTheFirstIsDisposed(JwtSigningAlgorithm algorithm)
+    {
+        var key = GenerateAsymmetricKeyPair(algorithm);
+        string token;
+        using (var first = new TokenService(CreateAsymmetricSettings(algorithm, key), NoPermissions, TimeProvider.System, NullLogger<TokenService>.Instance))
+        {
+            token = first.GenerateAccessToken(1, "user@test.com", "Manager", "Test User");
+            first.GetPrincipalFromExpiredToken(token).Should().NotBeNull("the first service reads its own token");
+        }
+
+        using var second = new TokenService(CreateAsymmetricSettings(algorithm, key), NoPermissions, TimeProvider.System, NullLogger<TokenService>.Instance);
+
+        second.GetPrincipalFromExpiredToken(token).Should().NotBeNull(
+            "a token signed with the shared key stays readable by the service still running");
+    }
+
+    // A fresh key per test, so no other test can have put a provider for it in the cache. PS256 takes
+    // an RSA key at the 3072-bit default minimum; ES384 takes a P-384 key (as in
+    // TokenServiceSigningAlgorithmTests).
+    private static (string PrivatePem, string PublicPem) GenerateAsymmetricKeyPair(JwtSigningAlgorithm algorithm)
+    {
+        if (algorithm == JwtSigningAlgorithm.ES384)
+        {
+            using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+            return (ecdsa.ExportPkcs8PrivateKeyPem(), ecdsa.ExportSubjectPublicKeyInfoPem());
+        }
+
+        using var rsa = RSA.Create(3072);
+        return (rsa.ExportPkcs8PrivateKeyPem(), rsa.ExportSubjectPublicKeyInfoPem());
+    }
+
+    private static IOptions<JwtSettings> CreateAsymmetricSettings(JwtSigningAlgorithm algorithm, (string PrivatePem, string PublicPem) key)
+    {
+        var usesEcKey = algorithm == JwtSigningAlgorithm.ES384;
+        return Options.Create(new JwtSettings
+        {
+            SigningAlgorithm = algorithm,
+            RsaPrivateKeyPem = usesEcKey ? null : key.PrivatePem,
+            RsaPublicKeyPem = usesEcKey ? null : key.PublicPem,
+            EcPrivateKeyPem = usesEcKey ? key.PrivatePem : null,
+            EcPublicKeyPem = usesEcKey ? key.PublicPem : null,
+            Issuer = "https://test-issuer",
+            Audience = "test-audience",
+            AccessTokenExpirationMinutes = 30,
+            RefreshTokenExpirationDays = 7,
+        });
+    }
 }

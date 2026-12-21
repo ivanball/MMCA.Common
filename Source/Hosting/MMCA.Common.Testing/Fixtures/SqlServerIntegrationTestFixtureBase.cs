@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Respawn;
@@ -29,7 +30,18 @@ namespace MMCA.Common.Testing.Fixtures;
 /// that declares a <c>SQLServerConnectionString</c> at the same throwaway database. Identical strings
 /// collapse onto one physical source, so migrations, Respawn and the raw-SQL reads through
 /// <see cref="ConnectionString"/> all see one database. A host with no <c>DataSources</c> section gets
-/// nothing extra and the resolver collapses onto the top-level string.
+/// nothing extra and the resolver collapses onto the top-level string. A subclass that overrides
+/// <see cref="UseDatabasePerDataSource"/> to <see langword="true"/> gives each of those entries a throwaway
+/// database of its own on the same server instead (<see cref="DataSourceConnectionStrings"/>); the
+/// top-level string still names <see cref="ConnectionString"/>, and reset and drop cover every database.
+/// </para>
+/// <para>
+/// <b>One fixture at a time.</b> These settings live in the process environment for the fixture's whole
+/// life, so two fixtures alive at once would overwrite each other's. Every fixture of this base and of
+/// <see cref="CrossServiceFixtureBase"/> therefore takes one process-wide gate in
+/// <see cref="InitializeAsync"/> and lets it go in <see cref="DisposeAsync"/>: such fixtures run one after
+/// the other in a process, and a second one alive on the same test class or collection waits until
+/// <see cref="EnvironmentGateTimeout"/> and throws.
 /// </para>
 /// <para>
 /// Subclasses push their host-specific settings (test JWT keys, throttle lifts, faked gRPC edges) via
@@ -38,7 +50,7 @@ namespace MMCA.Common.Testing.Fixtures;
 /// </para>
 /// </summary>
 /// <typeparam name="TEntryPoint">The service host's entry-point type (its <c>Program</c> class).</typeparam>
-public abstract class SqlServerIntegrationTestFixtureBase<TEntryPoint> : IAsyncLifetime, IIntegrationTestFixture
+public abstract partial class SqlServerIntegrationTestFixtureBase<TEntryPoint> : IAsyncLifetime, IIntegrationTestFixture
     where TEntryPoint : class
 {
     private const string TestEnvironmentName = "Testing";
@@ -50,6 +62,10 @@ public abstract class SqlServerIntegrationTestFixtureBase<TEntryPoint> : IAsyncL
     private WebApplicationFactory<TEntryPoint>? _factory;
     private Respawner? _respawner;
     private bool _databaseCreated;
+    private bool _holdsEnvironmentGate;
+
+    // One per per-source database the host created (database-per-source mode only).
+    private readonly List<(string ConnectionString, Respawner Respawner)> _dataSourceRespawners = [];
 
     /// <summary>The HTTP client created when the host first started (used for fixture setup).</summary>
     public HttpClient? Client { get; private set; }
@@ -59,6 +75,14 @@ public abstract class SqlServerIntegrationTestFixtureBase<TEntryPoint> : IAsyncL
     /// raw tables directly (e.g. to assert an integration event landed in the outbox).
     /// </summary>
     public string ConnectionString { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// With <see cref="UseDatabasePerDataSource"/> on, the connection string of each SQL Server
+    /// <c>DataSources</c> entry's own throwaway database, keyed by source name (case-insensitive); empty in
+    /// the default mode. Filled before <see cref="CreateFactory"/> is called.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> DataSourceConnectionStrings { get; private set; } =
+        ReadOnlyDictionary<string, string>.Empty;
 
     /// <summary>
     /// The booted host's root service provider — exposed so cross-service tests can resolve a
@@ -76,60 +100,52 @@ public abstract class SqlServerIntegrationTestFixtureBase<TEntryPoint> : IAsyncL
     /// <summary>Prefix for the throwaway database name (e.g. <c>ADC_IdentityIntegrationTest</c>).</summary>
     protected abstract string DatabaseNamePrefix { get; }
 
+    /// <summary>
+    /// When <see langword="true"/>, each SQL Server <c>DataSources</c> entry the host declares gets its own
+    /// throwaway database, named <c>{database}_{source}</c> on the same server, instead of sharing the
+    /// fixture's database (see <see cref="DataSourceConnectionStrings"/>). Default <see langword="false"/>.
+    /// </summary>
+    protected virtual bool UseDatabasePerDataSource => false;
+
+    /// <summary>
+    /// How long <see cref="InitializeAsync"/> waits for another fixture that pushes process environment
+    /// to end before it throws a <see cref="TimeoutException"/> (see the class remarks). Default 30 minutes.
+    /// </summary>
+    protected virtual TimeSpan EnvironmentGateTimeout => TimeSpan.FromMinutes(30);
+
     /// <inheritdoc />
     public HttpClient CreateClient() => _factory!.CreateClient();
 
     /// <inheritdoc />
     public async ValueTask InitializeAsync()
     {
-        _serverBase = Environment.GetEnvironmentVariable(SqlBaseEnvironmentVariable)
-            ?? @"Server=(localdb)\MSSQLLocalDB;Trusted_Connection=True;TrustServerCertificate=True;";
-        _databaseName = $"{DatabaseNamePrefix}_{Guid.NewGuid():N}";
-        ConnectionString = CrossServiceFixtureBase.ComposeConnectionString(_serverBase, _databaseName);
+        await ProcessEnvironmentGate.EnterAsync(GetType(), EnvironmentGateTimeout, TestContext.Current.CancellationToken).ConfigureAwait(false);
+        _holdsEnvironmentGate = true;
 
-        // ASPNETCORE_ENVIRONMENT=Testing so appsettings.Development.json (localhost DataSources) is skipped.
-        SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", TestEnvironmentName);
-        SetEnvironmentVariable("ConnectionStrings__SQLServerConnectionString", ConnectionString);
-        PushDataSourceOverrides(SetEnvironmentVariable, ConnectionString, AppContext.BaseDirectory);
-        ConfigureTestEnvironment(SetEnvironmentVariable);
-
-        _factory = CreateFactory();
-
-        // Set BEFORE the host builds: the flag means "may exist", not "exists". The drop in
-        // DisposeAsync is IF DB_ID(...) guarded, so dropping a database that was never created is a
-        // no-op, while a host that fails AFTER its migration created the database still gets it
-        // dropped instead of leaking it on the shared server.
-        _databaseCreated = true;
-
-        // Creating the client forces the host to build and run Program.cs's
-        // InitializeDatabaseAsync (Migrate creates the database + applies the module's migrations).
-        Client = _factory.CreateClient();
-
-        var connection = new SqlConnection(ConnectionString);
-        await using (connection.ConfigureAwait(false))
+        try
         {
-            await connection.OpenAsync().ConfigureAwait(false);
-            _respawner = await Respawner.CreateAsync(connection, new RespawnerOptions
-            {
-                DbAdapter = DbAdapter.SqlServer,
-                TablesToIgnore = ["__EFMigrationsHistory"],
-            }).ConfigureAwait(false);
+            await InitializeHoldingEnvironmentGateAsync().ConfigureAwait(false);
+        }
+        catch
+        {
+            // Put the environment back and let the next fixture in before the exception leaves; the factory
+            // and any database the host may have created are still cleaned up by a later DisposeAsync.
+            LeaveEnvironmentGate();
+            throw;
         }
     }
 
     /// <inheritdoc />
     public async Task ResetDatabaseAsync()
     {
-        if (_respawner is null)
+        if (_respawner is not null)
         {
-            return;
+            await ResetAsync(ConnectionString, _respawner).ConfigureAwait(false);
         }
 
-        var connection = new SqlConnection(ConnectionString);
-        await using (connection.ConfigureAwait(false))
+        foreach (var (connectionString, respawner) in _dataSourceRespawners)
         {
-            await connection.OpenAsync().ConfigureAwait(false);
-            await _respawner.ResetAsync(connection).ConfigureAwait(false);
+            await ResetAsync(connectionString, respawner).ConfigureAwait(false);
         }
     }
 
@@ -138,18 +154,26 @@ public abstract class SqlServerIntegrationTestFixtureBase<TEntryPoint> : IAsyncL
     {
         GC.SuppressFinalize(this);
 
-        Client?.Dispose();
-        if (_factory is not null)
+        try
         {
-            await _factory.DisposeAsync().ConfigureAwait(false);
-        }
+            Client?.Dispose();
+            if (_factory is not null)
+            {
+                await _factory.DisposeAsync().ConfigureAwait(false);
+            }
 
-        if (_databaseCreated)
+            if (_databaseCreated)
+            {
+                await DropDatabasesAsync().ConfigureAwait(false);
+                _databaseCreated = false;
+            }
+        }
+        finally
         {
-            await DropDatabaseAsync().ConfigureAwait(false);
+            // Without the gate (the initialisation threw, or this is a second dispose) the values this
+            // fixture recorded were already put back, so this restores nothing and releases nothing.
+            LeaveEnvironmentGate();
         }
-
-        RestoreEnvironment();
     }
 
     /// <summary>Creates the <c>WebApplicationFactory</c> that boots the service host in-process.</summary>
@@ -176,13 +200,99 @@ public abstract class SqlServerIntegrationTestFixtureBase<TEntryPoint> : IAsyncL
         string connectionString,
         string baseDirectory)
     {
+        foreach (var name in ReadDeclaredSqlServerDataSourceNames(baseDirectory))
+        {
+            setEnvironmentVariable($"DataSources__{name}__SQLServerConnectionString", connectionString);
+        }
+    }
+
+    /// <summary>
+    /// Points every SQL Server <c>DataSources</c> entry the host declares at a database of its own,
+    /// <c>{databaseName}_{source}</c> on <paramref name="serverBase"/>, and returns those connection
+    /// strings keyed by source name (the <see cref="UseDatabasePerDataSource"/> mode). Internal so the
+    /// discovery can be exercised against a scratch content root without booting a host.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string> PushDataSourceDatabaseOverrides(
+        Action<string, string?> setEnvironmentVariable,
+        string serverBase,
+        string databaseName,
+        string baseDirectory)
+    {
+        var connectionStrings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in ReadDeclaredSqlServerDataSourceNames(baseDirectory))
+        {
+            var connectionString = CrossServiceFixtureBase.ComposeConnectionString(
+                serverBase,
+                DataSourceDatabaseName(databaseName, name));
+            setEnvironmentVariable($"DataSources__{name}__SQLServerConnectionString", connectionString);
+            connectionStrings[name] = connectionString;
+        }
+
+        return connectionStrings.AsReadOnly();
+    }
+
+    private static IReadOnlyList<string> ReadDeclaredSqlServerDataSourceNames(string baseDirectory)
+    {
         var contentRoot = HostDataSourceDiscovery.ResolveContentRoot(
             typeof(TEntryPoint).Assembly.FullName ?? string.Empty,
             baseDirectory);
 
-        foreach (var name in HostDataSourceDiscovery.ReadSqlServerDataSourceNames(contentRoot, TestEnvironmentName))
+        return HostDataSourceDiscovery.ReadSqlServerDataSourceNames(contentRoot, TestEnvironmentName);
+    }
+
+    private async Task InitializeHoldingEnvironmentGateAsync()
+    {
+        _serverBase = Environment.GetEnvironmentVariable(SqlBaseEnvironmentVariable)
+            ?? @"Server=(localdb)\MSSQLLocalDB;Trusted_Connection=True;TrustServerCertificate=True;";
+        _databaseName = $"{DatabaseNamePrefix}_{Guid.NewGuid():N}";
+        ConnectionString = CrossServiceFixtureBase.ComposeConnectionString(_serverBase, _databaseName);
+
+        // ASPNETCORE_ENVIRONMENT=Testing so appsettings.Development.json (localhost DataSources) is skipped.
+        SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", TestEnvironmentName);
+        SetEnvironmentVariable("ConnectionStrings__SQLServerConnectionString", ConnectionString);
+        if (UseDatabasePerDataSource)
         {
-            setEnvironmentVariable($"DataSources__{name}__SQLServerConnectionString", connectionString);
+            DataSourceConnectionStrings = PushDataSourceDatabaseOverrides(
+                SetEnvironmentVariable,
+                _serverBase,
+                _databaseName,
+                AppContext.BaseDirectory);
+        }
+        else
+        {
+            PushDataSourceOverrides(SetEnvironmentVariable, ConnectionString, AppContext.BaseDirectory);
+        }
+
+        ConfigureTestEnvironment(SetEnvironmentVariable);
+
+        _factory = CreateFactory();
+
+        // Set BEFORE the host builds: the flag means "may exist", not "exists". The drop in
+        // DisposeAsync is IF DB_ID(...) guarded, so dropping a database that was never created is a
+        // no-op, while a host that fails AFTER its migration created the database still gets it
+        // dropped instead of leaking it on the shared server.
+        _databaseCreated = true;
+
+        // Creating the client forces the host to build and run Program.cs's
+        // InitializeDatabaseAsync (Migrate creates the database + applies the module's migrations).
+        Client = _factory.CreateClient();
+
+        // The fixture's own database. In the default mode it must exist (a missing one is a failed
+        // migration, and failing here says so). In database-per-source mode it exists only when the host
+        // maps something to its Default source, so there it is skipped like any other absent database.
+        if (!UseDatabasePerDataSource || await DatabaseExistsAsync(_databaseName).ConfigureAwait(false))
+        {
+            _respawner = await CreateRespawnerAsync(ConnectionString).ConfigureAwait(false);
+        }
+
+        // A per-source database the host never created (no entity of the host maps to that source) has
+        // nothing to reset; the guarded drop skips it as well.
+        foreach (var (source, connectionString) in DataSourceConnectionStrings)
+        {
+            if (await DatabaseExistsAsync(DataSourceDatabaseName(_databaseName, source)).ConfigureAwait(false))
+            {
+                _dataSourceRespawners.Add((connectionString, await CreateRespawnerAsync(connectionString).ConfigureAwait(false)));
+            }
         }
     }
 
@@ -207,25 +317,51 @@ public abstract class SqlServerIntegrationTestFixtureBase<TEntryPoint> : IAsyncL
         _originalEnvironment.Clear();
     }
 
-    private async Task DropDatabaseAsync()
+    // Restores what this fixture recorded and lets the gate go if it holds it. Every value is recorded
+    // while the gate is held, and a thrown initialisation runs this before the exception leaves, so a
+    // later dispose finds nothing recorded and no gate held, and touches neither the environment nor the
+    // gate (a second dispose likewise).
+    private void LeaveEnvironmentGate()
+    {
+        RestoreEnvironment();
+        if (_holdsEnvironmentGate)
+        {
+            _holdsEnvironmentGate = false;
+            ProcessEnvironmentGate.Exit();
+        }
+    }
+
+    // The fixture's own database plus, in database-per-source mode, each per-source one. Every name is
+    // _databaseName (a Guid.NewGuid name) or that name plus a DataSources key from the host's own
+    // settings file, so none is user input.
+    private async Task DropDatabasesAsync()
     {
         // Release pooled connections so the database is free to drop.
         SqlConnection.ClearAllPools();
+
+        string[] databaseNames =
+        [
+            _databaseName,
+            .. DataSourceConnectionStrings.Keys.Select(source => DataSourceDatabaseName(_databaseName, source)),
+        ];
 
         var connection = new SqlConnection(CrossServiceFixtureBase.ComposeConnectionString(_serverBase, "master"));
         await using (connection.ConfigureAwait(false))
         {
             await connection.OpenAsync().ConfigureAwait(false);
-            var command = connection.CreateCommand();
-            await using (command.ConfigureAwait(false))
+            foreach (var databaseName in databaseNames)
             {
+                var command = connection.CreateCommand();
+                await using (command.ConfigureAwait(false))
+                {
 #pragma warning disable CA2100 // _databaseName is a server-generated GUID (Guid.NewGuid), never user input; DB names can't be parameterized.
-                command.CommandText =
-                    $"IF DB_ID(N'{_databaseName}') IS NOT NULL BEGIN " +
-                    $"ALTER DATABASE [{_databaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; " +
-                    $"DROP DATABASE [{_databaseName}]; END";
+                    command.CommandText =
+                        $"IF DB_ID(N'{databaseName}') IS NOT NULL BEGIN " +
+                        $"ALTER DATABASE [{databaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; " +
+                        $"DROP DATABASE [{databaseName}]; END";
 #pragma warning restore CA2100
-                await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+                    await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+                }
             }
         }
     }
