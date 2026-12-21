@@ -140,6 +140,7 @@ MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>
 MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.Client.get -> System.Net.Http.HttpClient?
 MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.ConnectionString.get -> string!
 MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.CreateClient() -> System.Net.Http.HttpClient!
+MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.DataSourceConnectionStrings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.DisposeAsync() -> System.Threading.Tasks.ValueTask
 MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.InitializeAsync() -> System.Threading.Tasks.ValueTask
 MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.ResetDatabaseAsync() -> System.Threading.Tasks.Task!
@@ -305,9 +306,12 @@ virtual MMCA.Common.Testing.Conformance.ServiceDiscovery.AppHostBicepParityTests
 virtual MMCA.Common.Testing.Conformance.ServiceDiscovery.AppHostBicepParityTestsBase.RepositoryRoot.get -> string!
 virtual MMCA.Common.Testing.Conformance.TenantResolutionTestsBase.AllowsHeaderResolution.get -> bool
 virtual MMCA.Common.Testing.Fixtures.CrossServiceFixtureBase.ConfigureSharedEnvironment(System.Action<string!, string?>! setEnvironmentVariable) -> void
+virtual MMCA.Common.Testing.Fixtures.CrossServiceFixtureBase.EnvironmentGateTimeout.get -> System.TimeSpan
 virtual MMCA.Common.Testing.Fixtures.CrossServiceFixtureBase.OnContainersStartedAsync() -> System.Threading.Tasks.ValueTask
 virtual MMCA.Common.Testing.Fixtures.ServiceHostTestFactory<TProgram>.Audience.get -> string?
 virtual MMCA.Common.Testing.Fixtures.ServiceHostTestFactory<TProgram>.ConfigureHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder! builder) -> void
 virtual MMCA.Common.Testing.Fixtures.ServiceHostTestFactory<TProgram>.ConfigureTestServices(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> void
 virtual MMCA.Common.Testing.Fixtures.ServiceHostTestFactory<TProgram>.RateLimiterPartitionName.get -> string?
 virtual MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.ConfigureTestEnvironment(System.Action<string!, string?>! setEnvironmentVariable) -> void
+virtual MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.EnvironmentGateTimeout.get -> System.TimeSpan
+virtual MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.UseDatabasePerDataSource.get -> bool

@@ -102,7 +102,9 @@ public sealed class PublicCachedReadScopeTestsBaseTests
     {
         protected override ValueTask<Specification<ControllerConventionFixtureEntity, int>?> GetReadSpecificationAsync(
             CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Specification<ControllerConventionFixtureEntity, int>?>(null);
+            ValueTask.FromResult<Specification<ControllerConventionFixtureEntity, int>?>(User.Identity?.IsAuthenticated == true
+                ? null
+                : new InlineSpecification<ControllerConventionFixtureEntity, int>(_ => false));
     }
 
     private sealed class DriftedTests : PublicCachedReadScopeTestsBase

@@ -87,8 +87,6 @@ internal sealed partial class CookieSessionRefresher(
     IOptions<SessionCookieSettings> cookieSettings,
     IDataProtectionProvider dataProtectionProvider) : ICookieSessionRefresher
 {
-    internal const string RefreshClientName = "SessionCookieRefreshClient";
-
     private static readonly TimeSpan ClockSkew = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan RotationGrace = TimeSpan.FromSeconds(10);
 
@@ -194,7 +192,7 @@ internal sealed partial class CookieSessionRefresher(
     private async Task<(AuthenticationResponse? Auth, SessionRefreshOutcome? Failure)> CallRefreshAsync(
         string cacheKey, string accessToken, string refreshToken, BrowserOrigin origin)
     {
-        var client = httpClientFactory.CreateClient(RefreshClientName);
+        var client = httpClientFactory.CreateClient(SessionCookieSettings.RefreshClientName);
 
         // A transport failure or a malformed body means "no session right now", not a broken request:
         // this runs during SSR, so an escaping exception would turn a signed-in user's navigation into a

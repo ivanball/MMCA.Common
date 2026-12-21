@@ -31,7 +31,7 @@ namespace MMCA.Common.Infrastructure.Messaging;
 public sealed class BrokerEventBus(
     IDbContextFactory dbContextFactory,
     IOutboxSignal outboxSignal,
-    IDataSourceResolver dataSourceResolver,
+    FrameworkTableTargets tableTargets,
     IOptions<OutboxSettings> outboxOptions) : IEventBus
 {
     /// <inheritdoc />
@@ -39,7 +39,7 @@ public sealed class BrokerEventBus(
     {
         ArgumentNullException.ThrowIfNull(integrationEvent);
 
-        return PublishBatchAsync([integrationEvent], cancellationToken);
+        return PublishBatchAsync([integrationEvent], owner: null, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -51,7 +51,29 @@ public sealed class BrokerEventBus(
         if (events.Length == 0)
             return Task.CompletedTask;
 
-        return PublishBatchAsync(events, cancellationToken);
+        return PublishBatchAsync(events, owner: null, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task PublishForAsync<TOwner>(IIntegrationEvent integrationEvent, CancellationToken cancellationToken)
+        where TOwner : class
+    {
+        ArgumentNullException.ThrowIfNull(integrationEvent);
+
+        return PublishBatchAsync([integrationEvent], typeof(TOwner), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task PublishForAsync<TOwner>(IEnumerable<IIntegrationEvent> integrationEvents, CancellationToken cancellationToken)
+        where TOwner : class
+    {
+        ArgumentNullException.ThrowIfNull(integrationEvents);
+
+        var events = integrationEvents as IIntegrationEvent[] ?? [.. integrationEvents];
+        if (events.Length == 0)
+            return Task.CompletedTask;
+
+        return PublishBatchAsync(events, typeof(TOwner), cancellationToken);
     }
 
     /// <summary>
@@ -62,10 +84,20 @@ public sealed class BrokerEventBus(
     /// One save makes the batch all-or-nothing, and one signal is all the processor can consume
     /// anyway (<see cref="IOutboxSignal"/> caps at a single permit and discards the surplus).
     /// </summary>
-    private async Task PublishBatchAsync(IIntegrationEvent[] events, CancellationToken cancellationToken)
+    private async Task PublishBatchAsync(IIntegrationEvent[] events, Type? owner, CancellationToken cancellationToken)
     {
-        var target = dataSourceResolver.ResolveLogical(outboxOptions.Value.DataSource, outboxOptions.Value.DatabaseName);
+        // With an owner the rows go to the database that owns it, so they commit with the caller's
+        // change; with none, to the one configured outbox source, as before.
+        var target = owner is null
+            ? tableTargets.Home(outboxOptions.Value.DataSource, outboxOptions.Value.DatabaseName)
+            : tableTargets.OwnedBy(owner, nameof(BrokerEventBus));
         var context = dbContextFactory.GetDbContext(target);
+
+        if (!context.Engine.Capabilities.IsRelational && owner is not null)
+        {
+            throw new InvalidOperationException(
+                $"BrokerEventBus requires an outbox-enabled data source. The data source '{target}' that owns '{owner.FullName}' does not support OutboxMessage. Name an owner stored in SQL Server, PostgreSQL or SQLite, or publish without an owner.");
+        }
 
         if (!context.Engine.Capabilities.IsRelational)
         {

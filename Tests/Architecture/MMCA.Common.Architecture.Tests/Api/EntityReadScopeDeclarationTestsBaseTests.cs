@@ -107,7 +107,10 @@ public sealed class EntityReadScopeDeclarationTestsBaseTests
         ILogger<EntityControllerBase<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int>> logger)
         : EntityControllerBase<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int>(queryService, logger)
     {
-        protected override Specification<ControllerConventionFixtureEntity, int>? GetExportSpecification() => null;
+        protected override Specification<ControllerConventionFixtureEntity, int>? GetExportSpecification() =>
+            User.Identity?.IsAuthenticated == true
+                ? null
+                : new InlineSpecification<ControllerConventionFixtureEntity, int>(_ => false);
     }
 
     /// <summary>The entity whose scope a provider declares, so its controller needs no override.</summary>

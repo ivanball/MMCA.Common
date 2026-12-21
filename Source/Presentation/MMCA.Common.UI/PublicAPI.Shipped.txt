@@ -825,6 +825,8 @@ MMCA.Common.UI.Pages.Auth.PasswordComplexityAttribute.PasswordComplexityAttribut
 MMCA.Common.UI.Pages.Auth.Register
 MMCA.Common.UI.Pages.Auth.Register.Dispose() -> void
 MMCA.Common.UI.Pages.Auth.Register.Register() -> void
+MMCA.Common.UI.Pages.Auth.Register.ReturnUrl.get -> string?
+MMCA.Common.UI.Pages.Auth.Register.ReturnUrl.set -> void
 MMCA.Common.UI.Pages.Auth.RegisterModel
 MMCA.Common.UI.Pages.Auth.RegisterModel.AcceptedTerms.get -> bool
 MMCA.Common.UI.Pages.Auth.RegisterModel.AcceptedTerms.set -> void

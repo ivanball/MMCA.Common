@@ -58,4 +58,20 @@ public static class ReturnUrlProtector
 
         return candidate;
     }
+
+    /// <summary>
+    /// Returns the local route <paramref name="path"/> carrying <paramref name="candidate"/> as its
+    /// <c>returnUrl</c> query parameter, sanitised with <see cref="Sanitize"/>. A missing or unsafe
+    /// value (sanitised to <c>"/"</c>) leaves the route bare, so an off-site value never reaches a link.
+    /// </summary>
+    /// <param name="path">The local route, without a query string.</param>
+    /// <param name="candidate">The user-supplied return URL. May be <see langword="null"/>.</param>
+    /// <returns>The route, with the sanitised return URL when there is one to carry.</returns>
+    internal static string CarryTo(string path, string? candidate)
+    {
+        var safeReturnUrl = Sanitize(candidate, "/");
+        return string.Equals(safeReturnUrl, "/", StringComparison.Ordinal)
+            ? path
+            : $"{path}?returnUrl={Uri.EscapeDataString(safeReturnUrl)}";
+    }
 }

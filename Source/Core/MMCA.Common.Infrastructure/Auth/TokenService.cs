@@ -42,6 +42,12 @@ public sealed partial class TokenService : ITokenService, IDisposable
     private readonly AsymmetricAlgorithm? _ownedSigningKey;
     private readonly AsymmetricAlgorithm? _ownedValidationKey;
 
+    // The signature providers over the owned keys, cached for this service only. The library's
+    // shared factory caches a provider by the key's thumbprint, not by the key instance, so a second
+    // service built from the same key material would reuse a provider over THIS service's key and
+    // fail once this service disposed it. A factory of its own scopes the cache to the keys' lifetime.
+    private readonly CryptoProviderFactory? _ownedCryptoProviderFactory;
+
     /// <summary>
     /// Initializes the token service. The signing and validation keys are materialized once
     /// at construction time so subsequent token operations don't repeatedly parse the
@@ -94,8 +100,9 @@ public sealed partial class TokenService : ITokenService, IDisposable
 
         if (JwtAlgorithms.IsAsymmetric(jwtSettings.SigningAlgorithm))
         {
+            _ownedCryptoProviderFactory = new CryptoProviderFactory();
             (_signingCredentials, _validationKey, _ownedSigningKey, _ownedValidationKey) =
-                BuildAsymmetricCredentials(jwtSettings, jwksSettings?.Value.KeyId ?? new JwksSettings().KeyId);
+                BuildAsymmetricCredentials(jwtSettings, jwksSettings?.Value.KeyId ?? new JwksSettings().KeyId, _ownedCryptoProviderFactory);
 
             // The previous (or staged next) keys published next to the current one. The refresh flow
             // validates a token this service signed, possibly with the key in force before a
@@ -258,6 +265,8 @@ public sealed partial class TokenService : ITokenService, IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        // The cache first, so no provider over a released key outlives it.
+        (_ownedCryptoProviderFactory?.CryptoProviderCache as IDisposable)?.Dispose();
         _ownedSigningKey?.Dispose();
         _ownedValidationKey?.Dispose();
     }
@@ -273,7 +282,8 @@ public sealed partial class TokenService : ITokenService, IDisposable
 
     private static (SigningCredentials Signing, SecurityKey Validation, AsymmetricAlgorithm SigningKey, AsymmetricAlgorithm ValidationKey) BuildAsymmetricCredentials(
         JwtSettings jwtSettings,
-        string keyId)
+        string keyId,
+        CryptoProviderFactory cryptoProviderFactory)
     {
         var algorithm = jwtSettings.SigningAlgorithm;
         var usesEcKey = JwtAlgorithms.UsesEcKey(algorithm);
@@ -293,7 +303,7 @@ public sealed partial class TokenService : ITokenService, IDisposable
             // RsaJwksProvider stamps on the key it publishes at /.well-known/jwks.json. A validator
             // fetching that document can then select the key by name; without a kid it has to try
             // every published key, which silently stops working the moment a rotation publishes two.
-            var signingKey = WrapKey(signingKeyMaterial, keyId);
+            var signingKey = WrapKey(signingKeyMaterial, keyId, cryptoProviderFactory);
             var signingCredentials = new SigningCredentials(signingKey, JwtAlgorithms.ToSecurityAlgorithm(algorithm));
 
             // Validation key: prefer the configured public key. Fall back to deriving the
@@ -307,7 +317,7 @@ public sealed partial class TokenService : ITokenService, IDisposable
                 // Same key id on the validation key: the refresh flow validates this service's own
                 // tokens, and a key whose id matches the token's kid resolves on the first attempt
                 // instead of falling through the "try every configured key" path.
-                var validationKey = WrapKey(validationKeyMaterial, keyId);
+                var validationKey = WrapKey(validationKeyMaterial, keyId, cryptoProviderFactory);
                 return (signingCredentials, validationKey, signingKeyMaterial, validationKeyMaterial);
             }
             catch
@@ -326,10 +336,12 @@ public sealed partial class TokenService : ITokenService, IDisposable
     private static AsymmetricAlgorithm ImportKey(bool usesEcKey, string pem) =>
         usesEcKey ? JwtKeyMaterial.ImportP384(pem) : JwtKeyMaterial.ImportRsa(pem);
 
-    private static AsymmetricSecurityKey WrapKey(AsymmetricAlgorithm keyMaterial, string keyId) => keyMaterial switch
+    // Signing (SigningCredentials falls back to its key's factory) and validation (the handler uses the
+    // key's factory when the parameters name none) both go through the factory set here.
+    private static AsymmetricSecurityKey WrapKey(AsymmetricAlgorithm keyMaterial, string keyId, CryptoProviderFactory cryptoProviderFactory) => keyMaterial switch
     {
-        ECDsa ecdsa => new ECDsaSecurityKey(ecdsa) { KeyId = keyId },
-        RSA rsa => new RsaSecurityKey(rsa) { KeyId = keyId },
+        ECDsa ecdsa => new ECDsaSecurityKey(ecdsa) { KeyId = keyId, CryptoProviderFactory = cryptoProviderFactory },
+        RSA rsa => new RsaSecurityKey(rsa) { KeyId = keyId, CryptoProviderFactory = cryptoProviderFactory },
         _ => throw new NotSupportedException($"Unsupported key type {keyMaterial.GetType().Name}."),
     };
 

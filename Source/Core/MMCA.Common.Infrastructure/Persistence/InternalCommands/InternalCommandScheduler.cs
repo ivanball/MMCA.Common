@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.InternalCommands;
 using MMCA.Common.Infrastructure.Context;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
@@ -25,7 +26,8 @@ namespace MMCA.Common.Infrastructure.Persistence.InternalCommands;
 /// </para>
 /// </summary>
 /// <param name="dbContextFactory">Scoped factory whose context the row is written on.</param>
-/// <param name="dataSourceResolver">Resolves the configured logical target to a physical source.</param>
+/// <param name="tableTargets">Names the database a row is written to: the configured scheduling
+/// target, or the database of the entity an owner-routed schedule names.</param>
 /// <param name="options">Bound queue settings naming the target source.</param>
 /// <param name="originCapture">Snapshots the scheduling user, tenant and correlation onto the row.</param>
 /// <param name="signal">Wakes the processor when a row was saved outright, or after the commit of
@@ -35,7 +37,7 @@ namespace MMCA.Common.Infrastructure.Persistence.InternalCommands;
 /// injected so tests can schedule deterministically.</param>
 internal sealed partial class InternalCommandScheduler(
     IDbContextFactory dbContextFactory,
-    IDataSourceResolver dataSourceResolver,
+    FrameworkTableTargets tableTargets,
     IOptions<InternalCommandsSettings> options,
     InternalCommandOriginCapture originCapture,
     IInternalCommandSignal signal,
@@ -66,10 +68,37 @@ internal sealed partial class InternalCommandScheduler(
             cancellationToken);
 
     /// <inheritdoc />
-    public async Task<Result<Guid>> ScheduleAsync(
+    public Task<Result<Guid>> ScheduleAsync(
         IInternalCommand command,
         DateTimeOffset? runAt = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ScheduleCoreAsync(command, runAt, owner: null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<Guid>> ScheduleForAsync<TOwner>(
+        IInternalCommand command,
+        TimeSpan delay,
+        CancellationToken cancellationToken)
+        where TOwner : class =>
+        ScheduleCoreAsync(
+            command,
+            delay > TimeSpan.Zero ? _timeProvider.GetUtcNow() + delay : null,
+            typeof(TOwner),
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<Guid>> ScheduleForAsync<TOwner>(
+        IInternalCommand command,
+        DateTimeOffset? runAt,
+        CancellationToken cancellationToken)
+        where TOwner : class =>
+        ScheduleCoreAsync(command, runAt, typeof(TOwner), cancellationToken);
+
+    private async Task<Result<Guid>> ScheduleCoreAsync(
+        IInternalCommand command,
+        DateTimeOffset? runAt,
+        Type? owner,
+        CancellationToken cancellationToken)
     {
         if (command is null)
         {
@@ -98,8 +127,29 @@ internal sealed partial class InternalCommandScheduler(
             return Result.Failure<Guid>(SerializationError(command.GetType().Name));
         }
 
-        var context = dbContextFactory.GetDbContext(
-            dataSourceResolver.ResolveLogical(_settings.DataSource, _settings.DatabaseName));
+        // With an owner the row goes to the database that owns it, so it commits with the caller's
+        // change; with none, to the one configured source, as before.
+        DataSourceKey target;
+        if (owner is null)
+        {
+            target = tableTargets.Home(_settings.DataSource, _settings.DatabaseName);
+        }
+        else
+        {
+            try
+            {
+                target = tableTargets.OwnedBy(owner, nameof(InternalCommandScheduler));
+            }
+            catch (InvalidOperationException ex)
+            {
+                // A programming error in the caller (an owner no data source registers), reported the
+                // way an unserializable command is: the caller decides whether it is fatal.
+                LogUnknownOwner(logger, row.CommandType, owner.FullName ?? owner.Name, ex);
+                return Result.Failure<Guid>(UnknownOwnerError(command.GetType().Name, owner));
+            }
+        }
+
+        var context = dbContextFactory.GetDbContext(target);
 
         // EF DbSet.Add is intentionally synchronous (in-memory); AddAsync is only for special value generators (EF guidance).
         context.Set<InternalCommandMessage>().Add(row);
@@ -135,6 +185,14 @@ internal sealed partial class InternalCommandScheduler(
         Error.Unexpected(
             "InternalCommands.NotSerializable",
             $"The command '{commandType}' could not be serialized to JSON and was not scheduled.");
+
+    private static Error UnknownOwnerError(string commandType, Type owner) =>
+        Error.Unexpected(
+            "InternalCommands.UnknownOwner",
+            $"The command '{commandType}' names the owner '{owner.FullName}', which no data source owns, and was not scheduled.");
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Internal command {CommandType} names the owner {Owner}, which no data source owns, and was not scheduled; name an entity the calling module saves")]
+    private static partial void LogUnknownOwner(ILogger logger, string commandType, string owner, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Internal command {CommandId} ({CommandType}) enrolled in the caller's transaction for {ScheduledOn:O}")]
     private static partial void LogEnrolled(ILogger logger, Guid commandId, string commandType, DateTime scheduledOn);

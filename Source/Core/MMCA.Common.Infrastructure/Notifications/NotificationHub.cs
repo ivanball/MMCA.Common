@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
 using MMCA.Common.Infrastructure.Notifications.Push;
+using MMCA.Common.Infrastructure.Persistence.Tenancy;
 
 namespace MMCA.Common.Infrastructure.Notifications;
 
@@ -24,19 +25,33 @@ namespace MMCA.Common.Infrastructure.Notifications;
 /// uses no channels needs none; user-targeted notifications do not go through channels.
 /// </param>
 /// <param name="timeProvider">The clock the per-connection join budget refills by; the system clock when omitted.</param>
+/// <param name="tenancy">
+/// The host's tenancy settings. With <c>Tenancy:Enabled</c> a connection whose principal carries the
+/// tenant claim joins that tenant's group on connect, which is what a tenant's broadcast targets.
+/// </param>
 /// <remarks>
+/// <para>
+/// Under multi-tenancy the connection's user identifier is qualified by its tenant
+/// (<see cref="Context.ClaimBasedUserIdProvider"/>), so the per-user connection cap counts per tenant
+/// and user. Channel groups are NOT qualified: a channel key is the app's, and two tenants that use
+/// the same key share the group, so a multi-tenant app puts the tenant in its channel keys and
+/// checks it in its <see cref="IChannelJoinAuthorizer"/>.
+/// </para>
+/// <para>
 /// Channel joins are bounded per connection on two axes (<see cref="PushNotificationSettings.MaxChannelsPerConnection"/>
 /// and <see cref="PushNotificationSettings.ChannelJoinsPerMinute"/> with <see cref="PushNotificationSettings.ChannelJoinBurst"/>).
 /// The join budget is spent before any other check, so a refused join costs the same as an
 /// accepted one and a loop of refused joins cannot drive the entitlement check without bound.
 /// Both live in the connection's <see cref="HubCallerContext.Items"/> bag and end with it.
+/// </para>
 /// </remarks>
 [Authorize]
 public sealed partial class NotificationHub(
     IOptions<PushNotificationSettings> settings,
     ILogger<NotificationHub> logger,
     IChannelJoinAuthorizer? joinAuthorizer = null,
-    TimeProvider? timeProvider = null) : Hub
+    TimeProvider? timeProvider = null,
+    IOptions<TenancySettings>? tenancy = null) : Hub
 {
     /// <summary>The SignalR method name clients listen on to receive notifications.</summary>
     public const string ReceiveNotificationMethod = "ReceiveNotification";
@@ -73,7 +88,7 @@ public sealed partial class NotificationHub(
     private static readonly ConcurrentDictionary<string, int> ConnectionsPerUser = new(StringComparer.Ordinal);
 
     /// <inheritdoc />
-    public override Task OnConnectedAsync()
+    public override async Task OnConnectedAsync()
     {
         var cap = settings.Value.MaxConnectionsPerUser;
         var userId = Context.UserIdentifier;
@@ -92,7 +107,15 @@ public sealed partial class NotificationHub(
             Context.Items[SlotItemKey] = true;
         }
 
-        return base.OnConnectedAsync();
+        // The group a tenant's broadcast targets. A throw here is safe for the slot taken above:
+        // SignalR still runs OnDisconnectedAsync, which gives it back.
+        if (TenantDeliveryAddress.TenantOf(Context.User, tenancy?.Value) is { } tenantId)
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, TenantDeliveryAddress.Group(tenantId), Context.ConnectionAborted)
+                .ConfigureAwait(false);
+        }
+
+        await base.OnConnectedAsync().ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -236,7 +259,11 @@ public sealed partial class NotificationHub(
             settings.Value.ChannelKeyPattern,
             static pattern => new Regex(pattern, RegexOptions.None, ChannelKeyMatchTimeout));
 
-        if (string.IsNullOrEmpty(channelKey) || !regex.IsMatch(channelKey))
+        // The tenant group prefix is reserved whatever pattern the host configured: a client must
+        // never be able to place itself in another tenant's broadcast group.
+        if (string.IsNullOrEmpty(channelKey)
+            || channelKey.StartsWith(TenantDeliveryAddress.TenantGroupPrefix, StringComparison.Ordinal)
+            || !regex.IsMatch(channelKey))
         {
             throw new HubException("Invalid channel key.");
         }

@@ -148,7 +148,7 @@ public sealed class SessionCookieEndOnDeleteTests
                     services.AddRouting();
                     services.AddLogging();
                     services.AddServerAuthSessionCookie("http://identity/");
-                    services.AddHttpClient(CookieSessionRefresher.RefreshClientName)
+                    services.AddHttpClient(SessionCookieSettings.RefreshClientName)
                         .ConfigurePrimaryHttpMessageHandler(() => identity);
                 })
                 .Configure(app =>

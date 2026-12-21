@@ -251,7 +251,7 @@ public sealed class InProcessEventBusOutboxTests : IDisposable
         new(
             _mockDbContextFactory.Object,
             _mockDispatcher.Object,
-            _mockResolver.Object,
+            new FrameworkTableTargets(new EmptyEntityDataSourceRegistry(), _mockResolver.Object),
             Options.Create(_outboxSettings),
             TimeProvider.System,
             _logger,

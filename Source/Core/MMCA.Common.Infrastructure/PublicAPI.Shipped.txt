@@ -139,7 +139,7 @@ MMCA.Common.Infrastructure.ClassReference
 MMCA.Common.Infrastructure.ClassReference.ClassReference() -> void
 MMCA.Common.Infrastructure.Configuration.ApplicationNamespace
 MMCA.Common.Infrastructure.Context.ClaimBasedUserIdProvider
-MMCA.Common.Infrastructure.Context.ClaimBasedUserIdProvider.ClaimBasedUserIdProvider() -> void
+MMCA.Common.Infrastructure.Context.ClaimBasedUserIdProvider.ClaimBasedUserIdProvider(Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Persistence.Tenancy.TenancySettings!>? tenancy = null) -> void
 MMCA.Common.Infrastructure.Context.ClaimBasedUserIdProvider.GetUserId(Microsoft.AspNetCore.SignalR.HubConnectionContext! connection) -> string?
 MMCA.Common.Infrastructure.Context.CorrelationContext
 MMCA.Common.Infrastructure.Context.CorrelationContext.CorrelationContext() -> void
@@ -296,9 +296,11 @@ MMCA.Common.Infrastructure.Messaging.Broker.OutgoingBrokerMessage.OutgoingBroker
 MMCA.Common.Infrastructure.Messaging.Broker.OutgoingBrokerMessage.Topic.get -> string!
 MMCA.Common.Infrastructure.Messaging.Broker.OutgoingBrokerMessage.Topic.init -> void
 MMCA.Common.Infrastructure.Messaging.BrokerEventBus
-MMCA.Common.Infrastructure.Messaging.BrokerEventBus.BrokerEventBus(MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.IDbContextFactory! dbContextFactory, MMCA.Common.Infrastructure.Persistence.Outbox.Processing.IOutboxSignal! outboxSignal, MMCA.Common.Infrastructure.Persistence.DataSources.IDataSourceResolver! dataSourceResolver, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxSettings!>! outboxOptions) -> void
+MMCA.Common.Infrastructure.Messaging.BrokerEventBus.BrokerEventBus(MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.IDbContextFactory! dbContextFactory, MMCA.Common.Infrastructure.Persistence.Outbox.Processing.IOutboxSignal! outboxSignal, MMCA.Common.Infrastructure.Persistence.DataSources.FrameworkTableTargets! tableTargets, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxSettings!>! outboxOptions) -> void
 MMCA.Common.Infrastructure.Messaging.BrokerEventBus.PublishAsync(MMCA.Common.Domain.Interfaces.IIntegrationEvent! integrationEvent, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Messaging.BrokerEventBus.PublishAsync(System.Collections.Generic.IEnumerable<MMCA.Common.Domain.Interfaces.IIntegrationEvent!>! integrationEvents, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MMCA.Common.Infrastructure.Messaging.BrokerEventBus.PublishForAsync<TOwner>(MMCA.Common.Domain.Interfaces.IIntegrationEvent! integrationEvent, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+MMCA.Common.Infrastructure.Messaging.BrokerEventBus.PublishForAsync<TOwner>(System.Collections.Generic.IEnumerable<MMCA.Common.Domain.Interfaces.IIntegrationEvent!>! integrationEvents, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Messaging.BrokerMessageBus
 MMCA.Common.Infrastructure.Messaging.BrokerMessageBus.BrokerMessageBus(MMCA.Common.Infrastructure.Messaging.Broker.IBrokerPublisher! publisher, MMCA.Common.Infrastructure.Messaging.Broker.BrokerTopology! topology, MMCA.Common.Application.Interfaces.Infrastructure.Auth.ICurrentUserService? currentUserService = null, MMCA.Common.Application.Interfaces.ITenantContext? tenantContext = null, MMCA.Common.Application.Interfaces.ICorrelationContext? correlationContext = null) -> void
 MMCA.Common.Infrastructure.Messaging.BrokerMessageBus.PublishAsync(MMCA.Common.Domain.Interfaces.IIntegrationEvent! integrationEvent, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
@@ -313,9 +315,11 @@ MMCA.Common.Infrastructure.Messaging.Consumers.UpcastingIntegrationEventConsumer
 MMCA.Common.Infrastructure.Messaging.Consumers.UpcastingIntegrationEventConsumer<TEvent>.ConsumeAsync(TEvent! integrationEvent, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! headers, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Messaging.Consumers.UpcastingIntegrationEventConsumer<TEvent>.UpcastingIntegrationEventConsumer(MMCA.Common.Application.Interfaces.Events.IEventUpcasterRegistry! upcasters, System.IServiceProvider! serviceProvider, MMCA.Common.Infrastructure.Persistence.Inbox.IInboxStore! inbox, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Messaging.Consumers.UpcastingIntegrationEventConsumer<TEvent!>!>! logger) -> void
 MMCA.Common.Infrastructure.Messaging.InProcessEventBus
-MMCA.Common.Infrastructure.Messaging.InProcessEventBus.InProcessEventBus(MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.IDbContextFactory! dbContextFactory, MMCA.Common.Application.Interfaces.Events.IDomainEventDispatcher! domainEventDispatcher, MMCA.Common.Infrastructure.Persistence.DataSources.IDataSourceResolver! dataSourceResolver, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxSettings!>! outboxOptions, System.TimeProvider! timeProvider, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Messaging.InProcessEventBus!>! logger, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Messaging.MessageBusSettings!>? messageBusOptions = null) -> void
+MMCA.Common.Infrastructure.Messaging.InProcessEventBus.InProcessEventBus(MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.IDbContextFactory! dbContextFactory, MMCA.Common.Application.Interfaces.Events.IDomainEventDispatcher! domainEventDispatcher, MMCA.Common.Infrastructure.Persistence.DataSources.FrameworkTableTargets! tableTargets, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Persistence.Outbox.Administration.OutboxSettings!>! outboxOptions, System.TimeProvider! timeProvider, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Messaging.InProcessEventBus!>! logger, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Messaging.MessageBusSettings!>? messageBusOptions = null) -> void
 MMCA.Common.Infrastructure.Messaging.InProcessEventBus.PublishAsync(MMCA.Common.Domain.Interfaces.IIntegrationEvent! integrationEvent, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Messaging.InProcessEventBus.PublishAsync(System.Collections.Generic.IEnumerable<MMCA.Common.Domain.Interfaces.IIntegrationEvent!>! integrationEvents, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MMCA.Common.Infrastructure.Messaging.InProcessEventBus.PublishForAsync<TOwner>(MMCA.Common.Domain.Interfaces.IIntegrationEvent! integrationEvent, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+MMCA.Common.Infrastructure.Messaging.InProcessEventBus.PublishForAsync<TOwner>(System.Collections.Generic.IEnumerable<MMCA.Common.Domain.Interfaces.IIntegrationEvent!>! integrationEvents, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Messaging.InProcessMessageBus
 MMCA.Common.Infrastructure.Messaging.InProcessMessageBus.InProcessMessageBus(MMCA.Common.Application.Interfaces.Events.IDomainEventDispatcher! domainEventDispatcher) -> void
 MMCA.Common.Infrastructure.Messaging.InProcessMessageBus.PublishAsync(MMCA.Common.Domain.Interfaces.IIntegrationEvent! integrationEvent, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
@@ -384,7 +388,7 @@ MMCA.Common.Infrastructure.Notifications.Live.SignalRLiveChannelPublisher.Signal
 MMCA.Common.Infrastructure.Notifications.NotificationHub
 MMCA.Common.Infrastructure.Notifications.NotificationHub.JoinChannelAsync(string! channelKey) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Notifications.NotificationHub.LeaveChannelAsync(string! channelKey) -> System.Threading.Tasks.Task!
-MMCA.Common.Infrastructure.Notifications.NotificationHub.NotificationHub(Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings!>! settings, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Notifications.NotificationHub!>! logger, MMCA.Common.Application.Interfaces.Infrastructure.Notifications.IChannelJoinAuthorizer? joinAuthorizer = null, System.TimeProvider? timeProvider = null) -> void
+MMCA.Common.Infrastructure.Notifications.NotificationHub.NotificationHub(Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Notifications.Push.PushNotificationSettings!>! settings, Microsoft.Extensions.Logging.ILogger<MMCA.Common.Infrastructure.Notifications.NotificationHub!>! logger, MMCA.Common.Application.Interfaces.Infrastructure.Notifications.IChannelJoinAuthorizer? joinAuthorizer = null, System.TimeProvider? timeProvider = null, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Persistence.Tenancy.TenancySettings!>? tenancy = null) -> void
 MMCA.Common.Infrastructure.Notifications.Push.NativePushPayloads
 MMCA.Common.Infrastructure.Notifications.Push.NullNativePushSender
 MMCA.Common.Infrastructure.Notifications.Push.NullNativePushSender.NullNativePushSender() -> void
@@ -421,7 +425,7 @@ MMCA.Common.Infrastructure.Notifications.Push.SignalRPushNotificationSender
 MMCA.Common.Infrastructure.Notifications.Push.SignalRPushNotificationSender.BroadcastAsync(string! title, string! body, System.Collections.Generic.Dictionary<string!, string!>? metadata = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Notifications.Push.SignalRPushNotificationSender.SendToUserAsync(int userId, string! title, string! body, System.Collections.Generic.Dictionary<string!, string!>? metadata = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Infrastructure.Notifications.Push.SignalRPushNotificationSender.SendToUsersAsync(System.Collections.Generic.IEnumerable<int>! userIds, string! title, string! body, System.Collections.Generic.Dictionary<string!, string!>? metadata = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
-MMCA.Common.Infrastructure.Notifications.Push.SignalRPushNotificationSender.SignalRPushNotificationSender(Microsoft.AspNetCore.SignalR.IHubContext<MMCA.Common.Infrastructure.Notifications.NotificationHub!>! hubContext) -> void
+MMCA.Common.Infrastructure.Notifications.Push.SignalRPushNotificationSender.SignalRPushNotificationSender(Microsoft.AspNetCore.SignalR.IHubContext<MMCA.Common.Infrastructure.Notifications.NotificationHub!>! hubContext, MMCA.Common.Application.Interfaces.ITenantContext? tenantContext = null, Microsoft.Extensions.Options.IOptions<MMCA.Common.Infrastructure.Persistence.Tenancy.TenancySettings!>? tenancy = null) -> void
 MMCA.Common.Infrastructure.Persistence.AuditTrail.AuditTrailEntry
 MMCA.Common.Infrastructure.Persistence.AuditTrail.AuditTrailEntry.AuditTrailEntry() -> void
 MMCA.Common.Infrastructure.Persistence.AuditTrail.AuditTrailEntry.ChangedBy.get -> int?
@@ -712,7 +716,7 @@ MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.IdentityModuleDbSeeder
 MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.IdentityModuleDbSeederBase<TUser>.UnitOfWork.get -> MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork!
 MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount
 MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.<Clone>$() -> MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount!
-MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.Deconstruct(out string! Email, out string! Password, out string! Role, out string? FirstName, out string? LastName) -> void
+MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.Deconstruct(out string! Email, out string? Password, out string! Role, out string? FirstName, out string? LastName) -> void
 MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.Email.get -> string!
 MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.Email.init -> void
 MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.Equals(MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount? other) -> bool
@@ -720,11 +724,13 @@ MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.FirstName.
 MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.FirstName.init -> void
 MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.LastName.get -> string?
 MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.LastName.init -> void
-MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.Password.get -> string!
+MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.OnlyWhenRoleUnheld.get -> bool
+MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.OnlyWhenRoleUnheld.init -> void
+MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.Password.get -> string?
 MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.Password.init -> void
 MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.Role.get -> string!
 MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.Role.init -> void
-MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.SeedAccount(string! Email, string! Password, string! Role, string? FirstName = null, string? LastName = null) -> void
+MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.SeedAccount(string! Email, string? Password, string! Role, string? FirstName = null, string? LastName = null) -> void
 MMCA.Common.Infrastructure.Persistence.DbContexts.SqliteDbContext
 MMCA.Common.Infrastructure.Persistence.DbContexts.SqliteDbContext.SqliteDbContext(Microsoft.EntityFrameworkCore.DbContextOptions<MMCA.Common.Infrastructure.Persistence.DbContexts.SqliteDbContext!>! options, System.IServiceProvider! serviceProvider, MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IEntityConfigurationAssemblyProvider! assemblyProvider, MMCA.Common.Infrastructure.Persistence.DataSources.PhysicalDataSource! physicalDataSource) -> void
 MMCA.Common.Infrastructure.Persistence.DefaultEntityConfigurationAssemblyProvider
@@ -1305,6 +1311,7 @@ virtual MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition.EqualityCo
 virtual MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition.Equals(MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition? other) -> bool
 virtual MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition.PrintMembers(System.Text.StringBuilder! builder) -> bool
 virtual MMCA.Common.Infrastructure.Persistence.Configuration.EntityTypeConfiguration.EntityTypeConfigurationBase<TEntity, TIdentifierType>.Configure(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity!>! builder) -> void
+virtual MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.IdentityModuleDbSeederBase<TUser>.RoleHolderExistsAsync(string! role, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
 ~override MMCA.Common.Infrastructure.Persistence.DataSources.TenantDataSourceTarget.Equals(object obj) -> bool
 ~override MMCA.Common.Infrastructure.Persistence.Outbox.OutboxOrigin.Equals(object obj) -> bool
 ~override MMCA.Common.Infrastructure.Persistence.Outbox.OutboxOrigin.ToString() -> string

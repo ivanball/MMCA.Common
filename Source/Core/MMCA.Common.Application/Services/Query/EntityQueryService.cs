@@ -33,7 +33,7 @@ namespace MMCA.Common.Application.Services.Query;
 /// <typeparam name="TEntity">The domain entity type.</typeparam>
 /// <typeparam name="TEntityDTO">The DTO type returned to consumers.</typeparam>
 /// <typeparam name="TIdentifierType">The entity's primary key type.</typeparam>
-public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
+public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
     IUnitOfWork unitOfWork,
     INavigationMetadataProvider navigationMetadataProvider,
     IEntityQueryPipeline queryPipeline,
@@ -585,7 +585,8 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
     /// <see cref="DTOToEntityPropertyMap"/>, <see cref="FieldContract"/> and the entity's properties) and
     /// a name found in <see cref="DTOToEntityPropertyMap"/> is replaced by its entity value before the
     /// repository runs; a mapped navigation path is refused there as <c>Error.InvalidEntityField</c>.
-    /// Rows are mapped with <see cref="DTOMapper"/> in repository order.
+    /// The filters are validated by the list read's own call and re-keyed to entity property paths
+    /// (<see cref="ToEntityKeysetRequest"/>). Rows are mapped with <see cref="DTOMapper"/> in repository order.
     /// </remarks>
     public virtual async Task<Result<KeysetCollectionResult<TEntityDTO>>> GetPageByCursorAsync(
         KeysetPageRequest request,
@@ -594,7 +595,7 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var validation = QueryFieldService.ValidateSortColumn<TEntity>(request.SortColumn, PropertyMap, FieldContract);
+        var validation = ValidateKeysetRequest(request);
         if (validation.IsFailure)
         {
             return Result.Failure<KeysetCollectionResult<TEntityDTO>>(
@@ -606,13 +607,7 @@ public class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
                 ]);
         }
 
-        var entityRequest = request;
-        if (!string.IsNullOrWhiteSpace(request.SortColumn)
-            && PropertyMap.TryGetValue(request.SortColumn.Trim(), out var entitySortColumn))
-        {
-            entityRequest = request with { SortColumn = entitySortColumn };
-        }
-
+        var entityRequest = ToEntityKeysetRequest(request);
         var page = await Repository.GetPageByCursorAsync(entityRequest, specification, cancellationToken).ConfigureAwait(false);
         if (!page.TryGetValue(out var entities))
             return Result.Failure<KeysetCollectionResult<TEntityDTO>>(page.Errors);

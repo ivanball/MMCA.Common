@@ -154,13 +154,20 @@ public interface IEntityQueryService<TEntity, TEntityDTO, TIdentifierType>
     /// ordered by the single <see cref="KeysetPageRequest.SortColumn"/> (a DTO name, validated against
     /// the response contract) with <c>Id</c> as tie-break, plus the cursor of the next page.
     /// </summary>
-    /// <param name="request">The page size, sort column, direction and cursor.</param>
+    /// <param name="request">The page size, sort column, direction, cursor and optional filters.</param>
     /// <param name="specification">Optional specification whose <c>Criteria</c> scopes the page.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>
-    /// The page, or a failure: a validation failure for an unknown sort column or a malformed cursor.
+    /// The page, or a failure: a validation failure for an unknown sort column, a malformed cursor or
+    /// an invalid filter.
     /// </returns>
-    /// <remarks>No includes, field projection or filter dictionary apply: the keyset read takes a specification only.</remarks>
+    /// <remarks>
+    /// <see cref="KeysetPageRequest.Filters"/> (DTO names) is validated exactly as the list read
+    /// validates its filter dictionary (same errors, same DTO-to-entity mapping and response contract)
+    /// and narrows the set before the keyset seek and the page size. The cursor does not carry the
+    /// filters, so a caller sends the same filters with every page. No includes or field projection
+    /// apply.
+    /// </remarks>
     Task<Result<KeysetCollectionResult<TEntityDTO>>> GetPageByCursorAsync(
         KeysetPageRequest request,
         ISpecification<TEntity, TIdentifierType>? specification = null,

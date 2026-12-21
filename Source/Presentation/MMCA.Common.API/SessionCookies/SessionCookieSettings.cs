@@ -11,6 +11,15 @@ namespace MMCA.Common.API.SessionCookies;
 public sealed class SessionCookieSettings
 {
     /// <summary>
+    /// The name of the HTTP client the server-side refresher and the session ender call the identity
+    /// endpoint through (registered by <c>AddServerAuthSessionCookie</c>). A host names it to configure
+    /// that client further, for example
+    /// <c>services.AddHttpClient(SessionCookieSettings.RefreshClientName).ConfigurePrimaryHttpMessageHandler(...)</c>
+    /// for its primary handler, a proxy or a timeout, instead of copying the literal.
+    /// </summary>
+    public const string RefreshClientName = "SessionCookieRefreshClient";
+
+    /// <summary>
     /// Gets or sets the <c>SameSite</c> attribute of both session cookies. Defaults to
     /// <see cref="SameSiteMode.Lax"/>; the same-origin API proxy raises it to
     /// <see cref="SameSiteMode.Strict"/> because the cookie then authenticates data calls, not only

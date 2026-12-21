@@ -187,7 +187,7 @@ public sealed class EventBusTransactionTests : IDisposable
     private InProcessEventBus CreateInProcessBus(bool outboxEnabled) => new(
         _factory,
         _dispatcher.Object,
-        new DefaultDataSourceResolver(),
+        new FrameworkTableTargets(new EmptyEntityDataSourceRegistry(), new DefaultDataSourceResolver()),
         Options.Create(new OutboxSettings()),
         TimeProvider.System,
         NullLogger<InProcessEventBus>.Instance,
@@ -196,6 +196,6 @@ public sealed class EventBusTransactionTests : IDisposable
     private BrokerEventBus CreateBrokerBus(IOutboxSignal signal) => new(
         _factory,
         signal,
-        new DefaultDataSourceResolver(),
+        new FrameworkTableTargets(new EmptyEntityDataSourceRegistry(), new DefaultDataSourceResolver()),
         Options.Create(new OutboxSettings()));
 }

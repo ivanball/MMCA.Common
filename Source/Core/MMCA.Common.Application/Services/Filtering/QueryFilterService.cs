@@ -13,7 +13,7 @@ namespace MMCA.Common.Application.Services.Filtering;
 /// Each .NET property type (string, int, DateTime, etc.) has a dedicated
 /// <see cref="IFilterStrategy"/> that knows how to build LINQ Dynamic expressions
 /// for its supported operators. The built-in table is fixed; a strongly typed identifier column
-/// resolves its strategy on first use (ADR-115).
+/// (ADR-115) and an enumeration column (filtered by member name) resolve their strategy on first use.
 /// <para>
 /// Supports DTO-to-entity property name mapping and nested property filtering
 /// (e.g. <c>"Category.Name"</c>). A nested path is walked segment by segment to its leaf, and the
@@ -78,10 +78,11 @@ public static class QueryFilterService
         }.ToFrozenDictionary();
 
     /// <summary>
-    /// Strategies built on first use for strongly typed identifier columns (ADR-115). Keyed by the
-    /// model's CLR types, never by client input, so it is bounded by the model.
+    /// Strategies built on first use for strongly typed identifier (ADR-115) and enumeration columns,
+    /// and the absence of one for any other type. Keyed by the model's CLR types, never by client
+    /// input, so it is bounded by the model.
     /// </summary>
-    private static readonly ConcurrentDictionary<Type, IFilterStrategy> IdentifierStrategies = new();
+    private static readonly ConcurrentDictionary<Type, IFilterStrategy?> ModelTypeStrategies = new();
 
     /// <summary>
     /// Dedicated string strategy instance, used whenever the resolved value type is
@@ -430,10 +431,10 @@ public static class QueryFilterService
 
     /// <summary>
     /// Resolves the strategy for a filter value type: the dedicated string instance, a built-in
-    /// strategy, or, for a strongly typed identifier column (ADR-115), a strategy built on first use
-    /// and memoized. The identifier fallback is what lets a consumer adopt a wrapper with no
-    /// per-identifier registration; it is bounded by the number of CLR types the model declares, not
-    /// by client input.
+    /// strategy, or, for a strongly typed identifier (ADR-115) or an enumeration column (nullable or
+    /// not), a strategy built on first use and memoized, so neither needs a per-type registration.
+    /// The memo is bounded by the number of CLR types the model declares (the type is always a
+    /// resolved property's), not by client input.
     /// </summary>
     private static IFilterStrategy? ResolveStrategy(Type propertyType)
     {
@@ -443,9 +444,8 @@ public static class QueryFilterService
         if (BuiltInStrategies.TryGetValue(propertyType, out var builtIn))
             return builtIn;
 
-        return StronglyTypedIdFilterStrategy.TryCreate(propertyType, out var identifierStrategy)
-            ? IdentifierStrategies.GetOrAdd(propertyType, identifierStrategy)
-            : null;
+        return ModelTypeStrategies.GetOrAdd(propertyType, static type =>
+            StronglyTypedIdFilterStrategy.TryCreate(type, out var created) || EnumFilterStrategy.TryCreate(type, out created) ? created : null);
     }
 
     /// <summary>
