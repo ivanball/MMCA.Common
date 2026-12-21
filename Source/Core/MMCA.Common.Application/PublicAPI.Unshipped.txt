@@ -1,3 +1,7 @@
 #nullable enable
 MMCA.Common.Application.Interfaces.IEntityCacheInvalidator
 MMCA.Common.Application.Interfaces.IEntityCacheInvalidator.InvalidateAsync<TEntity>(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MMCA.Common.Application.Interfaces.Events.IEventBus.PublishForAsync<TOwner>(MMCA.Common.Domain.Interfaces.IIntegrationEvent! integrationEvent, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+MMCA.Common.Application.Interfaces.Events.IEventBus.PublishForAsync<TOwner>(System.Collections.Generic.IEnumerable<MMCA.Common.Domain.Interfaces.IIntegrationEvent!>! integrationEvents, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+MMCA.Common.Application.InternalCommands.IInternalCommandScheduler.ScheduleForAsync<TOwner>(MMCA.Common.Application.InternalCommands.IInternalCommand! command, System.DateTimeOffset? runAt, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<System.Guid>!>!
+MMCA.Common.Application.InternalCommands.IInternalCommandScheduler.ScheduleForAsync<TOwner>(MMCA.Common.Application.InternalCommands.IInternalCommand! command, System.TimeSpan delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<System.Guid>!>!

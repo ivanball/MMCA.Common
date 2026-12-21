@@ -1,2 +1,8 @@
 #nullable enable
 virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.CallerSources.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+MMCA.Common.Testing.Architecture.OwnerRoutedMessagingTestsBase
+MMCA.Common.Testing.Architecture.OwnerRoutedMessagingTestsBase.OwnerRoutedMessagingTestsBase() -> void
+MMCA.Common.Testing.Architecture.OwnerRoutedMessagingTestsBase.Publishes_and_schedules_name_the_entity_they_belong_with() -> void
+abstract MMCA.Common.Testing.Architecture.OwnerRoutedMessagingTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
+static MMCA.Common.Testing.Architecture.ArchitectureRules.PublishesAndSchedulesNameTheirOwner(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<string!>! reviewedOwnerlessCallers) -> void
+virtual MMCA.Common.Testing.Architecture.OwnerRoutedMessagingTestsBase.ReviewedOwnerlessCallers.get -> System.Collections.Generic.IReadOnlyCollection<string!>!

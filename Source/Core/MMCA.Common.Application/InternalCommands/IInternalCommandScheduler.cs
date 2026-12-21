@@ -73,4 +73,44 @@ public interface IInternalCommandScheduler
         IInternalCommand command,
         TimeSpan delay,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Schedules a command that belongs with <typeparamref name="TOwner"/>: the row is written to the
+    /// data source that owns <typeparamref name="TOwner"/>, in the caller's transaction, so the entity
+    /// change and its deferred command commit or roll back together. Use it in a host with a database
+    /// per module, where the owner-less <see cref="ScheduleAsync(IInternalCommand, DateTimeOffset?, CancellationToken)"/>
+    /// writes to the one configured source and so needs a second commit.
+    /// </summary>
+    /// <typeparam name="TOwner">The entity the command belongs with; its data source receives the row.</typeparam>
+    /// <param name="command">The command to run later.</param>
+    /// <param name="runAt">The earliest instant to run it, or <see langword="null"/> for as soon as possible.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The scheduled command's id, or a failure (an owner no data source is registered for included).</returns>
+    /// <remarks>
+    /// The default implementation ignores the owner and calls the owner-less overload, so an
+    /// existing implementation (a hand-written test double, for example) keeps compiling. The
+    /// framework's scheduler overrides it.
+    /// </remarks>
+    Task<Result<Guid>> ScheduleForAsync<TOwner>(
+        IInternalCommand command,
+        DateTimeOffset? runAt,
+        CancellationToken cancellationToken)
+        where TOwner : class =>
+        ScheduleAsync(command, runAt, cancellationToken);
+
+    /// <summary>
+    /// Schedules a command that belongs with <typeparamref name="TOwner"/> to run after a delay; see
+    /// <see cref="ScheduleForAsync{TOwner}(IInternalCommand, DateTimeOffset?, CancellationToken)"/>.
+    /// </summary>
+    /// <typeparam name="TOwner">The entity the command belongs with; its data source receives the row.</typeparam>
+    /// <param name="command">The command to run later.</param>
+    /// <param name="delay">How long to wait before it may run.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The scheduled command's id, or a failure (an owner no data source is registered for included).</returns>
+    Task<Result<Guid>> ScheduleForAsync<TOwner>(
+        IInternalCommand command,
+        TimeSpan delay,
+        CancellationToken cancellationToken)
+        where TOwner : class =>
+        ScheduleAsync(command, delay, cancellationToken);
 }
