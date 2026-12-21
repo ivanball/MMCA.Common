@@ -3,11 +3,14 @@ namespace MMCA.Common.Testing.Architecture;
 /// <summary>
 /// Fitness function: key-holding cryptography (RSA, ECDSA, ECDH, DSA, the HMAC and KMAC families, the
 /// AES family, AES-GCM, ChaCha20-Poly1305, PBKDF2, HKDF, the post-quantum ML-KEM, ML-DSA, SLH-DSA and
-/// Composite ML-DSA key types, and certificate private-key access) is referenced only by the types a
-/// repo lists in <see cref="AllowedCryptographyUsers"/>. A type outside the list that names one fails
-/// with the type and the primitive, so the inventory of key uses (what to revisit when an algorithm or
-/// key size must change) cannot drift; an entry that names no scanned type fails as stale, so the list
-/// cannot rot either. <c>RandomNumberGenerator</c> and SHA-2 hashing are not restricted. Rule body:
+/// Composite ML-DSA key types, certificate private-key access, and keyed hashing through
+/// <c>IncrementalHash.CreateHMAC</c> or the <c>CryptographicOperations</c> HMAC one-shots) is
+/// referenced only by the types a repo lists in <see cref="AllowedCryptographyUsers"/>. A type outside
+/// the list that names one fails with the type and the primitive, so the inventory of key uses (what to
+/// revisit when an algorithm or key size must change) cannot drift; an entry that names no scanned type
+/// fails as stale, so the list cannot rot either. <c>RandomNumberGenerator</c>, SHA-2 hashing and the
+/// keyless members of <c>IncrementalHash</c> and <c>CryptographicOperations</c> (<c>CreateHash</c>,
+/// <c>FixedTimeEquals</c>) are not restricted. Rule body:
 /// <see cref="ArchitectureRules.CryptographyStaysInAllowlistedTypes"/>.
 /// <para>
 /// Scope: a map that declares business modules is scanned over its module layers only, so a consumer

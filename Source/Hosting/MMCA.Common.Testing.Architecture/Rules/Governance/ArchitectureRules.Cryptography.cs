@@ -11,9 +11,13 @@ public static partial class ArchitectureRules
     /// family, the post-quantum key types (ML-KEM, ML-DSA, SLH-DSA and Composite ML-DSA), and the
     /// certificate extension classes that hand out a certificate's key. Matching is on whole name
     /// segments, so each platform subclass (<c>Cng</c>, <c>OpenSsl</c>) and each KMAC XOF variant is
-    /// listed by its own name. <c>RandomNumberGenerator</c>, the SHA-2 and SHA-3 hash types,
-    /// <c>IncrementalHash</c> and <c>CryptographicOperations</c> are deliberately absent: they hold no
-    /// key.
+    /// listed by its own name. <c>RandomNumberGenerator</c> and the SHA-2 and SHA-3 hash types are
+    /// deliberately absent: they hold no key. <c>IncrementalHash</c> and <c>CryptographicOperations</c>
+    /// are absent as types, because most of their members hold no key either (<c>CreateHash</c>,
+    /// <c>VerifyCurrentHash</c>, <c>VerifyHashAndReset</c>, <c>FixedTimeEquals</c>); their keyed hashing
+    /// members (<c>IncrementalHash.CreateHMAC</c> and the <c>CryptographicOperations</c> HMAC one-shots)
+    /// take an HMAC key exactly as <c>HMACSHA256</c> does, so the rule restricts those by member instead
+    /// (see <see cref="KeyedHashingMembers"/>).
     /// </summary>
     public static readonly IReadOnlyList<string> RestrictedCryptographyPrimitives =
     [
@@ -92,10 +96,29 @@ public static partial class ArchitectureRules
     ];
 
     /// <summary>
+    /// The keyed hashing members of the two otherwise keyless hash types, as declaring type full name
+    /// and member name: each takes an HMAC key, so a call holds a key exactly as <c>HMACSHA256</c> does.
+    /// Every other member of the two types stays free. Named by string so one table serves net10.0 and
+    /// net11.0 (<c>VerifyHmac</c> and <c>VerifyHmacAsync</c> exist from net11.0 on); every overload of
+    /// a listed name counts.
+    /// </summary>
+    private static readonly (string DeclaringType, string Member)[] KeyedHashingMembers =
+    [
+        ("System.Security.Cryptography.IncrementalHash", "CreateHMAC"),
+        ("System.Security.Cryptography.CryptographicOperations", "HmacData"),
+        ("System.Security.Cryptography.CryptographicOperations", "HmacDataAsync"),
+        ("System.Security.Cryptography.CryptographicOperations", "TryHmacData"),
+        ("System.Security.Cryptography.CryptographicOperations", "VerifyHmac"),
+        ("System.Security.Cryptography.CryptographicOperations", "VerifyHmacAsync"),
+    ];
+
+    /// <summary>
     /// Key-holding cryptography stays in a reviewed set of types: no type outside
     /// <paramref name="allowedTypes"/> may reference a <see cref="RestrictedCryptographyPrimitives"/>
-    /// type or an <c>X509Certificate2</c> private-key member. A new place that signs, encrypts, derives
-    /// a key or handles a certificate's private key then fails the build until someone reviews it and
+    /// type, an <c>X509Certificate2</c> private-key member or a keyed hashing member of
+    /// <c>IncrementalHash</c> or <c>CryptographicOperations</c>. A new place that signs, encrypts,
+    /// computes a keyed hash, derives a key or handles a certificate's private key then fails the build
+    /// until someone reviews it and
     /// adds it to the allowlist, so the inventory of key uses (what to re-check when an algorithm or a
     /// key size has to change) stays complete.
     /// </summary>
@@ -110,7 +133,8 @@ public static partial class ArchitectureRules
     /// Each scanned assembly is read with the <see cref="ArchitectureTypes"/> engine (so its
     /// exclusions apply: compiler-generated code counts toward the type that wrote it, and types
     /// declared in <c>System</c> or <c>Microsoft</c> namespaces are skipped). Each violation names the
-    /// type and the primitive. An allowlist entry is a type full name in reflection spelling
+    /// type and the primitive (a member as <c>Type.Member</c>, such as
+    /// <c>IncrementalHash.CreateHMAC</c>). An allowlist entry is a type full name in reflection spelling
     /// (<c>Namespace.Outer+Inner</c>); an entry also covers the types nested in it.
     /// </para>
     /// <para>
@@ -147,7 +171,8 @@ public static partial class ArchitectureRules
 
         ArchitectureAssert.NoViolations(
             violations.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal),
-            "Key-holding cryptography (RSA, ECDSA, ECDH, DSA, HMAC, KMAC, AES, AES-GCM, ChaCha20-Poly1305, "
+            "Key-holding cryptography (RSA, ECDSA, ECDH, DSA, HMAC (keyed hashing through IncrementalHash or "
+                + "CryptographicOperations included), KMAC, AES, AES-GCM, ChaCha20-Poly1305, "
                 + "PBKDF2, HKDF, ML-KEM, ML-DSA, SLH-DSA, certificate private keys) stays in the reviewed "
                 + "types of the allowlist, so every key use is inventoried. Route the work through an "
                 + "existing allowlisted type, or review the new use and add the type to the allowlist; "
@@ -209,9 +234,9 @@ public static partial class ArchitectureRules
                 continue;
             }
 
-            foreach (var member in X509PrivateKeyMembersCalledBy(type))
+            foreach (var member in RestrictedMembersCalledBy(type))
             {
-                yield return $"  - {owner.ReflectionFullName} references X509Certificate2.{member}";
+                yield return $"  - {owner.ReflectionFullName} references {member}";
             }
         }
     }
@@ -221,19 +246,36 @@ public static partial class ArchitectureRules
         RestrictedCryptographyPrimitives.Where(primitive =>
             TypeDependencyScan.DependsOnAny(type, new DependencyNameTree([primitive])));
 
-    /// <summary>The <c>X509Certificate2</c> private-key members one type's own method bodies call.</summary>
-    private static IEnumerable<string> X509PrivateKeyMembersCalledBy(MetadataType type) =>
+    /// <summary>
+    /// The restricted members one type's own method bodies call, each as <c>Type.Member</c>: the
+    /// <c>X509Certificate2</c> private-key members and the keyed hashing members.
+    /// </summary>
+    private static IEnumerable<string> RestrictedMembersCalledBy(MetadataType type) =>
         type.Methods
             .Where(method => method.HasBody)
             .SelectMany(method => method.Instructions)
-            .Select(instruction => instruction.Operand as MethodOperand)
-            .Where(callee => callee is not null
-                && string.Equals(callee.DeclaringType.FullName, X509Certificate2Type, StringComparison.Ordinal)
-                && X509PrivateKeyMembers.Contains(callee.Name, StringComparer.Ordinal)
-                && (!string.Equals(callee.Name, "CreateFromPem", StringComparison.Ordinal) || callee.ParameterTypes.Length >= 2))
-            .Select(callee => callee!.Name.StartsWith("get_", StringComparison.Ordinal) || callee.Name.StartsWith("set_", StringComparison.Ordinal)
-                ? callee.Name[4..]
-                : callee.Name);
+            .Select(instruction => instruction.Operand)
+            .OfType<MethodOperand>()
+            .Where(callee => IsX509PrivateKeyMember(callee) || IsKeyedHashingMember(callee))
+            .Select(callee => $"{callee.DeclaringType.ElementType.Name}.{MemberName(callee.Name)}");
+
+    /// <summary>Whether a callee is an <c>X509Certificate2</c> member that reads, attaches or loads a private key.</summary>
+    private static bool IsX509PrivateKeyMember(MethodOperand callee) =>
+        string.Equals(callee.DeclaringType.FullName, X509Certificate2Type, StringComparison.Ordinal)
+        && X509PrivateKeyMembers.Contains(callee.Name, StringComparer.Ordinal)
+        && (!string.Equals(callee.Name, "CreateFromPem", StringComparison.Ordinal) || callee.ParameterTypes.Length >= 2);
+
+    /// <summary>Whether a callee is one of the <see cref="KeyedHashingMembers"/>, any overload.</summary>
+    private static bool IsKeyedHashingMember(MethodOperand callee) =>
+        Array.Exists(KeyedHashingMembers, member =>
+            string.Equals(callee.DeclaringType.FullName, member.DeclaringType, StringComparison.Ordinal)
+            && string.Equals(callee.Name, member.Member, StringComparison.Ordinal));
+
+    /// <summary>A member name as the report spells it: a property accessor reads as the property.</summary>
+    private static string MemberName(string methodName) =>
+        methodName.StartsWith("get_", StringComparison.Ordinal) || methodName.StartsWith("set_", StringComparison.Ordinal)
+            ? methodName[4..]
+            : methodName;
 
     /// <summary>The hand-written type a compiler-generated type (lambda closure, state machine) belongs to.</summary>
     private static MetadataType CryptographyOwner(MetadataType type)

@@ -1,1 +1,2 @@
 #nullable enable
+virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.CallerSources.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
