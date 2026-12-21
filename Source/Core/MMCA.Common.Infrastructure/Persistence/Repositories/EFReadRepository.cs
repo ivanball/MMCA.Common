@@ -18,7 +18,7 @@ namespace MMCA.Common.Infrastructure.Persistence.Repositories;
 /// </summary>
 /// <typeparam name="TEntity">The entity type.</typeparam>
 /// <typeparam name="TIdentifierType">The entity's primary key type.</typeparam>
-internal class EFReadRepository<TEntity, TIdentifierType>(
+internal partial class EFReadRepository<TEntity, TIdentifierType>(
     DbContext context
 ) : IReadRepository<TEntity, TIdentifierType>
     where TEntity : AuditableBaseEntity<TIdentifierType>
@@ -666,9 +666,9 @@ internal class EFReadRepository<TEntity, TIdentifierType>(
                 });
         }
 
-        var query = specification is null
-            ? BaseQuery(asTracking: false)
-            : SpecificationEvaluator.Apply<TEntity, TIdentifierType>(BaseQueryFor(specification), specification, applyShape: false);
+        // Scope, then filter, then seek and take: the filters narrow the set before the page is cut.
+        if (!TryFilterKeysetQuery(request, specification, out var query, out var filterErrors))
+            return Result.Failure<KeysetCollectionResult<TEntity>>(filterErrors);
 
         if (request.Cursor is not null)
         {

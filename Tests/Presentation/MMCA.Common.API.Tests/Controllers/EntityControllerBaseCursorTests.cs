@@ -299,8 +299,9 @@ public sealed class CursorOverrideController(
         string? sortDirection = null,
         string? cursor = null,
         [Range(1, int.MaxValue)] int pageSize = 10,
+        [ModelBinder(typeof(MMCA.Common.API.ModelBinders.QueryFilterModelBinder))] Dictionary<string, (string Operator, string Value)>? filters = null,
         CancellationToken cancellationToken = default) =>
-        base.GetCursorPageAsync(sortColumn, sortDirection, cursor, pageSize, cancellationToken);
+        base.GetCursorPageAsync(sortColumn, sortDirection, cursor, pageSize, filters, cancellationToken);
 }
 
 /// <summary>An abstract base that carries the opt-in for every controller derived from it.</summary>
@@ -373,6 +374,7 @@ public static class CursorReference
             string? sortDirection = null,
             string? cursor = null,
             int pageSize = 10,
+            Dictionary<string, (string Operator, string Value)>? filters = null,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
     }

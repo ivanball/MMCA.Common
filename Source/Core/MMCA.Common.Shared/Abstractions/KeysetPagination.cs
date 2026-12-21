@@ -74,6 +74,19 @@ public sealed record KeysetPageRequest
     /// <summary>Gets the opaque cursor of the previous page, or <see langword="null"/> for the first page.</summary>
     [DataMember(Order = 4)]
     public string? Cursor { get; init; }
+
+    /// <summary>
+    /// Gets the filters that narrow the set BEFORE the keyset seek and the page size, keyed by property
+    /// (operator and value as the paged read's filter dictionary carries them), or <see langword="null"/>
+    /// for none. The cursor does not carry them: a caller sends the same filters with every page, or
+    /// the walk continues over a different set.
+    /// </summary>
+    /// <remarks>
+    /// Not a data member: the filter dictionary is an HTTP query-string concern, validated and
+    /// resolved to entity property paths by the query service before the repository reads it.
+    /// </remarks>
+    [IgnoreDataMember]
+    public IReadOnlyDictionary<string, (string Operator, string Value)>? Filters { get; init; }
 }
 
 /// <summary>

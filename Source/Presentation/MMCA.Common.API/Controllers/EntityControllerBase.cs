@@ -407,12 +407,13 @@ public abstract class EntityControllerBase<
     /// <param name="sortDirection">Sort direction: "asc" or "desc".</param>
     /// <param name="cursor">The opaque cursor of the previous page, or null for the first page.</param>
     /// <param name="pageSize">Number of items per page (clamped to <see cref="MaxPageSize"/>).</param>
+    /// <param name="filters">Query string filters parsed by <see cref="QueryFilterModelBinder"/>.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The page and its next cursor (null on the last page), or Problem Details.</returns>
     /// <remarks>
-    /// The rows are scoped by <see cref="GetReadSpecificationAsync"/>. Unlike the paged endpoint there is
-    /// no total, no pagination header, no field projection, no includes and no filter dictionary: the
-    /// keyset read takes a specification only. A malformed cursor or an unknown sort column is a 400.
+    /// The rows are scoped by <see cref="GetReadSpecificationAsync"/> and narrowed by <paramref name="filters"/> before the
+    /// keyset, validated as on the paged endpoint (the same 400). The cursor does not carry the filters: send the same
+    /// filters with every page. No total, pagination header, field projection or includes; a bad cursor or sort column is a 400.
     /// </remarks>
     [HttpGet("cursor")]
     [OptInAction(typeof(SupportsCursorPagingAttribute))]
@@ -424,19 +425,18 @@ public abstract class EntityControllerBase<
         string? sortDirection = null,
         string? cursor = null,
         [Range(1, int.MaxValue)] int pageSize = 10,
+        [ModelBinder(typeof(QueryFilterModelBinder))] Dictionary<string, (string Operator, string Value)>? filters = null,
         CancellationToken cancellationToken = default)
     {
         var direction = QueryFieldService.ValidateSortDirection(sortDirection);
         if (direction.IsFailure)
             return HandleFailure(direction.Errors);
 
-        pageSize = Math.Min(pageSize, MaxPageSize);
         var descending = string.Equals(sortDirection, "desc", StringComparison.OrdinalIgnoreCase);
-
         var specification = await GetReadSpecificationAsync(cancellationToken).ConfigureAwait(false);
 
         var result = await QueryService.GetPageByCursorAsync(
-            new KeysetPageRequest(pageSize, sortColumn, descending, cursor),
+            new KeysetPageRequest(Math.Min(pageSize, MaxPageSize), sortColumn, descending, cursor) { Filters = filters },
             specification,
             cancellationToken).ConfigureAwait(false);
 

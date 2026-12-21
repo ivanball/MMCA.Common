@@ -305,13 +305,13 @@ public interface IEntityQuerier<TEntity, TIdentifierType>
     /// is no random page access and no total count.
     /// </para>
     /// <para>
-    /// Exactly one sort key is supported. A null <see cref="KeysetPageRequest.SortColumn"/> keys the
-    /// page on <c>Id</c> alone. The sort column must name a real public property of the entity: an
-    /// unknown name and a malformed cursor both come back as a validation failure, never as a silent
-    /// first page.
+    /// Exactly one sort key is supported; a null <see cref="KeysetPageRequest.SortColumn"/> keys the page on
+    /// <c>Id</c> alone, and any other must name a real public property of the entity.
+    /// <see cref="KeysetPageRequest.Filters"/> (entity property paths) narrow the set before the seek and the
+    /// page size. An unknown sort column or filter and a malformed cursor are a validation failure, never a silent first page.
     /// </para>
     /// </remarks>
-    /// <param name="request">The page size, sort key, direction, and cursor.</param>
+    /// <param name="request">The page size, sort key, direction, cursor, and optional filters.</param>
     /// <param name="specification">Optional specification whose <c>Criteria</c> scopes the page.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The page and its next cursor, or a validation failure.</returns>
