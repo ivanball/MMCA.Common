@@ -35,7 +35,10 @@ public sealed partial class EntityReadScopeCallerReadTests
         typeof(TenantOnlyReadScopeFixtureController),
     ];
 
-    /// <summary>Every shape: cases (a) to (d) and (f) to (j).</summary>
+    /// <summary>
+    /// Every shape: cases (a) to (d), (f) to (j), (l) to (n), the consumer accessor read under the
+    /// defaults, and the separate-helper known limit.
+    /// </summary>
     private static readonly Type[] AllShapes =
     [
         .. CoreShapes,
@@ -44,6 +47,11 @@ public sealed partial class EntityReadScopeCallerReadTests
         typeof(ScopeProviderReadScopeFixtureController),
         typeof(BaseOnlyReadScopeFixtureController),
         typeof(BaseOnlyExportScopeFixtureController),
+        typeof(RequestHeaderReadScopeFixtureController),
+        typeof(HttpContextAccessorReadScopeFixtureController),
+        typeof(ClaimsPrincipalReadScopeFixtureController),
+        typeof(CustomAccessorReadScopeFixtureController),
+        typeof(StaticHelperReadScopeFixtureController),
     ];
 
     // Case (a).
@@ -57,7 +65,8 @@ public sealed partial class EntityReadScopeCallerReadTests
             "an override that only orders the rows reads nothing about the caller, so every caller gets the same rows");
     }
 
-    // Cases (a) to (d) and (f) to (j) together: exactly the three overrides that read nothing about the caller are undeclared.
+    // Every shape together under the default caller sources: exactly the overrides that read no default
+    // caller source in the controller itself are undeclared.
     [Fact]
     public void Base_Reports_OnlyTheOverrideThatReadsNothingAboutTheCaller()
     {
@@ -69,8 +78,10 @@ public sealed partial class EntityReadScopeCallerReadTests
                 typeof(OrderingOnlyReadScopeFixtureController).FullName!,
                 typeof(BaseOnlyReadScopeFixtureController).FullName!,
                 typeof(BaseOnlyExportScopeFixtureController).FullName!,
+                typeof(CustomAccessorReadScopeFixtureController).FullName!,
+                typeof(StaticHelperReadScopeFixtureController).FullName!,
             }.Order(StringComparer.Ordinal),
-            "an override that reads the current user (directly, after an await, through a private helper or inside an expression tree), the tenant context or a scope provider declares a scope; one that orders only, or only calls the base hook, does not");
+            "an override that reads the current user (directly, after an await, through a private helper or inside an expression tree), the tenant context, a scope provider, the request, an IHttpContextAccessor or a ClaimsPrincipal declares a scope; one that orders only, only calls the base hook, reads a consumer accessor not yet in CallerSources, or leaves the read to a separate helper type does not");
     }
 
     // Case (b).
