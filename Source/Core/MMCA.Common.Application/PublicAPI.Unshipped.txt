@@ -1,1 +1,3 @@
 #nullable enable
+MMCA.Common.Application.Interfaces.IEntityCacheInvalidator
+MMCA.Common.Application.Interfaces.IEntityCacheInvalidator.InvalidateAsync<TEntity>(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
