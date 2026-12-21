@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
 using MMCA.Common.Infrastructure.Context;
 using MMCA.Common.Infrastructure.Notifications;
 using MMCA.Common.Infrastructure.Notifications.Push;
@@ -31,12 +32,16 @@ internal sealed class TenantDeliveryHarness : IAsyncDisposable
     private readonly List<TestConnectionContext> _connections = [];
     private readonly List<IAsyncDisposable> _disposables = [];
     private readonly ServiceProvider _root;
+    private readonly IChannelJoinAuthorizer? _joinAuthorizer;
 
     internal TenantDeliveryHarness(
         string? sendingTenant = null,
         string claimType = DefaultClaimType,
-        int maxConnectionsPerUser = 0)
+        int maxConnectionsPerUser = 0,
+        string? channelKeyPattern = null,
+        IChannelJoinAuthorizer? joinAuthorizer = null)
     {
+        _joinAuthorizer = joinAuthorizer;
         HubClients.Setup(c => c.User(It.IsAny<string>())).Returns(ClientProxy.Object);
         HubClients.Setup(c => c.Users(It.IsAny<IReadOnlyList<string>>())).Returns(ClientProxy.Object);
         HubClients.Setup(c => c.All).Returns(ClientProxy.Object);
@@ -47,7 +52,9 @@ internal sealed class TenantDeliveryHarness : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IOptions<TenancySettings>>(Options.Create(new TenancySettings { Enabled = true, ClaimType = claimType }));
-        services.AddSingleton<IOptions<PushNotificationSettings>>(Options.Create(new PushNotificationSettings { MaxConnectionsPerUser = maxConnectionsPerUser }));
+        services.AddSingleton<IOptions<PushNotificationSettings>>(Options.Create(channelKeyPattern is null
+            ? new PushNotificationSettings { MaxConnectionsPerUser = maxConnectionsPerUser }
+            : new PushNotificationSettings { MaxConnectionsPerUser = maxConnectionsPerUser, ChannelKeyPattern = channelKeyPattern }));
         services.AddSingleton(HubContext.Object);
         SendingTenant = sendingTenant;
         services.AddScoped<ITenantContext>(_ => new FixedTenantContext(SendingTenant));
@@ -98,7 +105,13 @@ internal sealed class TenantDeliveryHarness : IAsyncDisposable
         var groups = new Mock<IGroupManager>();
 
         // The hub's scope: a fresh one per invocation, with no tenant resolved.
-        var hubProvider = new ServiceCollection()
+        var hubServices = new ServiceCollection();
+        if (_joinAuthorizer is not null)
+        {
+            hubServices.AddSingleton(_joinAuthorizer);
+        }
+
+        var hubProvider = hubServices
             .AddLogging()
             .AddSingleton(_root.GetRequiredService<IOptions<TenancySettings>>())
             .AddSingleton(_root.GetRequiredService<IOptions<PushNotificationSettings>>())
