@@ -15,6 +15,8 @@
          ResourceNotificationService, HealthCheckAnnotation) the fixture reads to decide what to wait
          for. Same version as every other Aspire pin in Directory.Packages.props. -->
     <PackageReference Include="Aspire.Hosting" />
+    <!-- Security pin, see YamlDotNet in Directory.Packages.props. -->
+    <PackageReference Include="YamlDotNet" />
     <!-- DotnetProjectResource: the resource type AddDotnetProject declares (Aspire 17), which the
          fixture awaits when ResourcesToAwait names none. -->
     <PackageReference Include="Aspire.Hosting.Dotnet" />

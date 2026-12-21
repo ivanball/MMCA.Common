@@ -1176,11 +1176,6 @@
           "xunit.v3.runner.common": "[4.0.4]"
         }
       },
-      "YamlDotNet": {
-        "type": "Transitive",
-        "resolved": "18.1.0",
-        "contentHash": "5K+9KFg2TdTl7VXv88Qzi/0lqK6JFoNP3lRuImPYGRV7K/QYklDyTrj4+A+KAki1JsQi6qKY+hDyY7d6WRqjrw=="
-      },
       "mmca.common.api": {
         "type": "Project",
         "dependencies": {
@@ -1222,7 +1217,8 @@
           "Microsoft.Bcl.Cryptography": "[11.0.1, )",
           "OpenTelemetry.Api": "[1.22.0, )",
           "OpenTelemetry.Exporter.OpenTelemetryProtocol": "[1.22.0, )",
-          "OpenTelemetry.Extensions.Hosting": "[1.22.0, )"
+          "OpenTelemetry.Extensions.Hosting": "[1.22.0, )",
+          "YamlDotNet": "[18.1.2, )"
         }
       },
       "mmca.common.domain": {
@@ -1285,6 +1281,7 @@
           "AwesomeAssertions": "[9.6.0, )",
           "MMCA.Common.Testing": "[0.0.0-dev, )",
           "Microsoft.Data.SqlClient": "[8.0.0, )",
+          "YamlDotNet": "[18.1.2, )",
           "xunit.v3.extensibility.core": "[4.0.4, )"
         }
       },
@@ -2073,6 +2070,12 @@
         "dependencies": {
           "xunit.v3.common": "[4.0.4]"
         }
+      },
+      "YamlDotNet": {
+        "type": "CentralTransitive",
+        "requested": "[18.1.2, )",
+        "resolved": "18.1.2",
+        "contentHash": "tICOyA2dfHxfaz1zYUQuos988sMUk/EMjmZ+BR97Y0I6vdjwSdAsIiZM5ev8abxYc+8Sbej1mYCYT2J3sjJ98w=="
       },
       "Yarp.ReverseProxy": {
         "type": "CentralTransitive",
