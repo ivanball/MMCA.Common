@@ -1,5 +1,1 @@
 #nullable enable
-MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.DataSourceConnectionStrings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-virtual MMCA.Common.Testing.Fixtures.CrossServiceFixtureBase.EnvironmentGateTimeout.get -> System.TimeSpan
-virtual MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.EnvironmentGateTimeout.get -> System.TimeSpan
-virtual MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.UseDatabasePerDataSource.get -> bool

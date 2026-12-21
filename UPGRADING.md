@@ -32,6 +32,139 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [1.349.0] - 2026-12-21
+
+Two signatures break. The rest of this section is behaviour a consumer can meet on the first build
+or the first run after the bump: two architecture gates that report more, registration snapshots
+that gain lines, and the limits of the new capabilities.
+
+### The event buses take `FrameworkTableTargets`
+
+**Breaking:** the constructors of `InProcessEventBus` and `BrokerEventBus` take a
+`FrameworkTableTargets` where they took an `IDataSourceResolver` (same position, parameter name
+`tableTargets`), because the one helper now names both the configured target and the database of an
+owner.
+
+| Old | New |
+| --- | --- |
+| `InProcessEventBus(IDbContextFactory dbContextFactory, IDomainEventDispatcher domainEventDispatcher, IDataSourceResolver dataSourceResolver, IOptions<OutboxSettings> outboxOptions, TimeProvider timeProvider, ILogger<InProcessEventBus> logger, IOptions<MessageBusSettings>? messageBusOptions = null)` | `InProcessEventBus(IDbContextFactory dbContextFactory, IDomainEventDispatcher domainEventDispatcher, FrameworkTableTargets tableTargets, IOptions<OutboxSettings> outboxOptions, TimeProvider timeProvider, ILogger<InProcessEventBus> logger, IOptions<MessageBusSettings>? messageBusOptions = null)` |
+| `BrokerEventBus(IDbContextFactory dbContextFactory, IOutboxSignal outboxSignal, IDataSourceResolver dataSourceResolver, IOptions<OutboxSettings> outboxOptions)` | `BrokerEventBus(IDbContextFactory dbContextFactory, IOutboxSignal outboxSignal, FrameworkTableTargets tableTargets, IOptions<OutboxSettings> outboxOptions)` |
+
+**Mechanical fix.** Nothing for a host that resolves `IEventBus` from the container:
+`AddInfrastructure` already registers `FrameworkTableTargets`. Code that builds either class by hand
+(a test, typically) passes `new FrameworkTableTargets(entityDataSourceRegistry, dataSourceResolver)`
+in place of the resolver.
+
+### The cursor action takes the filter dictionary
+
+**Breaking:** the cursor action `EntityControllerBase<TEntity, TEntityDTO,
+TIdentifierType>.GetCursorPageAsync` takes the filter dictionary before the cancellation token.
+
+| Old | New |
+| --- | --- |
+| `GetCursorPageAsync(string? sortColumn = null, string? sortDirection = null, string? cursor = null, int pageSize = 10, CancellationToken cancellationToken = default)` | `GetCursorPageAsync(string? sortColumn = null, string? sortDirection = null, string? cursor = null, int pageSize = 10, Dictionary<string, (string Operator, string Value)>? filters = null, CancellationToken cancellationToken = default)` |
+
+**Mechanical fix.** A controller that overrides the action stops compiling; add
+`[ModelBinder(typeof(QueryFilterModelBinder))] Dictionary<string, (string Operator, string Value)>? filters = null`
+before the token and pass `filters` to `base.GetCursorPageAsync`. A caller that names the token, or
+omits it, needs nothing. An app whose committed OpenAPI document includes the cursor action (a
+controller carrying `[SupportsCursorPaging]`) regenerates the document: it gains the `filters` query
+parameter.
+
+Limits of the filtered cursor read:
+
+- The cursor does not carry the filters. A caller sends the same filters with every page.
+- A `DTOToEntityPropertyMap` entry whose value is an expression, not a property path, is accepted
+  by the paged read and refused by the cursor read with a 400.
+- `KeysetPageRequest.Filters` is not a data member, so it does not travel in a serialized request.
+- A caller of `IReadRepository.GetPageByCursorAsync` keys the filters by entity property paths; the
+  rewrite from DTO keys happens in `EntityQueryService`.
+- The enumeration filter (member names, the operators `EQUALS`, `NOT EQUALS`, `IS`, `IS NOT`, `IN`,
+  `IS EMPTY`, `IS NOT EMPTY`) is proven on SQLite. Its `IN` shape and a text-stored enumeration on
+  SQL Server and PostgreSQL are not proven by a test of this release.
+
+### Two architecture gates report more
+
+Both are fitness tests a consumer inherits by subclassing; a build that was green can go red on the
+bump with no code change.
+
+- **`CryptographyUsageTestsBase`** also reports a type outside `AllowedCryptographyUsers` that calls
+  `IncrementalHash.CreateHMAC` or `CryptographicOperations.HmacData`, `HmacDataAsync`,
+  `TryHmacData`, `VerifyHmac` or `VerifyHmacAsync`. Way out: review the key use and add the type to
+  `AllowedCryptographyUsers`, or route the work through a type already on the list.
+- **`EntityReadScopeDeclarationTestsBase`** counts an override of `GetReadSpecificationAsync` or
+  `GetExportSpecification` only when its compiled code reads a caller source (`CallerSources`). Way
+  out: when the override does scope by the caller through an accessor of the app's own, add that
+  type to `CallerSources` (`[.. base.CallerSources, "MyApp.ICallerContext"]`); when it reads nothing
+  about the caller, list the controller in `ReviewedUnscopedControllers` with a reason. Known blind
+  spot: a caller read hidden behind a static helper of another type is not seen, and costs a
+  `CallerSources` entry naming that helper.
+
+### Registration snapshots gain lines
+
+An app that keeps registration snapshot goldens regenerates them. Three lines move:
+
+- `AuthenticationValidators [Scoped]` is new (`AddApplication()` registers the bundle).
+- `IEntityCacheInvalidator [Scoped]` is new.
+- `IAuthSessionIssuer` is registered through a factory, so its line reads `[Scoped] factory`.
+
+### Live delivery and tokens on a multi-tenant host
+
+Nothing changes with `Tenancy:Enabled` off. With it on:
+
+- A sender with no resolved tenant reaches no tenant's user: it fails closed. Resolve
+  `IPushNotificationSender` from the scope the work runs in. A singleton or a hosted service that
+  holds the sender from the root provider has no tenant and delivers nothing.
+- An access token issued before this release has no tenant claim. Its connection receives nothing
+  until the token is renewed (the next refresh stamps it).
+- Tokens minted from `ITokenService` directly (view-as, machine clients) are not stamped.
+- Channel groups are not qualified by tenant: two tenants that use one channel key share the
+  group. A multi-tenant app puts the tenant in its channel keys and checks it in its
+  `IChannelJoinAuthorizer`. A channel key that starts with `mmca.tenant:` is refused.
+- An app's own `Clients.User(userId)` call no longer reaches a connection whose identifier
+  `ClaimBasedUserIdProvider` qualified with its tenant: send through `IPushNotificationSender`.
+- Three constructors gained optional parameters (`ClaimBasedUserIdProvider`, `NotificationHub`,
+  `SignalRPushNotificationSender`): source compatible, binary breaking for hand construction.
+- Not proven by a test of this release: the path with a real signed token over a Redis backplane.
+
+### A first administrator with no password
+
+`SeedAccount.Password` is `string?`. Code that reads it sees a nullable string and may need a null
+check to compile under warnings-as-errors.
+
+- An account seeded with no password can be entered only through the password reset flow; the app
+  sends the invitation or reset email, and its reset flow must accept an account that never had a
+  usable password.
+- `OnlyWhenRoleUnheld` needs an override of `RoleHolderExistsAsync`; the default throws, naming the
+  hook and the role.
+- Two replicas that start together with two different marked emails for one role can both insert.
+  Mark one email per role, or seed from one replica.
+
+### Owner-routed publish and schedule
+
+`IEventBus.PublishForAsync<TOwner>` and `IInternalCommandScheduler.ScheduleForAsync<TOwner>` are
+additive, and a hand-written implementation of either interface keeps compiling: the new members
+are default interface members that fall back to the owner-less call until it overrides them.
+
+- An owner no entity type configuration registers never falls back to the configured source: the
+  buses throw `InvalidOperationException`, the scheduler returns `InternalCommands.UnknownOwner`.
+- `ScheduleForAsync<TOwner>` for an owner stored in a non-relational source throws from EF Core, as
+  the owner-less call does for a non-relational configured source. It is not a failure result.
+- `OwnerRoutedMessagingTestsBase` is opt-in. Adopted, it reports every type in the module layers
+  that calls the owner-less `PublishAsync` or `ScheduleAsync` until the call names its owner or the
+  type is listed in `ReviewedOwnerlessCallers`. It does not see a call made through a type of the
+  app's own that implements either interface; the forwarding type is reported instead.
+- Proven on two SQLite databases through the real transactional decorator. The SQL Server proof
+  runs in this repo's `sqlserver-integration` job.
+
+### Integration fixtures
+
+- `SqlServerIntegrationTestFixtureBase` and `CrossServiceFixtureBase` take one process-wide gate
+  for their whole life. Two such fixtures alive on one test class or collection wait for
+  `EnvironmentGateTimeout` (default 30 minutes) and then throw: give each its own collection.
+- With `UseDatabasePerDataSource` on, a `DataSources` key that holds a quote or a bracket breaks the
+  drop of its database, and `{database}_{source}` must fit SQL Server's 128-character name limit.
+
 ## [1.347.0] - 2026-12-19
 
 ### Audit history takes an order

@@ -1,3 +1,1 @@
 #nullable enable
-MMCA.Common.Shared.Abstractions.KeysetPageRequest.Filters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, (string! Operator, string! Value)>?
-MMCA.Common.Shared.Abstractions.KeysetPageRequest.Filters.init -> void

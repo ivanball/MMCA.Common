@@ -594,6 +594,8 @@ MMCA.Common.Application.Interfaces.Events.IDomainEventHandler<TDomainEvent>.Hand
 MMCA.Common.Application.Interfaces.Events.IEventBus
 MMCA.Common.Application.Interfaces.Events.IEventBus.PublishAsync(MMCA.Common.Domain.Interfaces.IIntegrationEvent! integrationEvent, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Application.Interfaces.Events.IEventBus.PublishAsync(System.Collections.Generic.IEnumerable<MMCA.Common.Domain.Interfaces.IIntegrationEvent!>! integrationEvents, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MMCA.Common.Application.Interfaces.Events.IEventBus.PublishForAsync<TOwner>(MMCA.Common.Domain.Interfaces.IIntegrationEvent! integrationEvent, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+MMCA.Common.Application.Interfaces.Events.IEventBus.PublishForAsync<TOwner>(System.Collections.Generic.IEnumerable<MMCA.Common.Domain.Interfaces.IIntegrationEvent!>! integrationEvents, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 MMCA.Common.Application.Interfaces.Events.IEventUpcaster
 MMCA.Common.Application.Interfaces.Events.IEventUpcaster.SourceType.get -> System.Type!
 MMCA.Common.Application.Interfaces.Events.IEventUpcaster.TargetType.get -> System.Type!
@@ -630,6 +632,8 @@ MMCA.Common.Application.Interfaces.ICounterStore.IncrementAsync(string! key, Sys
 MMCA.Common.Application.Interfaces.ICounterStore.ResetAsync(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Application.Interfaces.IDistributedLock
 MMCA.Common.Application.Interfaces.IDistributedLock.TryAcquireAsync(string! key, System.TimeSpan ttl, System.TimeSpan wait, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.IAsyncDisposable?>!
+MMCA.Common.Application.Interfaces.IEntityCacheInvalidator
+MMCA.Common.Application.Interfaces.IEntityCacheInvalidator.InvalidateAsync<TEntity>(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Application.Interfaces.IScheduledJob
 MMCA.Common.Application.Interfaces.IScheduledJob.CronExpression.get -> string!
 MMCA.Common.Application.Interfaces.IScheduledJob.ExecuteAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
@@ -908,6 +912,8 @@ MMCA.Common.Application.InternalCommands.IInternalCommandDeadLetterHandler<TComm
 MMCA.Common.Application.InternalCommands.IInternalCommandScheduler
 MMCA.Common.Application.InternalCommands.IInternalCommandScheduler.ScheduleAsync(MMCA.Common.Application.InternalCommands.IInternalCommand! command, System.DateTimeOffset? runAt = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<System.Guid>!>!
 MMCA.Common.Application.InternalCommands.IInternalCommandScheduler.ScheduleAsync(MMCA.Common.Application.InternalCommands.IInternalCommand! command, System.TimeSpan delay, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<System.Guid>!>!
+MMCA.Common.Application.InternalCommands.IInternalCommandScheduler.ScheduleForAsync<TOwner>(MMCA.Common.Application.InternalCommands.IInternalCommand! command, System.DateTimeOffset? runAt, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<System.Guid>!>!
+MMCA.Common.Application.InternalCommands.IInternalCommandScheduler.ScheduleForAsync<TOwner>(MMCA.Common.Application.InternalCommands.IInternalCommand! command, System.TimeSpan delay, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<System.Guid>!>!
 MMCA.Common.Application.InternalCommands.InternalCommandDeadLetter
 MMCA.Common.Application.InternalCommands.InternalCommandDeadLetter.<Clone>$() -> MMCA.Common.Application.InternalCommands.InternalCommandDeadLetter!
 MMCA.Common.Application.InternalCommands.InternalCommandDeadLetter.Attempts.get -> int

@@ -62,6 +62,8 @@ MMCA.Common.Shared.Abstractions.KeysetPageRequest.Cursor.init -> void
 MMCA.Common.Shared.Abstractions.KeysetPageRequest.Descending.get -> bool
 MMCA.Common.Shared.Abstractions.KeysetPageRequest.Descending.init -> void
 MMCA.Common.Shared.Abstractions.KeysetPageRequest.Equals(MMCA.Common.Shared.Abstractions.KeysetPageRequest? other) -> bool
+MMCA.Common.Shared.Abstractions.KeysetPageRequest.Filters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, (string! Operator, string! Value)>?
+MMCA.Common.Shared.Abstractions.KeysetPageRequest.Filters.init -> void
 MMCA.Common.Shared.Abstractions.KeysetPageRequest.KeysetPageRequest() -> void
 MMCA.Common.Shared.Abstractions.KeysetPageRequest.KeysetPageRequest(int pageSize, string? sortColumn = null, bool descending = false, string? cursor = null) -> void
 MMCA.Common.Shared.Abstractions.KeysetPageRequest.PageSize.get -> int

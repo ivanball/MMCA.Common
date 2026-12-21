@@ -345,6 +345,9 @@ MMCA.Common.Testing.Architecture.ObservabilityConventionTestsBase.EveryRunbookAl
 MMCA.Common.Testing.Architecture.ObservabilityConventionTestsBase.MonitoringWorkbookOrDashboard_IsProvisioned_WhenRequired() -> void
 MMCA.Common.Testing.Architecture.ObservabilityConventionTestsBase.ObservabilityConventionTestsBase() -> void
 MMCA.Common.Testing.Architecture.ObservabilityConventionTestsBase.SloAlertSpecs_AreDiscovered_GateIsNotVacuous() -> void
+MMCA.Common.Testing.Architecture.OwnerRoutedMessagingTestsBase
+MMCA.Common.Testing.Architecture.OwnerRoutedMessagingTestsBase.OwnerRoutedMessagingTestsBase() -> void
+MMCA.Common.Testing.Architecture.OwnerRoutedMessagingTestsBase.Publishes_and_schedules_name_the_entity_they_belong_with() -> void
 MMCA.Common.Testing.Architecture.PageE2ECoverageTestsBase
 MMCA.Common.Testing.Architecture.PageE2ECoverageTestsBase.AllowList_HasNoStaleEntries() -> void
 MMCA.Common.Testing.Architecture.PageE2ECoverageTestsBase.PageE2ECoverageTestsBase() -> void
@@ -556,6 +559,7 @@ abstract MMCA.Common.Testing.Architecture.ModuleConformanceTestsBase<TModule>.Ex
 abstract MMCA.Common.Testing.Architecture.ModuleIsolationTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.NamespaceCycleTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.NamingConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
+abstract MMCA.Common.Testing.Architecture.OwnerRoutedMessagingTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.PageE2ECoverageTestsBase.RepoRoot.get -> string!
 abstract MMCA.Common.Testing.Architecture.PageHeadingTestsBase.MinimumRoutablePages.get -> int
 abstract MMCA.Common.Testing.Architecture.PageHeadingTestsBase.RepoRoot.get -> string!
@@ -760,6 +764,7 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.PiiMembersHaveInventor
 static MMCA.Common.Testing.Architecture.ArchitectureRules.PostActionsDeclareIdempotencyIntent(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.PropertiesOverwrittenByAnonymizeCarryPii(System.Collections.Generic.IReadOnlyDictionary<System.Type!, System.Func<object!>!>! samples) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ProtoContractsMatchFrozenList(System.Collections.Generic.IReadOnlyCollection<string!>! protoRelativePaths, System.Collections.Generic.IReadOnlyCollection<string!>! frozenContracts, string! repoRootSolutionFileName) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.PublishesAndSchedulesNameTheirOwner(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<string!>! reviewedOwnerlessCallers) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.QueriesHaveQuerySuffix(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.QueryHandlersReturnResult(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.QueryHandlersUseReadRepositories(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<string!>! allowedTypesAndNamespaces) -> void
@@ -853,6 +858,7 @@ virtual MMCA.Common.Testing.Architecture.DomainEventHandlerSaveTestsBase.Allowed
 virtual MMCA.Common.Testing.Architecture.DomainEventHandlerSaveTestsBase.MaxCallDepth.get -> int
 virtual MMCA.Common.Testing.Architecture.DomainPurityTestsBase.ExtraForbiddenDomainDependencies.get -> System.Collections.Generic.IEnumerable<string!>!
 virtual MMCA.Common.Testing.Architecture.DomainThrowTestsBase.AllowedThrowingTypes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.CallerSources.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.IncludeController(System.Type! controller) -> bool
 virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.MinimumScannedControllers.get -> int
 virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.ReviewedUnscopedControllers.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
@@ -898,6 +904,7 @@ virtual MMCA.Common.Testing.Architecture.ObservabilityConventionTestsBase.Minimu
 virtual MMCA.Common.Testing.Architecture.ObservabilityConventionTestsBase.RequireWorkbook.get -> bool
 virtual MMCA.Common.Testing.Architecture.ObservabilityConventionTestsBase.ResourceAssembly.get -> System.Reflection.Assembly!
 virtual MMCA.Common.Testing.Architecture.ObservabilityConventionTestsBase.RunbookResource.get -> string!
+virtual MMCA.Common.Testing.Architecture.OwnerRoutedMessagingTestsBase.ReviewedOwnerlessCallers.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.PageE2ECoverageTestsBase.AllowedUntestedRoutes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.PageE2ECoverageTestsBase.E2ESourceRoots.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.PageE2ECoverageTestsBase.MinimumRoutes.get -> int
