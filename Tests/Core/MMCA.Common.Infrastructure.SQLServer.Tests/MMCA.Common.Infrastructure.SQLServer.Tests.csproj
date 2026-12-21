@@ -25,6 +25,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\Source\Core\MMCA.Common.Infrastructure\MMCA.Common.Infrastructure.csproj" />
+    <!-- SqlServerIntegrationTestFixtureBase is proven here against the tier's real SQL Server
+         (Fixtures/), driving a minimal in-test host through its database paths. -->
+    <ProjectReference Include="..\..\..\Source\Hosting\MMCA.Common.Testing\MMCA.Common.Testing.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Stubs and the BatchedDelete scenario shared by the SQL Server and PostgreSQL provider tiers. -->
