@@ -183,7 +183,7 @@
                         @L["Auth.Register.AlreadyHaveAccount"]
                         @* Underline.Always: an in-text link must be distinguishable without relying on colour
                            alone (WCAG 2.1 AA / axe link-in-text-block). *@
-                        <MudLink Href="/login" Typo="Typo.body2" Underline="Underline.Always">@L["Auth.Register.SignIn"]</MudLink>
+                        <MudLink Href="@SignInPath" Typo="Typo.body2" Underline="Underline.Always">@L["Auth.Register.SignIn"]</MudLink>
                     </MudText>
                 </MudCardActions>
             </EditForm>
@@ -192,6 +192,12 @@
 </MudContainer>
 
 @code {
+    // The page the visitor was sent to sign in for, carried over from /login: a registration that
+    // opens a session lands there, and every route back to /login carries it. Always read through
+    // SafeReturnUrl (ReturnUrlProtector), so an off-site value is never followed or put in a link.
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
     private readonly RegisterModel _model = new();
     private string? _errorMessage;
     private bool _isLoading;
@@ -265,7 +271,7 @@
                 // itself already tells the caller the account exists, so this reveals nothing new.
                 if (result.Errors.Any(e => string.Equals(e.Code, AuthErrorCodes.EmailAlreadyExists, StringComparison.Ordinal)))
                 {
-                    AuthEmailPrefill.NavigateWithEmail(Navigation, "/login", submittedEmail, existingAccount: true);
+                    AuthEmailPrefill.NavigateWithEmail(Navigation, SignInPath, submittedEmail, existingAccount: true);
                     return;
                 }
 
@@ -281,7 +287,8 @@
                 return;
             }
 
-            Navigation.NavigateTo("/", forceLoad: true);
+            // A session is open: land where sign-in would have (the sanitised return address).
+            Navigation.NavigateTo(SafeReturnUrl, forceLoad: true);
         }
         catch (OperationCanceledException) when (_disposed)
         {

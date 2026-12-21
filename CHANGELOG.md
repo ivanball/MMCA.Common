@@ -4,6 +4,19 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+### Added
+
+- **The name of the session cookie refresh client is public** (MMCA.Common.API). `SessionCookieSettings.RefreshClientName` (`"SessionCookieRefreshClient"`) names the HTTP client the server-side refresher and the session ender call the identity endpoint through, so a host configures that client (its primary handler, a proxy, a timeout) with `services.AddHttpClient(SessionCookieSettings.RefreshClientName)` instead of copying the literal. The value is unchanged, so a host that copied it keeps working.
+
+### Fixed
+
+- **`AddTenantFromBrowserHost(configuration)` binds the `BrowserHostTenants` section once however many clients it is chained onto** (MMCA.Common.UI.Web). Each call bound the section again, so with the call chained onto two or more clients every `Hosts` entry was listed once per client and the startup validation refused the host for naming the same host twice.
+- **A visitor sent to sign in who creates an account instead still comes back to the page they were sent from** (MMCA.Common.UI). The Create Account link on `/login` carries `returnUrl`; `/register` reads it, lands a registration that opens a session there instead of on `/`, and carries it on every route back to `/login` (the Sign in link, the existing-account redirect and Go to sign in after a pending confirmation), which keep the address prefill and the existing-account notice. The value is always sanitised with `ReturnUrlProtector.Sanitize(value, "/")`, so an off-site value is never linked or followed. New public member: `Register.ReturnUrl`.
+- **`AddApplication()` registers the `AuthenticationValidators` bundle** (MMCA.Common.Application). It is registered scoped by type with `TryAddScoped`, so the container still picks the constructor that carries the `ITwoFactorAuthenticator` once `AddTwoFactorAuthentication` registers one. A host that registers its own `AuthenticationServiceBase` subclass no longer has to register the bundle; an app registration made before `AddApplication()` wins, and an app's own `TryAddScoped<AuthenticationValidators>()` afterwards does nothing. Registration snapshot goldens gain the `AuthenticationValidators [Scoped]` line: regenerate them.
+- **Two `TokenService` instances built from the same asymmetric key keep signing and validating after one is disposed** (MMCA.Common.Infrastructure). The library's shared `CryptoProviderFactory` caches signature providers by the key's thumbprint, so the second service reused a provider over the first service's RSA or ECDsa instance and threw `ObjectDisposedException` on signing (and refused every token on validation) once the first was disposed. Each service now signs and validates through a `CryptoProviderFactory` of its own, whose cache it releases on `Dispose` before the keys. Applies to RS256, PS256 and ES384; HS256 is unaffected.
+
 ## [1.348.0] - 2026-12-20
 
 ### Added

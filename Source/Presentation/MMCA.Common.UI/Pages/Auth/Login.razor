@@ -173,8 +173,10 @@
                 <MudText Typo="Typo.body2" Align="Align.Center" Color="Color.Secondary">
                     @L["Auth.Login.NoAccount"]
                 </MudText>
+                @* The return address travels on to registration, sanitised as sign-in sanitises it, so
+                   a visitor who creates an account instead still lands on the page they came from. *@
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true"
-                           Href="/register" Size="Size.Medium">
+                           Href="@(ReturnUrlProtector.CarryTo("/register", ReturnUrl))" Size="Size.Medium">
                     @L["Auth.Login.CreateAccount"]
                 </MudButton>
                 @if (_hasExternalProviders && !_awaitingSecondFactor)

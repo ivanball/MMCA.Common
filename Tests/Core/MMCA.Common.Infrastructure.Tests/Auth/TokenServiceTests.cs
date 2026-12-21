@@ -596,4 +596,44 @@ public sealed class TokenServiceTests : IDisposable
 
         principal.Should().NotBeNull();
     }
+
+    // ── Two services over one key in one process ──
+    // The signing library caches its signature providers process-wide, keyed by the key, and two
+    // services built from the same PEM present the same key to that cache. Disposing the first must
+    // not leave the second signing or validating through a provider over the disposed key. Each test
+    // generates its own key pair, so no other test can have put a provider for it in the cache.
+    [Fact]
+    public void Rs256_TwoServicesFromTheSameKey_TheSecondSignsAfterTheFirstIsDisposed()
+    {
+        var (privatePem, publicPem) = GenerateRsaKeyPair();
+        using (var first = new TokenService(CreateRsaSettings(privatePem, publicPem), NoPermissions, TimeProvider.System, NullLogger<TokenService>.Instance))
+        {
+            first.GenerateAccessToken(1, "user@test.com", "Manager", "Test User");
+        }
+
+        using var second = new TokenService(CreateRsaSettings(privatePem, publicPem), NoPermissions, TimeProvider.System, NullLogger<TokenService>.Instance);
+
+        var act = () => second.GenerateAccessToken(2, "other@test.com", "Member", "Other User");
+
+        var token = act.Should().NotThrow("the second service owns a live key of its own").Subject;
+        new JwtSecurityTokenHandler().ReadJwtToken(token).Claims
+            .Should().Contain(c => c.Type == JwtRegisteredClaimNames.Sub && c.Value == "2");
+    }
+
+    [Fact]
+    public void Rs256_TwoServicesFromTheSameKey_TheSecondValidatesAfterTheFirstIsDisposed()
+    {
+        var (privatePem, publicPem) = GenerateRsaKeyPair();
+        string token;
+        using (var first = new TokenService(CreateRsaSettings(privatePem, publicPem), NoPermissions, TimeProvider.System, NullLogger<TokenService>.Instance))
+        {
+            token = first.GenerateAccessToken(1, "user@test.com", "Manager", "Test User");
+            first.GetPrincipalFromExpiredToken(token).Should().NotBeNull("the first service reads its own token");
+        }
+
+        using var second = new TokenService(CreateRsaSettings(privatePem, publicPem), NoPermissions, TimeProvider.System, NullLogger<TokenService>.Instance);
+
+        second.GetPrincipalFromExpiredToken(token).Should().NotBeNull(
+            "a token signed with the shared key stays readable by the service still running");
+    }
 }

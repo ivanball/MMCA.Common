@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
+using System.Reflection;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -730,6 +731,25 @@ public sealed class CookieSessionRefresherTests
         harness.Handler.CallCount.Should().Be(1);
         context.Response.Headers.SetCookie.Count.Should().Be(0);
         context.Items.Should().NotContainKey(CookieTokenReader.FreshAccessTokenItemKey);
+    }
+
+    // ── The refresh client's name is public API ──
+    // A host that configures the named client the refresher calls (its primary handler, a proxy, a
+    // timeout) must name it through the package, not by copying the literal. The value stays the
+    // one hosts already copied, so a host that did keeps working.
+    [Fact]
+    public void RefreshClientName_IsAPublicConstantAHostCanName()
+    {
+        var publicConstants = typeof(ICookieSessionRefresher).Assembly.GetExportedTypes()
+            .SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Static))
+            .Where(field => field.IsLiteral
+                && field.FieldType == typeof(string)
+                && string.Equals((string?)field.GetRawConstantValue(), "SessionCookieRefreshClient", StringComparison.Ordinal))
+            .Select(field => field.DeclaringType!.FullName + "." + field.Name)
+            .ToList();
+
+        publicConstants.Should().NotBeEmpty(
+            "the named client the refresher calls must be reachable from the public API of MMCA.Common.API");
     }
 
     // ── Helpers ──

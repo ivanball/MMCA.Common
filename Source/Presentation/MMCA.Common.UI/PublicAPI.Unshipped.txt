@@ -1,1 +1,3 @@
 #nullable enable
+MMCA.Common.UI.Pages.Auth.Register.ReturnUrl.get -> string?
+MMCA.Common.UI.Pages.Auth.Register.ReturnUrl.set -> void

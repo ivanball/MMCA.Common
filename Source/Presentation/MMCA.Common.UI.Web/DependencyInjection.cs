@@ -240,9 +240,16 @@ public static class DependencyInjection
             ArgumentNullException.ThrowIfNull(builder);
             ArgumentNullException.ThrowIfNull(configuration);
 
-            builder.Services.AddOptions<BrowserHostTenantSettings>()
-                .Bind(configuration.GetSection(BrowserHostTenantSettings.SectionName))
-                .ValidateOnStart();
+            // Bound once, like the validator below: chaining this onto a second client must not bind
+            // the section again, which would append every Hosts entry a second time.
+            if (!builder.Services.Any(static descriptor =>
+                descriptor.ServiceType == typeof(IValidateOptions<BrowserHostTenantSettings>)
+                && descriptor.ImplementationType == typeof(BrowserHostTenantSettingsValidator)))
+            {
+                builder.Services.AddOptions<BrowserHostTenantSettings>()
+                    .Bind(configuration.GetSection(BrowserHostTenantSettings.SectionName))
+                    .ValidateOnStart();
+            }
 
             // TryAddEnumerable: chaining this onto two clients must not run the same validation twice.
             builder.Services.TryAddEnumerable(

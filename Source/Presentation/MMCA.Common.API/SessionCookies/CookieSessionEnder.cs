@@ -52,7 +52,7 @@ internal sealed partial class CookieSessionEnder(
         using var timeout = new CancellationTokenSource(Timeout);
         try
         {
-            var client = httpClientFactory.CreateClient(CookieSessionRefresher.RefreshClientName);
+            var client = httpClientFactory.CreateClient(SessionCookieSettings.RefreshClientName);
 
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(EndSessionPath, UriKind.Relative))
             {

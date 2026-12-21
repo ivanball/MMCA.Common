@@ -32,6 +32,12 @@ public partial class Register : IDisposable
     /// <summary>Gets a value indicating whether the host offers the optional address block at all.</summary>
     private bool CollectAddress => RegistrationOptions.Value.CollectAddress;
 
+    /// <summary>Gets the sanitised return address; <c>/</c> when there is none or it is not a local path.</summary>
+    private string SafeReturnUrl => ReturnUrlProtector.Sanitize(ReturnUrl, "/");
+
+    /// <summary>Gets the sign-in route, carrying the return address when there is one to carry.</summary>
+    private string SignInPath => ReturnUrlProtector.CarryTo("/login", ReturnUrl);
+
     /// <inheritdoc />
     public void Dispose()
     {
@@ -74,9 +80,12 @@ public partial class Register : IDisposable
         _focusPending = true;
     }
 
-    /// <summary>Opens the sign-in page with the registered address filled in (history state, never the URL).</summary>
+    /// <summary>
+    /// Opens the sign-in page with the registered address filled in (history state, never the URL)
+    /// and the return address still carried.
+    /// </summary>
     private void GoToSignIn() =>
-        AuthEmailPrefill.NavigateWithEmail(Navigation, "/login", _pendingEmail ?? string.Empty);
+        AuthEmailPrefill.NavigateWithEmail(Navigation, SignInPath, _pendingEmail ?? string.Empty);
 
     /// <summary>
     /// Null means "no address entered", which is legitimate: the address block is optional. Anything

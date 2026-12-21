@@ -190,7 +190,7 @@ public static class DependencyInjection
             services.AddMemoryCache();
             services.TryAddScoped<CookieTokenReader>();
 
-            services.AddHttpClient(CookieSessionRefresher.RefreshClientName, client =>
+            services.AddHttpClient(SessionCookieSettings.RefreshClientName, client =>
                 client.BaseAddress = new Uri(apiBaseAddress, UriKind.Absolute));
 
             // Singleton: the refresher's in-flight map must be shared across requests for single-flight to work.

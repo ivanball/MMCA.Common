@@ -37,10 +37,9 @@ public static partial class DependencyInjection
         /// </para>
         /// <para>
         /// Calling this together with registering the app's <c>ITwoFactorStore</c> arms the sign-in
-        /// challenge: provided the app registers <c>AuthenticationValidators</c> by type (the framework
-        /// does not register it), the container then builds it with the registered
-        /// <c>ITwoFactorAuthenticator</c>, and <c>AuthenticationServiceBase</c> uses it whenever its
-        /// own <c>twoFactor</c> argument is null. The app's <c>AuthenticationService</c> constructor
+        /// challenge: <c>AddApplication()</c> registers <c>AuthenticationValidators</c> by type, so the
+        /// container builds it with the registered <c>ITwoFactorAuthenticator</c>, and
+        /// <c>AuthenticationServiceBase</c> uses it whenever its own <c>twoFactor</c> argument is null. The app's <c>AuthenticationService</c> constructor
         /// does not change. Once this is called the store is required: the authenticator cannot be
         /// built without it. A host that wants the enrollment endpoints but no sign-in challenge
         /// overrides <c>ChallengeSecondFactorAsync</c>.

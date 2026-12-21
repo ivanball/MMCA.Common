@@ -35,7 +35,8 @@ public static partial class DependencyInjection
         /// <summary>
         /// Registers core application services (event dispatcher and upcaster registry, navigation
         /// metadata and the default populator, query pipeline, the soft-deleted marker writer, the
-        /// framework's request validators and the erasure's push-cleanup handler).
+        /// framework's request validators, the <see cref="AuthenticationValidators"/> bundle and the
+        /// erasure's push-cleanup handler).
         /// </summary>
         /// <returns>The service collection for chaining.</returns>
         public IServiceCollection AddApplication()
@@ -70,6 +71,15 @@ public static partial class DependencyInjection
             // RefreshTokenRequestValidator). Module-level ScanModuleApplicationServices only scans the
             // module's own assembly, so common validators must be registered here.
             services.AddValidatorsFromAssemblyContaining<ClassReference>();
+
+            // The bundle every AuthenticationServiceBase subclass takes, so an app registering its own
+            // authentication service needs no registration of the bundle. A type registration, not a
+            // factory: the container must keep choosing between the bundle's two constructors (the
+            // longer one only when AddTwoFactorAuthentication registered an ITwoFactorAuthenticator).
+            // Its dependencies (the validators above, ILoggerFactory) are ones a host validating at
+            // build already needs for the dispatcher. TryAdd: an app that registered the bundle first
+            // keeps its own, and an app's later TryAddScoped of it does nothing.
+            services.TryAddScoped<AuthenticationValidators>();
 
             // The erasure's durable push-installation cleanup (ADR-044, ADR-114). Registered here, ahead
             // of the decorators, so a host that schedules it through DeleteUserHandlerBase needs no
@@ -229,19 +239,6 @@ public static partial class DependencyInjection
             ThrowIfPipelineSealed(services, nameof(AddQueryCaching));
 
             services.TryAddSingleton(new QueryCachingOptIn());
-
-            return services;
-        }
-
-        /// <summary>
-        /// Registers MiniProfiler decorators for both command and query handlers.
-        /// Must be called AFTER all modules have registered their concrete handlers.
-        /// </summary>
-        /// <returns>The service collection for chaining.</returns>
-        public IServiceCollection AddApplicationProfiling()
-        {
-            services.TryDecorateWith(typeof(ICommandHandler<,>), typeof(ProfilingCommandDecorator<,>));
-            services.TryDecorateWith(typeof(IQueryHandler<,>), typeof(ProfilingQueryDecorator<,>));
 
             return services;
         }
