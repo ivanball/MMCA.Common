@@ -1,1 +1,10 @@
 #nullable enable
+MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.Deconstruct(out string! Email, out string? Password, out string! Role, out string? FirstName, out string? LastName) -> void
+MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.OnlyWhenRoleUnheld.get -> bool
+MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.OnlyWhenRoleUnheld.init -> void
+MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.Password.get -> string?
+MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.SeedAccount(string! Email, string? Password, string! Role, string? FirstName = null, string? LastName = null) -> void
+*REMOVED*MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.Deconstruct(out string! Email, out string! Password, out string! Role, out string? FirstName, out string? LastName) -> void
+*REMOVED*MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.Password.get -> string!
+*REMOVED*MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.SeedAccount.SeedAccount(string! Email, string! Password, string! Role, string? FirstName = null, string? LastName = null) -> void
+virtual MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding.IdentityModuleDbSeederBase<TUser>.RoleHolderExistsAsync(string! role, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!

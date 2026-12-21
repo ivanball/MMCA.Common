@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
@@ -9,9 +10,10 @@ using MMCA.Common.Shared.ValueObjects.Contact;
 namespace MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding;
 
 /// <summary>
-/// Seeds an app-supplied list of development/test user accounts. The per-account idiom
-/// (normalize the email, skip if it already exists, hash the password, build the aggregate, add,
-/// save) lives here once for every app Identity module.
+/// Seeds an app-supplied list of user accounts (development/test accounts, or a deployment's first
+/// administrator). The per-account idiom (normalize the email, skip if it already exists, optionally
+/// skip if someone already holds the role, hash the password, build the aggregate, add, save) lives
+/// here once for every app Identity module.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -24,6 +26,18 @@ namespace MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding;
 ///     concrete <c>User</c> (never an interface member), so EF translates it against the concrete
 ///     entity's own mapping. This mirrors <c>AuthenticationServiceBase&lt;TUser&gt;</c>.</item>
 /// </list>
+/// A third hook, <see cref="RoleHolderExistsAsync"/>, is needed only by an app that marks an account
+/// <see cref="SeedAccount.OnlyWhenRoleUnheld"/>: it is asked for a marked account only, and only after
+/// <see cref="EmailExistsAsync"/> found no account with that email. Its default throws, so a marked
+/// account in an app that never answers the question fails the seed instead of being created or
+/// skipped silently.
+/// </para>
+/// <para>
+/// <strong>First administrator:</strong> an account with no <see cref="SeedAccount.Password"/>, marked
+/// <see cref="SeedAccount.OnlyWhenRoleUnheld"/>, seeds a deployment's first administrator with no
+/// credential in configuration. The seeder stores the hash of a random secret it discards, so the
+/// account can be entered only through the password reset flow. The invitation or reset email that
+/// starts that flow is the app's job: the framework sends nothing.
 /// </para>
 /// <para>
 /// <see cref="SeedAsync"/> seeds every account it is given: this type has no gate. Whether sample
@@ -42,9 +56,9 @@ namespace MMCA.Common.Infrastructure.Persistence.DbContexts.Seeding;
 /// still propagates.
 /// </para>
 /// <para>
-/// <strong>Security notice:</strong> seed credentials are deliberately weak plaintext values for
-/// local development convenience. Deployed environments must disable seeding or supply
-/// environment-sourced secrets.
+/// <strong>Security notice:</strong> seed passwords are deliberately weak plaintext values for
+/// local development convenience. Deployed environments must disable password seeding, supply
+/// environment-sourced secrets, or seed accounts with no password.
 /// </para>
 /// </remarks>
 /// <typeparam name="TUser">The app's <c>User</c> aggregate.</typeparam>
@@ -99,10 +113,29 @@ public abstract partial class IdentityModuleDbSeederBase<TUser>(
     protected abstract Task<bool> EmailExistsAsync(Email? email, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Whether any account already holds this role. Asked only for an account marked
+    /// <see cref="SeedAccount.OnlyWhenRoleUnheld"/>, and only after <see cref="EmailExistsAsync"/>
+    /// found no account with its email. Override with a predicate on the app's concrete <c>User</c>
+    /// (e.g. <c>u =&gt; u.Role == role</c>, spelled in the app's role vocabulary).
+    /// </summary>
+    /// <param name="role">The role as <see cref="SeedAccount.Role"/> spells it.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns><see langword="true"/> when an account holds the role (the marked account is
+    /// skipped); <see langword="false"/> when none does (it is created).</returns>
+    /// <exception cref="InvalidOperationException">Always, unless overridden: an app that marks an
+    /// account must answer this question.</exception>
+    protected virtual Task<bool> RoleHolderExistsAsync(string role, CancellationToken cancellationToken) =>
+        throw new InvalidOperationException(
+            $"A seed account for role '{role}' is marked {nameof(SeedAccount.OnlyWhenRoleUnheld)}, but "
+            + $"{GetType().Name} does not override {nameof(RoleHolderExistsAsync)}. Override it to answer "
+            + "whether any account already holds the role.");
+
+    /// <summary>
     /// Creates the app's <c>User</c> from a seed account via its own domain factory.
     /// </summary>
     /// <param name="account">The account being seeded.</param>
-    /// <param name="passwordHash">The hash of <see cref="SeedAccount.Password"/>.</param>
+    /// <param name="passwordHash">The hash of <see cref="SeedAccount.Password"/>, or of a discarded
+    /// random secret when the account has no password.</param>
     /// <param name="passwordSalt">The salt paired with <paramref name="passwordHash"/>.</param>
     /// <returns>The created aggregate, or a failure (which skips this account silently).</returns>
     protected abstract Result<TUser> CreateUser(SeedAccount account, byte[] passwordHash, byte[] passwordSalt);
@@ -118,7 +151,13 @@ public abstract partial class IdentityModuleDbSeederBase<TUser>(
             return;
         }
 
-        var (hash, salt) = PasswordHasher.HashPassword(account.Password);
+        if (account.OnlyWhenRoleUnheld
+            && await RoleHolderExistsAsync(account.Role, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        var (hash, salt) = PasswordHasher.HashPassword(account.Password ?? CreateUnusableSecret());
         var userResult = CreateUser(account, hash, salt);
         if (!userResult.TryGetValue(out var user))
         {
@@ -136,6 +175,12 @@ public abstract partial class IdentityModuleDbSeederBase<TUser>(
             LogSeedAccountAlreadySeededConcurrently(_logger, typeof(TUser).Name);
         }
     }
+
+    // The stand-in for an absent password: 32 bytes of cryptographic randomness, base64-encoded so
+    // the hasher accepts it. It lives only for the HashPassword call and is never logged or kept, so
+    // nothing can verify against the stored hash and only the password reset flow opens the account.
+    private static string CreateUnusableSecret() =>
+        Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
     [LoggerMessage(
         Level = LogLevel.Information,
