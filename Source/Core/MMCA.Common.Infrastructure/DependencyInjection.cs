@@ -209,7 +209,7 @@ public static partial class DependencyInjection
 
             // Issues, rotates and revokes the token pair over that store; AuthenticationServiceBase
             // delegates every session decision to it. Scoped for the same reason as the store.
-            services.TryAddScoped<Application.Auth.Sessions.IAuthSessionIssuer, Application.Auth.Sessions.AuthSessionIssuer>();
+            services.TryAddScoped<Application.Auth.Sessions.IAuthSessionIssuer>(Persistence.Tenancy.TenantStampingTokenService.CreateIssuer);
 
             // The administrator's read-only view of another account's live sessions, over the same
             // store (UsersAdminControllerBase resolves it per action). Scoped for the same reason.

@@ -80,6 +80,8 @@ public static partial class DependencyInjection
             // build already needs for the dispatcher. TryAdd: an app that registered the bundle first
             // keeps its own, and an app's later TryAddScoped of it does nothing.
             services.TryAddScoped<AuthenticationValidators>();
+            // Tenant-scoped cache eviction for code outside the command pipeline (consumers, jobs).
+            services.TryAddScoped<Interfaces.IEntityCacheInvalidator, UseCases.Decorators.EntityCacheInvalidator>();
 
             // The erasure's durable push-installation cleanup (ADR-044, ADR-114). Registered here, ahead
             // of the decorators, so a host that schedules it through DeleteUserHandlerBase needs no
