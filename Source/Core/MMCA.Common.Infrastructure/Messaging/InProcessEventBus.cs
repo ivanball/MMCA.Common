@@ -40,7 +40,8 @@ namespace MMCA.Common.Infrastructure.Messaging;
 /// </summary>
 /// <param name="dbContextFactory">Scoped factory resolving the outbox target's context.</param>
 /// <param name="domainEventDispatcher">Dispatches the published events in-process.</param>
-/// <param name="dataSourceResolver">Resolver for the configured outbox publish target.</param>
+/// <param name="tableTargets">Names the database a batch is written to: the configured outbox
+/// publish target, or the database of the entity an owner-routed publish names.</param>
 /// <param name="outboxOptions">Configurable outbox settings supplying that target.</param>
 /// <param name="timeProvider">Clock stamping <c>ProcessedOn</c> on the dispatched rows; resolved from
 /// the container <c>AddServices</c> registers it in.</param>
@@ -51,7 +52,7 @@ namespace MMCA.Common.Infrastructure.Messaging;
 public sealed partial class InProcessEventBus(
     IDbContextFactory dbContextFactory,
     IDomainEventDispatcher domainEventDispatcher,
-    IDataSourceResolver dataSourceResolver,
+    FrameworkTableTargets tableTargets,
     IOptions<OutboxSettings> outboxOptions,
     TimeProvider timeProvider,
     ILogger<InProcessEventBus> logger,
@@ -66,7 +67,7 @@ public sealed partial class InProcessEventBus(
     {
         ArgumentNullException.ThrowIfNull(integrationEvent);
 
-        return PublishBatchAsync([integrationEvent], cancellationToken);
+        return PublishBatchAsync([integrationEvent], owner: null, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -78,7 +79,29 @@ public sealed partial class InProcessEventBus(
         if (events.Length == 0)
             return Task.CompletedTask;
 
-        return PublishBatchAsync(events, cancellationToken);
+        return PublishBatchAsync(events, owner: null, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task PublishForAsync<TOwner>(IIntegrationEvent integrationEvent, CancellationToken cancellationToken)
+        where TOwner : class
+    {
+        ArgumentNullException.ThrowIfNull(integrationEvent);
+
+        return PublishBatchAsync([integrationEvent], typeof(TOwner), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task PublishForAsync<TOwner>(IEnumerable<IIntegrationEvent> integrationEvents, CancellationToken cancellationToken)
+        where TOwner : class
+    {
+        ArgumentNullException.ThrowIfNull(integrationEvents);
+
+        var events = integrationEvents as IIntegrationEvent[] ?? [.. integrationEvents];
+        if (events.Length == 0)
+            return Task.CompletedTask;
+
+        return PublishBatchAsync(events, typeof(TOwner), cancellationToken);
     }
 
     /// <summary>
@@ -102,9 +125,15 @@ public sealed partial class InProcessEventBus(
     /// only ever see committed state, and a rollback runs none of them.
     /// </para>
     /// </summary>
-    private async Task PublishBatchAsync(IIntegrationEvent[] events, CancellationToken cancellationToken)
+    private async Task PublishBatchAsync(IIntegrationEvent[] events, Type? owner, CancellationToken cancellationToken)
     {
-        var target = dataSourceResolver.ResolveLogical(outboxOptions.Value.DataSource, outboxOptions.Value.DatabaseName);
+        // With an owner everything below runs against the database that owns it (the rows, the
+        // open-transaction check, the deferral), so the event commits with the caller's change; with
+        // none, against the one configured outbox source, as before. An owner nothing registers
+        // throws here whether or not the outbox is on: it is a programming error either way.
+        var target = owner is null
+            ? tableTargets.Home(outboxOptions.Value.DataSource, outboxOptions.Value.DatabaseName)
+            : tableTargets.OwnedBy(owner, nameof(InProcessEventBus));
         var context = dbContextFactory.GetDbContext(target);
 
         // Inside an open transaction (an ITransactional command) the handlers must not run yet: a

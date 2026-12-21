@@ -53,7 +53,7 @@ public sealed class BrokerEventBusTests
         var sut = new BrokerEventBus(
             dbContextFactory.Object,
             outboxSignal.Object,
-            resolver.Object,
+            new FrameworkTableTargets(new EmptyEntityDataSourceRegistry(), resolver.Object),
             Options.Create(settings ?? new OutboxSettings { DataSource = DataSource.SQLServer }));
 
         return (sut, new Mocks(dbContextFactory, outboxSignal, resolver));

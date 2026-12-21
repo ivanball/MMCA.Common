@@ -40,7 +40,7 @@ public sealed class InProcessEventBusTests : IDisposable
         _sut = new InProcessEventBus(
             _mockDbContextFactory.Object,
             _mockDispatcher.Object,
-            _mockResolver.Object,
+            new FrameworkTableTargets(new EmptyEntityDataSourceRegistry(), _mockResolver.Object),
             options,
             TimeProvider.System,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<InProcessEventBus>.Instance);

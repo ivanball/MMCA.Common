@@ -116,8 +116,9 @@ public sealed partial class ErrorResourceCoverageTests
         "Filter.Type.NotSupported",
         "Filter.Value.Invalid",
 
-        // Name the command type or the unknown data source.
+        // Name the command type, the command and its unknown owner, or the unknown data source.
         "InternalCommands.NotSerializable",
+        "InternalCommands.UnknownOwner",
         "InternalCommands.UnknownDataSource",
         "Outbox.UnknownDataSource",
 

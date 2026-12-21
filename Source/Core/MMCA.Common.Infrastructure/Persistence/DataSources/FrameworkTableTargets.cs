@@ -113,6 +113,45 @@ public sealed class FrameworkTableTargets(
                 resolver.ResolveLogical(DataSource.SQLServer, DataSourceKey.DefaultName).Engine,
                 configuredDataSourceName);
 
+    /// <summary>
+    /// The source a row is written to when its caller names no owner: the home the caller's own
+    /// settings name (the outbox publish target, the internal-command scheduling target).
+    /// </summary>
+    /// <param name="homeEngine">The engine the caller's settings name.</param>
+    /// <param name="homeDatabaseName">The logical database name the caller's settings name.</param>
+    /// <returns>The physical source of the configured home.</returns>
+    internal DataSourceKey Home(DataSource homeEngine, string homeDatabaseName) =>
+        dataSourceResolver.ResolveLogical(homeEngine, homeDatabaseName);
+
+    /// <summary>
+    /// The source a row is written to when its caller names the entity it belongs with
+    /// (<c>IEventBus.PublishForAsync</c>, <c>IInternalCommandScheduler.ScheduleForAsync</c>): the
+    /// database the registry maps <paramref name="owner"/> to, so the row commits with the caller's
+    /// change to that entity.
+    /// </summary>
+    /// <remarks>
+    /// An owner the registry does not know is a programming error, never a routing fallback: writing
+    /// the row to the configured home instead would bring back the second commit this routing exists
+    /// to remove, with no sign of it.
+    /// </remarks>
+    /// <param name="owner">The entity type the row belongs with.</param>
+    /// <param name="caller">The class making the call, for the message.</param>
+    /// <returns>The physical source that owns <paramref name="owner"/>.</returns>
+    /// <exception cref="InvalidOperationException">No entity type configuration registers <paramref name="owner"/>.</exception>
+    internal DataSourceKey OwnedBy(Type owner, string caller)
+    {
+        try
+        {
+            return entityDataSourceRegistry.GetDataSourceKey(owner);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new InvalidOperationException(
+                $"{caller} cannot write a message to the data source of '{owner.FullName}': no entity type configuration registers that type, so no database owns it. Name an entity the calling module saves.",
+                ex);
+        }
+    }
+
     private IEnumerable<DataSourceKey> RelationalSourcesInUse() =>
         entityDataSourceRegistry.GetPhysicalSourcesInUse()
             .Where(static key => DataSourceEngines.For(key.Engine).Capabilities.IsRelational);

@@ -132,7 +132,7 @@ internal static class InternalCommandTestHarness
 
         return new InternalCommandScheduler(
             dbContextFactory.Object,
-            new DefaultDataSourceResolver(),
+            new FrameworkTableTargets(new EmptyEntityDataSourceRegistry(), new DefaultDataSourceResolver()),
             Options.Create(settings),
             new InternalCommandOriginCapture(
                 currentUser ?? new AnonymousCurrentUserService(),
