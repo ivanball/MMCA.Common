@@ -827,11 +827,6 @@
         "resolved": "9.0.18",
         "contentHash": "pxuHw/tQXaHMRXEaKzzgpoGO8VeTPIzHbnp0KclXp6js5wPHn7VaqSCa8yRTAsZDcZ2XuIEnXGM2MbRDJFLBog=="
       },
-      "YamlDotNet": {
-        "type": "Transitive",
-        "resolved": "18.1.0",
-        "contentHash": "5K+9KFg2TdTl7VXv88Qzi/0lqK6JFoNP3lRuImPYGRV7K/QYklDyTrj4+A+KAki1JsQi6qKY+hDyY7d6WRqjrw=="
-      },
       "mmca.common.aspire.hosting": {
         "type": "Project",
         "dependencies": {
@@ -844,7 +839,8 @@
           "Microsoft.Bcl.Cryptography": "[11.0.1, )",
           "OpenTelemetry.Api": "[1.22.0, )",
           "OpenTelemetry.Exporter.OpenTelemetryProtocol": "[1.22.0, )",
-          "OpenTelemetry.Extensions.Hosting": "[1.22.0, )"
+          "OpenTelemetry.Extensions.Hosting": "[1.22.0, )",
+          "YamlDotNet": "[18.1.2, )"
         }
       },
       "Aspire.Hosting": {
@@ -1181,6 +1177,12 @@
           "Microsoft.IdentityModel.JsonWebTokens": "8.16.0",
           "Microsoft.IdentityModel.Tokens": "8.16.0"
         }
+      },
+      "YamlDotNet": {
+        "type": "CentralTransitive",
+        "requested": "[18.1.2, )",
+        "resolved": "18.1.2",
+        "contentHash": "tICOyA2dfHxfaz1zYUQuos988sMUk/EMjmZ+BR97Y0I6vdjwSdAsIiZM5ev8abxYc+8Sbej1mYCYT2J3sjJ98w=="
       }
     }
   }
