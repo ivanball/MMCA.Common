@@ -46,12 +46,15 @@ namespace MMCA.Common.AI;
 /// back. Registering no prompt-injection defense (a guardrail or redactor marked
 /// <see cref="Guardrails.IPromptInjectionGuardrail"/>) is itself a startup failure while
 /// <see cref="AiSettings.RequireGuardrail"/> is true (its default), and
-/// <c>AddContentPolicyGuardrail(configuration)</c> is the one-line answer.
+/// <c>AddContentPolicyGuardrail(configuration)</c> is the one-line answer. Registering no redactor of
+/// personal data (one marked <see cref="Guardrails.IPiiRedactor"/>) is another while
+/// <see cref="AiSettings.RequirePiiRedaction"/> is true (its default), and
+/// <c>AddPiiRedactionGuardrail()</c> answers it.
 /// </para>
 /// <para>
-/// <b>Two registration-time refusals.</b> Both are thrown here rather than left to the first
+/// <b>Three registration-time refusals.</b> All are thrown here rather than left to the first
 /// request, because a bound nobody reaches is not a bound: an application that ships without a
-/// guardrail, or with tools enabled and no policy to gate them, should fail the deployment rather
+/// guardrail, without a personal-data redactor, or with tools enabled and no policy to gate them, should fail the deployment rather
 /// than the tenth user.
 /// </para>
 /// <para>
@@ -137,13 +140,12 @@ public static class AiServiceCollectionExtensions
             // The descriptor checks (not resolves) are what keep the guardrail layer out of a host
             // that registered neither: adding an empty-loop client would change the type the
             // container hands back for every application that adopts none of this. They are also
-            // what the two registration-time refusals below read, so the answer is the same one the
+            // what the registration-time refusals below read, so the answer is the same one the
             // pipeline is built from.
             var hasGuardrail = services.Any(descriptor => descriptor.ServiceType == typeof(IChatGuardrail));
             var hasRedactor = services.Any(descriptor => descriptor.ServiceType == typeof(IChatRequestRedactor));
-            var hasInjectionGuardrail = services.Any(IsPromptInjectionGuardrail);
 
-            RefuseAnUngovernedHost(services, settings, hasInjectionGuardrail);
+            RefuseAnUngovernedHost(services, settings);
 
             services.AddMetrics();
             services.TryAddSingleton<AiUsageMeter>();
@@ -213,23 +215,19 @@ public static class AiServiceCollectionExtensions
     /// </summary>
     /// <param name="services">The service collection being configured.</param>
     /// <param name="settings">The bound settings for this host.</param>
-    /// <param name="hasInjectionGuardrail">
-    /// Whether an <see cref="IChatGuardrail"/> or <see cref="IChatRequestRedactor"/> descriptor names an
-    /// implementation marked <see cref="IPromptInjectionGuardrail"/>.
-    /// </param>
     /// <exception cref="InvalidOperationException">When a required extension point is missing.</exception>
     /// <remarks>
-    /// At registration rather than on the first call, and with the fix in the message both times: a
+    /// At registration rather than on the first call, and with the fix in the message every time: a
     /// bound nobody reaches is not a bound, so the deployment fails instead of the tenth user. The
     /// guardrail requirement asks for a defense against prompt injection specifically, because that
-    /// is the threat every model call shares; a PII redactor alone leaves it open.
+    /// is the threat every model call shares; a PII redactor alone leaves it open. The redaction
+    /// requirement is its own check for the mirror reason.
     /// </remarks>
     private static void RefuseAnUngovernedHost(
         IServiceCollection services,
-        AiSettings settings,
-        bool hasInjectionGuardrail)
+        AiSettings settings)
     {
-        if (settings.RequireGuardrail && !hasInjectionGuardrail)
+        if (settings.RequireGuardrail && !services.Any(IsGuardrailMarked<IPromptInjectionGuardrail>))
         {
             throw new InvalidOperationException(
                 $"{AiSettings.SectionName}:{nameof(AiSettings.Enabled)} is true but this host registered no "
@@ -244,6 +242,20 @@ public static class AiServiceCollectionExtensions
                 + "reviewable line rather than an absence nobody can see.");
         }
 
+        if (settings.RequirePiiRedaction && !services.Any(IsGuardrailMarked<IPiiRedactor>))
+        {
+            throw new InvalidOperationException(
+                $"{AiSettings.SectionName}:{nameof(AiSettings.Enabled)} is true but this host registered nothing "
+                + $"that redacts personal data (an {nameof(IChatRequestRedactor)} or {nameof(IChatGuardrail)} "
+                + $"whose implementation type is marked {nameof(IPiiRedactor)}), so contact details in a prompt "
+                + "reach the model provider. Call AddPiiRedactionGuardrail() before AddMmcaChatClient for the one "
+                + $"this framework ships, or mark your own redactor with {nameof(IPiiRedactor)}. "
+                + "AddContentPolicyGuardrail(configuration) alone does not satisfy this: it defends against "
+                + "injected instructions, not exposed contact details. A host that deliberately wants none sets "
+                + $"{AiSettings.SectionName}:{nameof(AiSettings.RequirePiiRedaction)} to false, which is a "
+                + "reviewable line rather than an absence nobody can see.");
+        }
+
         if (settings.AllowTools && !services.Any(descriptor => descriptor.ServiceType == typeof(IChatToolPolicy)))
         {
             throw new InvalidOperationException(
@@ -255,19 +267,22 @@ public static class AiServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Answers whether a descriptor registers a prompt-injection defense: an unkeyed
+    /// Answers whether a descriptor registers a guardrail of a given kind: an unkeyed
     /// <see cref="IChatGuardrail"/> or <see cref="IChatRequestRedactor"/> whose implementation type
-    /// is marked <see cref="IPromptInjectionGuardrail"/>.
+    /// carries the marker.
     /// </summary>
+    /// <typeparam name="TMarker">
+    /// The marker interface: <see cref="IPromptInjectionGuardrail"/> or <see cref="IPiiRedactor"/>.
+    /// </typeparam>
     /// <param name="descriptor">One registration from the collection being configured.</param>
-    /// <returns><see langword="true"/> when the registration is a prompt-injection defense.</returns>
+    /// <returns><see langword="true"/> when the registration's implementation carries the marker.</returns>
     /// <remarks>
     /// Reads the descriptor rather than resolving it, like every other registration-time check here.
     /// The implementation type comes from the descriptor's type, its instance, or the return type of
     /// a typed factory (the same source the container's own <c>TryAddEnumerable</c> reads), so a
     /// factory typed only as the contract cannot be recognized and does not count.
     /// </remarks>
-    private static bool IsPromptInjectionGuardrail(ServiceDescriptor descriptor)
+    private static bool IsGuardrailMarked<TMarker>(ServiceDescriptor descriptor)
     {
         var isGuardrailContract = descriptor.ServiceType == typeof(IChatGuardrail)
             || descriptor.ServiceType == typeof(IChatRequestRedactor);
@@ -280,7 +295,7 @@ public static class AiServiceCollectionExtensions
             ?? descriptor.ImplementationInstance?.GetType()
             ?? FactoryReturnType(descriptor.ImplementationFactory);
 
-        return implementationType is not null && typeof(IPromptInjectionGuardrail).IsAssignableFrom(implementationType);
+        return implementationType is not null && typeof(TMarker).IsAssignableFrom(implementationType);
     }
 
     private static Type? FactoryReturnType(Func<IServiceProvider, object>? factory) =>

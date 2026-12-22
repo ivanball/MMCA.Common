@@ -2,13 +2,18 @@ using AwesomeAssertions;
 using Bunit;
 using Bunit.TestDoubles;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Responses;
 using MMCA.Common.UI.Common.Settings;
+using MMCA.Common.UI.Pages.Auth.Completion;
 using MMCA.Common.UI.Pages.Auth.SignInLinks;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Capabilities;
+using MMCA.Common.UI.Services.Culture;
+using MMCA.Common.UI.Services.Preferences;
+using MMCA.Common.UI.Theme;
 using Moq;
 using Xunit;
 
@@ -35,6 +40,14 @@ public abstract class SignInLinkPageTestsBase : BunitComponentTestBase
         Services.AddSingleton(SignInLinks.Object);
         Services.AddScoped<CapabilitiesJsModule>();
         Services.AddSingleton(Options.Create(new SignInSettings { SignInLinkLandingPath = LandingPath }));
+
+        // How the page leaves once the link is redeemed: a user who stored no language or theme, so the
+        // facts see the plain landing. A subclass that cares registers its own reader (last wins).
+        Services.AddSingleton(Mock.Of<IUserPreferenceReader>(reader =>
+            reader.GetAsync(It.IsAny<CancellationToken>()) == Task.FromResult(new UserPreferences(null, null))));
+        Services.TryAddScoped<ICultureApplier, EndpointCultureApplier>();
+        Services.TryAddScoped<ThemeService>();
+        Services.TryAddScoped<PostSignInNavigator>();
 
         // Every Result-returning member needs an explicit setup: an unstubbed Task<Result> hands back
         // null rather than a success, which the page would dereference.

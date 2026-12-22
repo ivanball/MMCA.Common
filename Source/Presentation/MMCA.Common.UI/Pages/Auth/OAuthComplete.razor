@@ -1,5 +1,6 @@
 ﻿@page "/auth/oauth-complete"
 @using MMCA.Common.UI.Common
+@using MMCA.Common.UI.Pages.Auth.Completion
 @using MMCA.Common.UI.Services.Auth
 @using MMCA.Common.UI.Services.Auth.OAuth
 @using MMCA.Common.UI.Services.Navigation
@@ -7,7 +8,7 @@
 @attribute [StreamRendering(false)]
 @inject IAuthUIService AuthService
 @inject OAuthFlowStateStore OAuthFlowState
-@inject NavigationManager Navigation
+@inject PostSignInNavigator PostSignIn
 @inject IStringLocalizer<SharedResource> L
 @attribute [AllowAnonymous]
 
@@ -110,7 +111,7 @@
             }
 
             _completed = true;
-            Navigation.NavigateTo(ReturnUrlProtector.Sanitize(ReturnUrl, "/"), forceLoad: true);
+            await PostSignIn.NavigateAsync(ReturnUrlProtector.Sanitize(ReturnUrl, "/"));
         }
         catch
         {

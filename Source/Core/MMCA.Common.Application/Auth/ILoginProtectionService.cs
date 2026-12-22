@@ -4,8 +4,8 @@ namespace MMCA.Common.Application.Auth;
 
 /// <summary>
 /// Provides brute-force and rate-limiting protection for authentication workflows.
-/// Implementations use a distributed or in-memory cache to track failed login attempts
-/// per email and registration attempts per IP address.
+/// Implementations use a distributed or in-memory store to track failed login attempts
+/// per account and client network, and per account, and registration attempts per IP address.
 /// </summary>
 /// <remarks>
 /// <para>

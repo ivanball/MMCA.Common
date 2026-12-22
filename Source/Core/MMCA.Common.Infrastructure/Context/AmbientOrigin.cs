@@ -265,8 +265,9 @@ internal static class AmbientOrigin
     /// <summary>
     /// Restores the origin captured on an outbox or internal-command row after verifying its signature
     /// (STRIDE-S-001/T-001, see <see cref="OriginSigner"/>). A row whose origin is refused under an
-    /// enforced <c>MessageBus:OriginSigning</c> runs with no user and no tenant (the signer logs the
-    /// Error); every other row restores exactly as <see cref="Restore"/> does. A scope with no signer
+    /// enforced <c>MessageBus:OriginSigning</c> runs with no user and none of the row's tenant (the signer
+    /// logs the Error); a scope opened for a tenant's own database keeps that database's tenant. Every
+    /// other row restores exactly as <see cref="Restore"/> does. A scope with no signer
     /// registered (a directly-constructed test fixture) restores without checking.
     /// </summary>
     /// <param name="services">The scope to restore the context onto.</param>
@@ -378,7 +379,10 @@ internal static class AmbientOrigin
 /// <summary>The origin a background hop restored, as published on the async flow.</summary>
 /// <param name="UserId">The captured user id, or null for system-raised work.</param>
 /// <param name="UserRoles">The captured roles as a comma-separated list, or null.</param>
-/// <param name="UserPermissions">The captured permission claims as a JSON array, or null.</param>
+/// <param name="UserPermissions">
+/// The captured permission claims as a JSON array, or as a JSON object when they carry view-as claims
+/// or a row signature (see <see cref="OriginClaims"/>), or null.
+/// </param>
 /// <param name="TenantId">The tenant the restored scope runs as, or null.</param>
 /// <param name="CorrelationId">The correlation id the restored scope carries, or null.</param>
 /// <param name="AuthenticationType">The authentication type stamped on a rebuilt identity.</param>

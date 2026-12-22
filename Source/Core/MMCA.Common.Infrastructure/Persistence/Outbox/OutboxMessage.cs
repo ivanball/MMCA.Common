@@ -148,7 +148,8 @@ public sealed class OutboxMessage
     public string? UserRoles { get; init; }
 
     /// <summary>
-    /// Gets the raising user's permission claims, stored as a JSON array of strings and restored as
+    /// Gets the raising user's permission claims, stored as a JSON array of strings (a
+    /// JSON object when they carry view-as claims or a signature) and restored as
     /// <c>permission</c> claims at delivery time, so a handler authorizing on a claim-only grant sees
     /// what the raising request saw. Unbounded and never truncated. Null when the user held none.
     /// </summary>

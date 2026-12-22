@@ -4,7 +4,6 @@
       "Bash(dotnet build:*)",
       "Bash(git mv:*)",
       "Bash(dotnet package:*)",
-      "Bash(find /c/Projects/MMCA/MMCA.Common/tests -type f -name *.cs)",
       "Bash(dotnet test:*)",
       "Bash(xargs grep:*)",
       "Bash(find C:/Projects/MMCA/MMCA.Common -path */.github/workflows/* -type f)"

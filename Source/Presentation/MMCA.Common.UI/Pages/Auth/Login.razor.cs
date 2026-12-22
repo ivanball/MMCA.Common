@@ -206,7 +206,7 @@ public partial class Login : IDisposable
 
     /// <summary>A passkey signed the user in (the tokens are stored): land them as a password sign-in does.</summary>
     private Task OnPasskeySignedInAsync() =>
-        ApplyStoredPreferencesAndNavigateAsync(ReturnUrlProtector.Sanitize(ReturnUrl, "/"));
+        PostSignIn.NavigateAsync(ReturnUrlProtector.Sanitize(ReturnUrl, "/"));
 
     /// <summary>Opens Forgot password with the typed address already filled in.</summary>
     private void OpenPasswordReset() =>

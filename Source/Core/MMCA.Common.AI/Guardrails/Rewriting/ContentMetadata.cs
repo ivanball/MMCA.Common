@@ -1,6 +1,6 @@
 using Microsoft.Extensions.AI;
 
-namespace MMCA.Common.AI.Guardrails;
+namespace MMCA.Common.AI.Guardrails.Rewriting;
 
 /// <summary>
 /// The metadata a guardrail keeps when it rebuilds a content item to change its text, shared by

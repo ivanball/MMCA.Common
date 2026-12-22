@@ -59,7 +59,7 @@ public static class ViewAsOverlayCookie
     /// <summary>
     /// Reads the overlay's token when the value unprotects under <see cref="ProtectionPurpose"/> to a
     /// well-formed JWT that has not expired at <paramref name="now"/>. A value that does not unprotect
-    /// (planted by the browser, protected under another purpose or a rotated-out key, or tampered with)
+    /// (planted by the browser, protected under another purpose or a revoked or missing key, or tampered with)
     /// reads as no overlay, exactly like an expired one: <see langword="false"/>, never an exception.
     /// </summary>
     /// <param name="request">The request.</param>

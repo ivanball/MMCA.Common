@@ -280,6 +280,7 @@ public sealed class ToolPolicyTests
                 new[]
                 {
                     ("Ai:Enabled", "true"),
+                    ("Ai:RequirePiiRedaction", "false"),
                     ("Ai:Provider", "Stub"),
                     ("Ai:Model", "claude-haiku-4-5"),
                     ("Ai:ApiKey", "test-key"),

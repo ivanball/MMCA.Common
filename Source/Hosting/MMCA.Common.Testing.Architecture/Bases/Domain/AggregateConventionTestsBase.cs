@@ -13,11 +13,19 @@ public abstract class AggregateConventionTestsBase
 {
     protected abstract IArchitectureMap Map { get; }
 
+    /// <summary>
+    /// Full names of the aggregate roots that deliberately have no <c>Create</c> factory because the
+    /// application never creates one. Empty by default; an entry that names no aggregate root, or one
+    /// that has a valid factory, fails as stale.
+    /// </summary>
+    protected virtual IReadOnlyCollection<string> AggregatesWithoutCreatePath => [];
+
     [Fact]
     public void Domain_ShouldExpose_AggregateRoots() => ArchitectureRules.DomainExposesAggregateRoots(Map);
 
     [Fact]
-    public void AggregateRoots_ShouldHave_ResultReturningCreateFactory() => ArchitectureRules.AggregateRootsHaveResultFactory(Map);
+    public void AggregateRoots_ShouldHave_ResultReturningCreateFactory() =>
+        ArchitectureRules.AggregateRootsHaveResultFactory(Map, AggregatesWithoutCreatePath);
 
     [Fact]
     public void AggregateRoots_ShouldHave_NoPublicConstructors() => ArchitectureRules.DomainAggregateRootsHaveNoPublicConstructors(Map);

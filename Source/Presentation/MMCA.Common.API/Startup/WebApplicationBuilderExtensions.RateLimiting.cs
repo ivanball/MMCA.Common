@@ -32,8 +32,8 @@ public static partial class WebApplicationBuilderExtensions
     /// <summary>
     /// Named rate-limit policy for the MCP endpoint (<c>MMCA.Common.Mcp</c>'s <c>MapCommonMcp</c>
     /// applies it). Partitioned by user id, else identity name, else client IP, else one shared
-    /// bucket, so an anonymous caller of a public tool is metered too, unlike under the global
-    /// limiter. Permit count:
+    /// bucket, so an anonymous caller of a public tool is metered too, even where the global
+    /// limiter's anonymous window is off. Permit count:
     /// <see cref="RateLimitingSettings.McpPermitLimit"/>.
     /// </summary>
     public const string RateLimitPolicyMcp = "mcp";
@@ -462,8 +462,8 @@ public static partial class WebApplicationBuilderExtensions
                 // Connection.RemoteIpAddress, which the shared pipeline has already resolved from
                 // X-Forwarded-For (UseForwardedHeaders runs before UseRateLimiter), the same
                 // canonical source the global partition uses. A null RemoteIpAddress (in-process
-                // TestServer, integration tests) is NOT limited, mirroring the global limiter's
-                // fail-open posture for unattributable traffic. Endpoints opt in with
+                // TestServer, integration tests) is NOT limited, like the global limiter's anonymous
+                // window (its authenticated and hub partitions share one bucket instead). Endpoints opt in with
                 // [EnableRateLimiting(RateLimitPolicyAuthIp)], so health, JWKS and gRPC are
                 // untouched.
                 options.AddPolicy(

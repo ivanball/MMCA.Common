@@ -137,6 +137,7 @@ public sealed class ContentPolicyRegistrationTests
     private static IConfiguration EnabledConfiguration(params (string Key, string Value)[] extra) =>
         Configuration([
             ("Ai:Enabled", "true"),
+            ("Ai:RequirePiiRedaction", "false"),
             ("Ai:Provider", "Stub"),
             ("Ai:Model", "claude-haiku-4-5"),
             ("Ai:ApiKey", "test-key"),

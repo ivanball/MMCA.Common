@@ -198,9 +198,9 @@ public sealed class ServerTokenStorageService(
         _accessToken = accessToken;
         _memoryIsAuthoritative = true;
         _sessionHeld = true;
-        // Seed the HttpOnly cookies at login. The refresh token transits JS only for this same-origin POST
-        // (as protected handoff ciphertext when the same-origin API proxy is enabled) and is never
-        // persisted in localStorage. A failed write is surfaced (after the in-memory token is
+        // Seed the HttpOnly cookies at login. With the same-origin API proxy the refresh token transits JS
+        // for this same-origin POST, as protected handoff ciphertext. Without it nothing is posted. It is
+        // never persisted in localStorage. A failed write is surfaced (after the in-memory token is
         // set) so AuthUIService reports Auth.TokenStorageUnavailable instead of a login that silently signs
         // out at the first access-token expiry, when no cookie exists to refresh from.
         if (!await sessionCookieSync.SyncAsync(accessToken, refreshToken))

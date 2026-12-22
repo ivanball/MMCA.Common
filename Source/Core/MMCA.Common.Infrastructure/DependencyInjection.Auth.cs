@@ -211,7 +211,7 @@ public static partial class DependencyInjection
             services.TryAddEnumerable(
                 ServiceDescriptor.Singleton<IHostedService, Persistence.Auth.PermissionGrantRefreshService>());
 
-            // TryDecorate returns false when nothing registered IPermissionRegistry yet. Registering an
+            // TryDecorateWith returns false when nothing registered IPermissionRegistry yet. Registering an
             // empty compiled layer and decorating that keeps the call order-tolerant: the host's own
             // registry, added later with TryAdd, would simply lose to this one.
             if (!services.TryDecorateWith<IPermissionRegistry, LayeredPermissionRegistry>())

@@ -15,7 +15,7 @@ namespace MMCA.Common.Infrastructure.Caching;
 /// <remarks>
 /// <para>
 /// <b>Why not <c>HybridCache.RemoveByTagAsync</c>.</b> In Microsoft.Extensions.Caching.Hybrid
-/// (observed in 10.11.0; the same members ship in the pinned 10.11.1 and 11.0.1, behavior not
+/// (observed in 10.11.0; the same members ship in the pinned 10.11.1 and 11.1.0, behavior not
 /// re-checked) a tag invalidation stores a timestamp under <c>__MSFT_HCT__{tag}</c> in L2, but each
 /// process reads that timestamp once, the first time it meets the tag, and keeps it for its
 /// lifetime (<c>DefaultHybridCache._tagInvalidationTimes</c>, populated by

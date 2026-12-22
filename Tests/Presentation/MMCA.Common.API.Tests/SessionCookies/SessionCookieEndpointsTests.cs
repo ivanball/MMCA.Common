@@ -130,6 +130,46 @@ public sealed class SessionCookieEndpointsTests
         body.Should().Contain("no_session");
     }
 
+    // An identity outage says nothing about the session, so it must not read as "no session": the
+    // browser client signs the user out on a 401 and keeps the session on anything else.
+    [Fact]
+    public async Task PostSessionToken_RefreshUnavailable_Answers503WithTheDefaultRetryAfterAndErrorJson()
+    {
+        using var host = await CreateHostAsync(new OutcomeRefresher(SessionRefreshOutcome.Unavailable()));
+        using HttpClient client = host.GetTestClient();
+
+        using var response = await client.PostAsync(new Uri("/auth/session/token", UriKind.Relative), content: null, TestContext.Current.CancellationToken);
+
+        await AssertUnavailableAsync(response, TimeSpan.FromSeconds(5));
+    }
+
+    [Theory]
+    [InlineData(17_000, 17)]
+    [InlineData(1_200, 2)]
+    public async Task PostSessionToken_RefreshUnavailable_PassesOnTheUpstreamRetryAfterInWholeSeconds(int upstreamMilliseconds, int expectedSeconds)
+    {
+        using var host = await CreateHostAsync(new OutcomeRefresher(
+            SessionRefreshOutcome.Unavailable(TimeSpan.FromMilliseconds(upstreamMilliseconds))));
+        using HttpClient client = host.GetTestClient();
+
+        using var response = await client.PostAsync(new Uri("/auth/session/token", UriKind.Relative), content: null, TestContext.Current.CancellationToken);
+
+        await AssertUnavailableAsync(response, TimeSpan.FromSeconds(expectedSeconds));
+    }
+
+    // A Blazor Web host re-executes a bodiless error status as its /not-found page; the 503 has to
+    // reach the browser as the JSON it was sent as.
+    [Fact]
+    public async Task PostSessionToken_RefreshUnavailable_OnAHostWithStatusCodeReExecution_StillAnswers503Json()
+    {
+        using var host = await CreateHostAsync(new OutcomeRefresher(SessionRefreshOutcome.Unavailable()), reExecuteStatusPages: true);
+        using HttpClient client = host.GetTestClient();
+
+        using var response = await client.PostAsync(new Uri("/auth/session/token", UriKind.Relative), content: null, TestContext.Current.CancellationToken);
+
+        await AssertUnavailableAsync(response, TimeSpan.FromSeconds(5));
+    }
+
     [Fact]
     public async Task PostSessionToken_ValidSession_ReturnsClaimsOnlyTokenButNeverTheRefreshToken()
     {
@@ -206,6 +246,17 @@ public sealed class SessionCookieEndpointsTests
     }
 
     // ── Helpers ──
+    private static async Task AssertUnavailableAsync(HttpResponseMessage response, TimeSpan retryAfter)
+    {
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable, "a refresh nobody could decide is not a signed-out session");
+        response.Headers.RetryAfter.Should().NotBeNull();
+        response.Headers.RetryAfter.Delta.Should().Be(retryAfter);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
+        var body = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>(TestContext.Current.CancellationToken);
+        body.Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, string>("error", "session_refresh_unavailable"));
+        GetSetCookies(response).Should().BeEmpty("the cookies may still hold a live session");
+    }
+
     private static SessionTokenResult SessionFor(string subject) =>
         new(TestCookieProtection.Jwt(subject, DateTime.UtcNow.AddMinutes(10)), DateTime.UtcNow.AddMinutes(10));
 
@@ -272,6 +323,19 @@ public sealed class SessionCookieEndpointsTests
 
     private static List<string> GetSetCookies(HttpResponseMessage response) =>
         response.Headers.TryGetValues("Set-Cookie", out IEnumerable<string>? values) ? [.. values] : [];
+
+    /// <summary>A refresher that always ends the way the test says, through every member of the contract.</summary>
+    private sealed class OutcomeRefresher(SessionRefreshOutcome outcome) : ICookieSessionRefresher
+    {
+        public Task<SessionTokenResult?> GetOrRefreshAsync(HttpContext context, CancellationToken cancellationToken = default) =>
+            Task.FromResult(outcome.Session);
+
+        public Task<SessionRefreshOutcome> ValidateOrRefreshAsync(HttpContext context, CancellationToken cancellationToken = default) =>
+            Task.FromResult(outcome);
+
+        public Task<SessionRefreshOutcome> RefreshAsync(HttpContext context, CancellationToken cancellationToken = default) =>
+            Task.FromResult(outcome);
+    }
 
     private sealed class StubRefresher(SessionTokenResult? result) : ICookieSessionRefresher
     {

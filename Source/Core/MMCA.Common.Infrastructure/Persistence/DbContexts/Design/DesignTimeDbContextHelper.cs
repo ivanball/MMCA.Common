@@ -166,15 +166,17 @@ public static class DesignTimeDbContextHelper
         services.AddSingleton<AuditSaveChangesInterceptor>();
         services.AddSingleton<DomainEventSaveChangesInterceptor>();
         // The tenant interceptor and the tenancy options are registered unconditionally (the
-        // options defaulting to disabled), so `dotnet ef` builds exactly the runtime pipeline for
+        // options defaulting to disabled), so `dotnet ef` builds the runtime tenant pipeline for
         // consumers with and without tenancy. Design time never resolves a tenant, so the
         // interceptor is inert and the Tenant query filter short-circuits: the scaffolded migration
         // is identical either way, apart from the TenantId column and index the model declares.
         services.AddSingleton<TenantSaveChangesInterceptor>();
         services.AddSingleton<IOptions<TenancySettings>>(Options.Create(new TenancySettings()));
         // The change-history interceptor and its settings, registered so the design-time save
-        // pipeline is identical to the runtime one: the context resolves the interceptor with
-        // GetService, so omitting it would still build, but the pipeline would differ by host.
+        // pipeline matches the runtime one here too: the context resolves the interceptor with
+        // GetService, so omitting it would still build, but the pipeline would differ by host. The one
+        // runtime interceptor left out is OriginSigningSaveChangesInterceptor, which only signs rows
+        // a save adds and never touches the model.
         services.AddSingleton<IOptions<AuditTrailSettings>>(
             Options.Create(new AuditTrailSettings { Enabled = designOptions.EnableAuditTrail }));
         services.AddSingleton<AuditTrailSaveChangesInterceptor>();

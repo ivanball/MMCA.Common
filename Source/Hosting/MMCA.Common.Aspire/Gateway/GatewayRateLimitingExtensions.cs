@@ -17,10 +17,10 @@ namespace MMCA.Common.Aspire.Gateway;
 /// process-wide concurrency ceiling, both rejecting with <c>429</c>.
 /// <para>
 /// Deliberately different from the service-side <c>AddCommonRateLimiting</c> in MMCA.Common.API,
-/// which partitions by authenticated user and exempts anonymous traffic. At the edge there is no
-/// authenticated identity yet (the gateway forwards the token, it does not validate it into a
-/// principal), and anonymous traffic is precisely what has to be bounded, so the partition key is
-/// the client IP and anonymity is not an exemption.
+/// which partitions by authenticated user and meters anonymous traffic in a window a service behind a
+/// gateway turns off. At the edge there is no authenticated identity yet (the gateway forwards the
+/// token, it does not validate it into a principal), and anonymous traffic is precisely what has to be bounded, so the partition key is
+/// the client IP for every request.
 /// </para>
 /// <para>
 /// The two limiters are chained rather than merged because they answer different questions: the

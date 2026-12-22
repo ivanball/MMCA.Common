@@ -233,6 +233,6 @@ internal sealed partial class OriginSigner
 
     [LoggerMessage(
         Level = LogLevel.Error,
-        Message = "The origin of {Hop} {SubjectType} {SubjectId} is {Outcome} and origin signing is enforced: it runs with no user and no tenant (a broker message is dead-lettered). A party able to publish to the broker or write that table may be forging an identity; check the key configuration of every service first.")]
+        Message = "The origin of {Hop} {SubjectType} {SubjectId} is {Outcome} and origin signing is enforced: it runs with no user and none of the row's tenant (a broker message is dead-lettered). A party able to publish to the broker or write that table may be forging an identity; check the key configuration of every service first.")]
     private static partial void LogRejected(ILogger logger, string hop, string subjectType, string subjectId, string outcome);
 }

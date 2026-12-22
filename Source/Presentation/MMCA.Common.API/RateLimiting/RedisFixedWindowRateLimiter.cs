@@ -46,8 +46,9 @@ namespace MMCA.Common.API.RateLimiting;
 /// instead of waiting out the client timeout again, and one request probes Redis when it has passed.
 /// </para>
 /// <para>
-/// <b>Count locally instead</b> (the <c>auth-ip</c> policy only): a login throttle that fails open
-/// for the length of an outage is a worse trade than one that keeps counting in this process, so a
+/// <b>Count locally instead</b> (the <c>auth-ip</c> and <c>mcp</c> policies and the per-tool MCP limit):
+/// a login throttle, or a limit on calls that can drive a paid model, that fails open for the length
+/// of an outage is a worse trade than one that keeps counting in this process, so a
 /// limiter built with a local fallback answers a Redis fault from a per-instance count of the same
 /// window, rejected with the same Retry-After hint, until Redis answers again.
 /// </para>

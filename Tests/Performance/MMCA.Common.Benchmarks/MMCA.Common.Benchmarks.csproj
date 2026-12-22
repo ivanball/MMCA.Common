@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- BenchmarkDotNet smoke harness for the framework's DB-free query/spec hot paths (rubric §12,
-         "measured, not assumed"). Deliberately OUTSIDE MMCA.Common.slnx (like the UI gallery) so the
+    <!-- BenchmarkDotNet smoke harness for the framework's hot paths that need no database server: the
+         query/spec paths, the command pipeline (its save runs over in-memory SQLite) and the JWT
+         freshness read (rubric §12, "measured, not assumed"). Deliberately OUTSIDE MMCA.Common.slnx (like the UI gallery) so the
          unit-test run stays fast. Run on demand with `dotnet run -c Release` against this project; see
          CLAUDE.md for the full command and the fast Dry-job smoke option. -->
     <OutputType>Exe</OutputType>
