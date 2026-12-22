@@ -1,4 +1,1 @@
 #nullable enable
-MMCA.Common.AI.AiSettings.RequirePiiRedaction.get -> bool
-MMCA.Common.AI.AiSettings.RequirePiiRedaction.init -> void
-MMCA.Common.AI.Guardrails.IPiiRedactor
