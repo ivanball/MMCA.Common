@@ -41,13 +41,14 @@
       },
       "Microsoft.Azure.StackExchangeRedis": {
         "type": "Direct",
-        "requested": "[3.3.1, )",
-        "resolved": "3.3.1",
-        "contentHash": "2knqrO3yCDX3oerrBfLOYJjgqPTK1BAwBC4oUB2OIJU4R9xFAeIO4SW3SfXsCuD9M+wjtn229wOFpV9A+H0nbg==",
+        "requested": "[4.0.0, )",
+        "resolved": "4.0.0",
+        "contentHash": "K0N/mx3lRRt2MSTNFQTOsXn+WYSVTYOeiD2g85d3OWQoqDTopqPjmh11stSgii36SAFs7Yv9JwNrLARe2VCZ/A==",
         "dependencies": {
-          "Microsoft.Extensions.Azure": "1.13.1",
-          "Microsoft.IdentityModel.JsonWebTokens": "8.15.0",
-          "StackExchange.Redis": "2.10.1"
+          "Microsoft.Bcl.Cryptography": "10.0.16",
+          "Microsoft.Extensions.Azure": "1.14.1",
+          "Microsoft.IdentityModel.JsonWebTokens": "8.23.0",
+          "StackExchange.Redis": "3.5.0"
         }
       },
       "Microsoft.CodeAnalysis.PublicApiAnalyzers": {
@@ -282,11 +283,10 @@
       },
       "Microsoft.Extensions.Azure": {
         "type": "Transitive",
-        "resolved": "1.13.1",
-        "contentHash": "AIP7ud1rcQTRfzgne5Jw0P+zjx8ojGawwRuBVrYWgA/a+TKW3CaoQK/sYUcrbxYSVv6FT8rSwTlMecC0MwEbOQ==",
+        "resolved": "1.14.1",
+        "contentHash": "und84BbwPu9u9GCOZ5WcqXctk+cqbY8vyXGKKU8a6VbZ5rFV19v7DA3EzDUkl0kb4TWtMEYqgMOPgMcsvBYq0Q==",
         "dependencies": {
-          "Azure.Core": "1.50.0",
-          "Azure.Identity": "1.17.1"
+          "Azure.Core": "1.61.0"
         }
       },
       "Microsoft.Extensions.DependencyInjection.AutoActivation": {
@@ -1103,13 +1103,14 @@
       },
       "Microsoft.Azure.StackExchangeRedis": {
         "type": "Direct",
-        "requested": "[3.3.1, )",
-        "resolved": "3.3.1",
-        "contentHash": "2knqrO3yCDX3oerrBfLOYJjgqPTK1BAwBC4oUB2OIJU4R9xFAeIO4SW3SfXsCuD9M+wjtn229wOFpV9A+H0nbg==",
+        "requested": "[4.0.0, )",
+        "resolved": "4.0.0",
+        "contentHash": "K0N/mx3lRRt2MSTNFQTOsXn+WYSVTYOeiD2g85d3OWQoqDTopqPjmh11stSgii36SAFs7Yv9JwNrLARe2VCZ/A==",
         "dependencies": {
-          "Microsoft.Extensions.Azure": "1.13.1",
-          "Microsoft.IdentityModel.JsonWebTokens": "8.15.0",
-          "StackExchange.Redis": "2.10.1"
+          "Microsoft.Bcl.Cryptography": "10.0.16",
+          "Microsoft.Extensions.Azure": "1.14.1",
+          "Microsoft.IdentityModel.JsonWebTokens": "8.23.0",
+          "StackExchange.Redis": "3.5.0"
         }
       },
       "Microsoft.CodeAnalysis.PublicApiAnalyzers": {
@@ -1344,11 +1345,10 @@
       },
       "Microsoft.Extensions.Azure": {
         "type": "Transitive",
-        "resolved": "1.13.1",
-        "contentHash": "AIP7ud1rcQTRfzgne5Jw0P+zjx8ojGawwRuBVrYWgA/a+TKW3CaoQK/sYUcrbxYSVv6FT8rSwTlMecC0MwEbOQ==",
+        "resolved": "1.14.1",
+        "contentHash": "und84BbwPu9u9GCOZ5WcqXctk+cqbY8vyXGKKU8a6VbZ5rFV19v7DA3EzDUkl0kb4TWtMEYqgMOPgMcsvBYq0Q==",
         "dependencies": {
-          "Azure.Core": "1.50.0",
-          "Azure.Identity": "1.17.1"
+          "Azure.Core": "1.61.0"
         }
       },
       "Microsoft.Extensions.DependencyInjection.AutoActivation": {
