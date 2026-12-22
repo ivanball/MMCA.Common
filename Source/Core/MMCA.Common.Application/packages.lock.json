@@ -14,9 +14,9 @@
       },
       "Meziantou.Analyzer": {
         "type": "Direct",
-        "requested": "[3.0.357, )",
-        "resolved": "3.0.357",
-        "contentHash": "nzWNUgf4ajISwua79dVBrv0fFCXwHWIFGUONrKsmdysiuRrkok8UIvmmETY5ZRmRGhcdrCBBBTyj2ce34Dny9w=="
+        "requested": "[3.0.359, )",
+        "resolved": "3.0.359",
+        "contentHash": "CBaezvN539ze4Sdr357ulqInzj5KpEWLNNDy+OGwLFPD64MWzG0cxylnuHteoTyFZd/97d8o8NB7qsxIfJL6TA=="
       },
       "Microsoft.CodeAnalysis.PublicApiAnalyzers": {
         "type": "Direct",
@@ -77,9 +77,9 @@
       },
       "System.Linq.Dynamic.Core": {
         "type": "Direct",
-        "requested": "[1.8.1, )",
-        "resolved": "1.8.1",
-        "contentHash": "xGL26vY63mF+e58e8OUJPp20vBf6M60eH3cVc+WdlgLq+NDFJQuHddTKhwI3Ir2HQIFp16QcR2kiDze2d+fDNw=="
+        "requested": "[1.8.2, )",
+        "resolved": "1.8.2",
+        "contentHash": "CY/C9rw/GT3x4BhtmzJmFwXMy4QDX2WzYMmQTs1qzhfzZcNp3EmCelir9mZxcH8lZ2YRVcAw2mg1VSvzx1aieg=="
       },
       "FluentValidation": {
         "type": "Transitive",
@@ -216,9 +216,9 @@
       },
       "Meziantou.Analyzer": {
         "type": "Direct",
-        "requested": "[3.0.357, )",
-        "resolved": "3.0.357",
-        "contentHash": "nzWNUgf4ajISwua79dVBrv0fFCXwHWIFGUONrKsmdysiuRrkok8UIvmmETY5ZRmRGhcdrCBBBTyj2ce34Dny9w=="
+        "requested": "[3.0.359, )",
+        "resolved": "3.0.359",
+        "contentHash": "CBaezvN539ze4Sdr357ulqInzj5KpEWLNNDy+OGwLFPD64MWzG0cxylnuHteoTyFZd/97d8o8NB7qsxIfJL6TA=="
       },
       "Microsoft.CodeAnalysis.PublicApiAnalyzers": {
         "type": "Direct",
@@ -276,9 +276,9 @@
       },
       "System.Linq.Dynamic.Core": {
         "type": "Direct",
-        "requested": "[1.8.1, )",
-        "resolved": "1.8.1",
-        "contentHash": "xGL26vY63mF+e58e8OUJPp20vBf6M60eH3cVc+WdlgLq+NDFJQuHddTKhwI3Ir2HQIFp16QcR2kiDze2d+fDNw=="
+        "requested": "[1.8.2, )",
+        "resolved": "1.8.2",
+        "contentHash": "CY/C9rw/GT3x4BhtmzJmFwXMy4QDX2WzYMmQTs1qzhfzZcNp3EmCelir9mZxcH8lZ2YRVcAw2mg1VSvzx1aieg=="
       },
       "FluentValidation": {
         "type": "Transitive",
