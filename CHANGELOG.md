@@ -4,6 +4,19 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [1.351.0] - 2026-12-22
+
+A dependency release: 33 package updates, no source change and no public API change.
+
+### Changed
+
+- **Redis client (StackExchange.Redis 3.5.0 to 3.6.0):** fixes a connection that could stop sending for good, so that every command on it timed out until the connection was replaced (present upstream since 3.0.7). `RedisValue` equality for numeric text changes; see its release notes if you compare such values yourself.
+- **Azure Redis sign-in (Microsoft.Azure.StackExchangeRedis 3.3.1 to 4.0.0):** subscription connections are re-authenticated with fresh tokens too. The major renames `AzureCacheOptions` and `IAzureCacheTokenEvents`; `AddAzureRedisEntraAuthentication` uses neither, so its callers change nothing.
+- **MCP SDK (ModelContextProtocol.AspNetCore) now follows the target framework:** 2.5.0 on `net11.0`, 2.4.1 on `net10.0`, because 2.5.0 needs the 11.x `Microsoft.Extensions.*` packages on both.
+- **OpenTelemetry ASP.NET Core and HTTP instrumentation 1.21.0 to 1.22.0:** with the experimental gRPC attributes switched on, `rpc.response.status_code` is now `rpc.status_code`. The framework does not switch them on.
+- Aspire 17.0.2, MudBlazor 9.16.0, the AWS SDK packages at 4.1.100.x, Anthropic 13.24.0, Google.Apis.Auth 1.80.0, Google.Protobuf 3.37.1, QRCoder 1.10.0, System.Linq.Dynamic.Core 1.8.2, and on `net11.0` the Apple and GitHub sign-in handlers 11.0.1.
+- Build and test only: Meziantou.Analyzer 3.0.359, AngleSharp 1.11.3, Microsoft.Playwright 1.66.1.
+
 ## [1.350.0] - 2026-12-22
 
 ### Breaking
