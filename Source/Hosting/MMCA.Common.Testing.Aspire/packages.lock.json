@@ -4,9 +4,9 @@
     "net10.0": {
       "Aspire.Hosting": {
         "type": "Direct",
-        "requested": "[17.0.1, )",
-        "resolved": "17.0.1",
-        "contentHash": "g6VwTAGkMrq2fY4OIKihxLz7mGpmdhNZa3EH35W3exwECXEc02xdK9myV7furN+nCJK6xZMImDGsCazXaOBSwg==",
+        "requested": "[17.0.2, )",
+        "resolved": "17.0.2",
+        "contentHash": "vmQe+EiHLXlGOE99gzJApgR/Z6XrZNq4hFiMAkRvFPlkDRVnCpal/ENHrHP7bL8+eXrqYC6MSNzdAl4hsrEJHA==",
         "dependencies": {
           "AspNetCore.HealthChecks.Uris": "9.0.0",
           "Google.Protobuf": "3.36.1",
@@ -42,12 +42,12 @@
       },
       "Aspire.Hosting.Dotnet": {
         "type": "Direct",
-        "requested": "[17.0.1, )",
-        "resolved": "17.0.1",
-        "contentHash": "hhDmy06vbGO8r10pP6hJXh5YF4ceP3dsbVWV/FTL0v87bcxPtcXcdDFDXLXU4/GPu08mKqhC02/Vxx6VwoSwVQ==",
+        "requested": "[17.0.2, )",
+        "resolved": "17.0.2",
+        "contentHash": "JS2VlM0ONn+X7CTcwdSckbkIc+z6TI7GzjZmVA2vkNJDxwry1JwIexc2rke1/LS+nAxAbZHMd6UAvADZHY3haw==",
         "dependencies": {
           "AspNetCore.HealthChecks.Uris": "9.0.0",
-          "Aspire.Hosting": "17.0.1",
+          "Aspire.Hosting": "17.0.2",
           "Google.Protobuf": "3.36.1",
           "Grpc.AspNetCore": "2.83.0",
           "Grpc.Net.ClientFactory": "2.83.0",
@@ -81,13 +81,13 @@
       },
       "Aspire.Hosting.Testing": {
         "type": "Direct",
-        "requested": "[17.0.1, )",
-        "resolved": "17.0.1",
-        "contentHash": "3bw5MxitwN+r9qLD/qPyw7dKTp1NAwal6gAouQQC/mw+7/1UdQvRCANNWBljaxQZMXf4WMTRc9egyFYCxHq2LQ==",
+        "requested": "[17.0.2, )",
+        "resolved": "17.0.2",
+        "contentHash": "2W2jNmizSt4z89+68ocXfYmAKETCDfztPSGjSfh6tboC8StC1LtveZKbOjfxt9PAi0WDa3GtR/OIPQdPEG3AWQ==",
         "dependencies": {
           "AspNetCore.HealthChecks.Uris": "9.0.0",
-          "Aspire.Hosting": "17.0.1",
-          "Aspire.Hosting.AppHost": "17.0.1",
+          "Aspire.Hosting": "17.0.2",
+          "Aspire.Hosting.AppHost": "17.0.2",
           "Google.Protobuf": "3.36.1",
           "Grpc.AspNetCore": "2.83.0",
           "Grpc.Net.ClientFactory": "2.83.0",
@@ -130,9 +130,9 @@
       },
       "Meziantou.Analyzer": {
         "type": "Direct",
-        "requested": "[3.0.357, )",
-        "resolved": "3.0.357",
-        "contentHash": "nzWNUgf4ajISwua79dVBrv0fFCXwHWIFGUONrKsmdysiuRrkok8UIvmmETY5ZRmRGhcdrCBBBTyj2ce34Dny9w=="
+        "requested": "[3.0.359, )",
+        "resolved": "3.0.359",
+        "contentHash": "CBaezvN539ze4Sdr357ulqInzj5KpEWLNNDy+OGwLFPD64MWzG0cxylnuHteoTyFZd/97d8o8NB7qsxIfJL6TA=="
       },
       "Microsoft.CodeAnalysis.PublicApiAnalyzers": {
         "type": "Direct",
@@ -1239,11 +1239,11 @@
       "Aspire.Hosting.AppHost": {
         "type": "CentralTransitive",
         "requested": "[17.0.1, )",
-        "resolved": "17.0.1",
-        "contentHash": "swP9aLwDJ3EIHZbCl8C11sj6ERFNXkWQ07dO6ogidcZd+vu+0GUDdifT90FXv5a4hRNWR+SGJq+DdwPE89Zq3Q==",
+        "resolved": "17.0.2",
+        "contentHash": "AWsfrM9rmWuErYmfoY33I4XODExAAvzmJUfLiuCQMa+N5KiKBQ2QlpYVf01LU0kB5klhGgpEfUpgNJIii2svgg==",
         "dependencies": {
           "AspNetCore.HealthChecks.Uris": "9.0.0",
-          "Aspire.Hosting": "17.0.1",
+          "Aspire.Hosting": "17.0.2",
           "Google.Protobuf": "3.36.1",
           "Grpc.AspNetCore": "2.83.0",
           "Grpc.Net.ClientFactory": "2.83.0",
@@ -1763,9 +1763,9 @@
     "net11.0": {
       "Aspire.Hosting": {
         "type": "Direct",
-        "requested": "[17.0.1, )",
-        "resolved": "17.0.1",
-        "contentHash": "g6VwTAGkMrq2fY4OIKihxLz7mGpmdhNZa3EH35W3exwECXEc02xdK9myV7furN+nCJK6xZMImDGsCazXaOBSwg==",
+        "requested": "[17.0.2, )",
+        "resolved": "17.0.2",
+        "contentHash": "vmQe+EiHLXlGOE99gzJApgR/Z6XrZNq4hFiMAkRvFPlkDRVnCpal/ENHrHP7bL8+eXrqYC6MSNzdAl4hsrEJHA==",
         "dependencies": {
           "AspNetCore.HealthChecks.Uris": "9.0.0",
           "Google.Protobuf": "3.36.1",
@@ -1795,12 +1795,12 @@
       },
       "Aspire.Hosting.Dotnet": {
         "type": "Direct",
-        "requested": "[17.0.1, )",
-        "resolved": "17.0.1",
-        "contentHash": "hhDmy06vbGO8r10pP6hJXh5YF4ceP3dsbVWV/FTL0v87bcxPtcXcdDFDXLXU4/GPu08mKqhC02/Vxx6VwoSwVQ==",
+        "requested": "[17.0.2, )",
+        "resolved": "17.0.2",
+        "contentHash": "JS2VlM0ONn+X7CTcwdSckbkIc+z6TI7GzjZmVA2vkNJDxwry1JwIexc2rke1/LS+nAxAbZHMd6UAvADZHY3haw==",
         "dependencies": {
           "AspNetCore.HealthChecks.Uris": "9.0.0",
-          "Aspire.Hosting": "17.0.1",
+          "Aspire.Hosting": "17.0.2",
           "Google.Protobuf": "3.36.1",
           "Grpc.AspNetCore": "2.83.0",
           "Grpc.Net.ClientFactory": "2.83.0",
@@ -1828,13 +1828,13 @@
       },
       "Aspire.Hosting.Testing": {
         "type": "Direct",
-        "requested": "[17.0.1, )",
-        "resolved": "17.0.1",
-        "contentHash": "3bw5MxitwN+r9qLD/qPyw7dKTp1NAwal6gAouQQC/mw+7/1UdQvRCANNWBljaxQZMXf4WMTRc9egyFYCxHq2LQ==",
+        "requested": "[17.0.2, )",
+        "resolved": "17.0.2",
+        "contentHash": "2W2jNmizSt4z89+68ocXfYmAKETCDfztPSGjSfh6tboC8StC1LtveZKbOjfxt9PAi0WDa3GtR/OIPQdPEG3AWQ==",
         "dependencies": {
           "AspNetCore.HealthChecks.Uris": "9.0.0",
-          "Aspire.Hosting": "17.0.1",
-          "Aspire.Hosting.AppHost": "17.0.1",
+          "Aspire.Hosting": "17.0.2",
+          "Aspire.Hosting.AppHost": "17.0.2",
           "Google.Protobuf": "3.36.1",
           "Grpc.AspNetCore": "2.83.0",
           "Grpc.Net.ClientFactory": "2.83.0",
@@ -1871,9 +1871,9 @@
       },
       "Meziantou.Analyzer": {
         "type": "Direct",
-        "requested": "[3.0.357, )",
-        "resolved": "3.0.357",
-        "contentHash": "nzWNUgf4ajISwua79dVBrv0fFCXwHWIFGUONrKsmdysiuRrkok8UIvmmETY5ZRmRGhcdrCBBBTyj2ce34Dny9w=="
+        "requested": "[3.0.359, )",
+        "resolved": "3.0.359",
+        "contentHash": "CBaezvN539ze4Sdr357ulqInzj5KpEWLNNDy+OGwLFPD64MWzG0cxylnuHteoTyFZd/97d8o8NB7qsxIfJL6TA=="
       },
       "Microsoft.CodeAnalysis.PublicApiAnalyzers": {
         "type": "Direct",
@@ -2865,11 +2865,11 @@
       "Aspire.Hosting.AppHost": {
         "type": "CentralTransitive",
         "requested": "[17.0.1, )",
-        "resolved": "17.0.1",
-        "contentHash": "swP9aLwDJ3EIHZbCl8C11sj6ERFNXkWQ07dO6ogidcZd+vu+0GUDdifT90FXv5a4hRNWR+SGJq+DdwPE89Zq3Q==",
+        "resolved": "17.0.2",
+        "contentHash": "AWsfrM9rmWuErYmfoY33I4XODExAAvzmJUfLiuCQMa+N5KiKBQ2QlpYVf01LU0kB5klhGgpEfUpgNJIii2svgg==",
         "dependencies": {
           "AspNetCore.HealthChecks.Uris": "9.0.0",
-          "Aspire.Hosting": "17.0.1",
+          "Aspire.Hosting": "17.0.2",
           "Google.Protobuf": "3.36.1",
           "Grpc.AspNetCore": "2.83.0",
           "Grpc.Net.ClientFactory": "2.83.0",
