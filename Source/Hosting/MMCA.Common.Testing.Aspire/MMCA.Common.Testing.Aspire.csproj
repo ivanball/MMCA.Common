@@ -16,6 +16,7 @@
          for. Same version as every other Aspire pin in Directory.Packages.props. -->
     <PackageReference Include="Aspire.Hosting" />
     <!-- Security pin, see YamlDotNet in Directory.Packages.props. -->
+    <PackageReference Include="QRCoder" />
     <PackageReference Include="YamlDotNet" />
     <!-- DotnetProjectResource: the resource type AddDotnetProject declares (Aspire 17), which the
          fixture awaits when ResourcesToAwait names none. -->

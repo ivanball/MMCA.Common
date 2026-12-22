@@ -16,6 +16,7 @@
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Aspire.Hosting" />
     <!-- Security pin, see YamlDotNet in Directory.Packages.props. -->
+    <PackageReference Include="QRCoder" />
     <PackageReference Include="YamlDotNet" />
     <!-- Aspire 17 project resources: AddDotnetProject returns IResourceBuilder<DotnetProjectResource>,
          the receiver and return type of every service-wiring extension in this package. -->
