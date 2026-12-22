@@ -10,7 +10,9 @@
 //     machine-independent effectiveness invariant, e.g. the compiled-expression cache staying three
 //     orders of magnitude ahead of the recompile anti-pattern).
 // Every benchmark named by a rule must be present in the results (a silently-missing benchmark would
-// otherwise turn the gate vacuous). Exits 1 with a violation list on any failure.
+// otherwise turn the gate vacuous), and every benchmark in the results must carry a measurement:
+// BenchmarkDotNet writes a null Statistics for one that produced none (its own build timed out, or the
+// run crashed), which is reported here by name. Exits 1 with a violation list on any failure.
 
 using System.Text.Json;
 
@@ -32,30 +34,49 @@ if (artifactFiles.Length == 0)
     return 1;
 }
 
+var violations = new List<string>();
+
 // benchmark method name -> (mean ns, allocated bytes/op)
 var measured = new Dictionary<string, (double MeanNs, double AllocatedBytes)>(StringComparer.Ordinal);
+
+// Reported once as unmeasured, so the rules below do not report them again as missing.
+var unmeasured = new HashSet<string>(StringComparer.Ordinal);
 foreach (var file in artifactFiles)
 {
     using var doc = JsonDocument.Parse(File.ReadAllText(file));
-    foreach (var benchmark in doc.RootElement.GetProperty("Benchmarks").EnumerateArray())
+    if (!doc.RootElement.TryGetProperty("Benchmarks", out var benchmarks)
+        || benchmarks.ValueKind != JsonValueKind.Array
+        || benchmarks.GetArrayLength() == 0)
+    {
+        violations.Add($"'{Path.GetFileName(file)}' lists no benchmarks; the run produced no results");
+        continue;
+    }
+
+    foreach (var benchmark in benchmarks.EnumerateArray())
     {
         var method = benchmark.GetProperty("Method").GetString()!;
-        var mean = benchmark.GetProperty("Statistics").GetProperty("Mean").GetDouble();
-        var allocated = benchmark.TryGetProperty("Memory", out var memory)
-            && memory.TryGetProperty("BytesAllocatedPerOperation", out var bytes)
-            ? bytes.GetDouble()
-            : double.NaN;
-        measured[method] = (mean, allocated);
+        if (ReadNumber(benchmark, "Statistics", "Mean") is not { } mean)
+        {
+            violations.Add($"benchmark '{method}' produced no measurement; look for its build or run failure in the BenchmarkDotNet log");
+            unmeasured.Add(method);
+            continue;
+        }
+
+        measured[method] = (mean, ReadNumber(benchmark, "Memory", "BytesAllocatedPerOperation") ?? double.NaN);
     }
 }
 
 using var baseline = JsonDocument.Parse(File.ReadAllText(baselinePath));
-var violations = new List<string>();
 
 if (baseline.RootElement.TryGetProperty("allocationCeilingsBytes", out var ceilings))
 {
     foreach (var rule in ceilings.EnumerateObject())
     {
+        if (unmeasured.Contains(rule.Name))
+        {
+            continue;
+        }
+
         if (!measured.TryGetValue(rule.Name, out var m))
         {
             violations.Add($"benchmark '{rule.Name}' (allocation ceiling) is missing from the results; the gate would be vacuous");
@@ -78,6 +99,11 @@ if (baseline.RootElement.TryGetProperty("ratioFloors", out var floors))
         var slow = rule.GetProperty("slowBenchmark").GetString()!;
         var fast = rule.GetProperty("fastBenchmark").GetString()!;
         var minRatio = rule.GetProperty("minRatio").GetDouble();
+
+        if (unmeasured.Contains(slow) || unmeasured.Contains(fast))
+        {
+            continue;
+        }
 
         if (!measured.TryGetValue(slow, out var s) || !measured.TryGetValue(fast, out var f))
         {
@@ -111,3 +137,12 @@ if (violations.Count > 0)
 
 Console.WriteLine($"OK: {measured.Count} benchmarks within the committed baseline ({Path.GetFileName(baselinePath)}).");
 return 0;
+
+// A nested number, or null when the section or the value is absent, null or not a number.
+static double? ReadNumber(JsonElement benchmark, string section, string name) =>
+    benchmark.TryGetProperty(section, out var parent)
+    && parent.ValueKind == JsonValueKind.Object
+    && parent.TryGetProperty(name, out var value)
+    && value.ValueKind == JsonValueKind.Number
+        ? value.GetDouble()
+        : null;

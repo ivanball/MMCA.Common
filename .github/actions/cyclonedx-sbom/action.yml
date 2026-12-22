@@ -28,9 +28,15 @@ inputs:
     # versions of one package sit in the merged solution graph and a dependency range matches both,
     # which the per-framework EF Core and Npgsql lines (10.x on net10.0, 11.x on net11.0) produce
     # (CycloneDX/cyclonedx-dotnet#1110, fixed in 6.2.1).
-    description: CycloneDX .NET tool version to install.
+    description: CycloneDX .NET tool version to install. Overriding it requires `tool-sha512` too.
     required: false
     default: 6.2.1
+  tool-sha512:
+    # sha512sum of https://api.nuget.org/v3-flatcontainer/cyclonedx/6.2.1/cyclonedx.6.2.1.nupkg.
+    # Bump it together with tool-version: a version without its hash fails before anything installs.
+    description: Lower-case hex SHA-512 of the tool's .nupkg on nuget.org. The default is the 6.2.1 package.
+    required: false
+    default: bb640865e3d21d78be1e54be653026ff0916b2fceb543d190969dacfc3bd72dbfe01e4343b1877bf6807a713f765b0891e084adfadad622bc408c9b05d83163a
 
 outputs:
   bom-path:
@@ -49,12 +55,24 @@ runs:
         SBOM_FILENAME: ${{ inputs.filename }}
         SBOM_NAME: ${{ inputs.name }}
         SBOM_TOOL_VERSION: ${{ inputs.tool-version }}
+        SBOM_TOOL_SHA512: ${{ inputs.tool-sha512 }}
       run: |
         set -euo pipefail
         mkdir -p "$SBOM_OUT_DIR"
-        dotnet tool install --global CycloneDX --version "$SBOM_TOOL_VERSION" \
-          || dotnet tool update --global CycloneDX --version "$SBOM_TOOL_VERSION"
-        export PATH="$PATH:$HOME/.dotnet/tools"
+        # The tool runs in jobs that hold a publishing identity, so the package is checked against a
+        # pinned hash and then installed from the checked file alone: a private feed list (only that
+        # folder), its own tool path, and its own package cache, so nothing unchecked can be picked up.
+        tool_dir="$(mktemp -d)"
+        mkdir -p "$tool_dir/feed"
+        nupkg="$tool_dir/feed/cyclonedx.$SBOM_TOOL_VERSION.nupkg"
+        curl --fail --silent --show-error --location --retry 3 --retry-all-errors --output "$nupkg" \
+          "https://api.nuget.org/v3-flatcontainer/cyclonedx/$SBOM_TOOL_VERSION/cyclonedx.$SBOM_TOOL_VERSION.nupkg"
+        echo "$SBOM_TOOL_SHA512  $nupkg" | sha512sum --check --strict - \
+          || { echo "::error::CycloneDX $SBOM_TOOL_VERSION does not match its pinned SHA-512; nothing was installed."; exit 1; }
+        printf '%s\n' '<configuration><packageSources><clear /><add key="checked" value="feed" /></packageSources></configuration>' \
+          > "$tool_dir/nuget.config"
+        NUGET_PACKAGES="$tool_dir/packages" dotnet tool install CycloneDX --version "$SBOM_TOOL_VERSION" \
+          --tool-path "$tool_dir/bin" --configfile "$tool_dir/nuget.config"
         input="$SBOM_INPUT"
         case "$input" in
           *.slnf)
@@ -67,7 +85,7 @@ runs:
         esac
         name_arg=()
         if [ -n "$SBOM_NAME" ]; then name_arg=(--set-name "$SBOM_NAME"); fi
-        dotnet CycloneDX "$input" --output "$SBOM_OUT_DIR" --json --filename "$SBOM_FILENAME" "${name_arg[@]}"
+        "$tool_dir/bin/dotnet-CycloneDX" "$input" --output "$SBOM_OUT_DIR" --json --filename "$SBOM_FILENAME" "${name_arg[@]}"
         bom="$SBOM_OUT_DIR/$SBOM_FILENAME"
         test -s "$bom" || { echo "::error::SBOM not generated or empty: $bom"; exit 1; }
         components=$(jq '.components | length' "$bom")
