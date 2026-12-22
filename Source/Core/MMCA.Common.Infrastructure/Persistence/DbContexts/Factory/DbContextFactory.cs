@@ -590,13 +590,10 @@ public sealed class DbContextFactory(
             return await operation(cancellationToken).ConfigureAwait(false);
 
         // Use the execution strategy from the first active transactional context
-        // (typically SQL Server). If none exists yet, create the default context so
-        // the strategy is available before the handler's first repository call. The engine goes
-        // through the resolver rather than being taken literally: in a host that configures no SQL
-        // Server connection this is the first thing an ITransactional command touches, and a
-        // literal SQL Server context would open a connection string that does not exist.
+        // (typically SQL Server). If none exists yet, create one for a source this host uses so
+        // the strategy is available before the handler's first repository call.
         var context = _dbContexts.Values.FirstOrDefault(SupportsTransactions)
-            ?? GetDbContext(_dataSourceResolver.ResolveLogical(DataSource.SQLServer, DataSourceKey.DefaultName));
+            ?? GetDbContext(TransactionStartSource());
 
         var attempt = 0;
         TransactionCommitAmbiguousException? commitFailure = null;
@@ -620,6 +617,31 @@ public sealed class DbContextFactory(
             throw commitFailure;
 
         return outcome;
+    }
+
+    /// <summary>
+    /// The source a transaction starts on when no context exists yet: the default source when an entity
+    /// maps to it, otherwise the first transaction-capable source an entity maps to (by engine, then
+    /// name), so a host that maps nothing to the default database does not need one. With no such
+    /// source at all it is the default.
+    /// </summary>
+    /// <remarks>
+    /// The default goes through the resolver rather than being taken literally: in a host that configures
+    /// no SQL Server connection this is the first thing an <c>ITransactional</c> command touches, and a
+    /// literal SQL Server context would open a connection string that does not exist.
+    /// </remarks>
+    private DataSourceKey TransactionStartSource()
+    {
+        var defaultSource = _dataSourceResolver.ResolveLogical(DataSource.SQLServer, DataSourceKey.DefaultName);
+        DataSourceKey[] candidates =
+        [
+            .. _entityDataSourceRegistry.GetPhysicalSourcesInUse()
+                .Where(static key => DataSourceEngines.For(key.Engine).Capabilities.IsRelational)
+                .OrderBy(static key => key.Engine)
+                .ThenBy(static key => key.Name, StringComparer.Ordinal),
+        ];
+
+        return candidates.Length == 0 || candidates.Contains(defaultSource) ? defaultSource : candidates[0];
     }
 
     /// <summary>

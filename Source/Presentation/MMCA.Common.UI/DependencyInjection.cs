@@ -265,6 +265,9 @@ public static class DependencyInjection
             services.TryAddScoped<IUserPreferenceWriter, ApiUserPreferenceWriter>();
             services.TryAddScoped<IUserPreferenceReader, ApiUserPreferenceReader>();
 
+            // How every sign-in page leaves: stored theme and language first, then the destination.
+            services.TryAddScoped<PostSignInNavigator>();
+
             // OAuth provider availability read from the OAuth section of the configuration handed to
             // this call (ConfigurationOAuthUISettings). With no OAuth keys it offers no provider, so a
             // head that configures none needs no registration of its own. A head with its own rule

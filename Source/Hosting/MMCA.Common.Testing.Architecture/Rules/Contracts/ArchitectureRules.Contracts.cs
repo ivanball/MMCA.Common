@@ -111,6 +111,58 @@ public static partial class ArchitectureRules
                 + "to prevent");
     }
 
+    /// <summary>
+    /// Every interface a module publishes across a process boundary carries the marker: an interface
+    /// declared in a module's Shared assembly and implemented by a class in a <see cref="Layer.Contracts"/>
+    /// assembly (its gRPC adapter) must be marked <c>[ServiceContract]</c> (ADR-007). The two rules above
+    /// select by the marker, so a served interface without it is one neither of them checks.
+    /// </summary>
+    /// <remarks>
+    /// Interfaces declared outside the modules' Shared assemblies (a framework or UI abstraction an
+    /// adapter also serves) are not reported, and neither is a Shared interface no adapter implements.
+    /// <para>
+    /// The rule reads the adapters, so it needs the <c>*.Contracts</c> assemblies in the map. A map that
+    /// registers none passes only while no module Shared interface carries the marker; once one does,
+    /// the repo has published contracts and the rule fails asking for the registration, rather than
+    /// passing without having checked anything.
+    /// </para>
+    /// </remarks>
+    /// <param name="map">The repo's architecture map.</param>
+    public static void ServedInterfacesCarryServiceContract(IArchitectureMap map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+
+        var published = map.ModuleShared()
+            .SelectMany(a => a.LoadableTypes)
+            .Where(t => t.IsInterface)
+            .ToHashSet();
+        var adapterAssemblies = map.OfLayer(Layer.Contracts).ToArray();
+
+        if (adapterAssemblies.Length == 0)
+        {
+            ArchitectureAssert.NoViolations(
+                published.Where(CarriesServiceContractAttribute)
+                    .Select(t => $"  - {t.FullName}")
+                    .Order(StringComparer.Ordinal),
+                "these interfaces are marked [ServiceContract] but the architecture map registers no Contracts "
+                    + "assembly, so nothing checks that every interface an adapter serves is marked: register each "
+                    + "*.Contracts assembly in the map with Module(\"X\", Layer.Contracts, ...)");
+            return;
+        }
+
+        var violations = adapterAssemblies
+            .SelectMany(a => a.ConcreteClasses)
+            .SelectMany(adapter => adapter.GetInterfaces()
+                .Select(contract => contract.IsGenericType ? contract.GetGenericTypeDefinition() : contract)
+                .Where(contract => published.Contains(contract) && !CarriesServiceContractAttribute(contract))
+                .Select(contract => $"  - {contract.FullName}: served by {adapter.FullName} but not marked [ServiceContract]"))
+            .Order(StringComparer.Ordinal);
+
+        ArchitectureAssert.NoViolations(violations,
+            "an interface a *.Contracts adapter serves is the published surface of an extractable service "
+                + "(ADR-007), and the contract rules find it by its [ServiceContract] marker: mark the interface");
+    }
+
     /// <summary>The first <c>[ServiceContract]</c>-marked interface a type implements, or null.</summary>
     private static Type? ServiceContractInterfaceOf(Type type) =>
         Array.Find(type.GetInterfaces(), CarriesServiceContractAttribute);

@@ -13,6 +13,7 @@ using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Capabilities;
 using MMCA.Common.UI.Services.Capabilities.Navigation;
 using MMCA.Common.UI.Services.Navigation;
+using MMCA.Common.UI.Services.Preferences;
 using MudBlazor;
 
 namespace MMCA.Common.UI.Pages.Auth.SignInLinks;
@@ -79,6 +80,8 @@ public sealed partial class SignInLink : IDisposable
     [Inject] private ISignInLinkUIService SignInLinks { get; set; } = default!;
 
     [Inject] private NavigationManager Navigation { get; set; } = default!;
+
+    [Inject] private PostSignInNavigator PostSignIn { get; set; } = default!;
 
     [Inject] private IOptions<SignInSettings> SignInOptions { get; set; } = default!;
 
@@ -251,9 +254,7 @@ public sealed partial class SignInLink : IDisposable
             var result = await SignInLinks.RedeemSignInLinkAsync(_email.Trim(), token, RequiresTerms, _cts.LifetimeToken());
             if (result.IsSuccess)
             {
-                // A full load, as after a password sign-in, so every component re-reads the new
-                // auth state.
-                Navigation.NavigateTo(ReturnUrlProtector.Sanitize(SignInOptions.Value.SignInLinkLandingPath, "/"), forceLoad: true);
+                await PostSignIn.NavigateAsync(ReturnUrlProtector.Sanitize(SignInOptions.Value.SignInLinkLandingPath, "/"));
                 return;
             }
 

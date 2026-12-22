@@ -21,8 +21,10 @@ public static class GuardrailServiceCollectionExtensions
         /// <summary>
         /// Registers <see cref="PiiRedactionGuardrail"/> as both an <see cref="IChatRequestRedactor"/>
         /// and an <see cref="IChatGuardrail"/>, so contact details are stripped from every outgoing
-        /// message. On its own it does NOT satisfy <see cref="AiSettings.RequireGuardrail"/>, which
-        /// asks for a prompt-injection defense (<c>AddContentPolicyGuardrail(configuration)</c>).
+        /// message. It is an <see cref="IPiiRedactor"/>, so registering it satisfies
+        /// <see cref="AiSettings.RequirePiiRedaction"/>. It does NOT satisfy
+        /// <see cref="AiSettings.RequireGuardrail"/>, which asks for a prompt-injection defense
+        /// (<c>AddContentPolicyGuardrail(configuration)</c>).
         /// </summary>
         /// <returns>The same collection for chaining.</returns>
         /// <remarks>
@@ -50,7 +52,9 @@ public static class GuardrailServiceCollectionExtensions
         /// <see cref="IChatRequestRedactor"/> and an <see cref="IChatGuardrail"/>, so
         /// prompt-injection markers in user content and answers matching a configured pattern are
         /// handled on every call. It is an <see cref="IPromptInjectionGuardrail"/>, so registering it
-        /// satisfies <see cref="AiSettings.RequireGuardrail"/>.
+        /// satisfies <see cref="AiSettings.RequireGuardrail"/>. It does not satisfy
+        /// <see cref="AiSettings.RequirePiiRedaction"/>: it rewrites injected instructions, not contact
+        /// details.
         /// </summary>
         /// <param name="configuration">The application configuration.</param>
         /// <returns>The same collection for chaining.</returns>

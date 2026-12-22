@@ -16,9 +16,7 @@
 @inject IOAuthUISettings OAuthSettings
 @inject IOptions<ApiSettings> ApiSettingsOptions
 @inject NavigationManager Navigation
-@inject IUserPreferenceReader PreferenceReader
-@inject ICultureApplier CultureApplier
-@inject ThemeService ThemeService
+@inject PostSignInNavigator PostSignIn
 @inject IExternalAuthBroker ExternalAuthBroker
 @inject IOptions<SignInSettings> SignInOptions
 @inject IServiceProvider Services
@@ -367,7 +365,7 @@
                 return;
             }
 
-            await ApplyStoredPreferencesAndNavigateAsync(ReturnUrlProtector.Sanitize(ReturnUrl, "/"));
+            await PostSignIn.NavigateAsync(ReturnUrlProtector.Sanitize(ReturnUrl, "/"));
         }
         catch (OperationCanceledException) when (_disposed)
         {
@@ -381,30 +379,5 @@
         {
             _isLoading = false;
         }
-    }
-
-    // Applies the signed-in user's stored culture/theme (ADR-027/028) once, right after login, so the
-    // preference follows them across devices. Best-effort: an empty/failed read just navigates normally.
-    // Loop-free because this only runs on the explicit login action.
-    private async Task ApplyStoredPreferencesAndNavigateAsync(string destination)
-    {
-        var preferences = await PreferenceReader.GetAsync();
-
-        if (preferences.Theme is not null)
-        {
-            await ThemeService.SetDarkModeAsync(string.Equals(preferences.Theme, "dark", StringComparison.OrdinalIgnoreCase));
-        }
-
-        if (preferences.Culture is not null
-            && !string.Equals(preferences.Culture, System.Globalization.CultureInfo.CurrentUICulture.Name, StringComparison.OrdinalIgnoreCase))
-        {
-            // The applier owns both the switch and landing on the destination, so this is terminal:
-            // the web head round-trips /culture/set to write the cookie, a MAUI head switches the
-            // process culture in place and reloads the WebView (ADR-027).
-            await CultureApplier.ApplyAsync(preferences.Culture, destination);
-            return;
-        }
-
-        Navigation.NavigateTo(destination, forceLoad: true);
     }
 }
