@@ -131,7 +131,9 @@ public abstract class AggregateRootEntityControllerBase<
     /// refuse an entity the caller's read specification excludes. Defaults to <see langword="true"/>:
     /// a caller who cannot read an entity cannot change or delete it either, and gets the same 404
     /// the read endpoint answers, so the response does not reveal that the entity exists. Override
-    /// it to return <see langword="false"/> only where writes are deliberately broader than reads.
+    /// it to return <see langword="false"/> only where writes are deliberately broader than reads. It has
+    /// no effect where an <c>IEntityScopeProvider</c> is registered for the entity: the write handlers
+    /// apply its scope themselves.
     /// </summary>
     protected virtual bool ScopeWritesToReadSpecification => true;
 

@@ -691,10 +691,10 @@ public abstract class EntityControllerBase<
     /// <remarks>
     /// <para>
     /// The synchronous half of <see cref="GetReadSpecificationAsync"/>, which returns this by
-    /// default. A controller that can build its scope without awaiting anything overrides this one
-    /// and gets all seven read actions scoped; a controller that needs an <see langword="await"/> overrides
-    /// <see cref="GetReadSpecificationAsync"/> instead, and then this hook is no longer consulted
-    /// (the override replaces the default that called it).
+    /// default when no <c>IEntityScopeProvider</c> is registered (a registered provider's scope wins). A
+    /// controller that can build its scope without awaiting anything overrides this one and gets all seven
+    /// read actions scoped; one that needs an <see langword="await"/> overrides
+    /// <see cref="GetReadSpecificationAsync"/> instead, which replaces the default that calls this hook.
     /// </para>
     /// <para>
     /// A controller whose list endpoints row-scope reads (an ownership specification, a tenancy
@@ -718,7 +718,7 @@ public abstract class EntityControllerBase<
     private Error UnscopedExportRefused() =>
         Error.Forbidden(
             ExportRowScopeRequiredErrorCode,
-            $"Export of {EntityName} is refused: the controller declares no row scope. Override GetReadSpecificationAsync or GetExportSpecification to scope the rows, or AllowUnscopedExport to export the whole table deliberately.",
+            $"Export of {EntityName} is refused: the controller declares no row scope. Register an IEntityScopeProvider, or override GetReadSpecificationAsync or GetExportSpecification, to scope the rows, or override AllowUnscopedExport to export the whole table deliberately.",
             nameof(ExportAsync),
             EntityName);
 

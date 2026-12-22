@@ -332,7 +332,7 @@ public sealed partial class ContentPolicyGuardrail : IChatGuardrail, IChatReques
     {
         TextContent { Text: { Length: > 0 } text } => [text],
         FunctionResultContent { Result: string { Length: > 0 } result } => [result],
-        FunctionResultContent { Result: JsonElement result } => JsonStringValues.Enumerate(result),
+        FunctionResultContent { Result: JsonElement result } => Rewriting.JsonStringValues.Enumerate(result),
         _ => [],
     };
 
@@ -396,19 +396,19 @@ public sealed partial class ContentPolicyGuardrail : IChatGuardrail, IChatReques
     private AIContent RedactContent(AIContent content) => content switch
     {
         TextContent { Text: { Length: > 0 } text } when HasMarker(text) =>
-            ContentMetadata.WithMetadataOf(content, new TextContent(RedactText(text))),
+            Rewriting.ContentMetadata.WithMetadataOf(content, new TextContent(RedactText(text))),
 
         FunctionResultContent { Result: string { Length: > 0 } result } call when HasMarker(result) =>
             RebuildResult(call, RedactText(result)),
 
-        FunctionResultContent { Result: JsonElement result } call when JsonStringValues.Enumerate(result).Any(HasMarker) =>
-            RebuildResult(call, JsonStringValues.Rewrite(result, RedactText)),
+        FunctionResultContent { Result: JsonElement result } call when Rewriting.JsonStringValues.Enumerate(result).Any(HasMarker) =>
+            RebuildResult(call, Rewriting.JsonStringValues.Rewrite(result, RedactText)),
 
         _ => content,
     };
 
     private static FunctionResultContent RebuildResult(FunctionResultContent call, object result) =>
-        ContentMetadata.WithMetadataOf(call, new FunctionResultContent(call.CallId, result)
+        Rewriting.ContentMetadata.WithMetadataOf(call, new FunctionResultContent(call.CallId, result)
         {
             Exception = call.Exception,
         });

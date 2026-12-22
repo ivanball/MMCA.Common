@@ -118,7 +118,7 @@ public abstract class BunitComponentTestBase : BunitContext
     /// no data ever loads. Pass false to assert the prerender branch.
     /// </param>
     /// <param name="rendererName">The renderer name bUnit reports, matching the host under test.</param>
-    /// <param name="stubViewport">Whether to substitute an inert <see cref="IBrowserViewportService"/>.</param>
+    /// <param name="stubViewport">Whether to substitute the desktop-breakpoint <see cref="IBrowserViewportService"/> double.</param>
     protected void ConfigureDataGridListPageHost(
         bool isInteractive = true,
         string rendererName = "Server",

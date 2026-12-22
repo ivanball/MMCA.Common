@@ -35,6 +35,7 @@ public sealed class AiServiceCollectionExtensionsTests
             // requirement rather than registering one: the default that makes the absence a startup
             // failure is pinned once, in Guardrails/GuardrailRegistrationTests.
             ("Ai:RequireGuardrail", "false"),
+            ("Ai:RequirePiiRedaction", "false"),
             .. extra,
         ]);
 
@@ -291,7 +292,7 @@ public sealed class AiServiceCollectionExtensionsTests
     {
         using var inner = new StubChatClient();
         using var provider = Build(
-            Configuration(("Ai:Enabled", "true"), ("Ai:ApiKey", "test-key"), ("Ai:RequireGuardrail", "false")),
+            Configuration(("Ai:Enabled", "true"), ("Ai:ApiKey", "test-key"), ("Ai:RequireGuardrail", "false"), ("Ai:RequirePiiRedaction", "false")),
             inner);
 
         var act = () => provider.GetRequiredService<IOptions<AiSettings>>().Value;
@@ -304,7 +305,7 @@ public sealed class AiServiceCollectionExtensionsTests
     {
         using var inner = new StubChatClient();
         using var provider = Build(
-            Configuration(("Ai:Enabled", "true"), ("Ai:Model", "claude-haiku-4-5"), ("Ai:RequireGuardrail", "false")),
+            Configuration(("Ai:Enabled", "true"), ("Ai:Model", "claude-haiku-4-5"), ("Ai:RequireGuardrail", "false"), ("Ai:RequirePiiRedaction", "false")),
             inner);
 
         var act = () => provider.GetRequiredService<IOptions<AiSettings>>().Value;

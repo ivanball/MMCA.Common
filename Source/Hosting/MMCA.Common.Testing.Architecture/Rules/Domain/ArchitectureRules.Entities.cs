@@ -16,25 +16,57 @@ public static partial class ArchitectureRules
     }
 
     /// <summary>Every aggregate root is built via a static <c>Create(...)</c> returning <c>Result&lt;TAggregate&gt;</c>.</summary>
-    public static void AggregateRootsHaveResultFactory(IArchitectureMap map)
+    /// <param name="map">The repo's architecture map.</param>
+    public static void AggregateRootsHaveResultFactory(IArchitectureMap map) =>
+        AggregateRootsHaveResultFactory(map, []);
+
+    /// <summary>
+    /// Every aggregate root is built via a static <c>Create(...)</c> returning <c>Result&lt;TAggregate&gt;</c>,
+    /// except the reviewed ones the application never creates (rows that only ever arrive by seed or
+    /// import, say).
+    /// </summary>
+    /// <remarks>
+    /// The exemption covers a MISSING factory only: a listed aggregate that has a <c>Create</c> with the
+    /// wrong return type still fails. An entry that names no aggregate root, or one that has a valid
+    /// factory, fails as stale, so the list only ever shrinks with the code.
+    /// </remarks>
+    /// <param name="map">The repo's architecture map.</param>
+    /// <param name="allowedWithoutFactory">Full names of the aggregate roots that deliberately have no <c>Create</c>.</param>
+    public static void AggregateRootsHaveResultFactory(IArchitectureMap map, IReadOnlyCollection<string> allowedWithoutFactory)
     {
+        ArgumentNullException.ThrowIfNull(map);
+        ArgumentNullException.ThrowIfNull(allowedWithoutFactory);
+
+        var exempt = allowedWithoutFactory.ToHashSet(StringComparer.Ordinal);
         var violations = new List<string>();
 
         foreach (var type in map.OfLayer(Layer.Domain).SelectMany(a => a.ConcreteClasses).Where(t => t.InheritsAggregateRoot))
         {
+            var isExempt = exempt.Remove(type.FullName ?? type.Name);
             var createMethods = type.GetMethods(BindingFlags.Public | BindingFlags.Static)
                 .Where(m => string.Equals(m.Name, "Create", StringComparison.Ordinal))
                 .ToList();
 
             if (createMethods.Count == 0)
             {
-                violations.Add($"  - {type.FullName}: no public static Create(...) factory");
+                if (!isExempt)
+                {
+                    violations.Add($"  - {type.FullName}: no public static Create(...) factory");
+                }
             }
             else if (!createMethods.Exists(m => ReturnsResultOf(m.ReturnType, type)))
             {
                 violations.Add($"  - {type.FullName}: Create(...) must return Result<{type.Name}>");
             }
+            else if (isExempt)
+            {
+                violations.Add($"  - {type.FullName}: exempt from having a Create factory but has a valid one (delete the stale entry)");
+            }
         }
+
+        violations.AddRange(exempt
+            .Order(StringComparer.Ordinal)
+            .Select(entry => $"  - {entry}: exempt from having a Create factory but names no aggregate root (delete the stale entry)"));
 
         ArchitectureAssert.NoViolations(violations,
             "every aggregate root must be constructed via a static Create factory returning Result<T> (DDD convention)");
@@ -44,7 +76,7 @@ public static partial class ArchitectureRules
     /// The factory convention holds across the WHOLE domain model, not just aggregate roots: any concrete
     /// type in the Domain or Shared layer that exposes a public static <c>Create(...)</c> must have at least
     /// one <c>Create</c> overload returning <c>Result&lt;TSelf&gt;</c>. This generalizes
-    /// <see cref="AggregateRootsHaveResultFactory"/> from aggregate roots to value objects (e.g. <c>Money</c>,
+    /// <see cref="AggregateRootsHaveResultFactory(IArchitectureMap)"/> from aggregate roots to value objects (e.g. <c>Money</c>,
     /// <c>Email</c>, <c>Address</c>), locking in the "factories always return Result&lt;T&gt;" convention so a
     /// future bare-entity/bare-value-object factory fails the build. Types that expose no <c>Create</c> are
     /// unaffected (construction sugar such as <c>Money.Zero()</c> / arithmetic operators is out of scope: only
@@ -85,7 +117,7 @@ public static partial class ArchitectureRules
     /// counterpart to <see cref="AggregateRootsHaveNoPublicConstructors"/>, which scopes to per-module
     /// domains only and so is vacuous in a module-less repo unless its map registers the domain as a
     /// module (MMCA.Common does, for its own entity convention run). Pairs with
-    /// <see cref="AggregateRootsHaveResultFactory"/> to fully pin the private-ctor + Result-factory
+    /// <see cref="AggregateRootsHaveResultFactory(IArchitectureMap)"/> to fully pin the private-ctor + Result-factory
     /// construction invariant.
     /// </summary>
     public static void DomainAggregateRootsHaveNoPublicConstructors(IArchitectureMap map)

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
 using MMCA.Common.AI.Chat;
+using MMCA.Common.AI.Guardrails.Rewriting;
 
 namespace MMCA.Common.AI.Guardrails;
 
@@ -18,7 +19,8 @@ namespace MMCA.Common.AI.Guardrails;
 /// <para>
 /// It implements both halves deliberately. As an <see cref="IChatRequestRedactor"/> it rewrites the
 /// messages; as an <see cref="IChatGuardrail"/> it allows everything, so it never pretends to be a
-/// content policy it is not. For the same reason it is NOT an
+/// content policy it is not. It is the <see cref="IPiiRedactor"/> this framework ships, so registering
+/// it satisfies <see cref="AiSettings.RequirePiiRedaction"/>, and it is NOT an
 /// <see cref="IPromptInjectionGuardrail"/>: registering it alone does not satisfy
 /// <see cref="AiSettings.RequireGuardrail"/>, which asks for a defense against injected
 /// instructions (<see cref="ContentPolicyGuardrail"/>).
@@ -38,7 +40,7 @@ namespace MMCA.Common.AI.Guardrails;
 /// there on purpose (a support mailbox the model should quote) rather than leaked.
 /// </para>
 /// </remarks>
-public sealed partial class PiiRedactionGuardrail : IChatRequestRedactor, IChatGuardrail
+public sealed partial class PiiRedactionGuardrail : IChatRequestRedactor, IChatGuardrail, IPiiRedactor
 {
     private const string EmailPlaceholder = "[redacted-email]";
     private const string PhonePlaceholder = "[redacted-phone]";

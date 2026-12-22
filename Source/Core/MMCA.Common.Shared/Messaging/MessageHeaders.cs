@@ -31,8 +31,8 @@ public static class MessageHeaders
     public const string UserRoles = "MMCA-User-Roles";
 
     /// <summary>
-    /// The publishing user's permission claims as a JSON array of strings, absent when they hold
-    /// none. Carried in full, never truncated: a missing permission would deny the consumer what the
+    /// The publishing user's permission claims as a JSON array of strings (a JSON object when they
+    /// carry view-as claims), absent when they hold none. Carried in full, never truncated: a missing permission would deny the consumer what the
     /// publisher was allowed to do.
     /// </summary>
     public const string UserPermissions = "MMCA-User-Permissions";

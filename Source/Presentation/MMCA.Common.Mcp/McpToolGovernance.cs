@@ -16,8 +16,9 @@ namespace MMCA.Common.Mcp;
 /// The per-tool governance, applied through the SDK's request filters: <c>tools/list</c> drops every
 /// tool the caller could not call, and <c>tools/call</c> refuses a disabled tool, a tool whose
 /// permission the caller lacks, and a call over the tool's per-minute limit, each as an error result
-/// the model can read rather than an exception. Every call, refused or not, is recorded by
-/// <see cref="McpToolAudit"/>.
+/// the model can read rather than an exception. Every call that is refused or reaches the tool, a
+/// throwing tool included, is recorded by <see cref="McpToolAudit"/>; an exception raised while the
+/// rules themselves are being checked is not.
 /// </summary>
 internal static class McpToolGovernance
 {

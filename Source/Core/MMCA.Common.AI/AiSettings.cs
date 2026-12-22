@@ -125,6 +125,19 @@ public sealed class AiSettings : IValidatableObject
     public bool RequireGuardrail { get; init; } = true;
 
     /// <summary>
+    /// Whether this host must register a redactor of personal data before it may talk to a model.
+    /// <see langword="true"/> by default, and independent of <see cref="RequireGuardrail"/>: a defense
+    /// against injected instructions says nothing about whose contact details leave the process.
+    /// <para>
+    /// Only a guardrail or redactor whose implementation type is marked
+    /// <see cref="Guardrails.IPiiRedactor"/> satisfies it, and <c>AddPiiRedactionGuardrail()</c> is the
+    /// one-line answer. A host whose prompts never carry personal data sets it false, which is a
+    /// reviewable line in a configuration file rather than an absence nobody can see.
+    /// </para>
+    /// </summary>
+    public bool RequirePiiRedaction { get; init; } = true;
+
+    /// <summary>
     /// Whether identical requests may be served from the registered <c>IDistributedCache</c>. Off by
     /// default, and it stays off when the host registered no distributed cache.
     /// </summary>

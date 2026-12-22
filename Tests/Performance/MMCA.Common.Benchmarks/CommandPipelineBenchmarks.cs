@@ -18,7 +18,7 @@ namespace MMCA.Common.Benchmarks;
 
 /// <summary>
 /// Allocation coverage for the write path every command in every consumer takes: a fresh scope, the
-/// handler resolved through the full decorator pipeline, and (for the save) one transaction that loads
+/// handler resolved through the default decorator pipeline (no opt-in caching), and (for the save) one transaction that loads
 /// an aggregate, changes it, stamps its audit fields and writes it with its outbox row. The stack is
 /// the one a host composes, <c>AddApplication</c> plus <c>AddInfrastructure</c> plus the decorators,
 /// over an in-memory SQLite database, so the numbers hold the framework and EF Core, not a server.
@@ -91,7 +91,7 @@ public class CommandPipelineBenchmarks : IAsyncDisposable
         }
     }
 
-    /// <summary>The pipeline alone: scope, resolution and every decorator around a handler that does nothing.</summary>
+    /// <summary>The pipeline alone: scope, resolution and every default decorator around a handler that does nothing.</summary>
     [Benchmark]
     public Task<Result> CommandPipeline_NoOpHandler() => SendAsync(new PingCommand());
 

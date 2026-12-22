@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 using MMCA.Common.Shared.Abstractions;
-using MMCA.Common.Testing.UI;
 using MMCA.Common.UI.Common.Settings;
 using MMCA.Common.UI.Maui.Capabilities.Interop;
 using MMCA.Common.UI.Pages.Auth.SignInLinks;
@@ -21,7 +20,7 @@ namespace MMCA.Common.UI.Tests.Services.Capabilities.Interop;
 /// module through <see cref="MauiCapabilitiesJsModuleRegistration"/>, compiled here as linked source
 /// because the MAUI package has no net10.0 target.
 /// </summary>
-public sealed class MauiCapabilitiesJsModuleRegistrationTests : BunitComponentTestBase
+public sealed class MauiCapabilitiesJsModuleRegistrationTests : BunitTestBase
 {
     private const string ModulePath = "./_content/MMCA.Common.UI/capabilities-interop.js";
 

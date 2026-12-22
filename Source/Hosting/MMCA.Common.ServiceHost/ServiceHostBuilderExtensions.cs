@@ -158,7 +158,7 @@ public static class ServiceHostBuilderExtensions
             services.AddMmcaApplicationPipeline(pipeline => options.ConfigurePipeline(pipeline, moduleHost));
 
             // The profiling decorators wrap the closed pipeline as its outermost layer, which is why
-            // they come after it: TryDecorate only wraps what is already registered.
+            // they come after it: TryDecorateWith only wraps what is already registered.
             if (moduleHost.ApplicationSettings.UseMiniProfiler)
             {
                 services.AddApplicationProfiling();

@@ -1,1 +1,6 @@
 #nullable enable
+MMCA.Common.Testing.Architecture.ServiceContractPurityTestsBase.ServedInterfaces_ShouldCarry_ServiceContract() -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.AggregateRootsHaveResultFactory(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<string!>! allowedWithoutFactory) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.ServedInterfacesCarryServiceContract(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
+virtual MMCA.Common.Testing.Architecture.AggregateConventionTestsBase.AggregatesWithoutCreatePath.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+virtual MMCA.Common.Testing.Architecture.EntityConventionTestsBase.AggregatesWithoutCreatePath.get -> System.Collections.Generic.IReadOnlyCollection<string!>!

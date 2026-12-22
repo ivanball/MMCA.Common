@@ -46,7 +46,7 @@ namespace MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 /// factory creates. Defaulted, so a container that never registered one (a bare test provider)
 /// still constructs the factory and simply stores no correlation id.
 /// </param>
-public sealed class DbContextFactory(
+public sealed partial class DbContextFactory(
     IPhysicalDbContextFactory physicalDbContextFactory,
     IEntityDataSourceRegistry entityDataSourceRegistry,
     IDataSourceResolver dataSourceResolver,
@@ -590,13 +590,10 @@ public sealed class DbContextFactory(
             return await operation(cancellationToken).ConfigureAwait(false);
 
         // Use the execution strategy from the first active transactional context
-        // (typically SQL Server). If none exists yet, create the default context so
-        // the strategy is available before the handler's first repository call. The engine goes
-        // through the resolver rather than being taken literally: in a host that configures no SQL
-        // Server connection this is the first thing an ITransactional command touches, and a
-        // literal SQL Server context would open a connection string that does not exist.
+        // (typically SQL Server). If none exists yet, create one for a source this host uses so
+        // the strategy is available before the handler's first repository call.
         var context = _dbContexts.Values.FirstOrDefault(SupportsTransactions)
-            ?? GetDbContext(_dataSourceResolver.ResolveLogical(DataSource.SQLServer, DataSourceKey.DefaultName));
+            ?? GetDbContext(TransactionStartSource());
 
         var attempt = 0;
         TransactionCommitAmbiguousException? commitFailure = null;

@@ -4,11 +4,14 @@ namespace MMCA.Common.Testing.Architecture;
 /// Purity fitness function for the <c>[ServiceContract]</c> wire surface: a type marked as part of a
 /// published service contract (ADR-007) must not depend on the producing service's Domain, Application
 /// or Infrastructure, so a consumer takes the contract package without taking the producer's internals.
+/// The marker itself is mandatory on every module interface a gRPC adapter serves.
 /// </summary>
 /// <remarks>
-/// Attribute-driven, not <see cref="Layer.Contracts"/>-driven: no repo registers that layer in its map
-/// today, so a layer-iterating rule would pass vacuously forever. This base scans every assembly the map
-/// registers for types carrying the marker, wherever those types live.
+/// The purity rule is attribute-driven, not <see cref="Layer.Contracts"/>-driven: it scans every assembly
+/// the map registers for types carrying the marker, wherever those types live. The marker rule supplies
+/// what that depends on: it reads the adapters in the <see cref="Layer.Contracts"/> assemblies and
+/// requires the marker on each module Shared interface they implement, so register those assemblies in
+/// the map (it fails when marked interfaces exist and no such assembly is registered).
 /// <para>
 /// Honest about the vacuous case, like <see cref="ProtoContractTestsBase"/>: a repo that marks no type
 /// yet (MMCA.Common itself ships no <c>[ServiceContract]</c> type) passes without asserting anything.
@@ -24,4 +27,8 @@ public abstract class ServiceContractPurityTestsBase
     [Fact]
     public void ServiceContracts_ShouldNotDependOn_ServiceInternals() =>
         ArchitectureRules.ServiceContractsDoNotDependOnServiceInternals(Map);
+
+    [Fact]
+    public void ServedInterfaces_ShouldCarry_ServiceContract() =>
+        ArchitectureRules.ServedInterfacesCarryServiceContract(Map);
 }

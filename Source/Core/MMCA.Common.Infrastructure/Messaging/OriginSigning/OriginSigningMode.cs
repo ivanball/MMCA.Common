@@ -18,8 +18,8 @@ public enum OriginSigningMode
 
     /// <summary>
     /// Signs and verifies, and treats an unsigned or failed origin as no user: a broker message is
-    /// dead-lettered, an outbox or internal-command row runs with no user and no tenant and logs an
-    /// Error. Until <see cref="OriginSigningSettings.EnforceAfterUtc"/> it behaves as
+    /// dead-lettered, an outbox or internal-command row runs with no user and none of the row's
+    /// tenant and logs an Error. Until <see cref="OriginSigningSettings.EnforceAfterUtc"/> it behaves as
     /// <see cref="Permissive"/>.
     /// </summary>
     Enforce = 2,

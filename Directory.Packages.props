@@ -24,7 +24,7 @@
                             consumer head pins the same value for its own framework.
       MmcaMauiToolkitVersion
                             CommunityToolkit.Maui, which binds to the MAUI major: 16.x is the MAUI 10
-                            line, 17.x the MAUI 11 line.
+                            line, 18.x the MAUI 11 line.
       MmcaAndroidBiometricVersion
                             Xamarin.AndroidX.Biometric. MAUI 10 needs the HELD 1.1.0.30 (see the pin
                             below); MAUI 11's Essentials requires at least 1.1.0.33 (NU1605 on the
@@ -171,9 +171,10 @@
     <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="$(MmcaExtensionsVersion)" />
     <PackageVersion Include="OpenAI" Version="2.15.0" />
     <!-- MCP (MMCA.Common.Mcp): the official Model Context Protocol C# SDK, server half over ASP.NET
-         Core. Referenced by MMCA.Common.Mcp alone, so no core package carries it (ADR-134). Pinned
-         EXACTLY: the SDK moved 1.x to 2.x within a year and its filter and transport surface changed
-         between minors, so a bump is a deliberate re-read of the filter API, never a float. -->
+         Core. Referenced by MMCA.Common.Mcp alone, so no core package carries it (ADR-134). A plain
+         version, held by the committed lock files: the SDK moved 1.x to 2.x within a year and its
+         filter and transport surface changed between minors, so a bump is a deliberate re-read of the
+         filter API, never a float. -->
     <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
     <!-- Messaging: the broker transports are framework code over the vendor SDKs (ADR-118). No
          messaging library is referenced, and DependencyVersionTests fails the build on any
