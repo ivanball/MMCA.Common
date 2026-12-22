@@ -582,7 +582,10 @@ jobs:
         # like the UI E2E project. --filter "*" selects every benchmark non-interactively (without it BDN
         # prompts for a selection and would hang in CI); --job Short (3 warmup + 3 iterations) gives real
         # measurements in under a minute. --no-launch-profile keeps it deterministic on hosted runners.
-        run: dotnet run -c Release --project Tests/Performance/MMCA.Common.Benchmarks --no-launch-profile -- --filter "*" --job Short --exporters json
+        # --buildTimeout 600: BDN builds its generated project under a 120 second default, and that
+        # build measured 80 to 117 seconds on this runner before it started timing out. A timed-out
+        # build yields no results at all, so the gate below would fail on an empty report, not a number.
+        run: dotnet run -c Release --project Tests/Performance/MMCA.Common.Benchmarks --no-launch-profile -- --filter "*" --job Short --exporters json --buildTimeout 600
 
       - name: Verify against committed perf baseline (rubric section 12)
         if: needs.changes.outputs.code == 'true'
