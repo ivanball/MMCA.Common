@@ -13,7 +13,8 @@ namespace MMCA.Common.UI.Pages.Auth.Completion;
 /// </summary>
 /// <remarks>
 /// Preferences are best effort. The tokens are already stored by the time this runs, so a failed read
-/// is swallowed: reporting it would tell a signed-in user that the sign-in failed. It runs only on a
+/// or a theme the browser cannot store is swallowed: reporting it would tell a signed-in user that the
+/// sign-in failed. It runs only on a
 /// completed sign-in, which is what keeps it free of redirect loops.
 /// </remarks>
 internal sealed class PostSignInNavigator(
@@ -30,7 +31,8 @@ internal sealed class PostSignInNavigator(
 
         if (preferences.Theme is not null)
         {
-            await themeService.SetDarkModeAsync(string.Equals(preferences.Theme, "dark", StringComparison.OrdinalIgnoreCase));
+            var isDark = string.Equals(preferences.Theme, "dark", StringComparison.OrdinalIgnoreCase);
+            await ThemeInterop.TryAsync(() => themeService.SetDarkModeAsync(isDark));
         }
 
         if (preferences.Culture is not null
@@ -50,7 +52,7 @@ internal sealed class PostSignInNavigator(
     {
         try
         {
-            return await preferenceReader.GetAsync();
+            return await preferenceReader.GetAsync() ?? new UserPreferences(null, null);
         }
 #pragma warning disable CA1031 // Preferences are best effort: no failure to read them may undo or misreport a completed sign-in
         catch (Exception)
