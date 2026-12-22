@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics;
@@ -100,7 +101,7 @@ public static class SessionCookieEndpoints
                 var outcome = await refresher.ValidateOrRefreshAsync(httpContext, cancellationToken).ConfigureAwait(false);
                 if (outcome.Status == SessionRefreshStatus.Unavailable)
                 {
-                    return SessionRefreshResults.Unavailable(httpContext, outcome);
+                    return Unavailable(httpContext, outcome);
                 }
 
                 if (outcome.Session is not { } session)
@@ -119,6 +120,17 @@ public static class SessionCookieEndpoints
 
             return endpoints;
         }
+    }
+
+    private static readonly TimeSpan DefaultRetryAfter = TimeSpan.FromSeconds(5);
+
+    // The refresh is undecided, so the session may still be live: the browser keeps it on anything but a
+    // 401 and asks again. The server handoff (MMCA.Common.UI.Web) answers the same status and body.
+    private static IResult Unavailable(HttpContext httpContext, SessionRefreshOutcome outcome)
+    {
+        var retryAfter = outcome.RetryAfter ?? DefaultRetryAfter;
+        httpContext.Response.Headers.RetryAfter = ((long)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+        return Results.Json(new { error = "session_refresh_unavailable" }, statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 
     // The refusal answers 403 as sent. A Blazor Web host re-executes a bodiless error status as its

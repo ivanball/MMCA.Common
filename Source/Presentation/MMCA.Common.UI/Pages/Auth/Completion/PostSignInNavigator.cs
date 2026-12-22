@@ -1,9 +1,10 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using MMCA.Common.UI.Services.Culture;
+using MMCA.Common.UI.Services.Preferences;
 using MMCA.Common.UI.Theme;
 
-namespace MMCA.Common.UI.Services.Preferences;
+namespace MMCA.Common.UI.Pages.Auth.Completion;
 
 /// <summary>
 /// Leaves a sign-in page once the sign-in succeeded, whichever page completed it: applies the user's

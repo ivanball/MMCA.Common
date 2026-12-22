@@ -70,7 +70,7 @@ public sealed partial class DataSourceBranchingFitnessTests
         // framework tables' source; the resolver maps it onto whatever the host configured.
         ["Core/MMCA.Common.Infrastructure/Persistence/DataSources/FrameworkTableTargets.cs"] = "framework-default engine request",
         ["Core/MMCA.Common.Infrastructure/Persistence/EFRawSqlQueryExecutor.cs"] = "framework-default engine request",
-        ["Core/MMCA.Common.Infrastructure/Persistence/DbContexts/Factory/DbContextFactory.cs"] = "framework-default engine request",
+        ["Core/MMCA.Common.Infrastructure/Persistence/DbContexts/Factory/DbContextFactory.TransactionStart.cs"] = "framework-default engine request",
     };
 
     [Fact]

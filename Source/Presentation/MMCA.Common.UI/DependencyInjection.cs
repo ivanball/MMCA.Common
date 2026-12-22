@@ -245,10 +245,9 @@ public static class DependencyInjection
             // Day/Dark theme preference (ADR-028): cookie + localStorage persistence, system-pref default.
             services.TryAddScoped<ThemeService>();
 
-            // Culture switching (ADR-027). The default round-trips the server /culture/set endpoint, which
-            // only exists on a Blazor Web head; MAUI Blazor Hybrid heads override this AFTER AddUIShared
-            // with an in-process applier (UseMauiDeviceCapabilities does it), since a hybrid head has no
-            // ASP.NET pipeline and the endpoint URL would resolve to the Blazor not-found page.
+            // Culture switching (ADR-027). The default round-trips the server /culture/set endpoint; a MAUI
+            // Blazor Hybrid head has no ASP.NET pipeline to serve it, so it overrides this AFTER AddUIShared
+            // with an in-process applier (UseMauiDeviceCapabilities does it).
             services.TryAddScoped<ICultureApplier, EndpointCultureApplier>();
 
             // The viewer's browser time zone, so UTC instants (notification times, session times) render
@@ -264,9 +263,7 @@ public static class DependencyInjection
             // Per-user culture/theme persistence to the backend (ADR-027/028) — best-effort, anon no-op.
             services.TryAddScoped<IUserPreferenceWriter, ApiUserPreferenceWriter>();
             services.TryAddScoped<IUserPreferenceReader, ApiUserPreferenceReader>();
-
-            // How every sign-in page leaves: stored theme and language first, then the destination.
-            services.TryAddScoped<PostSignInNavigator>();
+            services.TryAddScoped<Pages.Auth.Completion.PostSignInNavigator>();
 
             // OAuth provider availability read from the OAuth section of the configuration handed to
             // this call (ConfigurationOAuthUISettings). With no OAuth keys it offers no provider, so a

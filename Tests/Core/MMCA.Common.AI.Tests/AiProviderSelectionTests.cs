@@ -30,6 +30,7 @@ public sealed class AiProviderSelectionTests
                 // Provider selection, not guardrail policy: opted out here so the default stays
                 // pinned in one dedicated place (Guardrails/GuardrailRegistrationTests).
                 ["Ai:RequireGuardrail"] = "false",
+                ["Ai:RequirePiiRedaction"] = "false",
             })
             .Build();
 

@@ -26,6 +26,8 @@
     <!-- The Blazor Server handoff services absorb the same JS interop failures as the shared UI, through
          the one JsInteropFailure predicate rather than a copy that can drift. -->
     <InternalsVisibleTo Include="MMCA.Common.UI.Web" />
+    <!-- The shipped sign-in page facts compose the page, so they register how it leaves (PostSignInNavigator). -->
+    <InternalsVisibleTo Include="MMCA.Common.Testing.UI" />
   </ItemGroup>
 
   <ItemGroup>

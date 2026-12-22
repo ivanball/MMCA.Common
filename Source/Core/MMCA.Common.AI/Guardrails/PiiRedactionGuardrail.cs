@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
 using MMCA.Common.AI.Chat;
+using MMCA.Common.AI.Guardrails.Rewriting;
 
 namespace MMCA.Common.AI.Guardrails;
 

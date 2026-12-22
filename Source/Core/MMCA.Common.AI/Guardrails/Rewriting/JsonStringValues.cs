@@ -1,7 +1,7 @@
 using System.Buffers;
 using System.Text.Json;
 
-namespace MMCA.Common.AI.Guardrails;
+namespace MMCA.Common.AI.Guardrails.Rewriting;
 
 /// <summary>
 /// Reads and rewrites the string VALUES of a JSON document, the shape Microsoft.Extensions.AI's

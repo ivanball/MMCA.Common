@@ -2,8 +2,10 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using MMCA.Common.Testing.UI;
+using MMCA.Common.UI.Pages.Auth.Completion;
 using MMCA.Common.UI.Services.Culture;
 using MMCA.Common.UI.Services.Navigation;
+using MMCA.Common.UI.Services.Preferences;
 using MMCA.Common.UI.Theme;
 
 namespace MMCA.Common.UI.Tests;
@@ -36,6 +38,11 @@ public abstract class BunitTestBase : BunitComponentTestBase
         // real navigation; a test that cares about the call itself substitutes its own.
         Services.AddScoped<ICultureApplier, EndpointCultureApplier>();
 
+        // Every sign-in page leaves through PostSignInNavigator, which reads the stored preferences first.
+        // The default here is a user who stored none; a test about preferences registers its own reader.
+        Services.AddSingleton<IUserPreferenceReader>(new NoStoredPreferences());
+        Services.TryAddScoped<PostSignInNavigator>();
+
         // The not-found page's 403 re-execution question: the shared always-false default AddUIShared
         // registers. A test of the Access Denied branch registers its own detector (last wins).
         Services.AddSingleton<IForbiddenReExecutionDetector, NoForbiddenReExecutionDetector>();
@@ -50,5 +57,11 @@ public abstract class BunitTestBase : BunitComponentTestBase
         // called by BunitComponentTestBase over the MudBlazor services it registers), so a component
         // test exercises the real Mud-backed path with no registration here. A test that asserts on
         // toasts (or answers a confirm) registers its own double: last registration wins.
+    }
+
+    private sealed class NoStoredPreferences : IUserPreferenceReader
+    {
+        public Task<UserPreferences> GetAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new UserPreferences(null, null));
     }
 }
