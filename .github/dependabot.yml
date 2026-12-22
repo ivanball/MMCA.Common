@@ -87,6 +87,10 @@ updates:
       # group fails the net10.0 restore the same way. Taken by hand with the EF Core major.
       - dependency-name: "Npgsql*"
         update-types: ["version-update:semver-major"]
+      # The MCP SDK reads one MmcaMcpVersion property per framework: 2.5.0 floors Microsoft.Extensions.*
+      # 11.x on net10.0 as well, so net10.0 stays on 2.4.1 and only net11.0 moves. Taken by hand.
+      - dependency-name: "ModelContextProtocol.AspNetCore"
+        versions: [">= 2.5.0"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
