@@ -4,6 +4,30 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [1.350.0] - 2026-12-22
+
+### Breaking
+
+- **Breaking (MMCA.Common.AI, startup behavior):** `Ai:RequirePiiRedaction` (new, default `true`) makes `AddMmcaChatClient` throw at registration when `Ai:Enabled` is true and no `IChatGuardrail` or `IChatRequestRedactor` registration has an implementation type marked `IPiiRedactor`. `AddPiiRedactionGuardrail()`, called before `AddMmcaChatClient`, satisfies it; `AddContentPolicyGuardrail(configuration)` alone does not. A host whose prompts never carry personal data sets `Ai:RequirePiiRedaction` to `false`. `Ai:RequireGuardrail` keeps its meaning and the two checks are independent.
+- **Breaking (MMCA.Common.Testing.Architecture, build gate):** `ServiceContractPurityTestsBase` gains the fact `ServedInterfaces_ShouldCarry_ServiceContract`. An interface declared in a module's Shared assembly and implemented by a class in a `Layer.Contracts` assembly must carry `[ServiceContract]`. It also fails when a module Shared interface carries the marker and the architecture map registers no Contracts assembly, because the rule would then check nothing.
+
+### Added
+
+- **`IPiiRedactor` marks a guardrail or redactor that removes personal data** (MMCA.Common.AI). `PiiRedactionGuardrail` carries it. Mark an application's own redactor with it to satisfy `Ai:RequirePiiRedaction`.
+- **The Create-factory gate takes a reviewed exemption list** (MMCA.Common.Testing.Architecture). `AggregateConventionTestsBase` and `EntityConventionTestsBase` gain the virtual `AggregatesWithoutCreatePath` (type full names, empty by default), and `ArchitectureRules.AggregateRootsHaveResultFactory` an overload with `allowedWithoutFactory`, for an aggregate the application never creates. Only a missing factory is exempt: a `Create` with the wrong return type still fails, and an entry that names no aggregate root, or one that has a valid factory, fails as stale.
+
+### Changed
+
+- **The `cyclonedx-sbom` action verifies the tool before it installs it** (composite action). It downloads the exact CycloneDX package from nuget.org, compares its SHA-512 with the new `tool-sha512` input and installs from that file only. A caller that overrides `tool-version` must pass the matching `tool-sha512`.
+- **`perfgate` reports a benchmark with no result as a violation** instead of failing with an exception, naming the benchmark or the report file.
+
+### Fixed
+
+- **A WebAssembly client keeps its session through an identity outage** (MMCA.Common.API). `POST /auth/session/token` answered 401 both when the session was over and when the identity endpoint could not decide (a 5xx, 429, timeout or network failure), and the client signs out on a 401. An undecided refresh now answers 503 with `Retry-After` and `{ "error": "session_refresh_unavailable" }`, which the client already treats as "ask again later".
+- **The stored language and theme apply after every sign-in** (MMCA.Common.UI). Only the sign-in page's own password and passkey paths applied them; a sign-in completed on `/auth/oauth-complete` or `/auth/sign-in-link` now does too. A failed preference read never blocks or misreports a completed sign-in, on any of the three pages.
+- **A transaction no longer needs a default database nothing maps to** (MMCA.Common.Infrastructure). `ExecuteInTransactionAsync` opened the default source when no context existed yet, so a host that maps every entity to a named source still needed the default database to exist. It now starts on a source the host uses: the default when an entity maps to it, otherwise the first transaction-capable one by engine, then name.
+- **Messages and comments that no longer matched the code** (several packages). The refused-export error names `IEntityScopeProvider`, and the missing-passkey-adapter startup failure names `Passkeys:RelyingPartyName`.
+
 ## [1.349.0] - 2026-12-21
 
 ### Breaking

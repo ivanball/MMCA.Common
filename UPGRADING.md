@@ -32,6 +32,40 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [1.350.0] - 2026-12-22
+
+No signature breaks. Two defaults get stricter: one stops an AI host from starting, one can fail an
+architecture test.
+
+### An AI host must redact personal data
+
+**Breaking:** `Ai:RequirePiiRedaction` (default `true`) makes `AddMmcaChatClient` throw at registration
+when `Ai:Enabled` is true and no `IChatGuardrail` or `IChatRequestRedactor` registration has an
+implementation type marked `IPiiRedactor`.
+
+**Mechanical fix.** Call `services.AddPiiRedactionGuardrail()` before `AddMmcaChatClient`. A host with
+its own redactor marks that class with `IPiiRedactor`. A host whose prompts never carry personal data
+sets `Ai:RequirePiiRedaction` to `false`. Nothing to do with `Ai:Enabled` false. A test that composes an
+enabled client with no guardrail sets the switch to `false` beside `Ai:RequireGuardrail`.
+
+### `[ServiceContract]` is mandatory on what an adapter serves
+
+**Breaking (build gate):** `ServiceContractPurityTestsBase` gains
+`ServedInterfaces_ShouldCarry_ServiceContract`. An interface declared in a module's Shared assembly and
+implemented by a class in a `Layer.Contracts` assembly must carry `[ServiceContract]`.
+
+**Mechanical fix.** Register each `*.Contracts` assembly in the architecture map
+(`Module("Catalog", Layer.Contracts, Assembly.Load("App.Catalog.Contracts"))`, plus a project reference
+from the test project), then mark each interface the fact names. A repo with no Contracts assembly and
+no marked interface has nothing to do.
+
+### Behavior a consumer can notice
+
+- `POST /auth/session/token` can answer 503 with `Retry-After`. The framework's own client handles it; a
+  script of your own that calls the endpoint must treat only a 401 as "no session".
+- `AddUIShared` registers one more scoped service, so a registration snapshot gains a line.
+- A caller of the `cyclonedx-sbom` action that sets `tool-version` must also set `tool-sha512`.
+
 ## [1.349.0] - 2026-12-21
 
 Two signatures break. The rest of this section is behaviour a consumer can meet on the first build
