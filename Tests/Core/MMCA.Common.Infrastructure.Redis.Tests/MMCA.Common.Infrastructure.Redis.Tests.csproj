@@ -22,6 +22,8 @@
     <PackageReference Include="AwesomeAssertions" />
     <PackageReference Include="Testcontainers.Redis" />
     <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" />
+    <!-- LiveDelivery/ connects real SignalR clients to two hosts sharing one Redis backplane. -->
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
   </ItemGroup>
 
   <ItemGroup>
