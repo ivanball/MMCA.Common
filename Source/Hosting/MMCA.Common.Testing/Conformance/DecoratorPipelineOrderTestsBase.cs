@@ -108,7 +108,7 @@ public abstract class DecoratorPipelineOrderTestsBase<TCommand, TCommandResult, 
         var chainNames = UnwrapChain(outermost, handlerServiceType).Select(SimpleTypeName).ToList();
 
         chainNames.Take(chainNames.Count - 1).Should().Equal(expectedDecorators,
-            because: "the resolved handler must be nested in exactly the ADR-014 decorator order, outermost first — TryDecorate applies decorators in reverse registration order, so a reordered AddApplicationDecorators() or a late module scan changes runtime behavior");
+            because: "the resolved handler must be nested in exactly the ADR-014 decorator order, outermost first — TryDecorateWith applies decorators in reverse registration order, so a reordered AddApplicationDecorators() or a late module scan changes runtime behavior");
 
         chainNames[^1].Should().NotEndWith("Decorator",
             because: "the innermost element of the pipeline must be the concrete handler");

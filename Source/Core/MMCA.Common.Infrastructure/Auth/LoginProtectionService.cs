@@ -24,13 +24,15 @@ namespace MMCA.Common.Infrastructure.Auth;
 ///     configurable time window.</item>
 /// </list>
 /// <para>
-/// <b>The lockout holds through a cache outage.</b> The cache never turns its own outage into an
+/// <b>The lockout keeps working through a cache outage.</b> The cache never turns its own outage into an
 /// error (<c>CacheSettings</c>): the shipped one answers a miss and drops a write, so a lockout kept
 /// only there would lapse for the outage's length. A lockout is therefore also recorded as a counter
 /// in <see cref="ICounterStore"/>, which counts in this process on a Redis fault, and the check
-/// honors either, so through an outage the lockout keeps applying per replica. Only when the counter
-/// store fails as well does a check answer success (with a warning log) rather than refuse every
-/// sign-in. Cancellation of the caller's own token still propagates.
+/// honors either, so a lockout tripped during an outage applies per replica. One recorded in Redis
+/// before a Redis outage is out of reach until Redis answers again, because the in-process count
+/// starts empty. Only when the counter store fails as well does a check answer success (with a
+/// warning log) rather than refuse every sign-in. Cancellation of the caller's own token still
+/// propagates.
 /// </para>
 /// <para>
 /// <b>The lockout carries its remaining time.</b> Beside the boolean lockout flag, a lockout also

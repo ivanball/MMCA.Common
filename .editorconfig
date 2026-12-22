@@ -804,7 +804,9 @@ dotnet_diagnostic.IDE0130.severity = none
 
 # CA2007: MMCA.Common ships as NuGet libraries; packaged non-UI code must not
 # capture the caller's synchronization context (ADR-049), so every await takes
-# ConfigureAwait(false). The UI packages (every MMCA.Common.UI* project) are
+# ConfigureAwait(false). The rule accepts either argument: the bUnit base
+# DetailPageLoadStateTestsBase (MMCA.Common.Testing.UI) takes ConfigureAwait(true)
+# on purpose. The UI packages (every MMCA.Common.UI* project) are
 # excluded by path: their Blazor and MAUI components must resume on the renderer
 # context, and the path match also exempts the non-component code in those
 # projects (services, and UI.Web host code such as the same-origin proxy).

@@ -64,7 +64,8 @@ public sealed class RateLimitingSettings
     /// memory, so a limit means the same thing behind a load balancer as it does on one node. Requires
     /// an <c>IConnectionMultiplexer</c> in the container; when none is registered the limiters silently
     /// fall back to the in-memory (per-instance) behaviour rather than failing startup. On a Redis
-    /// fault all but <c>auth-ip</c> fail open, while <c>auth-ip</c> counts per instance until Redis recovers.
+    /// fault <c>auth-ip</c>, <c>mcp</c> and the per-tool MCP limit count per instance until Redis recovers,
+    /// while the others fail open.
     /// </summary>
     public bool Distributed { get; init; }
 
@@ -114,8 +115,9 @@ public sealed class RateLimitingSettings
     /// <remarks>
     /// <para>
     /// <b>Set 0 on a service behind <c>MmcaGateway</c>.</b> The gateway already meters anonymous
-    /// traffic per visitor at the edge, and every request it forwards reaches the service from the
-    /// gateway's own address, so a window here would count every visitor as one client.
+    /// traffic per visitor at the edge, so a window here meters the same traffic a second time, and
+    /// where <c>X-Forwarded-For</c> does not survive the internal hop it counts every visitor as one
+    /// client.
     /// </para>
     /// <para>
     /// A host whose anonymous calls come from a server-rendered UI host keeps those per visitor by

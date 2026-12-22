@@ -34,8 +34,10 @@ namespace MMCA.Common.Application.Users.UseCases.ForgotPassword;
 /// account and sends. A malformed address, an address with no account and a throttled request
 /// complete the row without an email: every row comes from an anonymous request, so a throttle refusal
 /// is the per-address limit doing its job, not work to retry. A failed send propagates, so the row is
-/// retried with backoff (a retry issues a fresh token, replacing the undelivered one) and dead-lettered,
-/// visibly, if it never clears. The token is issued here rather than inline because nothing needs it
+/// retried with backoff (a retry issues a fresh token, replacing the undelivered one). Each retry counts
+/// against the same per-address limit (<see cref="PasswordResetSettings.MaxRequestsPerEmail"/>), and one
+/// it refuses completes the row without an email, so the row is dead-lettered, visibly, only when its
+/// attempts run out first. The token is issued here rather than inline because nothing needs it
 /// before the response, and carrying it in the queue row would store the raw credential the token
 /// service keeps out of the database.
 /// </para>
@@ -149,8 +151,8 @@ public abstract partial class ForgotPasswordHandlerBase<TUser, TCommand>(
 
     /// <summary>
     /// The body of the reset email, in the recipient's culture. The default carries the reset link
-    /// when one can be composed AND the raw token, because clients without deep linking (the MAUI head)
-    /// need the token typed into the reset page by hand.
+    /// when one can be composed AND the raw token, because a client the link does not open in (a MAUI
+    /// head without working app links) needs the token typed into the reset page by hand.
     /// </summary>
     /// <param name="resetLink">The prefilled reset URL, or <see langword="null"/> when no reset URL is configured.</param>
     /// <param name="token">The raw single-use token.</param>

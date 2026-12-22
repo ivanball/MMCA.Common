@@ -170,7 +170,7 @@ Every piece below is opt-in, so a consumer adopting none changes nothing; keep n
 
 ## Testing
 
-xUnit v3 + AwesomeAssertions + Moq under MTP. CI collects coverage with `dotnet-coverage` wrapping the MTP run. Test projects mirror `Source/` under `Tests/`; test files relax naming and complexity rules via the `.editorconfig` `[Tests/**/*.cs]` section. In packaged non-UI `Source/` code every `await` takes `ConfigureAwait(false)` (CA2007, ADR-049); the `MMCA.Common.UI*` projects are exempt.
+xUnit v3 + AwesomeAssertions + Moq under MTP. CI collects coverage with `dotnet-coverage` wrapping the MTP run. Test projects mirror `Source/` under `Tests/`; test files relax naming and complexity rules via the `.editorconfig` `[Tests/**/*.cs]` section. In packaged non-UI `Source/` code every `await` takes `ConfigureAwait(false)` (CA2007, ADR-049; the bUnit `DetailPageLoadStateTestsBase` takes `ConfigureAwait(true)`); the `MMCA.Common.UI*` projects are exempt.
 
 ## Governance Docs & Commit Convention
 

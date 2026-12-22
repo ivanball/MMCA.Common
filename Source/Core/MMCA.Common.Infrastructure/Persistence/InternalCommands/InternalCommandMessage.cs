@@ -138,7 +138,8 @@ public sealed class InternalCommandMessage
     public string? UserRoles { get; init; }
 
     /// <summary>
-    /// Gets the scheduling user's permission claims, stored as a JSON array of strings and restored
+    /// Gets the scheduling user's permission claims, stored as a JSON array of strings (a
+    /// JSON object when they carry view-as claims or a signature) and restored
     /// as <c>permission</c> claims at execution time, so a command the scheduling request was
     /// granted only through a claim (a stored grant minted by another service) passes the same gate
     /// deferred. Unbounded and never truncated. Null when the user held no permission claim.

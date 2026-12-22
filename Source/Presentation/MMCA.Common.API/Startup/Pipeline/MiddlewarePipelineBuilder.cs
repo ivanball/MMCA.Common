@@ -107,8 +107,8 @@ public sealed class MiddlewarePipelineBuilder
             new MiddlewarePipelineStep(
                 MiddlewarePipelineStepNames.RateLimiting,
                 // Rate limiting runs AFTER authentication on purpose (ADR-019): GlobalRateLimitPartition
-                // partitions by the authenticated principal and routes anonymous traffic (except a
-                // real-time hub path, metered per client IP) down a NoLimiter branch, so HttpContext.User must already be populated here, otherwise every request
+                // partitions by the authenticated principal and meters anonymous traffic per client
+                // address, so HttpContext.User must already be populated here, otherwise every request
                 // looks anonymous and the per-user cap never engages.
                 static app => app.UseRateLimiter()),
 

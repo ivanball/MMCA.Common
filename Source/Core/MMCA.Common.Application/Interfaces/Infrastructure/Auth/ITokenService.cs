@@ -28,9 +28,11 @@ public interface ITokenService
     /// </summary>
     /// <remarks>
     /// Every implementation must honor <paramref name="lifetime"/>: minting with the configured
-    /// lifetime instead would hand out a view-as token that outlives its grant. The view-as guard
-    /// checks the grant's own expiry on every request as well, so such a token is still refused once
-    /// its grant expires, but only as a second line.
+    /// lifetime instead would hand out a view-as token that outlives its grant. On a host that holds
+    /// the grant store (<c>ViewAs:HostsGrantStore</c>) the view-as guard checks the grant's own expiry
+    /// on every request as well, so such a token is still refused there once its grant expires, but only
+    /// as a second line. A service without the store checks the token's own expiry and the grant-ended
+    /// marker, so it would keep accepting that token.
     /// </remarks>
     /// <param name="userId">The user's identifier.</param>
     /// <param name="email">The user's email address.</param>

@@ -48,8 +48,8 @@ internal static class SessionCookieJar
 
     /// <summary>
     /// Reads the access token from the request's access-token cookie, unprotecting it. A missing
-    /// cookie, or one that does not unprotect (written by anyone but this server, under a rotated-out
-    /// key, or tampered with), reads as no access cookie: <see langword="null"/>, never an exception.
+    /// cookie, or one that does not unprotect (written by anyone but this server, under a revoked or
+    /// missing key, or tampered with), reads as no access cookie: <see langword="null"/>, never an exception.
     /// </summary>
     /// <param name="request">The request.</param>
     /// <param name="accessTokenProtector">The protector from <see cref="CreateAccessTokenProtector"/>.</param>

@@ -75,7 +75,7 @@ internal sealed class CloudAdapterTripwire(IServiceProvider serviceProvider) : I
                 && scope.ServiceProvider.GetService<IPasskeyCeremony>() is null)
             {
                 failures.Add(
-                    "Passkeys:Enabled is true, but no passkey ceremony is registered, so every passkey route would answer 404. Reference MMCA.Common.Passkeys and call services.AddPasskeys(configuration), with Passkeys:RelyingPartyId and Passkeys:Origins.");
+                    "Passkeys:Enabled is true, but no passkey ceremony is registered, so every passkey route would answer 404. Reference MMCA.Common.Passkeys and call services.AddPasskeys(configuration), with Passkeys:RelyingPartyId, Passkeys:RelyingPartyName and Passkeys:Origins.");
             }
 
             if (IsSwitchedOn(configuration, MachineClientsEnabledKey) && !IsRegistered<IMachineClientService>(scope.ServiceProvider))

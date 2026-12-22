@@ -9,7 +9,7 @@ namespace MMCA.Common.Domain.Auth;
 /// <para>
 /// Refresh tokens are deliberately absent. They are rows in <see cref="RefreshSession"/>, one per
 /// signed-in device, hashed at rest and reached through <c>IRefreshSessionStore</c>, so no usable
-/// credential sits in the users table and this contract covers passwords only.
+/// credential sits in the users table and the only credential this contract covers is the password.
 /// </para>
 /// </summary>
 public interface IAuthUser
