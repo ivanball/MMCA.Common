@@ -33,5 +33,8 @@
     <!-- Stubs and the BatchedDelete scenario shared by the SQL Server and PostgreSQL provider tiers. -->
     <Compile Include="..\..\Shared\Persistence\PersistenceTestDoubles.cs" Link="Shared\Persistence\PersistenceTestDoubles.cs" />
     <Compile Include="..\..\Shared\Persistence\BatchedDeleteScenario.cs" Link="Shared\Persistence\BatchedDeleteScenario.cs" />
+    <!-- The enumeration filter cases both engines run, through the registered query service. -->
+    <Compile Include="..\..\Shared\Persistence\EnumerationFilterHostFixture.cs" Link="Shared\Persistence\EnumerationFilterHostFixture.cs" />
+    <Compile Include="..\..\Shared\Persistence\EnumerationFilterTestsBase.cs" Link="Shared\Persistence\EnumerationFilterTestsBase.cs" />
   </ItemGroup>
 </Project>
