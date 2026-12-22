@@ -55,8 +55,9 @@ public sealed class GatewayRateLimitingSettings
     /// <summary>
     /// Requests per window per client IP, counted per replica. Applies to ANONYMOUS traffic too:
     /// the edge sees each visitor's own address, so it is where an unauthenticated flood has to be
-    /// stopped. A service behind the gateway sees only the gateway's address, so its own anonymous
-    /// window (<c>RateLimitingSettings.AnonymousPermitLimit</c>) is set to 0 there.
+    /// stopped. A service behind the gateway sets its own anonymous window
+    /// (<c>RateLimitingSettings.AnonymousPermitLimit</c>) to 0: this one already meters each visitor, and
+    /// the service sees the visitor's address only where <c>X-Forwarded-For</c> survives the internal hop.
     /// </summary>
     [Range(1, 1_000_000)]
     public int PermitLimit { get; init; } = 120;

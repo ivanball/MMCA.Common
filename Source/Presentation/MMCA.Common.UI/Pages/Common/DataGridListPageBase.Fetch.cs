@@ -227,7 +227,8 @@ public abstract partial class DataGridListPageBase<TDto>
     /// <summary>
     /// Builds the cancellation token source for a <c>ServerData</c> fetch. Always linked to the active
     /// request token; during SSR pre-render (non-interactive) it additionally times out after
-    /// <see cref="PrerenderFetchTimeoutMs"/> so a cold or unreachable backend cannot block prerendering
+    /// <see cref="PrerenderFetchTimeoutMs"/>, a safeguard for a page that starts a load there (the grid
+    /// itself fetches only once interactive), so a cold or unreachable backend cannot block prerendering
     /// (and therefore the page load) indefinitely. The caller owns disposal via a <see langword="using"/> statement.
     /// </summary>
     /// <param name="loadSource">The source of the load the fetch belongs to (see <see cref="RunFetchAsync{TResult}"/>).</param>

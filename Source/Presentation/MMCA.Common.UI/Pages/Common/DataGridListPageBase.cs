@@ -118,10 +118,10 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
     /// </summary>
     protected bool DenseGrid { get; private set; }
 
-    // Upper bound (ms) on the SSR pre-render data fetch. In prod the backend is warm and the fetch
-    // completes well under this, so the persist/restore optimization below still works; under a cold
-    // or unreachable backend (e.g. CI cold-start) it caps how long prerender can block before falling
-    // back to an empty grid that the first interactive ServerData call refills.
+    // Upper bound (ms) on a data fetch run while the renderer is not interactive. The grid itself never
+    // fetches in a static prerender (see IsLoading), so this is a safeguard for a page that starts a load
+    // there: under a cold or unreachable backend (e.g. CI cold-start) it caps how long prerender can
+    // block before falling back to an empty grid that the first interactive ServerData call refills.
     private const int PrerenderFetchTimeoutMs = 5000;
 
     // MudDataGrid v9 puts its height-bound scroll viewport on `.mud-table-container`. A virtualized
@@ -248,10 +248,11 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
     /// </summary>
     protected override void OnInitialized()
     {
-        // Restore grid data persisted during SSR pre-render so the first interactive
+        // Restore grid data a previous render pass persisted, so the first interactive
         // ServerData call returns immediately without a redundant API round-trip.
-        // This eliminates the visible cancel-retry cycle caused by the InteractiveAuto
-        // render mode transition (SSR → Server → WASM) and MudDataGrid re-initialization.
+        // The static prerender itself persists nothing: the grid fetches from OnAfterRenderAsync,
+        // which it never reaches, so there is data here only when a load completed before the
+        // state was persisted.
         var persistKey = $"grid:{GetType().FullName}";
         if (ApplicationState.TryTakeFromJson<PersistedGridState>(persistKey, out var restored) && restored is not null)
         {
@@ -264,7 +265,7 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
         // prerender pass (InferRenderModes) and throws
         // "The registered callback <OnInitialized> must be associated with a component or
         // define an explicit render mode". Passing InteractiveAuto resolves the association
-        // while keeping the SSR-prerender persist/restore optimization intact.
+        // while keeping the persist/restore path intact.
         _persistenceSubscription = ApplicationState.RegisterOnPersisting(
             () =>
             {

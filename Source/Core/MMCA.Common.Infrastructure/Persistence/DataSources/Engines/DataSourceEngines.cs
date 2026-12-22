@@ -16,7 +16,8 @@ namespace MMCA.Common.Infrastructure.Persistence.DataSources.Engines;
 /// <see cref="Registered"/> for routing, but it also needs a <see cref="DataSource"/> value, a sealed
 /// context class, a configuration interface and base class, connection-string properties on
 /// <c>ConnectionStringSettings</c>, <c>DataSourceEntrySettings</c> and
-/// <c>TenantDataSourceOverrideSettings</c>, a <c>ConnectionStringSettingsValidator</c> case, and a
+/// <c>TenantDataSourceOverrideSettings</c>, a condition in both checks of
+/// <c>ConnectionStringSettingsValidator</c>, and, when it has migrations (Cosmos has none), a
 /// <c>DesignTimeDbContextHelper</c> <c>Create</c> method.
 /// </para>
 /// </summary>

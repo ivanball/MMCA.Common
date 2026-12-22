@@ -92,7 +92,8 @@ public class DeleteEntityHandler<TEntity, TIdentifierType>(
     /// <summary>
     /// Loads the aggregate. The default is a by-id load: with no <see cref="Includes"/> it issues
     /// the bare by-id query, and with includes the eager-loading overload under
-    /// <see cref="AsTracking"/>. Override only when the command can address the aggregate some other
+    /// <see cref="AsTracking"/>. When a caller scope is registered for the entity and applies, the
+    /// query is filtered by that scope as well. Override only when the command can address the aggregate some other
     /// way.
     /// </summary>
     /// <param name="repository">The aggregate's repository, already resolved from the unit of work.</param>

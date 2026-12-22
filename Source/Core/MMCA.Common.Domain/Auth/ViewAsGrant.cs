@@ -5,9 +5,9 @@ namespace MMCA.Common.Domain.Auth;
 
 /// <summary>
 /// One read-only view-as grant (ADR-137): a staff user was allowed to see the app as another account
-/// for a bounded time, for a stated reason. The row is the audit record of the access (there is no
-/// separate audit-event API), and it is what the viewed account's sign-in history shows as "Viewed by
-/// support".
+/// for a bounded time, for a stated reason. The row is the audit record of the access (a grant does
+/// not use the audit-event API, <c>IAuditTrailWriter</c>), and it is what the viewed account's sign-in
+/// history shows as "Viewed by support".
 /// <para>
 /// <b>Framework bookkeeping, not an aggregate.</b> Like <see cref="RefreshSession"/>, a flat record
 /// with no audit stamps, no soft-delete flag and no concurrency token: a grant is inserted, possibly

@@ -46,8 +46,8 @@ public static partial class DependencyInjection
         /// <para>
         /// <b>Registrations are closed, not open-generic</b>, and use <c>TryAdd</c>. Closed, because
         /// decoration wraps closed service types: an open
-        /// <c>ICommandHandler&lt;,&gt;</c> registration would resolve completely undecorated and
-        /// <c>VerifyDecoratorPipeline()</c> could not see it. <c>TryAdd</c>, so an aggregate that
+        /// <c>ICommandHandler&lt;,&gt;</c> registration would resolve completely undecorated, which
+        /// <c>VerifyDecoratorPipeline()</c> reports as a failure. <c>TryAdd</c>, so an aggregate that
         /// outgrows one of the three (a create that needs a retry loop, a delete that has to load its
         /// children first) registers its own handler for that verb before this call and keeps the
         /// generic pair for the other two.

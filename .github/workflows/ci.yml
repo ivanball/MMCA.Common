@@ -541,10 +541,10 @@ jobs:
   # Performance gate (§12): build + run the BenchmarkDotNet harness with the Short job (3 warmup + 3
   # iterations, so real measurements in under a minute) on every PR, then check those results against the
   # committed baseline. This is a REGRESSION gate, not just a runs-clean one: build/perfgate fails the job
-  # when a benchmarked hot path (Specification compiled-expression cache + criteria composition) breaches
-  # an allocation ceiling or drops below a ratio floor, and a rule naming a benchmark that produced no
-  # measurement fails too, so the gate cannot pass vacuously. Moving a number deliberately means updating
-  # Tests/Performance/perf-baseline.json in the same PR (see CLAUDE.md and the published COST guide). Kept
+  # when a gated hot path (Specification compiled-expression cache + criteria composition, the query
+  # pipeline, the command pipeline) breaches an allocation ceiling or drops below a ratio floor, and a
+  # rule naming a benchmark that produced no measurement fails too, so the gate cannot pass vacuously. Moving a
+  # number deliberately means updating Tests/Performance/perf-baseline.json in the same PR (see CLAUDE.md and the published COST guide). Kept
   # OUT of MMCA.Common.slnx (like ui-e2e) so the unit `dotnet test --solution` run stays fast.
   performance-smoke:
     name: Performance gate (BenchmarkDotNet Short + baseline verify)
@@ -662,12 +662,13 @@ jobs:
           awk -v l="$line" -v m="68.3" 'BEGIN{ if (l+0 < m+0) { printf("::error::Unit line coverage %.1f%% is below the %.1f%% floor\n", l, m); exit 1 } printf("Unit line coverage %.1f%% meets the %.1f%% floor\n", l, m) }'
 
   # Coverage risk ratchet (ADR-147). A required check, and deliberately separate from the required
-  # `coverage` job above: that job's `needs` must stay [changes, build-and-test], because a failed
-  # non-required integration job in its `needs` would SKIP it, and a skipped required check posts
-  # green, silently passing the line floor. This job merges the unit report with the eight Testcontainers
-  # and emulator tiers' reports and fails only on NEW risk: a method not in .github/coverage-baselines/crap.txt
-  # above CRAP 30, or a baselined method whose CRAP rose. A red tier in its `needs` removes that
-  # coverage, so this check can go red with it: fix or re-run the tier first. Regenerate the baseline by running the action with mode: write-baseline on a downloaded set.
+  # `coverage` job above: that job's `needs` must stay [changes, build-and-test], because without its
+  # `if: always()` a failed non-required integration job in its `needs` would SKIP it, and a skipped
+  # required check posts green, silently passing the line floor. This job merges the unit report with the
+  # seven Testcontainers and emulator tiers' reports and fails only on NEW risk: a method not in
+  # .github/coverage-baselines/crap.txt above CRAP 30, or a baselined method whose CRAP rose. A red tier in
+  # its `needs` still uploads its report, but that can lack coverage (or be absent when the run wrote
+  # none), so this check can go red with it: fix or re-run the tier first. Regenerate the baseline by running the action with mode: write-baseline on a downloaded set.
   coverage-risk:
     needs: [changes, build-and-test, redis-integration, postgresql-integration, rabbitmq-integration, sqlserver-integration, aws-integration, gcp-integration, azure-integration]
     if: always() && needs.changes.outputs.code == 'true'

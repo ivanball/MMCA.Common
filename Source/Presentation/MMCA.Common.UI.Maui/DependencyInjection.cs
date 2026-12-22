@@ -80,7 +80,8 @@ public static class DependencyInjection
             services.AddSingleton<ILocalNotificationService, MauiLocalNotificationService>();
             services.AddSingleton<IScreenshotService, MauiScreenshotService>();
             services.AddSingleton<IDevicePreferences, MauiDevicePreferences>();
-            // Encrypted at rest under a SecureStorage-held key, in a folder kept out of device backups;
+            // Encrypted at rest under a SecureStorage-held key, in a folder kept out of device backups
+            // (except on Windows, which keeps the app data folder);
             // sign-out (ClearAsync) deletes both the documents and the key.
             // Plaintext documents an earlier version left (the offline write queue included) are moved
             // into the encrypted store on first use, never dropped.

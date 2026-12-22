@@ -12,6 +12,6 @@ internal enum OriginVerdict
     /// <summary>Unsigned or failed, restored anyway because signing is not enforcing yet (logged as a Warning).</summary>
     Tolerated = 2,
 
-    /// <summary>Unsigned or failed under enforcement: restore no user and no tenant (logged as an Error).</summary>
+    /// <summary>Unsigned or failed under enforcement: restore no user and none of the row's tenant (logged as an Error).</summary>
     Rejected = 3,
 }

@@ -14,10 +14,11 @@ namespace MMCA.Common.Application.Interfaces;
 /// </para>
 /// <para>
 /// <b>Single runner across replicas.</b> A scaled-out service runs one scheduler per replica, but
-/// an occurrence executes exactly once: the persistent job store hands out a claim lease per row
-/// (the outbox processor's claim idiom), so the replica that wins the claim is the only one that
-/// runs the job. A replica that dies mid-execution releases its claim implicitly when the lease
-/// expires, and the occurrence is picked up again.
+/// one replica holds an occurrence at a time: the persistent job store hands out a claim lease per row
+/// (the outbox processor's claim idiom), so only the replica that wins the claim runs the job while
+/// its lease is live. A replica that dies mid-execution releases its claim implicitly when the lease
+/// expires, and the occurrence is picked up again, so execution is at-least-once (ADR-074): make the
+/// job safe to repeat.
 /// </para>
 /// <para>
 /// <b>Missed occurrences do not pile up.</b> After an outage (or any window where no replica was
@@ -71,8 +72,9 @@ public interface IScheduledJob
     /// Runs one occurrence of the job.
     /// </summary>
     /// <param name="cancellationToken">
-    /// Cancelled on host shutdown. Long-running jobs should honor it: work that ignores it delays
-    /// shutdown and can outlive its claim lease.
+    /// Cancelled on host shutdown, and when this replica loses its claim lease while the job runs.
+    /// Long-running jobs should honor it: work that ignores it delays shutdown and can outlive its
+    /// claim lease.
     /// </param>
     /// <returns>A task that completes when the occurrence has finished.</returns>
     Task ExecuteAsync(CancellationToken cancellationToken);

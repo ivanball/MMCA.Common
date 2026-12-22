@@ -141,7 +141,7 @@ internal sealed class CacheKeyNamespace(string prefix)
     /// <remarks>
     /// The audience is the default because it names exactly the set of services that must see a
     /// cross-service record: each service of a deployment is configured with the audience of the tokens
-    /// it accepts (while its <c>Application:Namespace</c> and <c>Cache:KeyPrefix</c> differ per service),
+    /// it accepts (while its <c>Cache:KeyPrefix</c>, or without a broker its <c>Application:Namespace</c>, may differ per service),
     /// and a different application accepts a different audience, so its keys stay apart (SEC-Common-53).
     /// </remarks>
     public static CacheKeyNamespace CrossServiceFrom(IServiceProvider serviceProvider)

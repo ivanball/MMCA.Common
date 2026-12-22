@@ -315,9 +315,9 @@ runs its check against the same scope, now as defense in depth. An out-of-scope 
 **Behavior change:** the global limiter now allows 300 anonymous requests a minute per client
 address (IPv6 /64) outside the hub paths, where it allowed any number. Decide per service:
 
-- **A service behind `MmcaGateway`**: set `RateLimiting__AnonymousPermitLimit=0`. Every request
-  reaches it from the gateway's address, so a window there counts all visitors as one client; the
-  gateway already meters anonymous traffic per visitor at the edge.
+- **A service behind `MmcaGateway`**: set `RateLimiting__AnonymousPermitLimit=0`. The gateway already
+  meters anonymous traffic per visitor at the edge, and where `X-Forwarded-For` does not survive the
+  internal hop a window in the service would count all visitors as one client.
 - **An API exposed directly that a Blazor Server UI host calls**: give the API
   `RateLimiting__TrustedCallerSecret` with the same secret the UI host has as
   `GatewayRateLimiting__TrustedCallerSecret` (from the secret store, never from source). The UI
@@ -1340,7 +1340,8 @@ nothing and maps no table.
 1. Reference `MMCA.Common.Passkeys` from the Identity service and call
    `services.AddPasskeys(configuration)`. Set `Passkeys:Enabled`, `Passkeys:RelyingPartyId` (the
    registrable domain the browser shows; every passkey is bound to it, so a later domain change
-   orphans them) and `Passkeys:Origins` (each web origin that signs in).
+   orphans them), `Passkeys:RelyingPartyName` (required too) and `Passkeys:Origins` (each web origin
+   that signs in).
 2. In the Identity migrations project, set `DesignTimeDbContextOptions.EnablePasskeys = true`, add a
    migration (for example `AddPasskeyCredentials`) and apply it.
 3. Derive a routed controller from `PasskeysControllerBase`, set `SignIn:OfferPasskeys` in the web
@@ -2471,8 +2472,8 @@ The mechanical fix:
    `SessionCookieSameSite` (`Strict`), `AdditionalTokenIssuingPaths` (for example `auth/2fa/verify`),
    `RefreshPath` (`auth/refresh`), `RevokePath` (`auth/revoke`).
 4. Expect the session cookies to become `SameSite=Strict` and claims-only toward script:
-   `/auth/session/token` returns an unsigned claims copy, `POST /auth/session-cookie` ignores
-   script-supplied tokens, and `/client-config` adds `api.sameOriginApiEndpoint`, which switches the
+   `/auth/session/token` returns an unsigned claims copy, `POST /auth/session-cookie` (removed in
+   1.325.0) ignores script-supplied tokens, and `/client-config` adds `api.sameOriginApiEndpoint`, which switches the
    WebAssembly `APIClient`, the notification hub and `ApiFileDownloadButton` to the proxy. Client
    code that sends its own requests to the proxy adds `X-CSRF: 1` on every unsafe method
    (`SameOriginProxyHeaders`); the `APIClient` does it already. The proxy refuses (403) any request
