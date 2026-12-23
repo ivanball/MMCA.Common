@@ -4,6 +4,7 @@ using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.MachineClients;
 using MMCA.Common.UI.Common;
 using MMCA.Common.UI.Services.Administration;
+using MudBlazor;
 
 namespace MMCA.Common.UI.Pages.Administration;
 
@@ -26,6 +27,7 @@ public partial class MachineClientAdmin : ComponentBase, IDisposable
     private MachineClientSecretResponse? _issued;
     private string? _name;
     private string? _role;
+    private MudForm? _form;
     private bool _saving;
     private bool _disposed;
 
@@ -146,9 +148,17 @@ public partial class MachineClientAdmin : ComponentBase, IDisposable
             {
                 _issued = issued;
                 _clients.Add(issued.Client);
+                _saveResult = null;
+
+                // Emptied through the form, which also forgets that the fields were visited: clearing
+                // only the bound values reads as a person emptying a required field.
+                if (_form is { } form)
+                {
+                    await form.ResetAsync();
+                }
+
                 _name = null;
                 _role = null;
-                _saveResult = null;
             }
             else
             {
