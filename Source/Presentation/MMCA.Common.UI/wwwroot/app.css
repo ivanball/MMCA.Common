@@ -59,6 +59,10 @@
     --mmca-nav-hover-background: rgba(255, 255, 255, 0.08);
     --mmca-nav-active-background: rgba(66, 165, 245, 0.16);
     --mmca-sidebar-width: 220px;
+    /* The height the mobile header takes at the top of the screen: the 3.5rem brand row, plus the
+       status-bar spacer where a head renders one (the .status-bar-safe-area ~ * rule below). Whatever
+       starts under the header or fills the rest of the screen measures from this token. */
+    --mmca-mobile-header-height: 3.5rem;
     --mmca-divider: #E0E0E0;
     --mmca-content-max-width: 700px;
     --mmca-content-max-width-wide: 1200px;
@@ -155,6 +159,13 @@ html[data-mmca-theme="dark"]:not([data-mmca-interactive]) body {
     background-color: var(--mmca-sidebar-bg-dark);
     width: 100%;
     z-index: calc(var(--mud-zindex-drawer, 1100) - 1);
+}
+
+/* Everything after the spacer starts below it, so the header there ends lower by the spacer's height.
+   The sibling selector is what limits this to heads with a spacer: a web page can have a device inset
+   too, but its header starts at the very top. */
+.status-bar-safe-area ~ * {
+    --mmca-mobile-header-height: calc(3.5rem + max(env(safe-area-inset-top, 0px), var(--mmca-status-bar-fallback, 0px)));
 }
 
 /* Language-neutral loading placeholder inside #app: it shows before localization is available, so
