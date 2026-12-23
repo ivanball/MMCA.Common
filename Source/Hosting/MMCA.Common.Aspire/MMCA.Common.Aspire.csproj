@@ -21,6 +21,8 @@
     <Compile Include="..\..\Build\RateLimiting\RemainingWindowFixedWindowRateLimiter.cs" Link="RateLimiting\RemainingWindowFixedWindowRateLimiter.cs" />
     <Compile Include="..\..\Build\RateLimiting\ClientAddressKey.cs" Link="RateLimiting\ClientAddressKey.cs" />
     <Compile Include="..\..\Build\RateLimiting\RetryAfterRejection.cs" Link="RateLimiting\RetryAfterRejection.cs" />
+    <!-- The command timeouts of every framework Redis connection, shared with MMCA.Common.Infrastructure. -->
+    <Compile Include="..\..\Build\Redis\RedisTimeoutDefaults.cs" Link="Redis\RedisTimeoutDefaults.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Security pin, see Microsoft.Bcl.Cryptography in Directory.Packages.props. -->

@@ -30,7 +30,7 @@ public sealed class DependencyInjectionRedisConfiguratorTests
             .Build();
 
     [Fact]
-    public void Backplane_WithNoConfigurator_HasExactlyTheConnectionStringOptions()
+    public void Backplane_WithNoConfigurator_HasTheConnectionStringOptionsAndTheFrameworkTimeouts()
     {
         var services = new ServiceCollection();
         services.AddPushNotifications(Configuration());
@@ -39,6 +39,8 @@ public sealed class DependencyInjectionRedisConfiguratorTests
         var actual = provider.GetRequiredService<IOptions<RedisOptions>>().Value.Configuration;
 
         var expected = ConfigurationOptions.Parse(RedisConnectionString);
+        expected.SyncTimeout = 2000;
+        expected.AsyncTimeout = 2000;
         expected.ChannelPrefix = actual.ChannelPrefix;
         actual.ToString(includePassword: true).Should().Be(expected.ToString(includePassword: true));
         actual.ChannelPrefix.IsNullOrEmpty.Should().BeFalse("the backplane keeps its per-application channel prefix");

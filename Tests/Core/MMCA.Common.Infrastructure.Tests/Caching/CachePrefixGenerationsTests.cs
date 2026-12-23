@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using MMCA.Common.Infrastructure.Caching;
+using MMCA.Common.Infrastructure.Redis;
 using Moq;
 using StackExchange.Redis;
 
@@ -35,8 +36,8 @@ public sealed class CachePrefixGenerationsTests
         await sut.SuffixAsync("catalog:1", TestContext.Current.CancellationToken);
         await sut.SuffixAsync("catalog:2", TestContext.Current.CancellationToken);
 
-        readsAfterFirstCall.Should().Be(2, "the root and 'catalog:' boundaries are each read once");
-        _reads.Should().Be(readsAfterFirstCall, "an outage costs one failed round trip per boundary per back-off window, not one per call");
+        readsAfterFirstCall.Should().Be(1, "the root boundary's fault opens the outage circuit, so 'catalog:' is not tried");
+        _reads.Should().Be(readsAfterFirstCall, "an outage costs at most one failed round trip per boundary per back-off window, not one per call");
     }
 
     [Fact]
@@ -180,7 +181,7 @@ public sealed class CachePrefixGenerationsTests
     }
 
     private CachePrefixGenerations Create(TimeSpan localDuration) =>
-        new(_redis.Object, CacheKeyNamespace.None, localDuration, NullLogger.Instance);
+        new(new RedisOutageGuard(_redis.Object), CacheKeyNamespace.None, localDuration, NullLogger.Instance);
 
     private void ReadsFail() =>
         _database.Setup(d => d.StringGetAsync(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>()))

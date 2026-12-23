@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MMCA.Common.Redis;
 using StackExchange.Redis;
 
 namespace MMCA.Common.Aspire.Caching;
@@ -19,25 +20,19 @@ namespace MMCA.Common.Aspire.Caching;
 internal static class RedisConfigurationOptionsPipeline
 {
     /// <summary>
-    /// The options for <paramref name="connectionString"/> with every registered post-configure step
-    /// applied, or <see langword="null"/> when none is registered, in which case the caller keeps its
-    /// connection-string path unchanged.
+    /// The options for <paramref name="connectionString"/> with the framework's timeouts
+    /// (<see cref="RedisTimeoutDefaults"/>) and then every registered post-configure step applied.
     /// </summary>
     /// <param name="services">The provider holding the post-configure steps.</param>
     /// <param name="connectionString">The Redis connection string.</param>
-    /// <returns>The configured options, or <see langword="null"/>.</returns>
-    internal static ConfigurationOptions? CreateConfigured(IServiceProvider services, string connectionString)
+    /// <returns>The configured options.</returns>
+    internal static ConfigurationOptions CreateConfigured(IServiceProvider services, string connectionString)
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        var postConfigures = services.GetServices<IPostConfigureOptions<ConfigurationOptions>>().ToArray();
-        if (postConfigures.Length == 0)
-        {
-            return null;
-        }
-
         var options = ConfigurationOptions.Parse(connectionString);
-        foreach (var postConfigure in postConfigures)
+        RedisTimeoutDefaults.Apply(options, connectionString);
+        foreach (var postConfigure in services.GetServices<IPostConfigureOptions<ConfigurationOptions>>())
         {
             postConfigure.PostConfigure(Options.DefaultName, options);
         }

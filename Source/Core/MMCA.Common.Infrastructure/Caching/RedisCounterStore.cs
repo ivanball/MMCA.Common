@@ -133,7 +133,7 @@ internal sealed partial class RedisCounterStore : ICounterStore
         // The fallback copy goes too, so a count taken during an outage cannot outlive a reset.
         await _fallback.ResetAsync(key, cancellationToken).ConfigureAwait(false);
 
-        if (!_circuit.ShouldAttempt(_timeProvider))
+        if (!_circuit.ShouldAttemptWrite(_connection, _timeProvider))
         {
             return;
         }
