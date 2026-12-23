@@ -285,6 +285,85 @@ public sealed class RefreshSessionManagementTests
         mocks.Sessions.SaveCount.Should().Be(0);
     }
 
+    // A device renews its sign-in while a device list naming its previous row is open: the row the
+    // list shows was rotated away, and the device lives on in the newest row of the same sign-in.
+    [Theory]
+    [InlineData(2, 0)]
+    [InlineData(4, 0)]
+    [InlineData(4, 2)]
+    public async Task RevokeSessionByIdAsync_RotatedSession_RevokesTheLiveSessionOfThatSignIn(int rows, int listedRow)
+    {
+        var (sut, mocks) = CreateSut();
+        List<RefreshSession> chain = SeedRotatedSignIn(mocks, UserId, "phone", rows);
+        RefreshSession otherDevice = SeedSession(mocks, UserId, createdAt: Now.AddHours(-1), token: "laptop");
+        RefreshSession otherUser = SeedSession(mocks, OtherUserId, createdAt: Now.AddHours(-1), token: "theirs");
+        DateTime? listedRevokedAt = chain[listedRow].RevokedAt;
+
+        Result result = await sut.RevokeSessionByIdAsync(UserId, chain[listedRow].Id);
+
+        chain[^1].IsRevoked.Should().BeTrue("the device behind the listed row is still signed in through its newest row");
+        chain[^1].ReasonRevoked.Should().Be(RefreshSession.ReasonSignedOut);
+        chain[^1].RevokedAt.Should().Be(Now);
+        result.IsSuccess.Should().BeTrue("this call signed the device out");
+        chain[listedRow].ReasonRevoked.Should().Be(RefreshSession.ReasonRotated, "the first reason recorded is the one kept");
+        chain[listedRow].RevokedAt.Should().Be(listedRevokedAt);
+        otherDevice.IsRevoked.Should().BeFalse("signing one device out must leave the others alone");
+        otherUser.IsRevoked.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(RefreshSession.ReasonSignedOut)]
+    [InlineData(RefreshSession.ReasonSessionCap)]
+    [InlineData(RefreshSession.ReasonReuseDetected)]
+    public async Task RevokeSessionByIdAsync_RotatedSessionWhoseSignInAlreadyEnded_AnswersAlreadyRevokedWithoutWriting(string reason)
+    {
+        var (sut, mocks) = CreateSut();
+        List<RefreshSession> chain = SeedRotatedSignIn(mocks, UserId, "phone", rows: 3);
+        chain[^1].Revoke(Now.AddMinutes(-5), reason);
+        RefreshSession otherDevice = SeedSession(mocks, UserId, createdAt: Now.AddHours(-1), token: "laptop");
+
+        Result result = await sut.RevokeSessionByIdAsync(UserId, chain[0].Id);
+
+        result.Errors.Should().ContainSingle(e =>
+            e.Code == "Auth.SessionAlreadyRevoked" && e.Type == ErrorType.NotFound);
+        chain[^1].ReasonRevoked.Should().Be(reason);
+        chain[^1].RevokedAt.Should().Be(Now.AddMinutes(-5));
+        otherDevice.IsRevoked.Should().BeFalse("the sign-in that ended is not this one");
+        mocks.Sessions.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task RevokeSessionByIdAsync_AnotherUsersRotatedSession_ReturnsNotFoundAndLeavesItsSuccessorLive()
+    {
+        var (sut, mocks) = CreateSut();
+        List<RefreshSession> theirs = SeedRotatedSignIn(mocks, OtherUserId, "theirs", rows: 3);
+
+        Result result = await sut.RevokeSessionByIdAsync(UserId, theirs[0].Id);
+
+        result.Errors.Should().ContainSingle(e =>
+            e.Code == "Auth.SessionNotFound" && e.Type == ErrorType.NotFound,
+            "a rotated row of another account must be as indistinguishable from an unknown id as a live one");
+        theirs[^1].IsRevoked.Should().BeFalse();
+        mocks.Sessions.SaveCount.Should().Be(0);
+    }
+
+    // A row written before SignInId existed names no sign-in, so "the same sign-in" must never be read
+    // as "every other row that names none".
+    [Fact]
+    public async Task RevokeSessionByIdAsync_RotatedSessionWithoutASignInId_LeavesUnrelatedSessionsLive()
+    {
+        var (sut, mocks) = CreateSut();
+        RefreshSession rotated = LegacySession("legacy-rotated", Now.AddDays(-3));
+        rotated.Revoke(Now.AddDays(-2), RefreshSession.ReasonRotated, RefreshSession.HashToken("gone"));
+        RefreshSession unrelated = LegacySession("legacy-live", Now.AddDays(-2));
+        mocks.Sessions.Seed(rotated);
+        mocks.Sessions.Seed(unrelated);
+
+        await sut.RevokeSessionByIdAsync(UserId, rotated.Id);
+
+        unrelated.IsRevoked.Should().BeFalse("another device's row that also predates the column is not this device");
+    }
+
     [Fact]
     public async Task RevokeSessionByIdAsync_ExpiredButUnrevokedSession_StillRevokesIt()
     {
@@ -426,6 +505,36 @@ public sealed class RefreshSessionManagementTests
         mocks.Sessions.Seed(session);
         return session;
     }
+
+    /// <summary>
+    /// One sign-in of <paramref name="rows"/> sessions, each rotated into the next fifteen minutes
+    /// later, all in the past; only the last one is live.
+    /// </summary>
+    private static List<RefreshSession> SeedRotatedSignIn(ServiceMocks mocks, UserIdentifierType userId, string device, int rows)
+    {
+        DateTime start = Now.AddHours(-2);
+        List<RefreshSession> chain = [SeedSession(mocks, userId, start, $"{device}-0")];
+        for (var i = 1; i < rows; i++)
+        {
+            DateTime renewedAt = start.AddMinutes(15 * i);
+            var token = string.Create(CultureInfo.InvariantCulture, $"{device}-{i}");
+            RefreshSession successor = chain[^1].CreateSuccessor(token, renewedAt, renewedAt.AddDays(7)).Value!;
+            chain[^1].Revoke(renewedAt, RefreshSession.ReasonRotated, successor.TokenHash);
+            mocks.Sessions.Seed(successor);
+            chain.Add(successor);
+        }
+
+        return chain;
+    }
+
+    private static RefreshSession LegacySession(string token, DateTime createdAt) =>
+        new()
+        {
+            UserId = UserId,
+            TokenHash = RefreshSession.HashToken(token),
+            CreatedAt = createdAt,
+            ExpiresAt = createdAt.AddDays(7),
+        };
 
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
