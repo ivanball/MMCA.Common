@@ -128,6 +128,7 @@ MMCA.Common.UI.Web.Services.ServerTokenStorageService.RenewRejectedAccessTokenAs
 MMCA.Common.UI.Web.Services.ServerTokenStorageService.ServerTokenStorageService(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor, MMCA.Common.API.SessionCookies.CookieTokenReader! cookieTokenReader, MMCA.Common.UI.Services.Auth.ISessionCookieSync! sessionCookieSync, MMCA.Common.UI.Services.Auth.Tokens.ITokenRefresher! tokenRefresher, System.TimeProvider? timeProvider) -> void
 MMCA.Common.UI.Web.Services.ServerTokenStorageService.SessionEnded -> System.EventHandler?
 MMCA.Common.UI.Web.Services.ServerTokenStorageService.SetTokensAsync(string! accessToken, string! refreshToken) -> System.Threading.Tasks.Task!
+MMCA.Common.UI.Web.Services.ServerTokenStorageService.UserClaimsChanged -> System.EventHandler<MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs!>?
 MMCA.Common.UI.Web._Imports
 MMCA.Common.UI.Web._Imports.Execute() -> void
 MMCA.Common.UI.Web._Imports._Imports() -> void

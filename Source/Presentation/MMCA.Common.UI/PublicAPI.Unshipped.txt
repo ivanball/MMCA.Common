@@ -1,15 +1,1 @@
 #nullable enable
-MMCA.Common.UI.Services.Auth.Tokens.ISessionAwareTokenStorage.UserClaimsChanged -> System.EventHandler<MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs!>?
-MMCA.Common.UI.Services.Auth.Tokens.SecureStoreTokenStorageService.UserClaimsChanged -> System.EventHandler<MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs!>?
-MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.UserClaimsChanged -> System.EventHandler<MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs!>?
-MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs
-MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs.AccessToken.get -> string!
-MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs.UserClaimsChangedEventArgs(string! accessToken) -> void
-MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.RestoreMobileFilters.get -> System.Action<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>?
-MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.RestoreMobileFilters.set -> void
-MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.SaveMobileFilters.get -> System.Action<System.Collections.Generic.Dictionary<string!, string!>!>?
-MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.SaveMobileFilters.set -> void
-override MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.KeepFiltersOutOfUrl.get -> bool
-override MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.MobileListRef.get -> MMCA.Common.UI.Components.Lists.MobileInfiniteScrollList<TUser>?
-override MMCA.Common.UI.Pages.Common.DetailPageBase.SetParametersAsync(Microsoft.AspNetCore.Components.ParameterView parameters) -> System.Threading.Tasks.Task!
-virtual MMCA.Common.UI.Pages.Common.DataGridListPageBase<TDto>.KeepFiltersOutOfUrl.get -> bool

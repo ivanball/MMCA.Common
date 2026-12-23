@@ -173,6 +173,7 @@ MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.GetUnrevokedByUserAsync(
 MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.GetUserIdsWithLiveSessionsAsync(System.DateTime now, int limit, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<int>!>!
 MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.InMemoryRefreshSessionStore() -> void
 MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.QueryUserIdsWithLiveSessions(System.Type! userEntityType, System.DateTime now) -> System.Linq.IQueryable<int>?
+MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.RevokeSignInAsync(MMCA.Common.Domain.Auth.RefreshSession! session, System.DateTime revokedAt, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.RotationOutcome.get -> System.Func<bool>?
 MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.RotationOutcome.set -> void
 MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.SaveChangesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
