@@ -9,8 +9,17 @@ namespace MMCA.Common.Infrastructure.Redis;
 /// timeout per open window instead of one per command.
 /// </summary>
 /// <remarks>
-/// A command that is not sent fails with a <see cref="RedisConnectionException"/>, the exception an
+/// <para>
+/// A command is held back only while the circuit is open AND the client reports that it is not
+/// connected. The open circuit alone is a suspicion, left by one slow command, and these callers have
+/// more to lose than time: a deleted-user, ended-view or lockout marker that is not read counts as
+/// absent, and a revocation that is not written is lost. As soon as the connection is back, every
+/// command is sent again.
+/// </para>
+/// <para>
+/// A command that is held back fails with a <see cref="RedisConnectionException"/>, the exception an
 /// unreachable server raises, so a caller degrades the same way whether the command was tried or not.
+/// </para>
 /// </remarks>
 /// <param name="connection">The Redis connection.</param>
 /// <param name="timeProvider">The clock of the circuit's window; the system clock when omitted.</param>
@@ -22,54 +31,43 @@ internal sealed class RedisOutageGuard(IConnectionMultiplexer connection, TimePr
     /// <summary>Gets the database the guarded commands run on.</summary>
     public IDatabase Database => connection.GetDatabase();
 
-    /// <summary>The failure of a command the open circuit held back.</summary>
-    /// <returns>The exception.</returns>
-    public static RedisConnectionException NotSent() => new(
-        ConnectionFailureType.UnableToConnect,
-        CommandFlags.None,
-        "Redis did not answer a moment ago, so this command was not sent. The next attempt follows within seconds.",
-        innerException: null,
-        CommandStatus.WaitingToBeSent);
-
-    /// <summary>Whether a read, or an attempt that has a fallback, may be sent now.</summary>
-    /// <returns><see langword="false"/> while the circuit is open.</returns>
-    public bool MayRead() => _circuit.ShouldAttempt(_timeProvider);
-
     /// <summary>
-    /// Whether a write or a removal may be sent now. Unlike a read it has no fallback, so it is held
-    /// back only when the client also reports that it is not connected: a revocation issued right after
-    /// recovery reaches Redis although the circuit is still open.
+    /// Whether a command may be sent now. Asked only by a caller that goes on to send one: while the
+    /// client is disconnected, the first to ask after the window is the one that probes.
     /// </summary>
     /// <returns><see langword="false"/> while the circuit is open and the client is disconnected.</returns>
-    public bool MayWrite() => _circuit.ShouldAttemptWrite(connection, _timeProvider);
+    public bool MaySend() => _circuit.ShouldAttemptWhenConnected(connection, _timeProvider);
 
-    /// <summary>Sends a read, or an attempt that has a fallback.</summary>
-    /// <typeparam name="T">The reply type.</typeparam>
-    /// <param name="command">The command.</param>
-    /// <param name="cancellationToken">The caller's token.</param>
-    /// <returns>The reply.</returns>
-    /// <exception cref="RedisConnectionException">The circuit is open.</exception>
-    public Task<T> ReadAsync<T>(Func<Task<T>> command, CancellationToken cancellationToken = default) =>
-        MayRead() ? SendAsync(command, cancellationToken) : Task.FromException<T>(NotSent());
-
-    /// <summary>Sends a write or a removal.</summary>
+    /// <summary>Sends a command unless it is held back.</summary>
     /// <typeparam name="T">The reply type.</typeparam>
     /// <param name="command">The command.</param>
     /// <param name="cancellationToken">The caller's token.</param>
     /// <returns>The reply.</returns>
     /// <exception cref="RedisConnectionException">The circuit is open and the client is disconnected.</exception>
-    public Task<T> WriteAsync<T>(Func<Task<T>> command, CancellationToken cancellationToken = default) =>
-        MayWrite() ? SendAsync(command, cancellationToken) : Task.FromException<T>(NotSent());
+    public async Task<T> SendAsync<T>(Func<Task<T>> command, CancellationToken cancellationToken = default)
+    {
+        // Before the circuit is asked, so a caller that gave up never takes the probe.
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return MaySend()
+            ? await SendAlwaysAsync(command).ConfigureAwait(false)
+            : throw new RedisConnectionException(
+                ConnectionFailureType.UnableToConnect,
+                CommandFlags.None,
+                "Redis is not connected and did not answer a moment ago, so this command was not sent. The next attempt follows within seconds.",
+                innerException: null,
+                CommandStatus.WaitingToBeSent);
+    }
 
     /// <summary>
     /// Sends a command whatever the circuit says, and reports its outcome to the circuit: an answer
-    /// closes it, a fault opens it, and a caller that gave up says nothing about Redis.
+    /// closes it, a lost connection or a timeout opens it, and any other failure (an entry over the
+    /// reader's limit, a caller that gave up) says nothing about Redis.
     /// </summary>
     /// <typeparam name="T">The reply type.</typeparam>
     /// <param name="command">The command.</param>
-    /// <param name="cancellationToken">The caller's token.</param>
     /// <returns>The reply.</returns>
-    public async Task<T> SendAsync<T>(Func<Task<T>> command, CancellationToken cancellationToken)
+    public async Task<T> SendAlwaysAsync<T>(Func<Task<T>> command)
     {
         try
         {
@@ -77,19 +75,15 @@ internal sealed class RedisOutageGuard(IConnectionMultiplexer connection, TimePr
             _circuit.RecordSuccess();
             return reply;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        catch (RedisServerException)
         {
-            // An error reply (a wrong type, a server that is loading) came from a server that answers,
-            // so there is no timeout to save the next caller from.
-            if (ex is RedisServerException)
-            {
-                _circuit.RecordSuccess();
-            }
-            else
-            {
-                _circuit.RecordFault(_timeProvider);
-            }
-
+            // An error reply (a wrong type, a server out of memory) is an answer.
+            _circuit.RecordSuccess();
+            throw;
+        }
+        catch (Exception ex) when (ex is RedisConnectionException or TimeoutException)
+        {
+            _circuit.RecordFault(_timeProvider);
             throw;
         }
     }

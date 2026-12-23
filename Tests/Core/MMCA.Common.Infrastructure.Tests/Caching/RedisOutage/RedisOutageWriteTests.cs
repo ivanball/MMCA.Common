@@ -55,7 +55,7 @@ public sealed class RedisOutageWriteTests
     [Fact]
     public async Task FaultedWrite_OpensTheCircuitForReads()
     {
-        using var host = new RedisOutageHost { Fault = RedisOutageHost.Down };
+        using var host = new RedisOutageHost { Connected = false, Fault = RedisOutageHost.Down };
         await IgnoringRedisFaultAsync(() => host.Cache.SetAsync(SoftDeletedUserCache.KeyFor(1), true, Ttl, Ct));
 
         await host.Cache.GetFromSharedStoreAsync<bool?>(SoftDeletedUserCache.KeyFor(2), Ct);

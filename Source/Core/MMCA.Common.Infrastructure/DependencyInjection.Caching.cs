@@ -230,7 +230,7 @@ public static partial class DependencyInjection
                         LocalCacheExpiration = settings.LocalCacheDuration ?? HybridCacheService.LocalCacheDefault,
                     };
 
-                    options.DistributedCacheServiceKey = OutageAwareDistributedCache.ServiceKey;
+                    options.DistributedCacheServiceKey ??= OutageAwareDistributedCache.ServiceKey;
 
                     configure?.Invoke(options);
                 });

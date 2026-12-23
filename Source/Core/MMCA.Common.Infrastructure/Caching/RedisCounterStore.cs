@@ -133,7 +133,7 @@ internal sealed partial class RedisCounterStore : ICounterStore
         // The fallback copy goes too, so a count taken during an outage cannot outlive a reset.
         await _fallback.ResetAsync(key, cancellationToken).ConfigureAwait(false);
 
-        if (!_circuit.ShouldAttemptWrite(_connection, _timeProvider))
+        if (!_circuit.ShouldAttemptWhenConnected(_connection, _timeProvider))
         {
             return;
         }
@@ -164,11 +164,18 @@ internal sealed partial class RedisCounterStore : ICounterStore
     /// <returns>The qualified Redis key.</returns>
     private RedisKey RedisKeyOf(string key) => _keys.Qualify(string.Concat(KeyspaceSegment, key));
 
-    /// <summary>Opens the circuit and logs the fault, at most once per minute across the process.</summary>
+    /// <summary>
+    /// Opens the circuit, unless the failure is an error reply (a server out of memory still answers),
+    /// and logs the fault, at most once per minute across the process.
+    /// </summary>
     /// <param name="exception">The failure.</param>
     private void LogFault(Exception exception)
     {
-        _circuit.RecordFault(_timeProvider);
+        if (exception is not RedisServerException)
+        {
+            _circuit.RecordFault(_timeProvider);
+        }
+
         var minute = _timeProvider.GetUtcNow().ToUnixTimeSeconds() / 60;
         if (Interlocked.Exchange(ref _lastLoggedFaultMinute, minute) != minute)
         {

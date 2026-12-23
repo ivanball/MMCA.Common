@@ -52,6 +52,7 @@ public sealed class RedisOutageRecoveryTests
     {
         using var host = new RedisOutageHost
         {
+            Connected = false,
             Fault = new RedisServerException(RedisErrorKind.OutOfMemory, CommandFlags.None, "OOM command not allowed when used memory > 'maxmemory'"),
         };
         await host.Counters.IncrementAsync("rl:someone", Ttl, Ct);
@@ -69,7 +70,7 @@ public sealed class RedisOutageRecoveryTests
     {
         using var writer = new RedisOutageHost(buffered: true);
         await writer.Cache.SetAsync("report", new string('a', 1024 * 1024), Ttl, Ct);
-        using var host = new RedisOutageHost(sharesStoreWith: writer, buffered: true);
+        using var host = new RedisOutageHost(sharesStoreWith: writer, buffered: true) { Connected = false };
         await host.Cache.GetAsync<string>("report", Ct);
         host.Store.Reads("report").Should().Be(1);
 
@@ -81,7 +82,7 @@ public sealed class RedisOutageRecoveryTests
     [Fact]
     public async Task ProbeOfACallerThatGaveUp_LeavesTheProbeToTheNextCaller()
     {
-        using var host = new RedisOutageHost();
+        using var host = new RedisOutageHost { Connected = false };
         await host.OpenCircuitAsync(Ct);
         host.Time.Advance(TimeSpan.FromSeconds(10));
         using var caller = new CancellationTokenSource();

@@ -10,9 +10,9 @@ namespace MMCA.Common.Infrastructure.Redis;
 /// <remarks>
 /// <para>
 /// It sits below <c>HybridCache</c> because that library catches a failing distributed cache itself,
-/// so nothing above it can tell an outage from a miss. A read the open circuit holds back is answered
-/// as a miss, which is what the library makes of a failing read, without an error entry per read. A
-/// write or removal that is held back throws, as it does when the server is unreachable.
+/// so nothing above it can tell an outage from a miss. A read that is held back is answered as a miss,
+/// which is what the library makes of a failing read, without an error entry per read. A write or
+/// removal that is held back throws, as it does when the server is unreachable.
 /// </para>
 /// <para>
 /// The library calls the asynchronous members only, so the synchronous ones pass straight through.
@@ -46,35 +46,42 @@ internal class OutageAwareDistributedCache(IDistributedCache inner, RedisOutageG
 
     /// <inheritdoc />
     public async Task<byte[]?> GetAsync(string key, CancellationToken token = default) =>
-        MayRead(key, guard)
-            ? await guard.SendAsync(() => inner.GetAsync(key, token), token).ConfigureAwait(false)
+        MayRead(key, guard, token)
+            ? await guard.SendAlwaysAsync(() => inner.GetAsync(key, token)).ConfigureAwait(false)
             : null;
 
     /// <inheritdoc />
     public void Refresh(string key) => inner.Refresh(key);
 
     /// <inheritdoc />
-    public Task RefreshAsync(string key, CancellationToken token = default) =>
-        MayRead(key, guard)
-            ? guard.SendAsync(() => AnswerAsync(inner.RefreshAsync(key, token)), token)
-            : Task.CompletedTask;
+    public async Task RefreshAsync(string key, CancellationToken token = default)
+    {
+        if (MayRead(key, guard, token))
+        {
+            await guard.SendAlwaysAsync(() => AnswerAsync(inner.RefreshAsync(key, token))).ConfigureAwait(false);
+        }
+    }
 
     /// <inheritdoc />
     public void Remove(string key) => inner.Remove(key);
 
     /// <inheritdoc />
     public Task RemoveAsync(string key, CancellationToken token = default) =>
-        guard.WriteAsync(() => AnswerAsync(inner.RemoveAsync(key, token)), token);
+        guard.SendAsync(() => AnswerAsync(inner.RemoveAsync(key, token)), token);
 
     /// <inheritdoc />
     public void Set(string key, byte[] value, DistributedCacheEntryOptions options) => inner.Set(key, value, options);
 
     /// <inheritdoc />
     public Task SetAsync(string key, byte[] value, DistributedCacheEntryOptions options, CancellationToken token = default) =>
-        guard.WriteAsync(() => AnswerAsync(inner.SetAsync(key, value, options, token)), token);
+        guard.SendAsync(() => AnswerAsync(inner.SetAsync(key, value, options, token)), token);
 
-    private static bool MayRead(string key, RedisOutageGuard guard) =>
-        key.StartsWith(LibraryKeyPrefix, StringComparison.Ordinal) || guard.MayRead();
+    private static bool MayRead(string key, RedisOutageGuard guard, CancellationToken token)
+    {
+        // Before the circuit is asked, so a caller that gave up never takes the probe.
+        token.ThrowIfCancellationRequested();
+        return key.StartsWith(LibraryKeyPrefix, StringComparison.Ordinal) || guard.MaySend();
+    }
 
     private static async Task<bool> AnswerAsync(Task command)
     {
@@ -96,8 +103,8 @@ internal class OutageAwareDistributedCache(IDistributedCache inner, RedisOutageG
 
         /// <inheritdoc />
         public async ValueTask<bool> TryGetAsync(string key, IBufferWriter<byte> destination, CancellationToken token = default) =>
-            MayRead(key, _guard)
-            && await _guard.SendAsync(() => _inner.TryGetAsync(key, destination, token).AsTask(), token).ConfigureAwait(false);
+            MayRead(key, _guard, token)
+            && await _guard.SendAlwaysAsync(() => _inner.TryGetAsync(key, destination, token).AsTask()).ConfigureAwait(false);
 
         /// <inheritdoc />
         public void Set(string key, ReadOnlySequence<byte> value, DistributedCacheEntryOptions options) =>
@@ -109,6 +116,6 @@ internal class OutageAwareDistributedCache(IDistributedCache inner, RedisOutageG
             ReadOnlySequence<byte> value,
             DistributedCacheEntryOptions options,
             CancellationToken token = default) =>
-            await _guard.WriteAsync(() => AnswerAsync(_inner.SetAsync(key, value, options, token).AsTask()), token).ConfigureAwait(false);
+            await _guard.SendAsync(() => AnswerAsync(_inner.SetAsync(key, value, options, token).AsTask()), token).ConfigureAwait(false);
     }
 }

@@ -237,7 +237,7 @@ internal sealed partial class CachePrefixGenerations
         // Local first: even if the write below fails, this process stops serving the prefix, and the
         // new token is the last-known fallback should Redis stay unreachable.
         Remember(prefix, token, snapshot: long.MaxValue, fromInvalidation: true);
-        await _redis.WriteAsync(() => _redis.Database.StringSetAsync(GenerationKey(prefix), token), cancellationToken).ConfigureAwait(false);
+        await _redis.SendAsync(() => _redis.Database.StringSetAsync(GenerationKey(prefix), token), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -338,7 +338,7 @@ internal sealed partial class CachePrefixGenerations
         string token;
         try
         {
-            var stored = await _redis!.ReadAsync(() => _redis.Database.StringGetAsync(GenerationKey(boundary))).ConfigureAwait(false);
+            var stored = await _redis!.SendAsync(() => _redis.Database.StringGetAsync(GenerationKey(boundary))).ConfigureAwait(false);
             token = stored.IsNullOrEmpty ? string.Empty : stored.ToString();
         }
         catch (OperationCanceledException ex)

@@ -20,8 +20,8 @@ namespace MMCA.Common.Infrastructure.Concurrency;
 /// Single-instance semantics deliberately: this is the one-Redis lock, not Redlock. It inherits
 /// Redis's failover behavior, which is why <see cref="IDistributedLock"/> is documented as
 /// best-effort. During an outage every command goes through the connection's
-/// <see cref="RedisOutageGuard"/>, so an attempt fails at once instead of waiting out the client
-/// timeout again; the exception is the one an unreachable server raises.
+/// <see cref="RedisOutageGuard"/>, so an attempt over a lost connection fails at once instead of
+/// waiting out the client timeout again; the exception is the one an unreachable server raises.
 /// </remarks>
 internal sealed partial class RedisDistributedLock(
     IConnectionMultiplexer connectionMultiplexer,
@@ -68,7 +68,7 @@ internal sealed partial class RedisDistributedLock(
         while (true)
         {
             var acquired = await _guard
-                .ReadAsync(() => _guard.Database.StringSetAsync(redisKey, token, ttl, keepTtl: false, When.NotExists, CommandFlags.None), cancellationToken)
+                .SendAsync(() => _guard.Database.StringSetAsync(redisKey, token, ttl, keepTtl: false, When.NotExists, CommandFlags.None), cancellationToken)
                 .ConfigureAwait(false);
 
             if (acquired)
@@ -115,7 +115,7 @@ internal sealed partial class RedisDistributedLock(
             try
             {
                 RedisResult result = await guard
-                    .WriteAsync(() => guard.Database.ScriptEvaluateAsync(ReleaseScript, [key], [token], CommandFlags.None))
+                    .SendAsync(() => guard.Database.ScriptEvaluateAsync(ReleaseScript, [key], [token], CommandFlags.None))
                     .ConfigureAwait(false);
 
                 // 0 means the key was gone or held by someone else, i.e. this holder's TTL lapsed

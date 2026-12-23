@@ -21,48 +21,24 @@ internal static class RedisTimeoutDefaults
     private const int LibraryDefaultMilliseconds = 5000;
 
     /// <summary>
-    /// Sets both command timeouts to <see cref="CommandTimeoutMilliseconds"/>, except one the
-    /// connection string names or another configuration source already changed. A connection string
-    /// naming only <c>syncTimeout</c> keeps it for both, because the library lets the asynchronous
-    /// timeout follow it.
+    /// Sets the synchronous timeout to <see cref="CommandTimeoutMilliseconds"/>, unless the connection
+    /// string names it or another configuration source already changed it. The library lets the
+    /// asynchronous timeout follow the synchronous one until something sets it, so one value covers
+    /// both and an <c>asyncTimeout</c> of the host's own stays.
     /// </summary>
     /// <param name="options">The options parsed from <paramref name="connectionString"/>.</param>
     /// <param name="connectionString">The connection string the options were parsed from.</param>
     internal static void Apply(ConfigurationOptions options, string? connectionString)
     {
-        // The parsed value alone cannot tell "asked for five seconds" from "asked for nothing".
-        var namesSync = Names(connectionString, "syncTimeout");
-        var setsSync = !namesSync && options.SyncTimeout == LibraryDefaultMilliseconds;
-        var setsAsync = !namesSync
-            && !Names(connectionString, "asyncTimeout")
-            && options.AsyncTimeout == LibraryDefaultMilliseconds;
-
-        if (setsSync)
+        if (options.SyncTimeout == LibraryDefaultMilliseconds && !NamesSyncTimeout(connectionString))
         {
             options.SyncTimeout = CommandTimeoutMilliseconds;
         }
-
-        if (setsAsync)
-        {
-            options.AsyncTimeout = CommandTimeoutMilliseconds;
-        }
     }
 
-    /// <summary>Whether a comma-separated connection string carries <c>option=</c>.</summary>
-    /// <param name="connectionString">The connection string.</param>
-    /// <param name="option">The option name, matched ignoring case as the library does.</param>
-    /// <returns><see langword="true"/> when the option is present.</returns>
-    private static bool Names(string? connectionString, string option)
-    {
-        foreach (var part in (connectionString ?? string.Empty).Split(','))
-        {
-            var separator = part.IndexOf('=', StringComparison.Ordinal);
-            if (separator > 0 && part.AsSpan(0, separator).Trim().Equals(option, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    // The parsed value alone cannot tell "asked for five seconds" from "asked for nothing".
+    private static bool NamesSyncTimeout(string? connectionString) =>
+        (connectionString ?? string.Empty)
+            .Split(',')
+            .Any(part => part.TrimStart().StartsWith("syncTimeout", StringComparison.OrdinalIgnoreCase));
 }

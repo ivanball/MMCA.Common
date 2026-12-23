@@ -40,9 +40,9 @@ public sealed class DependencyInjectionRedisConfiguratorTests
 
         var expected = ConfigurationOptions.Parse(RedisConnectionString);
         expected.SyncTimeout = 2000;
-        expected.AsyncTimeout = 2000;
         expected.ChannelPrefix = actual.ChannelPrefix;
         actual.ToString(includePassword: true).Should().Be(expected.ToString(includePassword: true));
+        actual.AsyncTimeout.Should().Be(2000, "it follows the synchronous timeout");
         actual.ChannelPrefix.IsNullOrEmpty.Should().BeFalse("the backplane keeps its per-application channel prefix");
     }
 

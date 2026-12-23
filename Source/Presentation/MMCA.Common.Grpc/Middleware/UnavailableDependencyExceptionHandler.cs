@@ -37,7 +37,10 @@ internal sealed partial class UnavailableDependencyExceptionHandler(
         LogDependencyUnavailable(logger, exception);
 
         httpContext.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-        return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
+
+        // Handled even when no body can be written (a client that accepts no JSON): the status is the
+        // answer, and the catch-all would turn it into a 500.
+        _ = await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
             Exception = exception,
@@ -48,6 +51,7 @@ internal sealed partial class UnavailableDependencyExceptionHandler(
                 Detail = "A service this request needs is not available right now. Please try again in a moment.",
             },
         }).ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>

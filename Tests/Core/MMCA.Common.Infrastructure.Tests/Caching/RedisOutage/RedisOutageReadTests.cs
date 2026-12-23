@@ -5,9 +5,10 @@ using StackExchange.Redis;
 namespace MMCA.Common.Infrastructure.Tests.Caching.RedisOutage;
 
 /// <summary>
-/// After one fault on a Redis connection, cache reads, generation-token reads and lock attempts fail
-/// at once for the circuit's window instead of each waiting out the client timeout, one caller
-/// probes when the window has passed, and the counter store shares the same circuit.
+/// While the client is disconnected, one fault makes cache reads, generation-token reads and lock
+/// attempts fail at once for the circuit's window instead of each waiting out the client timeout, one
+/// caller probes when the window has passed, and the counter store shares the same circuit. While the
+/// client is connected, every command is sent.
 /// </summary>
 public sealed class RedisOutageReadTests
 {
@@ -17,12 +18,10 @@ public sealed class RedisOutageReadTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task SharedRead_AfterAFault_IsAMissWithoutReachingRedis(bool clientReportsConnected)
+    [Fact]
+    public async Task SharedRead_AfterAFault_IsAMissWithoutReachingRedis()
     {
-        using var host = new RedisOutageHost { Connected = clientReportsConnected, Fault = RedisOutageHost.Down };
+        using var host = new RedisOutageHost { Connected = false, Fault = RedisOutageHost.Down };
 
         (await ReadMarkerAsync(host, 1)).Should().BeNull();
         host.Time.Advance(TimeSpan.FromSeconds(9));
@@ -32,10 +31,25 @@ public sealed class RedisOutageReadTests
         host.Store.Reads(Markers).Should().Be(1, "only the read that faulted may wait on Redis");
     }
 
+    // A marker that is not read counts as absent, so one slow command may not skip the next read.
+    [Fact]
+    public async Task OpenCircuit_WhileTheClientIsConnected_StillReadsAndLocks()
+    {
+        using var otherReplica = new RedisOutageHost();
+        await otherReplica.Cache.SetAsync(SoftDeletedUserCache.KeyFor(1), true, TimeSpan.FromMinutes(20), Ct);
+        using var host = new RedisOutageHost(sharesStoreWith: otherReplica);
+        await host.OpenCircuitAsync(Ct);
+
+        (await ReadMarkerAsync(host, 1)).Should().BeTrue();
+        await using var handle = await TryLockAsync(host);
+
+        handle.Should().NotBeNull();
+    }
+
     [Fact]
     public async Task SharedRead_AfterAClientTimeout_IsAMissWithoutReachingRedis()
     {
-        using var host = new RedisOutageHost { Fault = new RedisTimeoutException(CommandFlags.None, "timed out", CommandStatus.WaitingToBeSent) };
+        using var host = new RedisOutageHost { Connected = false, Fault = new RedisTimeoutException(CommandFlags.None, "timed out", CommandStatus.WaitingToBeSent) };
 
         await ReadMarkerAsync(host, 1);
         await ReadMarkerAsync(host, 2);
@@ -46,7 +60,7 @@ public sealed class RedisOutageReadTests
     [Fact]
     public async Task SharedRead_AfterTheWindow_ExactlyOneCallerProbes_AndASuccessClosesTheCircuit()
     {
-        using var host = new RedisOutageHost { Fault = RedisOutageHost.Down };
+        using var host = new RedisOutageHost { Connected = false, Fault = RedisOutageHost.Down };
         await ReadMarkerAsync(host, 1);
         host.Fault = null;
         host.Time.Advance(TimeSpan.FromSeconds(10));
@@ -68,7 +82,7 @@ public sealed class RedisOutageReadTests
     [Fact]
     public async Task SharedRead_WhenTheProbeFaults_StartsANewWindow()
     {
-        using var host = new RedisOutageHost { Fault = RedisOutageHost.Down };
+        using var host = new RedisOutageHost { Connected = false, Fault = RedisOutageHost.Down };
         await ReadMarkerAsync(host, 1);
         host.Time.Advance(TimeSpan.FromSeconds(10));
         await ReadMarkerAsync(host, 2);
@@ -95,7 +109,7 @@ public sealed class RedisOutageReadTests
     [Fact]
     public async Task GenerationRead_AfterAFault_DoesNotReachRedis()
     {
-        using var host = new RedisOutageHost { Fault = RedisOutageHost.Down };
+        using var host = new RedisOutageHost { Connected = false, Fault = RedisOutageHost.Down };
         await ReadMarkerAsync(host, 1);
 
         (await host.Cache.GetAsync<string>("catalog:1", Ct)).Should().BeNull();
@@ -106,7 +120,7 @@ public sealed class RedisOutageReadTests
     [Fact]
     public async Task FaultedGenerationRead_LetsTheEntryReadOfTheSameCallFailFast()
     {
-        using var host = new RedisOutageHost { Fault = RedisOutageHost.Down };
+        using var host = new RedisOutageHost { Connected = false, Fault = RedisOutageHost.Down };
 
         (await host.Cache.GetAsync<string>("catalog:1", Ct)).Should().BeNull();
 
@@ -117,7 +131,7 @@ public sealed class RedisOutageReadTests
     [Fact]
     public async Task LockAttempt_AfterAFault_FailsAtOnceWithTheConnectionException()
     {
-        using var host = new RedisOutageHost { Fault = RedisOutageHost.Down };
+        using var host = new RedisOutageHost { Connected = false, Fault = RedisOutageHost.Down };
         await ReadMarkerAsync(host, 1);
 
         await FluentActions.Awaiting(() => TryLockAsync(host)).Should().ThrowAsync<RedisConnectionException>();
@@ -128,7 +142,7 @@ public sealed class RedisOutageReadTests
     [Fact]
     public async Task FaultedLockAttempt_OpensTheCircuitForReads()
     {
-        using var host = new RedisOutageHost { Fault = RedisOutageHost.Down };
+        using var host = new RedisOutageHost { Connected = false, Fault = RedisOutageHost.Down };
         await FluentActions.Awaiting(() => TryLockAsync(host)).Should().ThrowAsync<RedisConnectionException>();
 
         await ReadMarkerAsync(host, 1);
@@ -139,7 +153,7 @@ public sealed class RedisOutageReadTests
     [Fact]
     public async Task FaultedCounter_OpensTheCircuitForReads()
     {
-        using var host = new RedisOutageHost();
+        using var host = new RedisOutageHost { Connected = false };
         await host.OpenCircuitAsync(Ct);
 
         await ReadMarkerAsync(host, 1);
@@ -162,7 +176,7 @@ public sealed class RedisOutageReadTests
     [Fact]
     public async Task ErrorReplyToARead_DoesNotOpenTheCircuit()
     {
-        using var host = new RedisOutageHost { Fault = ErrorReply };
+        using var host = new RedisOutageHost { Connected = false, Fault = ErrorReply };
 
         (await ReadMarkerAsync(host, 1)).Should().BeNull();
         await ReadMarkerAsync(host, 2);
@@ -173,7 +187,7 @@ public sealed class RedisOutageReadTests
     [Fact]
     public async Task ErrorReplyToALockAttempt_DoesNotOpenTheCircuit()
     {
-        using var host = new RedisOutageHost { Fault = ErrorReply };
+        using var host = new RedisOutageHost { Connected = false, Fault = ErrorReply };
         await FluentActions.Awaiting(() => TryLockAsync(host)).Should().ThrowAsync<RedisServerException>();
 
         await ReadMarkerAsync(host, 1);
@@ -184,7 +198,7 @@ public sealed class RedisOutageReadTests
     [Fact]
     public async Task ErrorReplyToTheProbe_ClosesTheCircuit()
     {
-        using var host = new RedisOutageHost();
+        using var host = new RedisOutageHost { Connected = false };
         await host.OpenCircuitAsync(Ct);
         host.Time.Advance(TimeSpan.FromSeconds(10));
         host.Fault = ErrorReply;
@@ -214,7 +228,7 @@ public sealed class RedisOutageReadTests
     [Fact]
     public async Task BufferedStore_AfterAFault_ReadsAreMissesWithoutReachingRedis()
     {
-        using var host = new RedisOutageHost(buffered: true) { Fault = RedisOutageHost.Down };
+        using var host = new RedisOutageHost(buffered: true) { Connected = false, Fault = RedisOutageHost.Down };
 
         (await ReadMarkerAsync(host, 1)).Should().BeNull();
         (await ReadMarkerAsync(host, 2)).Should().BeNull();
@@ -226,7 +240,7 @@ public sealed class RedisOutageReadTests
     [Fact]
     public async Task CancelledRead_DoesNotOpenTheCircuit()
     {
-        using var host = new RedisOutageHost();
+        using var host = new RedisOutageHost { Connected = false };
         using var caller = new CancellationTokenSource();
         host.Store.ReadGate = new TaskCompletionSource().Task;
         var abandoned = host.Cache.GetFromSharedStoreAsync<bool?>(SoftDeletedUserCache.KeyFor(1), caller.Token);

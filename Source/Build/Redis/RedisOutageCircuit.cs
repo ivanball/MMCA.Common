@@ -60,15 +60,15 @@ internal sealed class RedisOutageCircuit
     }
 
     /// <summary>
-    /// Whether a write or a removal should be sent: as <see cref="ShouldAttempt"/>, and also while the
-    /// circuit is open as long as the client reports a connection. The circuit is a suspicion, and
-    /// these commands have no fallback that another replica would see.
+    /// Whether a command that has no equal fallback should be sent: as <see cref="ShouldAttempt"/>, and
+    /// also while the circuit is open as long as the client reports a connection. The open circuit is a
+    /// suspicion; a marker not read or a removal not sent is a wrong answer.
     /// </summary>
     /// <param name="connection">The Redis connection.</param>
     /// <param name="timeProvider">The clock.</param>
     /// <returns><see langword="true"/> to call Redis.</returns>
-    internal bool ShouldAttemptWrite(IConnectionMultiplexer connection, TimeProvider timeProvider) =>
-        ShouldAttempt(timeProvider) || connection.IsConnected;
+    internal bool ShouldAttemptWhenConnected(IConnectionMultiplexer connection, TimeProvider timeProvider) =>
+        connection.IsConnected || ShouldAttempt(timeProvider);
 
     /// <summary>Closes the circuit after Redis answered.</summary>
     internal void RecordSuccess()

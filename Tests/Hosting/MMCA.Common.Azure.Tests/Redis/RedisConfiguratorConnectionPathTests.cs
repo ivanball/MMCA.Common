@@ -61,7 +61,6 @@ public sealed class RedisConfiguratorConnectionPathTests
     {
         var options = ConfigurationOptions.Parse(RedisConnectionString);
         options.SyncTimeout = 2000;
-        options.AsyncTimeout = 2000;
         return options;
     }
 
