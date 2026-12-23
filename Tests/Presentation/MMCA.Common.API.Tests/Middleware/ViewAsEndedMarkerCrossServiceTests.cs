@@ -2,12 +2,19 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Security.Claims;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using MMCA.Common.API.Middleware;
+using MMCA.Common.Application.Auth.ViewAs;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure;
+using MMCA.Common.Shared.Auth;
+using Moq;
+using StackExchange.Redis;
 
 namespace MMCA.Common.API.Tests.Middleware;
 
@@ -53,12 +60,55 @@ public sealed class ViewAsEndedMarkerCrossServiceTests
             .Should().BeNull("another application's keyspace stays apart (SEC-Common-53)");
     }
 
+    // The guard promises to refuse when the marker cannot be read. A read the open circuit holds back is
+    // answered as a miss, so the guard cannot tell it from "not ended", while Redis holds the marker.
+    [Fact]
+    public async Task EndedView_IsStillRefused_WhileAFaultOfAnotherCommandHoldsReadsBack()
+    {
+        var database = new Mock<IDatabase>();
+        database.Setup(d => d.StringGetAsync(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>()))
+            .ThrowsAsync(new RedisTimeoutException(CommandFlags.None, "one slow command", CommandStatus.Sent));
+        var connection = new Mock<IConnectionMultiplexer>();
+        connection.Setup(c => c.GetDatabase(It.IsAny<int>(), It.IsAny<object?>())).Returns(database.Object);
+        connection.SetupGet(c => c.IsConnected).Returns(true);
+        await using var identity = BuildService("store-identity", Audience);
+        await using var sales = BuildService("store-sales", Audience, connection.Object);
+        var grantId = Guid.NewGuid();
+        await ViewAsEndedMarker.WriteAsync(identity, ViewAsPrincipal(), grantId, TestContext.Current.CancellationToken);
+        (await StatusOfAViewAsRequestAsync(sales, grantId)).Should().Be(StatusCodes.Status401Unauthorized, "Redis answers and holds the marker");
+
+        await sales.GetRequiredService<ICounterStore>().GetAsync("login:attempts:someone", TestContext.Current.CancellationToken);
+
+        (await StatusOfAViewAsRequestAsync(sales, grantId)).Should().Be(StatusCodes.Status401Unauthorized, "the marker is still there to be read");
+    }
+
+    private static async Task<int> StatusOfAViewAsRequestAsync(IServiceProvider service, Guid grantId)
+    {
+        var context = new DefaultHttpContext
+        {
+            RequestServices = service,
+            User = new ClaimsPrincipal(new ClaimsIdentity(
+                [
+                    .. ViewAsPrincipal().Claims,
+                    new Claim(AuthClaimTypes.Subject, "2"),
+                    new Claim(AuthClaimTypes.ViewAsActor, "1"),
+                    new Claim(AuthClaimTypes.ViewAsGrant, grantId.ToString()),
+                ],
+                "jwt")),
+        };
+        context.Request.Method = HttpMethods.Get;
+
+        await new ViewAsGuardMiddleware(_ => Task.CompletedTask).InvokeAsync(context, NullLogger<ViewAsGuardMiddleware>.Instance);
+
+        return context.Response.StatusCode;
+    }
+
     private static ClaimsPrincipal ViewAsPrincipal() =>
         new(new ClaimsIdentity(
             [new Claim("exp", DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture))],
             "jwt"));
 
-    private ServiceProvider BuildService(string applicationNamespace, string audience)
+    private ServiceProvider BuildService(string applicationNamespace, string audience, IConnectionMultiplexer? connection = null)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -71,6 +121,12 @@ public sealed class ViewAsEndedMarkerCrossServiceTests
         services.AddLogging();
         services.AddSingleton<IConfiguration>(configuration);
         services.AddSingleton<IDistributedCache>(_sharedRedis);
+        services.AddSingleton(Options.Create(new ViewAsSettings { Enabled = true, HostsGrantStore = false }));
+        if (connection is not null)
+        {
+            services.AddSingleton(connection);
+        }
+
         services.AddCaching(configuration);
         services.AddCommonHybridCache();
         return services.BuildServiceProvider();

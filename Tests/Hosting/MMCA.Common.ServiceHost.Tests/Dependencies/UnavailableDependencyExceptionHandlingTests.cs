@@ -66,6 +66,24 @@ public sealed class UnavailableDependencyExceptionHandlingTests
         logs.Errors.Should().ContainSingle().Which.Should().BeOfType<RpcException>();
     }
 
+    // Problem Details are written only to a client that accepts JSON; the status is owed to every client.
+    [Fact]
+    public async Task UnavailablePeer_ClientNotAcceptingJson_Answers503_LoggedOnceAsAnError()
+    {
+        var logs = new ErrorLog();
+        await using var app = await StartAsync(
+            Registration.ExceptionHandlersThenServer,
+            logs,
+            new RpcException(new Status(StatusCode.Unavailable, InternalDetail)));
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Accept.ParseAdd("text/csv");
+
+        using var response = await client.GetAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        logs.Errors.Should().ContainSingle();
+    }
+
     [Theory]
     [InlineData(typeof(BrokenCircuitException))]
     [InlineData(typeof(TimeoutRejectedException))]

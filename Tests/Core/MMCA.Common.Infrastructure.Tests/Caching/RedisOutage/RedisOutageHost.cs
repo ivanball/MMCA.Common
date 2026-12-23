@@ -67,6 +67,10 @@ internal sealed class RedisOutageHost : IDisposable
 
     public ICacheService Cache => _provider.GetRequiredService<ICacheService>();
 
+    /// <summary>The distributed cache the library reads, guarded by the circuit.</summary>
+    public IDistributedCache GuardedStore =>
+        _provider.GetRequiredKeyedService<IDistributedCache>(Infrastructure.Redis.OutageAwareDistributedCache.ServiceKey);
+
     public ICounterStore Counters => _provider.GetRequiredService<ICounterStore>();
 
     public IDistributedLock Lock => _provider.GetRequiredService<IDistributedLock>();
@@ -90,6 +94,27 @@ internal sealed class RedisOutageHost : IDisposable
         Fault = Down;
         await Counters.GetAsync("opens-the-circuit", cancellationToken);
         Fault = null;
+    }
+
+    /// <summary>
+    /// Makes this replica read the generation tokens <paramref name="writer"/> has written so far, each
+    /// after a short round trip, as two replicas of one service do over one Redis.
+    /// </summary>
+    public void ReadsGenerationsOf(RedisOutageHost writer)
+    {
+        var tokens = writer._database.Invocations
+            .Where(i => i.Method.Name == nameof(IDatabase.StringSetAsync)
+                && i.Arguments[0] is RedisKey key
+                && key.ToString().Contains("hcg:", StringComparison.Ordinal))
+            .ToDictionary(i => i.Arguments[0]!.ToString()!, i => (RedisValue)i.Arguments[1]!, StringComparer.Ordinal);
+
+        _database
+            .Setup(d => d.StringGetAsync(It.Is<RedisKey>(k => k.ToString().Contains("hcg:", StringComparison.Ordinal)), It.IsAny<CommandFlags>()))
+            .Returns(async (RedisKey key, CommandFlags _) =>
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System);
+                return Fault is { } failure ? throw failure : tokens.GetValueOrDefault(key.ToString());
+            });
     }
 
     public void Dispose() => _provider.Dispose();
