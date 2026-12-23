@@ -95,10 +95,11 @@ public sealed class UserAdminListSavedStateTests : BunitTestBase
         var cut = await OpenColdWithASavedSearchAsync(storageAnswersAfterTheCards: true);
 
         // The reader scrolls to the end of the cards, as often as the list offers more.
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < 10; i++)
         {
             var list = cut.FindComponent<MobileInfiniteScrollList<TestUser>>();
             await list.InvokeAsync(list.Instance.OnSentinelVisible);
+            await Task.Delay(50, Xunit.TestContext.Current.CancellationToken);
         }
 
         await EventuallyAsync(() => CardEmails(cut).Should().Equal(
@@ -169,7 +170,7 @@ public sealed class UserAdminListSavedStateTests : BunitTestBase
         await SearchAsync(page, Term);
         await ChooseSignedInAsync(page, "yes");
         await EventuallyAsync(() => _calls[^1].Filters.Should().ContainKey(SignedInKey).And.ContainKey("Email"));
-        await EventuallyAsync(() => State.GetState(Route)!.Filters.Should().Contain("search", Term, "the premise: the list remembers the search when the reader leaves"));
+        await EventuallyAsync(() => SavedSearchText.Should().Be(Term, "the premise: the list remembers the search when the reader leaves"));
 
         page = await OpenAnAccountAndComeBackAsync();
 
@@ -232,7 +233,7 @@ public sealed class UserAdminListSavedStateTests : BunitTestBase
 
         await SearchAsync(cut, "smith03@example.com");
 
-        await EventuallyAsync(() => State.GetState(Route)!.Filters["search"].Should().Be("smith03@example.com", "the tab still remembers it"));
+        await EventuallyAsync(() => SavedSearchText.Should().Be("smith03@example.com", "the tab still remembers it"));
         Navigation.History.Select(entry => entry.Uri).Should().NotContain(
             uri => uri.Contains("smith03", StringComparison.Ordinal), "an email address must not stay in the browser history");
     }
@@ -267,10 +268,12 @@ public sealed class UserAdminListSavedStateTests : BunitTestBase
         await EventuallyAsync(() => _calls.Should().NotBeEmpty().And.OnlyContain(call => call.Filters.ContainsKey("Email")));
         SearchText(cut).Should().Be(Term);
         await EventuallyAsync(() => new Uri(Navigation.Uri).Query.Should().NotContain(Term));
-        State.GetState(Route)!.Filters["search"].Should().Be(Term, "Back and refresh restore it from the tab");
+        SavedSearchText.Should().Be(Term, "Back and refresh restore it from the tab");
     }
 
     // -- Helpers --
+    private string? SavedSearchText => State.GetState(Route)?.Filters.GetValueOrDefault("search");
+
     private static ListPageState SavedSearch() =>
         new() { PageSize = 10, Filters = new Dictionary<string, string>(StringComparer.Ordinal) { ["search"] = Term } };
 
@@ -315,7 +318,7 @@ public sealed class UserAdminListSavedStateTests : BunitTestBase
         var cut = RenderList();
         await EventuallyAsync(() => CardEmails(cut).Should().HaveCount(10, "the premise: the cards loaded before the storage answered"));
         await AnswerSessionAsync(cut, SavedSearch());
-        await EventuallyAsync(() => State.GetState(Route)!.Filters.Should().ContainKey("search").WhoseValue.Should().Be(Term));
+        await EventuallyAsync(() => SavedSearchText.Should().Be(Term));
         return cut;
     }
 
