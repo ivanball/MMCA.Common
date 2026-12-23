@@ -122,6 +122,19 @@ public partial class UserAdminList<TUser>
     [Parameter] public Action<Dictionary<string, (string Operator, string Value)>>? InjectMobileFilters { get; set; }
 
     /// <summary>
+    /// Writes the app's <see cref="MobileFilters"/> choices into the list state saved with the search
+    /// text, under keys the app picks (any but <c>search</c>), so a choice survives leaving the list and
+    /// coming back. Read at save time; pair it with <see cref="RestoreMobileFilters"/>.
+    /// </summary>
+    [Parameter] public Action<Dictionary<string, string>>? SaveMobileFilters { get; set; }
+
+    /// <summary>
+    /// Takes back the choices <see cref="SaveMobileFilters"/> wrote, before the first fetch that uses
+    /// them. A key that is absent means no choice, so the app resets that filter.
+    /// </summary>
+    [Parameter] public Action<IReadOnlyDictionary<string, string>>? RestoreMobileFilters { get; set; }
+
+    /// <summary>
     /// The app's own delete call. When set, every row and card offers a Delete button behind the
     /// shared confirmation dialog; when null no delete is offered at all (account erasure is its own
     /// endpoint under its own authorization rule, so the framework does not assume one exists).

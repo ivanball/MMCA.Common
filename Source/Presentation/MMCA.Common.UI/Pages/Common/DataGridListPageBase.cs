@@ -211,6 +211,15 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
     protected virtual MobileInfiniteScrollList<TDto>? MobileListRef => null;
 
     /// <summary>
+    /// Opt-in switch that keeps what the user filters by (the page's own filters, the search text among
+    /// them, and the grid's column filters) out of the page address, for a list searched by personal data
+    /// such as an email address. Page, page size, sort and density stay in the address. The filters live
+    /// in the tab's saved state only, and a link that still carries them is honored once. Defaults to
+    /// <see langword="false"/>: the address carries the filters, so a link to the list shares them.
+    /// </summary>
+    protected virtual bool KeepFiltersOutOfUrl => false;
+
+    /// <summary>
     /// Opt-in switch for MudDataGrid row virtualization. Defaults to <see langword="false"/>, so every
     /// existing page keeps its pager and its <c>ServerData</c> binding untouched. A page that overrides
     /// this to <see langword="true"/> binds <c>Virtualize="true"</c>, <c>Height="@VirtualizedGridHeight"</c>,
