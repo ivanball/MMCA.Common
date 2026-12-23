@@ -73,6 +73,20 @@ public sealed class RedisConnectionTimeoutTests
         AssertTimeouts(BackplaneOptions(provider), asyncTimeout, FrameworkTimeout);
     }
 
+    // The library lets the asynchronous timeout follow the synchronous one, so the value counts for both.
+    [Theory]
+    [InlineData(4000)]
+    [InlineData(5000)]
+    public void OnlyASyncTimeoutInTheConnectionString_KeepsBothValues(int syncTimeout)
+    {
+        var connectionString = string.Create(CultureInfo.InvariantCulture, $"{Endpoint},syncTimeout={syncTimeout}");
+        using var client = Build(connectionString, builder => builder.AddRedisCaching());
+        using var backplane = Build(connectionString, AddBackplane);
+
+        AssertTimeouts(ClientOptions(client), syncTimeout, syncTimeout);
+        AssertTimeouts(BackplaneOptions(backplane), syncTimeout, syncTimeout);
+    }
+
     [Fact]
     public async Task HealthCheckOwnConnection_GivesUpAfterTheFrameworkTimeout()
     {

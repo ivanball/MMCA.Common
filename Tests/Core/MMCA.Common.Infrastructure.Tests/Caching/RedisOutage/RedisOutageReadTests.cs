@@ -13,6 +13,8 @@ public sealed class RedisOutageReadTests
 {
     private const string Markers = "user:deleted:";
 
+    private static RedisServerException ErrorReply { get; } = new(RedisErrorKind.WrongType, CommandFlags.None, "WRONGTYPE");
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
@@ -154,6 +156,70 @@ public sealed class RedisOutageReadTests
         (await host.Counters.GetAsync("login:attempts:someone", Ct)).Should().Be(0);
 
         host.CounterReads.Should().Be(0);
+    }
+
+    // The server answered, so there is no timeout to save the next caller from.
+    [Fact]
+    public async Task ErrorReplyToARead_DoesNotOpenTheCircuit()
+    {
+        using var host = new RedisOutageHost { Fault = ErrorReply };
+
+        (await ReadMarkerAsync(host, 1)).Should().BeNull();
+        await ReadMarkerAsync(host, 2);
+
+        host.Store.Reads(Markers).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ErrorReplyToALockAttempt_DoesNotOpenTheCircuit()
+    {
+        using var host = new RedisOutageHost { Fault = ErrorReply };
+        await FluentActions.Awaiting(() => TryLockAsync(host)).Should().ThrowAsync<RedisServerException>();
+
+        await ReadMarkerAsync(host, 1);
+
+        host.Store.Reads(Markers).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ErrorReplyToTheProbe_ClosesTheCircuit()
+    {
+        using var host = new RedisOutageHost();
+        await host.OpenCircuitAsync(Ct);
+        host.Time.Advance(TimeSpan.FromSeconds(10));
+        host.Fault = ErrorReply;
+        await ReadMarkerAsync(host, 1);
+        host.Fault = null;
+
+        await ReadMarkerAsync(host, 2);
+
+        host.Store.Reads(Markers).Should().Be(2, "an error reply is still an answer");
+    }
+
+    [Fact]
+    public async Task BufferedStore_KeepsItsBufferInterface()
+    {
+        using var writer = new RedisOutageHost(buffered: true);
+        using var reader = new RedisOutageHost(sharesStoreWith: writer, buffered: true);
+        await writer.Cache.SetAsync("report", "value", TimeSpan.FromMinutes(5), Ct);
+
+        (await reader.Cache.GetAsync<string>("report", Ct)).Should().Be("value");
+
+        writer.Store.Writes("report").Should().Be(1);
+        reader.Store.Reads("report").Should().Be(1);
+        writer.Store.ArraysExchanged.Should().BeEmpty("the library exchanges buffers with a store that takes them");
+        reader.Store.ArraysExchanged.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task BufferedStore_AfterAFault_ReadsAreMissesWithoutReachingRedis()
+    {
+        using var host = new RedisOutageHost(buffered: true) { Fault = RedisOutageHost.Down };
+
+        (await ReadMarkerAsync(host, 1)).Should().BeNull();
+        (await ReadMarkerAsync(host, 2)).Should().BeNull();
+
+        host.Store.Reads(Markers).Should().Be(1);
     }
 
     // -- Controls --

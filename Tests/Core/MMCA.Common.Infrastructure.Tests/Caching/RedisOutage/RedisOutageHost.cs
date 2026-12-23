@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,7 +20,7 @@ internal sealed class RedisOutageHost : IDisposable
     private readonly ServiceProvider _provider;
     private readonly Mock<IDatabase> _database = new();
 
-    public RedisOutageHost(bool withMultiplexer = true, bool warm = true, RedisOutageHost? sharesStoreWith = null)
+    public RedisOutageHost(bool withMultiplexer = true, bool warm = true, RedisOutageHost? sharesStoreWith = null, bool buffered = false)
     {
         _database.DefaultValueProvider = new RedisReplies(() => Fault);
         _database.Setup(d => d.IsConnected(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>())).Returns(() => Connected);
@@ -35,7 +36,9 @@ internal sealed class RedisOutageHost : IDisposable
             services.AddSingleton(connection.Object);
         }
 
-        Store = new RecordingStore(() => Fault, sharesStoreWith?.Store);
+        Store = buffered
+            ? new BufferedRecordingStore(() => Fault, sharesStoreWith?.Store)
+            : new RecordingStore(() => Fault, sharesStoreWith?.Store);
         services.AddSingleton<IDistributedCache>(Store);
         services.AddCaching();
         services.AddCommonHybridCache();
@@ -75,6 +78,8 @@ internal sealed class RedisOutageHost : IDisposable
     public int LockAttempts => Commands(nameof(IDatabase.StringSetAsync), "lock:");
 
     public int CounterReads => Commands(nameof(IDatabase.StringGetAsync), "ctr:");
+
+    public int CounterResets => Commands(nameof(IDatabase.KeyDeleteAsync), "ctr:");
 
     /// <summary>
     /// Opens the connection's circuit through the counter store, then lets Redis answer again. No
@@ -133,13 +138,17 @@ internal sealed class RedisOutageHost : IDisposable
     /// The distributed cache: a dictionary (the other replica's when shared) that records what was sent
     /// for each caller key.
     /// </summary>
-    internal sealed class RecordingStore(Func<Exception?> fault, RecordingStore? shared = null) : IDistributedCache
+    internal class RecordingStore(Func<Exception?> fault, RecordingStore? shared = null) : IDistributedCache
     {
         private readonly ConcurrentDictionary<string, byte[]> _entries = shared?._entries ?? new(StringComparer.Ordinal);
+        private readonly ConcurrentQueue<string> _arraysExchanged = new();
         private readonly ConcurrentQueue<(string Command, string Key)> _sent = new();
 
         /// <summary>When set, a read is recorded and then waits for it.</summary>
         public Task? ReadGate { get; set; }
+
+        /// <summary>The caller keys that went through the array members rather than the buffer ones.</summary>
+        public IReadOnlyCollection<string> ArraysExchanged => [.. _arraysExchanged.Where(k => k.Contains("hc:", StringComparison.Ordinal))];
 
         public int Reads(string key) => Count("get", key);
 
@@ -149,7 +158,13 @@ internal sealed class RedisOutageHost : IDisposable
 
         public byte[]? Get(string key) => throw new NotSupportedException();
 
-        public async Task<byte[]?> GetAsync(string key, CancellationToken token = default)
+        public Task<byte[]?> GetAsync(string key, CancellationToken token = default)
+        {
+            _arraysExchanged.Enqueue(key);
+            return ReadAsync(key, token);
+        }
+
+        protected async Task<byte[]?> ReadAsync(string key, CancellationToken token)
         {
             Send("get", key);
             if (ReadGate is { } gate)
@@ -175,7 +190,13 @@ internal sealed class RedisOutageHost : IDisposable
 
         public void Set(string key, byte[] value, DistributedCacheEntryOptions options) => throw new NotSupportedException();
 
-        public async Task SetAsync(string key, byte[] value, DistributedCacheEntryOptions options, CancellationToken token = default)
+        public Task SetAsync(string key, byte[] value, DistributedCacheEntryOptions options, CancellationToken token = default)
+        {
+            _arraysExchanged.Enqueue(key);
+            return WriteAsync(key, value);
+        }
+
+        protected async Task WriteAsync(string key, byte[] value)
         {
             await Task.CompletedTask;
             Send("set", key);
@@ -194,5 +215,32 @@ internal sealed class RedisOutageHost : IDisposable
         // The library reads its own bookkeeping keys as well, so only the caller's keys are counted.
         private int Count(string command, string key) =>
             _sent.Count(s => s.Command == command && s.Key.Contains(key, StringComparison.Ordinal));
+    }
+
+    /// <summary>The same store with the buffer interface the real Redis cache implements.</summary>
+    private sealed class BufferedRecordingStore(Func<Exception?> fault, RecordingStore? shared)
+        : RecordingStore(fault, shared), IBufferDistributedCache
+    {
+        public bool TryGet(string key, IBufferWriter<byte> destination) => throw new NotSupportedException();
+
+        public async ValueTask<bool> TryGetAsync(string key, IBufferWriter<byte> destination, CancellationToken token = default)
+        {
+            if (await ReadAsync(key, token) is not { } bytes)
+            {
+                return false;
+            }
+
+            destination.Write(bytes);
+            return true;
+        }
+
+        public void Set(string key, ReadOnlySequence<byte> value, DistributedCacheEntryOptions options) => throw new NotSupportedException();
+
+        public ValueTask SetAsync(
+            string key,
+            ReadOnlySequence<byte> value,
+            DistributedCacheEntryOptions options,
+            CancellationToken token = default) =>
+            new(WriteAsync(key, value.ToArray()));
     }
 }

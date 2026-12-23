@@ -63,6 +63,34 @@ public sealed class RedisOutageWriteTests
         host.Store.Reads("user:deleted:2").Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task CounterReset_CircuitOpen_IsSentOnlyWhileConnected(bool connected, int sent)
+    {
+        using var host = new RedisOutageHost();
+        await host.OpenCircuitAsync(Ct);
+        host.Connected = connected;
+
+        await host.Counters.ResetAsync("login:attempts:someone", Ct);
+
+        host.CounterResets.Should().Be(sent, "a skipped reset would leave a signed-in user near the lockout");
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task BufferedStore_Write_CircuitOpen_IsSentOnlyWhileConnected(bool connected, int sent)
+    {
+        using var host = new RedisOutageHost(buffered: true);
+        await host.OpenCircuitAsync(Ct);
+        host.Connected = connected;
+
+        await IgnoringRedisFaultAsync(() => host.Cache.SetAsync("report", "value", Ttl, Ct));
+
+        host.Store.Writes("report").Should().Be(sent);
+    }
+
     // -- Controls: the circuit is open, the client is connected again --
     [Fact]
     public async Task Write_CircuitOpenButConnected_IsSent()

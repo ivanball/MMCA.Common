@@ -12,6 +12,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.API;
 using MMCA.Common.Grpc;
+using Polly.CircuitBreaker;
+using Polly.Timeout;
 
 namespace MMCA.Common.ServiceHost.Tests.Dependencies;
 
@@ -64,6 +66,44 @@ public sealed class UnavailableDependencyExceptionHandlingTests
         logs.Errors.Should().ContainSingle().Which.Should().BeOfType<RpcException>();
     }
 
+    [Theory]
+    [InlineData(typeof(BrokenCircuitException))]
+    [InlineData(typeof(TimeoutRejectedException))]
+    public async Task PlainPipelineRejection_Answers503_LoggedOnceAsAnError(Type rejection)
+    {
+        var logs = new ErrorLog();
+        await using var app = await StartAsync(
+            Registration.ExceptionHandlersThenServer,
+            logs,
+            (Exception)Activator.CreateInstance(rejection)!);
+        using var client = app.GetTestClient();
+
+        using var response = await client.GetAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        logs.Errors.Should().ContainSingle().Which.Should().BeOfType(rejection);
+    }
+
+    [Theory]
+    [InlineData(Registration.ExceptionHandlersThenServer)]
+    [InlineData(Registration.ServerThenExceptionHandlers)]
+    [InlineData(Registration.ExceptionHandlersThenClient)]
+    [InlineData(Registration.ClientThenExceptionHandlers)]
+    public async Task AHostHandlerRegisteredEarlier_StillWins(Registration registration)
+    {
+        await using var app = await StartAsync(
+            registration,
+            new ErrorLog(),
+            new RpcException(new Status(StatusCode.Unavailable, InternalDetail)),
+            services => services.AddExceptionHandler<HostHandler>());
+        using var client = app.GetTestClient();
+
+        using var response = await client.GetAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+    }
+
     // -- Controls --
     [Theory]
     [InlineData(StatusCode.NotFound)]
@@ -105,7 +145,11 @@ public sealed class UnavailableDependencyExceptionHandlingTests
         context.Response.StatusCode.Should().NotBe(StatusCodes.Status503ServiceUnavailable);
     }
 
-    private static async Task<WebApplication> StartAsync(Registration registration, ErrorLog logs, Exception? exception)
+    private static async Task<WebApplication> StartAsync(
+        Registration registration,
+        ErrorLog logs,
+        Exception? exception,
+        Action<IServiceCollection>? registerFirst = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
         builder.WebHost.UseTestServer();
@@ -113,6 +157,7 @@ public sealed class UnavailableDependencyExceptionHandlingTests
         builder.Logging.AddProvider(logs);
 
         var services = builder.Services;
+        registerFirst?.Invoke(services);
         switch (registration)
         {
             case Registration.ExceptionHandlersThenServer:
@@ -144,6 +189,16 @@ public sealed class UnavailableDependencyExceptionHandlingTests
 
     /// <summary>A gRPC client that is registered and never called.</summary>
     public sealed class PeerClient(CallInvoker callInvoker) : ClientBase(callInvoker);
+
+    /// <summary>A host's own answer for an unavailable peer.</summary>
+    private sealed class HostHandler : IExceptionHandler
+    {
+        public ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+        {
+            httpContext.Response.StatusCode = StatusCodes.Status502BadGateway;
+            return ValueTask.FromResult(true);
+        }
+    }
 
     /// <summary>The exceptions the framework logged at Error.</summary>
     private sealed class ErrorLog : ILoggerProvider
