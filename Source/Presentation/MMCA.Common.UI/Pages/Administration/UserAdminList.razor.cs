@@ -122,6 +122,19 @@ public partial class UserAdminList<TUser>
     [Parameter] public Action<Dictionary<string, (string Operator, string Value)>>? InjectMobileFilters { get; set; }
 
     /// <summary>
+    /// Writes the app's <see cref="MobileFilters"/> choices into the list state saved with the search
+    /// text, under keys the app picks (any but <c>search</c>), so a choice survives leaving the list and
+    /// coming back. Read at save time; pair it with <see cref="RestoreMobileFilters"/>.
+    /// </summary>
+    [Parameter] public Action<Dictionary<string, string>>? SaveMobileFilters { get; set; }
+
+    /// <summary>
+    /// Takes back the choices <see cref="SaveMobileFilters"/> wrote, before the first fetch that uses
+    /// them. A key that is absent means no choice, so the app resets that filter.
+    /// </summary>
+    [Parameter] public Action<IReadOnlyDictionary<string, string>>? RestoreMobileFilters { get; set; }
+
+    /// <summary>
     /// The app's own delete call. When set, every row and card offers a Delete button behind the
     /// shared confirmation dialog; when null no delete is offered at all (account erasure is its own
     /// endpoint under its own authorization rule, so the framework does not assume one exists).
@@ -155,6 +168,13 @@ public partial class UserAdminList<TUser>
 
     /// <inheritdoc />
     protected override MudDataGrid<TUser>? GridRef => _dataGrid;
+
+    /// <inheritdoc />
+    protected override MobileInfiniteScrollList<TUser>? MobileListRef => _infiniteList;
+
+    /// <inheritdoc />
+    /// <remarks>Accounts are searched by email address, which must not stay in the browser history.</remarks>
+    protected override bool KeepFiltersOutOfUrl => true;
 
     /// <inheritdoc />
     /// <remarks>
@@ -220,12 +240,18 @@ public partial class UserAdminList<TUser>
         _currentUserId is null || !EqualityComparer<UserIdentifierType>.Default.Equals(user.Id, _currentUserId.Value);
 
     /// <inheritdoc />
-    protected override void SaveFilters(Dictionary<string, string> filters) =>
+    protected override void SaveFilters(Dictionary<string, string> filters)
+    {
+        SaveMobileFilters?.Invoke(filters);
         filters["search"] = _searchString;
+    }
 
     /// <inheritdoc />
-    protected override void RestoreFilters(IReadOnlyDictionary<string, string> filters) =>
+    protected override void RestoreFilters(IReadOnlyDictionary<string, string> filters)
+    {
         _searchString = filters.GetValueOrDefault("search") ?? string.Empty;
+        RestoreMobileFilters?.Invoke(filters);
+    }
 
     /// <summary>
     /// Reloads the active layout from its first page: the mobile card list on a phone, the grid

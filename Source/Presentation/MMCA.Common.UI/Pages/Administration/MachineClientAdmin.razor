@@ -36,10 +36,12 @@
 
     <ErrorSummary Result="_saveResult" Localizer="L" />
 
-    <MudTextField T="string" @bind-Value="_name" Label="@T("Field.Name")" Immediate="true"
-                  Required="true" Class="mb-2" data-testid="client-name" />
-    <MudTextField T="string" @bind-Value="_role" Label="@T("Field.Role")" HelperText="@T("Field.RoleHelp")"
-                  Immediate="true" Required="true" Class="mb-4" data-testid="client-role" />
+    <MudForm @ref="_form">
+        <MudTextField T="string" @bind-Value="_name" Label="@T("Field.Name")" Immediate="true"
+                      Required="true" Class="mb-2" data-testid="client-name" />
+        <MudTextField T="string" @bind-Value="_role" Label="@T("Field.Role")" HelperText="@T("Field.RoleHelp")"
+                      Immediate="true" Required="true" Class="mb-4" data-testid="client-role" />
+    </MudForm>
 
     <MudButton Variant="Variant.Filled" Color="Color.Primary"
                OnClick="CreateAsync" Disabled="_saving"
