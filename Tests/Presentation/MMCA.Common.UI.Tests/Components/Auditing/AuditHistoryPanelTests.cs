@@ -173,15 +173,36 @@ public sealed class AuditHistoryPanelTests : BunitTestBase
         when.Should().NotContain(BaseInstant.ToString("g", CultureInfo.CurrentCulture), "the UTC rendering is not shown");
     }
 
-    [Fact]
-    public void NullDisplayTimeZone_RendersUtc()
+    // The system name of the UTC zone is an English sentence on every platform the app runs on
+    // ("Coordinated Universal Time"), so the default zone shows the language-neutral "UTC".
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("es")]
+    public void NullDisplayTimeZone_RendersTheShortUtcLabel(string culture)
     {
-        var cut = RenderPanel(Serve([Entry(0)]));
+        var original = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+
+            var cut = RenderPanel(Serve([Entry(0)]));
+
+            cut.WaitForAssertion(() => cut.FindAll("tbody tr").Should().ContainSingle());
+            Cells(cut.Find("tbody tr"))[0].Should().Be($"{BaseInstant.ToString("g", CultureInfo.CurrentCulture)} UTC");
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+        }
+    }
+
+    [Fact]
+    public void UtcDisplayTimeZone_RendersTheShortUtcLabel()
+    {
+        var cut = RenderPanel(Serve([Entry(0)]), p => p.Add(c => c.DisplayTimeZone, TimeZoneInfo.Utc));
 
         cut.WaitForAssertion(() => cut.FindAll("tbody tr").Should().ContainSingle());
-        var when = Cells(cut.Find("tbody tr"))[0];
-        when.Should().Contain(BaseInstant.ToString("g", CultureInfo.CurrentCulture));
-        when.Should().Contain(TimeZoneInfo.Utc.StandardName);
+        Cells(cut.Find("tbody tr"))[0].Should().Be($"{BaseInstant.ToString("g", CultureInfo.CurrentCulture)} UTC");
     }
 
     [Fact]

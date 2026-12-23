@@ -493,4 +493,67 @@
   <data name="MudSnackbar_Close" xml:space="preserve">
     <value>Cerrar</value>
   </data>
+  <data name="MudBaseDatePicker_Year" xml:space="preserve">
+    <value>Año</value>
+  </data>
+  <data name="MudBreadcrumbs_Label" xml:space="preserve">
+    <value>Ruta de navegación</value>
+  </data>
+  <data name="MudColorPicker_Alpha" xml:space="preserve">
+    <value>Alfa</value>
+  </data>
+  <data name="MudColorPicker_Blue" xml:space="preserve">
+    <value>Azul</value>
+  </data>
+  <data name="MudColorPicker_Green" xml:space="preserve">
+    <value>Verde</value>
+  </data>
+  <data name="MudColorPicker_Hex" xml:space="preserve">
+    <value>Hexadecimal</value>
+  </data>
+  <data name="MudColorPicker_Hue" xml:space="preserve">
+    <value>Tono</value>
+  </data>
+  <data name="MudColorPicker_Lightness" xml:space="preserve">
+    <value>Luminosidad</value>
+  </data>
+  <data name="MudColorPicker_Red" xml:space="preserve">
+    <value>Rojo</value>
+  </data>
+  <data name="MudColorPicker_Saturation" xml:space="preserve">
+    <value>Saturación</value>
+  </data>
+  <data name="MudDataGrid_IsAnyOf" xml:space="preserve">
+    <value>es cualquiera de</value>
+  </data>
+  <data name="MudDataGrid_ReorderColumn" xml:space="preserve">
+    <value>Reordenar columna</value>
+  </data>
+  <data name="MudFormComponent_Required" xml:space="preserve">
+    <value>Obligatorio</value>
+  </data>
+  <data name="MudRating_Label" xml:space="preserve">
+    <value>Valoración</value>
+  </data>
+  <data name="MudSelect_SelectAll" xml:space="preserve">
+    <value>Seleccionar todo</value>
+  </data>
+  <data name="MudSplitButton_ToggleMenu" xml:space="preserve">
+    <value>Más opciones</value>
+  </data>
+  <data name="MudSplitButton_ToggleMenuFor" xml:space="preserve">
+    <value>Más opciones para {0}</value>
+  </data>
+  <data name="MudSplitPanel_ResizePanels" xml:space="preserve">
+    <value>Cambiar el tamaño de los paneles</value>
+  </data>
+  <data name="MudTable_SelectAllRows" xml:space="preserve">
+    <value>Seleccionar todas las filas</value>
+  </data>
+  <data name="MudTable_SelectGroup" xml:space="preserve">
+    <value>Seleccionar grupo</value>
+  </data>
+  <data name="MudTable_SelectRow" xml:space="preserve">
+    <value>Seleccionar fila</value>
+  </data>
 </root>

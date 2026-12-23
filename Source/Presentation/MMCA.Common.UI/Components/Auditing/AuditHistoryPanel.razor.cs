@@ -183,7 +183,10 @@ public partial class AuditHistoryPanel : IDisposable
     {
         var zone = DisplayTimeZone ?? TimeZoneInfo.Utc;
         var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(entry.ChangedOn, DateTimeKind.Utc), zone);
-        return $"{local.ToString("g", CultureInfo.CurrentCulture)} {zone.StandardName}";
+
+        // The system's own name for UTC is a long English phrase in every language of the app.
+        var zoneName = zone.Equals(TimeZoneInfo.Utc) ? "UTC" : zone.StandardName;
+        return $"{local.ToString("g", CultureInfo.CurrentCulture)} {zoneName}";
     }
 
     private string WhoText(AuditHistoryEntryDTO entry)

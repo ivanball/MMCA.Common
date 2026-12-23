@@ -67,9 +67,11 @@
         }
     });
 
-    // Close menu when a nav link is clicked (delegated)
+    // Close menu when a nav link is clicked (delegated). A group heading is a .mud-nav-link too, but it
+    // only expands or collapses its group, so the menu stays open for the rows it reveals.
     document.addEventListener('click', function (e) {
-        if (e.target.closest('.nav-scrollable a, .nav-scrollable .mud-nav-link')) {
+        var link = e.target.closest('.nav-scrollable a, .nav-scrollable .mud-nav-link');
+        if (link && !link.matches('.mud-nav-group > button')) {
             closeMenu();
         }
     });
