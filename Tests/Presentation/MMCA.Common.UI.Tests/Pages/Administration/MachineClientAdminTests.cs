@@ -185,6 +185,50 @@ public sealed class MachineClientAdminTests : BunitTestBase
         cut.Find("[data-testid=\"create-client\"]").TextContent.Should().NotContain(message);
     }
 
+    [Fact]
+    public async Task Creating_Succeeds_TheEmptiedFormShowsNoRequiredError()
+    {
+        var created = new MachineClientResponse(Guid.NewGuid(), "Report export", 5003, DateTime.UtcNow, null, null, null, HasSecondarySecret: false);
+        _clients.Setup(x => x.CreateAsync(It.IsAny<CreateMachineClientRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(new MachineClientSecretResponse(created, "new-secret")));
+        var cut = await RenderAndFillAsync();
+
+        await cut.Find("[data-testid=\"create-client-submit\"]").ClickAsync(new MouseEventArgs());
+
+        await EventuallyAsync(() => cut.FindAll("[data-testid=\"issued-client-secret\"]").Count.Should().Be(1));
+        cut.Find("input[data-testid='client-name']").GetAttribute("value").Should().BeNullOrEmpty();
+        cut.Find("input[data-testid='client-role']").GetAttribute("value").Should().BeNullOrEmpty();
+        cut.FindAll(".mud-input-error").Count.Should().Be(0, "the client was created, so nothing is missing");
+        cut.Find("[data-testid=\"create-client\"]").TextContent.Should().NotContain("Required");
+    }
+
+    [Fact]
+    public async Task Creating_AFieldEmptiedByHand_ShowsTheRequiredError()
+    {
+        var cut = await RenderAndFillAsync();
+
+        await cut.Find("input[data-testid='client-name']").InputAsync(new ChangeEventArgs { Value = string.Empty });
+        await cut.Find("input[data-testid='client-name']").BlurAsync(new FocusEventArgs());
+
+        await EventuallyAsync(() => cut.FindAll(".mud-input-error").Count.Should().BePositive());
+        cut.Find("[data-testid=\"create-client\"]").TextContent.Should().Contain("Required");
+    }
+
+    // Fills both fields the way a person does, leaving each one, so the form has validated them.
+    private async Task<IRenderedComponent<MachineClientAdmin>> RenderAndFillAsync()
+    {
+        var cut = RenderUnderTest<MachineClientAdmin>(_ => { });
+        await EventuallyAsync(() => cut.FindAll("[data-testid=\"client-row-name\"]").Count.Should().Be(2));
+        foreach (var (field, value) in new[] { ("client-name", "Report export"), ("client-role", "Reporter") })
+        {
+            await cut.Find($"input[data-testid='{field}']").InputAsync(new ChangeEventArgs { Value = value });
+            await cut.Find($"input[data-testid='{field}']").BlurAsync(new FocusEventArgs());
+        }
+
+        cut.FindAll(".mud-input-error").Count.Should().Be(0);
+        return cut;
+    }
+
     /// <summary>The component's own retry buttons, found by their localized label.</summary>
     private static IEnumerable<IElement> RetryButtons(
         IRenderedComponent<MachineClientAdmin> cut,

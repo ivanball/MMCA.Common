@@ -59,6 +59,10 @@
     --mmca-nav-hover-background: rgba(255, 255, 255, 0.08);
     --mmca-nav-active-background: rgba(66, 165, 245, 0.16);
     --mmca-sidebar-width: 220px;
+    /* The height the mobile header takes at the top of the screen: the 3.5rem brand row, plus the
+       status-bar spacer where a head renders one (the .status-bar-safe-area ~ * rule below). Whatever
+       starts under the header or fills the rest of the screen measures from this token. */
+    --mmca-mobile-header-height: 3.5rem;
     --mmca-divider: #E0E0E0;
     --mmca-content-max-width: 700px;
     --mmca-content-max-width-wide: 1200px;
@@ -157,6 +161,13 @@ html[data-mmca-theme="dark"]:not([data-mmca-interactive]) body {
     z-index: calc(var(--mud-zindex-drawer, 1100) - 1);
 }
 
+/* Everything after the spacer starts below it, so the header there ends lower by the spacer's height.
+   The sibling selector is what limits this to heads with a spacer: a web page can have a device inset
+   too, but its header starts at the very top. */
+.status-bar-safe-area ~ * {
+    --mmca-mobile-header-height: calc(3.5rem + max(env(safe-area-inset-top, 0px), var(--mmca-status-bar-fallback, 0px)));
+}
+
 /* Language-neutral loading placeholder inside #app: it shows before localization is available, so
    it carries no words. Blazor replaces it on the first render. */
 .host-loading-spinner {
@@ -218,6 +229,23 @@ a:focus-visible,
 .mud-menu-activator:focus-visible {
     outline: 2px solid var(--mud-palette-primary, var(--mmca-primary));
     outline-offset: 2px;
+}
+
+/* The same ring for the controls MudBlazor focuses in its own ways, where it too leaves only the hover
+   tint. In a checkbox, switch or radio the focused element is an invisible input inside the drawn icon
+   button, so the ring goes on the button around it; :has(:focus-visible), not :focus-within, which a
+   mouse click would match too. The switch thumb and the list and menu items sit in boxes that clip
+   their overflow, so their ring is drawn inside the edge. .mud-list-item-clickable is on clickable
+   list items and on menu items alike. */
+.mud-icon-button:has(:focus-visible) {
+    outline: 2px solid var(--mud-palette-primary, var(--mmca-primary));
+    outline-offset: 2px;
+}
+
+.mud-switch-base:has(:focus-visible),
+.mud-list-item-clickable:focus-visible {
+    outline: 2px solid var(--mud-palette-primary, var(--mmca-primary));
+    outline-offset: -2px;
 }
 
 /* The culture switcher's control is MudMenu's own activator wrapper (role=button, tabindex 0, Enter
@@ -352,9 +380,13 @@ h1:focus:not(:focus-visible) {
 /* MudDrawer (temporary) sits at z-index ~1300, its overlay at ~1299.
    On mobile the cart drawer goes full-width and obscures the snackbar
    container. Bump the snackbar z-index so it floats above the drawer. */
+/* The container also starts below the mobile header, in the whole range that shows it: a message can
+   stay until it is dismissed, and over the header it would take the taps meant for the bell and the
+   menu button. */
 /* The id half of the selector is what beats MudBlazor's own #mud-snackbar-container z-index. */
 @media (max-width: 1023.98px) {
     #mud-snackbar-container.mud-snackbar-location-top-center {
+        top: calc(var(--mmca-mobile-header-height, 3.5rem) + 0.5rem);
         z-index: var(--mmca-z-snackbar-mobile, 10000);
     }
 }

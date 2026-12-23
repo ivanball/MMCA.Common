@@ -1,8 +1,12 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
+using System.Security.Claims;
 using AwesomeAssertions;
+using MMCA.Common.Shared.Auth.Responses;
+using MMCA.Common.Tests.Shared.UI;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.Tokens;
+using MMCA.Common.UI.Tests.Infrastructure;
 using Moq;
 
 namespace MMCA.Common.UI.Tests.Services.Auth;
@@ -173,6 +177,116 @@ public sealed class SecureStoreTokenStorageServiceTests
         ended.Should().Be(1, "the shell signs out, and the router sends a protected page to sign-in");
         refresher.Verify(r => r.TryAcquireAccessTokenAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    // X-06: an organizer changes the user's role; the app's next renewal brings it, and the menu and
+    // pages must follow without a restart. The app's own refresher over the app's own storage.
+    [Theory]
+    [InlineData(ClaimTypes.Role, "Attendee", "Organizer")]
+    [InlineData(ClaimTypes.Role, "Organizer", "Attendee")]
+    [InlineData("permission", null, "users:view-as")]
+    [InlineData("speaker_id", null, "7f3c")]
+    public async Task GetAccessTokenAsync_WhenTheRenewedTokenCarriesOtherClaims_NotifiesTheAuthStateOnce(
+        string claimType,
+        string? before,
+        string? after)
+    {
+        var renewed = TokenStorageServiceTestsBase.CreateUserJwt(DateTime.UtcNow.AddMinutes(15), (claimType, after));
+        var store = new FakeSecureTokenStore(
+            TokenStorageServiceTestsBase.CreateUserJwt(DateTime.UtcNow.AddMinutes(-5), (claimType, before)),
+            StoredRefresh);
+        using var sut = new SecureStoreTokenStorageService(store, RenewingRefresher(store, renewed));
+        var provider = new JwtAuthenticationStateProvider(sut);
+        var observed = TokenStorageServiceTestsBase.Observe(sut, provider);
+
+        (await sut.GetAccessTokenAsync()).Should().Be(renewed);
+
+        store.AccessToken.Should().Be(renewed);
+        (await observed.SingleUserAsync()).FindFirst(claimType)?.Value.Should().Be(after);
+        (await provider.GetAuthenticationStateAsync()).User.FindFirst(claimType)?.Value.Should().Be(after);
+        observed.States.Should().ContainSingle("reading the state again is not another change");
+    }
+
+    [Fact]
+    public async Task GetAccessTokenAsync_WhenTheRenewedTokenSaysTheSameAboutTheUser_DoesNotNotify()
+    {
+        var renewed = TokenStorageServiceTestsBase.CreateUserJwt(DateTime.UtcNow.AddMinutes(15), (ClaimTypes.Role, "Organizer"));
+        var store = new FakeSecureTokenStore(
+            TokenStorageServiceTestsBase.CreateUserJwt(DateTime.UtcNow.AddMinutes(-5), (ClaimTypes.Role, "Organizer")),
+            StoredRefresh);
+        using var sut = new SecureStoreTokenStorageService(store, RenewingRefresher(store, renewed));
+        var observed = TokenStorageServiceTestsBase.Observe(sut, new JwtAuthenticationStateProvider(sut));
+
+        (await sut.GetAccessTokenAsync()).Should().Be(renewed);
+
+        observed.States.Should().BeEmpty("nothing a page shows depends on exp, iat, jti or sid");
+    }
+
+    [Fact]
+    public async Task ApiUnauthorized_WhenTheRefreshBringsOtherClaims_NotifiesTheAuthStateOnce()
+    {
+        var store = new FakeSecureTokenStore(
+            TokenStorageServiceTestsBase.CreateUserJwt(DateTime.UtcNow.AddMinutes(10), (ClaimTypes.Role, "Attendee")),
+            StoredRefresh);
+        using var sut = new SecureStoreTokenStorageService(store, RenewingRefresher(
+            store,
+            TokenStorageServiceTestsBase.CreateUserJwt(DateTime.UtcNow.AddMinutes(15), (ClaimTypes.Role, "Organizer"))));
+        var observed = TokenStorageServiceTestsBase.Observe(sut, new JwtAuthenticationStateProvider(sut));
+
+        using var invoker = new HttpMessageInvoker(new AuthDelegatingHandler(sut) { InnerHandler = new AnsweringHandler(HttpStatusCode.Unauthorized) });
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("https://api.test/profile"));
+        using var response = await invoker.SendAsync(request, TestContext.Current.CancellationToken);
+
+        (await observed.SingleUserAsync()).IsInRole("Organizer").Should().BeTrue();
+    }
+
+    // Most renewals start in the HTTP handler scope's own instance, and a scope that is gone must not hear them.
+    [Fact]
+    public async Task GetAccessTokenAsync_WhenAnotherInstanceRenews_NotifiesTheLiveAuthStateOnce_AndNoDisposedOne()
+    {
+        var store = new FakeSecureTokenStore(
+            TokenStorageServiceTestsBase.CreateUserJwt(DateTime.UtcNow.AddMinutes(-5), (ClaimTypes.Role, "Attendee")),
+            StoredRefresh);
+        var refresher = RenewingRefresher(
+            store,
+            TokenStorageServiceTestsBase.CreateUserJwt(DateTime.UtcNow.AddMinutes(15), (ClaimTypes.Role, "Organizer")));
+        var closedScope = new SecureStoreTokenStorageService(store, refresher);
+        var closed = TokenStorageServiceTestsBase.Observe(closedScope, new JwtAuthenticationStateProvider(closedScope));
+        closedScope.Dispose();
+        using var componentScope = new SecureStoreTokenStorageService(store, refresher);
+        using var handlerScope = new SecureStoreTokenStorageService(store, refresher);
+        var observed = TokenStorageServiceTestsBase.Observe(componentScope, new JwtAuthenticationStateProvider(componentScope));
+
+        await handlerScope.GetAccessTokenAsync();
+
+        (await observed.SingleUserAsync()).IsInRole("Organizer").Should().BeTrue();
+        closed.States.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SetAndClearTokens_LeaveTheReportToTheSignInAndTheSignOut()
+    {
+        var store = new FakeSecureTokenStore(
+            TokenStorageServiceTestsBase.CreateUserJwt(DateTime.UtcNow.AddMinutes(10), (ClaimTypes.Role, "Attendee")),
+            StoredRefresh);
+        using var sut = new SecureStoreTokenStorageService(store, Mock.Of<ISessionAwareTokenRefresher>());
+        var observed = TokenStorageServiceTestsBase.Observe(sut, new JwtAuthenticationStateProvider(sut));
+
+        await sut.SetTokensAsync(
+            TokenStorageServiceTestsBase.CreateUserJwt(DateTime.UtcNow.AddMinutes(10), (ClaimTypes.Role, "Organizer")),
+            "new-refresh");
+        await sut.ClearTokensAsync();
+
+        observed.States.Should().BeEmpty("AuthUIService reports both, so a second report here would double them");
+    }
+
+    /// <summary>The app's refresher against an API that answers every refresh with <paramref name="renewed"/>.</summary>
+    private static DirectApiTokenRefresher RenewingRefresher(FakeSecureTokenStore store, string renewed) =>
+        new(
+            new StubHttpClientFactory(new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new AuthenticationResponse(renewed, "rotated-refresh", DateTime.UtcNow.AddMinutes(15))),
+            })),
+            store);
 
     private static string CreateUniqueJwt(DateTime expires) =>
         new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(

@@ -1,0 +1,69 @@
+@page "/interaction"
+@using MMCA.Common.UI.Common.Interfaces
+@inject IToastService Toasts
+
+<PageTitle>Interaction</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="py-4">
+    <PageHeader Title="Interaction Gallery" />
+
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mt-6 mb-2">Pinned messages</MudText>
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="ShowActionToast" data-testid="show-action-toast">
+        Show pinned action message
+    </MudButton>
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="ShowPersistentToast" data-testid="show-persistent-toast">
+        Show pinned announcement
+    </MudButton>
+    <MudText data-testid="action-count">Actions run: @_actionsRun</MudText>
+
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mt-6 mb-2">Selection controls</MudText>
+    <MudPaper Outlined="true" Class="pa-2">
+        <div data-testid="focus-checkbox">
+            <MudCheckBox @bind-Value="_checked" Color="Color.Primary" Label="Sample checkbox" />
+        </div>
+        <div data-testid="focus-switch">
+            <MudSwitch @bind-Value="_switched" Color="Color.Primary" Label="Sample switch" />
+        </div>
+        <div data-testid="focus-radio">
+            <MudRadioGroup @bind-Value="_choice">
+                <MudRadio Value="1" Color="Color.Primary">First choice</MudRadio>
+                <MudRadio Value="2" Color="Color.Primary">Second choice</MudRadio>
+            </MudRadioGroup>
+        </div>
+    </MudPaper>
+
+    <MudText Typo="Typo.h5" HtmlTag="h2" Class="mt-6 mb-2">List and menu</MudText>
+    <MudPaper Outlined="true" Class="pa-2">
+        <div data-testid="focus-list">
+            <MudList T="string">
+                <MudListItem T="string" Text="First list item" OnClick="@(static () => { })" />
+                <MudListItem T="string" Text="Second list item" OnClick="@(static () => { })" />
+            </MudList>
+        </div>
+        <div data-testid="focus-menu">
+            <MudMenu Label="Sample menu" Variant="Variant.Outlined">
+                <MudMenuItem Label="First menu item" />
+                <MudMenuItem Label="Second menu item" />
+            </MudMenu>
+        </div>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private bool _checked;
+    private bool _switched;
+    private int _choice = 1;
+    private int _actionsRun;
+
+    private void ShowActionToast() =>
+        Toasts.ShowAction("A poll is open", "Vote now", RunActionAsync, requireInteraction: true);
+
+    private void ShowPersistentToast() =>
+        Toasts.ShowPersistent("Room change", "The next talk moved to the main hall, on the second floor next to the registration desk.");
+
+    private Task RunActionAsync()
+    {
+        _actionsRun++;
+        return InvokeAsync(StateHasChanged);
+    }
+}

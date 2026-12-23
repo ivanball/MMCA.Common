@@ -466,7 +466,7 @@ public abstract class OAuthControllerBase(
     private static string GetErrorCode(IReadOnlyList<Error> errors) =>
         errors.Count > 0 ? errors[0].Code : "unknown";
 
-    private ChallengeResult ChallengeProvider(string scheme, Uri? returnUrl, string? clientState)
+    private RegisteredSchemeChallengeResult ChallengeProvider(string scheme, Uri? returnUrl, string? clientState)
     {
         var properties = new AuthenticationProperties
         {
@@ -485,7 +485,7 @@ public abstract class OAuthControllerBase(
                 [CodeChallengeItemKey] = ReadCodeChallenge(),
             }
         };
-        return Challenge(properties, scheme);
+        return new RegisteredSchemeChallengeResult(scheme, properties);
     }
 
     /// <summary>

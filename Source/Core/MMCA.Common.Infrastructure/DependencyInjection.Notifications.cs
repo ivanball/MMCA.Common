@@ -10,6 +10,7 @@ using MMCA.Common.Infrastructure.Configuration;
 using MMCA.Common.Infrastructure.Context;
 using MMCA.Common.Infrastructure.Notifications.Live;
 using MMCA.Common.Infrastructure.Notifications.Push;
+using MMCA.Common.Redis;
 using StackExchange.Redis;
 
 namespace MMCA.Common.Infrastructure;
@@ -79,10 +80,13 @@ public static partial class DependencyInjection
                 // application by default and needs no configuration.
                 var channelPrefix = ApplicationNamespace.Resolve(configuration, environment: null);
                 signalRBuilder.AddStackExchangeRedis(redisConnectionString, options =>
-                    options.Configuration.ChannelPrefix = RedisChannel.Literal(channelPrefix));
+                {
+                    RedisTimeoutDefaults.Apply(options.Configuration, redisConnectionString);
+                    options.Configuration.ChannelPrefix = RedisChannel.Literal(channelPrefix);
+                });
 
                 // Every registered IRedisConfigurationOptionsConfigurator runs on the backplane's
-                // options before it connects; with none registered the options are untouched.
+                // options before it connects, after the framework's timeouts.
                 services.AddOptions<RedisOptions>()
                     .PostConfigure<IEnumerable<IRedisConfigurationOptionsConfigurator>>(static (options, configurators) =>
                     {

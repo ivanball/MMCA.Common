@@ -769,8 +769,12 @@ MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.MobileFilters.set -> vo
 MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.OnDelete.get -> System.Func<TUser, System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!>?
 MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.OnDelete.set -> void
 MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.ReloadAsync() -> System.Threading.Tasks.Task!
+MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.RestoreMobileFilters.get -> System.Action<System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>?
+MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.RestoreMobileFilters.set -> void
 MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.RoleLabel.get -> System.Func<string!, string!>?
 MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.RoleLabel.set -> void
+MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.SaveMobileFilters.get -> System.Action<System.Collections.Generic.Dictionary<string!, string!>!>?
+MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.SaveMobileFilters.set -> void
 MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.ShowSearch.get -> bool
 MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.ShowSearch.set -> void
 MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.Sortable.get -> bool
@@ -1237,6 +1241,7 @@ MMCA.Common.UI.Services.Auth.Tokens.ISessionAwareTokenRefresher.TryAcquireAccess
 MMCA.Common.UI.Services.Auth.Tokens.ISessionAwareTokenStorage
 MMCA.Common.UI.Services.Auth.Tokens.ISessionAwareTokenStorage.RenewRejectedAccessTokenAsync(string! rejectedAccessToken) -> System.Threading.Tasks.Task<string?>!
 MMCA.Common.UI.Services.Auth.Tokens.ISessionAwareTokenStorage.SessionEnded -> System.EventHandler?
+MMCA.Common.UI.Services.Auth.Tokens.ISessionAwareTokenStorage.UserClaimsChanged -> System.EventHandler<MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs!>?
 MMCA.Common.UI.Services.Auth.Tokens.ITokenRefresher
 MMCA.Common.UI.Services.Auth.Tokens.ITokenRefresher.AcquireAccessTokenAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
 MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService
@@ -1245,6 +1250,9 @@ MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService.GetAccessTokenAsync() -
 MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService.GetRefreshTokenAsync() -> System.Threading.Tasks.Task<string?>!
 MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService.SetTokensAsync(string! accessToken, string! refreshToken) -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Services.Auth.Tokens.JwtTokenInfo
+MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs
+MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs.AccessToken.get -> string!
+MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs.UserClaimsChangedEventArgs(string! accessToken) -> void
 MMCA.Common.UI.Services.Auth.Tokens.SameOriginProxyTokenRefresher
 MMCA.Common.UI.Services.Auth.Tokens.SameOriginProxyTokenRefresher.AcquireAccessTokenAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
 MMCA.Common.UI.Services.Auth.Tokens.SameOriginProxyTokenRefresher.SameOriginProxyTokenRefresher(Microsoft.JSInterop.IJSRuntime! jsRuntime) -> void
@@ -1258,6 +1266,7 @@ MMCA.Common.UI.Services.Auth.Tokens.SecureStoreTokenStorageService.RenewRejected
 MMCA.Common.UI.Services.Auth.Tokens.SecureStoreTokenStorageService.SecureStoreTokenStorageService(MMCA.Common.UI.Services.Auth.Tokens.ISecureTokenStore! store, MMCA.Common.UI.Services.Auth.Tokens.ITokenRefresher! tokenRefresher, MMCA.Common.UI.Services.Auth.Devices.IDeviceMetadataReporter? deviceMetadataReporter = null, Microsoft.Extensions.Logging.ILogger<MMCA.Common.UI.Services.Auth.Tokens.SecureStoreTokenStorageService!>? logger = null) -> void
 MMCA.Common.UI.Services.Auth.Tokens.SecureStoreTokenStorageService.SessionEnded -> System.EventHandler?
 MMCA.Common.UI.Services.Auth.Tokens.SecureStoreTokenStorageService.SetTokensAsync(string! accessToken, string! refreshToken) -> System.Threading.Tasks.Task!
+MMCA.Common.UI.Services.Auth.Tokens.SecureStoreTokenStorageService.UserClaimsChanged -> System.EventHandler<MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs!>?
 MMCA.Common.UI.Services.Auth.Tokens.TokenAcquisition
 MMCA.Common.UI.Services.Auth.Tokens.TokenAcquisition.AccessToken.get -> string?
 MMCA.Common.UI.Services.Auth.Tokens.TokenAcquisition.IsUnavailable.get -> bool
@@ -1269,6 +1278,7 @@ MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.GetRefreshTokenAsync
 MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.RenewRejectedAccessTokenAsync(string! rejectedAccessToken) -> System.Threading.Tasks.Task<string?>!
 MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.SessionEnded -> System.EventHandler?
 MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.SetTokensAsync(string! accessToken, string! refreshToken) -> System.Threading.Tasks.Task!
+MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.UserClaimsChanged -> System.EventHandler<MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs!>?
 MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.WasmTokenStorageService(MMCA.Common.UI.Services.Auth.ISessionCookieSync! sessionCookieSync, MMCA.Common.UI.Services.Auth.Tokens.ITokenRefresher! tokenRefresher, System.TimeProvider? timeProvider) -> void
 MMCA.Common.UI.Services.Auth.Transitions.IIdentityTransitionParticipant
 MMCA.Common.UI.Services.Auth.Transitions.IIdentityTransitionParticipant.OnIdentityTransitionAsync(MMCA.Common.UI.Services.Auth.Transitions.IdentityTransition transition, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
@@ -2045,6 +2055,8 @@ override MMCA.Common.UI.Pages.Administration.RoleAdminList.OnInitializedAsync() 
 override MMCA.Common.UI.Pages.Administration.SupportAccessLog.OnAfterRenderAsync(bool firstRender) -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Pages.Administration.SupportAccessLog.OnInitializedAsync() -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.GridRef.get -> MudBlazor.MudDataGrid<TUser>?
+override MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.KeepFiltersOutOfUrl.get -> bool
+override MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.MobileListRef.get -> MMCA.Common.UI.Components.Lists.MobileInfiniteScrollList<TUser>?
 override MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.OnInitializedAsync() -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.OnParametersSet() -> void
 override MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.RestoreFilters(System.Collections.Generic.IReadOnlyDictionary<string!, string!>! filters) -> void
@@ -2067,6 +2079,7 @@ override MMCA.Common.UI.Pages.Common.CreateSubmitOptions.ToString() -> string!
 override MMCA.Common.UI.Pages.Common.DataGridListPageBase<TDto>.OnAfterRenderAsync(bool firstRender) -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Pages.Common.DataGridListPageBase<TDto>.OnInitialized() -> void
 override MMCA.Common.UI.Pages.Common.DetailPageBase.Dispose(bool disposing) -> void
+override MMCA.Common.UI.Pages.Common.DetailPageBase.SetParametersAsync(Microsoft.AspNetCore.Components.ParameterView parameters) -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Pages.Forbidden.OnParametersSetAsync() -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Pages.Home.OnInitialized() -> void
 override MMCA.Common.UI.Pages.Notifications.NotificationInbox.OnAfterRenderAsync(bool firstRender) -> System.Threading.Tasks.Task!
@@ -2270,6 +2283,7 @@ virtual MMCA.Common.UI.Pages.Auth.TwoFactor.TwoFactorAccount.Dispose(bool dispos
 virtual MMCA.Common.UI.Pages.Common.CancellablePageBase.Dispose(bool disposing) -> void
 virtual MMCA.Common.UI.Pages.Common.DataGridListPageBase<TDto>.Dispose(bool disposing) -> void
 virtual MMCA.Common.UI.Pages.Common.DataGridListPageBase<TDto>.GridRef.get -> MudBlazor.MudDataGrid<TDto>?
+virtual MMCA.Common.UI.Pages.Common.DataGridListPageBase<TDto>.KeepFiltersOutOfUrl.get -> bool
 virtual MMCA.Common.UI.Pages.Common.DataGridListPageBase<TDto>.MobileListRef.get -> MMCA.Common.UI.Components.Lists.MobileInfiniteScrollList<TDto>?
 virtual MMCA.Common.UI.Pages.Common.DataGridListPageBase<TDto>.OnBeforeFetchAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 virtual MMCA.Common.UI.Pages.Common.DataGridListPageBase<TDto>.OnMobileDataRequestedAsync() -> System.Threading.Tasks.Task!

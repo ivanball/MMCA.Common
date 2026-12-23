@@ -1,8 +1,10 @@
 using Grpc.Net.ClientFactory;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http.Resilience;
 using MMCA.Common.Grpc.Interceptors;
+using MMCA.Common.Grpc.Middleware;
 using MMCA.Common.Grpc.Resilience;
 using MMCA.Common.Shared.Resilience;
 
@@ -26,6 +28,12 @@ namespace MMCA.Common.Grpc;
 /// </remarks>
 public static class DependencyInjection
 {
+    /// <summary>
+    /// The framework's catch-all, which must stay the last handler asked. Named because it lives in
+    /// MMCA.Common.API, a package this one does not reference.
+    /// </summary>
+    private const string CatchAllHandlerName = "MMCA.Common.API.Middleware.GlobalExceptionHandler";
+
     extension(IServiceCollection services)
     {
         /// <summary>
@@ -33,7 +41,8 @@ public static class DependencyInjection
         /// <see cref="GrpcResultExceptionInterceptor"/> for translating <c>Result</c> failures
         /// to <c>RpcException</c>, server reflection so tools like grpcurl can introspect the
         /// schema, and <see cref="HttpResilienceDefaults.GrpcMaxMessageSize"/> as the receive and send
-        /// message-size limit.
+        /// message-size limit. A request that fails because a service it calls is unavailable answers
+        /// 503 (<see cref="UnavailableDependencyExceptionHandler"/>).
         /// </summary>
         /// <returns>The service collection for chaining.</returns>
         public IServiceCollection AddGrpcServiceDefaults()
@@ -52,6 +61,7 @@ public static class DependencyInjection
             });
 
             services.AddGrpcReflection();
+            AddUnavailableDependencyHandler(services);
             return services;
         }
 
@@ -124,6 +134,7 @@ public static class DependencyInjection
             services.TryAddTransient<JwtForwardingClientInterceptor>();
             services.TryAddSingleton<GrpcDefaultDeadlineInterceptor>();
             services.TryAddTransient<GrpcDeadlineObserverHandler>();
+            AddUnavailableDependencyHandler(services);
 
 #pragma warning disable S5332 // Deliberate h2c (HTTP/2 cleartext) gRPC transport for in-cluster service-to-service calls; see the class-level extraction boundary remarks
             var builder = services.AddGrpcClient<TClient>(options =>
@@ -229,5 +240,36 @@ public static class DependencyInjection
             builder.AddHttpMessageHandler<GrpcDeadlineObserverHandler>();
             return builder;
         }
+    }
+
+    /// <summary>
+    /// Registers the 503 mapping once. Handlers are asked in registration order, so it goes in front of
+    /// the framework's catch-all when that one is registered already, and behind a host's own handlers.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    private static void AddUnavailableDependencyHandler(IServiceCollection services)
+    {
+        var handler = ServiceDescriptor.Singleton<IExceptionHandler, UnavailableDependencyExceptionHandler>();
+        var catchAll = services.Count;
+        for (var i = services.Count - 1; i >= 0; i--)
+        {
+            if (services[i].IsKeyedService || services[i].ServiceType != typeof(IExceptionHandler))
+            {
+                continue;
+            }
+
+            if (services[i].ImplementationType == typeof(UnavailableDependencyExceptionHandler))
+            {
+                return;
+            }
+
+            if (services[i].ImplementationType?.FullName == CatchAllHandlerName)
+            {
+                catchAll = i;
+            }
+        }
+
+        services.AddProblemDetails();
+        services.Insert(catchAll, handler);
     }
 }

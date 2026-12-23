@@ -52,6 +52,11 @@ public sealed class ViewAsSettings
     /// Gets how long a grant row is kept after it was issued, in days. The rows are the audit record
     /// of staff access; the default of 90 matches the field-level audit trail's retention.
     /// </summary>
+    /// <remarks>
+    /// The daily cleanup that <c>AddAuditTrail</c> registers deletes older rows, so the host needs that
+    /// call plus <c>AddScheduledJobs</c> and <c>Scheduler:Enabled</c>; the trail itself may stay off.
+    /// Without them, older rows are deleted only when somebody starts the next view.
+    /// </remarks>
     [Range(1, 3650)]
     public int RetentionDays { get; init; } = 90;
 

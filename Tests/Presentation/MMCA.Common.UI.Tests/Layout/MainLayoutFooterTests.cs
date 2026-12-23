@@ -41,7 +41,7 @@ public sealed class MainLayoutFooterTests : BunitTestBase
 
         var links = cut.FindAll("footer .app-footer-links a");
         links.Select(a => a.GetAttribute("href")).Should().BeEquivalentTo(TermsUrl, PrivacyUrl);
-        cut.Find("footer").TextContent.Should().Contain("Terms of Service").And.Contain("Privacy Policy")
+        cut.Find("footer").TextContent.Should().Contain("Terms of Use").And.Contain("Privacy Policy")
             .And.NotContain("Code of Conduct");
     }
 

@@ -24,7 +24,15 @@
                   Variant="Variant.Outlined" Class="mb-2 mmca-search-field" />
 }
 
-@if (IsMobile)
+@if (!IsLayoutKnown)
+{
+    @* The viewport has not answered yet, so IsMobile is only its default: hold both layouts back
+       behind the shared viewport-high placeholder and fetch nothing until it does. *@
+    <div class="list-layout-pending">
+        <PageLoadingState />
+    </div>
+}
+else if (IsMobile)
 {
     @MobileFilters
     <MobileInfiniteScrollList TItem="TUser"

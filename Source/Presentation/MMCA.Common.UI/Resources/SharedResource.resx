@@ -815,7 +815,7 @@
     <value>Legal</value>
   </data>
   <data name="Legal.TermsOfService" xml:space="preserve">
-    <value>Terms of Service</value>
+    <value>Terms of Use</value>
   </data>
   <data name="Legal.PrivacyPolicy" xml:space="preserve">
     <value>Privacy Policy</value>
@@ -833,7 +833,7 @@
     <value>and to follow the</value>
   </data>
   <data name="Auth.Register.AcceptTerms.Required" xml:space="preserve">
-    <value>You must accept the Terms of Service to register.</value>
+    <value>You must accept the Terms of Use to register.</value>
   </data>
   <data name="Legal.Gate.Title.First" xml:space="preserve">
     <value>Please review our terms</value>

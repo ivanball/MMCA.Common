@@ -242,12 +242,12 @@ public abstract class AuthControllerBase(
     }
 
     /// <summary>
-    /// Signs out the calling device only: revokes the refresh session named by the access token's own
-    /// <c>sid</c> claim, so the same account stays signed in on its other devices. A token minted before
-    /// <c>sid</c> shipped names no session, and then every session is revoked, as <see cref="RevokeAsync"/> does.
+    /// Signs out the calling device only: ends the sign-in of the refresh session named by the access
+    /// token's own <c>sid</c> claim, rotated away since or not, and leaves the account's other devices
+    /// signed in. A token without <c>sid</c> revokes every session, as <see cref="RevokeAsync"/> does.
     /// </summary>
     /// <remarks>
-    /// A session that is already revoked, or no longer exists, answers 204 like a fresh revoke: the
+    /// A sign-in that already ended, or no longer exists, answers 204 like a fresh revoke: the
     /// device is signed out either way, and a sign-out is never a failure to show the user.
     /// </remarks>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -443,15 +443,15 @@ public abstract class AuthControllerBase(
     }
 
     /// <summary>
-    /// Signs one device out: revokes the caller's session with this identifier.
+    /// Signs one device out: ends the sign-in the caller's session with this identifier belongs to.
     /// </summary>
     /// <remarks>
     /// The session is named in the route rather than by its refresh token, so a client can sign out a
     /// device it does not hold the token for (which is the whole point of a device list). Ownership is
     /// enforced in the store query, so another account's session id answers 404 exactly as a
-    /// nonexistent one does. Revoking an already-revoked session also answers 404 (code
-    /// <c>Auth.SessionAlreadyRevoked</c>) and writes nothing, so the device list can say the device was
-    /// already signed out rather than claim this click signed it out.
+    /// nonexistent one does. A session since rotated away still signs its device out. A sign-in that
+    /// already ended also answers 404 (code <c>Auth.SessionAlreadyRevoked</c>) and writes nothing, so
+    /// the device list can say so rather than claim this click signed the device out.
     /// </remarks>
     /// <param name="sessionId">The session to revoke.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

@@ -15,7 +15,7 @@ namespace MMCA.Common.UI.Pages.Common;
 /// </remarks>
 public abstract class CancellablePageBase : ComponentBase, IDisposable
 {
-    private readonly CancellationTokenSource _cts = new();
+    private CancellationTokenSource _cts = new();
     private bool _disposed;
 
     /// <summary>
@@ -25,6 +25,24 @@ public abstract class CancellablePageBase : ComponentBase, IDisposable
     /// already-cancelled token and never throws.
     /// </summary>
     protected CancellationToken PageToken => _cts.LifetimeToken();
+
+    /// <summary>
+    /// Cancels the work started under the current <see cref="PageToken"/> and hands out a fresh token
+    /// from here on, for a page instance that goes on to show something else. No-op once disposed.
+    /// </summary>
+    private protected void RenewPageToken()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        // Swapped first, so a continuation that runs inside the cancel already reads the new token.
+        var previous = _cts;
+        _cts = new CancellationTokenSource();
+        previous.Cancel();
+        previous.Dispose();
+    }
 
     /// <inheritdoc />
     public void Dispose()

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
+using MMCA.Common.Infrastructure.Redis;
 using StackExchange.Redis;
 
 namespace MMCA.Common.Infrastructure.Caching;
@@ -94,7 +95,7 @@ internal sealed partial class CachePrefixGenerations
     /// <summary>Remembered tokens are swept for long-expired entries once per this many inserts.</summary>
     private const int SweepInterval = 1024;
 
-    private readonly IConnectionMultiplexer? _redis;
+    private readonly RedisOutageGuard? _redis;
     private readonly CacheKeyNamespace _keys;
     private readonly long _localDurationMs;
     private readonly long _retentionMs;
@@ -125,7 +126,7 @@ internal sealed partial class CachePrefixGenerations
     /// <param name="localDuration">How long a token read from Redis may be reused before it is refreshed.</param>
     /// <param name="logger">Receives the warnings this class raises.</param>
     public CachePrefixGenerations(
-        IConnectionMultiplexer? redis,
+        RedisOutageGuard? redis,
         CacheKeyNamespace keys,
         TimeSpan localDuration,
         ILogger logger)
@@ -213,9 +214,8 @@ internal sealed partial class CachePrefixGenerations
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     /// <remarks>
-    /// A failed Redis write propagates after the local adoption, so this process has already
-    /// stopped serving the prefix; the caching command decorator logs it and never fails the
-    /// committed command over it.
+    /// A failed Redis write propagates after the local adoption: this process already stopped serving
+    /// the prefix, and the caching command decorator logs it and never fails the committed command.
     /// </remarks>
     public async Task InvalidateAsync(string prefix, CancellationToken cancellationToken)
     {
@@ -237,7 +237,7 @@ internal sealed partial class CachePrefixGenerations
         // Local first: even if the write below fails, this process stops serving the prefix, and the
         // new token is the last-known fallback should Redis stay unreachable.
         Remember(prefix, token, snapshot: long.MaxValue, fromInvalidation: true);
-        await _redis.GetDatabase().StringSetAsync(GenerationKey(prefix), token).ConfigureAwait(false);
+        await _redis.SendAsync(() => _redis.Database.StringSetAsync(GenerationKey(prefix), token), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -338,7 +338,7 @@ internal sealed partial class CachePrefixGenerations
         string token;
         try
         {
-            var stored = await _redis!.GetDatabase().StringGetAsync(GenerationKey(boundary)).ConfigureAwait(false);
+            var stored = await _redis!.SendAsync(() => _redis.Database.StringGetAsync(GenerationKey(boundary))).ConfigureAwait(false);
             token = stored.IsNullOrEmpty ? string.Empty : stored.ToString();
         }
         catch (OperationCanceledException ex)

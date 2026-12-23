@@ -1,3 +1,4 @@
+using AwesomeAssertions.Execution;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -57,6 +58,33 @@ public abstract class BunitTestBase : BunitComponentTestBase
         // called by BunitComponentTestBase over the MudBlazor services it registers), so a component
         // test exercises the real Mud-backed path with no registration here. A test that asserts on
         // toasts (or answers a confirm) registers its own double: last registration wins.
+    }
+
+    /// <summary>
+    /// Polls <paramref name="assertion"/> on the renderer's dispatcher until it holds, for up to about
+    /// 3 s, and then lets its own failure through. Unlike bUnit's WaitForAssertion it does not wait for a
+    /// render, so it suits state that moves without one: the page address, saved state, recorded calls.
+    /// </summary>
+    protected async Task EventuallyAsync(Action assertion)
+    {
+        for (var attempt = 0; attempt < 150; attempt++)
+        {
+            if (await Renderer.Dispatcher.InvokeAsync(() => Holds(assertion)))
+            {
+                return;
+            }
+
+            await Task.Delay(20, Xunit.TestContext.Current.CancellationToken);
+        }
+
+        await Renderer.Dispatcher.InvokeAsync(assertion);
+    }
+
+    private static bool Holds(Action assertion)
+    {
+        using var scope = new AssertionScope();
+        assertion();
+        return scope.Discard().Length == 0;
     }
 
     private sealed class NoStoredPreferences : IUserPreferenceReader

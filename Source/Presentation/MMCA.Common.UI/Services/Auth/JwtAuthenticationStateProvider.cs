@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.UI.Services.Auth.Tokens;
+using MMCA.Common.UI.Services.Auth.Tokens.Renewal;
 using MMCA.Common.UI.Services.Auth.Transitions;
 
 namespace MMCA.Common.UI.Services.Auth;
@@ -16,6 +17,12 @@ namespace MMCA.Common.UI.Services.Auth;
 /// (<see cref="ISessionAwareTokenStorage.SessionEnded"/>: revoked from another device, or the account
 /// deleted), the provider signs the shell out (A-34), the same local
 /// sign-out <see cref="AuthUIService"/> performs for a session it can no longer refresh.
+/// </para>
+/// <para>
+/// When the storage reports that a renewed token carries other claims about the user
+/// (<see cref="ISessionAwareTokenStorage.UserClaimsChanged"/>: a role changed by an administrator), the
+/// provider reports the new state once (X-06). That is not an identity transition: the account is the
+/// same, so no participant runs and the list pages keep their state.
 /// </para>
 /// <para>
 /// Every sign-out passes through this provider (<see cref="AuthUIService"/> through
@@ -71,6 +78,7 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
         if (tokenStorageService is ISessionAwareTokenStorage sessionAware)
         {
             sessionAware.SessionEnded += OnSessionEnded;
+            sessionAware.UserClaimsChanged += OnUserClaimsChanged;
         }
     }
 
@@ -116,7 +124,8 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
 
     /// <summary>
     /// Pushes a new authenticated state to all <c>CascadingAuthenticationState</c> consumers
-    /// immediately after login or token refresh, avoiding a full page reload.
+    /// immediately after a login, or after a token refresh that changed the user's claims, avoiding a
+    /// full page reload.
     /// </summary>
     public void NotifyUserAuthentication(string token)
     {
@@ -182,6 +191,9 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
         _ = ForgetListPageStateAsync();
         NotifyUserLogout();
     }
+
+    // From the event's own token, never a storage read: the refresh that raised it is still completing.
+    private void OnUserClaimsChanged(object? sender, UserClaimsChangedEventArgs e) => NotifyUserAuthentication(e.AccessToken);
 
     private Task RunParticipantsAsync(IdentityTransition transition) =>
         _participants.Length == 0

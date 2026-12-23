@@ -122,14 +122,15 @@ public interface IAuthenticationService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Signs one named device out: revokes the user's session with this identifier.
+    /// Signs one named device out: ends the sign-in the user's session with this identifier belongs to.
     /// </summary>
     /// <remarks>
     /// A session id that is unknown, or that belongs to another account, returns <c>NotFound</c> and
     /// is indistinguishable from the other, so a caller cannot probe for another user's sessions.
-    /// Revoking a session that is <b>already</b> revoked changes nothing and returns <c>NotFound</c>
-    /// (<c>Auth.SessionAlreadyRevoked</c>), so a device list can tell the user the device was already
-    /// signed out instead of claiming this request signed it out.
+    /// A session the device has since rotated away still names it: the live session of the same sign-in
+    /// is revoked. When the sign-in has <b>already</b> ended, nothing changes and the answer is
+    /// <c>NotFound</c> (<c>Auth.SessionAlreadyRevoked</c>), so a device list can tell the user the
+    /// device was already signed out instead of claiming this request signed it out.
     /// </remarks>
     /// <param name="userId">The user the session must belong to.</param>
     /// <param name="sessionId">The session to revoke.</param>

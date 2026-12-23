@@ -55,12 +55,15 @@ public sealed class OAuthControllerBaseOidcTests
         return values;
     }
 
-    private static async Task<WebApplication> CreateHostAsync(bool withGoogle = false)
+    private static Task<WebApplication> CreateHostAsync(bool withGoogle = false) =>
+        CreateHostAsync(Configuration(withGoogle));
+
+    private static async Task<WebApplication> CreateHostAsync(Dictionary<string, string?> configuration)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Development });
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
-        builder.Configuration.AddInMemoryCollection(Configuration(withGoogle));
+        builder.Configuration.AddInMemoryCollection(configuration);
 
         builder.Services.AddSingleton(Mock.Of<IAuthenticationService>());
         builder.Services.AddSingleton(Mock.Of<ICacheService>());
@@ -90,6 +93,9 @@ public sealed class OAuthControllerBaseOidcTests
         });
 
         var app = builder.Build();
+
+        // As in a real host, an unhandled exception reaches the caller as a 500.
+        app.UseExceptionHandler(error => error.Run(_ => Task.CompletedTask));
         app.UseAuthentication();
         app.MapControllers();
         await app.StartAsync(Xunit.TestContext.Current.CancellationToken);
@@ -138,6 +144,64 @@ public sealed class OAuthControllerBaseOidcTests
 
         response.StatusCode.Should().Be(HttpStatusCode.Redirect);
         response.Headers.Location!.Host.Should().Be("accounts.google.com");
+    }
+
+    // ── A built-in provider that is not set up ──
+    [Theory]
+    [InlineData("google")]
+    [InlineData("github")]
+    [InlineData("apple")]
+    [InlineData("Apple")]
+    public async Task Get_BuiltInProviderNotSetUp_Returns404(string provider)
+    {
+        await using var app = await CreateHostAsync();
+        using var client = app.GetTestClient();
+
+        using var response = await client.GetAsync(
+            new Uri($"/auth/oauth/{provider}?returnUrl=%2Fdashboard", UriKind.Relative), Xunit.TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound, "the provider answers like any other name this host does not know");
+    }
+
+    [Theory]
+    [InlineData("google")]
+    [InlineData("github")]
+    [InlineData("apple")]
+    public async Task Get_BuiltInProvider_OnAHostWithNoExternalProviderAtAll_Returns404(string provider)
+    {
+        await using var app = await CreateHostAsync(new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            ["OAuth:UIBaseUrl"] = "https://ui.example.com",
+        });
+        using var client = app.GetTestClient();
+
+        using var response = await client.GetAsync(
+            new Uri($"/auth/oauth/{provider}", UriKind.Relative), Xunit.TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Theory]
+    [InlineData("google", "accounts.google.com")]
+    [InlineData("github", "github.com")]
+    [InlineData("apple", "appleid.apple.com")]
+    public async Task Get_BuiltInProviderSetUp_StillChallengesIt(string provider, string expectedHost)
+    {
+        var configuration = Configuration(withGoogle: true);
+        configuration["OAuth:GitHub:ClientId"] = "github-client-id";
+        configuration["OAuth:GitHub:ClientSecret"] = "github-client-secret";
+        configuration["OAuth:Apple:ClientId"] = "com.example.app.signin";
+        configuration["OAuth:Apple:TeamId"] = "TEAM123456";
+        configuration["OAuth:Apple:KeyId"] = "KEY1234567";
+        configuration["OAuth:Apple:PrivateKeyPem"] = "-----BEGIN PRIVATE KEY-----\nnot-a-real-key\n-----END PRIVATE KEY-----";
+        await using var app = await CreateHostAsync(configuration);
+        using var client = app.GetTestClient();
+
+        using var response = await client.GetAsync(
+            new Uri($"/auth/oauth/{provider}", UriKind.Relative), Xunit.TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Headers.Location!.Host.Should().Be(expectedHost);
     }
 
     // ── GET auth/oauth/discover?email= ──

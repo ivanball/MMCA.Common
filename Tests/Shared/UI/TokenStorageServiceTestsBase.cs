@@ -1,11 +1,14 @@
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.IdentityModel.Tokens;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.Tokens;
+using MMCA.Common.UI.Services.Auth.Transitions;
 using Moq;
 
 namespace MMCA.Common.Tests.Shared.UI;
@@ -393,6 +396,206 @@ public abstract class TokenStorageServiceTestsBase
         notifications.Should().Be(0);
     }
 
+    // == X-06: a renewed token that says something else about the user reaches the auth state ==
+    [Theory]
+    [InlineData(ClaimTypes.Role, "Attendee", "Organizer")]
+    [InlineData(ClaimTypes.Role, "Organizer", "Attendee")]
+    [InlineData("permission", null, "users:view-as")]
+    [InlineData("permission", "users:view-as", null)]
+    [InlineData("speaker_id", null, "7f3c")]
+    public async Task GetAccessTokenAsync_WhenTheRenewedTokenCarriesOtherClaims_NotifiesTheAuthStateOnce(
+        string claimType,
+        string? before,
+        string? after)
+    {
+        var renewed = CreateUserJwt(DateTime.UtcNow.AddMinutes(15), (claimType, after));
+        var (sut, provider) = await CreateSignedInAsAsync(
+            CreateUserJwt(DateTime.UtcNow.AddSeconds(10), (claimType, before)),
+            TokenAcquisition.Acquired(renewed));
+        var observed = Observe(sut, provider);
+
+        (await sut.GetAccessTokenAsync()).Should().Be(renewed);
+
+        var user = await observed.SingleUserAsync();
+        user.Identity!.IsAuthenticated.Should().BeTrue("a renewal keeps the user signed in");
+        user.FindFirst(claimType)?.Value.Should().Be(after);
+        (await provider.GetAuthenticationStateAsync()).User.FindFirst(claimType)?.Value.Should().Be(after);
+        observed.States.Should().ContainSingle("reading the state again is not another change");
+    }
+
+    [Fact]
+    public async Task GetAccessTokenAsync_WhenTheRenewedTokenSaysTheSameAboutTheUser_DoesNotNotify()
+    {
+        // Every renewal moves the token's own instants and identifiers, and rotation mints a new sid.
+        var renewed = CreateUserJwt(DateTime.UtcNow.AddMinutes(15), ("permission", "b"), ("permission", "a"), (ClaimTypes.Role, "Organizer"));
+        var (sut, provider) = await CreateSignedInAsAsync(
+            CreateUserJwt(DateTime.UtcNow.AddSeconds(10), (ClaimTypes.Role, "Organizer"), ("permission", "a"), ("permission", "b")),
+            TokenAcquisition.Acquired(renewed));
+        var observed = Observe(sut, provider);
+
+        (await sut.GetAccessTokenAsync()).Should().Be(renewed);
+
+        observed.States.Should().BeEmpty("nothing a page shows depends on exp, iat, jti, sid or the order of the claims");
+    }
+
+    [Fact]
+    public async Task GetAccessTokenAsync_AfterAChangedRenewal_ALaterUnchangedOneDoesNotNotifyAgain()
+    {
+        var first = CreateUserJwt(DateTime.UtcNow.AddSeconds(10), (ClaimTypes.Role, "Organizer"));
+        var second = CreateUserJwt(DateTime.UtcNow.AddMinutes(15), (ClaimTypes.Role, "Organizer"));
+        var (sut, provider) = await CreateSignedInAsAsync(
+            CreateUserJwt(DateTime.UtcNow.AddSeconds(10), (ClaimTypes.Role, "Attendee")),
+            TokenAcquisition.Acquired(first),
+            TokenAcquisition.Acquired(second));
+        List<Task<AuthenticationState>> states = [];
+        provider.AuthenticationStateChanged += states.Add;
+
+        (await sut.GetAccessTokenAsync()).Should().Be(first);
+        (await sut.GetAccessTokenAsync()).Should().Be(second);
+
+        states.Should().ContainSingle("the role changed once");
+        (await states[0]).User.IsInRole("Organizer").Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetAccessTokenAsync_WhenARefreshFailsTransientlyBeforeTheChangedToken_StillNotifiesOnce()
+    {
+        // The pages still show the claims of the token from before the blip, so that is what the
+        // renewed token is compared with.
+        var (sut, provider) = await CreateSignedInAsAsync(
+            CreateUserJwt(DateTime.UtcNow.AddSeconds(10), (ClaimTypes.Role, "Attendee")),
+            TokenAcquisition.Unavailable,
+            TokenAcquisition.Acquired(CreateUserJwt(DateTime.UtcNow.AddMinutes(15), (ClaimTypes.Role, "Organizer"))));
+        var observed = Observe(sut, provider);
+
+        (await sut.GetAccessTokenAsync()).Should().BeNull();
+        observed.States.Should().BeEmpty("a blip says nothing about the user");
+        await sut.GetAccessTokenAsync();
+
+        (await observed.SingleUserAsync()).IsInRole("Organizer").Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetAccessTokenAsync_WhenConcurrentReadsShareOneRenewal_NotifiesOnce()
+    {
+        var pending = new TaskCompletionSource<TokenAcquisition>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var refresher = new Mock<ISessionAwareTokenRefresher>();
+        refresher.Setup(r => r.TryAcquireAccessTokenAsync(It.IsAny<CancellationToken>())).Returns(pending.Task);
+        var (sut, provider) = await CreateSignedInAsAsync(
+            CreateUserJwt(DateTime.UtcNow.AddSeconds(10), (ClaimTypes.Role, "Attendee")),
+            refresher);
+        var observed = Observe(sut, provider);
+
+        var apiCall = sut.GetAccessTokenAsync();
+        var page = provider.GetAuthenticationStateAsync();
+        pending.SetResult(TokenAcquisition.Acquired(CreateUserJwt(DateTime.UtcNow.AddMinutes(15), (ClaimTypes.Role, "Organizer"))));
+        await apiCall;
+
+        (await page).User.IsInRole("Organizer").Should().BeTrue();
+        (await observed.SingleUserAsync()).IsInRole("Organizer").Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ApiUnauthorized_WhenTheRefreshBringsOtherClaims_NotifiesTheAuthStateOnce()
+    {
+        var (sut, provider) = await CreateSignedInAsAsync(
+            CreateUserJwt(DateTime.UtcNow.AddMinutes(10), (ClaimTypes.Role, "Attendee")),
+            TokenAcquisition.Acquired(CreateUserJwt(DateTime.UtcNow.AddMinutes(15), (ClaimTypes.Role, "Organizer"))));
+        var observed = Observe(sut, provider);
+
+        using var response = await SendThroughHandlerAsync(sut, HttpStatusCode.Unauthorized);
+
+        (await observed.SingleUserAsync()).IsInRole("Organizer").Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetAccessTokenAsync_WhenTheRenewalChangesTheClaims_RunsNoIdentityTransition()
+    {
+        // A renewal is not a sign-in: the account is the same, so what belongs to it stays.
+        var participant = new Mock<IIdentityTransitionParticipant>();
+        var (sut, _) = await CreateSignedInAsAsync(
+            CreateUserJwt(DateTime.UtcNow.AddSeconds(10), (ClaimTypes.Role, "Attendee")),
+            TokenAcquisition.Acquired(CreateUserJwt(DateTime.UtcNow.AddMinutes(15), (ClaimTypes.Role, "Organizer"))));
+        var provider = new JwtAuthenticationStateProvider(sut, participants: [participant.Object]);
+        var observed = Observe(sut, provider);
+
+        await sut.GetAccessTokenAsync();
+
+        (await observed.SingleUserAsync()).IsInRole("Organizer").Should().BeTrue();
+        participant.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task GetAccessTokenAsync_OnTheFirstHydrate_DoesNotNotify()
+    {
+        // Nothing was shown for this user yet: the read that hydrates also answers the auth state.
+        var refresher = new Mock<ISessionAwareTokenRefresher>();
+        refresher.Setup(r => r.TryAcquireAccessTokenAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(TokenAcquisition.Acquired(CreateUserJwt(DateTime.UtcNow.AddMinutes(15), (ClaimTypes.Role, "Organizer"))));
+        var sut = CreateStorage(Mock.Of<ISessionCookieSync>(), refresher.Object, timeProvider: null);
+        var provider = new JwtAuthenticationStateProvider(sut);
+        var observed = Observe(sut, provider);
+
+        (await provider.GetAuthenticationStateAsync()).User.IsInRole("Organizer").Should().BeTrue();
+
+        observed.States.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SignInAndSignOut_OverAnotherAccountsSession_EachNotifyOnce()
+    {
+        var (sut, provider) = await CreateSignedInAsAsync(
+            CreateUserJwt(DateTime.UtcNow.AddMinutes(10), (ClaimTypes.Role, "Attendee")),
+            TokenAcquisition.NoSession);
+        List<Task<AuthenticationState>> states = [];
+        provider.AuthenticationStateChanged += states.Add;
+        var signedIn = CreateUserJwt(DateTime.UtcNow.AddMinutes(10), (ClaimTypes.Role, "Organizer"));
+
+        await sut.SetTokensAsync(signedIn, "refresh-token");
+        states.Should().BeEmpty("the sign-in reports its own state once the token is stored");
+        provider.NotifyUserAuthentication(signedIn);
+        states.Should().ContainSingle();
+
+        await sut.ClearTokensAsync();
+        states.Should().ContainSingle("the sign-out reports its own state once the token is cleared");
+        provider.NotifyUserLogout();
+        states.Should().HaveCount(2);
+        (await states[1]).User.Identity!.IsAuthenticated.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// The access token of one user as the API mints it: the given claims (a null value leaves the claim
+    /// out) plus the ones that differ on every renewal (<c>jti</c>, <c>iat</c>, <c>sid</c>, the expiry).
+    /// </summary>
+    protected internal static string CreateUserJwt(DateTime expires, params (string Type, string? Value)[] claims) =>
+        new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
+            claims:
+            [
+                new Claim(JwtRegisteredClaimNames.Sub, "42"),
+                .. claims.Where(c => c.Value is not null).Select(c => new Claim(c.Type, c.Value!)),
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
+                new Claim(JwtRegisteredClaimNames.Sid, Guid.NewGuid().ToString()),
+                new Claim(JwtRegisteredClaimNames.Iat, EpochTime.GetIntDate(expires).ToString(CultureInfo.InvariantCulture), ClaimValueTypes.Integer64),
+            ],
+            notBefore: expires.AddMinutes(-60),
+            expires: expires));
+
+    /// <summary>
+    /// Records what <paramref name="provider"/> reports, reading <paramref name="storage"/> again from
+    /// inside every report as the menu and the pages do.
+    /// </summary>
+    protected internal static ObservedStates Observe(ITokenStorageService storage, AuthenticationStateProvider provider)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+        var observed = new ObservedStates();
+        provider.AuthenticationStateChanged += task =>
+        {
+            observed.States.Add(task);
+            observed.Reads.Add(storage.GetAccessTokenAsync());
+        };
+        return observed;
+    }
+
     /// <summary>A JWT that expires at <paramref name="expires"/>.</summary>
     protected internal static string CreateJwt(DateTime expires) =>
         new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
@@ -470,6 +673,34 @@ public abstract class TokenStorageServiceTestsBase
         return await invoker.SendAsync(request, CancellationToken.None);
     }
 
+    /// <summary>A storage signed in with <paramref name="accessToken"/> whose refreshes answer <paramref name="outcomes"/> in turn.</summary>
+    private Task<(ISessionAwareTokenStorage Sut, JwtAuthenticationStateProvider Provider)> CreateSignedInAsAsync(
+        string accessToken,
+        params TokenAcquisition[] outcomes)
+    {
+        var refresher = new Mock<ISessionAwareTokenRefresher>();
+        var sequence = refresher.SetupSequence(r => r.TryAcquireAccessTokenAsync(It.IsAny<CancellationToken>()));
+        foreach (var outcome in outcomes)
+        {
+            sequence = sequence.ReturnsAsync(outcome);
+        }
+
+        return CreateSignedInAsAsync(accessToken, refresher);
+    }
+
+    private async Task<(ISessionAwareTokenStorage Sut, JwtAuthenticationStateProvider Provider)> CreateSignedInAsAsync(
+        string accessToken,
+        Mock<ISessionAwareTokenRefresher> refresher)
+    {
+        var cookieSync = new Mock<ISessionCookieSync>();
+        cookieSync.Setup(c => c.SyncAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(true);
+        cookieSync.Setup(c => c.ClearAsync()).ReturnsAsync(true);
+        var sut = CreateStorage(cookieSync.Object, refresher.Object, timeProvider: null);
+        var provider = new JwtAuthenticationStateProvider(sut);
+        await sut.SetTokensAsync(accessToken, "refresh-token");
+        return (sut, provider);
+    }
+
     /// <summary>A signed-in storage holding a FRESH token (no read refreshes it), observed by a provider.</summary>
     private async Task<(ISessionAwareTokenStorage Sut, JwtAuthenticationStateProvider Provider)> CreateSignedInWithFreshTokenAsync(
         Mock<ISessionAwareTokenRefresher> refresher)
@@ -493,6 +724,24 @@ public abstract class TokenStorageServiceTestsBase
         var cookieSync = new Mock<ISessionCookieSync>();
         cookieSync.Setup(c => c.ClearAsync()).Returns(pendingClear.Task);
         return (CreateStorage(cookieSync.Object, refresher.Object, timeProvider: null), pendingClear, pendingAcquisition);
+    }
+
+    /// <summary>The authentication states a provider reported, and the token reads made while it did.</summary>
+    protected internal sealed class ObservedStates
+    {
+        /// <summary>Gets the reported states, in order.</summary>
+        public List<Task<AuthenticationState>> States { get; } = [];
+
+        /// <summary>Gets the token reads started from inside each report.</summary>
+        public List<Task<string?>> Reads { get; } = [];
+
+        /// <summary>The user of the one state reported; fails when there was none, or more than one.</summary>
+        public async Task<ClaimsPrincipal> SingleUserAsync()
+        {
+            States.Should().ContainSingle("a renewed token with other claims is one change of the auth state");
+            await Task.WhenAll(Reads).WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
+            return (await States[0]).User;
+        }
     }
 
     /// <summary>The cookie sync and refresher behind a <see cref="CreateSut"/> storage.</summary>

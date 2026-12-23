@@ -118,8 +118,12 @@ public sealed class ListPageStateService(IJSRuntime js) : IAsyncDisposable
     /// own continuation runs (a list page's first load completing) can replace the entry in between.
     /// </summary>
     /// <param name="routePath">The route the state is keyed by.</param>
+    /// <param name="keepExisting">
+    /// Whether an entry already in memory stays, for a page whose address cannot give back what the older
+    /// stored entry would overwrite.
+    /// </param>
     /// <returns>The state read from <c>sessionStorage</c>, or <see langword="null"/> when there was none or storage was unavailable.</returns>
-    internal async Task<ListPageState?> RecoverFromSessionAsync(string routePath)
+    internal async Task<ListPageState?> RecoverFromSessionAsync(string routePath, bool keepExisting = false)
     {
         try
         {
@@ -130,7 +134,7 @@ public sealed class ListPageStateService(IJSRuntime js) : IAsyncDisposable
             }
 
             var persisted = await module.InvokeAsync<ListPageState?>("sessionGet", SessionKeyPrefix + routePath).ConfigureAwait(false);
-            if (persisted is not null)
+            if (persisted is not null && !(keepExisting && _states.ContainsKey(routePath)))
             {
                 _states[routePath] = persisted;
             }

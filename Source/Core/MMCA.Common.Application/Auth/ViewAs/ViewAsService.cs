@@ -60,8 +60,9 @@ public sealed class ViewAsService(
     /// <inheritdoc />
     /// <remarks>
     /// The grant row is written before the token is minted, so no token ever exists without its audit
-    /// record. Each grant also sweeps rows past <see cref="ViewAsSettings.RetentionDays"/>: grants are
-    /// rare, so the sweep rides on them instead of on a hosted service in every process.
+    /// record. Each grant also sweeps rows past <see cref="ViewAsSettings.RetentionDays"/>, which is all
+    /// the pruning a host without the scheduled change-history cleanup gets; with it, the daily run
+    /// deletes them whether or not anyone starts a view.
     /// </remarks>
     public async Task<Result<ViewAsGrantResponse>> StartAsync(
         UserIdentifierType staffUserId,

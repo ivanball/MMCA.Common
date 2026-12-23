@@ -4,6 +4,39 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [1.352.0] - 2026-12-23
+
+### Breaking
+
+- **Breaking (MMCA.Common.Application):** `IRefreshSessionStore` gains `RevokeSignInAsync(session, revokedAt, cancellationToken)` with no default implementation. A store of your own must implement it as one write the database arbitrates, because a read followed by a save lets a concurrent renewal keep the device signed in. The EF store and `InMemoryRefreshSessionStore` implement it.
+
+### Added
+
+- **A list page can keep its filters out of its address** (MMCA.Common.UI). Override `DataGridListPageBase.KeepFiltersOutOfUrl`: the address then carries page, size, sort and density only, and the tab's saved state gives the search and column filters back on Back and on a refresh. A link that still carries filters is honored once and then loses them. `UserAdminList` opts in, because accounts are searched by email address.
+- **`UserAdminList` saves an application's own phone filters** (MMCA.Common.UI) through `SaveMobileFilters` and `RestoreMobileFilters`.
+- **`ISessionAwareTokenStorage.UserClaimsChanged`** (MMCA.Common.UI) is raised once when a renewed token carries other claims about the user. A storage of your own keeps compiling and ignores it.
+
+### Changed
+
+- **Redis commands give up after two seconds instead of five** (MMCA.Common.Infrastructure, MMCA.Common.Aspire), on every connection the framework opens, unless the connection string or a configurator names a timeout.
+- **A request whose internal call finds its peer unavailable answers 503 instead of 500** (MMCA.Common.Grpc).
+- **The scheduled change-history cleanup also deletes view-as records past `ViewAs:RetentionDays`** (MMCA.Common.Infrastructure). Before, they were deleted only when somebody started the next view.
+- **The terms document has one name, Terms of Use** (MMCA.Common.UI, MMCA.Common.API), in English and Spanish. The resource keys stay.
+
+### Fixed
+
+- **A Redis outage no longer makes every request wait** (MMCA.Common.Infrastructure). While the client is disconnected, cache reads, invalidation tokens and lock attempts share the counter store's circuit and fail at once after the first fault. While it is connected, every command is sent. An error reply (a server out of memory) no longer opens that circuit.
+- **Signing out one device works after that device renewed its session** (MMCA.Common.Application, MMCA.Common.Infrastructure). The row in the device list could already be rotated away, and the device stayed signed in.
+- **A changed role reaches the menu and the pages at the next token renewal** (MMCA.Common.UI, MMCA.Common.UI.Web) without a restart.
+- **A detail page leaves an open edit when it moves to another record** (MMCA.Common.UI). `DetailPageBase` ends the edit, cancels the load and the calls made with `PageToken`, and opens no editor until the next record has loaded. Before, a save could write the first record's values to the second one.
+- **`UserAdminList` filters its phone cards by the restored search** (MMCA.Common.UI) instead of showing every account under a filled search box.
+- **The phone menu fits below the status-bar spacer and stays open on a group tap, and a pinned message sits below the header** (MMCA.Common.UI), so it no longer covers the bell and the menu button.
+- **An approximate location grant is used without asking again** (MMCA.Common.UI.Maui, Android).
+- **Checkboxes, switches, radios, list and menu items show a visible keyboard focus ring** (MMCA.Common.UI).
+- **The remaining 21 MudBlazor texts have Spanish translations, and the change history names its times UTC** (MMCA.Common.UI).
+- **A built-in sign-in provider that is not set up answers 404** (MMCA.Common.API) instead of 500.
+- **The machine client form shows no Required error after a client was created** (MMCA.Common.UI).
+
 ## [1.351.0] - 2026-12-22
 
 A dependency release: 33 package updates, no source change and no public API change.

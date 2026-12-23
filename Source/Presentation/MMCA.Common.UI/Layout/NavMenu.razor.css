@@ -123,8 +123,9 @@
 }
 
 .nav-toggler:checked ~ .nav-scrollable {
-    max-height: calc(100vh - 3.5rem);
-    max-height: calc(100dvh - 3.5rem);
+    /* The rest of the screen below the header, and no more: page scrolling is locked while the menu is
+       open, so a row past the screen edge could not be reached. */
+    max-height: calc(100vh - var(--mmca-mobile-header-height, 3.5rem));
     overflow-y: auto;
     opacity: 1;
     visibility: visible;
@@ -137,11 +138,19 @@
     padding-bottom: calc(0.75rem + max(env(safe-area-inset-bottom, 0px), var(--mmca-navigation-bar-fallback, 0px)));
 }
 
+/* @supports, not a second declaration above: a declaration holding var() always parses, so a browser
+   without dvh would take it and end up with no max-height at all. */
+@supports (height: 100dvh) {
+    .nav-toggler:checked ~ .nav-scrollable {
+        max-height: calc(100dvh - var(--mmca-mobile-header-height, 3.5rem));
+    }
+}
+
 /* ── Mobile Nav Backdrop ── */
 .nav-backdrop {
     display: none;
     position: fixed;
-    top: 3.5rem;
+    top: var(--mmca-mobile-header-height, 3.5rem);
     left: 0;
     right: 0;
     bottom: 0;

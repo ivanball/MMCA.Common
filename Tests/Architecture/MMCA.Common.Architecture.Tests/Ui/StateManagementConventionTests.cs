@@ -18,8 +18,8 @@ public sealed class StateManagementConventionTests : StateManagementConventionTe
     /// resolves against the ambient UI culture per call, so no user's state leaks to another. Keeping the
     /// static message API is deliberate (every consumer call site depends on it, ADR-027).
     /// <para>
-    /// The three <c>SecureStoreTokenStorageService</c> statics (the refresh single-flight, the token
-    /// version and the session-ended signal) are process-wide on purpose: the class is registered only
+    /// The four <c>SecureStoreTokenStorageService</c> statics (the refresh single-flight, the token
+    /// version, and the session-ended and changed-claims signals) are process-wide on purpose: the class is registered only
     /// by <c>AddCommonMauiTokenStorage()</c>, a MAUI head is one process with one signed-in user, and
     /// the service is scoped while the <c>AuthDelegatingHandler</c> built by
     /// <c>IHttpClientFactory</c> resolves its own instance, so per-instance state would split one
@@ -32,6 +32,7 @@ public sealed class StateManagementConventionTests : StateManagementConventionTe
         "MMCA.Common.UI.Services.Auth.Tokens.SecureStoreTokenStorageService._hydrateInFlight",
         "MMCA.Common.UI.Services.Auth.Tokens.SecureStoreTokenStorageService._tokenVersion",
         "MMCA.Common.UI.Services.Auth.Tokens.SecureStoreTokenStorageService._processSessionEnded",
+        "MMCA.Common.UI.Services.Auth.Tokens.SecureStoreTokenStorageService._processUserClaimsChanged",
     ];
 
     [Fact]

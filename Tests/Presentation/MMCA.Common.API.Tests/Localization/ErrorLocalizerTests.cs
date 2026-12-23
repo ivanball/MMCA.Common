@@ -67,6 +67,28 @@ public sealed class ErrorLocalizerTests
             localizer.Localize(refusal.Code, "ignored fallback").Should().Be(refusal.Message));
     }
 
+    // The document is called "Terms of Use" everywhere a user meets it, the legal page first.
+    [Theory]
+    [InlineData("en-US", "You must accept the Terms of Use to register.")]
+    [InlineData("es", "Debe aceptar los Términos de uso para registrarse.")]
+    public void Localize_TermsNotAccepted_NamesTheTermsOfUse(string culture, string expected)
+    {
+        IErrorLocalizer localizer = CreateLocalizer();
+
+        WithCulture(culture, () =>
+            localizer.Localize("Auth.TermsNotAccepted", "ignored fallback").Should().Be(expected));
+    }
+
+    [Fact]
+    public void Localize_TermsNotAccepted_UnderEnglish_MatchesTheRefusalItTranslates()
+    {
+        IErrorLocalizer localizer = CreateLocalizer();
+        var refusal = MMCA.Common.Application.Auth.Legal.LegalAcceptanceErrors.TermsNotAccepted("test");
+
+        WithCulture("en-US", () =>
+            localizer.Localize(refusal.Code, "ignored fallback").Should().Be(refusal.Message));
+    }
+
     [Fact]
     public void Localize_UnknownCode_ReturnsFallbackMessage()
     {

@@ -815,7 +815,7 @@
     <value>Avisos legales</value>
   </data>
   <data name="Legal.TermsOfService" xml:space="preserve">
-    <value>Términos del servicio</value>
+    <value>Términos de uso</value>
   </data>
   <data name="Legal.PrivacyPolicy" xml:space="preserve">
     <value>Política de privacidad</value>
@@ -833,7 +833,7 @@
     <value>y me comprometo a respetar el</value>
   </data>
   <data name="Auth.Register.AcceptTerms.Required" xml:space="preserve">
-    <value>Debe aceptar los Términos del servicio para registrarse.</value>
+    <value>Debe aceptar los Términos de uso para registrarse.</value>
   </data>
   <data name="Legal.Gate.Title.First" xml:space="preserve">
     <value>Revise nuestras condiciones</value>
