@@ -168,7 +168,8 @@ public sealed class UserAdminListSavedStateTests : BunitTestBase
         await AnswerSessionAsync(page, null);
         await SearchAsync(page, Term);
         await ChooseSignedInAsync(page, "yes");
-        await EventuallyAsync(() => _calls[^1].Filters.Should().ContainKey(SignedInKey));
+        await EventuallyAsync(() => _calls[^1].Filters.Should().ContainKey(SignedInKey).And.ContainKey("Email"));
+        await EventuallyAsync(() => State.GetState(Route)!.Filters.Should().Contain("search", Term, "the premise: the list remembers the search when the reader leaves"));
 
         page = await OpenAnAccountAndComeBackAsync();
 
