@@ -236,12 +236,18 @@ public partial class UserAdminList<TUser>
         _currentUserId is null || !EqualityComparer<UserIdentifierType>.Default.Equals(user.Id, _currentUserId.Value);
 
     /// <inheritdoc />
-    protected override void SaveFilters(Dictionary<string, string> filters) =>
+    protected override void SaveFilters(Dictionary<string, string> filters)
+    {
+        SaveMobileFilters?.Invoke(filters);
         filters["search"] = _searchString;
+    }
 
     /// <inheritdoc />
-    protected override void RestoreFilters(IReadOnlyDictionary<string, string> filters) =>
+    protected override void RestoreFilters(IReadOnlyDictionary<string, string> filters)
+    {
         _searchString = filters.GetValueOrDefault("search") ?? string.Empty;
+        RestoreMobileFilters?.Invoke(filters);
+    }
 
     /// <summary>
     /// Reloads the active layout from its first page: the mobile card list on a phone, the grid
