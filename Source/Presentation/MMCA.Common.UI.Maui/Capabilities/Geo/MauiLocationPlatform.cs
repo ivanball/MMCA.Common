@@ -2,7 +2,10 @@ using MMCA.Common.UI.Services.Capabilities.Geo;
 
 namespace MMCA.Common.UI.Maui.Capabilities.Geo;
 
-/// <summary><see cref="ILocationPlatform"/> over <c>Permissions</c> and <c>Geolocation.Default</c>.</summary>
+/// <summary>
+/// <see cref="ILocationPlatform"/> over <c>Permissions</c> and <c>Geolocation.Default</c>, and over
+/// <c>AndroidApproximateLocation</c> for Android's approximate grant.
+/// </summary>
 internal sealed class MauiLocationPlatform : ILocationPlatform
 {
     private static readonly TimeSpan CurrentFixTimeout = TimeSpan.FromSeconds(10);
@@ -41,11 +44,23 @@ internal sealed class MauiLocationPlatform : ILocationPlatform
         return ToFix(await Geolocation.Default.GetLocationAsync(request, cancellationToken).ConfigureAwait(false));
     }
 
+#if ANDROID
+    /// <inheritdoc />
+    public Task<LocationFix?> GetLastKnownApproximateAsync() =>
+        Task.FromResult(ToFix(AndroidApproximateLocation.GetLastKnown()));
+
+    /// <inheritdoc />
+    public async Task<LocationFix?> GetCurrentApproximateAsync(CancellationToken cancellationToken) =>
+        ToFix(await AndroidApproximateLocation.GetCurrentAsync(CurrentFixTimeout, cancellationToken).ConfigureAwait(false));
+#else
+    // The approximate-or-precise choice is Android's: elsewhere the library reads ask for nothing more
+    // than the grant they were given.
     /// <inheritdoc />
     public Task<LocationFix?> GetLastKnownApproximateAsync() => GetLastKnownAsync();
 
     /// <inheritdoc />
     public Task<LocationFix?> GetCurrentApproximateAsync(CancellationToken cancellationToken) => GetCurrentAsync(cancellationToken);
+#endif
 
     // Restricted is a partial grant (Android approximate-only: RequestAsync counts one of the two
     // runtime permissions granted), not a refusal.
@@ -61,6 +76,13 @@ internal sealed class MauiLocationPlatform : ILocationPlatform
         location is null ? null : new LocationFix(new GeoPoint(location.Latitude, location.Longitude), location.Timestamp);
 
 #if ANDROID
+    private static LocationFix? ToFix(global::Android.Locations.Location? location) =>
+        location is null
+            ? null
+            : new LocationFix(
+                new GeoPoint(location.Latitude, location.Longitude),
+                DateTimeOffset.FromUnixTimeMilliseconds(location.Time));
+
     /// <summary>
     /// Coarse-only status probe. MAUI's <c>LocationWhenInUse</c> lists BOTH coarse and fine as
     /// required, so its <c>CheckStatusAsync</c> can never say Granted for an approximate-only

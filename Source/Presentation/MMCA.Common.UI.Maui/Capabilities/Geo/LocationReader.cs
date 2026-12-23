@@ -34,13 +34,19 @@ internal sealed class LocationReader(ILocationPlatform platform)
                 return null;
             }
 
-            var lastKnown = await platform.GetLastKnownAsync().ConfigureAwait(false);
+            // An approximate grant is a final answer: the reads for the full grant would ask for more.
+            var isApproximate = grant is LocationGrant.Approximate;
+            var lastKnown = await (isApproximate
+                ? platform.GetLastKnownApproximateAsync()
+                : platform.GetLastKnownAsync()).ConfigureAwait(false);
             if (lastKnown is not null && IsFresh(lastKnown))
             {
                 return lastKnown.Point;
             }
 
-            var current = await platform.GetCurrentAsync(cancellationToken).ConfigureAwait(false);
+            var current = await (isApproximate
+                ? platform.GetCurrentApproximateAsync(cancellationToken)
+                : platform.GetCurrentAsync(cancellationToken)).ConfigureAwait(false);
             return current?.Point;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
