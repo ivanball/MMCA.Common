@@ -231,6 +231,23 @@ a:focus-visible,
     outline-offset: 2px;
 }
 
+/* The same ring for the controls MudBlazor focuses in its own ways, where it too leaves only the hover
+   tint. In a checkbox, switch or radio the focused element is an invisible input inside the drawn icon
+   button, so the ring goes on the button around it; :has(:focus-visible), not :focus-within, which a
+   mouse click would match too. The switch thumb and the list and menu items sit in boxes that clip
+   their overflow, so their ring is drawn inside the edge. .mud-list-item-clickable is on clickable
+   list items and on menu items alike. */
+.mud-icon-button:has(:focus-visible) {
+    outline: 2px solid var(--mud-palette-primary, var(--mmca-primary));
+    outline-offset: 2px;
+}
+
+.mud-switch-base:has(:focus-visible),
+.mud-list-item-clickable:focus-visible {
+    outline: 2px solid var(--mud-palette-primary, var(--mmca-primary));
+    outline-offset: -2px;
+}
+
 /* The culture switcher's control is MudMenu's own activator wrapper (role=button, tabindex 0, Enter
    and Space handled by MudMenu), which MudBlazor renders display: contents. A display: contents box
    takes no focus, so forward Tab skipped the Language control on desktop and phone alike (WCAG
