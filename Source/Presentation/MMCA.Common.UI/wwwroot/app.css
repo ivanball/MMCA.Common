@@ -363,9 +363,13 @@ h1:focus:not(:focus-visible) {
 /* MudDrawer (temporary) sits at z-index ~1300, its overlay at ~1299.
    On mobile the cart drawer goes full-width and obscures the snackbar
    container. Bump the snackbar z-index so it floats above the drawer. */
+/* The container also starts below the mobile header, in the whole range that shows it: a message can
+   stay until it is dismissed, and over the header it would take the taps meant for the bell and the
+   menu button. */
 /* The id half of the selector is what beats MudBlazor's own #mud-snackbar-container z-index. */
 @media (max-width: 1023.98px) {
     #mud-snackbar-container.mud-snackbar-location-top-center {
+        top: calc(var(--mmca-mobile-header-height, 3.5rem) + 0.5rem);
         z-index: var(--mmca-z-snackbar-mobile, 10000);
     }
 }

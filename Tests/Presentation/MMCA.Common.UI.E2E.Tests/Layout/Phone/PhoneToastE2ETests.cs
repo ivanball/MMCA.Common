@@ -27,6 +27,7 @@ public sealed partial class PhoneToastE2ETests : GalleryAxeTestBase
     [InlineData(360, true, ActionToast)]
     [InlineData(412, false, PersistentToast)]
     [InlineData(412, true, PersistentToast)]
+    [InlineData(820, true, ActionToast)] // The mobile header shows up to 1023px, so a tablet has it too.
     public async Task PhoneWidth_APinnedMessage_SitsBelowTheHeader(int width, bool statusBarSpacer, string toast)
     {
         await GoToSignedInAsync(width, PhoneHeight, statusBarSpacer);
