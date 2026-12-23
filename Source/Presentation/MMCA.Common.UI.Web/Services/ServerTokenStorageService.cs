@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR;
 using MMCA.Common.API.SessionCookies;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.Tokens;
+using MMCA.Common.UI.Services.Auth.Tokens.Renewal;
 
 namespace MMCA.Common.UI.Web.Services;
 
@@ -24,7 +25,8 @@ namespace MMCA.Common.UI.Web.Services;
 /// it at once. A transient failure is never remembered: the next read hydrates again. When that
 /// definitive answer comes for a session the circuit HELD (stored here, or carried by the connection
 /// request's cookie the circuit started with), <see cref="SessionEnded"/> fires so the auth state
-/// signs the circuit out (A-34).
+/// signs the circuit out (A-34). When a renewed token carries other claims about the user than the
+/// circuit shows, <see cref="UserClaimsChanged"/> fires so the auth state follows.
 /// </para>
 /// <para>
 /// On the circuit <see cref="IHttpContextAccessor.HttpContext"/> is NOT null: it is the request that
@@ -87,8 +89,18 @@ public sealed class ServerTokenStorageService(
     /// </summary>
     private volatile bool _sessionHeld;
 
+    /// <summary>
+    /// The token whose claims the auth state shows: the connection cookie's or the one signed in
+    /// with, then each one acquired. It outlives <c>_accessToken</c>, which a transient failure
+    /// and a refused token clear, so the next renewed token is still compared with what is shown.
+    /// </summary>
+    private string? _shownToken;
+
     /// <inheritdoc />
     public event EventHandler? SessionEnded;
+
+    /// <inheritdoc />
+    public event EventHandler<UserClaimsChangedEventArgs>? UserClaimsChanged;
 
     public async Task<string?> GetAccessTokenAsync()
     {
@@ -167,6 +179,7 @@ public sealed class ServerTokenStorageService(
             }
 
             _accessToken = null;
+            _shownToken = held;
             _anonymousUntil = default;
             _memoryIsAuthoritative = true;
             _sessionHeld = true;
@@ -196,6 +209,7 @@ public sealed class ServerTokenStorageService(
         Interlocked.Increment(ref _tokenVersion);
         _anonymousUntil = default;
         _accessToken = accessToken;
+        _shownToken = accessToken;
         _memoryIsAuthoritative = true;
         _sessionHeld = true;
         // Seed the HttpOnly cookies at login. With the same-origin API proxy the refresh token transits JS
@@ -217,6 +231,7 @@ public sealed class ServerTokenStorageService(
         // the circuit started with: from here the next read re-acquires from the (cleared) session.
         _memoryIsAuthoritative = true;
         _sessionHeld = false;
+        _shownToken = null;
         // Best-effort by contract (IAuthUIService.LogoutAsync never fails), so a false is ignored. A caller
         // that needs proof the session ended uses IAuthUIService.RevokeAllSessionsAsync, which reports the
         // server-side revoke.
@@ -270,6 +285,21 @@ public sealed class ServerTokenStorageService(
         return (acquired, acquisition.IsUnavailable, acquired is null && !acquisition.IsUnavailable);
     }
 
+    /// <summary>
+    /// Raises <see cref="UserClaimsChanged"/> when <paramref name="acquired"/> says something else about
+    /// the user than what is shown, and makes it the token shown. Remembered before the event, so a
+    /// read from inside a handler never reports it twice.
+    /// </summary>
+    private void ReportChangedClaims(string acquired)
+    {
+        var shown = _shownToken;
+        _shownToken = acquired;
+        if (JwtTokenInfo.UserClaimsDiffer(shown, acquired))
+        {
+            UserClaimsChanged?.Invoke(this, new UserClaimsChangedEventArgs(acquired));
+        }
+    }
+
     private async Task<string?> HydrateAsync(bool forceRefresh = false)
     {
         // Only a DEFINITIVE "no session" starts the grace. A refresher that can tell (the browser
@@ -302,15 +332,17 @@ public sealed class ServerTokenStorageService(
             }
         }
 
-        if (_accessToken is not null)
+        if (acquired is not null)
         {
             _sessionHeld = true;
+            ReportChangedClaims(acquired);
         }
         else if (definitiveNoSession && _sessionHeld)
         {
             // The session the circuit held ended on the server (A-34): the token is already gone
             // from memory, and the auth state is told so the circuit signs out.
             _sessionHeld = false;
+            _shownToken = null;
             SessionEnded?.Invoke(this, EventArgs.Empty);
         }
 
@@ -347,6 +379,7 @@ public sealed class ServerTokenStorageService(
         if (token is not null)
         {
             _sessionHeld = true;
+            _shownToken = token;
         }
 
         return token is null || JwtTokenInfo.IsFresh(token, JwtTokenInfo.DefaultExpirySkew);

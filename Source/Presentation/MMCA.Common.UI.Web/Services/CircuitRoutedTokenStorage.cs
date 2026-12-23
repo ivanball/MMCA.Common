@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.UI.Services.Auth.Tokens;
+using MMCA.Common.UI.Services.Auth.Tokens.Renewal;
 
 namespace MMCA.Common.UI.Web.Services;
 
@@ -26,6 +27,14 @@ internal sealed class CircuitRoutedTokenStorage(
     {
         add => own.SessionEnded += value;
         remove => own.SessionEnded -= value;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>This scope's storage, as for <see cref="SessionEnded"/>.</remarks>
+    public event EventHandler<UserClaimsChangedEventArgs>? UserClaimsChanged
+    {
+        add => own.UserClaimsChanged += value;
+        remove => own.UserClaimsChanged -= value;
     }
 
     /// <inheritdoc />

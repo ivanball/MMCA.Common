@@ -1,3 +1,5 @@
+using MMCA.Common.UI.Services.Auth.Tokens.Renewal;
+
 namespace MMCA.Common.UI.Services.Auth.Tokens;
 
 /// <summary>
@@ -19,6 +21,8 @@ namespace MMCA.Common.UI.Services.Auth.Tokens;
 /// <para>
 /// When that definitive answer comes for a session this client HELD (revoked from another device, or
 /// the account deleted), <see cref="SessionEnded"/> fires so the auth state signs the shell out (A-34).
+/// When a renewed token carries other claims about the user, <see cref="UserClaimsChanged"/> fires so
+/// the auth state follows.
 /// </para>
 /// </summary>
 /// <param name="sessionCookieSync">Seeds and clears the HttpOnly session cookies.</param>
@@ -53,8 +57,18 @@ public sealed class WasmTokenStorageService(
     /// </summary>
     private volatile bool _sessionHeld;
 
+    /// <summary>
+    /// The token whose claims the auth state shows: the one signed in with, then each one acquired. It
+    /// outlives <c>_accessToken</c>, which a transient failure and a refused token clear, so the next
+    /// renewed token is still compared with what is shown.
+    /// </summary>
+    private string? _shownToken;
+
     /// <inheritdoc />
     public event EventHandler? SessionEnded;
+
+    /// <inheritdoc />
+    public event EventHandler<UserClaimsChangedEventArgs>? UserClaimsChanged;
 
     public async Task<string?> GetAccessTokenAsync()
     {
@@ -133,6 +147,7 @@ public sealed class WasmTokenStorageService(
         Interlocked.Increment(ref _tokenVersion);
         _anonymousUntil = default;
         _accessToken = accessToken;
+        _shownToken = accessToken;
         _sessionHeld = true;
         // Report the login to the cookie sync. The server already wrote the HttpOnly cookies (the
         // same-origin proxy moves the pair out of the sign-in response into them), so the browser sync
@@ -151,6 +166,7 @@ public sealed class WasmTokenStorageService(
         Interlocked.Increment(ref _tokenVersion);
         _accessToken = null;
         _sessionHeld = false;
+        _shownToken = null;
         // Best-effort by contract (IAuthUIService.LogoutAsync never fails), so a false is ignored. A caller
         // that needs proof the session ended uses IAuthUIService.RevokeAllSessionsAsync, which reports the
         // server-side revoke.
@@ -180,6 +196,21 @@ public sealed class WasmTokenStorageService(
                     _hydrateInFlight = null;
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Raises <see cref="UserClaimsChanged"/> when <paramref name="acquired"/> says something else about
+    /// the user than what is shown, and makes it the token shown. Remembered before the event, so a
+    /// read from inside a handler never reports it twice.
+    /// </summary>
+    private void ReportChangedClaims(string acquired)
+    {
+        var shown = _shownToken;
+        _shownToken = acquired;
+        if (JwtTokenInfo.UserClaimsDiffer(shown, acquired))
+        {
+            UserClaimsChanged?.Invoke(this, new UserClaimsChangedEventArgs(acquired));
         }
     }
 
@@ -221,15 +252,17 @@ public sealed class WasmTokenStorageService(
             _anonymousUntil = _timeProvider.GetUtcNow() + AnonymousGrace;
         }
 
-        if (_accessToken is not null)
+        if (acquired is not null)
         {
             _sessionHeld = true;
+            ReportChangedClaims(acquired);
         }
         else if (definitiveNoSession && _sessionHeld)
         {
             // The session this client held ended on the server (A-34): the token is already gone
             // from memory, and the auth state is told so the shell signs out.
             _sessionHeld = false;
+            _shownToken = null;
             SessionEnded?.Invoke(this, EventArgs.Empty);
         }
 

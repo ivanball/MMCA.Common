@@ -66,7 +66,9 @@ public sealed class WasmSessionOutageTests : IAsyncLifetime
     {
         private readonly HttpClient _client;
         private readonly string? _refreshToken;
-        private readonly string _expired = Jwt.Create(DateTime.UtcNow.AddMinutes(-5));
+
+        // The user the gateway's rotated token names: a renewal keeps the account.
+        private readonly string _expired = Jwt.Create(DateTime.UtcNow.AddMinutes(-5), "rotated-user");
 
         private SignedInBrowser(IHost host, string? refreshToken)
         {

@@ -1,1 +1,7 @@
 #nullable enable
+MMCA.Common.UI.Services.Auth.Tokens.ISessionAwareTokenStorage.UserClaimsChanged -> System.EventHandler<MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs!>?
+MMCA.Common.UI.Services.Auth.Tokens.SecureStoreTokenStorageService.UserClaimsChanged -> System.EventHandler<MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs!>?
+MMCA.Common.UI.Services.Auth.Tokens.WasmTokenStorageService.UserClaimsChanged -> System.EventHandler<MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs!>?
+MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs
+MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs.AccessToken.get -> string!
+MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs.UserClaimsChangedEventArgs(string! accessToken) -> void
