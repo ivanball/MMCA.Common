@@ -211,10 +211,9 @@ public interface IRefreshSessionStore
     /// and only ever stands for itself. Rows already revoked keep their first reason and instant.
     /// <para>
     /// As with <see cref="TryRotateAsync"/>, the write must be arbitrated where the rows live, so that
-    /// a rotation landing at the same moment leaves no live row behind; the shipped EF store does
-    /// that. The default implementation revokes what one read returns, which is enough only for a
-    /// store whose readers share one instance per row. Tracked copies of the revoked rows may be
-    /// stale afterwards.
+    /// a rotation landing at the same moment leaves no live row behind. A read followed by a save
+    /// does not do that, which is why this member has no default implementation. Tracked copies of
+    /// the revoked rows may be stale afterwards.
     /// </para>
     /// </summary>
     /// <param name="session">A session of the sign-in to end, revoked or not.</param>
@@ -224,29 +223,8 @@ public interface IRefreshSessionStore
     /// <see langword="true"/> when this call revoked a session; <see langword="false"/> when the
     /// sign-in had no un-revoked session left, in which case nothing was written.
     /// </returns>
-    async Task<bool> RevokeSignInAsync(
+    Task<bool> RevokeSignInAsync(
         RefreshSession session,
         DateTime revokedAt,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-
-        var unrevoked = await GetUnrevokedByUserAsync(session.UserId, cancellationToken).ConfigureAwait(false);
-        List<RefreshSession> signIn =
-        [
-            .. unrevoked.Where(s => s.Id == session.Id || s.SignInId is not null && s.SignInId == session.SignInId),
-        ];
-        if (signIn.Count == 0)
-        {
-            return false;
-        }
-
-        foreach (var live in signIn)
-        {
-            live.Revoke(revokedAt, RefreshSession.ReasonSignedOut);
-        }
-
-        await SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return true;
-    }
+        CancellationToken cancellationToken = default);
 }

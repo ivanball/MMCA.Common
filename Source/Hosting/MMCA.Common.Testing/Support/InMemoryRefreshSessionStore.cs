@@ -241,4 +241,31 @@ public sealed class InMemoryRefreshSessionStore : IRefreshSessionStore
 
         return true;
     }
+
+    /// <inheritdoc />
+    /// <remarks>Every reader shares one instance per row here, so there is no race to arbitrate.</remarks>
+    public async Task<bool> RevokeSignInAsync(
+        RefreshSession session,
+        DateTime revokedAt,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+
+        var live = _sessions.FindAll(s =>
+            !s.IsRevoked
+            && s.UserId == session.UserId
+            && (s.Id == session.Id || s.SignInId is not null && s.SignInId == session.SignInId));
+        if (live.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (var row in live)
+        {
+            row.Revoke(revokedAt, RefreshSession.ReasonSignedOut);
+        }
+
+        await SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
 }
