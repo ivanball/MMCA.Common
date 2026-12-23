@@ -97,12 +97,10 @@ internal sealed class RedisPingHealthCheck : IHealthCheck, IAsyncDisposable
         {
             if (_ownedMultiplexer is null)
             {
-                // A registered Redis configurator applies here as it does to the DI client; with none,
-                // the connection is made from the connection string alone.
+                // The framework's timeouts and a registered Redis configurator apply here as they do
+                // to the DI client.
                 var configured = RedisConfigurationOptionsPipeline.CreateConfigured(_services, _connectionString);
-                _ownedMultiplexer = configured is null
-                    ? await ConnectionMultiplexer.ConnectAsync(_connectionString).ConfigureAwait(false)
-                    : await ConnectionMultiplexer.ConnectAsync(configured).ConfigureAwait(false);
+                _ownedMultiplexer = await ConnectionMultiplexer.ConnectAsync(configured).ConfigureAwait(false);
             }
 
             return _ownedMultiplexer;

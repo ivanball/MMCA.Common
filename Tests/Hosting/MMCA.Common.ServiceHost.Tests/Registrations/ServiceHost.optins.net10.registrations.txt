@@ -29,6 +29,7 @@ Microsoft.AspNetCore.Authorization.IAuthorizationHandler [Singleton] type MMCA.C
 Microsoft.AspNetCore.Diagnostics.IExceptionHandler [Singleton] type MMCA.Common.API.Middleware.OperationCanceledExceptionHandler
 Microsoft.AspNetCore.Diagnostics.IExceptionHandler [Singleton] type MMCA.Common.API.Middleware.DbUpdateExceptionHandler
 Microsoft.AspNetCore.Diagnostics.IExceptionHandler [Singleton] type MMCA.Common.API.Middleware.ValidationExceptionHandler
+Microsoft.AspNetCore.Diagnostics.IExceptionHandler [Singleton] type MMCA.Common.Grpc.Middleware.UnavailableDependencyExceptionHandler
 Microsoft.AspNetCore.Diagnostics.IExceptionHandler [Singleton] type MMCA.Common.API.Middleware.GlobalExceptionHandler
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IEntityConfigurationAssemblyProvider [Singleton] type MMCA.Common.Infrastructure.Persistence.DefaultEntityConfigurationAssemblyProvider
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IDataSourceService [Singleton] type MMCA.Common.Infrastructure.Persistence.DataSources.DataSourceService

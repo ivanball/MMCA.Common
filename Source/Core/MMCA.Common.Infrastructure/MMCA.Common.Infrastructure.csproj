@@ -14,8 +14,11 @@
     <!-- The per-IP partition key every limiter uses, so the registration cap counts a client the way
          the auth-ip throttle does (IPv6 /64, IPv4-mapped unmapped). -->
     <Compile Include="..\..\Build\RateLimiting\ClientAddressKey.cs" Link="RateLimiting\ClientAddressKey.cs" />
-    <!-- The open-circuit window both fail-soft Redis counters skip Redis through during an outage. -->
+    <!-- The open-circuit window the counter store, the cache and the lock skip Redis through during an
+         outage, shared with MMCA.Common.API's distributed rate limiter. -->
     <Compile Include="..\..\Build\Redis\RedisOutageCircuit.cs" Link="Redis\RedisOutageCircuit.cs" />
+    <!-- The command timeouts of every framework Redis connection, shared with MMCA.Common.Aspire. -->
+    <Compile Include="..\..\Build\Redis\RedisTimeoutDefaults.cs" Link="Redis\RedisTimeoutDefaults.cs" />
     <!-- The JWT algorithm lists and the PEM-by-algorithm key loader, shared with MMCA.Common.API's
          validators (the algorithm lists also with MMCA.Common.Testing), so no site keeps its own copy. -->
     <Compile Include="..\..\Build\Auth\JwtAlgorithms.cs" Link="Auth\JwtAlgorithms.cs" />

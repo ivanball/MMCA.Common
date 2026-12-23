@@ -56,14 +56,22 @@ public sealed class RedisConfiguratorConnectionPathTests
 
     private static string Describe(ConfigurationOptions options) => options.ToString(includePassword: true);
 
+    // What every framework connection starts from when the connection string names no timeout.
+    private static ConfigurationOptions ConnectionStringOptions()
+    {
+        var options = ConfigurationOptions.Parse(RedisConnectionString);
+        options.SyncTimeout = 2000;
+        return options;
+    }
+
     [Fact]
-    public void NoConfigurator_RedisClient_HasExactlyTheConnectionStringOptions()
+    public void NoConfigurator_RedisClient_HasTheConnectionStringOptionsAndTheFrameworkTimeouts()
     {
         using var provider = AllOptionPaths(configurator: null);
 
         var client = provider.GetRequiredService<IOptions<ConfigurationOptions>>().Value;
 
-        Describe(client).Should().Be(Describe(ConfigurationOptions.Parse(RedisConnectionString)));
+        Describe(client).Should().Be(Describe(ConnectionStringOptions()));
     }
 
     [Fact]
@@ -93,13 +101,13 @@ public sealed class RedisConfiguratorConnectionPathTests
     }
 
     [Fact]
-    public void NoConfigurator_SignalRBackplane_HasExactlyTheConnectionStringOptions()
+    public void NoConfigurator_SignalRBackplane_HasTheConnectionStringOptionsAndTheFrameworkTimeouts()
     {
         using var provider = AllOptionPaths(configurator: null);
 
         var backplane = provider.GetRequiredService<IOptions<RedisOptions>>().Value.Configuration;
 
-        var expected = ConfigurationOptions.Parse(RedisConnectionString);
+        var expected = ConnectionStringOptions();
         expected.ChannelPrefix = backplane.ChannelPrefix;
         Describe(backplane).Should().Be(Describe(expected));
     }

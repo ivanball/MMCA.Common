@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Caching;
 using MMCA.Common.Infrastructure.Concurrency;
+using MMCA.Common.Infrastructure.Redis;
 using StackExchange.Redis;
 
 namespace MMCA.Common.Infrastructure;
@@ -123,7 +124,7 @@ public static partial class DependencyInjection
                     var redisLogger = sp.GetService<ILogger<RedisDistributedLock>>()
                         ?? NullLogger<RedisDistributedLock>.Instance;
                     var keyNamespace = CacheKeyNamespace.From(sp);
-                    return new RedisDistributedLock(multiplexer, redisLogger, keyNamespace);
+                    return new RedisDistributedLock(multiplexer, redisLogger, keyNamespace, sp.GetService<TimeProvider>());
                 }
 
                 var fallbackLogger = sp.GetService<ILogger<InProcessDistributedLock>>()
@@ -201,6 +202,17 @@ public static partial class DependencyInjection
 
             services.AddHybridCache();
 
+            // The library reads this cache instead of the registered one, so an outage of the host's
+            // Redis connection costs one client timeout per window and not one per read. Keyed, so
+            // every other consumer of IDistributedCache keeps the store as the host registered it.
+            services.TryAddKeyedSingleton<IDistributedCache>(OutageAwareDistributedCache.ServiceKey, static (sp, _) =>
+            {
+                var registered = sp.GetRequiredService<IDistributedCache>();
+                return sp.GetService<IConnectionMultiplexer>() is { } connection
+                    ? OutageAwareDistributedCache.Wrap(registered, new RedisOutageGuard(connection, sp.GetService<TimeProvider>()))
+                    : registered;
+            });
+
             // Configured through the options pipeline rather than the AddHybridCache callback,
             // because the TTL policy now comes from the bound Cache section and the callback has no
             // service provider to read it from. The host's own hook still runs last, so it can
@@ -217,6 +229,8 @@ public static partial class DependencyInjection
                         Expiration = settings.DefaultDuration,
                         LocalCacheExpiration = settings.LocalCacheDuration ?? HybridCacheService.LocalCacheDefault,
                     };
+
+                    options.DistributedCacheServiceKey ??= OutageAwareDistributedCache.ServiceKey;
 
                     configure?.Invoke(options);
                 });
@@ -239,7 +253,8 @@ public static partial class DependencyInjection
                     multiplexer,
                     keyNamespace,
                     sp.GetService<IOptions<CacheSettings>>(),
-                    CacheKeyNamespace.CrossServiceFrom(sp));
+                    CacheKeyNamespace.CrossServiceFrom(sp),
+                    sp.GetService<TimeProvider>());
             });
 
             return services;

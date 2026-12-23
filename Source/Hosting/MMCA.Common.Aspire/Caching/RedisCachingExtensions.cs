@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.OutputCaching.StackExchangeRedis;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using MMCA.Common.Redis;
 using StackExchange.Redis;
 
 namespace MMCA.Common.Aspire.Caching;
@@ -36,6 +37,11 @@ namespace MMCA.Common.Aspire.Caching;
 /// <c>IConnectionMultiplexer</c> instead of connecting on their own. With none registered, the
 /// connection is made from the connection string alone.
 /// </para>
+/// <para>
+/// A command gives up after two seconds unless the connection string names its own
+/// <c>syncTimeout</c> or <c>asyncTimeout</c>, or a configurator sets one: an internal call must be
+/// answered within five, so waiting for an unreachable cache may not use all of them.
+/// </para>
 /// </summary>
 public static class RedisCachingExtensions
 {
@@ -69,13 +75,20 @@ public static class RedisCachingExtensions
         /// <returns>The same builder instance for chaining.</returns>
         public TBuilder AddRedisCaching(string connectionName = DefaultConnectionName)
         {
-            if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(connectionName)))
+            var connectionString = builder.Configuration.GetConnectionString(connectionName);
+            if (string.IsNullOrWhiteSpace(connectionString))
             {
                 return builder;
             }
 
-            builder.AddRedisDistributedCache(connectionName, settings => settings.DisableHealthChecks = true);
-            builder.AddRedisClient(connectionName, settings => settings.DisableHealthChecks = true);
+            builder.AddRedisDistributedCache(
+                connectionName,
+                settings => settings.DisableHealthChecks = true,
+                options => RedisTimeoutDefaults.Apply(options, connectionString));
+            builder.AddRedisClient(
+                connectionName,
+                settings => settings.DisableHealthChecks = true,
+                options => RedisTimeoutDefaults.Apply(options, connectionString));
 
             return builder;
         }
@@ -111,14 +124,18 @@ public static class RedisCachingExtensions
         /// <returns>The same builder instance for chaining.</returns>
         public TBuilder AddRedisOutputCaching(string connectionName = DefaultConnectionName)
         {
-            if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(connectionName)))
+            var connectionString = builder.Configuration.GetConnectionString(connectionName);
+            if (string.IsNullOrWhiteSpace(connectionString))
             {
                 return builder;
             }
 
             if (!HasRedisClient(builder.Services))
             {
-                builder.AddRedisClient(connectionName, settings => settings.DisableHealthChecks = true);
+                builder.AddRedisClient(
+                    connectionName,
+                    settings => settings.DisableHealthChecks = true,
+                    options => RedisTimeoutDefaults.Apply(options, connectionString));
             }
 
             builder.Services.AddStackExchangeRedisOutputCache(static _ => { });

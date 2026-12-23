@@ -2,6 +2,7 @@ using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Infrastructure.Redis;
 using StackExchange.Redis;
 
 namespace MMCA.Common.Infrastructure.Caching;
@@ -139,21 +140,20 @@ internal sealed partial class HybridCacheService : ICacheService
     /// <param name="hybrid">The two-level cache.</param>
     /// <param name="logger">Receives the fail-soft warnings.</param>
     /// <param name="connectionMultiplexer">
-    /// The shared Redis server the generation tokens live on, so a prefix invalidation reaches every
-    /// replica; <see langword="null"/> keeps the tokens in this process.
+    /// The shared Redis server the generation tokens live on; <see langword="null"/> keeps them in this process.
     /// </param>
     /// <param name="keyNamespace">Namespace applied to every key and generation key.</param>
     /// <param name="cacheSettings">The bound <c>Cache</c> section.</param>
-    /// <param name="crossServiceNamespace">
-    /// Namespace applied to the cross-service keys; <paramref name="keyNamespace"/> when omitted.
-    /// </param>
+    /// <param name="crossServiceNamespace">Namespace of the cross-service keys; <paramref name="keyNamespace"/> when omitted.</param>
+    /// <param name="timeProvider">The clock of the outage circuit the generation tokens go through.</param>
     public HybridCacheService(
         HybridCache hybrid,
         ILogger<HybridCacheService> logger,
         IConnectionMultiplexer? connectionMultiplexer = null,
         CacheKeyNamespace? keyNamespace = null,
         IOptions<CacheSettings>? cacheSettings = null,
-        CacheKeyNamespace? crossServiceNamespace = null)
+        CacheKeyNamespace? crossServiceNamespace = null,
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(hybrid);
         ArgumentNullException.ThrowIfNull(logger);
@@ -164,7 +164,7 @@ internal sealed partial class HybridCacheService : ICacheService
         _crossServiceKeys = crossServiceNamespace ?? _keys;
         _settings = cacheSettings?.Value ?? new CacheSettings();
         _generations = new CachePrefixGenerations(
-            connectionMultiplexer,
+            connectionMultiplexer is null ? null : new RedisOutageGuard(connectionMultiplexer, timeProvider),
             _keys,
             _settings.LocalCacheDuration ?? LocalCacheDefault,
             logger);

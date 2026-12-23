@@ -1,8 +1,8 @@
-using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Caching;
+using MMCA.Common.Infrastructure.Redis;
 using StackExchange.Redis;
 
 namespace MMCA.Common.Infrastructure.Concurrency;
@@ -19,12 +19,15 @@ namespace MMCA.Common.Infrastructure.Concurrency;
 /// <remarks>
 /// Single-instance semantics deliberately: this is the one-Redis lock, not Redlock. It inherits
 /// Redis's failover behavior, which is why <see cref="IDistributedLock"/> is documented as
-/// best-effort.
+/// best-effort. During an outage every command goes through the connection's
+/// <see cref="RedisOutageGuard"/>, so an attempt over a lost connection fails at once instead of
+/// waiting out the client timeout again; the exception is the one an unreachable server raises.
 /// </remarks>
 internal sealed partial class RedisDistributedLock(
     IConnectionMultiplexer connectionMultiplexer,
     ILogger<RedisDistributedLock> logger,
-    CacheKeyNamespace? keyNamespace = null) : IDistributedLock
+    CacheKeyNamespace? keyNamespace = null,
+    TimeProvider? timeProvider = null) : IDistributedLock
 {
     /// <summary>Keyspace prefix, so locks cannot collide with cache entries in a shared instance.</summary>
     private const string KeyPrefix = "lock:";
@@ -40,6 +43,8 @@ internal sealed partial class RedisDistributedLock(
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(50);
 
     private readonly CacheKeyNamespace _keys = keyNamespace ?? CacheKeyNamespace.None;
+    private readonly RedisOutageGuard _guard = new(connectionMultiplexer, timeProvider);
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
 
     /// <inheritdoc />
     public async Task<IAsyncDisposable?> TryAcquireAsync(
@@ -58,26 +63,25 @@ internal sealed partial class RedisDistributedLock(
         // owner-scoped instead of "delete whatever is there now".
         RedisValue token = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
 
-        IDatabase database = connectionMultiplexer.GetDatabase();
-        var startedAt = Stopwatch.GetTimestamp();
+        var startedAt = _timeProvider.GetTimestamp();
 
         while (true)
         {
-            var acquired = await database
-                .StringSetAsync(redisKey, token, ttl, keepTtl: false, When.NotExists, CommandFlags.None)
+            var acquired = await _guard
+                .SendAsync(() => _guard.Database.StringSetAsync(redisKey, token, ttl, keepTtl: false, When.NotExists, CommandFlags.None), cancellationToken)
                 .ConfigureAwait(false);
 
             if (acquired)
             {
-                return new RedisLockHandle(database, redisKey, token, logger);
+                return new RedisLockHandle(_guard, redisKey, token, logger);
             }
 
-            if (Stopwatch.GetElapsedTime(startedAt) >= wait)
+            if (_timeProvider.GetElapsedTime(startedAt) >= wait)
             {
                 return null;
             }
 
-            await Task.Delay(PollInterval, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(PollInterval, _timeProvider, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -89,7 +93,7 @@ internal sealed partial class RedisDistributedLock(
 
     /// <summary>Releases exactly the acquisition it was created for, once.</summary>
     private sealed class RedisLockHandle(
-        IDatabase database,
+        RedisOutageGuard guard,
         RedisKey key,
         RedisValue token,
         ILogger logger) : IAsyncDisposable
@@ -110,8 +114,8 @@ internal sealed partial class RedisDistributedLock(
             // hence the broad catch, logged rather than swallowed silently.
             try
             {
-                RedisResult result = await database
-                    .ScriptEvaluateAsync(ReleaseScript, [key], [token], CommandFlags.None)
+                RedisResult result = await guard
+                    .SendAsync(() => guard.Database.ScriptEvaluateAsync(ReleaseScript, [key], [token], CommandFlags.None))
                     .ConfigureAwait(false);
 
                 // 0 means the key was gone or held by someone else, i.e. this holder's TTL lapsed
