@@ -197,6 +197,15 @@ public sealed class AuditHistoryPanelTests : BunitTestBase
     }
 
     [Fact]
+    public void UtcDisplayTimeZone_RendersTheShortUtcLabel()
+    {
+        var cut = RenderPanel(Serve([Entry(0)]), p => p.Add(c => c.DisplayTimeZone, TimeZoneInfo.Utc));
+
+        cut.WaitForAssertion(() => cut.FindAll("tbody tr").Should().ContainSingle());
+        Cells(cut.Find("tbody tr"))[0].Should().Be($"{BaseInstant.ToString("g", CultureInfo.CurrentCulture)} UTC");
+    }
+
+    [Fact]
     public void Title_DefaultsToChangeHistory_AndCanBeOverridden()
     {
         var byDefault = RenderPanel(Serve([Entry(0)]));
