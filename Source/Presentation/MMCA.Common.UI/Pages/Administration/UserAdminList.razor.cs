@@ -170,6 +170,9 @@ public partial class UserAdminList<TUser>
     protected override MudDataGrid<TUser>? GridRef => _dataGrid;
 
     /// <inheritdoc />
+    protected override MobileInfiniteScrollList<TUser>? MobileListRef => _infiniteList;
+
+    /// <inheritdoc />
     /// <remarks>
     /// Validates <see cref="FetchPage"/> here rather than at the first fetch: the grid's load
     /// pipeline reports a throwing fetch as an inline "could not load" state, which would hide a

@@ -3,5 +3,6 @@ MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.RestoreMobileFilters.ge
 MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.RestoreMobileFilters.set -> void
 MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.SaveMobileFilters.get -> System.Action<System.Collections.Generic.Dictionary<string!, string!>!>?
 MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.SaveMobileFilters.set -> void
+override MMCA.Common.UI.Pages.Administration.UserAdminList<TUser>.MobileListRef.get -> MMCA.Common.UI.Components.Lists.MobileInfiniteScrollList<TUser>?
 override MMCA.Common.UI.Pages.Common.DetailPageBase.SetParametersAsync(Microsoft.AspNetCore.Components.ParameterView parameters) -> System.Threading.Tasks.Task!
 virtual MMCA.Common.UI.Pages.Common.DataGridListPageBase<TDto>.KeepFiltersOutOfUrl.get -> bool

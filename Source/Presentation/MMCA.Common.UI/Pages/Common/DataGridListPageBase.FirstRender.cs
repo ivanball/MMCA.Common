@@ -170,9 +170,11 @@ public abstract partial class DataGridListPageBase<TDto>
 
             // A phone card list that rendered on the first notification fetched with the
             // filters from before this restore: start it over on the restored ones (the grid reloads
-            // in RestoreGridStateAsync).
+            // in RestoreGridStateAsync). The reset renders the list only, so the page renders too, to
+            // show the restored filters in its own controls.
             if (IsMobile && MobileListRef is { } mobileList)
             {
+                StateHasChanged();
                 await mobileList.ResetAsync();
             }
         }
