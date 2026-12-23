@@ -173,6 +173,10 @@ public partial class UserAdminList<TUser>
     protected override MobileInfiniteScrollList<TUser>? MobileListRef => _infiniteList;
 
     /// <inheritdoc />
+    /// <remarks>Accounts are searched by email address, which must not stay in the browser history.</remarks>
+    protected override bool KeepFiltersOutOfUrl => true;
+
+    /// <inheritdoc />
     /// <remarks>
     /// Validates <see cref="FetchPage"/> here rather than at the first fetch: the grid's load
     /// pipeline reports a throwing fetch as an inline "could not load" state, which would hide a

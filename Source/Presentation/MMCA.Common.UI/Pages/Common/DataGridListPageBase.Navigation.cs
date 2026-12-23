@@ -48,13 +48,13 @@ public abstract partial class DataGridListPageBase<TDto>
             RowsPerPageState = urlState.PageSize;
         }
         RestoreSort(urlState);
-        RestoreColumnFilters(urlState);
         DenseGrid = urlState.DenseGrid;
         MobileCurrentPage = urlState.MobilePage;
-        RestoreFilters(urlState.Filters);
+        RestoreFiltersFromAddress(urlState);
 
         _ = InvokeAsync(async () =>
         {
+            DropFiltersFromAddress();
             await ReloadActiveLayoutAfterNavigationAsync(urlState.Page);
             StateHasChanged();
         });
@@ -115,8 +115,8 @@ public abstract partial class DataGridListPageBase<TDto>
 
     /// <summary>
     /// True when <paramref name="location"/> carries exactly the query the last save for this route
-    /// wrote (<see cref="ListPageQueryStateService.BuildPath"/> of the stored state), so the grid
-    /// already shows it.
+    /// wrote (<see cref="ListPageQueryStateService.BuildPath"/> of the stored state, less what the page
+    /// keeps out of the address), so the grid already shows it.
     /// </summary>
     private bool IsEchoOfSavedState(string location)
     {
@@ -127,7 +127,7 @@ public abstract partial class DataGridListPageBase<TDto>
         }
 
         var current = new Uri(location, UriKind.Absolute);
-        var written = new Uri(current, ListPageQueryStateService.BuildPath(routePath, saved));
+        var written = new Uri(current, ListPageQueryStateService.BuildPath(routePath, AddressState(saved)));
         return string.Equals(current.Query, written.Query, StringComparison.Ordinal);
     }
 

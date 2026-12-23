@@ -11,6 +11,7 @@ using MMCA.Common.UI.Components.Lists;
 using MMCA.Common.UI.Pages.Common;
 using MMCA.Common.UI.Services;
 using MudBlazor;
+using MudBlazor.Services;
 
 namespace MMCA.Common.UI.Tests.Pages.Common.Conformance;
 
@@ -203,6 +204,61 @@ public sealed class ListPageFiltersOutOfUrlTests : BunitTestBase
         await EventuallyAsync(() => RowNames(cut).Should().Equal("Row 36 needle"));
         cut.Instance.Search.Should().Be("Row 36");
         await EventuallyAsync(() => Query.Should().NotContain("q="));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OptedIn_AnOldLinkWithASearchOnly_ReplacesTheSavedColumnFilterToo(bool listAlreadyOpen)
+    {
+        const string link = Route + "?q=Row 36";
+        SaveInTheTab();
+        Navigation.NavigateTo(listAlreadyOpen ? Route : link);
+        var cut = await OpenAsync(optIn: true);
+        if (listAlreadyOpen)
+        {
+            await EventuallyAsync(() => RowNames(cut).Should().HaveCount(10));
+            await cut.InvokeAsync(() => Navigation.NavigateTo(link));
+        }
+
+        await EventuallyAsync(() => RowNames(cut).Should().Equal("Row 36 needle"));
+        LastCall.Filters.Values.Select(f => f.Value).Should().BeEquivalentTo(["Row 36"], "the link says all there is to filter by");
+        cut.FindComponent<MudDataGrid<ProbeRow>>().Instance.FilterDefinitions.Should().BeEmpty();
+        await EventuallyAsync(() => Query.Should().NotContain("q="));
+        State.GetState(Route)!.ColumnFilters.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task OptedIn_AnOldLinkWhoseLoadFails_LosesItsSearch_AndTheTabKeepsIt()
+    {
+        Navigation.NavigateTo(Route + "?p=1&ps=5&q=" + Term);
+        _answerStorage(null);
+        RenderMudProviders();
+
+        var cut = RenderUnderTest<SearchableListPage>(p => p.Add(x => x.OptIn, true).Add(
+            x => x.Fetch,
+            (_, _, _, _, _, _) => Task.FromResult(Result.Failure<(IReadOnlyList<ProbeRow> Items, int TotalItems)>(Error.Unexpected("Http.TransportFailure", "blip")))));
+
+        await EventuallyAsync(() => Query.Should().Be("?p=1&ps=5"));
+        cut.Instance.Search.Should().Be(Term);
+        State.GetState(Route)!.Filters.Should().Contain("search", Term);
+    }
+
+    [Fact]
+    public async Task OptedIn_OnAPhone_APageThatOnlySavesAndRestoresItsFilters_LoadsAgainOnTheOnesTheTabStored()
+    {
+        Navigation.NavigateTo(Route + DefaultPaging);
+        RenderMudProviders();
+        var cut = RenderUnderTest<PhonePanel>(p => p.Add(x => x.Fetch, FetchAsync));
+        await cut.InvokeAsync(() => cut.Instance.NotifyBrowserViewportChangeAsync(new BrowserViewportEventArgs(
+            Guid.NewGuid(), new BrowserWindowSize { Width = 390, Height = 844 }, Breakpoint.Xs, isImmediate: true)));
+        await EventuallyAsync(() => _calls.Should().NotBeEmpty("the premise: the cards loaded before the storage answered"));
+
+        await cut.InvokeAsync(() => _answerStorage(SavedFilters()));
+
+        await EventuallyAsync(() => LastCall.Filters.Should().ContainKey("Name").WhoseValue.Value.Should().Be(Term));
+        await EventuallyAsync(() => cut.Find("#search").TextContent.Should().Be(Term));
+        Query.Should().NotContain(Term);
     }
 
     // -- A location change while the list is open --
@@ -408,6 +464,55 @@ public sealed class ListPageFiltersOutOfUrlTests : BunitTestBase
         List<ProbeRow> ordered = [.. sortDirection == "desc" ? matches.Reverse() : matches];
         IReadOnlyList<ProbeRow> page = [.. ordered.Skip((pageNumber - 1) * pageSize).Take(pageSize)];
         return Task.FromResult(Result.Success<(IReadOnlyList<ProbeRow> Items, int TotalItems)>((page, ordered.Count)));
+    }
+
+    /// <summary>A phone card list that opts in and exposes neither a grid nor its card list to the base.</summary>
+    private sealed class PhonePanel : DataGridListPageBase<ProbeRow>
+    {
+        private MobileInfiniteScrollList<ProbeRow>? _cards;
+        private string _search = string.Empty;
+
+        [Parameter]
+        public Func<Dictionary<string, (string Operator, string Value)>, int, int, string?, string?, CancellationToken,
+            Task<Result<(IReadOnlyList<ProbeRow> Items, int TotalItems)>>> Fetch
+        { get; set; } = default!;
+
+        protected override string Title => "Rows";
+
+        protected override bool KeepFiltersOutOfUrl => true;
+
+        protected override void SaveFilters(Dictionary<string, string> filters) => filters["search"] = _search;
+
+        protected override void RestoreFilters(IReadOnlyDictionary<string, string> filters) =>
+            _search = filters.GetValueOrDefault("search") ?? string.Empty;
+
+        protected override Task OnMobileDataRequestedAsync() => ReloadActiveLayoutAsync(_cards);
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            builder.OpenElement(0, "p");
+            builder.AddAttribute(1, "id", "search");
+            builder.AddContent(2, _search);
+            builder.CloseElement();
+            if (!IsMobile)
+            {
+                return;
+            }
+
+            builder.OpenComponent<MobileInfiniteScrollList<ProbeRow>>(3);
+            builder.AddComponentParameter(4, nameof(MobileInfiniteScrollList<>.FetchPageResult), MobilePageFetcher(Fetch, AddSearch));
+            builder.AddComponentParameter(5, nameof(MobileInfiniteScrollList<>.CardTemplate), (RenderFragment<ProbeRow>)(row => card => card.AddContent(0, row.Name)));
+            builder.AddComponentReferenceCapture(6, cards => _cards = (MobileInfiniteScrollList<ProbeRow>)cards);
+            builder.CloseComponent();
+        }
+
+        private void AddSearch(Dictionary<string, (string Operator, string Value)> filters)
+        {
+            if (_search.Length > 0)
+            {
+                filters["Name"] = ("contains", _search);
+            }
+        }
     }
 
     /// <summary>A list page with a search box and filterable, sortable columns, which opts in or not.</summary>

@@ -99,7 +99,7 @@ public abstract partial class DataGridListPageBase<TDto>
         // (the SSR-time OnInitialized only saw the in-memory dictionary, which is
         // empty after a circuit teardown or forceLoad navigation).
         var routePath = GetRoutePath();
-        var recovered = await ListPageStateService.RecoverFromSessionAsync(routePath);
+        var recovered = await ListPageStateService.RecoverFromSessionAsync(routePath, keepExisting: KeepFiltersOutOfUrl);
 
         // M236: every await here is an interop round trip the user can navigate away during.
         // DisposeAsync has then already run with nothing to clean up, so each continuation
@@ -112,6 +112,7 @@ public abstract partial class DataGridListPageBase<TDto>
 
         var needsSessionRestore = await ApplyHydratedStateAsync(routePath, recovered);
         _deferSessionPersist = false;
+        DropFiltersFromAddress();
 
         if (!await StartScrollTrackingAsync())
         {
@@ -159,14 +160,14 @@ public abstract partial class DataGridListPageBase<TDto>
         // page that toasts on a failure during its load toasted twice), and one that completed after
         // the hydrate wrote but before this continuation ran saved over the recovered entry, which
         // dropped the user's restored page and filters.
-        var needsSessionRestore = _deferSessionPersist && recovered is not null && HasListPageState(recovered);
+        var restored = ResolveLateRestore(recovered);
 
-        if (needsSessionRestore)
+        if (restored is not null)
         {
             // Put the recovered entry back in case the first load's save replaced it, so the
             // sessionStorage persist below cannot write the unrestored state over it.
-            ListPageStateService.SaveState(routePath, recovered!);
-            ApplyRestoredState(recovered!);
+            ListPageStateService.SaveState(routePath, restored);
+            ApplyRestoredState(restored);
 
             // A phone card list that rendered on the first notification fetched with the
             // filters from before this restore: start it over on the restored ones (the grid reloads
@@ -177,6 +178,13 @@ public abstract partial class DataGridListPageBase<TDto>
                 StateHasChanged();
                 await mobileList.ResetAsync();
             }
+            else if (IsMobile && KeepFiltersOutOfUrl)
+            {
+                // Every refresh of such a page restores its filters here, so a page that exposes no card
+                // list still has to load again on them.
+                StateHasChanged();
+                await OnMobileDataRequestedAsync();
+            }
         }
 
         if (_pendingScrollRestore is null && (recovered ?? ListPageStateService.GetState(routePath)) is { ScrollPosition: > 0 } scrolled)
@@ -184,7 +192,7 @@ public abstract partial class DataGridListPageBase<TDto>
             _pendingScrollRestore = scrolled.ScrollPosition;
         }
 
-        return needsSessionRestore;
+        return restored is not null;
     }
 
     /// <summary>

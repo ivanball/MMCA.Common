@@ -307,8 +307,9 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
         // Otherwise, fall back to in-memory state from the current circuit: this
         // restores page, pageSize, sort, and filters when the user navigates back
         // to the list via sidebar, breadcrumbs, or "Back to List" buttons instead
-        // of the browser back button.
-        var effectiveState = urlHasState || savedState is null ? urlState : savedState;
+        // of the browser back button. A page that keeps its filters out of the URL takes them from
+        // the saved state either way.
+        var effectiveState = ResolveOpeningState(urlState, savedState);
 
         CurrentPageState = effectiveState.Page;
         _savedPage = effectiveState.Page;
@@ -328,8 +329,9 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
         // When neither URL nor in-memory state is available (new circuit after
         // forceLoad or session teardown), defer the sessionStorage write so that
         // OnAfterRenderAsync can hydrate the original values before they are
-        // overwritten by the first LoadServerDataAsync call.
-        _deferSessionPersist = !urlHasState && savedState is null;
+        // overwritten by the first LoadServerDataAsync call. The same holds while only the filters
+        // are missing, because the URL does not carry them on this page.
+        _deferSessionPersist = savedState is null && (!urlHasState || _addressAwaitingFilters is not null);
 
         // Scroll position is not in the URL, so fall back to the in-memory snapshot.
         if (savedState is { ScrollPosition: > 0 })

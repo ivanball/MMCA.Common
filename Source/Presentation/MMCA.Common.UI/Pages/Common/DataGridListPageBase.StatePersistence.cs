@@ -47,7 +47,7 @@ public abstract partial class DataGridListPageBase<TDto>
         // Mirror to URL (replace current entry: filter changes must not pollute the back stack)
         // and to sessionStorage so the state survives circuit teardown / forceLoad navigations.
         _suppressNextLocationChanged = true;
-        QueryStateService.ReplaceState(routePath, state);
+        QueryStateService.ReplaceState(routePath, AddressState(state));
         // Fire-and-forget the sessionStorage write: it tolerates SSR/JSDisconnected internally.
         // Skip during the deferred window so OnAfterRenderAsync can still hydrate the original
         // sessionStorage values before they are overwritten.
@@ -124,7 +124,7 @@ public abstract partial class DataGridListPageBase<TDto>
         ListPageStateService.SaveState(routePath, updated);
 
         _suppressNextLocationChanged = true;
-        QueryStateService.ReplaceState(routePath, updated);
+        QueryStateService.ReplaceState(routePath, AddressState(updated));
 
         if (!_deferSessionPersist)
         {
