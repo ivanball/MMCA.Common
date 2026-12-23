@@ -38,4 +38,8 @@
     <!-- GracefulShutdownTestsBase and ProductionHostApplicationFactory (rubric section 29). -->
     <ProjectReference Include="..\..\..\Source\Hosting\MMCA.Common.Testing\MMCA.Common.Testing.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The browser-side measurement ControlFocusRingE2ETests evaluates. -->
+    <EmbeddedResource Include="Accessibility\describe-focus-ring.js" LogicalName="describe-focus-ring.js" />
+  </ItemGroup>
 </Project>

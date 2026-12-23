@@ -40,6 +40,44 @@ public sealed partial class ButtonFocusIndicatorTests
             + "none/hidden and whose width is at least 2px");
     }
 
+    /// <summary>
+    /// In a checkbox, switch or radio the focused element is an invisible input INSIDE the drawn
+    /// <c>.mud-icon-button</c>, so the button ring above never matches it; the rule has to look inside
+    /// with <c>:has(:focus-visible)</c>. <c>:focus-within</c> does not qualify: it also matches a mouse click.
+    /// </summary>
+    [Fact]
+    public void AppCss_GivesCheckboxesSwitchesAndRadiosAVisibleKeyboardFocusIndicator()
+    {
+        var css = CssComment.Replace(ReadEmbedded("app.css"), string.Empty);
+
+        var bodies = RuleBodies(css, selector => ControlFocusSelector.IsMatch(selector));
+
+        bodies.Should().Contain(
+            body => DrawsAVisibleOutline(body),
+            "WCAG 2.4.7: app.css must draw an outline of at least 2px on the control whose hidden input has the keyboard "
+            + "focus, for example `.mud-icon-button:has(:focus-visible)`; MudBlazor only tints it, about 1.1-1.2:1");
+    }
+
+    [Theory]
+    [InlineData(".mud-menu-item")]
+    [InlineData(".mud-list-item")]
+    public void AppCss_GivesMenuAndListItemsAVisibleKeyboardFocusIndicator(string itemSelector)
+    {
+        var css = CssComment.Replace(ReadEmbedded("app.css"), string.Empty);
+
+        // MudBlazor puts .mud-list-item-clickable on clickable list items and on menu items alike.
+        var bodies = RuleBodies(
+            css,
+            selector => selector.EndsWith(":focus-visible", StringComparison.Ordinal)
+                && (selector.Contains(itemSelector, StringComparison.Ordinal)
+                    || selector.Contains(".mud-list-item-clickable", StringComparison.Ordinal)));
+
+        bodies.Should().Contain(
+            body => DrawsAVisibleOutline(body),
+            $"WCAG 2.4.7: app.css must draw an outline of at least 2px on a keyboard-focused `{itemSelector}`; MudBlazor "
+            + "sets outline:0 on it and leaves only the hover tint");
+    }
+
     [Fact]
     public void NavMenuCss_GivesTopRowActionButtonsAVisibleKeyboardFocusIndicator()
     {
@@ -196,6 +234,9 @@ public sealed partial class ButtonFocusIndicatorTests
 
     [GeneratedRegex(@"^(white|#fff|#ffffff)$", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex WhiteColor { get; }
+
+    [GeneratedRegex(@"\.mud-(icon-button|button-root|switch-base|checkbox|radio|switch)\S*:has\([^)]*:focus-visible\)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex ControlFocusSelector { get; }
 
     // The top-row actions are MudIconButtons (and MudMenu activators wrapping them).
     [GeneratedRegex(@"\.mud-button-root|\.mud-icon-button|\.mud-menu-activator|\bbutton\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
