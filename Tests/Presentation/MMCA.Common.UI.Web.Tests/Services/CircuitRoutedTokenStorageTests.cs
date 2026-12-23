@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -117,6 +118,41 @@ public sealed class CircuitRoutedTokenStorageTests : IDisposable
 
         (await circuit.ServiceProvider.GetRequiredService<ServerTokenStorageService>().GetAccessTokenAsync())
             .Should().BeNull("the circuit's storage dropped the rejected token (its refresher is unavailable here)");
+    }
+
+    // X-06: a renewal usually starts in the handler scope. The calling circuit's menu must hear it, and
+    // no other circuit's.
+    [Fact]
+    public async Task HandlerScopeStorage_WhenTheRenewedTokenHasAnotherRole_NotifiesOnlyTheCallingCircuit()
+    {
+        var services = new ServiceCollection();
+        var accessor = new Mock<IHttpContextAccessor>();
+        accessor.SetupGet(a => a.HttpContext).Returns((HttpContext?)null);
+        services.AddScoped<ServerTokenStorageService>(_ => CreateStorage(
+            accessor.Object,
+            TokenAcquisition.Acquired(TokenStorageServiceTestsBase.CreateUserJwt(DateTime.UtcNow.AddMinutes(15), (ClaimTypes.Role, "Organizer")))));
+        services.AddScoped<ITokenStorageService, CircuitRoutedTokenStorage>();
+        await using var root = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using var circuit = root.CreateScope();
+        using var otherCircuit = root.CreateScope();
+        using var handlerScope = root.CreateScope();
+        var observed = await SignInAsAttendeeAsync(circuit);
+        var other = await SignInAsAttendeeAsync(otherCircuit);
+
+        CircuitServicesAccessor.Current = circuit.ServiceProvider;
+        await handlerScope.ServiceProvider.GetRequiredService<ITokenStorageService>().GetAccessTokenAsync();
+
+        (await observed.SingleUserAsync()).IsInRole("Organizer").Should().BeTrue();
+        other.States.Should().BeEmpty();
+
+        static async Task<TokenStorageServiceTestsBase.ObservedStates> SignInAsAttendeeAsync(IServiceScope scope)
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<ITokenStorageService>();
+            await storage.SetTokensAsync(
+                TokenStorageServiceTestsBase.CreateUserJwt(DateTime.UtcNow.AddSeconds(10), (ClaimTypes.Role, "Attendee")),
+                "rt");
+            return TokenStorageServiceTestsBase.Observe(storage, new JwtAuthenticationStateProvider(storage));
+        }
     }
 
     [Fact]
