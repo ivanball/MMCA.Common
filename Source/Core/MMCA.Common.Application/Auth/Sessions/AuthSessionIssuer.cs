@@ -303,50 +303,6 @@ public sealed partial class AuthSessionIssuer(
 
     /// <inheritdoc />
     /// <remarks>
-    /// The ownership check is the store query itself (<see cref="IRefreshSessionStore.FindByIdAsync"/>
-    /// is scoped to the user), so another account's session id and an id that never existed produce
-    /// the same <c>NotFound</c> and neither confirms the other user's session exists.
-    /// <para>
-    /// An already-revoked session writes nothing and answers <c>NotFound</c>
-    /// (<c>Auth.SessionAlreadyRevoked</c>): the device list a user clicks through rendered it as live,
-    /// so the client needs to know it was signed out earlier (a duplicate click, or a session the cap
-    /// evicted between render and click) to say so instead of claiming this click signed it out. The
-    /// session is the caller's own (the lookup above is user-scoped), so the answer reveals nothing
-    /// about another account.
-    /// </para>
-    /// </remarks>
-    public async Task<Result> RevokeSessionAsync(
-        UserIdentifierType userId,
-        Guid sessionId,
-        CancellationToken cancellationToken)
-    {
-        var session = await refreshSessions.FindByIdAsync(sessionId, userId, cancellationToken).ConfigureAwait(false);
-        if (session is null)
-        {
-            return Result.Failure(Error.NotFoundError(
-                "Auth.SessionNotFound",
-                "The session was not found.",
-                nameof(IAuthenticationService.RevokeSessionByIdAsync),
-                nameof(RefreshSession)));
-        }
-
-        if (session.IsRevoked)
-        {
-            return Result.Failure(Error.NotFoundError(
-                "Auth.SessionAlreadyRevoked",
-                "The session was already signed out.",
-                nameof(IAuthenticationService.RevokeSessionByIdAsync),
-                nameof(RefreshSession)));
-        }
-
-        session.Revoke(timeProvider.GetUtcNow().UtcDateTime, RefreshSession.ReasonSignedOut);
-        await refreshSessions.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-
-        return Result.Success();
-    }
-
-    /// <inheritdoc />
-    /// <remarks>
     /// The lookup is user-scoped (<see cref="IRefreshSessionStore.FindByIdAsync"/>), so another
     /// account's session id is indistinguishable from a nonexistent one. A revoked or expired session
     /// answers the same not-found failure: a device list never shows it, and a client reporting on a

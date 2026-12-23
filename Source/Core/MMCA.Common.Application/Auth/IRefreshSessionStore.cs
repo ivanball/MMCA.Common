@@ -11,8 +11,8 @@ namespace MMCA.Common.Application.Auth;
 /// <see cref="RefreshSession.Revoke"/>, <see cref="RefreshSession.RecordDevice"/> and (for an erasure)
 /// <see cref="RefreshSession.Anonymize"/> on instances this store returned, so an implementation that
 /// tracks its entities (the shipped EF one) persists those changes with no update method at all.
-/// <see cref="TryRotateAsync"/> is the one exception: rotation is a claim, not a mutation, so it
-/// needs a write the store itself decides the outcome of.
+/// <see cref="TryRotateAsync"/> and <see cref="RevokeSignInAsync"/> are the exceptions: a rotation
+/// and the sign-out that may race one are decided by a write the store itself arbitrates.
 /// </para>
 /// <para>
 /// Implementations must return <b>tracked</b> instances from every lookup except
@@ -200,4 +200,53 @@ public interface IRefreshSessionStore
         RefreshSession successor,
         DateTime revokedAt,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ends the sign-in <paramref name="session"/> belongs to: revokes, as
+    /// <see cref="RefreshSession.ReasonSignedOut"/>, every un-revoked session of the same user that
+    /// carries the same <see cref="RefreshSession.SignInId"/>, and <paramref name="session"/> itself
+    /// while it is un-revoked. A device that renewed since the caller read
+    /// <paramref name="session"/> lives on in a successor row, so revoking only the row that was read
+    /// would leave it signed in. A row with no <see cref="RefreshSession.SignInId"/> names no sign-in
+    /// and only ever stands for itself. Rows already revoked keep their first reason and instant.
+    /// <para>
+    /// As with <see cref="TryRotateAsync"/>, the write must be arbitrated where the rows live, so that
+    /// a rotation landing at the same moment leaves no live row behind; the shipped EF store does
+    /// that. The default implementation revokes what one read returns, which is enough only for a
+    /// store whose readers share one instance per row. Tracked copies of the revoked rows may be
+    /// stale afterwards.
+    /// </para>
+    /// </summary>
+    /// <param name="session">A session of the sign-in to end, revoked or not.</param>
+    /// <param name="revokedAt">The UTC instant to record on the sessions this call revokes.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>
+    /// <see langword="true"/> when this call revoked a session; <see langword="false"/> when the
+    /// sign-in had no un-revoked session left, in which case nothing was written.
+    /// </returns>
+    async Task<bool> RevokeSignInAsync(
+        RefreshSession session,
+        DateTime revokedAt,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+
+        var unrevoked = await GetUnrevokedByUserAsync(session.UserId, cancellationToken).ConfigureAwait(false);
+        List<RefreshSession> signIn =
+        [
+            .. unrevoked.Where(s => s.Id == session.Id || s.SignInId is not null && s.SignInId == session.SignInId),
+        ];
+        if (signIn.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (var live in signIn)
+        {
+            live.Revoke(revokedAt, RefreshSession.ReasonSignedOut);
+        }
+
+        await SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
 }
