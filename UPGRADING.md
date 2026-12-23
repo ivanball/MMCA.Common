@@ -32,6 +32,35 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [1.352.0] - 2026-12-23
+
+One interface gains a member. Applications that use the shipped session store change nothing.
+
+### A refresh session store ends a whole sign-in
+
+**Breaking:** `IRefreshSessionStore` gains
+`Task<bool> RevokeSignInAsync(RefreshSession session, DateTime revokedAt, CancellationToken cancellationToken = default)`
+with no default implementation.
+
+**Mechanical fix.** Only a store of your own, or a hand-written test double, needs it. Revoke, as
+`RefreshSession.ReasonSignedOut`, every un-revoked row of the same user with the same `SignInId`, plus
+the row itself, and return whether a row was revoked. Do it as one conditional write and repeat it while
+a live row remains: a read followed by a save lets a concurrent renewal keep the device signed in. A row
+with a null `SignInId` stands only for itself.
+
+### Behavior a consumer can notice
+
+- A Redis command fails after two seconds instead of five. Name `syncTimeout` in the connection string to
+  choose another value; `asyncTimeout` follows it unless it is named too.
+- A request answers 503 where it answered 500 when an internal call found its peer unavailable. A client
+  that retries on 503 now retries these.
+- `GET /auth/oauth/{provider}` answers 404 for a built-in provider without credentials.
+- Registration snapshots gain lines: `ViewAsGrantRetention` where `AddAuditTrail` is called, the keyed
+  distributed cache of the two-level cache, and the exception handler for unavailable peers.
+- A page derived from `DetailPageBase` ends its edit when an id parameter changes (one whose name ends in
+  `Id`). A page whose route names its record by another parameter calls `EndEdit` before it loads another.
+- The address of the users page no longer carries the search or the column filters.
+
 ## [1.350.0] - 2026-12-22
 
 No signature breaks. Two defaults get stricter: one stops an AI host from starting, one can fail an
