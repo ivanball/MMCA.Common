@@ -125,7 +125,7 @@
     <value>The session was not found.</value>
   </data>
   <data name="Auth.TermsNotAccepted" xml:space="preserve">
-    <value>You must accept the Terms of Service to register.</value>
+    <value>You must accept the Terms of Use to register.</value>
   </data>
   <data name="Auth.TooManyAttempts" xml:space="preserve">
     <value>Too many failed login attempts. Please try again later.</value>

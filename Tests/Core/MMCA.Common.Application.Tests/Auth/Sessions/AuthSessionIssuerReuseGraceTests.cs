@@ -286,7 +286,13 @@ public sealed class AuthSessionIssuerReuseGraceTests
             return Task.FromResult(live);
         }
 
-        // The erasure and roster queries play no part in a refresh race.
+        // The erasure, the roster queries and a device sign-out play no part in a refresh race.
+        public Task<bool> RevokeSignInAsync(
+            RefreshSession session,
+            DateTime revokedAt,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<RefreshSession>> GetAllByUserAsync(
             UserIdentifierType userId,
             CancellationToken cancellationToken = default) =>

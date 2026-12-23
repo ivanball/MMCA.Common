@@ -21,7 +21,7 @@ public static class LegalAcceptanceErrors
     /// <returns>A validation error.</returns>
     public static Error TermsNotAccepted(string? source = null) => Error.Validation(
         TermsNotAcceptedCode,
-        "You must accept the Terms of Service to register.",
+        "You must accept the Terms of Use to register.",
         source);
 
     /// <summary>

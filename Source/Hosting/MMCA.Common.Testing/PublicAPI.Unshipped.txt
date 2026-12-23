@@ -1,1 +1,2 @@
 #nullable enable
+MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.RevokeSignInAsync(MMCA.Common.Domain.Auth.RefreshSession! session, System.DateTime revokedAt, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!

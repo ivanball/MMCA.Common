@@ -94,6 +94,18 @@ public sealed class JwtTokenInfoTests
         expiresAt.Should().Be(Handler.ReadJwtToken(token).ValidTo);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("not-a-token")]
+    [InlineData("e30.bm90LWpzb24.")]
+    public void UserClaimsDiffer_WithATokenThatCannotBeRead_IsFalseInBothDirections(string? unreadable)
+    {
+        var readable = Token(DateTime.UtcNow.AddMinutes(15));
+
+        JwtTokenInfo.UserClaimsDiffer(unreadable, readable).Should().BeFalse();
+        JwtTokenInfo.UserClaimsDiffer(readable, unreadable ?? string.Empty).Should().BeFalse();
+    }
+
     private static string Token(DateTime expires, IEnumerable<Claim>? claims = null) =>
         Handler.WriteToken(new JwtSecurityToken(
             claims: claims ?? [new Claim("sub", "user-1")],

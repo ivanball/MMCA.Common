@@ -1,17 +1,19 @@
 using System.Buffers;
 using System.Buffers.Text;
 using System.Globalization;
+using System.IdentityModel.Tokens.Jwt;
 using System.Text.Json;
 
 namespace MMCA.Common.UI.Services.Auth.Tokens;
 
 /// <summary>
 /// Lightweight client-side JWT inspection used by token storage to decide when an in-memory access token
-/// must be re-acquired. No signature validation: the API validates every request.
+/// must be re-acquired, and whether the token that replaced it says something else about the user. No
+/// signature validation: the API validates every request.
 /// </summary>
 /// <remarks>
-/// Runs on every outgoing request (on Blazor Server, on the server's CPU), so it reads only the
-/// <c>exp</c> claim straight from the payload segment: no token handler is allocated and the token is
+/// <see cref="IsFresh"/> runs on every outgoing request (on Blazor Server, on the server's CPU), so it
+/// reads only the <c>exp</c> claim straight from the payload segment: no token handler is allocated and the token is
 /// decoded once.
 /// </remarks>
 public static class JwtTokenInfo
@@ -33,6 +35,19 @@ public static class JwtTokenInfo
     private const int JwsSegmentCount = 3;
 
     /// <summary>
+    /// The claims that describe the token, not the user: every renewal changes them (<c>sid</c>
+    /// included, since a rotation opens a new session row).
+    /// </summary>
+    private static readonly string[] TokenOwnClaims =
+    [
+        JwtRegisteredClaimNames.Exp,
+        JwtRegisteredClaimNames.Iat,
+        JwtRegisteredClaimNames.Nbf,
+        JwtRegisteredClaimNames.Jti,
+        JwtRegisteredClaimNames.Sid,
+    ];
+
+    /// <summary>
     /// Returns <see langword="true"/> when <paramref name="token"/> is a readable JWT whose expiry is at
     /// least <paramref name="skew"/> in the future. A null, blank, unreadable, (near-)expired token, or one
     /// without an <c>exp</c> claim returns <see langword="false"/> so callers refresh proactively before the
@@ -45,6 +60,44 @@ public static class JwtTokenInfo
         !string.IsNullOrWhiteSpace(token)
         && TryReadExpiry(token, out var expiresAt)
         && expiresAt > DateTime.UtcNow + skew;
+
+    /// <summary>
+    /// Whether <paramref name="renewed"/> carries other claims about the user than
+    /// <paramref name="previous"/>, ignoring the order of the claims and the values every renewal
+    /// changes. <see langword="false"/> when there is no previous token, or when either one is not a
+    /// readable JWT: then there is nothing to compare.
+    /// </summary>
+    /// <param name="previous">The token whose claims are shown now, when there is one.</param>
+    /// <param name="renewed">The token that replaces it.</param>
+    /// <returns><see langword="true"/> when the claims about the user differ.</returns>
+    internal static bool UserClaimsDiffer(string? previous, string renewed)
+    {
+        if (string.IsNullOrWhiteSpace(previous) || string.Equals(previous, renewed, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var handler = new JwtSecurityTokenHandler();
+        try
+        {
+            return handler.CanReadToken(previous)
+                && handler.CanReadToken(renewed)
+                && !ReadUserClaims(handler, previous).SequenceEqual(ReadUserClaims(handler, renewed));
+        }
+        catch (ArgumentException)
+        {
+            // Shaped like a JWT with a payload that is not one: a refresh never fails over it.
+            return false;
+        }
+    }
+
+    /// <summary>The token's claims about the user, in one order.</summary>
+    private static IEnumerable<(string Type, string Value)> ReadUserClaims(JwtSecurityTokenHandler handler, string token) =>
+        handler.ReadJwtToken(token).Claims
+            .Where(c => !TokenOwnClaims.Contains(c.Type, StringComparer.Ordinal))
+            .Select(c => (c.Type, c.Value))
+            .OrderBy(c => c.Type, StringComparer.Ordinal)
+            .ThenBy(c => c.Value, StringComparer.Ordinal);
 
     /// <summary>
     /// Reads the <c>exp</c> claim of a compact JWS without validating it.

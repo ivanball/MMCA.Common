@@ -133,8 +133,8 @@ public sealed class RegisterTermsTests : BunitTestBase
     /// exactly one space ("Privacy Policyand to follow theCode of Conduct" was the regression).
     /// </summary>
     [Theory]
-    [InlineData(false, "I agree to the Terms of Service and the Privacy Policy")]
-    [InlineData(true, "I agree to the Terms of Service and the Privacy Policy and to follow the Code of Conduct")]
+    [InlineData(false, "I agree to the Terms of Use and the Privacy Policy")]
+    [InlineData(true, "I agree to the Terms of Use and the Privacy Policy and to follow the Code of Conduct")]
     public void TheSentence_ReadsWithASpaceBetweenEveryWord(bool withCodeOfConduct, string expected)
     {
         UseLegal(new LegalSettings

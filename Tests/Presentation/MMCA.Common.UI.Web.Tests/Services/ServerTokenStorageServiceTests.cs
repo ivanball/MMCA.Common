@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR;
@@ -222,6 +223,36 @@ public sealed class ServerTokenStorageServiceTests : TokenStorageServiceTestsBas
         (await sut.GetAccessTokenAsync()).Should().BeNull();
 
         notifications.Should().Be(1);
+    }
+
+    // == X-06: the token the circuit started with is the connection cookie's, not one stored here ==
+    [Theory]
+    [InlineData("Organizer", 1)]
+    [InlineData("Attendee", 0)]
+    public async Task GetAccessTokenAsync_OnHubConnection_ComparesTheRenewedTokenWithTheOneTheCircuitStartedWith(string renewedRole, int notifications)
+    {
+        var (sut, provider) = CreateSessionAwareCircuitSut(
+            HubConnectionContext(accessToken: CreateUserJwt(DateTime.UtcNow.AddSeconds(10), (ClaimTypes.Role, "Attendee"))),
+            TokenAcquisition.Acquired(CreateUserJwt(DateTime.UtcNow.AddMinutes(15), (ClaimTypes.Role, renewedRole))));
+        var observed = Observe(sut, provider);
+
+        await sut.GetAccessTokenAsync();
+
+        observed.States.Should().HaveCount(notifications);
+    }
+
+    [Fact]
+    public async Task RenewRejectedAccessTokenAsync_OnHubConnection_WhenTheRenewedTokenHasAnotherRole_NotifiesOnce()
+    {
+        var refused = CreateUserJwt(DateTime.UtcNow.AddMinutes(10), (ClaimTypes.Role, "Attendee"));
+        var (sut, provider) = CreateSessionAwareCircuitSut(
+            HubConnectionContext(accessToken: refused),
+            TokenAcquisition.Acquired(CreateUserJwt(DateTime.UtcNow.AddMinutes(15), (ClaimTypes.Role, "Organizer"))));
+        var observed = Observe(sut, provider);
+
+        await sut.RenewRejectedAccessTokenAsync(refused);
+
+        (await observed.SingleUserAsync()).IsInRole("Organizer").Should().BeTrue();
     }
 
     // == Run 23 O-53: a refused token is renewed by a forced refresh, never by validate-or-refresh ==

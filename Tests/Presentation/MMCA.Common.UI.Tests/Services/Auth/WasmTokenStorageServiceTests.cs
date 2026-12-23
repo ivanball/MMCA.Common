@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using AwesomeAssertions;
+using Microsoft.JSInterop;
 using MMCA.Common.Tests.Shared.UI;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.Tokens;
@@ -66,6 +68,25 @@ public sealed class WasmTokenStorageServiceTests : TokenStorageServiceTestsBase
         (await sut.GetAccessTokenAsync()).Should().BeNull("a definitive no-session answer is remembered for the grace");
 
         refresher.Verify(r => r.TryAcquireAccessTokenAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // == X-06: the browser's own refresher over the browser's own storage ==
+    [Fact]
+    public async Task GetAccessTokenAsync_WhenTheSessionEndpointAnswersWithAnotherRole_NotifiesTheAuthStateOnce()
+    {
+        var renewed = CreateUserJwt(DateTime.UtcNow.AddMinutes(15), (ClaimTypes.Role, "Organizer"));
+        var script = new Mock<IJSRuntime>();
+        script.Setup(j => j.InvokeAsync<string?>("mmcaAuthSession.getToken", It.IsAny<CancellationToken>(), It.IsAny<object?[]?>()))
+            .ReturnsAsync(renewed);
+        var cookieSync = new Mock<ISessionCookieSync>();
+        cookieSync.Setup(c => c.SyncAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(true);
+        var sut = new WasmTokenStorageService(cookieSync.Object, new SameOriginProxyTokenRefresher(script.Object), timeProvider: null);
+        await sut.SetTokensAsync(CreateUserJwt(DateTime.UtcNow.AddSeconds(10), (ClaimTypes.Role, "Attendee")), "refresh-token");
+        var observed = Observe(sut, new JwtAuthenticationStateProvider(sut));
+
+        (await sut.GetAccessTokenAsync()).Should().Be(renewed);
+
+        (await observed.SingleUserAsync()).IsInRole("Organizer").Should().BeTrue();
     }
 
     // == A-34: a held session that ended remotely signs the shell out ==

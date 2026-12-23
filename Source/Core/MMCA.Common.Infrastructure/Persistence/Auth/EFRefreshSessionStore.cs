@@ -32,7 +32,7 @@ namespace MMCA.Common.Infrastructure.Persistence.Auth;
 /// return no entities, so nothing is tracked there either.
 /// </para>
 /// </summary>
-internal sealed class EFRefreshSessionStore(
+internal sealed partial class EFRefreshSessionStore(
     IDbContextFactory dbContextFactory,
     IEntityDataSourceRegistry registry,
     IDataSourceResolver dataSourceResolver,

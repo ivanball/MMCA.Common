@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using MMCA.Common.UI.Services.Auth.Devices;
+using MMCA.Common.UI.Services.Auth.Tokens.Renewal;
 
 namespace MMCA.Common.UI.Services.Auth.Tokens;
 
@@ -28,14 +29,19 @@ namespace MMCA.Common.UI.Services.Auth.Tokens;
 /// <c>AuthDelegatingHandler.SkipBearer</c>.
 /// </para>
 /// <para>
-/// The refresh single-flight, the token version and the session-ended signal are process-wide
+/// <b>A changed user is reported.</b> When the renewed token carries other claims about the user than
+/// the stored token it replaces, <see cref="UserClaimsChanged"/> fires so the auth state follows a
+/// changed role without a restart of the app.
+/// </para>
+/// <para>
+/// The refresh single-flight, the token version and both session signals are process-wide
 /// (static), not per instance: the service is scoped, and the <c>AuthDelegatingHandler</c> built by
 /// <c>IHttpClientFactory</c> resolves its own instance in its handler scope, so a per-instance slot
 /// let the handler scope and the component scope each rotate the same refresh token (the second
 /// rotation reads as reuse and revokes the session, BR-206), and a per-instance event would fire on
 /// the handler's instance while the auth state listens on the component's. A device runs one user
 /// session per process, so one slot is the correct scope. Each instance removes the handlers it added
-/// to the shared event when its scope disposes it.
+/// to the shared events when its scope disposes it.
 /// </para>
 /// <para>
 /// <b>Device backfill.</b> After a refresh that produced a token, the device is reported for the
@@ -73,7 +79,11 @@ public sealed class SecureStoreTokenStorageService(
 
     private static EventHandler? _processSessionEnded;
 
+    private static EventHandler<UserClaimsChangedEventArgs>? _processUserClaimsChanged;
+
     private readonly List<EventHandler> _subscriptions = [];
+
+    private readonly List<EventHandler<UserClaimsChangedEventArgs>> _claimsSubscriptions = [];
 
     /// <inheritdoc />
     public event EventHandler? SessionEnded
@@ -103,6 +113,38 @@ public sealed class SecureStoreTokenStorageService(
             {
                 Unsubscribe(value);
                 _subscriptions.Remove(value);
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public event EventHandler<UserClaimsChangedEventArgs>? UserClaimsChanged
+    {
+        add
+        {
+            if (value is null)
+            {
+                return;
+            }
+
+            lock (SessionEndedSync)
+            {
+                Subscribe(value);
+                _claimsSubscriptions.Add(value);
+            }
+        }
+
+        remove
+        {
+            if (value is null)
+            {
+                return;
+            }
+
+            lock (SessionEndedSync)
+            {
+                Unsubscribe(value);
+                _claimsSubscriptions.Remove(value);
             }
         }
     }
@@ -189,7 +231,7 @@ public sealed class SecureStoreTokenStorageService(
         return store.ClearTokensAsync();
     }
 
-    /// <summary>Removes the session-ended handlers this instance added to the process-wide event.</summary>
+    /// <summary>Removes the handlers this instance added to the process-wide events.</summary>
     public void Dispose()
     {
         lock (SessionEndedSync)
@@ -200,14 +242,25 @@ public sealed class SecureStoreTokenStorageService(
             }
 
             _subscriptions.Clear();
+
+            foreach (var handler in _claimsSubscriptions)
+            {
+                Unsubscribe(handler);
+            }
+
+            _claimsSubscriptions.Clear();
         }
     }
 
-    // The process-wide handler list is written only here, from static members (Sonar S2696); every
+    // The process-wide handler lists are written only here, from static members (Sonar S2696); every
     // caller already holds SessionEndedSync.
     private static void Subscribe(EventHandler handler) => _processSessionEnded += handler;
 
+    private static void Subscribe(EventHandler<UserClaimsChangedEventArgs> handler) => _processUserClaimsChanged += handler;
+
     private static void Unsubscribe(EventHandler handler) => _processSessionEnded -= handler;
+
+    private static void Unsubscribe(EventHandler<UserClaimsChangedEventArgs> handler) => _processUserClaimsChanged -= handler;
 
     /// <summary>Joins the process-wide hydrate in flight, or starts one with <paramref name="start"/>.</summary>
     private static Task<string?> JoinOrStartHydrate(Func<Task<string?>> start)
@@ -244,7 +297,36 @@ public sealed class SecureStoreTokenStorageService(
         handlers?.Invoke(sender, EventArgs.Empty);
     }
 
+    private static void RaiseUserClaimsChanged(object sender, string renewed)
+    {
+        EventHandler<UserClaimsChangedEventArgs>? handlers;
+        lock (SessionEndedSync)
+        {
+            handlers = _processUserClaimsChanged;
+        }
+
+        handlers?.Invoke(sender, new UserClaimsChangedEventArgs(renewed));
+    }
+
     private async Task<string?> HydrateAsync()
+    {
+        var version = Volatile.Read(ref _tokenVersion);
+        var shown = await store.GetAccessTokenAsync().ConfigureAwait(false);
+
+        var renewed = await RenewAsync().ConfigureAwait(false);
+
+        // A sign-in or sign-out that landed while the refresh was in flight reports its own state.
+        if (renewed is not null
+            && Volatile.Read(ref _tokenVersion) == version
+            && JwtTokenInfo.UserClaimsDiffer(shown, renewed))
+        {
+            RaiseUserClaimsChanged(this, renewed);
+        }
+
+        return renewed;
+    }
+
+    private async Task<string?> RenewAsync()
     {
         if (tokenRefresher is not ISessionAwareTokenRefresher sessionAware)
         {

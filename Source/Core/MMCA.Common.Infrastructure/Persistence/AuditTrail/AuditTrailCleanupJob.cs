@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MMCA.Common.Application.Auth.ViewAs;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
 using MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
@@ -10,7 +11,9 @@ namespace MMCA.Common.Infrastructure.Persistence.AuditTrail;
 
 /// <summary>
 /// The framework's own recurring job: purges <see cref="AuditTrailEntry"/> rows older than
-/// <see cref="AuditTrailSettings.RetentionDays"/> from every relational data source in use.
+/// <see cref="AuditTrailSettings.RetentionDays"/> from every relational data source in use, and the
+/// other audit record the framework keeps, the view-as grants older than
+/// <see cref="ViewAsSettings.RetentionDays"/> (ADR-137).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -22,6 +25,11 @@ namespace MMCA.Common.Infrastructure.Persistence.AuditTrail;
 /// <b>A retention of <c>0</c> days turns the purge off.</b> The job then deletes nothing and logs
 /// that it is disabled on each run. That is the host's explicit choice to keep the whole history
 /// (an archive the business or a regulator requires) and to take over both consequences above.
+/// </para>
+/// <para>
+/// <b>The view-as grants follow their own retention only.</b> Turning the trail or its purge off is a
+/// choice about the change history, so the grants are deleted either way. On a host that does not
+/// hold the grant table the store answers without a query.
 /// </para>
 /// <para>
 /// <b>It only runs if the host also runs the scheduler.</b> <c>AddAuditTrail</c> registers this job,
@@ -47,13 +55,15 @@ namespace MMCA.Common.Infrastructure.Persistence.AuditTrail;
 /// Creates the per-tenant scope a database-per-tenant sweep needs. Defaulted: a host without
 /// tenancy never leaves the job's own scope.
 /// </param>
+/// <param name="viewAsGrants">Deletes the old view-as grants; <c>AddAuditTrail</c> registers it.</param>
 internal sealed partial class AuditTrailCleanupJob(
     IDbContextFactory dbContextFactory,
     FrameworkTableTargets tableTargets,
     ILogger<AuditTrailCleanupJob> logger,
     IOptions<AuditTrailSettings> options,
     TimeProvider timeProvider,
-    IServiceScopeFactory? scopeFactory = null) : IScheduledJob
+    IServiceScopeFactory? scopeFactory = null,
+    ViewAsGrantRetention? viewAsGrants = null) : IScheduledJob
 {
     private readonly AuditTrailSettings _settings = options.Value;
 
@@ -67,6 +77,11 @@ internal sealed partial class AuditTrailCleanupJob(
     /// <inheritdoc />
     public async Task ExecuteAsync(CancellationToken cancellationToken)
     {
+        if (viewAsGrants is not null)
+        {
+            await viewAsGrants.PurgeAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         if (!_settings.Enabled)
         {
             return;

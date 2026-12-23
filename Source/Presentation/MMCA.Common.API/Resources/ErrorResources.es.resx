@@ -125,7 +125,7 @@
     <value>No se encontró la sesión.</value>
   </data>
   <data name="Auth.TermsNotAccepted" xml:space="preserve">
-    <value>Debe aceptar los Términos del servicio para registrarse.</value>
+    <value>Debe aceptar los Términos de uso para registrarse.</value>
   </data>
   <data name="Auth.TooManyAttempts" xml:space="preserve">
     <value>Demasiados intentos de inicio de sesión fallidos. Vuelva a intentarlo más tarde.</value>

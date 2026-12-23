@@ -5,12 +5,16 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.Application.Auth;
+using MMCA.Common.Application.Auth.Sessions;
+using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Domain.Auth;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Tests.TestDoubles;
+using MMCA.Common.Shared.Abstractions;
 using Moq;
 using IDbContextFactory = MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.IDbContextFactory;
 using StoreUnderTest = MMCA.Common.Infrastructure.Persistence.Auth.EFRefreshSessionStore;
@@ -109,6 +113,55 @@ public sealed class EFRefreshSessionStoreRotationTests
 
         RefreshSession[] rows = await harness.ReadAllAsync();
         rows.Should().HaveCount(2).And.OnlyContain(r => r.SignInId == seeded.Id);
+    }
+
+    // A per-device sign-out names the row its device list was drawn from. Renewals since then rotated
+    // that row away, so the device is signed in through a row the caller never saw.
+    [Fact]
+    public async Task RevokeSessionAsync_ForARowRotatedAway_EndsTheSignInInTheDatabase()
+    {
+        await using var harness = await RotationHarness.CreateAsync();
+        var phone = RotationChain(OwnerId, "phone", Now.AddHours(-1), rows: 4);
+        var laptop = RotationChain(OwnerId, "laptop", Now.AddHours(-1), rows: 2);
+        var otherUser = RotationChain(7, "other", Now.AddHours(-1), rows: 2);
+        await harness.SeedAllAsync([.. phone, .. laptop, .. otherUser]);
+        AuthSessionIssuer issuer = NewIssuer(harness.NewParticipant());
+
+        Result result = await issuer.RevokeSessionAsync(OwnerId, phone[0].Id, CancellationToken.None);
+
+        RefreshSession[] rows = await harness.ReadAllAsync();
+        rows.Where(r => !r.IsRevoked).Select(r => r.Id).Should().BeEquivalentTo(
+            [laptop[^1].Id, otherUser[^1].Id],
+            "the phone is signed out, and nothing else is");
+        rows.Single(r => r.Id == phone[^1].Id).ReasonRevoked.Should().Be(RefreshSession.ReasonSignedOut);
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    // The device can renew between the sign-out's read and its write. Whether the row named was live
+    // when read (one row) or already rotated (two), no row of that sign-in may survive.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task RevokeSessionAsync_WhenTheDeviceRenewsBetweenTheReadAndTheRevoke_LeavesNoLiveRowInThatSignIn(int rowsBefore)
+    {
+        await using var harness = await RotationHarness.CreateAsync();
+        var phone = RotationChain(OwnerId, "phone", Now.AddHours(-1), rowsBefore);
+        await harness.SeedAllAsync(phone);
+        var renewal = new AfterRead(phone[^1].Id, async () =>
+        {
+            Participant device = harness.NewParticipant();
+            RefreshSession live = (await device.Store.FindByTokenHashAsync(phone[^1].TokenHash, CancellationToken.None))!;
+            RefreshSession successor = live.CreateSuccessor("phone-renewed", Now, Now.AddDays(7)).Value!;
+            (await device.Store.TryRotateAsync(live, successor, Now, CancellationToken.None)).Should().BeTrue();
+        });
+        AuthSessionIssuer issuer = NewIssuer(harness.NewParticipant(renewal));
+
+        Result result = await issuer.RevokeSessionAsync(OwnerId, phone[0].Id, CancellationToken.None);
+
+        RefreshSession[] rows = await harness.ReadAllAsync();
+        rows.Where(r => !r.IsRevoked).Select(r => r.Id).Should().BeEmpty(
+            "the device the user signed out must not keep a session that renews");
+        result.IsSuccess.Should().BeTrue();
     }
 
     // T13 review: the history is aggregated IN the database. A sign-in rotated 120 times plus legacy
@@ -239,6 +292,44 @@ public sealed class EFRefreshSessionStoreRotationTests
             return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
         }
     }
+
+    /// <summary>
+    /// Runs <paramref name="action"/> once, right after the first read that returned the session
+    /// <paramref name="sessionId"/> closes its reader: another request landing between a read and the
+    /// write that follows it.
+    /// </summary>
+    private sealed class AfterRead(Guid sessionId, Func<Task> action) : DbCommandInterceptor, IMaterializationInterceptor
+    {
+        private bool _seen;
+        private bool _ran;
+
+        public object InitializedInstance(MaterializationInterceptionData materializationData, object entity)
+        {
+            _seen |= entity is RefreshSession session && session.Id == sessionId;
+            return entity;
+        }
+
+        public override async ValueTask<InterceptionResult> DataReaderClosingAsync(
+            DbCommand command,
+            DataReaderClosingEventData eventData,
+            InterceptionResult result)
+        {
+            if (_seen && !_ran)
+            {
+                _ran = true;
+                await action();
+            }
+
+            return await base.DataReaderClosingAsync(command, eventData, result);
+        }
+    }
+
+    private static AuthSessionIssuer NewIssuer(Participant participant) =>
+        new(
+            Mock.Of<ITokenService>(),
+            participant.Store,
+            Options.Create(new RefreshSessionSettings { Enabled = true }),
+            new FakeTimeProvider(new DateTimeOffset(Now)));
 
     private static RefreshSession NewSession(string token) =>
         RefreshSession.Create(OwnerId, token, Now, Now.AddDays(7)).Value!;

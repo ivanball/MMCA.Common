@@ -168,10 +168,11 @@ public interface IAuthSessionIssuer
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Revokes one of the user's sessions by id. Another account's session id and an id that never
-    /// existed both answer <c>Auth.SessionNotFound</c>; an already-revoked session writes nothing and
-    /// answers the not-found failure <c>Auth.SessionAlreadyRevoked</c>, so the client can say the
-    /// device was already signed out.
+    /// Signs one of the user's devices out by session id: ends the sign-in the session belongs to, so
+    /// an id the device has since rotated away still revokes the session it lives on in. Another
+    /// account's session id and an id that never existed both answer <c>Auth.SessionNotFound</c>; a
+    /// session whose sign-in already ended writes nothing and answers the not-found failure
+    /// <c>Auth.SessionAlreadyRevoked</c>, so the client can say the device was already signed out.
     /// </summary>
     /// <param name="userId">The signed-in user.</param>
     /// <param name="sessionId">The session to revoke.</param>

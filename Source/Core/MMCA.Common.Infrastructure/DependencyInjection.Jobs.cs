@@ -103,7 +103,8 @@ public static partial class DependencyInjection
         /// job only runs when the host ALSO calls <c>AddScheduledJobs(configuration)</c> and sets
         /// <c>Scheduler:Enabled</c>. Without the scheduler the trail still records every change and
         /// nothing is ever purged: pruning the table is then the operator's job, and
-        /// <c>AuditTrail:RetentionDays</c> is inert.
+        /// <c>AuditTrail:RetentionDays</c> is inert. The same job deletes view-as grants past
+        /// <c>ViewAs:RetentionDays</c>, with the trail on or off.
         /// </para>
         /// <para>
         /// Marking entities is the other half: an entity records nothing until it carries
@@ -130,6 +131,7 @@ public static partial class DependencyInjection
             // The framework's own scheduled job. Registering it here rather than in AddScheduledJobs
             // keeps the two features independent: the trail can be enabled without the scheduler, and
             // the scheduler without the trail.
+            services.TryAddScoped<Persistence.AuditTrail.ViewAsGrantRetention>();
             services.AddScheduledJob<Persistence.AuditTrail.AuditTrailCleanupJob>();
 
             return services;

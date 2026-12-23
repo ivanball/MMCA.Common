@@ -1,1 +1,2 @@
 #nullable enable
+MMCA.Common.UI.Web.Services.ServerTokenStorageService.UserClaimsChanged -> System.EventHandler<MMCA.Common.UI.Services.Auth.Tokens.Renewal.UserClaimsChangedEventArgs!>?
