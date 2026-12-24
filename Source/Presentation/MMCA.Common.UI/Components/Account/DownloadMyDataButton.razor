@@ -1,0 +1,14 @@
+@inject IStringLocalizer<DownloadMyDataButton> L
+
+@* The profile's "Download my data" action (GDPR/CCPA, ADR-005) over the framework's data-subject export
+   endpoint. Place it in the page's own card. *@
+<ApiFileDownloadButton RelativeApiPath="@ExportPath"
+                       FileName="@FallbackFileName"
+                       UseServerFileName="true"
+                       ContentType="application/json"
+                       RequiresAuthentication="true"
+                       Label="@L["Button.DownloadData"].Value"
+                       BusyLabel="@L["Button.DownloadingData"].Value"
+                       ShareTitle="@L["ShareTitle"].Value"
+                       FailureMessage="@L["Snackbar.DownloadDataFailed"].Value"
+                       UnavailableMessage="@L["Snackbar.ShareUnavailable"].Value" />

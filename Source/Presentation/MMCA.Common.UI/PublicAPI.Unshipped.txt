@@ -1,9 +1,29 @@
 #nullable enable
+MMCA.Common.UI.Services.Account.IAccountUIService
+MMCA.Common.UI.Services.Account.AccountUIService
+MMCA.Common.UI.Components.Account.DownloadMyDataButton
+MMCA.Common.UI.Components.Account.DownloadMyDataButton.DownloadMyDataButton() -> void
+MMCA.Common.UI.Components.Account.DeleteMyAccountButton
+MMCA.Common.UI.Components.Account.DeleteMyAccountButton.DeleteMyAccountButton() -> void
 MMCA.Common.UI.Services.Connectivity.DevelopmentCertificatePolicy
 MMCA.Common.UI.Pages.Common.CommittedWriteReload
 MMCA.Common.UI.Pages.Common.CommittedWriteReload.CommittedWriteReload() -> void
 MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>
 MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.EditableDetailPageBase() -> void
+MMCA.Common.UI.Components.Account.DownloadMyDataButton.UserId.set -> void
+MMCA.Common.UI.Components.Account.DownloadMyDataButton.UserId.get -> int
+MMCA.Common.UI.Components.Account.DeleteMyAccountButton.UserId.get -> int
+MMCA.Common.UI.Components.Account.DeleteMyAccountButton.UserId.set -> void
+MMCA.Common.UI.Components.Account.DeleteMyAccountButton.Dispose() -> void
+virtual MMCA.Common.UI.Components.Account.DeleteMyAccountButton.Dispose(bool disposing) -> void
+~override MMCA.Common.UI.Components.Account.DownloadMyDataButton.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
+~override MMCA.Common.UI.Components.Account.DeleteMyAccountButton.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
+MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.Label.get -> string?
+MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.Label.set -> void
+MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.BusyLabel.get -> string?
+MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.BusyLabel.set -> void
+MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.UseServerFileName.get -> bool
+MMCA.Common.UI.Components.Forms.ApiFileDownloadButton.UseServerFileName.set -> void
 MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.Id.get -> TIdentifierType
 MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.Id.set -> void
 MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.Toast.get -> MMCA.Common.UI.Common.Interfaces.IToastService!
@@ -35,7 +55,10 @@ MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.Sta
 MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.SaveChangesAsync() -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.DeleteRecordAsync() -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.NavigateToList() -> void
+MMCA.Common.UI.Services.Account.IAccountUIService.DeleteAsync(int userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
+MMCA.Common.UI.Services.Account.AccountUIService.AccountUIService(System.Net.Http.IHttpClientFactory! httpClientFactory, MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService! tokenStorageService) -> void
 MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.EnsureCurrentRecordAsync() -> System.Threading.Tasks.Task<TRecord?>!
+MMCA.Common.UI.Services.Account.AccountUIService.DeleteAsync(int userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
 MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.TryAdoptAfterWrite(MMCA.Common.Shared.Abstractions.Result<TRecord!>! reloaded, string! savedButStaleMessage) -> bool
 static MMCA.Common.UI.Services.Connectivity.DevelopmentCertificatePolicy.Accept(object? sender, System.Net.Security.SslPolicyErrors sslPolicyErrors) -> bool
 static MMCA.Common.UI.Services.Connectivity.DevelopmentCertificatePolicy.CreateHandler() -> System.Net.Http.SocketsHttpHandler!

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Button.DeleteAccount" xml:space="preserve"><value>Eliminar mi cuenta</value></data>
+  <data name="Button.Deleting" xml:space="preserve"><value>Eliminando...</value></data>
+  <data name="Button.Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="DeleteAccount.ConfirmTitle" xml:space="preserve"><value>Confirmar eliminación de cuenta</value></data>
+  <data name="DeleteAccount.ConfirmMessage" xml:space="preserve"><value>¿Está seguro de que desea eliminar su cuenta? Esto cerrará su sesión y ya no podrá iniciar sesión.</value></data>
+  <data name="Snackbar.AccountDeleted" xml:space="preserve"><value>La cuenta se eliminó correctamente.</value></data>
+  <data name="Snackbar.DeleteAccountFailed" xml:space="preserve"><value>No se pudo eliminar la cuenta.</value></data>
+</root>

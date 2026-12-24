@@ -39,7 +39,7 @@
 562 Source/Presentation/MMCA.Common.UI.Maui/Capabilities/DeviceStorage/MauiLocalCacheStore.cs
 492 Source/Presentation/MMCA.Common.UI.Web/SameOriginProxy/SameOriginApiProxyEndpoint.cs
 433 Source/Presentation/MMCA.Common.UI/Common/ResultUiExtensions.cs
-540 Source/Presentation/MMCA.Common.UI/DependencyInjection.cs
+517 Source/Presentation/MMCA.Common.UI/DependencyInjection.cs
 431 Source/Presentation/MMCA.Common.UI/Services/Api/AuthenticatedServiceBase.cs
 408 Source/Presentation/MMCA.Common.UI/Services/Auth/AuthDelegatingHandler.cs
 607 Source/Presentation/MMCA.Common.UI/Services/Auth/AuthUIService.cs

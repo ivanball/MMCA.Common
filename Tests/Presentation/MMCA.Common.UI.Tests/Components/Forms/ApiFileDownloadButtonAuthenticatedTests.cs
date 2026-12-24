@@ -159,6 +159,49 @@ public sealed class ApiFileDownloadButtonAuthenticatedTests : BunitTestBase
         _requestsSeen.Should().Be(0, "the anonymous path streams through the browser, not the client");
     }
 
+    [Theory]
+    [InlineData(true, "button")]
+    [InlineData(false, "a")]
+    public void ALabel_IsShownAsText(bool requiresAuthentication, string element)
+    {
+        ArrangeClient(_ => new HttpResponseMessage(HttpStatusCode.OK));
+
+        var cut = RenderUnderTest<ApiFileDownloadButton>(p => p
+            .Add(c => c.RelativeApiPath, "Tickets/roster.csv")
+            .Add(c => c.FileName, "roster.csv")
+            .Add(c => c.ShareTitle, "Ticket roster")
+            .Add(c => c.Label, "Download the roster")
+            .Add(c => c.RequiresAuthentication, requiresAuthentication));
+
+        cut.Find(element).TextContent.Should().Contain("Download the roster");
+    }
+
+    [Fact]
+    public async Task ABusyLabel_ReplacesTheLabelWhileTheFileIsFetched()
+    {
+        var saving = new TaskCompletionSource<bool>();
+        var saver = new Mock<ISensitiveFileSaver>();
+        saver.Setup(x => x.SaveAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(saving.Task);
+        Services.AddSingleton(saver.Object);
+        ArrangeClient(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(PayloadBytes) });
+        var cut = RenderUnderTest<ApiFileDownloadButton>(p => p
+            .Add(c => c.RelativeApiPath, "Tickets/roster.csv")
+            .Add(c => c.FileName, "roster.csv")
+            .Add(c => c.ShareTitle, "Ticket roster")
+            .Add(c => c.Label, "Download the roster")
+            .Add(c => c.BusyLabel, "Preparing")
+            .Add(c => c.RequiresAuthentication, true));
+
+        var click = cut.Find("button").ClickAsync(new MouseEventArgs());
+
+        await cut.WaitForAssertionAsync(() => cut.Find("button").TextContent.Should().Contain("Preparing"));
+        cut.Find("button").HasAttribute("disabled").Should().BeTrue();
+        saving.SetResult(true);
+        await click;
+        cut.Find("button").TextContent.Should().Contain("Download the roster");
+    }
+
     private IRenderedComponent<ApiFileDownloadButton> RenderButton(
         bool requiresAuthentication,
         long maxBytes = ApiFileDownloadButton.DefaultMaxBytes) =>
