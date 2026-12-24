@@ -1,18 +1,11 @@
-using System.Data;
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Infrastructure.Context;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
-using MMCA.Common.Infrastructure.Persistence.DataSources.Engines;
-using MMCA.Common.Infrastructure.Persistence.Interceptors;
-using MMCA.Common.Infrastructure.Persistence.InternalCommands;
 using MMCA.Common.Infrastructure.Persistence.Outbox;
 using MMCA.Common.Infrastructure.Persistence.Tenancy;
 using MMCA.Common.Shared.Abstractions;
@@ -23,7 +16,8 @@ namespace MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 /// Creates and caches <see cref="ApplicationDbContext"/> instances per physical
 /// <see cref="DataSourceKey"/> (engine + database). Each physical source yields at most one
 /// context per scope; subsequent calls return the cached instance.
-/// Coordinates save, transaction, and disposal across all active contexts.
+/// Saving is <see cref="UnitOfWorkSaver"/>'s job and transactions are <see cref="TransactionRunner"/>'s;
+/// the contexts they work on are the shared <see cref="ScopedContextSet"/>.
 /// <para>
 /// Under database-per-tenant it is also the routing point: a source the current tenant declares an
 /// override for is created against that tenant's connection string, keeping the same
@@ -56,22 +50,12 @@ public sealed partial class DbContextFactory(
     ICorrelationContext? correlationContext = null
 ) : IDbContextFactory
 {
-    /// <summary>
-    /// Bound on the save re-loop in <see cref="SaveChangesAsync"/>. Two passes cover the realistic
-    /// case (a handler touching one further source); the third is slack before giving up rather
-    /// than spinning.
-    /// </summary>
-    private const int MaxSavePasses = 3;
-
     private readonly IPhysicalDbContextFactory _physicalDbContextFactory = physicalDbContextFactory ?? throw new ArgumentNullException(nameof(physicalDbContextFactory));
     private readonly IEntityDataSourceRegistry _entityDataSourceRegistry = entityDataSourceRegistry ?? throw new ArgumentNullException(nameof(entityDataSourceRegistry));
     private readonly IDataSourceResolver _dataSourceResolver = dataSourceResolver ?? throw new ArgumentNullException(nameof(dataSourceResolver));
     private readonly ICurrentUserService _currentUserService = currentUserService ?? throw new ArgumentNullException(nameof(currentUserService));
 
-    /// <summary>
-    /// Caches one context per physical data source so all repositories within a scope share the same change tracker.
-    /// </summary>
-    private readonly Dictionary<DataSourceKey, ApplicationDbContext> _dbContexts = [];
+    private readonly ScopedContextSet _contexts = new();
 
     /// <summary>
     /// The tenant each per-tenant-routed context was created for. Only sources the tenant actually
@@ -80,34 +64,26 @@ public sealed partial class DbContextFactory(
     /// </summary>
     private readonly Dictionary<DataSourceKey, string?> _routedContextTenants = [];
 
-    /// <summary>
-    /// Tracks whether a transaction is active so that contexts created lazily (after
-    /// <see cref="BeginTransaction"/> ran) are automatically enlisted.
-    /// </summary>
-    private bool _transactionActive;
-
-    /// <summary>
-    /// When <see langword="true"/>, <see cref="SaveChangesAsync"/> lets each context's engine find
-    /// the Added entities carrying explicit store-generated key values and switch its explicit-key
-    /// toggle on per table where the engine needs one. Reset after each save.
-    /// </summary>
-    private bool _explicitKeyInsertRequested;
-
     private volatile bool _disposed;
+
+    private UnitOfWorkSaver Saver => field ??= new(_contexts, _currentUserService);
+
+    private TransactionRunner Transactions => field ??= new(_contexts, Saver);
 
     /// <inheritdoc />
     public ApplicationDbContext GetDbContext(DataSourceKey dataSourceKey)
     {
         ObjectDisposedException.ThrowIf(_disposed, nameof(DbContextFactory));
 
-        if (!_dbContexts.TryGetValue(dataSourceKey, out var context) || context is null)
+        var context = _contexts.Find(dataSourceKey);
+        if (context is null)
         {
             var tenantOverride = ResolveTenantOverride(dataSourceKey);
             context = tenantOverride is null
                 ? _physicalDbContextFactory.Create(dataSourceKey)
                 : _physicalDbContextFactory.Create(dataSourceKey, tenantOverride);
 
-            _dbContexts[dataSourceKey] = context;
+            _contexts.Add(dataSourceKey, context);
 
             if (tenantOverride is not null)
                 _routedContextTenants[dataSourceKey] = tenantContext.TenantId;
@@ -116,7 +92,7 @@ public sealed partial class DbContextFactory(
 
             // Enlist late-created contexts in the active transaction so that all
             // persistence within a transactional command shares the same boundary.
-            if (_transactionActive && SupportsTransactions(context))
+            if (_contexts.TransactionActive && ScopedContextSet.SupportsTransactions(context))
                 context.Database.BeginTransaction();
         }
         else
@@ -258,7 +234,7 @@ public sealed partial class DbContextFactory(
     /// plus any already-materialized contexts (e.g. the outbox publish target).
     /// </summary>
     private List<DataSourceKey> GetSourcesInUse() =>
-        [.. _entityDataSourceRegistry.GetPhysicalSourcesInUse().Union(_dbContexts.Keys)];
+        [.. _entityDataSourceRegistry.GetPhysicalSourcesInUse().Union(_contexts.Sources)];
 
     /// <inheritdoc />
     /// <remarks>
@@ -268,233 +244,14 @@ public sealed partial class DbContextFactory(
     /// context's change tracker for entities with explicit store-generated key values and splits the
     /// save into one round per table with the toggle switched on.
     /// </remarks>
-    [SuppressMessage("Security", "CA2100:Review SQL queries for security vulnerabilities",
-        Justification = "Table and schema names are derived from EF model metadata, not user input.")]
-    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-    {
-        var explicitKeyInsertRequested = _explicitKeyInsertRequested;
-        _explicitKeyInsertRequested = false;
-
-        var result = 0;
-        var saved = new HashSet<ApplicationDbContext>();
-
-        // Snapshot before iterating: saving dispatches domain events in-process, and a handler that
-        // resolves a repository for a source not yet materialized calls GetDbContext, which adds to
-        // _dbContexts mid-enumeration. Re-loop so a context created that way is still saved; the
-        // bound stops a handler that keeps creating work from looping forever.
-        for (var pass = 0; pass < MaxSavePasses; pass++)
-        {
-            var pending = _dbContexts.Values.Where(c => !saved.Contains(c)).ToArray();
-            if (pending.Length == 0)
-                break;
-
-            foreach (var context in pending)
-            {
-                saved.Add(context);
-
-                result += explicitKeyInsertRequested && context.Engine.ExplicitKeyInsert is { } dialect
-                    ? await SaveWithExplicitKeyInsertAsync(context, dialect, cancellationToken).ConfigureAwait(false)
-                    : await context.SaveChangesAsync(_currentUserService.UserId, cancellationToken).ConfigureAwait(false);
-            }
-        }
-
-        // Every cached context must be clean by the time the unit of work returns; anything still
-        // tracked here is silently lost. The assertion reads the change tracker rather than the
-        // saved set because both loss shapes must be caught: a context materialized past the pass
-        // bound (never in the set) AND a handler mutating an already-saved context (in the set, yet
-        // dirty). Read-only contexts and the outbox finalizer leave nothing tracked, so a clean
-        // scope never trips this.
-        var unsaved = _dbContexts
-            .Where(entry => entry.Value.ChangeTracker.HasChanges())
-            .Select(entry => entry.Key.ToString())
-            .ToArray();
-
-        if (unsaved.Length > 0)
-        {
-            throw new InvalidOperationException(
-                "The unit of work finished with unsaved changes still tracked on: "
-                + string.Join(", ", unsaved)
-                + ". A domain event handler mutated or materialized a context after the bounded save loop had finished; those changes would have been discarded.");
-        }
-
-        return result;
-    }
+    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
+        Saver.SaveChangesAsync(cancellationToken);
 
     /// <inheritdoc />
-    public void RequestExplicitKeyInsert() => _explicitKeyInsertRequested = true;
-
-    /// <summary>
-    /// Saves changes for a context whose engine needs a per-table toggle before it accepts explicit
-    /// values for a store-generated key. Groups such entities by table and saves each group
-    /// separately with the toggle on, respecting SQL Server's constraint that only one table may have
-    /// <c>IDENTITY_INSERT ON</c> at a time per session.
-    /// </summary>
-    private async Task<int> SaveWithExplicitKeyInsertAsync(
-        ApplicationDbContext context,
-        IExplicitKeyInsertDialect dialect,
-        CancellationToken cancellationToken)
-    {
-        var explicitKeyGroups = dialect.FindGroups(context);
-
-        if (explicitKeyGroups.Count == 0)
-            return await context.SaveChangesAsync(_currentUserService.UserId, cancellationToken).ConfigureAwait(false);
-
-        // One round per table, principals first: the change tracker's order is the order rows were
-        // added, which says nothing about foreign keys (see ExplicitKeyInsertRoundOrder).
-        var saveOrder = ExplicitKeyInsertRoundOrder.Order(
-            [.. explicitKeyGroups.Select(g => (IReadOnlyCollection<IReadOnlyEntityType>)[.. g.Entries.Select(e => e.Metadata).Distinct()])]);
-        explicitKeyGroups = [.. saveOrder.Select(i => explicitKeyGroups[i])];
-
-        int result = 0;
-        var allExplicitKeyEntries = explicitKeyGroups.SelectMany(g => g.Entries).ToHashSet();
-
-        // The toggle is SESSION state. With no ambient transaction EF opens and closes the
-        // connection around every command, so nothing guarantees the INSERT runs on the session
-        // that ran the toggle (the connection goes back to the pool in between). Pin one session for
-        // the whole save by opening the connection here; an already-open connection (an ambient
-        // transaction, or a caller that opened it) is left exactly as it was found.
-        var openedConnection = false;
-        if (context.Database.GetDbConnection().State != ConnectionState.Open)
-        {
-            await context.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-            openedConnection = true;
-        }
-
-        try
-        {
-            result += await SaveExplicitKeyGroupsAsync(context, dialect, explicitKeyGroups, allExplicitKeyEntries, cancellationToken).ConfigureAwait(false);
-
-            // Final save for any remaining changes (entities without explicit keys, updates, etc.)
-            if (context.ChangeTracker.HasChanges())
-            {
-                result += await context.SaveChangesAsync(_currentUserService.UserId, cancellationToken).ConfigureAwait(false);
-            }
-        }
-        finally
-        {
-            if (openedConnection)
-                await context.Database.CloseConnectionAsync().ConfigureAwait(false);
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// Saves each explicit-key group in its own round with the engine's toggle switched on, then
-    /// off. The caller pins the connection so every round's toggle and INSERT share one session.
-    /// </summary>
-    private async Task<int> SaveExplicitKeyGroupsAsync(
-        ApplicationDbContext context,
-        IExplicitKeyInsertDialect dialect,
-        IReadOnlyList<ExplicitKeyInsertGroup> explicitKeyGroups,
-        HashSet<EntityEntry> allExplicitKeyEntries,
-        CancellationToken cancellationToken)
-    {
-        int result = 0;
-
-        foreach (var group in explicitKeyGroups)
-        {
-            // Temporarily hide entries from OTHER explicit-key tables so they are not included in
-            // this round's batch (avoids the one-table-at-a-time constraint).
-            var savedStates = allExplicitKeyEntries.Except(group.Entries)
-                .Where(e => e.State == EntityState.Added)
-                .Select(e => (Entry: e, OriginalState: e.State))
-                .ToList();
-
-            foreach (var (entry, _) in savedStates)
-                entry.State = EntityState.Unchanged;
-
-            // The hidden rows are not written this round, so their domain events must not be
-            // captured this round either: capture serializes an event to the outbox and clears it
-            // from the aggregate, which would publish an event for a row inserted a round later.
-            // The exclusion names exactly the hidden entries. A state-based filter (skip every
-            // Unchanged aggregate) would also drop events legitimately raised on an already-saved
-            // aggregate, which is how the identity module publishes registration events.
-            DomainEventSaveChangesInterceptor.BeginCaptureExclusion(
-                context,
-                [.. savedStates.Select(s => s.Entry.Entity)]);
-
-            // try/finally: a failed save must not leave the toggle on for the pooled connection,
-            // nor leave the hidden entries stuck in the Unchanged state (they would be silently
-            // dropped from any retried save).
-            try
-            {
-                // Schema/table identifiers come from EF model metadata (entityType.GetSchema()/GetTableName()), not user input, and the toggle statement cannot take a parameterized identifier
-                await context.Database.ExecuteSqlRawAsync(
-                    dialect.BuildToggleSql(group.Schema, group.Table, enable: true),
-                    cancellationToken).ConfigureAwait(false);
-
-                var toggleOffSql = dialect.BuildToggleSql(group.Schema, group.Table, enable: false);
-                int saved;
-                try
-                {
-                    saved = await context.SaveChangesAsync(_currentUserService.UserId, cancellationToken).ConfigureAwait(false);
-                }
-                catch
-                {
-                    // Best-effort on the failure path: the session may already be gone (the same
-                    // fault that failed the save), and a throw from the toggle-off would replace the
-                    // save's real exception, hiding a transient error from the execution strategy.
-                    await TryToggleOffAsync(context, toggleOffSql).ConfigureAwait(false);
-                    throw;
-                }
-
-                await context.Database.ExecuteSqlRawAsync(toggleOffSql, CancellationToken.None).ConfigureAwait(false);
-                result += saved;
-            }
-            finally
-            {
-                DomainEventSaveChangesInterceptor.EndCaptureExclusion(context);
-
-                foreach (var (entry, originalState) in savedStates)
-                    entry.State = originalState;
-            }
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// Switches the explicit-key toggle off without letting a failure escape, for the path where the
-    /// save already failed and its exception is the one that must be reported.
-    /// </summary>
-    private static async Task TryToggleOffAsync(ApplicationDbContext context, string toggleOffSql)
-    {
-        try
-        {
-            await context.Database.ExecuteSqlRawAsync(toggleOffSql, CancellationToken.None).ConfigureAwait(false);
-        }
-#pragma warning disable CA1031 // Best-effort toggle-off on the failure path: the save's own failure is the one reported
-        catch
-#pragma warning restore CA1031
-        {
-            // Swallowed so the save's failure is the one reported; disposal releases the session.
-        }
-    }
+    public int SaveChanges() => Saver.SaveChanges();
 
     /// <inheritdoc />
-    public int SaveChanges()
-    {
-        var result = 0;
-        // Snapshot: see the async overload. The sync path cannot dispatch in-process, but a
-        // handler is not the only thing that can materialize a context mid-loop.
-        foreach (var context in _dbContexts.Values.ToArray())
-            result += context.SaveChanges(_currentUserService.UserId);
-        return result;
-    }
-
-    /// <summary>Opens a transaction on every active context that supports one and has none.</summary>
-    private void BeginTransaction()
-    {
-        _transactionActive = true;
-
-        // Skip contexts that already carry a transaction, symmetrically with commit and rollback.
-        // EF throws InvalidOperationException on a second BeginTransaction for the same connection,
-        // and GetDbContext already enlists late-created contexts, so a context can legitimately be
-        // mid-transaction by the time this runs.
-        foreach (var context in _dbContexts.Values.Where(SupportsTransactions).Where(c => !HasActiveTransaction(c)).ToArray())
-            context.Database.BeginTransaction();
-    }
+    public void RequestExplicitKeyInsert() => Saver.RequestExplicitKeyInsert();
 
     /// <inheritdoc />
     /// <remarks>
@@ -552,192 +309,10 @@ public sealed partial class DbContextFactory(
     /// needs none.
     /// </para>
     /// </remarks>
-    public async Task<TResult> ExecuteInTransactionAsync<TResult>(
+    public Task<TResult> ExecuteInTransactionAsync<TResult>(
         Func<CancellationToken, Task<TResult>> operation,
-        CancellationToken cancellationToken = default)
-    {
-        // Re-entrant call: join the transaction the outer call already opened instead of starting a
-        // second one. Only the OUTERMOST call may begin, commit, roll back, or flush deferred events;
-        // an inner commit would make the outer scope's earlier work durable ahead of its own
-        // decision, turning a nested call into a silent partial commit. Without this, an
-        // ITransactional command whose handler also opens a transaction would hit an
-        // InvalidOperationException from EF instead.
-        if (_transactionActive)
-            return await operation(cancellationToken).ConfigureAwait(false);
-
-        // Use the execution strategy from the first active transactional context
-        // (typically SQL Server). If none exists yet, create one for a source this host uses so
-        // the strategy is available before the handler's first repository call.
-        var context = _dbContexts.Values.FirstOrDefault(SupportsTransactions)
-            ?? GetDbContext(TransactionStartSource());
-
-        var attempt = 0;
-        TransactionCommitAmbiguousException? commitFailure = null;
-        var strategy = context.Database.CreateExecutionStrategy();
-
-        var outcome = await strategy.ExecuteAsync(async ct =>
-        {
-            if (attempt++ > 0)
-                ResetForRetry();
-
-            var (value, failure) = await RunTransactionalAttemptAsync(operation, ct).ConfigureAwait(false);
-            commitFailure = failure;
-            return value;
-        }, cancellationToken).ConfigureAwait(false);
-
-        // Thrown out here, past the strategy, on purpose. The strategy decides retriability by
-        // walking an exception's WHOLE inner chain, so a wrapper carrying the transient commit
-        // error would still be retried; returning normally is the only way to guarantee the
-        // delegate is not re-entered after a commit whose outcome is unknown.
-        if (commitFailure is not null)
-            throw commitFailure;
-
-        return outcome;
-    }
-
-    /// <summary>
-    /// Runs one attempt of the transactional unit: begin, operate, then commit or roll back.
-    /// </summary>
-    /// <returns>
-    /// The operation's result, plus the commit failure when the commit phase threw. A commit
-    /// failure is RETURNED rather than thrown so the execution strategy sees a completed attempt
-    /// and cannot re-run the operation against a commit that may already be durable.
-    /// </returns>
-    private async Task<(TResult Value, TransactionCommitAmbiguousException? CommitFailure)> RunTransactionalAttemptAsync<TResult>(
-        Func<CancellationToken, Task<TResult>> operation,
-        CancellationToken cancellationToken)
-    {
-        BeginTransaction();
-        try
-        {
-            var result = await operation(cancellationToken).ConfigureAwait(false);
-
-            if (result is Result { IsFailure: true })
-            {
-                // Business failure: atomicity over partial persistence. RollbackTransaction
-                // also drops any deferred event dispatch (the events' outbox rows roll back
-                // with the data, so nothing may be delivered).
-                RollbackTransaction();
-                return (result, null);
-            }
-
-            // A throw from here is caught below and rolls the whole unit back.
-            await FlushEnrolledCommandsBeforeCommitAsync(cancellationToken).ConfigureAwait(false);
-
-            var commitFailure = TryCommit();
-            if (commitFailure is not null)
-                return (result, commitFailure);
-
-            // Wake the processor for internal commands enrolled in this unit: they are durable only
-            // now, and without the wake they would wait for the next poll. Released before the event
-            // flush so a throwing in-process handler cannot swallow it.
-            EnrolledCommandWake.Release([.. _dbContexts.Values]);
-
-            // Deliver events only now that the data is durable: in-process handlers must
-            // never act on state that could still roll back. Snapshot first: a handler that
-            // reaches a not-yet-materialized source adds to _dbContexts while we enumerate.
-            foreach (var committedContext in _dbContexts.Values.ToArray())
-            {
-                await DomainEventSaveChangesInterceptor.FlushDeferredAsync(committedContext, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-
-            return (result, null);
-        }
-        catch
-        {
-            // Cancellation and failure alike: the connection may already be closed or the
-            // transaction zombied by the very fault being reported, so the rollback is best-effort.
-            // A throwing rollback must never replace the original exception, or the execution
-            // strategy would judge retriability on the rollback error instead of the transient one.
-            AbandonOpenTransactions();
-            throw;
-        }
-    }
-
-    /// <summary>
-    /// Applies the commit rule to whatever the operation left tracked but unsaved. An internal
-    /// command scheduled while the transaction is open is only ENROLLED on the context (it commits
-    /// with the caller's change or not at all), so when every pending entry is such an enrolled row
-    /// the unit is saved here, inside the transaction, and the row commits with the rest. Any other
-    /// unsaved change throws: committing would silently discard it while the unit reports success,
-    /// the same loss <see cref="SaveChangesAsync"/> already refuses at the end of a save.
-    /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A task representing the flush.</returns>
-    private async Task FlushEnrolledCommandsBeforeCommitAsync(CancellationToken cancellationToken)
-    {
-        var dirty = _dbContexts
-            .Where(entry => entry.Value.ChangeTracker.HasChanges())
-            .ToArray();
-
-        if (dirty.Length == 0)
-            return;
-
-        var unsavedOther = dirty
-            .SelectMany(entry => entry.Value.ChangeTracker.Entries()
-                .Where(e => e.State is not EntityState.Unchanged and not EntityState.Detached
-                    && !(e.State == EntityState.Added && e.Entity is InternalCommandMessage))
-                .Select(e => $"{entry.Key}: {e.Metadata.ClrType.Name} ({e.State})"))
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
-
-        if (unsavedOther.Length > 0)
-        {
-            throw new InvalidOperationException(
-                "The transactional unit finished with unsaved changes still tracked: "
-                + string.Join(", ", unsavedOther)
-                + ". Committing would have discarded them while reporting success; save them before the operation returns.");
-        }
-
-        await SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Commits every enlisted context in turn, returning the failure instead of throwing it and
-    /// recording what each physical source did. Commits are sequential and independent (no
-    /// two-phase commit), so a failure part-way through leaves earlier sources durable; naming them
-    /// is what makes the partial state observable to the caller who owns the replay.
-    /// </summary>
-    /// <returns>
-    /// <see langword="null"/> on success, otherwise the ambiguity carrying the provider's failure
-    /// and the per-source outcome.
-    /// </returns>
-    private TransactionCommitAmbiguousException? TryCommit()
-    {
-        _transactionActive = false;
-
-        // Snapshot before committing anything: this order IS the commit order, so the entries past
-        // the failing one are exactly what AbandonOpenTransactions rolls back.
-        var enlisted = _dbContexts
-            .Where(entry => SupportsTransactions(entry.Value) && HasActiveTransaction(entry.Value))
-            .Select(entry => (Source: entry.Key.ToString(), Context: entry.Value))
-            .ToArray();
-
-        var committed = new List<string>(enlisted.Length);
-
-        for (var index = 0; index < enlisted.Length; index++)
-        {
-            var (source, context) = enlisted[index];
-
-            try
-            {
-                context.Database.CommitTransaction();
-            }
-#pragma warning disable CA1031 // Any commit failure becomes a TransactionCommitAmbiguousException naming what committed and what rolled back
-            catch (Exception ex)
-#pragma warning restore CA1031
-            {
-                var rolledBack = enlisted[(index + 1)..].Select(entry => entry.Source).ToArray();
-                AbandonOpenTransactions();
-                return new TransactionCommitAmbiguousException(ex, committed, source, rolledBack);
-            }
-
-            committed.Add(source);
-        }
-
-        return null;
-    }
+        CancellationToken cancellationToken = default) =>
+        Transactions.ExecuteAsync(operation, () => GetDbContext(TransactionStartSource()), cancellationToken);
 
     /// <inheritdoc />
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
@@ -787,50 +362,13 @@ public sealed partial class DbContextFactory(
         return false;
     }
 
-    /// <summary>
-    /// Discards everything the previous, aborted attempt left behind before the execution strategy
-    /// re-runs the operation: tracked entity state (so Added entities are not inserted once per
-    /// attempt) and any deferred event dispatch.
-    /// </summary>
-    private void ResetForRetry()
-    {
-        foreach (var context in _dbContexts.Values.ToArray())
-        {
-            DropDeferredWork(context);
-            context.ChangeTracker.Clear();
-        }
-    }
-
-    /// <summary>
-    /// Forgets everything owed to a transaction that did not commit: the deferred in-process event
-    /// dispatch and the processor wake owed by internal commands enrolled in it.
-    /// </summary>
-    /// <param name="context">The context whose transaction rolled back or was abandoned.</param>
-    private static void DropDeferredWork(ApplicationDbContext context)
-    {
-        DomainEventSaveChangesInterceptor.DropDeferred(context);
-        EnrolledCommandWake.Drop(context);
-    }
-
-    /// <summary>
-    /// Only a relational engine supports database transactions through the EF provider (Cosmos DB
-    /// has no multi-document transactions); transaction operations are skipped for the others.
-    /// </summary>
-    private static bool SupportsTransactions(ApplicationDbContext context) =>
-        context.Engine.Capabilities.IsRelational;
-
-    private static bool HasActiveTransaction(ApplicationDbContext context) =>
-        context.Database.CurrentTransaction is not null;
-
     private void Dispose(bool disposing)
     {
         if (!_disposed)
         {
             if (disposing)
             {
-                foreach (var context in _dbContexts.Values.ToArray())
-                    context.Dispose();
-                _dbContexts.Clear();
+                _contexts.Dispose();
             }
             _disposed = true;
         }
@@ -840,9 +378,7 @@ public sealed partial class DbContextFactory(
     {
         if (!_disposed)
         {
-            foreach (var context in _dbContexts.Values.ToArray())
-                await context.DisposeAsync().ConfigureAwait(false);
-            _dbContexts.Clear();
+            await _contexts.DisposeAsync().ConfigureAwait(false);
             _disposed = true;
         }
         GC.SuppressFinalize(this);

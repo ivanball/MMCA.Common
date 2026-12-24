@@ -5,7 +5,7 @@ using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 namespace MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 
 /// <content>Rolls transactions back: on a business failure, and best-effort after an error.</content>
-public sealed partial class DbContextFactory
+internal sealed partial class TransactionRunner
 {
     /// <summary>
     /// Rolls back every open transaction after the operation returned a failure, and forgets what was
@@ -14,11 +14,11 @@ public sealed partial class DbContextFactory
     /// </summary>
     private void RollbackTransaction()
     {
-        _transactionActive = false;
-        foreach (var context in _dbContexts.Values.Where(SupportsTransactions).Where(HasActiveTransaction).ToArray())
+        contexts.TransactionActive = false;
+        foreach (var context in contexts.Snapshot().Where(ScopedContextSet.SupportsTransactions).Where(ScopedContextSet.HasActiveTransaction).ToArray())
             context.Database.RollbackTransaction();
 
-        foreach (var context in _dbContexts.Values.ToArray())
+        foreach (var context in contexts.Snapshot())
             DropDeferredWork(context);
     }
 
@@ -33,13 +33,13 @@ public sealed partial class DbContextFactory
     /// </summary>
     private void AbandonOpenTransactions()
     {
-        _transactionActive = false;
+        contexts.TransactionActive = false;
 
-        foreach (var (source, context) in _dbContexts.ToArray())
+        foreach (var (source, context) in contexts.SnapshotEntries())
         {
             DropDeferredWork(context);
 
-            if (SupportsTransactions(context) && HasActiveTransaction(context))
+            if (ScopedContextSet.SupportsTransactions(context) && ScopedContextSet.HasActiveTransaction(context))
                 AbandonTransaction(source, context);
         }
     }

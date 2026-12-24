@@ -18,3 +18,5 @@ MMCA.Common.Testing.Architecture.ScopedEntityLoadTestsBase.ReviewedUnscopedLoads
 MMCA.Common.Testing.Architecture.ScopedEntityLoadTestsBase.ScopedEntities_AreLoadedThroughTheirScope() -> void
 MMCA.Common.Testing.Architecture.ScopedEntityLoadTestsBase.ScopedEntities_MeetTheFloor() -> void
 MMCA.Common.Testing.Architecture.ScopedEntityLoadTestsBase.UnscopedLoads() -> System.Collections.Generic.IEnumerable<string!>!
+*REMOVED*static MMCA.Common.Testing.Architecture.ArchitectureRules.DomainEventHandlersDoNotSave(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<string!>! allowedTypesAndNamespaces, int maxCallDepth = 6) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.DomainEventHandlersDoNotSave(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<string!>! allowedTypesAndNamespaces, int maxCallDepth = 7) -> void

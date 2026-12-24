@@ -14,11 +14,11 @@ public static partial class ArchitectureRules
     /// <summary>
     /// The declaring-type suffixes that make a <c>SaveChanges</c>/<c>SaveChangesAsync</c> call a real
     /// persistence flush: EF's own contexts (<c>ApplicationDbContext</c>, <c>SQLServerDbContext</c>),
-    /// the framework's <c>DbContextFactory</c> save surface, and the <c>IUnitOfWork</c> /
+    /// the framework's <c>DbContextFactory</c> and its <c>UnitOfWorkSaver</c>, and the <c>IUnitOfWork</c> /
     /// <c>IRepository</c> abstractions that forward to them.
     /// </summary>
     private static readonly string[] SaveSurfaceTypeSuffixes =
-        ["DbContext", "DbContextFactory", "UnitOfWork", "Repository"];
+        ["DbContext", "DbContextFactory", "UnitOfWorkSaver", "UnitOfWork", "Repository"];
 
     /// <summary>
     /// Domain event handlers run INSIDE the save that raised the event (dispatch happens after
@@ -79,7 +79,7 @@ public static partial class ArchitectureRules
     public static void DomainEventHandlersDoNotSave(
         IArchitectureMap map,
         IReadOnlyCollection<string> allowedTypesAndNamespaces,
-        int maxCallDepth = 6)
+        int maxCallDepth = 7)
     {
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(allowedTypesAndNamespaces);
