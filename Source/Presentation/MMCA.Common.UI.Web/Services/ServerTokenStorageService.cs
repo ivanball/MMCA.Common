@@ -51,7 +51,7 @@ namespace MMCA.Common.UI.Web.Services;
 /// <param name="cookieTokenReader">Reads the HttpOnly cookies during SSR.</param>
 /// <param name="sessionCookieSync">Seeds and clears the HttpOnly session cookies.</param>
 /// <param name="tokenRefresher">Acquires an access token from the session cookies on the circuit.</param>
-/// <param name="timeProvider">The clock for the anonymous grace; <see cref="TimeProvider.System"/> when null.</param>
+/// <param name="timeProvider">The clock for token freshness and the anonymous grace; <see cref="TimeProvider.System"/> when null.</param>
 public sealed class ServerTokenStorageService(
     IHttpContextAccessor httpContextAccessor,
     CookieTokenReader cookieTokenReader,
@@ -110,7 +110,7 @@ public sealed class ServerTokenStorageService(
         }
 
         // Interactive circuit: in-memory token, re-acquired from the cookie via JS when missing/near-expiry.
-        if (JwtTokenInfo.IsFresh(_accessToken, JwtTokenInfo.DefaultExpirySkew, TimeProvider.System))
+        if (JwtTokenInfo.IsFresh(_accessToken, JwtTokenInfo.DefaultExpirySkew, _timeProvider))
         {
             return _accessToken;
         }
@@ -382,7 +382,7 @@ public sealed class ServerTokenStorageService(
             _shownToken = token;
         }
 
-        return token is null || JwtTokenInfo.IsFresh(token, JwtTokenInfo.DefaultExpirySkew, TimeProvider.System);
+        return token is null || JwtTokenInfo.IsFresh(token, JwtTokenInfo.DefaultExpirySkew, _timeProvider);
     }
 
     /// <summary>

@@ -27,7 +27,7 @@ namespace MMCA.Common.UI.Services.Auth.Tokens;
 /// </summary>
 /// <param name="sessionCookieSync">Seeds and clears the HttpOnly session cookies.</param>
 /// <param name="tokenRefresher">Acquires an access token from the session cookies.</param>
-/// <param name="timeProvider">The clock for the anonymous grace; <see cref="TimeProvider.System"/> when null.</param>
+/// <param name="timeProvider">The clock for token freshness and the anonymous grace; <see cref="TimeProvider.System"/> when null.</param>
 public sealed class WasmTokenStorageService(
     ISessionCookieSync sessionCookieSync,
     ITokenRefresher tokenRefresher,
@@ -72,7 +72,7 @@ public sealed class WasmTokenStorageService(
 
     public async Task<string?> GetAccessTokenAsync()
     {
-        if (JwtTokenInfo.IsFresh(_accessToken, JwtTokenInfo.DefaultExpirySkew, TimeProvider.System))
+        if (JwtTokenInfo.IsFresh(_accessToken, JwtTokenInfo.DefaultExpirySkew, _timeProvider))
         {
             return _accessToken;
         }

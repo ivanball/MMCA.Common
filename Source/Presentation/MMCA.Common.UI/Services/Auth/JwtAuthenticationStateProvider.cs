@@ -46,6 +46,7 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
     private readonly ListPageStateService? _listPageState;
     private readonly IIdentityTransitionParticipant[] _participants;
     private readonly ILogger<JwtAuthenticationStateProvider>? _logger;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="JwtAuthenticationStateProvider"/> class.
@@ -75,7 +76,7 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
         _listPageState = listPageState;
         _participants = participants is null ? [] : [.. participants];
         _logger = logger;
-        _ = timeProvider; // Stub: the given clock is not read yet.
+        _timeProvider = timeProvider ?? TimeProvider.System;
 
         // Same DI scope and lifetime as the storage, so the subscription never outlives either.
         if (tokenStorageService is ISessionAwareTokenStorage sessionAware)
@@ -107,7 +108,7 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
             }
 
             var jwtToken = handler.ReadJwtToken(token);
-            if (jwtToken.ValidTo < DateTime.UtcNow)
+            if (jwtToken.ValidTo < _timeProvider.GetUtcNow().UtcDateTime)
             {
                 return AnonymousState;
             }

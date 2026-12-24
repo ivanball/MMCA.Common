@@ -57,11 +57,14 @@ public static class JwtTokenInfo
     /// <param name="skew">The margin before the expiry at which the token already counts as stale.</param>
     /// <param name="timeProvider">The clock the expiry is compared against.</param>
     /// <returns><see langword="true"/> when the token is fresh.</returns>
-    public static bool IsFresh(string? token, TimeSpan skew, TimeProvider timeProvider) =>
-        timeProvider is not null // Stub: the given clock is not read yet.
-        && !string.IsNullOrWhiteSpace(token)
-        && TryReadExpiry(token, out var expiresAt)
-        && expiresAt > DateTime.UtcNow + skew;
+    public static bool IsFresh(string? token, TimeSpan skew, TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+
+        return !string.IsNullOrWhiteSpace(token)
+            && TryReadExpiry(token, out var expiresAt)
+            && expiresAt > timeProvider.GetUtcNow().UtcDateTime + skew;
+    }
 
     /// <summary>
     /// Whether <paramref name="renewed"/> carries other claims about the user than
