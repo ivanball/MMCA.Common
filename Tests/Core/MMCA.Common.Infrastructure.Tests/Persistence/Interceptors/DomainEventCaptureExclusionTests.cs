@@ -111,7 +111,7 @@ public sealed class DomainEventCaptureExclusionTests : IDisposable
         _dispatched.Clear();
 
         _dbContext.Entry(user).State.Should().Be(EntityState.Unchanged);
-        user.AddDomainEvent(new ExclusionEvent("UserRegistered"));
+        user.Enqueue(new ExclusionEvent("UserRegistered"));
 
         await _dbContext.SaveChangesAsync();
 
@@ -136,7 +136,7 @@ public sealed class DomainEventCaptureExclusionTests : IDisposable
     private static ExclusionAggregate Aggregate(int id, string tag)
     {
         var aggregate = new ExclusionAggregate { Id = id, Name = tag };
-        aggregate.AddDomainEvent(new ExclusionEvent(tag));
+        aggregate.Enqueue(new ExclusionEvent(tag));
         return aggregate;
     }
 
@@ -145,6 +145,8 @@ public sealed class DomainEventCaptureExclusionTests : IDisposable
 
     public sealed class ExclusionAggregate : AuditableAggregateRootEntity<int>
     {
+        public void Enqueue(IDomainEvent domainEvent) => AddDomainEvent(domainEvent);
+
         public string Name { get; set; } = string.Empty;
     }
 

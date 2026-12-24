@@ -94,7 +94,7 @@ public sealed class DomainEventSaveChangesInterceptorPerEventTests : IDisposable
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
         foreach (var domainEvent in events)
-            entity.AddDomainEvent(domainEvent);
+            entity.Enqueue(domainEvent);
 
         _dbContext.TestAggregates.Add(entity);
         await _dbContext.SaveChangesAsync();

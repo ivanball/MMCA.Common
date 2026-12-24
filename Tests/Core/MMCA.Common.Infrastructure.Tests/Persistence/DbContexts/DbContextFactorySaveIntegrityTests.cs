@@ -88,7 +88,7 @@ public sealed class DbContextFactorySaveIntegrityTests : IDisposable
 
         var context = _sut.GetDbContext(PrimaryKey);
         var aggregate = new IntegrityAggregate { Id = 1, Name = "root" };
-        aggregate.AddDomainEvent(new IntegrityEvent());
+        aggregate.Enqueue(new IntegrityEvent());
         context.Set<IntegrityAggregate>().Add(aggregate);
 
         var act = async () => await _sut.SaveChangesAsync();
@@ -135,6 +135,8 @@ public sealed class DbContextFactorySaveIntegrityTests : IDisposable
 
     public sealed class IntegrityAggregate : AuditableAggregateRootEntity<int>
     {
+        public void Enqueue(IDomainEvent domainEvent) => AddDomainEvent(domainEvent);
+
         public string Name { get; set; } = string.Empty;
     }
 

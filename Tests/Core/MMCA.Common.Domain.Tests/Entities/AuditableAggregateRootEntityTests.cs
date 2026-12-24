@@ -1,6 +1,8 @@
+using System.Reflection;
 using AwesomeAssertions;
 using MMCA.Common.Domain.DomainEvents;
 using MMCA.Common.Domain.Entities;
+using MMCA.Common.Domain.Interfaces;
 
 namespace MMCA.Common.Domain.Tests.Entities;
 
@@ -32,6 +34,8 @@ public class AuditableAggregateRootEntityTests
 
     private sealed class TestAggregate : AuditableAggregateRootEntity<int>
     {
+        public void Enqueue(IDomainEvent domainEvent) => AddDomainEvent(domainEvent);
+
         private readonly List<ChildEntity> _children = [];
         private readonly List<ReactivatableChildEntity> _restorables = [];
 
@@ -92,6 +96,17 @@ public class AuditableAggregateRootEntityTests
 
     private sealed record TestDomainEvent(string Data) : BaseDomainEvent;
 
+    [Fact]
+    public void OnlyTheAggregateItself_CanRaiseItsEvents()
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+        typeof(AuditableAggregateRootEntity<int>).GetMethod("AddDomainEvent", any)!.IsFamily
+            .Should().BeTrue("an event raised from a handler skips the rule the aggregate would have checked");
+        typeof(IAggregateRoot).GetMethods()
+            .Should().NotContain(method => method.Name == "AddDomainEvent");
+    }
+
     // ── AddDomainEvent ──
     [Fact]
     public void AddDomainEvent_AddsEventToCollection()
@@ -99,7 +114,7 @@ public class AuditableAggregateRootEntityTests
         var aggregate = new TestAggregate { Id = 1 };
         var evt = new TestDomainEvent("test");
 
-        aggregate.AddDomainEvent(evt);
+        aggregate.Enqueue(evt);
 
         aggregate.DomainEvents.Should().ContainSingle()
             .Which.Should().Be(evt);
@@ -110,15 +125,15 @@ public class AuditableAggregateRootEntityTests
     {
         var aggregate = new TestAggregate { Id = 1 };
 
-        aggregate.AddDomainEvent(new TestDomainEvent("A"));
-        aggregate.AddDomainEvent(new TestDomainEvent("B"));
+        aggregate.Enqueue(new TestDomainEvent("A"));
+        aggregate.Enqueue(new TestDomainEvent("B"));
 
         aggregate.DomainEvents.Should().HaveCount(2);
     }
 
     [Fact]
     public void AddDomainEvent_WithNull_ThrowsArgumentNullException() =>
-        FluentActions.Invoking(() => new TestAggregate { Id = 1 }.AddDomainEvent(null!))
+        FluentActions.Invoking(() => new TestAggregate { Id = 1 }.Enqueue(null!))
             .Should().Throw<ArgumentNullException>();
 
     // ── ClearDomainEvents ──
@@ -126,8 +141,8 @@ public class AuditableAggregateRootEntityTests
     public void ClearDomainEvents_RemovesAllEvents()
     {
         var aggregate = new TestAggregate { Id = 1 };
-        aggregate.AddDomainEvent(new TestDomainEvent("A"));
-        aggregate.AddDomainEvent(new TestDomainEvent("B"));
+        aggregate.Enqueue(new TestDomainEvent("A"));
+        aggregate.Enqueue(new TestDomainEvent("B"));
 
         aggregate.ClearDomainEvents();
 

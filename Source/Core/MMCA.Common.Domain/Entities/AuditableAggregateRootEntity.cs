@@ -20,9 +20,10 @@ public abstract class AuditableAggregateRootEntity<TIdentifierType> : AuditableB
 
     /// <summary>
     /// Enqueues a domain event to be dispatched after the next successful <c>SaveChangesAsync</c>.
+    /// Protected: an event states what the aggregate did, so the method that did it raises it.
     /// </summary>
     /// <param name="domainEvent">The domain event to enqueue.</param>
-    public void AddDomainEvent(IDomainEvent domainEvent)
+    protected void AddDomainEvent(IDomainEvent domainEvent)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
         _domainEvents.Add(domainEvent);

@@ -50,7 +50,7 @@ public sealed class DomainEventSaveChangesInterceptorOutboxRoutingTests : IDispo
     public async Task SaveChangesAsync_IntegrationEvent_WritesUnprocessedRowAndSignalsWithoutDispatching()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestIntegrationEvent());
+        entity.Enqueue(new TestIntegrationEvent());
         _dbContext.TestAggregates.Add(entity);
 
         await _dbContext.SaveChangesAsync();
@@ -70,7 +70,7 @@ public sealed class DomainEventSaveChangesInterceptorOutboxRoutingTests : IDispo
     public async Task SaveChangesAsync_LocalEvent_DispatchesInProcessAndMarksRowProcessed()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestLocalEvent("local"));
+        entity.Enqueue(new TestLocalEvent("local"));
         _dbContext.TestAggregates.Add(entity);
 
         await _dbContext.SaveChangesAsync();
@@ -90,8 +90,8 @@ public sealed class DomainEventSaveChangesInterceptorOutboxRoutingTests : IDispo
     public async Task SaveChangesAsync_MixedEvents_RoutesEachEventByKind()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestLocalEvent("local"));
-        entity.AddDomainEvent(new TestIntegrationEvent());
+        entity.Enqueue(new TestLocalEvent("local"));
+        entity.Enqueue(new TestIntegrationEvent());
         _dbContext.TestAggregates.Add(entity);
 
         IDomainEvent[]? dispatched = null;
@@ -119,7 +119,7 @@ public sealed class DomainEventSaveChangesInterceptorOutboxRoutingTests : IDispo
     public void SaveChanges_Sync_ClearsEventsAndLeavesRowsUnprocessed()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestLocalEvent("sync"));
+        entity.Enqueue(new TestLocalEvent("sync"));
         _dbContext.TestAggregates.Add(entity);
 
         _dbContext.SaveChanges();
@@ -140,7 +140,7 @@ public sealed class DomainEventSaveChangesInterceptorOutboxRoutingTests : IDispo
     public async Task SaveChanges_SyncThenAsyncSave_DoesNotDuplicateOutboxRows()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestLocalEvent("sync"));
+        entity.Enqueue(new TestLocalEvent("sync"));
         _dbContext.TestAggregates.Add(entity);
 #pragma warning disable CA1849, S6966 // The synchronous save path IS the behavior under test.
         _dbContext.SaveChanges();
@@ -167,13 +167,13 @@ public sealed class DomainEventSaveChangesInterceptorOutboxRoutingTests : IDispo
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
         var captured = new TestLocalEvent("original");
-        entity.AddDomainEvent(captured);
+        entity.Enqueue(captured);
         _dbContext.TestAggregates.Add(entity);
 
         var followUp = new TestLocalEvent("raised-by-handler");
         _mockDispatcher
             .Setup(d => d.DispatchAsync(It.IsAny<IEnumerable<IDomainEvent>>(), It.IsAny<CancellationToken>()))
-            .Callback(() => entity.AddDomainEvent(followUp))
+            .Callback(() => entity.Enqueue(followUp))
             .Returns(Task.CompletedTask);
 
         await _dbContext.SaveChangesAsync();
@@ -186,7 +186,7 @@ public sealed class DomainEventSaveChangesInterceptorOutboxRoutingTests : IDispo
     public async Task SaveChangesAsync_EventRaisedDuringDispatch_ReachesTheOutboxOnTheNextSave()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestLocalEvent("original"));
+        entity.Enqueue(new TestLocalEvent("original"));
         _dbContext.TestAggregates.Add(entity);
 
         var raisedOnce = false;
@@ -197,7 +197,7 @@ public sealed class DomainEventSaveChangesInterceptorOutboxRoutingTests : IDispo
                 if (raisedOnce)
                     return;
                 raisedOnce = true;
-                entity.AddDomainEvent(new TestIntegrationEvent());
+                entity.Enqueue(new TestIntegrationEvent());
             })
             .Returns(Task.CompletedTask);
 
@@ -220,7 +220,7 @@ public sealed class DomainEventSaveChangesInterceptorOutboxRoutingTests : IDispo
     public async Task SaveChangesAsync_AfterAFailedSave_WritesOneOutboxRowPerEvent()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestIntegrationEvent());
+        entity.Enqueue(new TestIntegrationEvent());
         _dbContext.TestAggregates.Add(entity);
 
         // Force the first save to fail after the interceptor captured and staged its outbox rows.
@@ -243,7 +243,7 @@ public sealed class DomainEventSaveChangesInterceptorOutboxRoutingTests : IDispo
     public async Task SaveChangesAsync_AfterAFailedSave_KeepsAnOutboxRowAnotherWriterAdded()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestIntegrationEvent());
+        entity.Enqueue(new TestIntegrationEvent());
         _dbContext.TestAggregates.Add(entity);
 
         // Added the way the event buses add theirs: straight onto the context, outside the capture.
@@ -271,8 +271,8 @@ public sealed class DomainEventSaveChangesInterceptorOutboxRoutingTests : IDispo
     public async Task SaveChangesAsync_EventDeclaringAnOrderingKey_CopiesItOntoTheOutboxRow()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestOrderedEvent("order-77"));
-        entity.AddDomainEvent(new TestIntegrationEvent());
+        entity.Enqueue(new TestOrderedEvent("order-77"));
+        entity.Enqueue(new TestIntegrationEvent());
         _dbContext.TestAggregates.Add(entity);
 
         await _dbContext.SaveChangesAsync();
@@ -297,7 +297,7 @@ public sealed class DomainEventSaveChangesInterceptorOutboxRoutingTests : IDispo
         await using var context = OutboxRoutingTestDbContext.Create(interceptor);
 
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestLocalEvent("local"));
+        entity.Enqueue(new TestLocalEvent("local"));
         context.TestAggregates.Add(entity);
 
         await context.SaveChangesAsync();
@@ -321,6 +321,8 @@ public sealed class DomainEventSaveChangesInterceptorOutboxRoutingTests : IDispo
 
     public sealed class TestAggregate : AuditableAggregateRootEntity<int>
     {
+        public void Enqueue(IDomainEvent domainEvent) => AddDomainEvent(domainEvent);
+
         public string Name { get; set; } = string.Empty;
     }
 

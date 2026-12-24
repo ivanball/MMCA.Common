@@ -38,7 +38,7 @@ public sealed class DomainEventSaveChangesInterceptorLocalLeaseTests
             .Returns(Task.CompletedTask);
 
         var entity = new RoutingTests.TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new RoutingTests.TestLocalEvent("local"));
+        entity.Enqueue(new RoutingTests.TestLocalEvent("local"));
         context.TestAggregates.Add(entity);
 
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -60,7 +60,7 @@ public sealed class DomainEventSaveChangesInterceptorLocalLeaseTests
             .ThrowsAsync(new InvalidOperationException("handler failed"));
 
         var entity = new RoutingTests.TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new RoutingTests.TestLocalEvent("local"));
+        entity.Enqueue(new RoutingTests.TestLocalEvent("local"));
         context.TestAggregates.Add(entity);
 
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -77,7 +77,7 @@ public sealed class DomainEventSaveChangesInterceptorLocalLeaseTests
         await using var context = CreateContext();
 
         var entity = new RoutingTests.TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new RoutingTests.TestIntegrationEvent());
+        entity.Enqueue(new RoutingTests.TestIntegrationEvent());
         context.TestAggregates.Add(entity);
 
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);

@@ -49,7 +49,7 @@ public sealed class DomainEventSaveChangesInterceptorHandlerPresenceTests : IDis
     public async Task SaveChangesAsync_UnhandledLocalEvent_WritesNoRowAndClearsTheEvent()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new UnhandledLocalEvent());
+        entity.Enqueue(new UnhandledLocalEvent());
         _dbContext.TestAggregates.Add(entity);
 
         await _dbContext.SaveChangesAsync();
@@ -63,7 +63,7 @@ public sealed class DomainEventSaveChangesInterceptorHandlerPresenceTests : IDis
     public async Task SaveChangesAsync_HandledLocalEvent_WritesAProcessedRowAndDispatches()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestLocalEvent("handled"));
+        entity.Enqueue(new TestLocalEvent("handled"));
         _dbContext.TestAggregates.Add(entity);
 
         await _dbContext.SaveChangesAsync();
@@ -76,9 +76,9 @@ public sealed class DomainEventSaveChangesInterceptorHandlerPresenceTests : IDis
     public async Task SaveChangesAsync_MixedLocalEvents_PersistsOnlyTheHandledOne()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new UnhandledLocalEvent());
-        entity.AddDomainEvent(new TestLocalEvent("handled"));
-        entity.AddDomainEvent(new UnhandledLocalEvent());
+        entity.Enqueue(new UnhandledLocalEvent());
+        entity.Enqueue(new TestLocalEvent("handled"));
+        entity.Enqueue(new UnhandledLocalEvent());
         _dbContext.TestAggregates.Add(entity);
 
         await _dbContext.SaveChangesAsync();
@@ -94,7 +94,7 @@ public sealed class DomainEventSaveChangesInterceptorHandlerPresenceTests : IDis
     public async Task SaveChangesAsync_IntegrationEventWithNoHandlerHere_StillWritesAnUnprocessedRow()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestIntegrationEvent());
+        entity.Enqueue(new TestIntegrationEvent());
         _dbContext.TestAggregates.Add(entity);
 
         await _dbContext.SaveChangesAsync();
@@ -107,8 +107,8 @@ public sealed class DomainEventSaveChangesInterceptorHandlerPresenceTests : IDis
     public void SaveChanges_Sync_SkipsTheUnhandledLocalEventAndKeepsTheHandledOne()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new UnhandledLocalEvent());
-        entity.AddDomainEvent(new TestLocalEvent("sync"));
+        entity.Enqueue(new UnhandledLocalEvent());
+        entity.Enqueue(new TestLocalEvent("sync"));
         _dbContext.TestAggregates.Add(entity);
 
         _dbContext.SaveChanges();

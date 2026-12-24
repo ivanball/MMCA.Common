@@ -11,10 +11,6 @@ public interface IAggregateRoot
     /// <summary>Gets the domain events raised during the current business operation.</summary>
     IReadOnlyCollection<IDomainEvent> DomainEvents { get; }
 
-    /// <summary>Enqueues a domain event for post-persistence dispatch.</summary>
-    /// <param name="domainEvent">The domain event to add.</param>
-    void AddDomainEvent(IDomainEvent domainEvent);
-
     /// <summary>
     /// Clears all pending domain events. The persistence pipeline does not call it: it uses
     /// <see cref="RemoveDomainEvents"/> so events raised during dispatch survive.
