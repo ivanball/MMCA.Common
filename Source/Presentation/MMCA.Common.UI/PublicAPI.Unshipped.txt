@@ -1,1 +1,4 @@
 #nullable enable
+MMCA.Common.UI.Services.Connectivity.DevelopmentCertificatePolicy
+static MMCA.Common.UI.Services.Connectivity.DevelopmentCertificatePolicy.Accept(object? sender, System.Net.Security.SslPolicyErrors sslPolicyErrors) -> bool
+static MMCA.Common.UI.Services.Connectivity.DevelopmentCertificatePolicy.CreateHandler() -> System.Net.Http.SocketsHttpHandler!
