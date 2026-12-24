@@ -4,10 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MMCA.Common.API.Authorization;
-using MMCA.Common.API.Authorization.MultiFactor;
 using MMCA.Common.API.Idempotency;
 using MMCA.Common.Application.Auth.Administration;
-using MMCA.Common.Application.Auth.TwoFactor;
 using MMCA.Common.Application.Auth.ViewAs;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth;
@@ -46,20 +44,13 @@ namespace MMCA.Common.API.Controllers.Administration;
 /// serves endpoints that deny everyone, which is the safe direction.
 /// </para>
 /// <para>
-/// <b>No administrator grants more than they hold.</b> When the host registers an
-/// <see cref="IPermissionRegistry"/>, the role, lock and unlock actions are refused with 403 and the
-/// stable code <c>UserAdministration.PrivilegeCeiling</c> when the requested role, or the target
-/// account's current role (<see cref="IUserAdministrationService{TUserDto}.GetRoleAsync"/>), grants a
-/// permission the caller does not hold, evaluated as the permission authorization handler evaluates
-/// it. The refusal names no permission. A host with no registry (a role-only host) applies no
-/// ceiling. The self-administration refusal is checked first.
-/// </para>
-/// <para>
-/// <b>A listed role goes only to an enrolled account.</b> When a requested role is listed under
-/// <c>Authorization:MultiFactor:RequiredForRoles</c> and the host registers an <see cref="ITwoFactorStore"/>,
-/// the role action is refused with 409 and the stable code
-/// <c>UserAdministration.SecondFactorNotEnrolled</c> unless the target account has turned on two-factor
-/// authentication. It is checked after the privilege ceiling and before anything is saved.
+/// <b>The service decides what the caller may do to the account</b>
+/// (<see cref="UserAdministrationRules"/>); the lock, unlock and role actions hand it the caller and map
+/// its refusals: 403 <c>UserAdministration.Self</c> for the caller's own account, 403
+/// <c>UserAdministration.PrivilegeCeiling</c> when the requested role, or the account's current one,
+/// grants a permission the caller does not hold, and 409
+/// <c>UserAdministration.SecondFactorNotEnrolled</c> when a role listed under
+/// <c>Authorization:MultiFactor:RequiredForRoles</c> is requested for an account with no second factor.
 /// </para>
 /// </remarks>
 /// <typeparam name="TUserDto">The app's administration-facing user DTO.</typeparam>
@@ -209,7 +200,7 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
     /// </para>
     /// <para>
     /// An administrator who locks their own account revokes their own sessions and can no longer sign
-    /// in to undo it, so the self case is refused before the service runs, with the
+    /// in to undo it, so the self case is refused before anything is loaded, with the
     /// <c>UserAdministration.Self</c> error code.
     /// </para>
     /// <para>
@@ -232,18 +223,7 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
         UserIdentifierType userId,
         CancellationToken cancellationToken = default)
     {
-        if (IsCaller(userId))
-        {
-            return HandleFailure([SelfAdministrationRefused()]);
-        }
-
-        var ceiling = await CheckTargetCeilingAsync(userId, cancellationToken).ConfigureAwait(false);
-        if (ceiling.IsFailure)
-        {
-            return HandleFailure(ceiling.Errors);
-        }
-
-        var result = await Administration.SetLockedAsync(userId, locked: true, cancellationToken).ConfigureAwait(false);
+        var result = await Administration.SetLockedAsync(User, userId, locked: true, cancellationToken).ConfigureAwait(false);
 
         return Completed(result, "lock", AdminActionMetrics.Lock, userId);
     }
@@ -264,18 +244,7 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
         UserIdentifierType userId,
         CancellationToken cancellationToken = default)
     {
-        if (IsCaller(userId))
-        {
-            return HandleFailure([SelfAdministrationRefused()]);
-        }
-
-        var ceiling = await CheckTargetCeilingAsync(userId, cancellationToken).ConfigureAwait(false);
-        if (ceiling.IsFailure)
-        {
-            return HandleFailure(ceiling.Errors);
-        }
-
-        var result = await Administration.SetLockedAsync(userId, locked: false, cancellationToken).ConfigureAwait(false);
+        var result = await Administration.SetLockedAsync(User, userId, locked: false, cancellationToken).ConfigureAwait(false);
 
         return Completed(result, "unlock", AdminActionMetrics.Unlock, userId);
     }
@@ -301,180 +270,15 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (IsCaller(userId))
-        {
-            return HandleFailure([SelfAdministrationRefused()]);
-        }
-
-        var ceiling = await CheckRoleChangeCeilingAsync(userId, request.Roles, cancellationToken).ConfigureAwait(false);
-        if (ceiling.IsFailure)
-        {
-            // An unknown target has no role to put a ceiling on. The service validates the requested
-            // role before it loads the account, so its answer is the one the caller gets: the app's
-            // invalid-role refusal for an unknown role, not found for a valid one. Nothing is changed,
-            // because there is no account to change.
-            return ceiling.Errors is [{ Type: ErrorType.NotFound }]
-                ? Completed(
-                    await Administration.SetRolesAsync(userId, request.Roles, cancellationToken).ConfigureAwait(false),
-                    "set-roles",
-                    AdminActionMetrics.RoleChange,
-                    userId)
-                : HandleFailure(ceiling.Errors);
-        }
-
-        var enrollment = await CheckSecondFactorEnrollmentAsync(userId, request.Roles, cancellationToken).ConfigureAwait(false);
-        if (enrollment.IsFailure)
-        {
-            return HandleFailure(enrollment.Errors);
-        }
-
         var result = await Administration
-            .SetRolesAsync(userId, request.Roles, cancellationToken)
+            .SetRolesAsync(User, userId, request.Roles, cancellationToken)
             .ConfigureAwait(false);
 
         return Completed(result, "set-roles", AdminActionMetrics.RoleChange, userId);
     }
 
-    /// <summary>
-    /// The refusal the lock, unlock and role actions return for the caller's own account: a
-    /// <see cref="ErrorType.Forbidden"/> error, so it maps to 403 like the other administration refusals.
-    /// </summary>
-    /// <returns>The <c>UserAdministration.Self</c> error.</returns>
-    private static Error SelfAdministrationRefused() =>
-        Error.Forbidden(
-            "UserAdministration.Self",
-            "You cannot lock, unlock or change the roles of your own account.",
-            "userId");
-
-    /// <summary>
-    /// The refusal the lock, unlock and role actions return when the requested role, or the target
-    /// account's current role, grants a permission the caller does not hold. It names no permission.
-    /// </summary>
-    /// <returns>The <c>UserAdministration.PrivilegeCeiling</c> error.</returns>
-    private static Error PrivilegeCeilingRefused() =>
-        Error.Forbidden(
-            "UserAdministration.PrivilegeCeiling",
-            "You cannot assign this role, or administer this account, because it carries permissions you do not hold.",
-            "userId");
-
-    /// <summary>
-    /// The refusal the role action returns when a requested role is listed under
-    /// <see cref="MultiFactorAuthorizationSettings.RequiredForRoles"/> and the target account has not
-    /// turned on two-factor authentication.
-    /// </summary>
-    /// <returns>The <c>UserAdministration.SecondFactorNotEnrolled</c> error.</returns>
-    private static Error SecondFactorNotEnrolledRefused() =>
-        Error.Conflict(
-            "UserAdministration.SecondFactorNotEnrolled",
-            "The account must turn on two-factor authentication before it can be given this role.",
-            "roles");
-
     [LoggerMessage(Level = LogLevel.Information, Message = "Administrator {ActorUserId} applied {Action} to user {UserId}")]
     private static partial void LogAdministered(ILogger logger, string action, UserIdentifierType userId, UserIdentifierType? actorUserId);
-
-    /// <summary>
-    /// The ceiling for a role change: the one requested role first (no load), then the target
-    /// account's current role. A request that names zero roles or several passes untouched, so the
-    /// service's exactly-one-role refusal is what the caller receives, with no load ahead of it.
-    /// </summary>
-    /// <param name="userId">The account the request targets.</param>
-    /// <param name="roles">The requested roles.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A success result, or the refusal.</returns>
-    private async Task<Result> CheckRoleChangeCeilingAsync(
-        UserIdentifierType userId,
-        IReadOnlyList<string> roles,
-        CancellationToken cancellationToken)
-    {
-        if (roles is not [var requestedRole])
-        {
-            return Result.Success();
-        }
-
-        return CallerHoldsEveryPermissionOf(requestedRole)
-            ? await CheckTargetCeilingAsync(userId, cancellationToken).ConfigureAwait(false)
-            : Result.Failure(PrivilegeCeilingRefused());
-    }
-
-    /// <summary>
-    /// The ceiling on the target account: refuses when its current role grants a permission the
-    /// caller does not hold. A host with no permission registry applies no ceiling, and an unknown
-    /// account returns the service's not-found failure.
-    /// </summary>
-    /// <param name="userId">The account the request targets.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A success result, or the refusal.</returns>
-    private async Task<Result> CheckTargetCeilingAsync(UserIdentifierType userId, CancellationToken cancellationToken)
-    {
-        if (PermissionRegistry is null)
-        {
-            return Result.Success();
-        }
-
-        var role = await Administration.GetRoleAsync(userId, cancellationToken).ConfigureAwait(false);
-        if (role.IsFailure)
-        {
-            return Result.Failure(role.Errors);
-        }
-
-        return CallerHoldsEveryPermissionOf(role.Value!)
-            ? Result.Success()
-            : Result.Failure(PrivilegeCeilingRefused());
-    }
-
-    /// <summary>
-    /// Whether the caller holds every permission <paramref name="role"/> grants, each evaluated as the
-    /// permission authorization handler evaluates it. With no permission registry it is always true.
-    /// </summary>
-    /// <param name="role">The requested role, or the target account's current role.</param>
-    /// <returns><see langword="true"/> when the caller holds them all.</returns>
-    private bool CallerHoldsEveryPermissionOf(string role) =>
-        PermissionRegistry is not { } registry
-        || registry.GetPermissions(role).All(permission => User.HoldsPermission(registry, permission));
-
-    /// <summary>
-    /// The enrollment check for a role change: refuses when a requested role is listed under
-    /// <see cref="MultiFactorAuthorizationSettings.RequiredForRoles"/>, the host registers an
-    /// <see cref="ITwoFactorStore"/>, and the target account's second factor is not on (or the store
-    /// holds no state for it). With the list empty, with no store, or for roles that are not listed it
-    /// passes without a load.
-    /// </summary>
-    /// <param name="userId">The account the request targets.</param>
-    /// <param name="roles">The requested roles.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A success result, or the refusal.</returns>
-    private async Task<Result> CheckSecondFactorEnrollmentAsync(
-        UserIdentifierType userId,
-        IReadOnlyList<string>? roles,
-        CancellationToken cancellationToken)
-    {
-        var services = HttpContext?.RequestServices;
-        if (services is null
-            || !RequestsAListedRole(services, roles)
-            || services.GetService<ITwoFactorStore>() is not { } twoFactorStore)
-        {
-            return Result.Success();
-        }
-
-        var state = await twoFactorStore.GetAsync(userId, cancellationToken).ConfigureAwait(false);
-
-        return state?.IsTwoFactorEnabled == true
-            ? Result.Success()
-            : Result.Failure(SecondFactorNotEnrolledRefused());
-    }
-
-    /// <summary>Whether any requested role is listed under the role-level second-factor rule.</summary>
-    /// <param name="services">The request's services.</param>
-    /// <param name="roles">The requested roles.</param>
-    /// <returns><see langword="true"/> when a requested role is listed (blank entries ignored, case-insensitive).</returns>
-    private static bool RequestsAListedRole(IServiceProvider services, IReadOnlyList<string>? roles) =>
-        roles is { Count: > 0 }
-        && services.GetService<IOptions<MultiFactorAuthorizationSettings>>()?.Value.RequiredForRoles is { Count: > 0 } listed
-        && roles.Any(role => listed.Any(entry =>
-            !string.IsNullOrWhiteSpace(entry) && string.Equals(entry, role, StringComparison.OrdinalIgnoreCase)));
-
-    /// <summary>The host's permission registry, or <see langword="null"/> on a role-only host.</summary>
-    private IPermissionRegistry? PermissionRegistry => HttpContext?.RequestServices?.GetService<IPermissionRegistry>();
 
     /// <summary>
     /// Maps the service result to the response and, on success, logs one line naming the action, the
@@ -503,11 +307,4 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
 
         return NoContent();
     }
-
-    /// <summary>Whether <paramref name="userId"/> is the signed-in caller's own account.</summary>
-    /// <param name="userId">The account the request targets.</param>
-    /// <returns><see langword="true"/> when the caller's subject resolves to the same id.</returns>
-    private bool IsCaller(UserIdentifierType userId) =>
-        User.GetUserId() is { } callerId
-        && EqualityComparer<UserIdentifierType>.Default.Equals(callerId, userId);
 }

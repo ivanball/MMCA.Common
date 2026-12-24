@@ -32,7 +32,6 @@
 532 Source/Hosting/MMCA.Common.Testing.UI/Navigation/NavigationContractTestsBase.cs
 624 Source/Hosting/MMCA.Common.Testing.UI/Navigation/NavItemGuardContractTestsBase.cs
 667 Source/Hosting/MMCA.Common.Testing/Conformance/OpenApiBreakingChangeDetector.cs
-513 Source/Presentation/MMCA.Common.API/Controllers/Administration/UsersAdminControllerBase.cs
 480 Source/Presentation/MMCA.Common.API/Controllers/AuthControllerBase.cs
 769 Source/Presentation/MMCA.Common.API/Controllers/EntityControllerBase.cs
 515 Source/Presentation/MMCA.Common.API/Controllers/OAuthControllerBase.cs

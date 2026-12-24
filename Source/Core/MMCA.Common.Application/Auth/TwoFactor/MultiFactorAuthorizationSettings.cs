@@ -1,7 +1,7 @@
-namespace MMCA.Common.API.Authorization.MultiFactor;
+namespace MMCA.Common.Application.Auth.TwoFactor;
 
 /// <summary>
-/// The role-level second-factor requirement at the HTTP permission check, bound from
+/// The role-level second-factor requirement, bound from
 /// <c>Authorization:MultiFactor</c> by <c>AddAuthorizationPolicies</c>. Empty by default, which
 /// changes nothing.
 /// </summary>
@@ -15,7 +15,7 @@ namespace MMCA.Common.API.Authorization.MultiFactor;
 /// profile, the two-factor endpoints) stay reachable, so the account can enroll. A caller whose withheld
 /// role would not have granted the permission keeps the plain <c>403</c>; roles that are not listed,
 /// machine clients and service tokens are not affected, and the token itself is unchanged. When a
-/// two-factor store is registered, the user-administration role action also refuses to give a listed
+/// two-factor store is registered, user administration also refuses to give a listed
 /// role to an account that has not enrolled.
 /// </para>
 /// <para>

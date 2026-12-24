@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using MMCA.Common.API.Authorization;
 using MMCA.Common.API.Authorization.MultiFactor;
 using MMCA.Common.API.Localization;
+using MMCA.Common.Application.Auth.TwoFactor;
 using MMCA.Common.Shared.Auth;
 using static MMCA.Common.API.Tests.Authorization.MultiFactor.MultiFactorTestPrincipals;
 

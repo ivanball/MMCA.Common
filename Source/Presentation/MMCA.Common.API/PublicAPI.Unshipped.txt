@@ -1,1 +1,5 @@
 #nullable enable
+*REMOVED*MMCA.Common.API.Authorization.MultiFactor.MultiFactorAuthorizationSettings
+*REMOVED*MMCA.Common.API.Authorization.MultiFactor.MultiFactorAuthorizationSettings.MultiFactorAuthorizationSettings() -> void
+*REMOVED*MMCA.Common.API.Authorization.MultiFactor.MultiFactorAuthorizationSettings.RequiredForRoles.get -> System.Collections.Generic.IList<string!>!
+*REMOVED*const MMCA.Common.API.Authorization.MultiFactor.MultiFactorAuthorizationSettings.SectionName = "Authorization:MultiFactor" -> string!

@@ -29,7 +29,7 @@ MMCA.Common.Shared.Auth.Permissions.PermissionRegistry [Singleton] factory
 MMCA.Common.Shared.Auth.Permissions.IPermissionRegistry [Singleton] chain MMCA.Common.Application.Auth.Permissions.LayeredPermissionRegistry -> factory
 MMCA.Common.Shared.Auth.Permissions.IPermissionCatalog [Singleton] factory
 Microsoft.AspNetCore.Authorization.IAuthorizationHandler [Singleton] type MMCA.Common.API.Authorization.MultiFactor.MultiFactorRoleAuthorizationHandler
-Microsoft.Extensions.Options.IConfigureOptions<MMCA.Common.API.Authorization.MultiFactor.MultiFactorAuthorizationSettings> [Transient] factory
+Microsoft.Extensions.Options.IConfigureOptions<MMCA.Common.Application.Auth.TwoFactor.MultiFactorAuthorizationSettings> [Transient] factory
 Microsoft.Extensions.Options.IPostConfigureOptions<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions> [Singleton] type MMCA.Common.API.Authorization.MultiFactor.MultiFactorBearerWithholding
 Microsoft.AspNetCore.Authorization.IAuthorizationHandler [Singleton] type MMCA.Common.API.Authorization.Fallback.FallbackAuthorizationHandler
 Microsoft.AspNetCore.Diagnostics.IExceptionHandler [Singleton] type MMCA.Common.API.Middleware.OperationCanceledExceptionHandler
@@ -197,6 +197,7 @@ MMCA.Common.Application.Services.Navigation.INavigationMetadataProvider [Singlet
 MMCA.Common.Application.Services.Query.IEntityQueryPipeline [Singleton] type MMCA.Common.Application.Services.Query.EntityQueryPipeline
 MMCA.Common.Application.Interfaces.Navigation.INavigationPopulator<> [Scoped] type MMCA.Common.Application.Services.Navigation.NullNavigationPopulator<>
 MMCA.Common.Application.Auth.SoftDeletedUsers.ISoftDeletedUserMarkerWriter [Scoped] factory
+MMCA.Common.Application.Auth.Administration.UserAdministrationRules [Scoped] type MMCA.Common.Application.Auth.Administration.UserAdministrationRules
 FluentValidation.IValidator<MMCA.Common.Shared.ValueObjects.Contact.Address> [Scoped] type MMCA.Common.Application.Validation.AddressValidator
 MMCA.Common.Application.Validation.AddressValidator [Scoped] type MMCA.Common.Application.Validation.AddressValidator
 FluentValidation.IValidator<MMCA.Common.Shared.Notifications.PushNotifications.SendPushNotificationRequest> [Scoped] type MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.SendPushNotificationRequestValidator

@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.API.Authorization.Fallback;
 using MMCA.Common.API.Authorization.MultiFactor;
+using MMCA.Common.Application.Auth.TwoFactor;
 using MMCA.Common.Shared.Auth.Permissions;
 
 namespace MMCA.Common.API.Authorization;
