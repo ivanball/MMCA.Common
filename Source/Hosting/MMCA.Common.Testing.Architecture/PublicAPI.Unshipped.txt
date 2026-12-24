@@ -8,3 +8,13 @@ abstract MMCA.Common.Testing.Architecture.ArchitectureMapCompletenessTestsBase.R
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ModuleProjectsAreMapped(MMCA.Common.Testing.Architecture.IArchitectureMap! map, string! repoRoot, System.Collections.Generic.IReadOnlyCollection<string!>! reviewedUnmappedProjects) -> void
 virtual MMCA.Common.Testing.Architecture.ArchitectureMapCompletenessTestsBase.ReviewedUnmappedProjects.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.RegisteredServiceTypes.get -> System.Collections.Generic.IReadOnlyCollection<System.Type!>!
+MMCA.Common.Testing.Architecture.ScopedEntityLoadTestsBase
+MMCA.Common.Testing.Architecture.ScopedEntityLoadTestsBase.ScopedEntityLoadTestsBase() -> void
+abstract MMCA.Common.Testing.Architecture.ScopedEntityLoadTestsBase.TargetAssemblies.get -> System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>!
+virtual MMCA.Common.Testing.Architecture.ScopedEntityLoadTestsBase.ScopeProviderAssemblies.get -> System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly!>!
+virtual MMCA.Common.Testing.Architecture.ScopedEntityLoadTestsBase.ReviewedUnscopedLoads.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+virtual MMCA.Common.Testing.Architecture.ScopedEntityLoadTestsBase.MinimumScopedEntities.get -> int
+MMCA.Common.Testing.Architecture.ScopedEntityLoadTestsBase.ReviewedUnscopedLoads_AreCurrentAndExplained() -> void
+MMCA.Common.Testing.Architecture.ScopedEntityLoadTestsBase.ScopedEntities_AreLoadedThroughTheirScope() -> void
+MMCA.Common.Testing.Architecture.ScopedEntityLoadTestsBase.ScopedEntities_MeetTheFloor() -> void
+MMCA.Common.Testing.Architecture.ScopedEntityLoadTestsBase.UnscopedLoads() -> System.Collections.Generic.IEnumerable<string!>!

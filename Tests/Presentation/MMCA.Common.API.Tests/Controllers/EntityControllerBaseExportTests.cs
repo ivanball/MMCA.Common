@@ -662,7 +662,8 @@ public sealed class ScopedExportTestController(
     Specification<ExportTestEntity, int>? specification)
     : EntityControllerBase<ExportTestEntity, ExportTestDTO, int>(queryService, logger)
 {
-    protected override Specification<ExportTestEntity, int>? GetExportSpecification() => specification;
+    protected override ValueTask<Specification<ExportTestEntity, int>?> GetReadSpecificationAsync(CancellationToken cancellationToken) =>
+        ValueTask.FromResult(specification);
 }
 
 /// <summary>

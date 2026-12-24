@@ -8,6 +8,7 @@ using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.UseCases.Crud;
+using MMCA.Common.Application.UseCases.Crud.Scoping;
 using MMCA.Common.Application.UseCases.Decorators;
 using MMCA.Common.Application.Validation;
 using MMCA.Common.Shared.Auth.Permissions;
@@ -85,6 +86,11 @@ public sealed class ApplicationPipelineDifferentialTests
             .AsImplementedInterfaces().WithScopedLifetime());
         services.Scan(scan => scan.FromAssemblies(moduleAssembly)
             .AddClasses(classes => classes.AssignableTo(typeof(IQueryHandler<,>)))
+            .AsImplementedInterfaces().WithScopedLifetime());
+
+        // Not in the original three calls: scope providers joined the scan later (C4).
+        services.Scan(scan => scan.FromAssemblies(moduleAssembly)
+            .AddClasses(classes => classes.AssignableTo(typeof(IEntityScopeProvider<,>)))
             .AsImplementedInterfaces().WithScopedLifetime());
 
         services.AddValidatorsFromAssembly(moduleAssembly);

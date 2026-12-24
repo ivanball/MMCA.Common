@@ -244,8 +244,7 @@ public abstract class EntityControllerBase<
     /// <b>Row scoping is fail-closed.</b> The rows queried here are whatever
     /// <see cref="GetReadSpecificationAsync"/> allows, which is the same hook the list endpoints
     /// read, so an export cannot drift wider than the list it mirrors. When that hook resolves
-    /// to <see langword="null"/> (the default, since <see cref="GetExportSpecification"/> is itself
-    /// null by default) the export is REFUSED with a 403 carrying
+    /// to <see langword="null"/> (the default when no scope provider is registered) the export is REFUSED with a 403 carrying
     /// <see cref="ExportRowScopeRequiredErrorCode"/> and nothing is queried, unless the controller has
     /// deliberately opted in to whole-table exports through <see cref="AllowUnscopedExport"/>. A
     /// controller that forgot to scope its export therefore serves no rows rather than every row.
@@ -645,10 +644,9 @@ public abstract class EntityControllerBase<
     /// <summary>
     /// Gets the specification every read action applies: both <see cref="GetAllAsync(string, bool, bool, CancellationToken)"/>
     /// overloads, <see cref="GetAllForLookupAsync"/>, <see cref="GetByIdAsync"/>, <see cref="ExportAsync"/>,
-    /// <see cref="GetCursorPageAsync"/> and <see cref="GetChangesAsync"/>. Returns the scope of a registered <see cref="Application.UseCases.Crud.Scoping.IEntityScopeProvider{TEntity, TIdentifierType}"/> by default (the one the write handlers apply), else <see cref="GetExportSpecification"/>, itself
-    /// <see langword="null"/>, so a controller that overrides neither queries its JSON read endpoints
-    /// unscoped, while its export is refused unless
-    /// <see cref="AllowUnscopedExport"/> opts in.
+    /// <see cref="GetCursorPageAsync"/> and <see cref="GetChangesAsync"/>. Returns the scope of a registered <see cref="Application.UseCases.Crud.Scoping.IEntityScopeProvider{TEntity, TIdentifierType}"/> by default (the one the write handlers apply), else
+    /// <see langword="null"/>: a controller with neither a provider nor an override queries its JSON read
+    /// endpoints unscoped, while its export is refused unless <see cref="AllowUnscopedExport"/> opts in.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The specification the read is filtered by, or <see langword="null"/> for an unscoped read.</returns>
@@ -674,41 +672,18 @@ public abstract class EntityControllerBase<
     /// answer would confirm the id exists.
     /// </para>
     /// <para>
+    /// <b>An override replaces a registered provider's scope</b> on the reads, and the writes keep it. A
+    /// controller whose list endpoints decide which rows a caller may see declares that here or in a
+    /// provider; with neither, its export refuses rather than hand every caller the whole table.
+    /// </para>
+    /// <para>
     /// Called once per request, before the first query, so one instance filters every page of an
     /// export loop. Return a specification that is safe to reuse across those queries.
     /// </para>
     /// </remarks>
     protected virtual ValueTask<Specification<TEntity, TIdentifierType>?> GetReadSpecificationAsync(
         CancellationToken cancellationToken) =>
-        Scoping.EntityReadScope.ForAsync<TEntity, TIdentifierType>(HttpContext, GetExportSpecification, cancellationToken);
-
-    /// <summary>
-    /// Gets the specification <see cref="ExportAsync"/> applies to every page it streams. Returns
-    /// <see langword="null"/> by default, which leaves the JSON read endpoints unscoped and makes the
-    /// export refuse (fail-closed) unless <see cref="AllowUnscopedExport"/> opts in.
-    /// </summary>
-    /// <returns>The specification every export page is filtered by, or <see langword="null"/> for no scope.</returns>
-    /// <remarks>
-    /// <para>
-    /// The synchronous half of <see cref="GetReadSpecificationAsync"/>, which returns this by
-    /// default when no <c>IEntityScopeProvider</c> is registered (a registered provider's scope wins). A
-    /// controller that can build its scope without awaiting anything overrides this one and gets all seven
-    /// read actions scoped; one that needs an <see langword="await"/> overrides
-    /// <see cref="GetReadSpecificationAsync"/> instead, which replaces the default that calls this hook.
-    /// </para>
-    /// <para>
-    /// A controller whose list endpoints row-scope reads (an ownership specification, a tenancy
-    /// predicate, anything that decides which rows this caller may see) MUST override one of the two,
-    /// so <c>/export</c> shows exactly what the list shows. Leaving both at the default on such a
-    /// controller makes the export refuse (fail-closed) rather than hand every caller the whole table.
-    /// </para>
-    /// <para>
-    /// A controller that overrides this needs no privileged-role gate on the export to keep callers
-    /// apart: with the specification in force it is the query, not the role, that keeps one caller out
-    /// of another caller's rows, and an owner can export their own data.
-    /// </para>
-    /// </remarks>
-    protected virtual Specification<TEntity, TIdentifierType>? GetExportSpecification() => null;
+        Scoping.EntityReadScope.ForAsync<TEntity, TIdentifierType>(HttpContext, cancellationToken);
 
     /// <summary>
     /// Builds the fail-closed refusal <see cref="ExportAsync"/> returns when no row scope resolved and the
@@ -718,7 +693,7 @@ public abstract class EntityControllerBase<
     private Error UnscopedExportRefused() =>
         Error.Forbidden(
             ExportRowScopeRequiredErrorCode,
-            $"Export of {EntityName} is refused: the controller declares no row scope. Register an IEntityScopeProvider, or override GetReadSpecificationAsync or GetExportSpecification, to scope the rows, or override AllowUnscopedExport to export the whole table deliberately.",
+            $"Export of {EntityName} is refused: the controller declares no row scope. Register an IEntityScopeProvider, or override GetReadSpecificationAsync, to scope the rows, or override AllowUnscopedExport to export the whole table deliberately.",
             nameof(ExportAsync),
             EntityName);
 

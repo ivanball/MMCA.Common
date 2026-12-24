@@ -83,15 +83,4 @@ public sealed partial class EntityReadScopeCallerReadTests
             CancellationToken cancellationToken) =>
             new NewestFirstOverFixtureSpecification(await base.GetReadSpecificationAsync(cancellationToken).ConfigureAwait(false));
     }
-
-    /// <summary>Case (j), violation: the export override only calls the base hook and adds ordering.</summary>
-    [Authorize]
-    public sealed class BaseOnlyExportScopeFixtureController(
-        IEntityQueryService<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int> queryService,
-        ILogger<EntityControllerBase<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int>> logger)
-        : EntityControllerBase<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int>(queryService, logger)
-    {
-        protected override Specification<ControllerConventionFixtureEntity, int>? GetExportSpecification() =>
-            new NewestFirstOverFixtureSpecification(base.GetExportSpecification());
-    }
 }

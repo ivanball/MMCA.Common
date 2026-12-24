@@ -24,7 +24,6 @@ public sealed class EntityReadScopeDeclarationTestsBaseTests
     private static readonly Type[] Fixtures =
     [
         typeof(UnscopedFixtureController),
-        typeof(ExportHookFixtureController),
         typeof(ScopedUncachedFixtureController),
         typeof(InheritsPublicCachedReadsFixtureController),
         typeof(ProviderScopedFixtureController),
@@ -135,21 +134,8 @@ public sealed class EntityReadScopeDeclarationTestsBaseTests
         ILogger<EntityControllerBase<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int>> logger)
         : EntityControllerBase<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int>(queryService, logger);
 
-    /// <summary>Compliant: declares its scope through the synchronous hook the default read hook returns.</summary>
-    [Authorize]
-    public sealed class ExportHookFixtureController(
-        IEntityQueryService<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int> queryService,
-        ILogger<EntityControllerBase<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int>> logger)
-        : EntityControllerBase<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int>(queryService, logger)
-    {
-        protected override Specification<ControllerConventionFixtureEntity, int>? GetExportSpecification() =>
-            User.Identity?.IsAuthenticated == true
-                ? null
-                : new InlineSpecification<ControllerConventionFixtureEntity, int>(_ => false);
-    }
-
     /// <summary>The entity whose scope a provider declares, so its controller needs no override.</summary>
-    public sealed class ProviderScopedFixtureEntity : AuditableBaseEntity<int>;
+    public sealed class ProviderScopedFixtureEntity : AuditableAggregateRootEntity<int>;
 
     /// <summary>Declares the scope of <see cref="ProviderScopedFixtureEntity"/>.</summary>
     public sealed class ProviderScopedFixtureScopeProvider : IEntityScopeProvider<ProviderScopedFixtureEntity, int>

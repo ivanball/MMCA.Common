@@ -57,8 +57,8 @@ namespace MMCA.Common.API.Controllers.Restore;
 /// </para>
 /// <para>
 /// <b>Row scope: fail-closed.</b> This controller is separate from the aggregate's own controller and
-/// does not see a row scope declared there by overriding <c>GetReadSpecificationAsync</c> or
-/// <c>GetExportSpecification</c>. The handlers apply the scope of a registered
+/// does not see a row scope declared there by overriding <c>GetReadSpecificationAsync</c>.
+/// The handlers apply the scope of a registered
 /// <c>IEntityScopeProvider</c> only. With none registered, both actions answer 403
 /// <see cref="RowScopeRequiredErrorCode"/> and call no handler, unless the derived controller
 /// overrides <see cref="AllowUnscopedRestore"/> to say that every caller its permission admits may

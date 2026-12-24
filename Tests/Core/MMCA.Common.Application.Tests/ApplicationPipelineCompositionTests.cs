@@ -9,6 +9,9 @@ using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.UseCases.Contracts;
+using MMCA.Common.Application.UseCases.Crud.Scoping;
+using MMCA.Common.Domain.Entities;
+using MMCA.Common.Domain.Specifications;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Permissions;
 using Moq;
@@ -47,6 +50,17 @@ public sealed class ApplicationPipelineCompositionTests
             pipeline => pipeline.ScanModules(typeof(PipelineMarker).Assembly));
 
         Shape(byAssembly).Should().Equal(Shape(byMarker));
+    }
+
+    [Fact]
+    public void ScanModule_RegistersADeclaredScopeProvider_OncePerRequest()
+    {
+        var services = new ServiceCollection();
+        services.AddMmcaApplicationPipeline(pipeline => pipeline.ScanModule<PipelineMarker>());
+
+        services.Where(s => s.ServiceType == typeof(IEntityScopeProvider<PipelineScopedEntity, int>))
+            .Should().ContainSingle("a provider that is declared and never registered scopes nothing")
+            .Which.Lifetime.Should().Be(ServiceLifetime.Scoped);
     }
 
     [Fact]
@@ -330,4 +344,14 @@ public sealed class PipelinePingQueryHandler : IQueryHandler<PipelinePingQuery, 
 {
     public Task<Result<string>> HandleAsync(PipelinePingQuery query, CancellationToken cancellationToken = default) =>
         Task.FromResult(Result.Success("pong"));
+}
+
+/// <summary>An entity whose rows a provider scopes.</summary>
+public sealed class PipelineScopedEntity : AuditableBaseEntity<int>;
+
+/// <summary>Declared only: nothing registers it by hand.</summary>
+public sealed class PipelineScopeProvider : IEntityScopeProvider<PipelineScopedEntity, int>
+{
+    public ValueTask<Specification<PipelineScopedEntity, int>?> GetScopeAsync(CancellationToken cancellationToken) =>
+        ValueTask.FromResult<Specification<PipelineScopedEntity, int>?>(null);
 }
