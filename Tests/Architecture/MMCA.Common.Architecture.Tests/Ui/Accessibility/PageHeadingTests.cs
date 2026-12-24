@@ -15,11 +15,6 @@ public sealed class PageHeadingTests : PageHeadingTestsBase
     // UI.Web). Fewer means the scan root moved.
     protected override int MinimumRoutablePages => 12;
 
-    // The OAuth return page runs unattended: it shows a spinner while it completes the sign-in and
-    // navigates away, or an error alert with a way back to /login. It has no title to announce.
-    protected override IReadOnlyCollection<string> PagesWithoutHeading { get; } =
-        ["Presentation/MMCA.Common.UI/Pages/Auth/OAuthComplete.razor"];
-
     /// <summary>
     /// Keeps <see cref="PageHeadingTestsBase.FrameworkHeadingComponents"/> true: each component the
     /// list names still renders an h1, either itself or through <c>PageHeader</c>, so a consumer page

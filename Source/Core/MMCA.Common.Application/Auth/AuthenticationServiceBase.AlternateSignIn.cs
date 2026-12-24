@@ -24,6 +24,8 @@ public abstract partial class AuthenticationServiceBase<TUser>
         string lastName,
         bool emailVerified,
         string? twoFactorCode,
+        string? ipAddress,
+        string? userAgent,
         CancellationToken cancellationToken = default);
 
     /// <inheritdoc />

@@ -164,6 +164,8 @@ public interface IAuthenticationService
     /// provider asserted nothing.
     /// </param>
     /// <param name="twoFactorCode">The second-factor code the user supplied, or <see langword="null"/> when none was asked for yet.</param>
+    /// <param name="ipAddress">The client address of this call: the lockout and the failure count apply to it, and the session records it.</param>
+    /// <param name="userAgent">The client user-agent of this call, recorded on the session.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A result containing the authentication tokens, or an error.</returns>
     Task<Result<AuthenticationResponse>> ExternalLoginAsync(
@@ -174,6 +176,8 @@ public interface IAuthenticationService
         string lastName,
         bool emailVerified,
         string? twoFactorCode,
+        string? ipAddress,
+        string? userAgent,
         CancellationToken cancellationToken = default);
 
     /// <summary>

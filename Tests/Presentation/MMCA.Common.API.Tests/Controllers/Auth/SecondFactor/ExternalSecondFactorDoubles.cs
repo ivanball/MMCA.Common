@@ -77,6 +77,9 @@ internal sealed class KeyedLock : IDistributedLock, IDisposable
 {
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new(StringComparer.Ordinal);
 
+    /// <summary>What each attempt asked for.</summary>
+    public ConcurrentQueue<(string Key, TimeSpan TimeToLive, TimeSpan Wait)> Requests { get; } = [];
+
     /// <summary>Released once per attempt, before the attempt waits.</summary>
     public SemaphoreSlim Attempted { get; } = new(0);
 
@@ -87,6 +90,7 @@ internal sealed class KeyedLock : IDistributedLock, IDisposable
         CancellationToken cancellationToken = default)
     {
         var gate = _locks.GetOrAdd(key, static _ => new SemaphoreSlim(1, 1));
+        Requests.Enqueue((key, ttl, wait));
         Attempted.Release();
         return await gate.WaitAsync(wait, cancellationToken) ? new Handle(gate) : null;
     }

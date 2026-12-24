@@ -39,6 +39,18 @@ public sealed class AuthenticationServiceExternalSecondFactorCodeTests
     }
 
     [Fact]
+    public async Task TheRightCode_OpensASessionThatRecordsTheCallersAddressAndUserAgent()
+    {
+        var (harness, _, user) = Arrange();
+
+        await harness.Sut.SignInExternallyAsync(user, TotpCode);
+
+        var session = harness.Sessions.Sessions.Should().ContainSingle().Subject;
+        session.IpAddress.Should().Be(ClientAddress);
+        session.UserAgent.Should().Be("external-agent");
+    }
+
+    [Fact]
     public async Task TheRightCode_ClearsTheFailuresCountedBefore()
     {
         var (harness, _, user) = Arrange();
@@ -132,6 +144,19 @@ public sealed class AuthenticationServiceExternalSecondFactorCodeTests
     }
 
     // == Controls: these hold before and after ==
+    [Fact]
+    public async Task Control_WithoutASecondFactor_TheSessionRecordsTheCallersAddressAndUserAgent()
+    {
+        var (harness, twoFactor, user) = Arrange();
+        ArrangeNotEnrolled(twoFactor);
+
+        await harness.Sut.SignInExternallyAsync(user);
+
+        var session = harness.Sessions.Sessions.Should().ContainSingle().Subject;
+        session.IpAddress.Should().Be(ClientAddress);
+        session.UserAgent.Should().Be("external-agent");
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

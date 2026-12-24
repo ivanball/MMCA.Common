@@ -12,8 +12,10 @@ using Microsoft.Extensions.Options;
 using MMCA.Common.API.Authorization.Fallback;
 using MMCA.Common.API.SessionCookies;
 using MMCA.Common.Aspire.Security;
+using MMCA.Common.Tests.Shared.UI;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.OAuth;
+using MMCA.Common.UI.Services.Auth.Tokens;
 using MMCA.Common.UI.Web.Hardening;
 using MMCA.Common.UI.Web.Hosting;
 using MMCA.Common.UI.Web.Security;
@@ -316,6 +318,31 @@ public sealed class BlazorWebHostExtensionsTests
 
         builder.Services.Last(d => d.ServiceType == typeof(AuthenticationStateProvider))
             .ImplementationType.Should().Be<JwtAuthenticationStateProvider>();
+    }
+
+    /// <summary>The composed registration hands the state provider the clock the head registered.</summary>
+    [Theory]
+    [InlineData(2020)]
+    [InlineData(2060)]
+    public async Task StateProvider_ReadsTheRegisteredClock(int year)
+    {
+        var start = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(start);
+        var storage = new Mock<ITokenStorageService>();
+        storage.Setup(s => s.GetAccessTokenAsync())
+            .ReturnsAsync(TokenStorageServiceTestsBase.CreateJwt(start.UtcDateTime.AddMinutes(15)));
+        var builder = BlazorWebHostHarness.CreateBuilder();
+        builder.Services.AddSingleton<TimeProvider>(clock);
+        builder.AddMmcaBlazorWebHost(BlazorWebHostHarness.DefaultOptions());
+        builder.Services.AddScoped(_ => storage.Object);
+        await using var app = builder.Build();
+        await using var scope = app.Services.CreateAsyncScope();
+        var provider = scope.ServiceProvider.GetRequiredService<AuthenticationStateProvider>();
+
+        (await provider.GetAuthenticationStateAsync()).User.Identity!.IsAuthenticated.Should().BeTrue();
+
+        clock.Advance(TimeSpan.FromMinutes(16));
+        (await provider.GetAuthenticationStateAsync()).User.Identity!.IsAuthenticated.Should().BeFalse();
     }
 
     /// <summary>

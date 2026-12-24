@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Globalization;
+using System.Resources;
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
@@ -7,6 +9,7 @@ using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth;
 using MMCA.Common.Shared.Auth.Responses;
 using MMCA.Common.UI.Pages.Auth;
+using MMCA.Common.UI.Resources;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.OAuth;
 using MMCA.Common.UI.Tests.Infrastructure;
@@ -28,6 +31,7 @@ public sealed class OAuthCompleteSecondFactorTests : BunitTestBase
     // SharedResource.resx values, the ones the sign-in page shows.
     private const string PromptText = "Enter the code from your authenticator app, or one of your recovery codes.";
     private const string InvalidCodeText = "That code did not work. Check the time on your phone and try again, or use a recovery code.";
+    private const string GeneralFailureText = "An error occurred during login. Please try again.";
     private const string EmptyCodeText = "Enter the code from your authenticator app.";
 
     private static readonly AuthenticationResponse Signed = new("access", "refresh", DateTime.UtcNow.AddMinutes(15));
@@ -189,6 +193,80 @@ public sealed class OAuthCompleteSecondFactorTests : BunitTestBase
     }
 
     [Fact]
+    public async Task AnyOtherRefusal_DropsTheStep_AndOffersTheWayBackToSignIn()
+    {
+        var cut = await RenderAtTheCodeStepAsync();
+        _answer = _ => Refused("Auth.AccountDeactivated", "This account is deactivated.", Error.Forbidden);
+
+        await SubmitCodeAsync(cut, "123456");
+
+        await cut.WaitForAssertionAsync(() => cut.Find("[role='alert']").TextContent.Should().Contain("This account is deactivated."));
+        cut.FindAll(CodeField).Should().BeEmpty("the server ended the attempt with this refusal");
+        cut.FindAll("a[href='/login']").Should().ContainSingle();
+    }
+
+    // What the client reports when the call itself failed: no connection, a timeout, a 5xx without a
+    // problem body, and a 5xx with one.
+    [Theory]
+    [InlineData("Http.TransportFailure", false)]
+    [InlineData("Http.Timeout", false)]
+    [InlineData("Http.500", false)]
+    [InlineData("Http.503", true)]
+    [InlineData("Test.StoreDown", true)]
+    public async Task ACallThatFailed_KeepsTheStep_SaysSo_AndCanBeTriedAgain(string errorCode, bool unavailable)
+    {
+        var cut = await RenderAtTheCodeStepAsync();
+        var answer = _answer;
+        _answer = _ => Refused(errorCode, "What the client reports.", unavailable ? Error.Unavailable : Error.Unexpected);
+
+        await SubmitCodeAsync(cut, "123456");
+
+        await cut.WaitForAssertionAsync(() => cut.Find("[role='alert']").TextContent.Trim().Should().Be(GeneralFailureText));
+        cut.FindAll(CodeField).Should().ContainSingle("the attempt is still waiting on the server");
+        _answer = answer;
+        await SubmitCodeAsync(cut, "123456");
+        await cut.WaitForAssertionAsync(() => CurrentPathAndQuery.Should().Be("/"));
+        _exchanges[^1].Code.Should().Be("c-1");
+    }
+
+    [Fact]
+    public async Task ACallThatThrew_KeepsTheStep_SaysSo_AndCanBeTriedAgain()
+    {
+        var cut = await RenderAtTheCodeStepAsync();
+        var answer = _answer;
+        _answer = _ => throw new InvalidOperationException("Test failure.");
+
+        await SubmitCodeAsync(cut, "123456");
+
+        await cut.WaitForAssertionAsync(() => cut.Find("[role='alert']").TextContent.Trim().Should().Be(GeneralFailureText));
+        _answer = answer;
+        await SubmitCodeAsync(cut, "123456");
+        await cut.WaitForAssertionAsync(() => CurrentPathAndQuery.Should().Be("/"));
+    }
+
+    // The words are the page's own; that they come from the language's own resources is not.
+    [Theory]
+    [InlineData("en")]
+    [InlineData("es")]
+    public async Task TheCodeStep_HasItsOnePageHeading_InTheUsersLanguage(string culture)
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = new CultureInfo(culture);
+        try
+        {
+            var cut = await RenderAtTheCodeStepAsync();
+
+            var heading = cut.FindAll("h1").Should().ContainSingle().Subject.TextContent.Trim();
+            heading.Should().NotBeEmpty();
+            TextsOf(culture).Should().Contain(heading);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    [Fact]
     public async Task TheCodeStep_OffersTheWayBackToSignIn()
     {
         var cut = await RenderAtTheCodeStepAsync();
@@ -256,6 +334,16 @@ public sealed class OAuthCompleteSecondFactorTests : BunitTestBase
         await cut.WaitForAssertionAsync(() => CurrentPathAndQuery.Should().Be("/orders"));
         cut.FindAll(CodeField).Should().BeEmpty();
         _exchanges.Should().Equal(("c-1", null, null));
+    }
+
+    // The resource values of exactly this language: English is the neutral file, Spanish a satellite.
+    private static IEnumerable<string?> TextsOf(string culture)
+    {
+        var language = string.Equals(culture, "en", StringComparison.Ordinal) ? CultureInfo.InvariantCulture : new CultureInfo(culture);
+        return new ResourceManager(typeof(SharedResource))
+            .GetResourceSet(language, createIfNotExists: true, tryParents: false)!
+            .Cast<DictionaryEntry>()
+            .Select(static e => e.Value as string);
     }
 
     private static Result<AuthenticationResponse> Refused(

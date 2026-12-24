@@ -63,7 +63,11 @@ public sealed class OAuthExchangeSecondFactorTests : IDisposable
         AssertSignedIn(await _harness.ExchangeAsync(code, Right));
 
         _harness.CallsWithACode.Should().Equal(new ExternalLoginCall(
-            "Google", ExternalSecondFactorHarness.ProviderKey, ExternalSecondFactorHarness.Email, "Ada", "Lovelace", EmailVerified: true, Right));
+            "Google", ExternalSecondFactorHarness.ProviderKey, ExternalSecondFactorHarness.Email, "Ada", "Lovelace", EmailVerified: true, Right)
+        {
+            IpAddress = _harness.ClientAddress.ToString(),
+            UserAgent = _harness.ClientUserAgent,
+        });
     }
 
     [Fact]
@@ -200,7 +204,7 @@ public sealed class OAuthExchangeSecondFactorTests : IDisposable
     }
 
     [Fact]
-    public async Task AnAccountDeactivatedBetweenTheTwoCalls_IsRefused()
+    public async Task AnAccountDeactivatedBetweenTheTwoCalls_IsRefused_AndTheAttemptEnds()
     {
         var code = await _harness.StartAsync();
         AssertRefused(await _harness.ExchangeAsync(code), StatusCodes.Status401Unauthorized, AuthErrorCodes.TwoFactorRequired);
@@ -211,6 +215,21 @@ public sealed class OAuthExchangeSecondFactorTests : IDisposable
 
         AssertRefused(answer, StatusCodes.Status403Forbidden, "Auth.AccountDeactivated");
         answer.Body.Should().NotContain("the-access-token");
+        _harness.Store.LiveEntries.Should().Be(0, "only a missing code, a wrong code or a lockout leaves the attempt waiting");
+        _harness.Answer = presented => Task.FromResult(_harness.DefaultAnswer(presented));
+        AssertInvalidAttempt(await _harness.ExchangeAsync(code, Right));
+    }
+
+    [Fact]
+    public async Task ASignInThatBreaks_LeavesTheAttempt_SoTheUserCanTryAgain()
+    {
+        var code = await _harness.StartAsync();
+        _harness.Answer = _ => throw new TimeoutException("The database did not answer.");
+        var exchange = () => _harness.ExchangeAsync(code, Right);
+        await exchange.Should().ThrowAsync<TimeoutException>();
+
+        _harness.Answer = presented => Task.FromResult(_harness.DefaultAnswer(presented));
+        AssertSignedIn(await _harness.ExchangeAsync(code, Right));
     }
 
     // == The proof key ==

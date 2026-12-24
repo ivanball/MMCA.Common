@@ -185,8 +185,8 @@ public abstract partial class AuthenticationServiceBase<TUser>
     protected async Task<Result<AuthenticationResponse>> IssueTokensAsync(
         TUser user,
         string? twoFactorCode,
-        string? ipAddress = null,
-        string? userAgent = null,
+        string? ipAddress,
+        string? userAgent,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(user);

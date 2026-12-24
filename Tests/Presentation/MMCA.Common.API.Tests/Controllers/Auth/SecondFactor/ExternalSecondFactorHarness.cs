@@ -31,7 +31,12 @@ internal sealed record ExternalLoginCall(
     string FirstName,
     string LastName,
     bool EmailVerified,
-    string? TwoFactorCode);
+    string? TwoFactorCode)
+{
+    public string? IpAddress { get; init; }
+
+    public string? UserAgent { get; init; }
+}
 
 /// <summary>An exchange answer as a client reads it: the status, the raw body and the parsed result.</summary>
 internal sealed record ExchangeAnswer(int Status, string Body, Result<AuthenticationResponse> Result);
@@ -75,10 +80,12 @@ internal sealed class ExternalSecondFactorHarness : IDisposable
                 It.IsAny<string>(),
                 It.IsAny<bool>(),
                 It.IsAny<string?>(),
+                It.IsAny<string?>(),
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()))
-            .Returns((string provider, string key, string email, string first, string last, bool verified, string? code, CancellationToken _) =>
+            .Returns((string provider, string key, string email, string first, string last, bool verified, string? code, string? ip, string? agent, CancellationToken _) =>
             {
-                Calls.Enqueue(new ExternalLoginCall(provider, key, email, first, last, verified, code));
+                Calls.Enqueue(new ExternalLoginCall(provider, key, email, first, last, verified, code) { IpAddress = ip, UserAgent = agent });
                 return Answer(code);
             });
 
@@ -106,6 +113,12 @@ internal sealed class ExternalSecondFactorHarness : IDisposable
 
     /// <summary>How the account answers <c>ExternalLoginAsync</c>, given the code it was called with.</summary>
     public Func<string?, Task<Result<AuthenticationResponse>>> Answer { get; set; }
+
+    /// <summary>The address the next calls come from.</summary>
+    public IPAddress ClientAddress { get; set; } = IPAddress.Parse("192.0.2.1");
+
+    /// <summary>The user agent the next calls are made with.</summary>
+    public string ClientUserAgent { get; set; } = "test-agent";
 
     public ConcurrentQueue<ExternalLoginCall> Calls { get; } = [];
 
@@ -192,9 +205,14 @@ internal sealed class ExternalSecondFactorHarness : IDisposable
         _services.Dispose();
     }
 
-    private LockingTestOAuthController CreateController() =>
-        new(_authService.Object, Store, _configuration, Lock)
+    private LockingTestOAuthController CreateController()
+    {
+        var context = new DefaultHttpContext { RequestServices = _services };
+        context.Connection.RemoteIpAddress = ClientAddress;
+        context.Request.Headers.UserAgent = ClientUserAgent;
+        return new LockingTestOAuthController(_authService.Object, Store, _configuration, Lock)
         {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { RequestServices = _services } },
+            ControllerContext = new ControllerContext { HttpContext = context },
         };
+    }
 }

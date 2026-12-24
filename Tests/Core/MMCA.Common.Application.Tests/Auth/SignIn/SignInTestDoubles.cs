@@ -73,6 +73,8 @@ public sealed class SignInAuthenticationService<TUser>(
         string lastName,
         bool emailVerified,
         string? twoFactorCode,
+        string? ipAddress,
+        string? userAgent,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 
