@@ -191,8 +191,9 @@ internal sealed partial class TransactionRunner(ScopedContextSet contexts, UnitO
         contexts.TransactionActive = false;
 
         // Snapshot before committing anything: this order IS the commit order, so the entries past
-        // the failing one are exactly what AbandonOpenTransactions rolls back.
-        var enlisted = contexts.SnapshotEntries()
+        // the failing one are exactly what AbandonOpenTransactions rolls back. A context that holds an
+        // inbox row commits last (SnapshotInWriteOrder).
+        var enlisted = contexts.SnapshotInWriteOrder()
             .Where(entry => ScopedContextSet.SupportsTransactions(entry.Value) && ScopedContextSet.HasActiveTransaction(entry.Value))
             .Select(entry => (Source: entry.Key.ToString(), Context: entry.Value))
             .ToArray();

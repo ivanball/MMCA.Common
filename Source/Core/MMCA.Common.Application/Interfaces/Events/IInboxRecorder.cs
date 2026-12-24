@@ -6,7 +6,9 @@ namespace MMCA.Common.Application.Interfaces.Events;
 /// <para>
 /// <c>ScopedIntegrationEventHandlerBase</c> calls it from the scope it opens per delivery, before
 /// the subclass runs. A handler that saves on that scope therefore records the message atomically
-/// with its own work: a rollback discards both, and no crash can land between them. A handler that
+/// with its own work in the inbox's database: a rollback discards both, and no crash can land between
+/// them. Its work in any other database is written before the row, so a crash in between leaves the
+/// message unmarked and it is delivered again. A handler that
 /// never saves leaves the row unsaved, the scope discards it, and the broker consumer records the
 /// row after the handler returns. Either way the consumer's own record absorbs the duplicate.
 /// </para>

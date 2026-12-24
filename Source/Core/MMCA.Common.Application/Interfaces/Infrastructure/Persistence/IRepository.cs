@@ -263,10 +263,8 @@ public interface IEntityQuerier<TEntity, TIdentifierType>
 }
 
 /// <summary>
-/// Read-only repository combining <see cref="IEntityReader{TEntity,TIdentifierType}"/>,
-/// <see cref="IEntityQuerier{TEntity,TIdentifierType}"/>, and direct IQueryable access.
-/// Existing code should continue using this interface; new handlers can depend on the
-/// focused sub-interfaces for better ISP compliance.
+/// Read-only repository: <see cref="IEntityReader{TEntity,TIdentifierType}"/>, <see cref="IEntityQuerier{TEntity,TIdentifierType}"/>
+/// and direct IQueryable access. A handler that needs only one of the first two depends on that one.
 /// </summary>
 /// <typeparam name="TEntity">The entity type.</typeparam>
 /// <typeparam name="TIdentifierType">The entity's primary key type.</typeparam>
@@ -287,16 +285,18 @@ public interface IReadRepository<TEntity, TIdentifierType>
     /// and paging on top (the list read in <c>EntityQueryService.GetAllAsync</c>).
     /// </summary>
     /// <remarks>
-    /// Applies everything a specification says about WHICH rows and HOW they load: the criteria, the
-    /// soft-delete scope (<c>WithSoftDeleted</c> drops the named soft-delete filter only, so the
-    /// tenant filter stays in force), the includes, and tracking. It deliberately does NOT apply the
-    /// specification's ordering or its Skip/Take: the caller owns those, and paging inside the
-    /// returned query would make any count or page composed on top of it describe the wrong set.
-    /// <c>ListAsync(specification)</c> remains the call that applies the whole shape.
+    /// Applies everything a specification says about WHICH rows and HOW they load: criteria, soft-delete
+    /// scope (<c>WithSoftDeleted</c> leaves the tenant filter in force), includes and tracking. NOT its
+    /// ordering or Skip/Take: paging inside the returned query would make a count or page composed on
+    /// it describe the wrong set. <c>ListAsync(specification)</c> applies the whole shape.
     /// </remarks>
     /// <param name="specification">The specification to apply.</param>
     /// <returns>The scoped, unordered, unpaged queryable.</returns>
     IQueryable<TEntity> QueryFor(ISpecification<TEntity, TIdentifierType> specification);
+
+    /// <summary>Whether a public property of the entity (any casing) is known to have no database column, so no query can sort or filter by it.</summary>
+    /// <returns><see langword="false"/> when it has one, and when the answer is not known (no database model, no such property).</returns>
+    bool HasNoColumn(string propertyName) => false;
 }
 
 /// <summary>

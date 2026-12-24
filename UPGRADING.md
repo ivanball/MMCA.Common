@@ -32,6 +32,47 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [Unreleased]
+
+Nothing here fails to compile. Three gates can turn red: the OpenAPI documents, the controller rule and
+the registration snapshot.
+
+### Notification routes only where notifications are hosted
+
+**Breaking:** a host built with `AddAPI` serves each of the framework's notification controllers only when it
+registered the services that controller takes.
+
+| Routes | Served when the host registered |
+| --- | --- |
+| `Notifications/Inbox` and below | the four inbox handlers (`AddNotificationApplicationServices`) |
+| `Notifications` (send, history) | the send and history handlers (`AddNotificationApplicationServices`) |
+| `Notifications/Devices` | an `IPushDeviceRegistrar`; `AddInfrastructure` registers an inert one, so nothing changes there |
+
+In any other host the routes answer 404 and are absent from its OpenAPI document.
+
+**Mechanical fix.** Regenerate the committed OpenAPI document and the breaking-change baseline of every host
+without notifications: the inbox and sender paths disappear. A host that should serve them calls
+`AddNotificationApplicationServices`, before or after `AddAPI`.
+
+### Exemptions for framework controller bases are stale
+
+**Breaking (build gate):** `ControllerConventionTestsBase` accepts a controller on any base in
+`MMCA.Common.API.Controllers`, so no exemption is needed for one.
+
+| Failure line | Fix |
+| --- | --- |
+| `every ControllersExemptFromApiControllerBase entry must name a module controller that bypasses ...` followed by the entries | delete each listed entry, typically the app's `OAuthController` and `ServiceInfoController` |
+| `controllers must inherit ApiControllerBase/EntityControllerBase ...` for a controller on a base of the app's own | derive that base from a framework one; a matching name is not enough |
+
+### Registration snapshots refuse a captured scoped service
+
+**Breaking (build gate):** `RegistrationGraphSnapshot.Capture` and `CaptureText` throw
+`InvalidOperationException` when a singleton's constructor ends up with a scoped service.
+
+| Failure line | Fix |
+| --- | --- |
+| `singleton <handler> holds scoped <service>` | take `IServiceScopeFactory` and open a scope per call, or register the singleton as scoped |
+
 ## [1.353.0] - 2026-12-23
 
 Second ways to do the same thing are gone. The compiler finds every place but three: the test of

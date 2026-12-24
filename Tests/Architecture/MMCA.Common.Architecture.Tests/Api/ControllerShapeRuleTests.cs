@@ -1,3 +1,6 @@
+using System.Reflection.Emit;
+using Microsoft.AspNetCore.Mvc;
+using MMCA.Common.API.Controllers;
 using MMCA.Common.Architecture.Tests.ControllerConventionFixtures;
 using MMCA.Common.Architecture.Tests.RuleShapeFixtures;
 using MMCA.Common.Testing.Architecture;
@@ -101,6 +104,104 @@ public sealed class ControllerShapeRuleTests
         var act = () => ArchitectureRules.ControllersInheritApiControllerBase(Map(Framework(Layer.Api, Fixtures)));
 
         act.Should().NotThrow("the rule reads module API layers only");
+    }
+
+    [Fact]
+    public void ControllersOnAnyFrameworkControllerBase_NeedNoExemption()
+    {
+        var act = () => ArchitectureRules.ControllersInheritApiControllerBase(Map(Module(Layer.Api, Fixtures)));
+
+        var message = act.Should().Throw<XunitException>().Which.Message;
+        message.Should().Contain($"  - {typeof(ShapeRawController).FullName}", "a controller on the raw ASP.NET base is still flagged");
+        message.Should().NotContain(
+            nameof(ShapeOAuthController),
+            "the external sign-in base ships with the framework and owns its responses");
+        message.Should().NotContain(
+            nameof(ShapeServiceInfoController),
+            "the service discovery base ships with the framework and owns its responses");
+    }
+
+    [Fact]
+    public void ExemptionsForControllersOnAFrameworkControllerBase_AreStale()
+    {
+        var act = () => ArchitectureRules.ControllersInheritApiControllerBase(
+            Map(Module(Layer.Api, Fixtures)),
+            [
+                typeof(ShapeRawController).FullName!,
+                typeof(ShapeWebhookController).FullName!,
+                typeof(ShapeOAuthController).FullName!,
+                typeof(ShapeServiceInfoController).FullName!,
+            ]);
+
+        var message = act.Should().Throw<XunitException>().Which.Message;
+        message.Should().Contain("ControllersExemptFromApiControllerBase");
+        message.Should().Contain($"  - {typeof(ShapeOAuthController).FullName}", "the framework base needs no exemption");
+        message.Should().Contain($"  - {typeof(ShapeServiceInfoController).FullName}", "the framework base needs no exemption");
+        message.Should().NotContain(nameof(ShapeRawController), "a raw-base controller is a real exemption");
+        message.Should().NotContain(nameof(ShapeWebhookController), "a raw-base controller is a real exemption");
+    }
+
+    [Theory]
+    [InlineData("Shop.Sales.API.Controllers.OAuthControllerBase", "the framework's simple name in an app namespace")]
+    [InlineData("Shop.MMCA.Common.API.Controllers.OAuthControllerBase", "the framework's namespace as the tail of an app one")]
+    [InlineData("MMCA.Common.API.ControllersLegacy.OAuthControllerBase", "a namespace that only starts like the framework's")]
+    [InlineData("MMCA.Common.API.Controllers.CheckoutControllerBase", "the framework's namespace, declared by the app")]
+    [InlineData("MMCA.Common.API.Controllers.OAuthControllerBase", "the framework's full name, declared by the app")]
+    [InlineData("MMCA.Common.API.Controllers.ApiControllerBaseOfTheApp", "a type name that only starts like the framework's")]
+    public void ControllerOnAnAppBaseThatOnlyLooksLikeTheFrameworks_IsFlagged(string baseFullName, string shape)
+    {
+        var controller = AppControllerOn(baseFullName);
+
+        var act = () => ArchitectureRules.ControllersInheritApiControllerBase(Map(Module(Layer.Api, controller.Assembly)));
+
+        act.Should().Throw<XunitException>(shape).Which.Message.Should().Contain($"  - {controller.FullName}");
+    }
+
+    [Fact]
+    public void ControllerOnAnAppBaseThatDerivesFromAFrameworkBase_Passes()
+    {
+        var controller = AppControllerOn("Shop.Sales.API.Controllers.SalesInfoControllerBase", typeof(ServiceInfoControllerBase));
+
+        var act = () => ArchitectureRules.ControllersInheritApiControllerBase(Map(Module(Layer.Api, controller.Assembly)));
+
+        act.Should().NotThrow("the framework base is reached through the app's own");
+    }
+
+    /// <summary>
+    /// Emits an app assembly holding one abstract controller base with the given full name and one
+    /// sealed controller on it, and returns the controller. Emitted rather than compiled, so no type of
+    /// this assembly sits in the framework's namespace.
+    /// </summary>
+    private static Type AppControllerOn(string baseFullName, Type? baseParent = null)
+    {
+        var module = AssemblyBuilder
+            .DefineDynamicAssembly(new AssemblyName($"Shop.Sales.API.{Guid.NewGuid():N}"), AssemblyBuilderAccess.Run)
+            .DefineDynamicModule("Main");
+
+        var appBase = module
+            .DefineType(baseFullName, TypeAttributes.Public | TypeAttributes.Abstract, baseParent ?? typeof(ControllerBase))
+            .CreateType();
+
+        var controller = module.DefineType(
+            "Shop.Sales.API.Controllers.CheckoutController",
+            TypeAttributes.Public | TypeAttributes.Sealed,
+            appBase);
+
+        // ServiceInfoControllerBase asks for a service name; the rule never calls it.
+        var serviceName = appBase.GetProperty("ServiceName", BindingFlags.Instance | BindingFlags.NonPublic)?.GetMethod;
+        if (serviceName is not null)
+        {
+            var getter = controller.DefineMethod(
+                serviceName.Name,
+                MethodAttributes.Family | MethodAttributes.Virtual | MethodAttributes.HideBySig | MethodAttributes.SpecialName,
+                typeof(string),
+                Type.EmptyTypes);
+            var body = getter.GetILGenerator();
+            body.Emit(OpCodes.Ldstr, "Sales");
+            body.Emit(OpCodes.Ret);
+        }
+
+        return controller.CreateType();
     }
 
     private static FixtureMap Map(params LayerRef[] layers) => new(layers);

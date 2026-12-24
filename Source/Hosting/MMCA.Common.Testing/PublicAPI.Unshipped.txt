@@ -1,1 +1,3 @@
 #nullable enable
+MMCA.Common.Testing.Registrations.ScopedCaptureCheck
+static MMCA.Common.Testing.Registrations.ScopedCaptureCheck.Find(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> System.Collections.Generic.IReadOnlyList<string!>!

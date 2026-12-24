@@ -4,6 +4,25 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+### Breaking
+
+- **Breaking (MMCA.Common.API):** a host that registers no notification services no longer has the notification routes. `Notifications/Inbox` and `Notifications` answer 404 there (they answered 500, or 401 to an anonymous caller) and leave its OpenAPI document. Commit the new document.
+- **Breaking (MMCA.Common.Testing.Architecture, build gate):** `ControllersInheritApiControllerBase` accepts every controller base the framework ships, `OAuthControllerBase` and `ServiceInfoControllerBase` included, so a `ControllersExemptFromApiControllerBase` entry for such a controller fails as stale. Delete it. The base must come from the `MMCA.Common.API` assembly: a base of the app that only carries a framework name is flagged.
+- **Breaking (MMCA.Common.Testing, build gate):** `RegistrationGraphSnapshot.Capture` and `CaptureText` throw when a singleton holds a scoped service.
+
+### Added
+
+- **`ScopedCaptureCheck.Find`** (MMCA.Common.Testing) names every singleton whose constructor takes a scoped service, directly, through an enumerable, a key or an open generic, or through another registration. What a factory or an instance uses is not looked into.
+- **`IReadRepository.HasNoColumn(propertyName)`** (MMCA.Common.Application) says whether the database model is known to store no column for a member of the entity. It has a default answer of `false` (not known), so a repository of your own keeps compiling and refuses nothing.
+
+### Fixed
+
+- **A notification controller is served only where its services are registered** (MMCA.Common.API). The inbox needs its four handlers, the sender's side its send and history handlers, `Notifications/Devices` an `IPushDeviceRegistrar` (the inert one `AddInfrastructure` registers counts). The order of the registrations does not matter.
+- **A crash between two databases no longer loses a message** (MMCA.Common.Infrastructure). When a `ScopedIntegrationEventHandlerBase` handler writes to a database other than the inbox's, the database that holds the inbox row is now saved and committed last. A process that dies before it leaves the message unmarked, so it is delivered again. Before, the row could be stored first, and the redelivery then skipped a handler whose work was lost. The XML comments of `ScopedIntegrationEventHandlerBase` name the two writes this does not cover: a second save outside `ExecuteInTransactionAsync`, and another database that a domain event raised in the inbox's own database leads to.
+- **Sorting, filtering or looking up by a member the database does not store answers 400** (MMCA.Common.Application, MMCA.Common.Infrastructure) with the error of an unknown column (`Error.InvalidEntityField`, or `Filter.Property.NotFound` for a filter) instead of 500. This covers a calculated or ignored property, a collection and a whole owned value object, on the paged, unpaged, export, cursor and lookup reads. An entry of `DTOToEntityPropertyMap` is trusted as before, for sorting and filtering; the lookup reads the named member itself and does not use the map.
+
 ## [1.353.0] - 2026-12-23
 
 An architecture release. It removes second ways to do the same thing, so several contracts change. No answer on the wire changes for a request that worked before, except where "Changed" says so, and there is no migration. [UPGRADING.md](UPGRADING.md) has the full map.

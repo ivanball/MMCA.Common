@@ -28,7 +28,13 @@ namespace MMCA.Common.Infrastructure.Tests.Persistence.Outbox.Processing;
 /// <summary>
 /// Unit tests for <see cref="OutboxProcessor"/> covering batch processing, dead-lettering,
 /// retry logic, and message filtering.
+/// <para>
+/// Runs in a non-parallel collection: <c>outbox.pending.depth</c> reads a process-wide static that
+/// every processor cycle writes, so a cycle in another test class running in parallel could
+/// overwrite it between this class's cycle and its gauge read.
+/// </para>
 /// </summary>
+[Collection(nameof(OutboxProcessorTests))]
 public sealed class OutboxProcessorTests : IDisposable
 {
     private readonly SqliteConnection _connection;
@@ -1339,3 +1345,7 @@ public sealed class OutboxProcessorTests : IDisposable
             });
     }
 }
+
+/// <summary>Keeps <see cref="OutboxProcessorTests"/> out of the parallel run (process-wide depth gauge).</summary>
+[CollectionDefinition(nameof(OutboxProcessorTests), DisableParallelization = true)]
+public sealed class OutboxProcessorTestsCollection;
