@@ -33,7 +33,7 @@ An architecture release. It removes second ways to do the same thing, so several
 ### Changed
 
 - **A repeat of a request that is still running says so** (MMCA.Common.API). Its 409 carries the code `Idempotency.RequestInFlight` and the header `X-Idempotency-Status: in-flight`. Status, title and detail stay.
-- **`fields=` names are checked against the response** (MMCA.Common.Application). A name that exists only as a sort alias answers 400 instead of 200 with empty objects.
+- **`fields=` names are checked against the response** (MMCA.Common.Application). A name that exists only as a sort alias answers 400 instead of 200 with empty objects. `fields=` no longer loads anything by itself: a related record or a child list needs `includeFKs=true` or `includeChildren=true` beside it, otherwise it is empty.
 - **`ScanModuleApplicationServices` registers `IEntityScopeProvider` types** (MMCA.Common.Application), so a provider that is written is also in force.
 - **The user-administration rules run in the service** (MMCA.Common.Application), so a caller that is not an HTTP request meets them too.
 
