@@ -32,6 +32,99 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [1.353.0] - 2026-12-23
+
+Second ways to do the same thing are gone. The compiler finds every place but three: the test of
+"Scope providers", the overrides of `GetReadSpecificationAsync` and the numbers in "Behavior a consumer
+can notice".
+
+### Generic reads take a request object
+
+**Breaking:** `IEntityQueryService<TEntity, TEntityDTO, TIdentifierType>`.
+
+| Before | After |
+| --- | --- |
+| `GetAllAsync(includeFKs, includeChildren, specification, filters, sortColumn, sortDirection, fields, pageNumber, pageSize, asTracking, ct)` | `GetAllAsync(new EntityListRequest<TEntity, TId> { ... }, ct)` |
+| `GetByIdAsync(id, includeFKs, includeChildren, specification, fields, asTracking, ct)` | `GetByIdAsync(new EntityByIdRequest<TEntity, TId> { Id = id, ... }, ct)` |
+| `GetAllForLookupAsync(nameProperty, where, asTracking, ct)` | `GetAllForLookupAsync(nameProperty, where, ct)` |
+| `GetEntityByIdAsync(...)` | a repository read in a query handler |
+| `DTOMapper` | inject `IEntityDTOMapper<,,>` |
+
+**Mechanical fix.** Every property is optional except `Id` and has the old default, so name only what the
+call passed. A mock matches `It.IsAny<EntityListRequest<TEntity, TId>>()`, or `It.Is<...>` on the
+properties the test cares about.
+
+### One raw query, explicit tracking
+
+**Breaking:** `IReadRepository` keeps `TableNoTracking`. For `Table`, load through `GetByIdAsync` or
+`GetAllAsync`; for the single and split variants, use `TableNoTracking`,
+with `IQueryableExecutor.AsSplitQuery` for the split one. `GetByIdAsync(id, includes, asTracking, ct)` needs its third argument: pass `true` when
+the code changes the entity. The old default was `false`, while the overload without includes tracks.
+
+### One version of each mutate hook
+
+**Breaking:** add `MutationContext context` before the `CancellationToken` (and at the end of `LogMutated`)
+to each override in a `MutateEntityHandlerCore` descendant. Ignore it when the handler does not need it.
+
+### Session claims travel in a context
+
+**Breaking:** in a class derived from `AuthenticationServiceBase<TUser>`:
+
+1. `CreateAccessToken(user)` becomes `CreateAccessToken(user, AccessTokenContext context)` and returns
+   `MintAccessToken(user, role, context, additionalClaims)`, which adds the session, second-factor and
+   sign-in time claims.
+2. Implement `GetDisplayNameAsync(user, ct)`. It runs before the session opens. `context.DisplayName`
+   carries the answer, so a field that held the name can go.
+3. A direct call of `IAuthSessionIssuer.IssueAsync` passes a callback with the session id and the sign-in
+   instant. `MintForSession` is gone: build an `AccessTokenContext`.
+
+### User administration knows who acts
+
+**Breaking:** pass the acting `ClaimsPrincipal` first to `SetLockedAsync` and `SetRolesAsync`. A service
+derived from `UserAdministrationServiceBase` takes `UserAdministrationRules` (registered by
+`AddApplication`) in its constructor and passes it to the base. For `GetRoleAsync`, read the account.
+`MultiFactorAuthorizationSettings` is now in `MMCA.Common.Application.Auth.TwoFactor`.
+
+### Only the aggregate raises its events
+
+**Breaking:** `AddDomainEvent` is protected. Move an outside call into the method of the aggregate that
+makes the change, or give the aggregate a method for it. A static factory of the aggregate may call it.
+
+### Scope providers
+
+**Breaking:** `GetExportSpecification` is removed; override `GetReadSpecificationAsync`, which scopes the
+list, by-id, lookup, cursor, change-feed and export reads. An override replaces a registered
+`IEntityScopeProvider` for those reads, while the old hook yielded to the provider: keep only one of them,
+or combine both in the override.
+
+`ScanModuleApplicationServices` now registers the providers in the assembly, so a manual `AddScoped` can
+go. A provider that was written but never registered starts to scope.
+
+`EntityReadScopeDeclarationTestsBase` compares the declared providers with `RegisteredServiceTypes`. Build
+the module's services in the test and return the service types.
+
+### Smaller removals
+
+| Removed | Use |
+| --- | --- |
+| `IDbContextFactory.BeginTransaction`, `CommitTransaction`, `RollbackTransaction` | `ExecuteInTransactionAsync` |
+| `QueryFieldService.ApplyFieldSelection`, `EntityQueryParameters.Fields` | the response is shaped after mapping |
+| `INavigationMetadata` | `NavigationMetadata` |
+| `MarkNotificationReadHandler` constructor argument for the repository | `(IUnitOfWork, TimeProvider)` |
+
+### Behavior a consumer can notice
+
+- `cqrs.query.duration` gains the names `read:{Entity}.{List|ById|Lookup|Cursor|Changes}`. A chart or an
+  alert over all names counts more reads.
+- A mock of `IQueryableExecutor` behind a real `EntityQueryPipeline` returns an empty query from the new
+  `TagWithUseCase` unless it is set up to return its argument.
+- `fields=` with a name that is not on the response answers 400.
+- Only when a role is listed in `Authorization:MultiFactor:RequiredForRoles`: a request that names several
+  roles gets the application's own 400 instead of 409, and on a host without a permission registry a
+  missing account answers 404 instead of 409.
+- `DomainEventHandlersDoNotSave` walks seven calls instead of six.
+- Registration snapshots gain `UserAdministrationRules`, `IAccountUIService` and each scope provider.
+
 ## [1.352.0] - 2026-12-23
 
 One interface gains a member. Applications that use the shipped session store change nothing.
