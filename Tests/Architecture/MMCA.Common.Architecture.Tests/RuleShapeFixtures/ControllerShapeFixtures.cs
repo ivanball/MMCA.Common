@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using MMCA.Common.API.Controllers;
+using MMCA.Common.Application.Auth;
+using MMCA.Common.Application.Interfaces;
 
 namespace MMCA.Common.Architecture.Tests.RuleShapeFixtures;
 
@@ -35,3 +38,22 @@ public sealed class ShapeRawController : ControllerBase;
 /// <summary>Derives from the raw base too; the tests exempt it by full name, as a payment webhook would be.</summary>
 [ApiController]
 public sealed class ShapeWebhookController : ControllerBase;
+
+/// <summary>
+/// Compliant: the external sign-in controller every app derives. The base answers redirects and token pairs of
+/// its own, so it is a framework controller without being an <see cref="ApiControllerBase"/>.
+/// Three dependencies, because the constructor-dependency ceiling tests read this assembly too.
+/// </summary>
+[ApiController]
+public sealed class ShapeOAuthController(
+    IAuthenticationService authenticationService,
+    ICacheService cacheService,
+    IDistributedLock distributedLock)
+    : OAuthControllerBase(authenticationService, cacheService, new ConfigurationBuilder().Build(), distributedLock);
+
+/// <summary>Compliant: the service discovery controller, whose framework base is no <see cref="ApiControllerBase"/> either.</summary>
+[ApiController]
+public sealed class ShapeServiceInfoController : ServiceInfoControllerBase
+{
+    protected override string ServiceName => "Shapes";
+}
