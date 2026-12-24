@@ -90,10 +90,8 @@ internal sealed class LiveDeliveryHost : IAsyncDisposable
     {
         using var scope = InTenant(tenantId);
         var issuer = scope.ServiceProvider.GetRequiredService<IAuthSessionIssuer>();
-        return issuer.MintForSession(
-            Guid.NewGuid(),
-            multiFactorMethod: null,
-            () => issuer.TokenService.GenerateAccessToken(userId, "member@example.test", "Member", "A Member"));
+        return issuer.TokenService.GenerateAccessToken(
+            userId, "member@example.test", "Member", "A Member", new AccessTokenContext(Guid.NewGuid(), "A Member").ToClaims());
     }
 
     public async Task SendToUserAsync(string tenantId, int userId, string title, CancellationToken cancellationToken)

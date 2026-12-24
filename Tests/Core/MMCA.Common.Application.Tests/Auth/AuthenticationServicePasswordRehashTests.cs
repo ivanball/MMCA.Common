@@ -316,6 +316,9 @@ public sealed class RehashTestAuthenticationService<TUser>(
     protected override Result<TUser> CreateUser(RegisterRequest request, byte[] passwordHash, byte[] passwordSalt) =>
         throw new NotSupportedException("Registration is not exercised by the rehash tests.");
 
-    protected override string CreateAccessToken(TUser user) =>
+    protected override Task<string> GetDisplayNameAsync(TUser user, CancellationToken cancellationToken) =>
+        Task.FromResult("Test User");
+
+    protected override string CreateAccessToken(TUser user, AccessTokenContext context) =>
         string.Create(CultureInfo.InvariantCulture, $"access-{user.Id}");
 }

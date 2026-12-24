@@ -209,36 +209,17 @@ public sealed class DbContextFactoryTests
         result.Should().Be(0);
     }
 
-    // -- BeginTransaction / CommitTransaction / RollbackTransaction --
-    [Fact]
-    public void BeginTransaction_WithNoContexts_DoesNotThrow()
-    {
-        using var sut = CreateSut();
-
-        var act = () => sut.BeginTransaction();
-
-        act.Should().NotThrow();
-    }
-
-    [Fact]
-    public void CommitTransaction_WithNoContexts_DoesNotThrow()
-    {
-        using var sut = CreateSut();
-
-        var act = () => sut.CommitTransaction();
-
-        act.Should().NotThrow();
-    }
-
-    [Fact]
-    public void RollbackTransaction_WithNoContexts_DoesNotThrow()
-    {
-        using var sut = CreateSut();
-
-        var act = () => sut.RollbackTransaction();
-
-        act.Should().NotThrow();
-    }
+    // -- One way to run a transaction --
+    [Theory]
+    [InlineData(typeof(IDbContextFactory))]
+    [InlineData(typeof(DbContextFactory))]
+    public void Transactions_RunOnlyThroughExecuteInTransactionAsync(Type type) =>
+        type.GetMethods()
+            .Select(method => method.Name)
+            .Where(name => name.Contains("Transaction", StringComparison.Ordinal))
+            .Should().Equal(
+                [nameof(IDbContextFactory.ExecuteInTransactionAsync)],
+                "a hand-driven commit would skip the deferred domain events and the retry that ExecuteInTransactionAsync handles");
 
     // -- EnsureCreatedAsync --
     [Fact]

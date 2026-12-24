@@ -24,7 +24,6 @@ public sealed class EntityReadScopeDeclarationTestsBaseTests
     private static readonly Type[] Fixtures =
     [
         typeof(UnscopedFixtureController),
-        typeof(ExportHookFixtureController),
         typeof(ScopedUncachedFixtureController),
         typeof(InheritsPublicCachedReadsFixtureController),
         typeof(ProviderScopedFixtureController),
@@ -93,6 +92,41 @@ public sealed class EntityReadScopeDeclarationTestsBaseTests
         assert.Should().Throw<Exception>();
     }
 
+    // -- A provider scopes only when it is registered --
+    [Fact]
+    public void Base_Fails_WhenADeclaredScopeProviderIsNotRegistered()
+    {
+        var assert = new DriftedTests().DeclaredScopeProviders_AreRegistered;
+
+        assert.Should().Throw<Exception>().Which.Message.Should().Contain(
+            nameof(ProviderScopedFixtureScopeProvider),
+            "an unregistered provider scopes nothing, and its controller then serves every row");
+    }
+
+    [Fact]
+    public void Base_Fails_WhenOnlyAnotherEntitysProviderIsRegistered()
+    {
+        var assert = new RegisteredTests(typeof(IEntityScopeProvider<ControllerConventionFixtureEntity, int>)).DeclaredScopeProviders_AreRegistered;
+
+        assert.Should().Throw<Exception>().Which.Message.Should().Contain(nameof(ProviderScopedFixtureScopeProvider));
+    }
+
+    [Fact]
+    public void Base_Passes_WhenEveryDeclaredScopeProviderIsRegistered()
+    {
+        var assert = new RegisteredTests(typeof(IEntityScopeProvider<ProviderScopedFixtureEntity, int>)).DeclaredScopeProviders_AreRegistered;
+
+        assert.Should().NotThrow();
+    }
+
+    [Fact]
+    public void Base_AsksForNoRegistrations_WhenNoScopeProviderIsDeclared()
+    {
+        var assert = new ProviderElsewhereTests().DeclaredScopeProviders_AreRegistered;
+
+        assert.Should().NotThrow("a module set without a provider has nothing to register");
+    }
+
     /// <summary>Violation: overrides neither read-scope hook and is not public-cached.</summary>
     [Authorize]
     public sealed class UnscopedFixtureController(
@@ -100,21 +134,8 @@ public sealed class EntityReadScopeDeclarationTestsBaseTests
         ILogger<EntityControllerBase<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int>> logger)
         : EntityControllerBase<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int>(queryService, logger);
 
-    /// <summary>Compliant: declares its scope through the synchronous hook the default read hook returns.</summary>
-    [Authorize]
-    public sealed class ExportHookFixtureController(
-        IEntityQueryService<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int> queryService,
-        ILogger<EntityControllerBase<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int>> logger)
-        : EntityControllerBase<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int>(queryService, logger)
-    {
-        protected override Specification<ControllerConventionFixtureEntity, int>? GetExportSpecification() =>
-            User.Identity?.IsAuthenticated == true
-                ? null
-                : new InlineSpecification<ControllerConventionFixtureEntity, int>(_ => false);
-    }
-
     /// <summary>The entity whose scope a provider declares, so its controller needs no override.</summary>
-    public sealed class ProviderScopedFixtureEntity : AuditableBaseEntity<int>;
+    public sealed class ProviderScopedFixtureEntity : AuditableAggregateRootEntity<int>;
 
     /// <summary>Declares the scope of <see cref="ProviderScopedFixtureEntity"/>.</summary>
     public sealed class ProviderScopedFixtureScopeProvider : IEntityScopeProvider<ProviderScopedFixtureEntity, int>
@@ -141,6 +162,11 @@ public sealed class EntityReadScopeDeclarationTestsBaseTests
     private sealed class DriftedTests : FixtureScopedTests
     {
         internal IReadOnlyCollection<string> UndeclaredControllersForTest() => [.. UndeclaredControllers()];
+    }
+
+    private sealed class RegisteredTests(params Type[] registered) : FixtureScopedTests
+    {
+        protected override IReadOnlyCollection<Type> RegisteredServiceTypes => registered;
     }
 
     private sealed class ProviderElsewhereTests : FixtureScopedTests

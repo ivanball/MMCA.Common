@@ -11,6 +11,7 @@ using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Services.Navigation;
 using MMCA.Common.Application.Settings;
 using MMCA.Common.Domain.Entities;
+using MMCA.Common.Domain.Interfaces;
 using MMCA.Common.Infrastructure.Persistence;
 using MMCA.Common.Infrastructure.Persistence.Configuration.EntityTypeConfiguration;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
@@ -120,7 +121,7 @@ public sealed class MultiSourceSqliteIntegrationTests : IDisposable
     public async Task DomainEvent_IsCapturedInTheAggregatesOwnOutbox()
     {
         var order = new MultiSourceOrder { Id = 2, Name = "Order-2", CustomerId = 11 };
-        order.AddDomainEvent(new MultiSourceTestEvent());
+        order.Enqueue(new MultiSourceTestEvent());
 
         var orderRepository = _unitOfWork.GetRepository<MultiSourceOrder, int>();
         await orderRepository.AddAsync(order);
@@ -217,6 +218,8 @@ public sealed class MultiSourceSqliteIntegrationTests : IDisposable
     // ── Test entities & configurations ──
     public sealed class MultiSourceOrder : AuditableAggregateRootEntity<int>
     {
+        public void Enqueue(IDomainEvent domainEvent) => AddDomainEvent(domainEvent);
+
         public string Name { get; set; } = string.Empty;
 
         public int CustomerId { get; set; }

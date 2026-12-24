@@ -72,7 +72,7 @@ public sealed class DbContextFactoryTransactionTests : IDisposable
     private static TestAggregate CreateAggregateWithEvent()
     {
         var aggregate = new TestAggregate { Id = 1, Name = "Test" };
-        aggregate.AddDomainEvent(new TestLocalEvent());
+        aggregate.Enqueue(new TestLocalEvent());
         return aggregate;
     }
 
@@ -438,6 +438,8 @@ public sealed class DbContextFactoryTransactionTests : IDisposable
 
     public sealed class TestAggregate : AuditableAggregateRootEntity<int>
     {
+        public void Enqueue(IDomainEvent domainEvent) => AddDomainEvent(domainEvent);
+
         public string Name { get; set; } = string.Empty;
     }
 

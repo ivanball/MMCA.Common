@@ -46,7 +46,6 @@ public sealed partial class EntityReadScopeCallerReadTests
         typeof(AsyncCurrentUserReadScopeFixtureController),
         typeof(ScopeProviderReadScopeFixtureController),
         typeof(BaseOnlyReadScopeFixtureController),
-        typeof(BaseOnlyExportScopeFixtureController),
         typeof(RequestHeaderReadScopeFixtureController),
         typeof(HttpContextAccessorReadScopeFixtureController),
         typeof(ClaimsPrincipalReadScopeFixtureController),
@@ -77,7 +76,6 @@ public sealed partial class EntityReadScopeCallerReadTests
             {
                 typeof(OrderingOnlyReadScopeFixtureController).FullName!,
                 typeof(BaseOnlyReadScopeFixtureController).FullName!,
-                typeof(BaseOnlyExportScopeFixtureController).FullName!,
                 typeof(CustomAccessorReadScopeFixtureController).FullName!,
                 typeof(StaticHelperReadScopeFixtureController).FullName!,
             }.Order(StringComparer.Ordinal),
@@ -149,13 +147,6 @@ public sealed partial class EntityReadScopeCallerReadTests
         new CallerReadTests(AllShapes).UndeclaredControllersForTest().Should().Contain(
             typeof(BaseOnlyReadScopeFixtureController).FullName!,
             "the base hook is not a caller source, so an override that only calls it and orders is judged as no override, and its entity has no scope provider, it is not public and not reviewed");
-
-    // Case (j).
-    [Fact]
-    public void Base_Fails_WhenAnExportOverrideOnlyCallsTheBaseHookAndAddsOrdering() =>
-        new CallerReadTests(AllShapes).UndeclaredControllersForTest().Should().Contain(
-            typeof(BaseOnlyExportScopeFixtureController).FullName!,
-            "the same holds for the synchronous hook: wrapping base.GetExportSpecification() in ordering reads nothing about the caller");
 
     // Case (k): pins the stale check for an entry whose override reads the caller.
     [Fact]

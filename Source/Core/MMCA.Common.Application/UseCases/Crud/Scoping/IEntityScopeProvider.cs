@@ -6,8 +6,8 @@ namespace MMCA.Common.Application.UseCases.Crud.Scoping;
 /// <summary>
 /// The row scope of one entity type for the current caller: which rows of
 /// <typeparamref name="TEntity"/> the caller may read, and therefore change or delete
-/// (STRIDE-E-003). Register one per scoped entity type in DI (scoped lifetime, so it can read the
-/// current user); with none registered the entity is unscoped and nothing changes.
+/// (STRIDE-E-003). Write one per scoped entity type in the module's Application assembly:
+/// <c>ScanModuleApplicationServices</c> registers it (scoped, so it can read the current user). With none registered the entity is unscoped and nothing changes.
 /// </summary>
 /// <typeparam name="TEntity">The scoped entity type.</typeparam>
 /// <typeparam name="TIdentifierType">The entity's identifier type.</typeparam>

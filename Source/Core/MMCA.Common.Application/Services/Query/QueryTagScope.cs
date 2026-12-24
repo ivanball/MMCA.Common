@@ -6,8 +6,8 @@ namespace MMCA.Common.Application.Services.Query;
 /// <para>
 /// The value flows with the <see cref="ExecutionContext"/> (an <see cref="AsyncLocal{T}"/>), which is
 /// what lets a repository several awaits below the decorator pipeline read it without every
-/// signature between the two growing a parameter. The logging decorator opens the scope; the EF
-/// repositories read it and pass it to <c>TagWith</c>, turning an anonymous statement in a DBA's
+/// signature between the two growing a parameter. The logging decorator opens the scope, and
+/// <c>EntityQueryService</c> opens one for a generic read no handler asked for; the EF repositories read it and pass it to <c>TagWith</c>, turning an anonymous statement in a DBA's
 /// query store into <c>handler:GetActiveSpeakersQuery spec:ActiveSpeakersSpec</c>.
 /// </para>
 /// <para>

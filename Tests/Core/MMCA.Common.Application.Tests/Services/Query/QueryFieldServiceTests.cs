@@ -396,42 +396,6 @@ public class QueryFieldServiceTests
     }
 
     [Fact]
-    public void ApplyFieldSelection_ManyDistinctFieldSets_StopsGrowingTheProjectionCache()
-    {
-        var query = new List<CacheProbeEntity> { new() { P0 = 1, P3 = 3, P9 = 9 } }.AsQueryable();
-
-        for (var i = 1; i <= 700; i++)
-        {
-            _ = QueryFieldService.ApplyFieldSelection(query, FieldSet(i)).ToList();
-        }
-
-        CacheEntryCount("ProjectionCache").Should().BeLessThanOrEqualTo(MaxCacheEntries);
-    }
-
-    [Fact]
-    public void ApplyFieldSelection_PastTheCap_SkipsProjectionButStillReturnsCorrectRows()
-    {
-        var entity = new CacheProbeEntity { P0 = 1, P3 = 3, P9 = 9 };
-        var query = new List<CacheProbeEntity> { entity }.AsQueryable();
-
-        for (var i = 1; i <= 700; i++)
-        {
-            _ = QueryFieldService.ApplyFieldSelection(query, FieldSet(i)).ToList();
-        }
-
-        // "P0,P3,P9" (bits 0, 3 and 9) is set 521 of the enumeration above, so it was already past
-        // the cap when the loop reached it: the cache holds no entry for it and admits none now.
-        var entriesBefore = CacheEntryCount("ProjectionCache");
-        var rows = QueryFieldService.ApplyFieldSelection(query, "P0,P3,P9").ToList();
-
-        CacheEntryCount("ProjectionCache").Should().Be(entriesBefore);
-        rows.Should().ContainSingle();
-        rows[0].P0.Should().Be(1);
-        rows[0].P3.Should().Be(3);
-        rows[0].P9.Should().Be(9);
-    }
-
-    [Fact]
     public void ShapeData_ManyDistinctFieldSets_StopsGrowingTheShapedAccessorCache()
     {
         var entity = new CacheProbeEntity { P0 = 1, P3 = 3, P9 = 9 };

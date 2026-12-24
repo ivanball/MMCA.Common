@@ -182,14 +182,7 @@ public abstract class AggregateRootEntityControllerBase<
             return null;
         }
 
-        var result = await QueryService.GetByIdAsync(
-            id,
-            includeFKs: false,
-            includeChildren: false,
-            specification: specification,
-            fields: null,
-            asTracking: false,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var result = await QueryService.GetByIdAsync(new() { Id = id, Specification = specification }, cancellationToken).ConfigureAwait(false);
 
         return result.IsFailure ? HandleFailure(result.Errors) : null;
     }

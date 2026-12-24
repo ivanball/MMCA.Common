@@ -19,9 +19,8 @@ namespace MMCA.Common.Infrastructure.Tests.Auth;
 /// <remarks>
 /// Composed from the framework's own registration calls (<c>AddInfrastructure</c>,
 /// <c>AddMultiTenancy</c>) and minted through what the sign-in path mints with:
-/// <c>AuthenticationServiceBase.TokenService</c> is <see cref="IAuthSessionIssuer.TokenService"/>, the
-/// scoped issuer's wrapper over the singleton <c>ITokenService</c>. A claim added by the wrapper or
-/// by the token service underneath is seen alike. The JWT options binding and the permission
+/// <c>AuthenticationServiceBase</c> mints through <see cref="IAuthSessionIssuer.TokenService"/>, the
+/// tenant wrapper over the singleton <c>ITokenService</c>. The JWT options binding and the permission
 /// registry stand in for <c>AddCommonAuthentication</c>, which lives in the API layer this project
 /// does not reference.
 /// </remarks>

@@ -1,4 +1,5 @@
-﻿using AwesomeAssertions;
+﻿using System.Linq.Expressions;
+using AwesomeAssertions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.Interfaces.Navigation;
@@ -83,7 +84,6 @@ public sealed class EntityQueryServiceProjectionTests
     private EntityQueryService<ProjectedEntity, ProjectedEntityDTO, int> CreateSut(bool withProjector)
     {
         var repository = new Mock<IReadRepository<ProjectedEntity, int>>();
-        repository.SetupGet(r => r.Table).Returns(Rows.AsQueryable());
         repository.SetupGet(r => r.TableNoTracking).Returns(Rows.AsQueryable());
 
         // A list read with a specification starts from the repository's scoped view of it (G3-1).
@@ -118,7 +118,7 @@ public sealed class EntityQueryServiceProjectionTests
     {
         var sut = CreateSut(withProjector: true);
 
-        var result = await sut.GetAllAsync(filters: null);
+        var result = await sut.GetAllAsync(new());
 
         result.IsSuccess.Should().BeTrue();
         _mapper.MapToDTOsCallCount.Should().Be(0, "the projection path never materializes an entity to map");
@@ -132,7 +132,7 @@ public sealed class EntityQueryServiceProjectionTests
     {
         var sut = CreateSut(withProjector: false);
 
-        var result = await sut.GetAllAsync(filters: null);
+        var result = await sut.GetAllAsync(new());
 
         result.IsSuccess.Should().BeTrue();
         _mapper.MapToDTOsCallCount.Should().Be(1);
@@ -145,7 +145,7 @@ public sealed class EntityQueryServiceProjectionTests
     {
         var sut = CreateSut(withProjector: true);
 
-        var result = await sut.GetAllAsync(pageNumber: 1, pageSize: 2);
+        var result = await sut.GetAllAsync(new() { PageNumber = 1, PageSize = 2 });
 
         result.Value!.Items.Should().HaveCount(2);
         result.Value.PaginationMetadata.TotalItemCount.Should().Be(3);
@@ -159,14 +159,17 @@ public sealed class EntityQueryServiceProjectionTests
         var sut = CreateSut(withProjector: true);
 
         var result = await sut.GetAllAsync(
-            filters: new Dictionary<string, (string Operator, string Value)>(StringComparer.OrdinalIgnoreCase)
+            new()
             {
-                ["Rank"] = ("GREATER THAN", "1"),
-            },
-            sortColumn: "Rank",
-            sortDirection: "desc",
-            pageNumber: 1,
-            pageSize: 10);
+                Filters = new Dictionary<string, (string Operator, string Value)>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["Rank"] = ("GREATER THAN", "1"),
+                },
+                SortColumn = "Rank",
+                SortDirection = "desc",
+                PageNumber = 1,
+                PageSize = 10,
+            });
 
         result.Value!.Items.Cast<ProjectedEntityDTO>().Select(d => d.Id).Should().Equal(3, 2);
     }
@@ -181,7 +184,7 @@ public sealed class EntityQueryServiceProjectionTests
     {
         var sut = CreateSut(withProjector: true);
 
-        var result = await sut.GetAllAsync(filters: null, sortColumn: "CreatedBy");
+        var result = await sut.GetAllAsync(new() { SortColumn = "CreatedBy" });
 
         result.IsFailure.Should().BeTrue();
     }
@@ -191,7 +194,7 @@ public sealed class EntityQueryServiceProjectionTests
     {
         var sut = CreateSut(withProjector: true);
 
-        var result = await sut.GetAllAsync(filters: null, fields: "Id");
+        var result = await sut.GetAllAsync(new() { Fields = "Id" });
 
         _mapper.MapToDTOsCallCount.Should().Be(0);
         result.Value!.Items.Should().AllBeOfType<System.Dynamic.ExpandoObject>(
@@ -207,7 +210,7 @@ public sealed class EntityQueryServiceProjectionTests
         AddCrossSourceInclude();
         var sut = CreateSut(withProjector: true);
 
-        var result = await sut.GetAllAsync(includeFKs: true, filters: null);
+        var result = await sut.GetAllAsync(new() { IncludeFKs = true });
 
         _mapper.MapToDTOsCallCount.Should().Be(
             1,
@@ -217,14 +220,21 @@ public sealed class EntityQueryServiceProjectionTests
     }
 
     [Fact]
-    public async Task GetAllAsync_WithTracking_FallsBackToTheMapper()
+    public async Task GetAllAsync_WithATrackingSpecification_FallsBackToTheMapper()
     {
         var sut = CreateSut(withProjector: true);
 
-        var result = await sut.GetAllAsync(filters: null, asTracking: true);
+        var result = await sut.GetAllAsync(new() { Specification = new TrackingSpecification() });
 
         _mapper.MapToDTOsCallCount.Should().Be(1, "a projection produces DTOs, which the change tracker has no use for");
         result.IsSuccess.Should().BeTrue();
+    }
+
+    private sealed class TrackingSpecification : QuerySpecification<ProjectedEntity, int>
+    {
+        public TrackingSpecification() => WithTracking();
+
+        public override Expression<Func<ProjectedEntity, bool>> Criteria => _ => true;
     }
 
     // ── Widened specification parameter ──
@@ -234,8 +244,10 @@ public sealed class EntityQueryServiceProjectionTests
         var sut = CreateSut(withProjector: true);
 
         var result = await sut.GetAllAsync(
-            specification: new InlineSpecification<ProjectedEntity, int>(e => e.Rank >= 2),
-            filters: null);
+            new()
+            {
+                Specification = new InlineSpecification<ProjectedEntity, int>(e => e.Rank >= 2),
+            });
 
         result.Value!.Items.Should().HaveCount(2);
     }
@@ -248,7 +260,7 @@ public sealed class EntityQueryServiceProjectionTests
         var specification = new InlineSpecification<ProjectedEntity, int>(e => e.Rank >= 2)
             .And(new InlineSpecification<ProjectedEntity, int>(e => e.Name == "c"));
 
-        var result = await sut.GetAllAsync(specification: specification, filters: null);
+        var result = await sut.GetAllAsync(new() { Specification = specification });
 
         result.Value!.Items.Cast<ProjectedEntityDTO>().Should().ContainSingle().Which.Id.Should().Be(3);
     }
@@ -318,7 +330,6 @@ public sealed class EntityQueryServiceProjectionTests
     private static EntityQueryService<FieldsEntity, FieldsEntityDTO, int> CreateFieldsSut(bool withProjector)
     {
         var repository = new Mock<IReadRepository<FieldsEntity, int>>();
-        repository.SetupGet(r => r.Table).Returns(FieldsRows.AsQueryable());
         repository.SetupGet(r => r.TableNoTracking).Returns(FieldsRows.AsQueryable());
 
         var unitOfWork = new Mock<IUnitOfWork>();
@@ -344,7 +355,7 @@ public sealed class EntityQueryServiceProjectionTests
     {
         var sut = CreateFieldsSut(withProjector: true);
 
-        var result = await sut.GetAllAsync(filters: null, fields: "Id,DisplayName");
+        var result = await sut.GetAllAsync(new() { Fields = "Id,DisplayName" });
 
         result.IsSuccess.Should().BeTrue("fields= names DTO properties, and the projected DTO carries DisplayName");
         result.Value!.Items.Cast<IDictionary<string, object?>>()
@@ -357,7 +368,7 @@ public sealed class EntityQueryServiceProjectionTests
     {
         var sut = CreateFieldsSut(withProjector: true);
 
-        var result = await sut.GetAllAsync(filters: null, fields: "InternalNote");
+        var result = await sut.GetAllAsync(new() { Fields = "InternalNote" });
 
         result.IsFailure.Should().BeTrue("a field with no DTO accessor would shape every row into an empty object");
     }
@@ -367,20 +378,22 @@ public sealed class EntityQueryServiceProjectionTests
     {
         var sut = CreateFieldsSut(withProjector: false);
 
-        var result = await sut.GetAllAsync(filters: null, fields: "InternalNote");
+        var result = await sut.GetAllAsync(new() { Fields = "InternalNote" });
 
         result.IsFailure.Should().BeTrue("a field with no DTO accessor would shape every row into an empty object");
     }
 
     [Fact]
-    public async Task GetAllAsync_NotProjected_StillRequiresAWritableEntityProperty()
+    public async Task GetAllAsync_NotProjected_ShapesADtoOnlyField()
     {
         var sut = CreateFieldsSut(withProjector: false);
 
-        var result = await sut.GetAllAsync(filters: null, fields: "DisplayName");
+        var result = await sut.GetAllAsync(new() { Fields = "Id,DisplayName" });
 
-        result.IsFailure.Should().BeTrue(
-            "the entity path narrows the entity with a MemberInit, which cannot bind a name the entity lacks");
+        result.IsSuccess.Should().BeTrue("fields= names DTO properties, whichever path produced the DTO");
+        result.Value!.Items.Cast<IDictionary<string, object?>>()
+            .Select(shaped => shaped["displayName"])
+            .Should().BeEquivalentTo(["display:a", "display:b"]);
     }
 
     [Fact]
@@ -388,7 +401,7 @@ public sealed class EntityQueryServiceProjectionTests
     {
         var sut = CreateFieldsSut(withProjector: false);
 
-        var result = await sut.GetAllAsync(filters: null, fields: "Id,Name");
+        var result = await sut.GetAllAsync(new() { Fields = "Id,Name" });
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.Items.Cast<IDictionary<string, object?>>()
@@ -401,7 +414,7 @@ public sealed class EntityQueryServiceProjectionTests
     {
         var sut = CreateFieldsSut(withProjector: false);
 
-        var result = await sut.GetByIdAsync(1, fields: "InternalNote");
+        var result = await sut.GetByIdAsync(new() { Id = 1, Fields = "InternalNote" });
 
         result.IsFailure.Should().BeTrue("a field with no DTO accessor would shape the row into an empty object");
     }

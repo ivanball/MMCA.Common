@@ -46,7 +46,7 @@ public sealed class DomainEventSaveChangesInterceptorOutboxDisabledTests : IDisp
     public async Task SaveChangesAsync_LocalEvent_DispatchesInProcessAndWritesNoRow()
     {
         var entity = new DomainEventSaveChangesInterceptorOutboxRoutingTests.TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new DomainEventSaveChangesInterceptorOutboxRoutingTests.TestLocalEvent("local"));
+        entity.Enqueue(new DomainEventSaveChangesInterceptorOutboxRoutingTests.TestLocalEvent("local"));
         _dbContext.TestAggregates.Add(entity);
 
         await _dbContext.SaveChangesAsync();
@@ -67,7 +67,7 @@ public sealed class DomainEventSaveChangesInterceptorOutboxDisabledTests : IDisp
         // would drop them outright: an in-process host must dispatch them like any other event.
         var entity = new DomainEventSaveChangesInterceptorOutboxRoutingTests.TestAggregate { Id = 1, Name = "Test" };
         var integrationEvent = new DomainEventSaveChangesInterceptorOutboxRoutingTests.TestIntegrationEvent();
-        entity.AddDomainEvent(integrationEvent);
+        entity.Enqueue(integrationEvent);
         _dbContext.TestAggregates.Add(entity);
 
         IDomainEvent[]? dispatched = null;
@@ -92,8 +92,8 @@ public sealed class DomainEventSaveChangesInterceptorOutboxDisabledTests : IDisp
         var entity = new DomainEventSaveChangesInterceptorOutboxRoutingTests.TestAggregate { Id = 1, Name = "Test" };
         var first = new DomainEventSaveChangesInterceptorOutboxRoutingTests.TestLocalEvent("A");
         var second = new DomainEventSaveChangesInterceptorOutboxRoutingTests.TestLocalEvent("B");
-        entity.AddDomainEvent(first);
-        entity.AddDomainEvent(second);
+        entity.Enqueue(first);
+        entity.Enqueue(second);
         _dbContext.TestAggregates.Add(entity);
 
         _mockDispatcher
@@ -122,7 +122,7 @@ public sealed class DomainEventSaveChangesInterceptorOutboxDisabledTests : IDisp
         // because their rows deliver them; with it off, clearing would be the one place an event
         // could vanish, so the legacy no-op is kept and the next async save delivers them.
         var entity = new DomainEventSaveChangesInterceptorOutboxRoutingTests.TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new DomainEventSaveChangesInterceptorOutboxRoutingTests.TestLocalEvent("sync"));
+        entity.Enqueue(new DomainEventSaveChangesInterceptorOutboxRoutingTests.TestLocalEvent("sync"));
         _dbContext.TestAggregates.Add(entity);
 
         _dbContext.SaveChanges();

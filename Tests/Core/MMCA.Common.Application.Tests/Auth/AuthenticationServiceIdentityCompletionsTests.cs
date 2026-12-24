@@ -452,8 +452,11 @@ public sealed class ConfirmableAuthenticationService(
     protected override Result<ConfirmableAuthUser> CreateUser(RegisterRequest request, byte[] passwordHash, byte[] passwordSalt) =>
         Result.Success(new ConfirmableAuthUser { Id = 1 });
 
-    protected override string CreateAccessToken(ConfirmableAuthUser user) =>
-        TokenService.GenerateAccessToken(user.Id, "user@example.com", "Member", "Test User");
+    protected override Task<string> GetDisplayNameAsync(ConfirmableAuthUser user, CancellationToken cancellationToken) =>
+        Task.FromResult("Test User");
+
+    protected override string CreateAccessToken(ConfirmableAuthUser user, AccessTokenContext context) =>
+        MintAccessToken(user, "Member", context);
 }
 
 /// <summary>Canned <see cref="ITwoFactorAuthenticator"/> answers for the sign-in gate tests.</summary>

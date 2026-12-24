@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using System.Linq.Expressions;
+using System.Reflection;
 using System.Text;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
@@ -28,6 +29,14 @@ namespace MMCA.Common.API.Tests.Controllers;
 /// </summary>
 public sealed class EntityControllerBaseReadSpecificationTests : IDisposable
 {
+    [Fact]
+    public void TheController_HasOneReadScopeHook() =>
+        typeof(EntityControllerBase<,,>)
+            .GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+            .Where(m => m.IsVirtual && (m.Name.EndsWith("Specification", StringComparison.Ordinal) || m.Name.EndsWith("SpecificationAsync", StringComparison.Ordinal)))
+            .Select(m => m.Name)
+            .Should().Equal(["GetReadSpecificationAsync"], "a second hook under another name is a scope a reader of the controller misses");
+
     private static readonly DateTimeOffset ExportInstant = new(2026, 8, 27, 9, 0, 0, TimeSpan.Zero);
 
     private readonly Mock<ILogger<EntityControllerBase<ReadScopeEntity, ReadScopeDTO, int>>> _loggerMock = new();
@@ -244,52 +253,6 @@ public sealed class EntityControllerBaseReadSpecificationTests : IDisposable
         sut.TokensSeen.Should().ContainSingle().Which.Should().Be(cts.Token);
     }
 
-    // ── The synchronous hook still works, and now scopes the list too ──
-    [Fact]
-    public async Task GetAllPaged_WithOnlyTheSyncHookOverridden_PassesTheSpecification()
-    {
-        var queryService = new RecordingQueryService(1, 2, 3);
-        Specification<ReadScopeEntity, int> specification = OddRows();
-        SyncScopedReadController sut = Create(
-            (q, l) => new SyncScopedReadController(q, l, specification), queryService);
-
-        await sut.GetAllAsync(pageNumber: 1, pageSize: 10, cancellationToken: CancellationToken.None);
-
-        queryService.SpecificationsSeen.Should().ContainSingle().Which.Should().BeSameAs(
-            specification,
-            because: "the async hook defaults to the sync one, so a controller on the old hook scopes every read");
-    }
-
-    [Fact]
-    public async Task ExportAsync_WithOnlyTheSyncHookOverridden_StillFiltersTheExport()
-    {
-        var queryService = new RecordingQueryService(1, 2, 3, 4, 5);
-        Specification<ReadScopeEntity, int> specification = OddRows();
-        SyncScopedReadController sut = Create(
-            (q, l) => new SyncScopedReadController(q, l, specification), queryService, maxPageSize: 10);
-
-        await sut.ExportAsync(cancellationToken: CancellationToken.None);
-
-        queryService.SpecificationsSeen.Should().AllSatisfy(seen => seen.Should().BeSameAs(specification));
-        BodyLines().Should().HaveCount(4, because: "a header row plus the three odd-numbered rows");
-    }
-
-    [Fact]
-    public async Task GetByIdAsync_WhenBothHooksAreOverridden_TheAsyncOneWins()
-    {
-        var queryService = new RecordingQueryService(1, 2, 3);
-        Specification<ReadScopeEntity, int> asyncSpecification = OddRows();
-        Specification<ReadScopeEntity, int> syncSpecification = OddRows();
-        BothHooksReadController sut = Create(
-            (q, l) => new BothHooksReadController(q, l, asyncSpecification, syncSpecification), queryService);
-
-        await sut.GetByIdAsync(1, cancellationToken: CancellationToken.None);
-
-        queryService.SpecificationsSeen.Should().ContainSingle().Which.Should().BeSameAs(
-            asyncSpecification,
-            because: "an override of the async hook replaces the default that consulted the sync one");
-    }
-
     // ── The ETag emitter is reachable from a derived controller ──
     [Fact]
     public void SetConcurrencyETag_IsCallableFromADerivedController()
@@ -368,33 +331,6 @@ public sealed class AsyncScopedReadController(
     }
 }
 
-/// <summary>A controller still on the synchronous export hook, which the default now folds in.</summary>
-public sealed class SyncScopedReadController(
-    IEntityQueryService<ReadScopeEntity, ReadScopeDTO, int> queryService,
-    ILogger<EntityControllerBase<ReadScopeEntity, ReadScopeDTO, int>> logger,
-    Specification<ReadScopeEntity, int>? specification)
-    : EntityControllerBase<ReadScopeEntity, ReadScopeDTO, int>(queryService, logger)
-{
-    /// <inheritdoc />
-    protected override Specification<ReadScopeEntity, int>? GetExportSpecification() => specification;
-}
-
-/// <summary>A controller overriding both hooks, to pin down which one the reads follow.</summary>
-public sealed class BothHooksReadController(
-    IEntityQueryService<ReadScopeEntity, ReadScopeDTO, int> queryService,
-    ILogger<EntityControllerBase<ReadScopeEntity, ReadScopeDTO, int>> logger,
-    Specification<ReadScopeEntity, int>? asyncSpecification,
-    Specification<ReadScopeEntity, int>? syncSpecification)
-    : EntityControllerBase<ReadScopeEntity, ReadScopeDTO, int>(queryService, logger)
-{
-    /// <inheritdoc />
-    protected override ValueTask<Specification<ReadScopeEntity, int>?> GetReadSpecificationAsync(
-        CancellationToken cancellationToken) => ValueTask.FromResult(asyncSpecification);
-
-    /// <inheritdoc />
-    protected override Specification<ReadScopeEntity, int>? GetExportSpecification() => syncSpecification;
-}
-
 /// <summary>
 /// Query-service stand-in that honors the specification (and the lookup predicate) it is handed and
 /// records every one it sees, so a test can prove which scope reached which read.
@@ -411,27 +347,15 @@ public sealed class RecordingQueryService(params int[] ids)
     public List<Expression<Func<ReadScopeEntity, bool>>?> LookupPredicatesSeen { get; } = [];
 
     /// <inheritdoc />
-    public IEntityDTOMapper<ReadScopeEntity, ReadScopeDTO, int> DTOMapper => throw new NotSupportedException();
-
-    /// <inheritdoc />
     public Task<Result<PagedCollectionResult<object>>> GetAllAsync(
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<ReadScopeEntity, int>? specification = null,
-        Dictionary<string, (string Operator, string Value)>? filters = null,
-        string? sortColumn = null,
-        string? sortDirection = null,
-        string? fields = null,
-        int? pageNumber = null,
-        int? pageSize = null,
-        bool asTracking = false,
+        EntityListRequest<ReadScopeEntity, int> request,
         CancellationToken cancellationToken = default)
     {
-        SpecificationsSeen.Add(specification);
+        SpecificationsSeen.Add(request.Specification);
 
-        List<ReadScopeEntity> matching = Matching(specification);
-        int size = Math.Max(1, pageSize ?? matching.Count);
-        int page = Math.Max(1, pageNumber ?? 1);
+        List<ReadScopeEntity> matching = Matching(request.Specification);
+        int size = Math.Max(1, request.PageSize ?? matching.Count);
+        int page = Math.Max(1, request.PageNumber ?? 1);
 
         IReadOnlyCollection<object> items =
         [
@@ -443,19 +367,9 @@ public sealed class RecordingQueryService(params int[] ids)
     }
 
     /// <inheritdoc />
-    public Task<Result<PagedCollectionResult<object>>> GetAllAsync(
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<ReadScopeEntity, int>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-    /// <inheritdoc />
     public Task<Result<IReadOnlyCollection<BaseLookup<int>>>> GetAllForLookupAsync(
         string nameProperty,
         Expression<Func<ReadScopeEntity, bool>>? where = null,
-        bool asTracking = false,
         CancellationToken cancellationToken = default)
     {
         LookupPredicatesSeen.Add(where);
@@ -473,17 +387,12 @@ public sealed class RecordingQueryService(params int[] ids)
 
     /// <inheritdoc />
     public Task<Result<object>> GetByIdAsync(
-        int id,
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<ReadScopeEntity, int>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
+        EntityByIdRequest<ReadScopeEntity, int> request,
         CancellationToken cancellationToken = default)
     {
-        SpecificationsSeen.Add(specification);
+        SpecificationsSeen.Add(request.Specification);
 
-        ReadScopeEntity? row = Matching(specification).Find(candidate => candidate.Id == id);
+        ReadScopeEntity? row = Matching(request.Specification).Find(candidate => candidate.Id == request.Id);
 
         // A row the specification filtered out is simply absent from the query, which is the same
         // NotFound the real query service reports for an id that never existed.
@@ -491,17 +400,6 @@ public sealed class RecordingQueryService(params int[] ids)
             ? Result.Failure<object>(Error.NotFoundError("Test.NotFound", "Entity not found"))
             : Result.Success<object>(Dto(row)));
     }
-
-    /// <inheritdoc />
-    public Task<Result<ReadScopeEntity>> GetEntityByIdAsync(
-        string idValue,
-        string? idField = null,
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<ReadScopeEntity, int>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<bool> ExistsAsync(

@@ -5,9 +5,8 @@ namespace MMCA.Common.Testing.Architecture;
 /// scope its reads per caller. The attribute puts the inherited base reads behind one named output
 /// cache shared by every caller, so a read scope that depends on WHO is asking (an ownership
 /// specification, a per-user tenancy predicate) would store one caller's rows and serve them to the
-/// next. The read scope is set by overriding <c>EntityControllerBase.GetReadSpecificationAsync</c>, or
-/// <c>GetExportSpecification</c>, which the default read hook returns; an override of either on such a
-/// controller fails here until it is a reviewed entry in <see cref="ReviewedReadScopeOverrides"/>.
+/// next. The read scope is set by overriding <c>EntityControllerBase.GetReadSpecificationAsync</c>;
+/// an override of it on such a controller fails here until it is a reviewed entry in <see cref="ReviewedReadScopeOverrides"/>.
 /// <para>
 /// A reviewed entry is a controller whose scope varies by ROLE only, with every elevated role in the
 /// cache policy's bypass list (<c>AddPublicEndpointPolicy(name, expiration, bypassRoles, ...)</c>), so
@@ -28,8 +27,8 @@ public abstract class PublicCachedReadScopeTestsBase
     private const string PublicCachedReadsAttributeFullName = "MMCA.Common.API.Caching.PublicCachedReadsAttribute";
     private const string EntityControllerBaseFullName = "MMCA.Common.API.Controllers.EntityControllerBase`3";
 
-    /// <summary>The two hooks that set the read scope: the asynchronous one and the synchronous one it defaults to.</summary>
-    private static readonly string[] ReadScopeHookNames = ["GetReadSpecificationAsync", "GetExportSpecification"];
+    /// <summary>The hook that sets the read scope.</summary>
+    private const string ReadScopeHookName = "GetReadSpecificationAsync";
 
     /// <summary>The assemblies whose controllers are scanned.</summary>
     protected abstract IReadOnlyCollection<Assembly> TargetAssemblies { get; }
@@ -56,7 +55,7 @@ public abstract class PublicCachedReadScopeTestsBase
             .ToList();
 
         offenders.Should().BeEmpty(
-            "a [PublicCachedReads] controller serves its base reads from one output cache shared by every caller, so a read scope that depends on the caller would hand one caller's rows to another; override GetReadSpecificationAsync / GetExportSpecification only on a controller without the attribute, or list a reviewed role-only scope whose elevated roles bypass the cache in ReviewedReadScopeOverrides; overriding: {0}",
+            "a [PublicCachedReads] controller serves its base reads from one output cache shared by every caller, so a read scope that depends on the caller would hand one caller's rows to another; override GetReadSpecificationAsync only on a controller without the attribute, or list a reviewed role-only scope whose elevated roles bypass the cache in ReviewedReadScopeOverrides; overriding: {0}",
             string.Join("; ", offenders));
     }
 
@@ -134,11 +133,11 @@ public abstract class PublicCachedReadScopeTestsBase
         return false;
     }
 
-    // The most derived implementation of each hook is what a request runs; when it is declared anywhere
+    // The most derived implementation of the hook is what a request runs; when it is declared anywhere
     // other than EntityControllerBase itself, a type in the controller's chain overrode it.
     private static bool OverridesReadScopeHook(Type type) =>
         type.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-            .Where(method => ReadScopeHookNames.Contains(method.Name, StringComparer.Ordinal))
+            .Where(method => string.Equals(method.Name, ReadScopeHookName, StringComparison.Ordinal))
             .Any(method => method.DeclaringType is { } declaring && !IsEntityControllerBase(declaring));
 
     private static bool IsEntityControllerBase(Type type) =>

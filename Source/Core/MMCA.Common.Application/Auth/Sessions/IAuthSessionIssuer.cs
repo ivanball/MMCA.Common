@@ -8,8 +8,7 @@ namespace MMCA.Common.Application.Auth.Sessions;
 /// <summary>
 /// Issues, rotates and revokes the access/refresh token pair behind a signed-in device: it owns the
 /// multi-device <c>RefreshSession</c> rows (hashed at rest), the BR-205 rotation with BR-206 reuse
-/// detection, the per-user live-session cap, and the <c>sid</c>, <c>mfa</c> and <c>auth_time</c>
-/// claims stamped on the access token minted for a session.
+/// detection, and the per-user live-session cap.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -27,11 +26,8 @@ namespace MMCA.Common.Application.Auth.Sessions;
 public interface IAuthSessionIssuer
 {
     /// <summary>
-    /// The token service an app mints access tokens through. While the issuer is minting for a
-    /// session (<see cref="MintForSession(Guid, string?, DateTimeOffset?, Func{string})"/>), this instance appends that session's <c>sid</c> claim,
-    /// the <c>mfa</c> claim when a second factor verified, and the <c>auth_time</c> claim when a sign-in
-    /// instant is armed, to whatever claim set the app passes; at
-    /// any other time it is the plain registered <see cref="ITokenService"/>.
+    /// The token service access tokens are minted through. Under multi-tenancy it adds the tenant claim,
+    /// which the token service in the container does not.
     /// </summary>
     ITokenService TokenService { get; }
 
@@ -40,14 +36,18 @@ public interface IAuthSessionIssuer
     /// is full), persists it, and returns the token pair. The user's other sessions are untouched.
     /// </summary>
     /// <param name="userId">The authenticated user.</param>
-    /// <param name="mintAccessToken">Mints the access token for the new session's id.</param>
+    /// <param name="mintAccessToken">
+    /// Mints the access token, given the new session's id and the sign-in instant (opening a session is a
+    /// sign-in). A host whose tokens carry no <c>auth_time</c> has passkey registration and two-factor
+    /// enrollment refused, so both values belong in the token (<see cref="AccessTokenContext"/>).
+    /// </param>
     /// <param name="ipAddress">Optional client IP recorded on the session.</param>
     /// <param name="userAgent">Optional client user-agent recorded on the session.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The token pair, or the failure that prevented the session from opening.</returns>
     Task<Result<AuthenticationResponse>> IssueAsync(
         UserIdentifierType userId,
-        Func<Guid, string> mintAccessToken,
+        Func<Guid, DateTimeOffset, string> mintAccessToken,
         string? ipAddress,
         string? userAgent,
         CancellationToken cancellationToken);
@@ -81,35 +81,6 @@ public interface IAuthSessionIssuer
         string? ipAddress,
         string? userAgent,
         CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Runs <paramref name="mintAccessToken"/> with <see cref="TokenService"/> armed to stamp the
-    /// session's <c>sid</c> claim and, when not null, the <c>mfa</c> claim. Equivalent to the overload
-    /// below with no <c>authenticatedAt</c>, so inside <see cref="IssueAsync"/> it stamps that sign-in's
-    /// <c>auth_time</c> too.
-    /// </summary>
-    /// <param name="sessionId">The refresh session the token is being minted for.</param>
-    /// <param name="multiFactorMethod">The second-factor method that verified, or null for none.</param>
-    /// <param name="mintAccessToken">Mints the token through <see cref="TokenService"/>.</param>
-    /// <returns>The signed access token.</returns>
-    string MintForSession(Guid sessionId, string? multiFactorMethod, Func<string> mintAccessToken);
-
-    /// <summary>
-    /// Runs <paramref name="mintAccessToken"/> like <see cref="MintForSession(Guid, string?, Func{string})"/>,
-    /// also stamping the <c>auth_time</c> claim: <paramref name="authenticatedAt"/> when given (a refresh
-    /// carrying the presented token's sign-in instant over unchanged), otherwise the instant of the sign-in
-    /// <see cref="IssueAsync"/> is opening, and none outside it.
-    /// </summary>
-    /// <param name="sessionId">The refresh session the token is being minted for.</param>
-    /// <param name="multiFactorMethod">The second-factor method that verified, or null for none.</param>
-    /// <param name="authenticatedAt">The sign-in instant to carry over, or null.</param>
-    /// <param name="mintAccessToken">Mints the token through <see cref="TokenService"/>.</param>
-    /// <returns>The signed access token.</returns>
-    /// <remarks>
-    /// An implementation that mints no <c>auth_time</c> leaves passkey registration and two-factor
-    /// enrollment (which require one) refused on its host, so every implementation stamps it.
-    /// </remarks>
-    string MintForSession(Guid sessionId, string? multiFactorMethod, DateTimeOffset? authenticatedAt, Func<string> mintAccessToken);
 
     /// <summary>
     /// Signs one device out: revokes the live session behind <paramref name="refreshToken"/> when it

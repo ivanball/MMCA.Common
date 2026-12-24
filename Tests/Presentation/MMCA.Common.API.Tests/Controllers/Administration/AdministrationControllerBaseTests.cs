@@ -62,7 +62,7 @@ public sealed class AdministrationControllerBaseTests
     [InlineData(false)]
     public async Task LockAndUnlock_DispatchTheMatchingIntent(bool locked)
     {
-        _users.Setup(x => x.SetLockedAsync(TargetUserId, locked, It.IsAny<CancellationToken>()))
+        _users.Setup(x => x.SetLockedAsync(It.IsAny<ClaimsPrincipal>(), TargetUserId, locked, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
         var sut = CreateUsersController();
 
@@ -71,14 +71,14 @@ public sealed class AdministrationControllerBaseTests
             : await sut.UnlockAsync(TargetUserId);
 
         result.Should().BeOfType<NoContentResult>();
-        _users.Verify(x => x.SetLockedAsync(TargetUserId, locked, It.IsAny<CancellationToken>()), Times.Once);
+        _users.Verify(x => x.SetLockedAsync(It.IsAny<ClaimsPrincipal>(), TargetUserId, locked, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task SetRolesAsync_ReplacesTheWholeRoleSet()
     {
         string[] roles = ["Admin", "Member"];
-        _users.Setup(x => x.SetRolesAsync(TargetUserId, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
+        _users.Setup(x => x.SetRolesAsync(It.IsAny<ClaimsPrincipal>(), TargetUserId, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
         var sut = CreateUsersController();
 
@@ -86,7 +86,7 @@ public sealed class AdministrationControllerBaseTests
 
         result.Should().BeOfType<NoContentResult>();
         _users.Verify(
-            x => x.SetRolesAsync(TargetUserId, It.Is<IReadOnlyList<string>>(r => r.Count == 2), It.IsAny<CancellationToken>()),
+            x => x.SetRolesAsync(It.IsAny<ClaimsPrincipal>(), TargetUserId, It.Is<IReadOnlyList<string>>(r => r.Count == 2), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -94,44 +94,43 @@ public sealed class AdministrationControllerBaseTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task LockAndUnlock_OnTheCallersOwnAccount_AreForbiddenAndNeverReachTheService(bool locked)
+    public async Task LockAndUnlock_OnTheCallersOwnAccount_AreForbiddenAndChangeNothing(bool locked)
     {
-        var sut = CreateUsersController(CallerPrincipal(TargetUserId));
+        var accounts = new AdministeredAccounts(TargetUserId);
+        var sut = CreateUsersController(CallerPrincipal(TargetUserId), accounts.Service());
 
         ActionResult result = locked
             ? await sut.LockAsync(TargetUserId)
             : await sut.UnlockAsync(TargetUserId);
 
         AssertSelfRefusal(result);
-        _users.Verify(
-            x => x.SetLockedAsync(It.IsAny<UserIdentifierType>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+        accounts.Applied.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task SetRolesAsync_OnTheCallersOwnAccount_IsForbiddenAndNeverReachesTheService()
+    public async Task SetRolesAsync_OnTheCallersOwnAccount_IsForbiddenAndChangesNothing()
     {
-        var sut = CreateUsersController(CallerPrincipal(TargetUserId));
+        var accounts = new AdministeredAccounts(TargetUserId);
+        var sut = CreateUsersController(CallerPrincipal(TargetUserId), accounts.Service());
 
         ActionResult result = await sut.SetRolesAsync(TargetUserId, new SetUserRolesRequest(["Member"]));
 
         AssertSelfRefusal(result);
-        _users.Verify(
-            x => x.SetRolesAsync(It.IsAny<UserIdentifierType>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+        accounts.Applied.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task LockAsync_BySignedInCallerOnAnotherAccount_StillLocks()
+    public async Task LockAsync_BySignedInCallerOnAnotherAccount_LocksWithTheCallerAsTheActor()
     {
-        _users.Setup(x => x.SetLockedAsync(TargetUserId, true, It.IsAny<CancellationToken>()))
+        var caller = CallerPrincipal(7);
+        _users.Setup(x => x.SetLockedAsync(caller, TargetUserId, true, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
-        var sut = CreateUsersController(CallerPrincipal(7));
+        var sut = CreateUsersController(caller, _users.Object);
 
         ActionResult result = await sut.LockAsync(TargetUserId);
 
         result.Should().BeOfType<NoContentResult>();
-        _users.Verify(x => x.SetLockedAsync(TargetUserId, true, It.IsAny<CancellationToken>()), Times.Once);
+        _users.Verify(x => x.SetLockedAsync(caller, TargetUserId, true, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     // ── Roles ──
@@ -372,8 +371,10 @@ public sealed class AdministrationControllerBaseTests
     private TestUsersAdminController CreateUsersController() =>
         new(_users.Object) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
 
-    private TestUsersAdminController CreateUsersController(ClaimsPrincipal user) =>
-        new(_users.Object)
+    private static TestUsersAdminController CreateUsersController(
+        ClaimsPrincipal user,
+        IUserAdministrationService<TestUserDto> service) =>
+        new(service)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = user } }
         };

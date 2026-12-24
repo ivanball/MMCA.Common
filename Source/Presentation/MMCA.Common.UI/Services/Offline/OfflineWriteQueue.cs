@@ -27,8 +27,8 @@ namespace MMCA.Common.UI.Services.Offline;
 /// is a transport failure, a timeout, or an unavailable, too-many-requests or unauthorized error keeps
 /// the entry with one more attempt and stops the pass, since every later write would fail the same
 /// way; so does a handler that throws a transport fault (<see cref="HttpRequestException"/> or
-/// <see cref="IOException"/>). An unexpected error (a 500, and every 5xx the reader does not
-/// name, 502 and 504 included), and a handler that throws anything else, keeps the entry with one
+/// <see cref="IOException"/>). An unexpected error (a 500, and every 5xx the reader does not name),
+/// a 409 marked <see cref="IdempotentRequestInFlight"/>, and any other handler throw keep the entry with one
 /// more attempt but CONTINUES the pass, so one write the server or its handler keeps failing never
 /// holds back the writes behind it; nothing is discarded by attempt count,
 /// <see cref="OfflineWriteQueueOptions.MaxAge"/> bounds it. A commit with an unknown
@@ -273,7 +273,7 @@ public sealed partial class OfflineWriteQueue : IOfflineWriteQueue, IDisposable
     /// Sorts a handler result into what the pass does with its entry. The order is the contract: a
     /// commit with an unknown outcome settles before anything could keep it (it is a 500, so it would
     /// otherwise read as unexpected); a failure that would fail every later write too stops the pass
-    /// before the per-write unexpected case; both run before the conflict check.
+    /// before the per-write unexpected case; both run before the conflict check, as a marked in-flight 409 must.
     /// </summary>
     private static ReplayVerdict Classify(Result result)
     {
@@ -292,7 +292,7 @@ public sealed partial class OfflineWriteQueue : IOfflineWriteQueue, IDisposable
             return ReplayVerdict.KeepAndStop;
         }
 
-        if (result.Errors.Any(error => error.Type == ErrorType.Unexpected))
+        if (result.Errors.Any(error => error.Type == ErrorType.Unexpected) || IdempotentRequestInFlight.Is(result))
         {
             return ReplayVerdict.KeepAndContinue;
         }

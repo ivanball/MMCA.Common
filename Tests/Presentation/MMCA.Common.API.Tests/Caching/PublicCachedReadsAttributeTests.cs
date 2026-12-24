@@ -28,7 +28,6 @@ using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.UseCases.Crud;
 using MMCA.Common.Domain.Entities;
-using MMCA.Common.Domain.Specifications;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.DTOs;
 using Moq;
@@ -281,14 +280,7 @@ public sealed class PublicCachedReadsAttributeTests
     {
         var queryService = new Mock<IEntityQueryService<AuthReadsEntity, PublicReadsDto, int>>();
         queryService
-            .Setup(q => q.GetByIdAsync(
-                It.IsAny<int>(),
-                It.IsAny<bool>(),
-                It.IsAny<bool>(),
-                It.IsAny<Specification<AuthReadsEntity, int>?>(),
-                It.IsAny<string?>(),
-                It.IsAny<bool>(),
-                It.IsAny<CancellationToken>()))
+            .Setup(q => q.GetByIdAsync(It.IsAny<EntityByIdRequest<AuthReadsEntity, int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<object>(new PublicReadsDto { Id = 1 }));
 
         await using WebApplication app = await CreateAuthenticatedHostAsync(queryService.Object);

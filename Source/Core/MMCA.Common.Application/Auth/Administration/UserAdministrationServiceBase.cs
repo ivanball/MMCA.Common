@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.Application.Auth.SoftDeletedUsers;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
@@ -58,12 +59,14 @@ namespace MMCA.Common.Application.Auth.Administration;
 /// Writes and clears the soft-deleted user marker that blocks the account's issued access tokens.
 /// <c>AddApplication</c> registers it.
 /// </param>
+/// <param name="rules">What the actor may do to the account. <c>AddApplication</c> registers it.</param>
 /// <param name="logger">Receives one line per administrative change and the marker-failure warnings.</param>
 public abstract partial class UserAdministrationServiceBase<TUser, TUserDto>(
     IUnitOfWork unitOfWork,
     IRefreshSessionStore refreshSessions,
     TimeProvider timeProvider,
     ISoftDeletedUserMarkerWriter markerWriter,
+    UserAdministrationRules rules,
     ILogger logger) : IUserAdministrationService<TUserDto>
     where TUser : AuditableAggregateRootEntity<UserIdentifierType>
 {
@@ -89,33 +92,27 @@ public abstract partial class UserAdministrationServiceBase<TUser, TUserDto>(
     }
 
     /// <inheritdoc />
-    /// <remarks>Reads the account the way <see cref="GetAsync"/> does and returns <see cref="GetRole"/>.</remarks>
-    public async Task<Result<string>> GetRoleAsync(
-        UserIdentifierType userId,
-        CancellationToken cancellationToken = default)
-    {
-        var user = await unitOfWork
-            .GetReadRepository<TUser, UserIdentifierType>()
-            .GetByIdAsync(userId, cancellationToken)
-            .ConfigureAwait(false);
-
-        return user is null
-            ? Result.Failure<string>(NotFound(nameof(GetRoleAsync)))
-            : Result.Success(GetRole(user));
-    }
-
-    /// <inheritdoc />
     /// <remarks>
-    /// Loads the account (not found otherwise), applies the state through <see cref="ApplyLockState"/>
+    /// Refuses the actor's own account, loads the account (not found otherwise), refuses one whose role
+    /// grants more than the actor holds, applies the state through <see cref="ApplyLockState"/>
     /// (whose failure is returned before anything is saved), saves, then on a lock writes the
     /// soft-deleted user marker and revokes the live refresh sessions; on an unlock of an account
     /// that was locked it clears the marker.
     /// </remarks>
     public async Task<Result> SetLockedAsync(
+        ClaimsPrincipal actor,
         UserIdentifierType userId,
         bool locked,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(actor);
+
+        var ownAccount = UserAdministrationRules.CheckNotOwnAccount(actor, userId);
+        if (ownAccount.IsFailure)
+        {
+            return ownAccount;
+        }
+
         var user = await unitOfWork
             .GetRepository<TUser, UserIdentifierType>()
             .GetByIdAsync(userId, cancellationToken)
@@ -123,6 +120,12 @@ public abstract partial class UserAdministrationServiceBase<TUser, TUserDto>(
         if (user is null)
         {
             return Result.Failure(NotFound(nameof(SetLockedAsync)));
+        }
+
+        var ceiling = rules.CheckPrivilegeCeiling(actor, GetRole(user));
+        if (ceiling.IsFailure)
+        {
+            return ceiling;
         }
 
         var wasLocked = IsLocked(user);
@@ -160,32 +163,50 @@ public abstract partial class UserAdministrationServiceBase<TUser, TUserDto>(
 
     /// <inheritdoc />
     /// <remarks>
-    /// Refuses anything but exactly one role (<see cref="CreateExactlyOneRoleError"/>), validates the
-    /// requested role (<see cref="ValidateRequestedRole"/>) before the account is loaded, loads the
-    /// account (not found otherwise), applies the role (<see cref="ApplyRole"/>), and returns success
-    /// with nothing saved when the stored role (<see cref="GetRole"/>) did not change. A change is
-    /// saved; the live refresh sessions are left alone, since the next refresh mints from the new role.
+    /// Refuses the actor's own account and anything but exactly one role
+    /// (<see cref="CreateExactlyOneRoleError"/>), loads the account, and applies the
+    /// <see cref="UserAdministrationRules"/> to the requested role and to the one the account holds. An
+    /// invalid role (<see cref="ValidateRequestedRole"/>) is named ahead of a missing account. It then
+    /// applies the role (<see cref="ApplyRole"/>), and returns success with nothing saved when the stored
+    /// role (<see cref="GetRole"/>) did not change. A change is saved; the live refresh sessions are left
+    /// alone, since the next refresh mints from the new role.
     /// </remarks>
     public async Task<Result> SetRolesAsync(
+        ClaimsPrincipal actor,
         UserIdentifierType userId,
         IReadOnlyList<string> roles,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(actor);
+
+        var ownAccount = UserAdministrationRules.CheckNotOwnAccount(actor, userId);
+        if (ownAccount.IsFailure)
+        {
+            return ownAccount;
+        }
+
         if (roles is not [var requestedRole])
         {
             return Result.Failure(CreateExactlyOneRoleError());
-        }
-
-        var validation = ValidateRequestedRole(requestedRole);
-        if (validation.IsFailure)
-        {
-            return Result.Failure(validation.Errors);
         }
 
         var user = await unitOfWork
             .GetRepository<TUser, UserIdentifierType>()
             .GetByIdAsync(userId, cancellationToken)
             .ConfigureAwait(false);
+
+        var allowed = await CheckRoleChangeAsync(actor, userId, user, requestedRole, cancellationToken).ConfigureAwait(false);
+        if (allowed.IsFailure)
+        {
+            return allowed;
+        }
+
+        var validation = ValidateRequestedRole(requestedRole);
+        if (validation.IsFailure)
+        {
+            return validation;
+        }
+
         if (user is null)
         {
             return Result.Failure(NotFound(nameof(SetRolesAsync)));
@@ -252,8 +273,7 @@ public abstract partial class UserAdministrationServiceBase<TUser, TUserDto>(
     protected abstract Result ApplyRole(TUser user, string role);
 
     /// <summary>
-    /// Validates the requested role before the account is loaded (default: accepted, leaving the
-    /// check to <see cref="ApplyRole"/>). Override it when an unknown role must be refused ahead of
+    /// Validates the requested role (default: accepted, leaving the check to <see cref="ApplyRole"/>). Override it when an unknown role must be refused ahead of
     /// the not-found answer; the failure's errors are returned to the caller.
     /// </summary>
     /// <param name="role">The one requested role, as sent.</param>
@@ -286,6 +306,28 @@ public abstract partial class UserAdministrationServiceBase<TUser, TUserDto>(
             LockMarkerNotWrittenCode,
             "The account is locked and signed out, but its current access tokens could not be revoked. Try locking it again.",
             nameof(SetLockedAsync));
+
+    // A missing account has no role to protect and no second factor to ask for: the caller answers
+    // with the invalid role or the missing account.
+    private async Task<Result> CheckRoleChangeAsync(
+        ClaimsPrincipal actor,
+        UserIdentifierType userId,
+        TUser? user,
+        string requestedRole,
+        CancellationToken cancellationToken)
+    {
+        var requested = rules.CheckPrivilegeCeiling(actor, requestedRole);
+        if (requested.IsFailure || user is null)
+        {
+            return requested;
+        }
+
+        var held = rules.CheckPrivilegeCeiling(actor, GetRole(user));
+
+        return held.IsFailure
+            ? held
+            : await rules.CheckSecondFactorAsync(userId, requestedRole, cancellationToken).ConfigureAwait(false);
+    }
 
     private async Task<bool> WriteMarkerAsync(UserIdentifierType userId, CancellationToken cancellationToken)
     {

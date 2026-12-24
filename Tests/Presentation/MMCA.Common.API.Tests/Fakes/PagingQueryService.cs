@@ -63,9 +63,6 @@ public sealed class PagingQueryService : IEntityQueryService<PagingEntity, Pagin
     public Result<KeysetCollectionResult<EntityChange<PagingDTO, int>>> ChangeFeedResult { get; set; } =
         Result.Success(new KeysetCollectionResult<EntityChange<PagingDTO, int>>([], nextCursor: null));
 
-    /// <inheritdoc />
-    public IEntityDTOMapper<PagingEntity, PagingDTO, int> DTOMapper => throw new NotSupportedException();
-
     /// <summary>Records the call and returns <see cref="CursorResult"/>.</summary>
     /// <param name="request">The keyset request.</param>
     /// <param name="specification">The read scope.</param>
@@ -100,53 +97,18 @@ public sealed class PagingQueryService : IEntityQueryService<PagingEntity, Pagin
 
     /// <inheritdoc />
     public Task<Result<PagedCollectionResult<object>>> GetAllAsync(
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<PagingEntity, int>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<Result<PagedCollectionResult<object>>> GetAllAsync(
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<PagingEntity, int>? specification = null,
-        Dictionary<string, (string Operator, string Value)>? filters = null,
-        string? sortColumn = null,
-        string? sortDirection = null,
-        string? fields = null,
-        int? pageNumber = null,
-        int? pageSize = null,
-        bool asTracking = false,
+        EntityListRequest<PagingEntity, int> request,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<Result<IReadOnlyCollection<BaseLookup<int>>>> GetAllForLookupAsync(
         string nameProperty,
         Expression<Func<PagingEntity, bool>>? where = null,
-        bool asTracking = false,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<Result<PagingEntity>> GetEntityByIdAsync(
-        string idValue,
-        string? idField = null,
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<PagingEntity, int>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<Result<object>> GetByIdAsync(
-        int id,
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<PagingEntity, int>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
+        EntityByIdRequest<PagingEntity, int> request,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     /// <inheritdoc />

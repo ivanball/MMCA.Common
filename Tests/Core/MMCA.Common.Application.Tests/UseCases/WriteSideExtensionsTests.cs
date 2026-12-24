@@ -1,4 +1,5 @@
-﻿using AwesomeAssertions;
+using System.Reflection;
+using AwesomeAssertions;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
@@ -169,15 +170,18 @@ public sealed class MutationContextHandlerTests
     }
 
     [Fact]
-    public async Task AHandlerThatOverridesNeitherMutateOverload_FailsLoudly()
+    public void EveryMutateHook_HasOneVersion_AndTheMutationIsAbstract()
     {
-        SetupLoad(new OrderAggregate { Id = 3 });
-        var sut = new TestNoMutationHandler(_unitOfWork.Object);
+        string[] names = ["MutateAsync", "LoadAsync", "LogMutated", "OnMutatedAsync"];
+        var hooks = typeof(MutateEntityHandlerCore<,,>)
+            .GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+            .Where(method => names.Contains(method.Name, StringComparer.Ordinal))
+            .ToList();
 
-        Func<Task> act = () => sut.HandleAsync(new RenameOrderCommand(3, "renamed", null));
-
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*MutateAsync*");
+        hooks.Select(hook => hook.Name).Should().BeEquivalentTo(names);
+        hooks.Should().OnlyContain(hook => hook.GetParameters().Any(parameter => parameter.ParameterType == typeof(MutationContext)));
+        hooks.Single(hook => string.Equals(hook.Name, "MutateAsync", StringComparison.Ordinal)).IsAbstract
+            .Should().BeTrue("a handler that forgets its mutation must not compile, instead of throwing on its first request");
     }
 }
 
@@ -679,13 +683,7 @@ public sealed class TestSkippingRenameHandler(IUnitOfWork unitOfWork, List<strin
         return Task.FromResult(Result.Success());
     }
 
-    protected override void LogMutated(OrderAggregate entity, RenameOrderCommand command) => calls.Add("log");
-}
-
-public sealed class TestNoMutationHandler(IUnitOfWork unitOfWork)
-    : MutateEntityHandlerBase<RenameOrderCommand, OrderAggregate, int>(unitOfWork)
-{
-    protected override int EntityId(RenameOrderCommand command) => command.Id;
+    protected override void LogMutated(OrderAggregate entity, RenameOrderCommand command, MutationContext context) => calls.Add("log");
 }
 
 public sealed class TestRetryingRenameHandler(IUnitOfWork unitOfWork, IUnitOfWork retryUnitOfWork)
@@ -698,6 +696,7 @@ public sealed class TestRetryingRenameHandler(IUnitOfWork unitOfWork, IUnitOfWor
     protected override Task<Result> MutateAsync(
         OrderAggregate entity,
         RenameOrderCommand command,
+        MutationContext context,
         CancellationToken cancellationToken) =>
         Task.FromResult(entity.Rename(command.Name));
 

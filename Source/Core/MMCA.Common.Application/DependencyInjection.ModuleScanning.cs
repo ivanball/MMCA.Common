@@ -6,6 +6,7 @@ using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.UseCases.Crud;
+using MMCA.Common.Application.UseCases.Crud.Scoping;
 using MMCA.Common.Application.Validation;
 using MMCA.Common.DependencyInjection;
 
@@ -18,7 +19,7 @@ public static partial class DependencyInjection
         /// <summary>
         /// Scans a module assembly and registers all domain and integration event handlers, DTO
         /// mappers and projectors, request mappers, update appliers (request and command-aware),
-        /// command/query handlers, and FluentValidation validators found within it.
+        /// command/query handlers, row scope providers, and FluentValidation validators found within it.
         /// This is the standard convention-based registration that every module calls.
         /// </summary>
         /// <typeparam name="TAssemblyMarker">A type in the module's Application assembly (typically <c>ClassReference</c>).</typeparam>
@@ -34,7 +35,7 @@ public static partial class DependencyInjection
         /// <summary>
         /// Scans a module assembly and registers all domain and integration event handlers, DTO
         /// mappers and projectors, request mappers, update appliers (request and command-aware),
-        /// command/query handlers, and FluentValidation validators found within it.
+        /// command/query handlers, row scope providers, and FluentValidation validators found within it.
         /// Assembly-typed overload of <see cref="ScanModuleApplicationServices{TAssemblyMarker}"/>, for
         /// callers that hold an <see cref="Assembly"/> rather than a marker type
         /// (composition helpers, host wiring driven by configuration).
@@ -80,6 +81,10 @@ public static partial class DependencyInjection
             services.AddAssignableTypes(moduleAssembly, typeof(ICommandHandler<,>), ScanRegistration.ImplementedInterfaces, ServiceLifetime.Scoped);
 
             services.AddAssignableTypes(moduleAssembly, typeof(IQueryHandler<,>), ScanRegistration.ImplementedInterfaces, ServiceLifetime.Scoped);
+
+            // A scope provider that is declared and not registered scopes nothing, silently: its entity's
+            // reads and writes then serve every row. Scanning registers it by being written.
+            services.AddAssignableTypes(moduleAssembly, typeof(IEntityScopeProvider<,>), ScanRegistration.ImplementedInterfaces, ServiceLifetime.Scoped);
 
             services.AddValidatorsFromAssembly(moduleAssembly);
 

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using MMCA.Common.Application.Auth.Sessions;
 using MMCA.Common.Application.Auth.TwoFactor;
 using MMCA.Common.Application.Extensions;
@@ -30,7 +31,7 @@ public abstract partial class AuthenticationServiceBase<TUser>
 
         // Extract claims from the expired JWT — signature validation still applies,
         // only the lifetime check is skipped.
-        var principal = TokenService.GetPrincipalFromExpiredToken(request.AccessToken);
+        var principal = sessionIssuer.TokenService.GetPrincipalFromExpiredToken(request.AccessToken);
         if (principal is null)
         {
             return Result.Failure<AuthenticationResponse>(
@@ -65,29 +66,23 @@ public abstract partial class AuthenticationServiceBase<TUser>
         // skipped), so this is the framework's own assertion coming back rather than caller input.
         // Dropping it instead would quietly demote a signed-in session every fifteen minutes and make
         // every role that requires a second factor unreachable without a fresh sign-in.
-        _multiFactorMethod = principal.FindMultiFactorMethod();
+        var multiFactorMethod = principal.FindMultiFactorMethod();
 
         // The sign-in instant rides the rotation the same way, and unchanged: a refresh is not a sign-in,
         // so a stolen refresh token cannot make its session look recently signed in (ADR-139). A token
         // with no auth_time (minted before the claim shipped) rotates into one with none.
-        _authenticatedAt = principal.FindAuthTime();
-        try
-        {
-            // The issuer resolves the presented token (reuse detection included) and mints the
-            // successor's access token through the hook, so the new `sid` follows the rotation.
-            return await sessionIssuer.RotateAsync(
-                user.Id,
-                request.RefreshToken,
-                sessionId => CreateAccessTokenForSession(user, sessionId),
-                ipAddress,
-                userAgent,
-                cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            _multiFactorMethod = null;
-            _authenticatedAt = null;
-        }
+        var authenticatedAt = principal.FindAuthTime();
+        var displayName = await GetDisplayNameAsync(user, cancellationToken).ConfigureAwait(false);
+
+        // The issuer resolves the presented token (reuse detection included) and mints the
+        // successor's access token through the hook, so the new `sid` follows the rotation.
+        return await sessionIssuer.RotateAsync(
+            user.Id,
+            request.RefreshToken,
+            sessionId => CreateAccessToken(user, new AccessTokenContext(sessionId, displayName, multiFactorMethod, authenticatedAt)),
+            ipAddress,
+            userAgent,
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -207,7 +202,7 @@ public abstract partial class AuthenticationServiceBase<TUser>
             }
         }
 
-        return await IssueTokensCoreAsync(user, ipAddress, userAgent, cancellationToken).ConfigureAwait(false);
+        return await IssueTokensCoreAsync(user, multiFactorMethod: null, ipAddress, userAgent, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -216,48 +211,58 @@ public abstract partial class AuthenticationServiceBase<TUser>
     /// link, a passkey). Refuses a service account.
     /// </summary>
     /// <param name="user">The authenticated user.</param>
+    /// <param name="multiFactorMethod">The second-factor method that verified for this request, or null for none.</param>
     /// <param name="ipAddress">Optional client IP recorded on the new session.</param>
     /// <param name="userAgent">Optional client user-agent recorded on the new session.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The token pair, or the service-account refusal.</returns>
-    private Task<Result<AuthenticationResponse>> IssueTokensCoreAsync(
+    private async Task<Result<AuthenticationResponse>> IssueTokensCoreAsync(
         TUser user,
+        string? multiFactorMethod,
         string? ipAddress,
         string? userAgent,
         CancellationToken cancellationToken)
     {
         if (user.IsServiceAccount)
         {
-            return Task.FromResult(Result.Failure<AuthenticationResponse>(
-                Error.Unauthorized("Auth.InvalidCredentials", "Invalid email or password.", nameof(IssueTokensAsync))));
+            return Result.Failure<AuthenticationResponse>(
+                Error.Unauthorized("Auth.InvalidCredentials", "Invalid email or password.", nameof(IssueTokensAsync)));
         }
 
-        return sessionIssuer.IssueAsync(
+        var displayName = await GetDisplayNameAsync(user, cancellationToken).ConfigureAwait(false);
+
+        return await sessionIssuer.IssueAsync(
             user.Id,
-            sessionId => CreateAccessTokenForSession(user, sessionId),
+            (sessionId, signedInAt) => CreateAccessToken(user, new AccessTokenContext(sessionId, displayName, multiFactorMethod, signedInAt)),
             ipAddress,
             userAgent,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Mints the access token for a specific refresh session, so the token can name the device it
-    /// belongs to (the standard <c>sid</c> claim).
+    /// Mints an access token for the user's address, with the display name and the session claims
+    /// (<c>sid</c>, <c>mfa</c>, <c>auth_time</c>) of <paramref name="context"/> beside the app's own claims.
+    /// This class exposes no token service, so an app that mints here cannot leave those claims out.
     /// </summary>
-    /// <remarks>
-    /// The default stamps the claim without the app hook participating: the issuer arms
-    /// <see cref="TokenService"/> for the duration of the <see cref="CreateAccessToken"/> call
-    /// (<see cref="IAuthSessionIssuer.MintForSession(Guid, string?, DateTimeOffset?, Func{string})"/>), and the wrapper appends <c>sid</c>, plus
-    /// <c>mfa</c> when this request verified a second factor and <c>auth_time</c> (the sign-in instant, carried
-    /// over unchanged on a refresh), to whatever claim set the app passed.
-    /// Doing it there rather than by changing <see cref="CreateAccessToken"/>'s signature is what makes
-    /// the claims additive: every existing subclass keeps compiling and emits them with no edit.
-    /// Override this method instead of relying on the wrapper if an app mints from its own
-    /// token-service reference.
-    /// </remarks>
-    /// <param name="user">The authenticated user.</param>
-    /// <param name="sessionId">The refresh session the token is being minted for.</param>
+    /// <param name="user">The user the token is minted from.</param>
+    /// <param name="role">The user's role, as the app names it.</param>
+    /// <param name="context">The context <see cref="CreateAccessToken"/> was given.</param>
+    /// <param name="additionalClaims">The app's own claims, if any.</param>
     /// <returns>The signed access token.</returns>
-    protected virtual string CreateAccessTokenForSession(TUser user, Guid sessionId) =>
-        sessionIssuer.MintForSession(sessionId, _multiFactorMethod, _authenticatedAt, () => CreateAccessToken(user));
+    protected string MintAccessToken(
+        TUser user,
+        string role,
+        AccessTokenContext context,
+        IEnumerable<Claim>? additionalClaims = null)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(context);
+
+        return sessionIssuer.TokenService.GenerateAccessToken(
+            user.Id,
+            user.Email.Value,
+            role,
+            context.DisplayName,
+            [.. additionalClaims ?? [], .. context.ToClaims()]);
+    }
 }

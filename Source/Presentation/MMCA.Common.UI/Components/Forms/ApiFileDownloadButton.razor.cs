@@ -67,6 +67,25 @@ public partial class ApiFileDownloadButton
     public string? AriaLabel { get; set; }
 
     /// <summary>
+    /// Visible text. When set, the control is an outlined text button with the icon in front instead of
+    /// an icon-only button.
+    /// </summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>Text shown instead of <see cref="Label"/> while the client-side fetch runs. Defaults to <see cref="Label"/>.</summary>
+    [Parameter]
+    public string? BusyLabel { get; set; }
+
+    /// <summary>
+    /// Whether the client-side fetch saves the file under the name the response suggests, with
+    /// <see cref="FileName"/> as the fallback. The suggested name is reduced to a bare file name too.
+    /// Defaults to <see langword="false"/>.
+    /// </summary>
+    [Parameter]
+    public bool UseServerFileName { get; set; }
+
+    /// <summary>
     /// Toast shown on a native head when no share surface accepted the file. Defaults to the
     /// localized generic sentence.
     /// </summary>
@@ -161,14 +180,19 @@ public partial class ApiFileDownloadButton
                 return;
             }
 
-            var bytes = await FetchAsync();
-            if (bytes is null)
+            var file = await FetchAsync();
+            if (file is null)
             {
                 WarnDownloadFailed();
                 return;
             }
 
-            if (!await FileSaver.SaveAsync(safeName, ContentType, bytes, ShareTitle))
+            if (UseServerFileName)
+            {
+                safeName = SafeFileName.Reduce(file.FileName) ?? safeName;
+            }
+
+            if (!await FileSaver.SaveAsync(safeName, ContentType, file.Content, ShareTitle))
             {
                 // No surface took the file: no share target accepted it, the browser circuit is gone,
                 // or the head registered no saver.
@@ -211,11 +235,11 @@ public partial class ApiFileDownloadButton
     /// renews (or ends) the session this page holds.
     /// </summary>
     /// <returns>
-    /// The payload, or <see langword="null"/> on any failure: an error status, a transport fault or
+    /// The file, or <see langword="null"/> on any failure: an error status, a transport fault or
     /// timeout, or a body larger than <see cref="MaxBytes"/> (refused from <c>Content-Length</c> before
     /// any body byte is read, or while a chunked body is copied).
     /// </returns>
-    private async Task<byte[]?> FetchAsync()
+    private async Task<ApiFile?> FetchAsync()
     {
         using var client = HttpClientFactory.CreateClient(HttpClientName);
         var tokenStorage = RequiresAuthentication ? Services.GetService<ITokenStorageService>() : null;
@@ -226,7 +250,7 @@ public partial class ApiFileDownloadButton
             tokenStorage,
             MaxBytes);
 
-        return file.IsSuccess ? file.Value!.Content : null;
+        return file.IsSuccess ? file.Value : null;
     }
 
     private void WarnDownloadFailed() => Toast.Warning(FailureMessage ?? L["Snackbar.DownloadFailed"].Value);

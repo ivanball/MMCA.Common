@@ -316,7 +316,10 @@ public sealed class RegistrationGateService<TUser>(
     protected override Result<TUser> CreateUser(RegisterRequest request, byte[] passwordHash, byte[] passwordSalt) =>
         Result.Success(createUser());
 
-    protected override string CreateAccessToken(TUser user)
+    protected override Task<string> GetDisplayNameAsync(TUser user, CancellationToken cancellationToken) =>
+        Task.FromResult("Test User");
+
+    protected override string CreateAccessToken(TUser user, AccessTokenContext context)
     {
         AccessTokensMinted++;
         return string.Create(CultureInfo.InvariantCulture, $"access-{user.Id}");

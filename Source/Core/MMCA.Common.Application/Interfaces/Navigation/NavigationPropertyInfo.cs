@@ -26,16 +26,3 @@ public sealed record class NavigationPropertyInfo(
     Type DeclaringEntityType,
     Type TargetEntityType
 );
-
-/// <summary>
-/// Categorizes navigation properties into supported (EF Core .Include()) and unsupported
-/// (manual loading) groups based on data source capabilities.
-/// </summary>
-public interface INavigationMetadata
-{
-    /// <summary>Navigations that can be loaded via EF Core <c>.Include()</c> (same data source).</summary>
-    IReadOnlyList<NavigationPropertyInfo> SupportedIncludes { get; }
-
-    /// <summary>Navigations that require manual batch loading (cross data source).</summary>
-    IReadOnlyList<NavigationPropertyInfo> UnsupportedIncludes { get; }
-}

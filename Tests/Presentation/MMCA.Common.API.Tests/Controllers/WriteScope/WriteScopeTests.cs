@@ -10,7 +10,6 @@ using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.Settings;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Application.UseCases.Crud;
-using MMCA.Common.Domain.Interfaces;
 using MMCA.Common.Domain.Specifications;
 using MMCA.Common.Shared.Abstractions;
 using Moq;
@@ -51,12 +50,7 @@ public sealed class WriteScopeTests
     private void SetupScopedLookup(bool found) =>
         _queryServiceMock
             .Setup(q => q.GetByIdAsync(
-                It.IsAny<int>(),
-                It.IsAny<bool>(),
-                It.IsAny<bool>(),
-                It.IsNotNull<ISpecification<TestAggregateEntity, int>>(),
-                It.IsAny<string?>(),
-                It.IsAny<bool>(),
+                It.Is<EntityByIdRequest<TestAggregateEntity, int>>(r => r.Specification != null),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(found
                 ? Result.Success<object>(new TestCrudDTO { Id = 1 })
@@ -127,7 +121,13 @@ public sealed class WriteScopeTests
 
         result.Should().BeOfType<NoContentResult>();
         _queryServiceMock.Verify(
-            q => q.GetByIdAsync(1, false, false, specification, null, false, It.IsAny<CancellationToken>()),
+            q => q.GetByIdAsync(
+                It.Is<EntityByIdRequest<TestAggregateEntity, int>>(r => r.Id == 1
+                    && !r.IncludeFKs
+                    && !r.IncludeChildren
+                    && r.Specification == specification
+                    && r.Fields == null),
+                It.IsAny<CancellationToken>()),
             Times.Once);
         _deleteHandlerMock.Verify(
             h => h.HandleAsync(

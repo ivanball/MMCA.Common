@@ -131,21 +131,6 @@ public sealed class EFRawSqlQueryExecutorTests : IDisposable
             // No explicit-key insert path in these tests.
         }
 
-        public void BeginTransaction()
-        {
-            // No transaction path in these tests.
-        }
-
-        public void CommitTransaction()
-        {
-            // No transaction path in these tests.
-        }
-
-        public void RollbackTransaction()
-        {
-            // No transaction path in these tests.
-        }
-
         public Task<TResult> ExecuteInTransactionAsync<TResult>(
             Func<CancellationToken, Task<TResult>> operation,
             CancellationToken cancellationToken = default) =>

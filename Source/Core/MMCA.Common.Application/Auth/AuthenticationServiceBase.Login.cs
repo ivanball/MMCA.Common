@@ -143,17 +143,9 @@ public abstract partial class AuthenticationServiceBase<TUser>
         // Reset failed attempts and lockout on successful login.
         await loginProtection.ResetFailedAttemptsAsync(request.Email, ipAddress, cancellationToken).ConfigureAwait(false);
 
-        Result<AuthenticationResponse> issued;
-        _multiFactorMethod = MultiFactorMethodFor(secondFactor.Value);
-        try
-        {
-            // The challenge above already ran for this request, so the issuance does not repeat it.
-            issued = await IssueTokensCoreAsync(user, ipAddress, userAgent, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            _multiFactorMethod = null;
-        }
+        // The challenge above already ran for this request, so the issuance does not repeat it.
+        var issued = await IssueTokensCoreAsync(user, MultiFactorMethodFor(secondFactor.Value), ipAddress, userAgent, cancellationToken)
+            .ConfigureAwait(false);
 
         if (issued.IsFailure)
         {

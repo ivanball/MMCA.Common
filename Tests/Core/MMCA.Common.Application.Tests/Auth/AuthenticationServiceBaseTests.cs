@@ -1227,7 +1227,10 @@ public sealed class TestAuthenticationService(
             PasswordSalt = passwordSalt,
         });
 
-    protected override string CreateAccessToken(TestAuthUser user) =>
+    protected override Task<string> GetDisplayNameAsync(TestAuthUser user, CancellationToken cancellationToken) =>
+        Task.FromResult("Test User");
+
+    protected override string CreateAccessToken(TestAuthUser user, AccessTokenContext context) =>
         string.Create(CultureInfo.InvariantCulture, $"access-{user.Id}");
 
     protected override Task<Result> ValidateLoginCandidateAsync(TestAuthUser untrackedUser, CancellationToken cancellationToken) =>

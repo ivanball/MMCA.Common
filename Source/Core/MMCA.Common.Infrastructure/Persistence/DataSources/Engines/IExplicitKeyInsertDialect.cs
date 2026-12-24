@@ -8,7 +8,7 @@ namespace MMCA.Common.Infrastructure.Persistence.DataSources.Engines;
 /// (SQL Server, through <c>SET IDENTITY_INSERT</c>); every other engine returns
 /// <see langword="null"/> from <see cref="IDataSourceEngine.ExplicitKeyInsert"/> and the save runs
 /// unchanged. The engine-neutral half (grouping rounds, hiding other tables' entries, excluding their
-/// domain events, pinning the connection) stays in <c>DbContextFactory</c>.
+/// domain events, pinning the connection) stays in <c>UnitOfWorkSaver</c>.
 /// </summary>
 internal interface IExplicitKeyInsertDialect
 {

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
@@ -19,7 +20,7 @@ namespace MMCA.Common.Application.Tests.Auth.Administration;
 /// live refresh sessions; an unlock lifts the marker only when it lifted a lock (the same marker carries a
 /// revoked machine client's block on its service account); a failed marker write keeps the lock but answers
 /// 503, a failed clear is best effort; a
-/// role change takes exactly one role, validates before loading, is a no-op when the role is unchanged, and
+/// role change takes exactly one role, names an invalid role before a missing account, is a no-op when the role is unchanged, and
 /// leaves the live refresh sessions alone when it does change (the refresh path mints from the stored role).
 /// </summary>
 public sealed class UserAdministrationServiceBaseTests
@@ -61,6 +62,9 @@ public sealed class UserAdministrationServiceBaseTests
         _otherUserSession = SeedSession(OtherUserId, "other-live", now.AddHours(-1), now.AddDays(30));
     }
 
+    // An administrator who is none of the accounts here; what the actor may do is UserAdministrationRulesTests'.
+    private static ClaimsPrincipal Actor { get; } = new(new ClaimsIdentity("Bearer"));
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     // ---- GetAsync ----
@@ -85,34 +89,11 @@ public sealed class UserAdministrationServiceBaseTests
         result.Value!.Id.Should().Be(user.Id);
     }
 
-    // ---- GetRoleAsync ----
-    [Fact]
-    public async Task GetRoleAsync_KnownId_ReturnsTheAccountsCurrentRole()
-    {
-        ArrangeUser(role: "Manager");
-
-        var result = await CreateSut().GetRoleAsync(KnownUserId, Ct);
-
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be("Manager");
-        VerifyNotSaved();
-    }
-
-    [Fact]
-    public async Task GetRoleAsync_UnknownId_ReturnsTheNotFoundFailure()
-    {
-        var result = await CreateSut().GetRoleAsync(UnknownUserId, Ct);
-
-        result.IsFailure.Should().BeTrue();
-        result.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.NotFound);
-        result.Errors[0].Code.Should().Be(Error.NotFound.Code);
-    }
-
     // ---- SetLockedAsync(lock = true) ----
     [Fact]
     public async Task SetLockedAsync_Lock_UnknownId_ReturnsNotFoundAndSavesNothing()
     {
-        var result = await CreateSut().SetLockedAsync(UnknownUserId, locked: true, Ct);
+        var result = await CreateSut().SetLockedAsync(Actor, UnknownUserId, locked: true, Ct);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.NotFound);
@@ -129,7 +110,7 @@ public sealed class UserAdministrationServiceBaseTests
         var sut = CreateSut();
         sut.LockResult = Result.Failure(refusal);
 
-        var result = await sut.SetLockedAsync(KnownUserId, locked: true, Ct);
+        var result = await sut.SetLockedAsync(Actor, KnownUserId, locked: true, Ct);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().Equal(refusal);
@@ -144,7 +125,7 @@ public sealed class UserAdministrationServiceBaseTests
     {
         var user = ArrangeUser();
 
-        var result = await CreateSut().SetLockedAsync(KnownUserId, locked: true, Ct);
+        var result = await CreateSut().SetLockedAsync(Actor, KnownUserId, locked: true, Ct);
 
         result.IsSuccess.Should().BeTrue();
         user.Locked.Should().BeTrue();
@@ -162,7 +143,7 @@ public sealed class UserAdministrationServiceBaseTests
     {
         var user = ArrangeUser(locked: true);
 
-        var result = await CreateSut().SetLockedAsync(KnownUserId, locked: false, Ct);
+        var result = await CreateSut().SetLockedAsync(Actor, KnownUserId, locked: false, Ct);
 
         result.IsSuccess.Should().BeTrue();
         user.Locked.Should().BeFalse();
@@ -176,7 +157,7 @@ public sealed class UserAdministrationServiceBaseTests
     {
         ArrangeUser(locked: false);
 
-        var result = await CreateSut().SetLockedAsync(KnownUserId, locked: false, Ct);
+        var result = await CreateSut().SetLockedAsync(Actor, KnownUserId, locked: false, Ct);
 
         result.IsSuccess.Should().BeTrue();
         VerifyNoMarkerCleared();
@@ -192,7 +173,7 @@ public sealed class UserAdministrationServiceBaseTests
             .Setup(w => w.MarkDeletedAsync(KnownUserId, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("cache down"));
 
-        var result = await CreateSut().SetLockedAsync(KnownUserId, locked: true, Ct);
+        var result = await CreateSut().SetLockedAsync(Actor, KnownUserId, locked: true, Ct);
 
         result.IsFailure.Should().BeTrue("the administrator must learn the issued access tokens still work");
         var error = result.Errors.Should().ContainSingle().Subject;
@@ -211,7 +192,7 @@ public sealed class UserAdministrationServiceBaseTests
             .Setup(w => w.ClearMarkerAsync(KnownUserId, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("cache down"));
 
-        var result = await CreateSut().SetLockedAsync(KnownUserId, locked: false, Ct);
+        var result = await CreateSut().SetLockedAsync(Actor, KnownUserId, locked: false, Ct);
 
         result.IsSuccess.Should().BeTrue();
         VerifyWarningLogged<InvalidOperationException>();
@@ -225,7 +206,7 @@ public sealed class UserAdministrationServiceBaseTests
             .Setup(w => w.MarkDeletedAsync(KnownUserId, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new OperationCanceledException());
 
-        var act = async () => await CreateSut().SetLockedAsync(KnownUserId, locked: true, Ct);
+        var act = async () => await CreateSut().SetLockedAsync(Actor, KnownUserId, locked: true, Ct);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
@@ -238,7 +219,7 @@ public sealed class UserAdministrationServiceBaseTests
             .Setup(w => w.ClearMarkerAsync(KnownUserId, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new OperationCanceledException());
 
-        var act = async () => await CreateSut().SetLockedAsync(KnownUserId, locked: false, Ct);
+        var act = async () => await CreateSut().SetLockedAsync(Actor, KnownUserId, locked: false, Ct);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
@@ -250,7 +231,7 @@ public sealed class UserAdministrationServiceBaseTests
         ArrangeUser();
         var sut = CreateSut();
 
-        var result = await sut.SetRolesAsync(KnownUserId, [], Ct);
+        var result = await sut.SetRolesAsync(Actor, KnownUserId, [], Ct);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().Equal(TestUserAdministrationService.ExactlyOneRoleError);
@@ -264,7 +245,7 @@ public sealed class UserAdministrationServiceBaseTests
         ArrangeUser();
         var sut = CreateSut();
 
-        var result = await sut.SetRolesAsync(KnownUserId, ["Manager", "Member"], Ct);
+        var result = await sut.SetRolesAsync(Actor, KnownUserId, ["Manager", "Member"], Ct);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().Equal(TestUserAdministrationService.ExactlyOneRoleError);
@@ -273,7 +254,7 @@ public sealed class UserAdministrationServiceBaseTests
     }
 
     [Fact]
-    public async Task SetRolesAsync_WhenValidateRequestedRoleFails_ReturnsItsErrorsBeforeLoading()
+    public async Task SetRolesAsync_WhenValidateRequestedRoleFails_ReturnsItsErrors_EvenForAnUnknownAccount()
     {
         ArrangeUser();
         var first = Error.Validation("App.UnknownRole", "The role is not known.", "SetRolesAsync", "Roles");
@@ -281,19 +262,18 @@ public sealed class UserAdministrationServiceBaseTests
         var sut = CreateSut();
         sut.RoleValidationResult = Result.Failure([first, second]);
 
-        var result = await sut.SetRolesAsync(UnknownUserId, ["Ghost"], Ct);
+        var result = await sut.SetRolesAsync(Actor, UnknownUserId, ["Ghost"], Ct);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().Equal(first, second);
         sut.ValidatedRoles.Should().Equal("Ghost");
-        VerifyNothingLoaded();
         VerifyNotSaved();
     }
 
     [Fact]
     public async Task SetRolesAsync_UnknownId_ReturnsNotFound()
     {
-        var result = await CreateSut().SetRolesAsync(UnknownUserId, ["Manager"], Ct);
+        var result = await CreateSut().SetRolesAsync(Actor, UnknownUserId, ["Manager"], Ct);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.NotFound);
@@ -308,7 +288,7 @@ public sealed class UserAdministrationServiceBaseTests
         var sut = CreateSut();
         sut.RoleResult = Result.Failure(refusal);
 
-        var result = await sut.SetRolesAsync(KnownUserId, ["Manager"], Ct);
+        var result = await sut.SetRolesAsync(Actor, KnownUserId, ["Manager"], Ct);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().Equal(refusal);
@@ -322,7 +302,7 @@ public sealed class UserAdministrationServiceBaseTests
     {
         ArrangeUser(role: "Manager");
 
-        var result = await CreateSut().SetRolesAsync(KnownUserId, ["Manager"], Ct);
+        var result = await CreateSut().SetRolesAsync(Actor, KnownUserId, ["Manager"], Ct);
 
         result.IsSuccess.Should().BeTrue();
         VerifyNotSaved();
@@ -334,7 +314,7 @@ public sealed class UserAdministrationServiceBaseTests
     {
         var user = ArrangeUser(role: "manager");
 
-        var result = await CreateSut().SetRolesAsync(KnownUserId, ["Manager"], Ct);
+        var result = await CreateSut().SetRolesAsync(Actor, KnownUserId, ["Manager"], Ct);
 
         result.IsSuccess.Should().BeTrue();
         user.Role.Should().Be("Manager");
@@ -347,7 +327,7 @@ public sealed class UserAdministrationServiceBaseTests
     {
         var user = ArrangeUser(role: "Member");
 
-        var result = await CreateSut().SetRolesAsync(KnownUserId, ["Manager"], Ct);
+        var result = await CreateSut().SetRolesAsync(Actor, KnownUserId, ["Manager"], Ct);
 
         result.IsSuccess.Should().BeTrue();
         user.Role.Should().Be("Manager");
@@ -359,7 +339,7 @@ public sealed class UserAdministrationServiceBaseTests
 
     // ---- Helpers ----
     private TestUserAdministrationService CreateSut() =>
-        new(_unitOfWork.Object, _sessions, _time, _markerWriter.Object, _logger.Object);
+        new(_unitOfWork.Object, _sessions, _time, _markerWriter.Object, new UserAdministrationRules(), _logger.Object);
 
     private AdminTestUser ArrangeUser(string role = "Member", bool locked = false)
     {
@@ -420,8 +400,9 @@ public sealed class TestUserAdministrationService(
     IRefreshSessionStore refreshSessions,
     TimeProvider timeProvider,
     ISoftDeletedUserMarkerWriter markerWriter,
+    UserAdministrationRules rules,
     ILogger logger)
-    : UserAdministrationServiceBase<AdminTestUser, AdminTestUserDto>(unitOfWork, refreshSessions, timeProvider, markerWriter, logger)
+    : UserAdministrationServiceBase<AdminTestUser, AdminTestUserDto>(unitOfWork, refreshSessions, timeProvider, markerWriter, rules, logger)
 {
     public static readonly Error ExactlyOneRoleError =
         Error.Validation("App.ExactlyOneRole", "Exactly one role is required.", "SetRolesAsync", "Roles");

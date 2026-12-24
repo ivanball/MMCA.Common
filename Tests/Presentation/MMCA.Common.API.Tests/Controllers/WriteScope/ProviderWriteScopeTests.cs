@@ -78,7 +78,13 @@ public sealed class ProviderWriteScopeTests
     public async Task ACustomAction_CallingTheScopeCheck_StillChecks_AsDefenseInDepth()
     {
         _queryService
-            .Setup(q => q.GetByIdAsync(2, false, false, _scope, null, false, It.IsAny<CancellationToken>()))
+            .Setup(q => q.GetByIdAsync(
+                It.Is<EntityByIdRequest<TestAggregateEntity, int>>(r => r.Id == 2
+                    && !r.IncludeFKs
+                    && !r.IncludeChildren
+                    && r.Specification == _scope
+                    && r.Fields == null),
+                It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<object>(Error.NotFoundError("Test.NotFound", "Entity not found")));
         var sut = CreateController(withProvider: true);
 

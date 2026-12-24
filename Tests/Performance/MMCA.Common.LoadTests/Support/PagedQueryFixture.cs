@@ -75,12 +75,15 @@ public sealed class PagedQueryFixture : IAsyncLifetime
         await using var scope = Stack.Services.CreateAsyncScope();
         var service = scope.ServiceProvider.GetRequiredService<IEntityQueryService<LoadItem, LoadItemDTO, int>>();
         var result = await service.GetAllAsync(
-            filters: query.Filters,
-            sortColumn: query.SortColumn,
-            sortDirection: query.SortDirection,
-            pageNumber: query.PageNumber,
-            pageSize: query.PageSize,
-            cancellationToken: cancellationToken);
+            new()
+            {
+                Filters = query.Filters,
+                SortColumn = query.SortColumn,
+                SortDirection = query.SortDirection,
+                PageNumber = query.PageNumber,
+                PageSize = query.PageSize,
+            },
+            cancellationToken);
         timer.Stop();
 
         if (result.IsFailure)

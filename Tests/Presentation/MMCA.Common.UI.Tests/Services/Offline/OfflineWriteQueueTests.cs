@@ -702,6 +702,36 @@ public sealed class OfflineWriteQueueTests : IDisposable
         settled.Should().BeEmpty("an expired session is retried after sign-in, not discarded");
     }
 
+    // The first attempt of this very write is still running, so the 409 says nothing about its outcome:
+    // dropping it here loses the write for good when that attempt then fails.
+    [Fact]
+    public async Task Replay_InFlightConflict_KeepsEntry_ContinuesThePass_AndCompletesOnTheNext()
+    {
+        var running = Write(WidgetKind, "7", TimeSpan.FromMinutes(10));
+        var next = Write(WidgetKind, "7", TimeSpan.FromMinutes(5));
+        Seed(running, next);
+        var inFlight = Result.Failure(Error.Conflict(IdempotentRequestInFlight.RequestInFlightCode, IdempotentRequestInFlight.Message));
+        var answers = 0;
+        var handler = new ScriptedWriteHandler(WidgetKind, (write, _) => Task.FromResult(
+            write.Id == running.Id && answers++ == 0 ? inFlight : Result.Success()));
+        var queue = CreateQueue(handler);
+        var settled = new List<OfflineWriteSettledEventArgs>();
+        queue.WriteSettled += (_, args) => settled.Add(args);
+
+        (await queue.ReplayAsync(Ct)).Should().Be(1, "the write behind it is still sent");
+
+        var kept = Stored().Should().ContainSingle().Subject;
+        kept.Id.Should().Be(running.Id);
+        kept.Attempts.Should().Be(1);
+
+        (await queue.ReplayAsync(Ct)).Should().Be(1);
+
+        Stored().Should().BeEmpty();
+        settled.Select(args => (args.Write.Id, args.Outcome)).Should().Equal(
+            (next.Id, OfflineWriteOutcome.Completed),
+            (running.Id, OfflineWriteOutcome.Completed));
+    }
+
     [Fact]
     public async Task Replay_Conflict_RemovesEntry_RaisesConflictWithResult()
     {

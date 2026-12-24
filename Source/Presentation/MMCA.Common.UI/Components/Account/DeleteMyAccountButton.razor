@@ -1,0 +1,9 @@
+@inject IStringLocalizer<DeleteMyAccountButton> L
+
+@* The profile's "Delete my account" action (GDPR/CCPA, ADR-005). Place it in the page's own card, which
+   explains what the deletion does. *@
+<MudButton Variant="Variant.Filled" Color="Color.Error"
+           StartIcon="@Icons.Material.Filled.DeleteForever"
+           Disabled="_isDeleting" OnClick="DeleteAccountAsync">
+    @(_isDeleting ? L["Button.Deleting"] : L["Button.DeleteAccount"])
+</MudButton>

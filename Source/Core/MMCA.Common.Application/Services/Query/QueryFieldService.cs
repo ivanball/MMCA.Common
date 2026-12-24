@@ -16,30 +16,27 @@ namespace MMCA.Common.Application.Services.Query;
 public sealed class QueryFieldService
 {
     /// <summary>
-    /// Upper bound on the number of entries admitted to EACH of the two field-set caches
-    /// (<see cref="ProjectionCache"/> and <see cref="ShapedAccessorCache"/>).
+    /// Upper bound on the number of entries admitted to <see cref="ShapedAccessorCache"/>.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Both caches are keyed by (entity type, normalized field set), and the field set arrives
-    /// verbatim from the client's <c>fields=</c> query string: an entity with N properties has up to
-    /// 2^N distinct subsets, so a caller can grow either dictionary without bound simply by
-    /// permuting the list. Unlike the type-keyed caches in this class, the key space is not bounded
+    /// The cache is keyed by (type, normalized field set), and the field set arrives verbatim from
+    /// the client's <c>fields=</c> query string: a type with N properties has up to 2^N distinct
+    /// subsets, so a caller could grow the dictionary without bound simply by permuting the list. Unlike the type-keyed caches in this class, the key space is not bounded
     /// by the number of entity types in the application.
     /// </para>
     /// <para>
-    /// There is deliberately no LRU or eviction policy. These caches exist to skip repeated work for
+    /// There is deliberately no LRU or eviction policy. The cache exists to skip repeated work for
     /// the small, hot set of field lists a real client sends, which is admitted long before the cap
-    /// is reached. Past the cap each cache simply stops admitting entries and the request falls back
-    /// to the uncached path (server-side projection is skipped, shaping accessors are filtered per
-    /// request), which is correct but slightly slower, rather than paying for eviction bookkeeping
-    /// on every lookup.
+    /// is reached. Past the cap it simply stops admitting entries and the shaping accessors are
+    /// filtered per request, which is correct but slightly slower, rather than paying for eviction
+    /// bookkeeping on every lookup.
     /// </para>
     /// </remarks>
     private const int MaxCacheEntries = 512;
 
     /// <summary>
-    /// Serializes admission to the two field-set caches, so the count check and the add are one step
+    /// Serializes admission to the field-set cache, so the count check and the add are one step
     /// and <see cref="MaxCacheEntries"/> is an exact bound under concurrency. Taken on a cache miss
     /// only; a hit stays a lock-free read.
     /// </summary>
@@ -351,105 +348,8 @@ public sealed class QueryFieldService
     }
 
     /// <summary>
-    /// Builds a <c>MemberInit</c> expression to project only the requested fields server-side,
-    /// reducing data transferred from the database. Only writable properties can be projected
-    /// (read-only/computed properties would fail EF Core translation).
-    /// </summary>
-    /// <typeparam name="TEntity">The entity type.</typeparam>
-    /// <param name="query">The queryable to apply field selection to.</param>
-    /// <param name="fields">Comma-separated field names, or null to skip projection.</param>
-    /// <returns>The queryable with field selection applied.</returns>
-    public static IQueryable<TEntity> ApplyFieldSelection<TEntity>(
-        IQueryable<TEntity> query,
-        string? fields)
-    {
-        if (string.IsNullOrWhiteSpace(fields))
-            return query;
-
-        var fieldsSet = ParseFields(fields);
-        var key = (typeof(TEntity), NormalizeFieldsKey(fieldsSet));
-
-        // The hit path stays a lock-free TryGetValue; the Count check (which takes every bucket lock
-        // on a ConcurrentDictionary) runs only on a miss.
-        if (!ProjectionCache.TryGetValue(key, out var selectExpression))
-        {
-            // Past the cap, skip server-side projection instead of admitting another client-shaped
-            // key. Compiling the MemberInit tree per request on this path would turn cache pressure
-            // into CPU churn, which is the more expensive failure; skipping projection only widens
-            // the column list sent to the database, and the response shape is unchanged because
-            // ShapeCollectionData still trims the payload to the requested fields.
-            // At the cap nothing is admitted, so there is nothing to serialize: answer without the lock.
-            if (ProjectionCache.Count >= MaxCacheEntries)
-                return query;
-
-            lock (CacheAdmissionLock)
-            {
-                if (!ProjectionCache.TryGetValue(key, out selectExpression))
-                {
-                    if (ProjectionCache.Count >= MaxCacheEntries)
-                        return query;
-
-                    selectExpression = ProjectionCache.GetOrAdd(
-                        key,
-                        static (_, set) => BuildProjection<TEntity>(set),
-                        fieldsSet);
-                }
-            }
-        }
-
-        return selectExpression is null
-            ? query
-            : query.Select((Expression<Func<TEntity, TEntity>>)selectExpression);
-    }
-
-    /// <summary>
-    /// Compiled projection lambdas, keyed by entity type and normalized field set.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Rebuilding the <c>MemberInit</c> tree per request would mean reflecting over the entity's
-    /// properties and allocating a binding array on every field-projected read, unlike the sibling
-    /// lookup-selector cache in <c>EFReadRepository</c>. A <see langword="null"/> value is cached
-    /// deliberately: it records "this field set projects nothing writable", so the miss is not
-    /// recomputed on every subsequent request.
-    /// </para>
-    /// <para>
-    /// Capped at <see cref="MaxCacheEntries"/> (512) entries, with no LRU by design: the field-set
-    /// half of the key is client-supplied, so an entity with N properties admits up to 2^N distinct
-    /// keys. Past the cap, <see cref="ApplyFieldSelection"/> skips server-side projection rather
-    /// than growing this dictionary further. See <see cref="MaxCacheEntries"/>.
-    /// </para>
-    /// </remarks>
-    private static readonly ConcurrentDictionary<(Type EntityType, string Fields), LambdaExpression?> ProjectionCache = new();
-
-    private static Expression<Func<TEntity, TEntity>>? BuildProjection<TEntity>(HashSet<string> fieldsSet)
-    {
-        PropertyInfo[] selectedProperties =
-        [
-            .. GetProperties<TEntity>()
-                .Where(p => p.CanWrite && fieldsSet.Contains(p.Name, StringComparer.OrdinalIgnoreCase))
-        ];
-
-        if (selectedProperties.Length == 0)
-            return null;
-
-        ParameterExpression parameter = Expression.Parameter(typeof(TEntity), "e");
-
-        MemberBinding[] bindings =
-        [
-            .. selectedProperties
-                .Select(p => Expression.Bind(p, Expression.Property(parameter, p)))
-        ];
-
-        NewExpression newExpression = Expression.New(typeof(TEntity));
-        MemberInitExpression body = Expression.MemberInit(newExpression, bindings);
-        return Expression.Lambda<Func<TEntity, TEntity>>(body, parameter);
-    }
-
-    /// <summary>
     /// Validates that all requested field names exist on the entity type.
     /// When <paramref name="allowWriteableFields"/> is false, read-only properties are rejected
-    /// (they cannot be used for data shaping since the projection MemberInit requires setters).
     /// Consults no DTO-to-entity mapping and no response contract: use the overload that takes them
     /// whenever the name is client input that is later resolved through a map.
     /// </summary>

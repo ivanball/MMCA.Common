@@ -422,7 +422,7 @@ internal partial class EFReadRepository<TEntity, TIdentifierType>(
     public virtual Task<TEntity?> GetByIdAsync(
         TIdentifierType id,
         IEnumerable<string> includes,
-        bool asTracking = false,
+        bool asTracking,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(id);
@@ -525,17 +525,11 @@ internal partial class EFReadRepository<TEntity, TIdentifierType>(
     /// </summary>
     private bool NullsSortFirstAscending => EngineCapabilities?.NullsSortFirstAscending ?? true;
 
-    /// <summary>Gets a tracked queryable over the entity set.</summary>
-    public virtual IQueryable<TEntity> Table => Entities;
+    /// <summary>Gets a tracked queryable over the entity set, for this repository's own reads.</summary>
+    protected virtual IQueryable<TEntity> Table => Entities;
 
     /// <summary>Gets a no-tracking queryable — use for read-only queries to avoid change-tracker overhead.</summary>
     public virtual IQueryable<TEntity> TableNoTracking => Entities.AsNoTracking();
-
-    /// <summary>Gets a no-tracking queryable that loads all includes in a single SQL query.</summary>
-    public virtual IQueryable<TEntity> TableNoTrackingSingleQuery => TableNoTracking.AsSingleQuery();
-
-    /// <summary>Gets a no-tracking queryable that loads includes via separate SQL queries to avoid cartesian explosion.</summary>
-    public virtual IQueryable<TEntity> TableNoTrackingSplitQuery => TableNoTracking.AsSplitQuery();
 
     /// <summary>
     /// The base queryable most specification-less reads start from, carrying the ambient use-case
@@ -545,9 +539,9 @@ internal partial class EFReadRepository<TEntity, TIdentifierType>(
     /// <see cref="SpecificationEvaluator"/> instead, where the specification's own name is known, so
     /// no query is tagged twice for the same reason.
     /// <para>
-    /// <c>Table</c> and <c>TableNoTracking</c> deliberately stay untagged: they are the public,
-    /// overridable extension point a consumer composes its own queries on, and a tag belongs to the
-    /// statement a repository method actually issues.
+    /// <c>TableNoTracking</c> deliberately stays untagged: it is the public extension point a consumer
+    /// composes its own queries on, and a tag belongs to the statement a repository method actually
+    /// issues.
     /// </para>
     /// </summary>
     /// <param name="asTracking">Whether the caller asked for a tracked query.</param>

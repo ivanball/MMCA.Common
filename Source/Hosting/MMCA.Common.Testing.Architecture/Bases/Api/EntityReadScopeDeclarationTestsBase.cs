@@ -8,16 +8,15 @@ namespace MMCA.Common.Testing.Architecture;
 /// override serves every row to every caller its authorization admits. A controller passes here when
 /// it declares its scope in one of four ways:
 /// <list type="bullet">
-/// <item>it overrides <c>GetReadSpecificationAsync</c> or <c>GetExportSpecification</c> (the hook the
-/// default read hook returns) anywhere below <c>EntityControllerBase</c> in its chain, and the override
+/// <item>it overrides <c>GetReadSpecificationAsync</c> anywhere below <c>EntityControllerBase</c> in its chain, and the override
 /// reads the caller: it uses a member of <see cref="CallerSources"/> (the current user, the tenant, a
 /// scope provider, the controller's <c>User</c> or <c>HttpContext</c>). An override that reads nothing
 /// about the caller (one that only orders the rows, or only wraps the base hook) gives every caller the
 /// same rows, so the controller is judged as if it had no override;</item>
 /// <item>a concrete <c>IEntityScopeProvider&lt;TEntity, TId&gt;</c> for its entity is declared in
 /// <see cref="ScopeProviderAssemblies"/>: the default read hook and the write handlers apply that
-/// provider's scope, so the controller needs no override (registering the provider is the host's job,
-/// which its registration tests cover);</item>
+/// provider's scope, so the controller needs no override. The provider must also be registered, because
+/// an unregistered one scopes nothing: <see cref="RegisteredServiceTypes"/> says what is;</item>
 /// <item>it carries <c>[PublicCachedReads]</c>, on the type or inherited, which declares its rows public
 /// (one shared cache for every caller);</item>
 /// <item>it is a reviewed entry in <see cref="ReviewedUnscopedControllers"/>, by its type's
@@ -46,10 +45,9 @@ public abstract class EntityReadScopeDeclarationTestsBase
     private const string ControllerBaseFullName = "Microsoft.AspNetCore.Mvc.ControllerBase";
     private const string PublicCachedReadsAttributeFullName = "MMCA.Common.API.Caching.PublicCachedReadsAttribute";
     private const string EntityControllerBaseFullName = "MMCA.Common.API.Controllers.EntityControllerBase`3";
-    private const string EntityScopeProviderFullName = "MMCA.Common.Application.UseCases.Crud.Scoping.IEntityScopeProvider`2";
 
-    /// <summary>The two hooks that set the read scope: the asynchronous one and the synchronous one it defaults to.</summary>
-    private static readonly string[] ReadScopeHookNames = ["GetReadSpecificationAsync", "GetExportSpecification"];
+    /// <summary>The hook that sets the read scope.</summary>
+    private const string ReadScopeHookName = "GetReadSpecificationAsync";
 
     /// <summary>The assemblies whose controllers are scanned.</summary>
     protected abstract IReadOnlyCollection<Assembly> TargetAssemblies { get; }
@@ -59,6 +57,15 @@ public abstract class EntityReadScopeDeclarationTestsBase
     /// the modules' Application assemblies. Defaults to <see cref="TargetAssemblies"/>.
     /// </summary>
     protected virtual IReadOnlyCollection<Assembly> ScopeProviderAssemblies => TargetAssemblies;
+
+    /// <summary>
+    /// The service types the modules register, read from their real registration code:
+    /// <c>[.. services.Select(descriptor =&gt; descriptor.ServiceType)]</c> after calling each module's
+    /// <c>Add...</c> method on an empty <c>ServiceCollection</c>. Empty by default, which is right only
+    /// while <see cref="ScopeProviderAssemblies"/> declares no scope provider: with one declared, the
+    /// check fails until this is supplied.
+    /// </summary>
+    protected virtual IReadOnlyCollection<Type> RegisteredServiceTypes => [];
 
     /// <summary>
     /// Entity controllers reviewed as needing no read scope, each by its type's <c>FullName</c>: every
@@ -94,7 +101,7 @@ public abstract class EntityReadScopeDeclarationTestsBase
     [
         "MMCA.Common.Application.Interfaces.Infrastructure.Auth.ICurrentUserService",
         "MMCA.Common.Application.Interfaces.ITenantContext",
-        EntityScopeProviderFullName,
+        DeclaredScopeProvider.ContractFullName,
         ControllerBaseFullName + ".User",
         ControllerBaseFullName + ".HttpContext",
         ControllerBaseFullName + ".Request",
@@ -118,8 +125,25 @@ public abstract class EntityReadScopeDeclarationTestsBase
             .ToList();
 
         offenders.Should().BeEmpty(
-            "an entity controller's reads, update and delete follow GetReadSpecificationAsync, which scopes nothing by default, so a controller that never declares a scope serves every row to every caller its authorization admits, and an override counts only when it reads the caller (one that only orders the rows or only wraps the base hook gives every caller the same rows); implement an IEntityScopeProvider for its entity, make the GetReadSpecificationAsync (or GetExportSpecification) override read the caller (ICurrentUserService, ITenantContext, an IEntityScopeProvider, the controller's User or HttpContext; when it already does so through an accessor type of your own, add that type to CallerSources), mark the controller [PublicCachedReads] when its rows are public, or list it in ReviewedUnscopedControllers with a reason once you have confirmed every admitted caller may read every row; undeclared: {0}",
+            "an entity controller's reads, update and delete follow GetReadSpecificationAsync, which scopes nothing by default, so a controller that never declares a scope serves every row to every caller its authorization admits, and an override counts only when it reads the caller (one that only orders the rows or only wraps the base hook gives every caller the same rows); implement an IEntityScopeProvider for its entity, make the GetReadSpecificationAsync override read the caller (ICurrentUserService, ITenantContext, an IEntityScopeProvider, the controller's User or HttpContext; when it already does so through an accessor type of your own, add that type to CallerSources), mark the controller [PublicCachedReads] when its rows are public, or list it in ReviewedUnscopedControllers with a reason once you have confirmed every admitted caller may read every row; undeclared: {0}",
             string.Join("; ", offenders));
+    }
+
+    [Fact]
+    public void DeclaredScopeProviders_AreRegistered()
+    {
+        var registered = RegisteredServiceTypes.ToHashSet();
+
+        var unregistered = DeclaredScopeProvider.In(ScopeProviderAssemblies)
+            .Where(declared => !registered.Contains(declared.Contract))
+            .Select(declared => declared.Provider.FullName!)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        unregistered.Should().BeEmpty(
+            "a scope provider scopes nothing until it is registered, and its entity's reads then serve every row; register it in its module, and return the service types the modules register from RegisteredServiceTypes; not registered: {0}",
+            string.Join("; ", unregistered));
     }
 
     [Fact]
@@ -155,7 +179,7 @@ public abstract class EntityReadScopeDeclarationTestsBase
             .Where(type => !type.IsAbstract && !type.IsGenericTypeDefinition && IsEntityController(type) && IncludeController(type));
 
     /// <summary>
-    /// The <c>FullName</c> of every scanned controller that neither overrides a read-scope hook with an
+    /// The <c>FullName</c> of every scanned controller that neither overrides the read-scope hook with an
     /// override that reads the caller, nor has a scope provider for its entity, nor carries
     /// <c>[PublicCachedReads]</c>, ordered.
     /// </summary>
@@ -175,16 +199,7 @@ public abstract class EntityReadScopeDeclarationTestsBase
 
     /// <summary>The entity types a concrete scope provider in <see cref="ScopeProviderAssemblies"/> scopes.</summary>
     private HashSet<Type> ScopedEntities() =>
-    [
-        .. ScopeProviderAssemblies
-            .Distinct()
-            .SelectMany(assembly => assembly.LoadableTypes)
-            .Where(type => type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false })
-            .SelectMany(type => type.GetInterfaces())
-            .Where(contract => contract.IsGenericType
-                && string.Equals(contract.GetGenericTypeDefinition().FullName, EntityScopeProviderFullName, StringComparison.Ordinal))
-            .Select(contract => contract.GetGenericArguments()[0]),
-    ];
+        [.. DeclaredScopeProvider.In(ScopeProviderAssemblies).Select(declared => declared.Entity)];
 
     /// <summary>The <c>TEntity</c> of the <c>EntityControllerBase</c> in the controller's chain.</summary>
     private static Type? EntityOf(Type controller)
@@ -233,12 +248,12 @@ public abstract class EntityReadScopeDeclarationTestsBase
         return false;
     }
 
-    // The most derived implementation of each hook is what a request runs; when it is declared anywhere
+    // The most derived implementation of the hook is what a request runs; when it is declared anywhere
     // other than EntityControllerBase itself, a type in the controller's chain overrode it. It declares a
     // scope only when it reads the caller (ReadScopeCallerScan).
     private bool OverridesReadScopeHookReadingTheCaller(Type type) =>
         type.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-            .Where(method => ReadScopeHookNames.Contains(method.Name, StringComparer.Ordinal))
+            .Where(method => string.Equals(method.Name, ReadScopeHookName, StringComparison.Ordinal))
             .Where(method => method.DeclaringType is { } declaring && !IsEntityControllerBase(declaring))
             .Any(method => ReadScopeCallerScan.ReadsTheCaller(method, OwnTypes(type), CallerSources));
 

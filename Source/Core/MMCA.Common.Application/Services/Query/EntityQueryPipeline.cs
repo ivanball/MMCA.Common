@@ -8,7 +8,7 @@ namespace MMCA.Common.Application.Services.Query;
 
 /// <summary>
 /// Executes a multi-step query pipeline: include navigation properties, apply criteria
-/// and filters, sort, paginate, and project fields. Uses a two-path strategy for
+/// and filters, sort, and paginate. Uses a two-path strategy for
 /// navigation includes depending on data source capabilities.
 /// </summary>
 public sealed class EntityQueryPipeline(IQueryableExecutor queryableExecutor) : IEntityQueryPipeline
@@ -70,7 +70,7 @@ public sealed class EntityQueryPipeline(IQueryableExecutor queryableExecutor) : 
         ArgumentNullException.ThrowIfNull(parameters);
         ArgumentNullException.ThrowIfNull(project);
 
-        var query = baseQuery;
+        var query = queryableExecutor.TagWithUseCase(baseQuery);
 
         if (parameters.Criteria is not null)
             query = query.Where(parameters.Criteria);
@@ -120,7 +120,7 @@ public sealed class EntityQueryPipeline(IQueryableExecutor queryableExecutor) : 
         where TEntity : AuditableBaseEntity<TIdentifierType>
         where TIdentifierType : notnull
     {
-        var query = baseQuery;
+        var query = queryableExecutor.TagWithUseCase(baseQuery);
 
         // PATH 1 - Supported includes: Use EF Core .Include() for navigations where the
         // data source supports JOINs (e.g. SQL Server, SQLite). These translate to SQL
@@ -192,14 +192,12 @@ public sealed class EntityQueryPipeline(IQueryableExecutor queryableExecutor) : 
             totalCount = await CountUnpaginatedAsync(unpagedQuery, entities.Count, cancellationToken).ConfigureAwait(false);
         }
 
-        var pagedQuery = entities.AsQueryable();
-        pagedQuery = QueryFieldService.ApplyFieldSelection(pagedQuery, parameters.Fields);
-        return (pagedQuery.ToList(), totalCount);
+        return (entities, totalCount);
     }
 
     /// <summary>
     /// PATH 1: All navigations are supported server-side via EF Core .Include().
-    /// Applies sorting, pagination, and field selection directly on the IQueryable.
+    /// Applies sorting and pagination directly on the IQueryable.
     /// </summary>
     private async Task<(IReadOnlyCollection<TEntity> Items, int TotalCount)> ExecuteWithServerSideIncludesAsync<TEntity, TIdentifierType>(
         IQueryable<TEntity> query,
@@ -230,8 +228,6 @@ public sealed class EntityQueryPipeline(IQueryableExecutor queryableExecutor) : 
             query = query.Take(MaxUnboundedResultLimit);
         }
 
-        // Field selection projects only the requested columns (builds a MemberInit expression)
-        query = QueryFieldService.ApplyFieldSelection(query, parameters.Fields);
         var result = await queryableExecutor.ToListAsync(query, cancellationToken).ConfigureAwait(false);
 
         if (!isPaginated)

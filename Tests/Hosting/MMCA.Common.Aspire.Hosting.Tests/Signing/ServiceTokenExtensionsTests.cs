@@ -5,7 +5,7 @@ using AwesomeAssertions;
 using MMCA.Common.Grpc.Authentication;
 using static MMCA.Common.Aspire.Hosting.Tests.Support.PublishModeEnvironment;
 
-namespace MMCA.Common.Aspire.Hosting.Tests;
+namespace MMCA.Common.Aspire.Hosting.Tests.Signing;
 
 /// <summary>
 /// Unit tests for the service-token signing key helpers: <c>AddServiceTokenSigningKey</c> provisions

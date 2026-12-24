@@ -21,53 +21,14 @@ public interface IEntityQueryService<TEntity, TEntityDTO, TIdentifierType>
     where TEntityDTO : IBaseDTO<TIdentifierType>
     where TIdentifierType : notnull
 {
-    /// <summary>Gets the DTO mapper for manual entity-to-DTO conversion outside the query pipeline.</summary>
-    IEntityDTOMapper<TEntity, TEntityDTO, TIdentifierType> DTOMapper { get; }
-
-    /// <summary>
-    /// Retrieves all entities with optional navigation includes, specification criteria, and field projection.
-    /// </summary>
-    /// <param name="includeFKs">Whether to include FK reference navigations.</param>
-    /// <param name="includeChildren">Whether to include child collection navigations.</param>
-    /// <param name="specification">Optional specification for authorization/business rule filtering.</param>
-    /// <param name="fields">Comma-separated list of fields to include in the response.</param>
-    /// <param name="asTracking">Whether to track entities in the EF change tracker.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A paged result of DTOs (typed, or shaped when a field subset was requested).</returns>
-    Task<Result<PagedCollectionResult<object>>> GetAllAsync(
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<TEntity, TIdentifierType>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
-        CancellationToken cancellationToken = default);
-
     /// <summary>
     /// Retrieves entities with full query capabilities: filtering, sorting, pagination, and field projection.
     /// </summary>
-    /// <param name="includeFKs">Whether to include FK reference navigations.</param>
-    /// <param name="includeChildren">Whether to include child collection navigations.</param>
-    /// <param name="specification">Optional specification for authorization/business rule filtering.</param>
-    /// <param name="filters">Dynamic filters as property name to (operator, value) pairs.</param>
-    /// <param name="sortColumn">The property name to sort by.</param>
-    /// <param name="sortDirection">"asc" or "desc".</param>
-    /// <param name="fields">Comma-separated list of fields to include in the response.</param>
-    /// <param name="pageNumber">1-based page number for pagination.</param>
-    /// <param name="pageSize">Number of items per page.</param>
-    /// <param name="asTracking">Whether to track entities in the EF change tracker.</param>
+    /// <param name="request">What to read: scope, filters, sort, page, fields and includes.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A paged result of DTOs (typed, or shaped when a field subset was requested) with pagination metadata.</returns>
     Task<Result<PagedCollectionResult<object>>> GetAllAsync(
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<TEntity, TIdentifierType>? specification = null,
-        Dictionary<string, (string Operator, string Value)>? filters = null,
-        string? sortColumn = null,
-        string? sortDirection = null,
-        string? fields = null,
-        int? pageNumber = null,
-        int? pageSize = null,
-        bool asTracking = false,
+        EntityListRequest<TEntity, TIdentifierType> request,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -75,7 +36,6 @@ public interface IEntityQueryService<TEntity, TEntityDTO, TIdentifierType>
     /// </summary>
     /// <param name="nameProperty">The entity property to use as the display name.</param>
     /// <param name="where">Optional filter expression.</param>
-    /// <param name="asTracking">Whether to track entities in the EF change tracker.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>
     /// Up to <see cref="MMCA.Common.Application.Services.Query.EntityQueryPipeline.MaxUnboundedResultLimit"/>
@@ -91,50 +51,20 @@ public interface IEntityQueryService<TEntity, TEntityDTO, TIdentifierType>
     Task<Result<IReadOnlyCollection<BaseLookup<TIdentifierType>>>> GetAllForLookupAsync(
         string nameProperty,
         Expression<Func<TEntity, bool>>? where = null,
-        bool asTracking = false,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Retrieves a single entity by its identifier, returning the full entity for use in command handlers.
-    /// </summary>
-    /// <param name="idValue">The identifier value as a string.</param>
-    /// <param name="idField">The property name to filter by (defaults to "Id").</param>
-    /// <param name="includeFKs">Whether to include FK reference navigations.</param>
-    /// <param name="includeChildren">Whether to include child collection navigations.</param>
-    /// <param name="specification">Optional specification scoping the read: its criteria, soft-delete scope, includes and tracking apply exactly as on the list read; its ordering and paging do not.</param>
-    /// <param name="fields">Comma-separated list of fields to include.</param>
-    /// <param name="asTracking">Whether to track the entity in the EF change tracker.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The entity or a NotFound error.</returns>
-    Task<Result<TEntity>> GetEntityByIdAsync(
-        string idValue,
-        string? idField = null,
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<TEntity, TIdentifierType>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Retrieves a single entity by its identifier, returning its DTO
     /// (typed, or shaped when a field subset was requested).
     /// </summary>
-    /// <param name="id">The typed identifier value.</param>
-    /// <param name="includeFKs">Whether to include FK reference navigations.</param>
-    /// <param name="includeChildren">Whether to include child collection navigations.</param>
-    /// <param name="specification">Optional specification scoping the read: its criteria, soft-delete scope, includes and tracking apply exactly as on the list read; its ordering and paging do not.</param>
-    /// <param name="fields">Comma-separated list of fields to include in the response.</param>
-    /// <param name="asTracking">Whether to track the entity in the EF change tracker.</param>
+    /// <param name="request">
+    /// Which row to read and how. Its specification scopes the read as it does on the list read
+    /// (criteria, soft-delete scope, includes and tracking); its ordering and paging do not apply.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The DTO or a NotFound error.</returns>
     Task<Result<object>> GetByIdAsync(
-        TIdentifierType id,
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<TEntity, TIdentifierType>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
+        EntityByIdRequest<TEntity, TIdentifierType> request,
         CancellationToken cancellationToken = default);
 
     /// <summary>

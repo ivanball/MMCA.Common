@@ -146,7 +146,6 @@ public sealed class MarkAllNotificationsReadHandlerTests
         {
             UnitOfWork.Setup(x => x.GetRepository<UserNotification, UserNotificationIdentifierType>())
                 .Returns(_repository.Object);
-            _repository.Setup(x => x.Table).Returns(Enumerable.Empty<UserNotification>().AsQueryable());
             _repository
                 .Setup(x => x.ExecuteUpdateAsync(
                     It.IsAny<Expression<Func<UserNotification, bool>>>(),
@@ -183,7 +182,7 @@ public sealed class MarkAllNotificationsReadHandlerTests
             ];
 
             var pushRepository = new Mock<IRepository<PushNotification, PushNotificationIdentifierType>>();
-            pushRepository.Setup(x => x.Table).Returns(pushNotifications.AsQueryable());
+            pushRepository.Setup(x => x.TableNoTracking).Returns(pushNotifications.AsQueryable());
             UnitOfWork.Setup(x => x.GetRepository<PushNotification, PushNotificationIdentifierType>())
                 .Returns(pushRepository.Object);
 

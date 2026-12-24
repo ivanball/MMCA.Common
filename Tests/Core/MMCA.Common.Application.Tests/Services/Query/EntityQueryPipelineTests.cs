@@ -14,8 +14,13 @@ public sealed class EntityQueryPipelineTests
     private readonly Mock<IQueryableExecutor> _executorMock = new();
     private readonly EntityQueryPipeline _sut;
 
-    public EntityQueryPipelineTests() =>
+    public EntityQueryPipelineTests()
+    {
+        // A mock answers a default interface member with an empty query of its own, not with the default.
+        _executorMock.Setup(e => e.TagWithUseCase(It.IsAny<IQueryable<TestEntity>>()))
+            .Returns((IQueryable<TestEntity> query) => query);
         _sut = new EntityQueryPipeline(_executorMock.Object);
+    }
 
     // ── Test entity ──
     private sealed class TestEntity : AuditableBaseEntity<int>

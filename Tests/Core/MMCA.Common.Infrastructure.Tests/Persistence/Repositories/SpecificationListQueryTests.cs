@@ -41,10 +41,12 @@ public sealed class SpecificationListQueryTests : IDisposable
         var sut = CreateQueryService(acme, withProjector);
 
         var result = await sut.GetAllAsync(
-            specification: new DeletedIncludedNameDescendingSpecification(),
-            filters: null,
-            pageNumber: 2,
-            pageSize: 3);
+            new()
+            {
+                Specification = new DeletedIncludedNameDescendingSpecification(),
+                PageNumber = 2,
+                PageSize = 3,
+            });
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.Items.Cast<ThingListDTO>().Select(d => d.Id).Should().Equal(
@@ -65,12 +67,14 @@ public sealed class SpecificationListQueryTests : IDisposable
         var sut = CreateQueryService(acme, withProjector);
 
         var result = await sut.GetAllAsync(
-            specification: new DeletedIncludedNameDescendingSpecification(),
-            filters: null,
-            sortColumn: nameof(TenantThing.Name),
-            sortDirection: "asc",
-            pageNumber: 1,
-            pageSize: 3);
+            new()
+            {
+                Specification = new DeletedIncludedNameDescendingSpecification(),
+                SortColumn = nameof(TenantThing.Name),
+                SortDirection = "asc",
+                PageNumber = 1,
+                PageSize = 3,
+            });
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.Items.Cast<ThingListDTO>().Select(d => d.Id).Should().Equal(
@@ -87,10 +91,12 @@ public sealed class SpecificationListQueryTests : IDisposable
         var sut = CreateQueryService(acme, withProjector: false);
 
         var result = await sut.GetAllAsync(
-            specification: new InlineSpecification<TenantThing, int>(t => t.Name.StartsWith("keep")),
-            filters: null,
-            pageNumber: 1,
-            pageSize: 10);
+            new()
+            {
+                Specification = new InlineSpecification<TenantThing, int>(t => t.Name.StartsWith("keep")),
+                PageNumber = 1,
+                PageSize = 10,
+            });
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.Items.Cast<ThingListDTO>().Select(d => d.Id).Should().Equal(

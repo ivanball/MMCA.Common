@@ -25,7 +25,6 @@ public sealed class EntityQueryParametersTests
         sut.Filters.Should().BeNull();
         sut.SortColumn.Should().BeNull();
         sut.SortDirection.Should().BeNull();
-        sut.Fields.Should().BeNull();
         sut.PageNumber.Should().BeNull();
         sut.PageSize.Should().BeNull();
         sut.IncludeFKs.Should().BeFalse();
@@ -123,17 +122,6 @@ public sealed class EntityQueryParametersTests
 
         sut.DTOToEntityPropertyMap.Should().HaveCount(1);
         sut.DTOToEntityPropertyMap["CategoryName"].Should().Be("Category.Name");
-    }
-
-    [Fact]
-    public void Fields_CanBeSet()
-    {
-        var sut = new EntityQueryParameters<TestEntity>
-        {
-            Fields = "Id,Name"
-        };
-
-        sut.Fields.Should().Be("Id,Name");
     }
 
     [Fact]

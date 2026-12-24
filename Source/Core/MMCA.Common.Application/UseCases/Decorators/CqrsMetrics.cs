@@ -14,6 +14,10 @@ namespace MMCA.Common.Application.UseCases.Decorators;
 /// cancelled, a client disconnect or a host shutdown, which is not counted as an exception).
 /// </para>
 /// <para>
+/// A generic read (<c>EntityQueryService</c>) that no handler asked for is recorded in the query
+/// histogram too, as <c>read:{Entity}.{Operation}</c>: five fixed operations per entity.
+/// </para>
+/// <para>
 /// The caching query decorator adds the cache hit/miss counters below, so a host can chart the
 /// hit ratio per query and spot a cache that has stopped serving reads.
 /// </para>
@@ -65,6 +69,16 @@ internal static class CqrsMetrics
         "cqrs.timeout.count",
         unit: "{request}",
         description: "Count of commands and queries whose IHasTimeout budget expired before the handler completed, tagged by request type name.");
+
+    /// <summary>Records how long the named query or generic read took.</summary>
+    /// <param name="queryName">The query type name, or the generic read's name.</param>
+    /// <param name="elapsed">The duration.</param>
+    /// <param name="outcome">One of the four outcomes above.</param>
+    internal static void RecordQueryDuration(string queryName, TimeSpan elapsed, string outcome) =>
+        QueryDuration.Record(
+            elapsed.TotalMilliseconds,
+            new KeyValuePair<string, object?>("query", queryName),
+            new KeyValuePair<string, object?>("outcome", outcome));
 
     /// <summary>Records one cache hit for the named query.</summary>
     /// <param name="queryName">The query type name.</param>

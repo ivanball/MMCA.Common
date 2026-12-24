@@ -144,7 +144,7 @@ public sealed class EntityQueryServiceTests
 
     // ── By-id fast path ──
     [Fact]
-    public async Task GetEntityByIdAsync_PlainKeyLookup_UsesKeyedRepositoryFastPath()
+    public async Task GetByIdAsync_PlainKeyLookup_UsesKeyedRepositoryFastPath()
     {
         var entity = new FakeEntity { Id = 5, Name = "Five" };
         var (sut, repo) = CreateSutWithReadRepo();
@@ -153,21 +153,21 @@ public sealed class EntityQueryServiceTests
 
         // The pipeline is left unmocked: a success here can ONLY come from the keyed fast path,
         // since the pipeline mock returns nothing.
-        var result = await sut.GetEntityByIdAsync("5");
+        var result = await sut.GetByIdAsync(new() { Id = 5 });
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeSameAs(entity);
+        result.Value.Should().BeOfType<FakeEntityDTO>().Which.Name.Should().Be("Five");
         repo.Verify(r => r.GetByIdAsync(5, It.IsAny<IEnumerable<string>>(), false, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
-    public async Task GetEntityByIdAsync_PlainKeyLookup_WhenMissing_ReturnsNotFound()
+    public async Task GetByIdAsync_PlainKeyLookup_WhenMissing_ReturnsNotFound()
     {
         var (sut, repo) = CreateSutWithReadRepo();
         repo.Setup(r => r.GetByIdAsync(It.IsAny<int>(), It.IsAny<IEnumerable<string>>(), false, It.IsAny<CancellationToken>()))
             .ReturnsAsync((FakeEntity?)null);
 
-        var result = await sut.GetEntityByIdAsync("5");
+        var result = await sut.GetByIdAsync(new() { Id = 5 });
 
         result.IsFailure.Should().BeTrue();
     }
@@ -182,7 +182,7 @@ public sealed class EntityQueryServiceTests
             unitOfWork.Object,
             Mock.Of<INavigationMetadataProvider>(),
             Mock.Of<IEntityQueryPipeline>(),
-            Mock.Of<IEntityDTOMapper<FakeEntity, FakeEntityDTO, int>>(),
+            new FakeEntityDTOMapper(),
             Mock.Of<INavigationPopulator<FakeEntity>>());
 
         return (sut, repo);
@@ -245,7 +245,6 @@ public sealed class EntityQueryServiceTests
         IEntityQueryPipeline? pipeline = null)
     {
         var repo = new Mock<IReadRepository<FakeEntity, int>>();
-        repo.Setup(r => r.Table).Returns(data.AsQueryable());
         repo.Setup(r => r.TableNoTracking).Returns(data.AsQueryable());
 
         var unitOfWork = new Mock<IUnitOfWork>();
@@ -280,7 +279,7 @@ public sealed class EntityQueryServiceTests
 
         // "DisplayName" is not a property of FakeEntity: only the map makes it sortable, and the
         // sort would have worked all along. Validating it without the map returned a 400 instead.
-        var result = await sut.GetAllAsync(sortColumn: "DisplayName", sortDirection: "asc");
+        var result = await sut.GetAllAsync(new() { SortColumn = "DisplayName", SortDirection = "asc" });
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.Items.Cast<FakeEntityDTO>().Select(d => d.Name).Should().Equal("A", "B", "C");
@@ -295,7 +294,7 @@ public sealed class EntityQueryServiceTests
             new FakeEntity { Id = 2, Name = "B" },
         ]);
 
-        var result = await sut.GetAllAsync(sortColumn: "DisplayName", sortDirection: "desc");
+        var result = await sut.GetAllAsync(new() { SortColumn = "DisplayName", SortDirection = "desc" });
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.Items.Cast<FakeEntityDTO>().Select(d => d.Name).Should().Equal("B", "A");
@@ -306,7 +305,7 @@ public sealed class EntityQueryServiceTests
     {
         var sut = CreateSutOver([new FakeEntity { Id = 1, Name = "A" }]);
 
-        var result = await sut.GetAllAsync(sortColumn: "TotallyBogus");
+        var result = await sut.GetAllAsync(new() { SortColumn = "TotallyBogus" });
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().Contain(e => e.Code == "Error.InvalidEntityField");
@@ -321,7 +320,7 @@ public sealed class EntityQueryServiceTests
             new FakeEntity { Id = 1, Name = "A" },
         ]);
 
-        var result = await sut.GetAllAsync(sortColumn: "Name", sortDirection: "asc");
+        var result = await sut.GetAllAsync(new() { SortColumn = "Name", SortDirection = "asc" });
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.Items.Cast<FakeEntityDTO>().Select(d => d.Id).Should().Equal(1, 2);
@@ -343,7 +342,7 @@ public sealed class EntityQueryServiceTests
     {
         var sut = CreateSutOver(Rows(25));
 
-        var result = await sut.GetAllAsync(pageNumber: pageNumber, pageSize: pageSize);
+        var result = await sut.GetAllAsync(new() { PageNumber = pageNumber, PageSize = pageSize });
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.Items.Should().HaveCount(expectedItemCount);
@@ -362,7 +361,7 @@ public sealed class EntityQueryServiceTests
     {
         var sut = CreateSutOver(Rows(25));
 
-        var result = await sut.GetAllAsync(pageNumber: 1, pageSize: 5000);
+        var result = await sut.GetAllAsync(new() { PageNumber = 1, PageSize = 5000 });
 
         result.Value!.PaginationMetadata.PageSize.Should().Be(EntityQueryPipeline.MaxUnboundedResultLimit);
     }
@@ -374,7 +373,7 @@ public sealed class EntityQueryServiceTests
 
         // PagingMath returns its (0, 0) offset-overflow sentinel here, so the page is genuinely
         // empty; the metadata must still report the page size the request asked for, not 0.
-        var result = await sut.GetAllAsync(pageNumber: int.MaxValue, pageSize: 10);
+        var result = await sut.GetAllAsync(new() { PageNumber = int.MaxValue, PageSize = 10 });
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.Items.Should().BeEmpty();
@@ -400,7 +399,7 @@ public sealed class EntityQueryServiceTests
             {
                 var window = PagingMath.Clamp(pageNumber, pageSize, EntityQueryPipeline.MaxUnboundedResultLimit);
 
-                var result = await sut.GetAllAsync(pageNumber: pageNumber, pageSize: pageSize);
+                var result = await sut.GetAllAsync(new() { PageNumber = pageNumber, PageSize = pageSize });
 
                 var because = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"page {pageNumber}, size {pageSize}");
                 result.IsSuccess.Should().BeTrue(because);
@@ -419,7 +418,7 @@ public sealed class EntityQueryServiceTests
     {
         var sut = CreateSutOver(Rows(7));
 
-        var result = await sut.GetAllAsync(sortColumn: null);
+        var result = await sut.GetAllAsync(new());
 
         var metadata = result.Value!.PaginationMetadata;
         metadata.TotalItemCount.Should().Be(7);
@@ -435,7 +434,7 @@ public sealed class EntityQueryServiceTests
     {
         var sut = CreateSutOver([]);
 
-        var result = await sut.GetAllAsync(sortColumn: null);
+        var result = await sut.GetAllAsync(new());
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.Items.Should().BeEmpty();
@@ -467,7 +466,7 @@ public sealed class EntityQueryServiceTests
 
         // The validating constructor rejects negatives, so an impossible count must be floored
         // rather than allowed to turn a successful read into an exception.
-        var result = await sut.GetAllAsync(sortColumn: null);
+        var result = await sut.GetAllAsync(new());
 
         result.IsSuccess.Should().BeTrue();
 
@@ -555,13 +554,13 @@ public sealed class EntityQueryServiceTests
 
         Expression<Func<FakeEntity, bool>> where = e => e.Id == 1;
 
-        await sut.GetAllForLookupAsync(nameof(FakeEntity.Name), where, asTracking: true);
+        await sut.GetAllForLookupAsync(nameof(FakeEntity.Name), where);
 
         repository.Verify(
             x => x.GetAllForLookupAsync(
                 nameof(FakeEntity.Name),
                 where,
-                true,
+                false,
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }

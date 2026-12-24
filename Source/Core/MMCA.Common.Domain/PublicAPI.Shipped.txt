@@ -203,7 +203,6 @@ MMCA.Common.Domain.IntegrationEvents.OutputCacheEvictionRequested.OutputCacheEvi
 MMCA.Common.Domain.IntegrationEvents.OutputCacheEvictionRequested.Tags.get -> System.Collections.Generic.IReadOnlyList<string!>!
 MMCA.Common.Domain.IntegrationEvents.OutputCacheEvictionRequested.Tags.init -> void
 MMCA.Common.Domain.Interfaces.IAggregateRoot
-MMCA.Common.Domain.Interfaces.IAggregateRoot.AddDomainEvent(MMCA.Common.Domain.Interfaces.IDomainEvent! domainEvent) -> void
 MMCA.Common.Domain.Interfaces.IAggregateRoot.ClearDomainEvents() -> void
 MMCA.Common.Domain.Interfaces.IAggregateRoot.DomainEvents.get -> System.Collections.Generic.IReadOnlyCollection<MMCA.Common.Domain.Interfaces.IDomainEvent!>!
 MMCA.Common.Domain.Interfaces.IAggregateRoot.RemoveDomainEvents(System.Collections.Generic.IEnumerable<MMCA.Common.Domain.Interfaces.IDomainEvent!>! domainEvents) -> void

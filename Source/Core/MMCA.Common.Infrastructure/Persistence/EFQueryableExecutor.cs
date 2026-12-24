@@ -30,6 +30,13 @@ internal sealed class EFQueryableExecutor : IQueryableExecutor
             : query;
 
     /// <inheritdoc />
+    public IQueryable<T> TagWithUseCase<T>(IQueryable<T> query)
+        where T : class
+        => IsEfQuery(query)
+            ? Repositories.QueryTags.Tag(query, detail: null)
+            : query;
+
+    /// <inheritdoc />
     public async Task<List<T>> ToListAsync<T>(IQueryable<T> query, CancellationToken cancellationToken = default)
         => IsEfQuery(query)
             ? await EntityFrameworkQueryableExtensions.ToListAsync(query, cancellationToken).ConfigureAwait(false)

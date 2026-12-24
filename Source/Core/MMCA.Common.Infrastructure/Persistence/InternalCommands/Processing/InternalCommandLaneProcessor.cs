@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -65,8 +64,6 @@ internal sealed partial class InternalCommandLaneProcessor(
 
     /// <summary>The jitter floor of <see cref="PollingLoop.ComputeRetryBackoffSeconds"/>.</summary>
     private const double MinimumJitter = 0.8;
-
-    private static readonly ActivitySource LaneActivitySource = new(InternalCommandMetrics.MeterName);
 
     /// <summary>
     /// The room left for the stamps of the attempt in flight, and the floor of a cooldown that is on.
@@ -234,9 +231,9 @@ internal sealed partial class InternalCommandLaneProcessor(
         tableTargets.Relational(_settings.DataSource, _settings.DatabaseName);
 
     /// <summary>
-    /// Drains one target for this lane, mirroring the shared loop's per-target step: fetch, count, the
-    /// oldest-due gauge, the due split and the batch claim on the batch context; then the claimed batch
-    /// runs through <see cref="RunBatchAsync"/>.
+    /// Drains one target for this lane: the due rows are read and claimed on the batch context by the same
+    /// steps as the shared loop (<see cref="InternalCommandProcessor.ReadDueRowsAsync"/>); then the claimed
+    /// batch runs through <see cref="RunBatchAsync"/>.
     /// </summary>
     private async Task<(InternalCommandCycleResult Cycle, long PendingDepth)> ProcessSourceAsync(
         TenantDataSourceTarget target,
@@ -248,24 +245,14 @@ internal sealed partial class InternalCommandLaneProcessor(
         var context = scope.ServiceProvider.GetRequiredService<IDbContextFactory>().GetDbContext(target.Source);
 
         var now = UtcNow;
-        var cutoff = now.Subtract(TimeSpan.FromSeconds(_settings.ProcessingDelaySeconds));
-
-        var candidates = await FetchCandidatesAsync(context, sourceName, now, cancellationToken).ConfigureAwait(false);
-        var pendingDepth = await CountPendingAsync(context, sourceName, candidates.Count, now, cancellationToken)
-            .ConfigureAwait(false);
-
-        InternalCommandMetrics.SetLaneOldestDueAge(
-            lane.Name,
+        var commandType = lane.CommandType;
+        var (candidates, dueCount, earliestUpcoming, pendingDepth) = await rows.ReadDueRowsAsync(
+            context,
             sourceName,
-            candidates.Count == 0 ? 0 : Math.Max((now - candidates[0].ScheduledOn).TotalSeconds, 0));
-
-        var dueCount = 0;
-        while (dueCount < candidates.Count && candidates[dueCount].ScheduledOn <= cutoff)
-        {
-            dueCount++;
-        }
-
-        DateTime? earliestUpcoming = dueCount < candidates.Count ? candidates[dueCount].ScheduledOn : null;
+            lane.Name,
+            now,
+            pending => pending.Where(c => c.CommandType == commandType),
+            cancellationToken).ConfigureAwait(false);
 
         if (dueCount == 0)
         {
@@ -589,62 +576,6 @@ internal sealed partial class InternalCommandLaneProcessor(
         {
             return null;
         }
-    }
-
-    /// <summary>
-    /// Fetches the oldest runnable rows of this lane's command type for one source: the shared pending
-    /// predicate, order and batch size, inside the same suppressed poll activity as the shared loop.
-    /// </summary>
-    private async Task<List<InternalCommandMessage>> FetchCandidatesAsync(
-        ApplicationDbContext context,
-        string sourceName,
-        DateTime now,
-        CancellationToken cancellationToken)
-    {
-        var commandType = lane.CommandType;
-
-        using var pollActivity = LaneActivitySource.StartActivity(InternalCommandProcessor.PollActivityName);
-        pollActivity?.SetTag("messaging.internal_commands.data_source", sourceName);
-        pollActivity?.SetTag("messaging.internal_commands.lane", lane.Name);
-
-        return await context.Set<InternalCommandMessage>().AsNoTracking()
-            .Where(c => c.ProcessedOn == null
-                && c.DeadLetteredOn == null
-                && (c.ClaimedUntil == null || c.ClaimedUntil < now))
-            .Where(c => c.CommandType == commandType)
-            .OrderBy(c => c.ScheduledOn)
-            .ThenBy(c => c.Id)
-            .Take(_settings.BatchSize)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    /// <summary>Lane backlog depth for one source; only a saturated batch pays for a COUNT, as in the shared loop.</summary>
-    private async Task<long> CountPendingAsync(
-        ApplicationDbContext context,
-        string sourceName,
-        int fetchedCount,
-        DateTime now,
-        CancellationToken cancellationToken)
-    {
-        if (fetchedCount < _settings.BatchSize)
-        {
-            return fetchedCount;
-        }
-
-        var commandType = lane.CommandType;
-
-        using var pollActivity = LaneActivitySource.StartActivity(InternalCommandProcessor.PollActivityName);
-        pollActivity?.SetTag("messaging.internal_commands.data_source", sourceName);
-        pollActivity?.SetTag("messaging.internal_commands.lane", lane.Name);
-
-        return await context.Set<InternalCommandMessage>()
-            .Where(c => c.ProcessedOn == null
-                && c.DeadLetteredOn == null
-                && (c.ClaimedUntil == null || c.ClaimedUntil < now))
-            .Where(c => c.CommandType == commandType)
-            .LongCountAsync(cancellationToken)
-            .ConfigureAwait(false);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Internal command lane {Lane} started; a failing receiver cools down for {CooldownSeconds} s")]

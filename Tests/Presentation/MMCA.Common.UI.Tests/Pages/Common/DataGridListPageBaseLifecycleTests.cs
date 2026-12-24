@@ -49,6 +49,8 @@ public sealed class DataGridListPageBaseLifecycleTests : BunitTestBase
 
         public string? RestoredSearch { get; private set; }
 
+        public List<bool> DisposingFlags { get; } = [];
+
         protected override string Title => "Cards";
 
         protected override void RestoreFilters(IReadOnlyDictionary<string, string> filters) =>
@@ -59,6 +61,28 @@ public sealed class DataGridListPageBaseLifecycleTests : BunitTestBase
             RestoredStateCalls.Add(needsReload);
             return Task.CompletedTask;
         }
+
+        protected override void Dispose(bool disposing)
+        {
+            DisposingFlags.Add(disposing);
+            base.Dispose(disposing);
+        }
+    }
+
+    // == The renderer disposes an IAsyncDisposable component through DisposeAsync only ==
+    [Fact]
+    public async Task DisposeAsync_RunsThePagesOwnDisposeOnce_AndStillReleasesTheViewport()
+    {
+        var cut = Render<CardListPage>();
+        var page = cut.Instance;
+
+        for (var call = 0; call < 2; call++)
+        {
+            await cut.InvokeAsync(() => page.DisposeAsync().AsTask());
+        }
+
+        page.DisposingFlags.Should().Equal([true], "a page releases what it added in Dispose(bool)");
+        _viewportCalls.Should().Equal("unsubscribe");
     }
 
     // == M236: setup that completes after disposal is released ==

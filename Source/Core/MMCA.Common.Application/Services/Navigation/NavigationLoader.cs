@@ -32,8 +32,8 @@ namespace MMCA.Common.Application.Services.Navigation;
 /// paged endpoint.
 /// </para>
 /// <para>
-/// A <c>fields=</c> projection is applied by the pipeline after the populator ran, in memory, so
-/// these loads always read whole child entities.
+/// A <c>fields=</c> request trims the response after mapping, so these loads always read whole child
+/// entities.
 /// </para>
 /// </remarks>
 public static class NavigationLoader

@@ -43,7 +43,7 @@ public sealed class DomainEventSaveChangesInterceptorTests : IDisposable
     public async Task SaveChangesAsync_WithDomainEvents_DispatchesEventsAfterPersistence()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestDomainEvent("event-1"));
+        entity.Enqueue(new TestDomainEvent("event-1"));
         _dbContext.TestAggregates.Add(entity);
 
         _mockDispatcher
@@ -64,8 +64,8 @@ public sealed class DomainEventSaveChangesInterceptorTests : IDisposable
     public async Task SaveChangesAsync_ClearsDomainEventsAfterDispatch()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestDomainEvent("event-1"));
-        entity.AddDomainEvent(new TestDomainEvent("event-2"));
+        entity.Enqueue(new TestDomainEvent("event-1"));
+        entity.Enqueue(new TestDomainEvent("event-2"));
         _dbContext.TestAggregates.Add(entity);
 
         _mockDispatcher
@@ -96,7 +96,7 @@ public sealed class DomainEventSaveChangesInterceptorTests : IDisposable
     public async Task SaveChangesAsync_WhenDispatchFails_StillClearsDomainEvents()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestDomainEvent("event-1"));
+        entity.Enqueue(new TestDomainEvent("event-1"));
         _dbContext.TestAggregates.Add(entity);
 
         _mockDispatcher
@@ -113,7 +113,7 @@ public sealed class DomainEventSaveChangesInterceptorTests : IDisposable
     public async Task SaveChangesAsync_WhenDispatchFails_ChecksLoggerIsEnabled()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestDomainEvent("event-1"));
+        entity.Enqueue(new TestDomainEvent("event-1"));
         _dbContext.TestAggregates.Add(entity);
 
         _mockDispatcher
@@ -142,11 +142,11 @@ public sealed class DomainEventSaveChangesInterceptorTests : IDisposable
     public async Task SaveChangesAsync_MultipleAggregatesWithEvents_DispatchesAllEvents()
     {
         var entity1 = new TestAggregate { Id = 1, Name = "First" };
-        entity1.AddDomainEvent(new TestDomainEvent("event-1"));
+        entity1.Enqueue(new TestDomainEvent("event-1"));
 
         var entity2 = new TestAggregate { Id = 2, Name = "Second" };
-        entity2.AddDomainEvent(new TestDomainEvent("event-2"));
-        entity2.AddDomainEvent(new TestDomainEvent("event-3"));
+        entity2.Enqueue(new TestDomainEvent("event-2"));
+        entity2.Enqueue(new TestDomainEvent("event-3"));
 
         _dbContext.TestAggregates.Add(entity1);
         _dbContext.TestAggregates.Add(entity2);
@@ -168,7 +168,7 @@ public sealed class DomainEventSaveChangesInterceptorTests : IDisposable
     public void SavingChanges_WithDomainEvents_CapturesEvents()
     {
         var entity = new TestAggregate { Id = 1, Name = "Test" };
-        entity.AddDomainEvent(new TestDomainEvent("sync-event"));
+        entity.Enqueue(new TestDomainEvent("sync-event"));
         _dbContext.TestAggregates.Add(entity);
 
         _mockDispatcher
@@ -189,6 +189,8 @@ public sealed class DomainEventSaveChangesInterceptorTests : IDisposable
 
     public sealed class TestAggregate : AuditableAggregateRootEntity<int>
     {
+        public void Enqueue(IDomainEvent domainEvent) => AddDomainEvent(domainEvent);
+
         public string Name { get; set; } = string.Empty;
     }
 

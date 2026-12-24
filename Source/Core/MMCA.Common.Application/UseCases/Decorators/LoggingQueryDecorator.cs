@@ -43,12 +43,12 @@ public sealed partial class LoggingQueryDecorator<TQuery, TResult>(
                 {
                     var errorSummary = string.Join("; ", failureResult.Errors.Select(e => $"{e.Code}: {e.Message}"));
                     LogQueryFailed(logger, queryName, (long)elapsed.TotalMilliseconds, correlationId, errorSummary);
-                    RecordDuration(queryName, elapsed, "failed");
+                    CqrsMetrics.RecordQueryDuration(queryName, elapsed, "failed");
                 }
                 else
                 {
                     LogQueryCompleted(logger, queryName, (long)elapsed.TotalMilliseconds, correlationId);
-                    RecordDuration(queryName, elapsed, "completed");
+                    CqrsMetrics.RecordQueryDuration(queryName, elapsed, "completed");
                 }
 
                 return result;
@@ -61,7 +61,7 @@ public sealed partial class LoggingQueryDecorator<TQuery, TResult>(
                 // token, so it still falls through to the exception branch below.
                 var elapsed = Stopwatch.GetElapsedTime(startTimestamp);
                 LogQueryCancelled(logger, queryName, (long)elapsed.TotalMilliseconds, correlationId);
-                RecordDuration(queryName, elapsed, "cancelled");
+                CqrsMetrics.RecordQueryDuration(queryName, elapsed, "cancelled");
                 throw;
             }
             catch (Exception ex)
@@ -77,7 +77,7 @@ public sealed partial class LoggingQueryDecorator<TQuery, TResult>(
                     (long)elapsed.TotalMilliseconds,
                     correlationId,
                     ex.GetType().Name);
-                RecordDuration(queryName, elapsed, "exception");
+                CqrsMetrics.RecordQueryDuration(queryName, elapsed, "exception");
                 throw;
             }
         }
@@ -98,12 +98,6 @@ public sealed partial class LoggingQueryDecorator<TQuery, TResult>(
     /// for the namespace parse per execution.
     /// </summary>
     private static readonly string ModuleName = ModuleNameConventions.GetModuleName(typeof(TQuery)) ?? "unknown";
-
-    private static void RecordDuration(string queryName, TimeSpan elapsed, string outcome) =>
-        CqrsMetrics.QueryDuration.Record(
-            elapsed.TotalMilliseconds,
-            new KeyValuePair<string, object?>("query", queryName),
-            new KeyValuePair<string, object?>("outcome", outcome));
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Query {QueryName} completed in {ElapsedMs}ms [CorrelationId: {CorrelationId}]")]
     private static partial void LogQueryCompleted(ILogger logger, string queryName, long elapsedMs, string correlationId);

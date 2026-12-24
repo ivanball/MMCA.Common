@@ -4,6 +4,47 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [1.353.0] - 2026-12-23
+
+An architecture release. It removes second ways to do the same thing, so several contracts change. No answer on the wire changes for a request that worked before, except where "Changed" says so, and there is no migration. [UPGRADING.md](UPGRADING.md) has the full map.
+
+### Breaking
+
+- **Breaking (MMCA.Common.Application):** `IEntityQueryService` reads take one request object: `GetAllAsync(EntityListRequest)` and `GetByIdAsync(EntityByIdRequest)`. The `asTracking` arguments, `GetEntityByIdAsync`, `DTOMapper` and the short `GetAllAsync` overload are removed.
+- **Breaking (MMCA.Common.Application):** `IReadRepository` exposes one raw query, `TableNoTracking`. `Table`, `TableNoTrackingSingleQuery` and `TableNoTrackingSplitQuery` are removed, and `asTracking` has no default on `GetByIdAsync(id, includes, asTracking)`.
+- **Breaking (MMCA.Common.Application):** the hooks of `MutateEntityHandlerCore` (`MutateAsync`, `LoadAsync`, `LogMutated`, `OnMutatedAsync`) exist only with the `MutationContext` parameter, and `MutateAsync` is abstract.
+- **Breaking (MMCA.Common.Application):** `AuthenticationServiceBase` passes the session claims in an `AccessTokenContext`. `CreateAccessToken` takes it, `GetDisplayNameAsync` is new and abstract, and `TokenService`, `CreateAccessTokenForSession` and `MintForSession` are removed.
+- **Breaking (MMCA.Common.Application, MMCA.Common.API):** `IUserAdministrationService.SetLockedAsync` and `SetRolesAsync` take the acting principal first, `GetRoleAsync` is removed, and `UserAdministrationServiceBase` takes `UserAdministrationRules`. `MultiFactorAuthorizationSettings` moves to `MMCA.Common.Application.Auth.TwoFactor`.
+- **Breaking (MMCA.Common.Application):** `QueryFieldService.ApplyFieldSelection`, `EntityQueryParameters.Fields` and `INavigationMetadata` are removed. `MarkNotificationReadHandler` takes `(IUnitOfWork, TimeProvider)`.
+- **Breaking (MMCA.Common.Domain):** `AddDomainEvent` is protected on the aggregate base and gone from `IAggregateRoot`. The aggregate raises its own events.
+- **Breaking (MMCA.Common.Infrastructure):** `BeginTransaction`, `CommitTransaction` and `RollbackTransaction` are removed from `IDbContextFactory`. Use `ExecuteInTransactionAsync`.
+- **Breaking (MMCA.Common.API):** `EntityControllerBase.GetExportSpecification` is removed. `GetReadSpecificationAsync` scopes every read, the export included.
+- **Breaking (MMCA.Common.Testing.Architecture, build gate):** `EntityReadScopeDeclarationTestsBase` gains the fact `DeclaredScopeProviders_AreRegistered`. A repository that declares an `IEntityScopeProvider` overrides `RegisteredServiceTypes`.
+
+### Added
+
+- **Generic reads are named and timed** (MMCA.Common.Application). A list, by-id, lookup, cursor or change-feed read that no handler runs is `read:{Entity}.{Operation}` in the SQL comment, in `cqrs.query.duration` and in the profiler.
+- **`EditableDetailPageBase`** (MMCA.Common.UI): the load, edit, save and delete script of an admin detail page. `CommittedWriteReload` keeps a page honest when a save committed and its reload failed.
+- **`DownloadMyDataButton` and `DeleteMyAccountButton`** (MMCA.Common.UI) for a profile page. `ApiFileDownloadButton` gains `Label`, `BusyLabel` and `UseServerFileName`.
+- **`DevelopmentCertificatePolicy`** (MMCA.Common.UI): a Debug build of a native head accepts a failing certificate only for a development address.
+- **`AddOriginSigningKey`, `WithOriginSigning` and `WithoutAnonymousRateLimit`** (MMCA.Common.Aspire.Hosting) for the local stack.
+- **`ScopedEntityLoadTestsBase` and `ArchitectureMapCompletenessTestsBase`** (MMCA.Common.Testing.Architecture), both opt-in: hand-written loads of a scoped entity go through `EntityScope` or are listed with a reason, and every module project is in the architecture map.
+
+### Changed
+
+- **A repeat of a request that is still running says so** (MMCA.Common.API). Its 409 carries the code `Idempotency.RequestInFlight` and the header `X-Idempotency-Status: in-flight`. Status, title and detail stay.
+- **`fields=` names are checked against the response** (MMCA.Common.Application). A name that exists only as a sort alias answers 400 instead of 200 with empty objects. `fields=` no longer loads anything by itself: a related record or a child list needs `includeFKs=true` or `includeChildren=true` beside it, otherwise it is empty.
+- **`ScanModuleApplicationServices` registers `IEntityScopeProvider` types** (MMCA.Common.Application), so a provider that is written is also in force.
+- **The user-administration rules run in the service** (MMCA.Common.Application), so a caller that is not an HTTP request meets them too.
+
+### Fixed
+
+- **A failed rollback no longer lets a retry commit both attempts** (MMCA.Common.Infrastructure). When a unit spans several databases and one rollback threw, the others kept their transactions open.
+- **The offline queue keeps a write whose first attempt is still running** (MMCA.Common.UI). It took the 409 as final and dropped the write.
+- **`fields=` works for an entity with value objects or without a parameterless constructor** (MMCA.Common.Application). It answered 500.
+- **A list page's own `Dispose(bool)` runs** (MMCA.Common.UI). `DataGridListPageBase.DisposeAsync`, the only method the renderer calls, skipped it.
+- **A handler that overrides no `MutateAsync` no longer compiles** (MMCA.Common.Application). It threw on its first request.
+
 ## [1.352.0] - 2026-12-23
 
 ### Breaking

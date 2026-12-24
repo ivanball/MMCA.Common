@@ -150,27 +150,14 @@ public sealed partial class InternalCommandProcessor(
         var context = scope.ServiceProvider.GetRequiredService<IDbContextFactory>().GetDbContext(target.Source);
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
-        var cutoff = now.Subtract(TimeSpan.FromSeconds(Settings.ProcessingDelaySeconds));
-
-        var candidates = await FetchCandidatesAsync(context, sourceName, now, cancellationToken).ConfigureAwait(false);
-        var pendingDepth = await CountPendingAsync(context, sourceName, candidates.Count, now, cancellationToken)
-            .ConfigureAwait(false);
-
-        // The fetch is ordered by ScheduledOn over exactly the pending predicate, so its first row IS
-        // the oldest: the gauge costs no extra query, only a subtraction, and a row still in the
-        // future reports zero because it is not yet late.
-        InternalCommandMetrics.SetOldestDueAge(
+        var excluded = GetExcludedCommandType();
+        var (candidates, dueCount, earliestUpcoming, pendingDepth) = await ReadDueRowsAsync(
+            context,
             sourceName,
-            candidates.Count == 0 ? 0 : Math.Max((now - candidates[0].ScheduledOn).TotalSeconds, 0));
-
-        // Split the ordered batch: the due prefix runs now, the remainder only informs the wait.
-        var dueCount = 0;
-        while (dueCount < candidates.Count && candidates[dueCount].ScheduledOn <= cutoff)
-        {
-            dueCount++;
-        }
-
-        DateTime? earliestUpcoming = dueCount < candidates.Count ? candidates[dueCount].ScheduledOn : null;
+            lane: null,
+            now,
+            excluded is null ? static rows => rows : rows => rows.Where(c => c.CommandType != excluded),
+            cancellationToken).ConfigureAwait(false);
 
         if (dueCount == 0)
         {
@@ -211,81 +198,6 @@ public sealed partial class InternalCommandProcessor(
                 HasMoreDueWork: dueCount == Settings.BatchSize && progressed,
                 earliestUpcoming),
             pendingDepth);
-    }
-
-    /// <summary>
-    /// Fetches the oldest runnable rows for one source. The query runs inside its own activity
-    /// (explicit using block) so <c>OutboxPollFilterProcessor</c> can suppress it and its SqlClient
-    /// child span from export: an idle fleet polling around the clock would otherwise dominate
-    /// telemetry ingestion. No <c>ScheduledOn</c> cutoff in SQL, so the caller can smart-wait until
-    /// the earliest upcoming row becomes due; ordering by <c>ScheduledOn</c> guarantees due rows sort
-    /// before upcoming ones. Rows under another replica's unexpired lease are skipped entirely.
-    /// </summary>
-    private async Task<List<InternalCommandMessage>> FetchCandidatesAsync(
-        ApplicationDbContext context,
-        string sourceName,
-        DateTime now,
-        CancellationToken cancellationToken)
-    {
-        var excluded = GetExcludedCommandType();
-
-        using var pollActivity = InternalCommandActivitySource.StartActivity(PollActivityName);
-        pollActivity?.SetTag("messaging.internal_commands.data_source", sourceName);
-
-        var pending = context.Set<InternalCommandMessage>().AsNoTracking()
-            .Where(c => c.ProcessedOn == null
-                && c.DeadLetteredOn == null
-                && (c.ClaimedUntil == null || c.ClaimedUntil < now));
-
-        if (excluded is not null)
-        {
-            pending = pending.Where(c => c.CommandType != excluded);
-        }
-
-        return await pending
-            .OrderBy(c => c.ScheduledOn)
-            .ThenBy(c => c.Id)
-            .Take(Settings.BatchSize)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Backlog depth for one source, derived from the fetch wherever it can be: a batch that came
-    /// back short IS the whole backlog, so the steady state costs nothing extra. Only a saturated
-    /// batch (exactly the state an operator alerts on) pays for a COUNT, inside the same suppressed
-    /// poll activity.
-    /// </summary>
-    private async Task<long> CountPendingAsync(
-        ApplicationDbContext context,
-        string sourceName,
-        int fetchedCount,
-        DateTime now,
-        CancellationToken cancellationToken)
-    {
-        if (fetchedCount < Settings.BatchSize)
-        {
-            return fetchedCount;
-        }
-
-        var excluded = GetExcludedCommandType();
-
-        using var pollActivity = InternalCommandActivitySource.StartActivity(PollActivityName);
-        pollActivity?.SetTag("messaging.internal_commands.data_source", sourceName);
-
-        var pending = context.Set<InternalCommandMessage>()
-            .Where(c => c.ProcessedOn == null
-                && c.DeadLetteredOn == null
-                && (c.ClaimedUntil == null || c.ClaimedUntil < now));
-
-        if (excluded is not null)
-        {
-            pending = pending.Where(c => c.CommandType != excluded);
-        }
-
-        return await pending
-            .LongCountAsync(cancellationToken)
-            .ConfigureAwait(false);
     }
 
     /// <summary>

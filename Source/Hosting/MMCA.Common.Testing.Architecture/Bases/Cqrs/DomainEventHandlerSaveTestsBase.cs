@@ -51,11 +51,11 @@ public abstract class DomainEventHandlerSaveTestsBase
     protected virtual IReadOnlyCollection<string> AllowedSavingTypes => [];
 
     /// <summary>
-    /// How many calls deep the walk goes out of a handler method. Six covers the realistic
-    /// handler to service to helper to repository chain while keeping the scan fast; raise it in a
+    /// How many calls deep the walk goes out of a handler method. Seven covers the realistic
+    /// handler to service to helper to transaction chain while keeping the scan fast; raise it in a
     /// repo with deeper delegation, at the cost of a longer run.
     /// </summary>
-    protected virtual int MaxCallDepth => 6;
+    protected virtual int MaxCallDepth => 7;
 
     [Fact]
     public void DomainEventHandlers_ShouldNotReach_SaveChanges() =>

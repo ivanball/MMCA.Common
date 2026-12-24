@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using AwesomeAssertions;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Notifications.UserNotifications.UseCases.MarkRead;
@@ -71,7 +72,6 @@ public sealed class MarkNotificationReadHandlerTests
 
     private sealed record HandlerMocks(
         Mock<IUnitOfWork> UnitOfWork,
-        Mock<IQueryableExecutor> QueryableExecutor,
         UserNotification? Notification);
 
     private static (MarkNotificationReadHandler Sut, HandlerMocks Mocks) CreateSut(
@@ -80,29 +80,23 @@ public sealed class MarkNotificationReadHandlerTests
     {
         var unitOfWork = new Mock<IUnitOfWork>();
         var repository = new Mock<IRepository<UserNotification, UserNotificationIdentifierType>>();
-        var queryableExecutor = new Mock<IQueryableExecutor>();
 
         unitOfWork.Setup(x => x.GetRepository<UserNotification, UserNotificationIdentifierType>())
             .Returns(repository.Object);
         unitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
 
-        repository.Setup(x => x.Table)
-            .Returns(Enumerable.Empty<UserNotification>().AsQueryable());
+        var notification = notificationExists
+            ? UserNotification.Create(userId: 42, pushNotificationId: 100).Value
+            : null;
 
-        UserNotification? notification = null;
-        var matches = new List<UserNotification>();
-        if (notificationExists)
-        {
-            notification = UserNotification.Create(userId: 42, pushNotificationId: 100).Value!;
-            matches.Add(notification);
-        }
+        // Tracked only: an untracked load would answer success and store nothing.
+        repository.Setup(x => x.FirstOrDefaultAsync(
+                It.IsAny<Expression<Func<UserNotification, bool>>>(), null, true, false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(notification);
 
-        queryableExecutor.Setup(x => x.ToListAsync(It.IsAny<IQueryable<UserNotification>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(matches);
-
-        var sut = new MarkNotificationReadHandler(unitOfWork.Object, queryableExecutor.Object, timeProvider ?? TimeProvider.System);
-        var mocks = new HandlerMocks(unitOfWork, queryableExecutor, notification);
+        var sut = new MarkNotificationReadHandler(unitOfWork.Object, timeProvider ?? TimeProvider.System);
+        var mocks = new HandlerMocks(unitOfWork, notification);
 
         return (sut, mocks);
     }

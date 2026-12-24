@@ -10,7 +10,6 @@ using MMCA.Common.Application.Auth.Administration;
 using MMCA.Common.Application.Auth.ViewAs;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth;
-using MMCA.Common.Shared.Auth.Permissions;
 using MMCA.Common.Shared.Auth.Requests;
 using MMCA.Common.Shared.Auth.Responses;
 using Moq;
@@ -34,13 +33,10 @@ public sealed class UsersAdminActionMetricsTests
     public UsersAdminActionMetricsTests()
     {
         _users
-            .Setup(x => x.GetRoleAsync(TargetUserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(Admin));
-        _users
-            .Setup(x => x.SetRolesAsync(It.IsAny<UserIdentifierType>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SetRolesAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<UserIdentifierType>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
         _users
-            .Setup(x => x.SetLockedAsync(It.IsAny<UserIdentifierType>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SetLockedAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<UserIdentifierType>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
     }
 
@@ -69,10 +65,10 @@ public sealed class UsersAdminActionMetricsTests
     public async Task ARefusedAction_CountsNothing(string action)
     {
         _users
-            .Setup(x => x.SetRolesAsync(It.IsAny<UserIdentifierType>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SetRolesAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<UserIdentifierType>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure(Error.Conflict("Test.Refused", "Refused.")));
         _users
-            .Setup(x => x.SetLockedAsync(It.IsAny<UserIdentifierType>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SetLockedAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<UserIdentifierType>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure(Error.Conflict("Test.Refused", "Refused.")));
         var sut = CreateController(ActorUserId);
         using var recorder = new AdminActionRecorder();
@@ -86,7 +82,7 @@ public sealed class UsersAdminActionMetricsTests
     [Fact]
     public async Task ASelfTargetedAction_IsRefused_AndCountsNothing()
     {
-        var sut = CreateController(TargetUserId);
+        var sut = CreateController(TargetUserId, new AdministeredAccounts(TargetUserId).Service());
         using var recorder = new AdminActionRecorder();
 
         await sut.LockAsync(TargetUserId);
@@ -158,20 +154,18 @@ public sealed class UsersAdminActionMetricsTests
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
         };
 
-    private TestUsersAdminController CreateController(UserIdentifierType callerId)
+    private TestUsersAdminController CreateController(
+        UserIdentifierType callerId,
+        IUserAdministrationService<TestUserDto>? service = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddSingleton<IPermissionRegistry>(new PermissionRegistry(new Dictionary<string, IReadOnlySet<string>>
-        {
-            [Admin] = new HashSet<string>(StringComparer.Ordinal) { AdministrationPermissions.ManageUsers, AdministrationPermissions.ManageRoles },
-        }));
 
         var caller = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim(AuthClaimTypes.Subject, callerId.ToString(CultureInfo.InvariantCulture)), new Claim(ClaimTypes.Role, Admin)],
             "Bearer"));
 
-        return new TestUsersAdminController(_users.Object)
+        return new TestUsersAdminController(service ?? _users.Object)
         {
             ControllerContext = new ControllerContext
             {

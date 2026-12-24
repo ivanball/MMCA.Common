@@ -28,22 +28,19 @@ internal static class EntityReadScope
         httpContext?.RequestServices?.GetService<IEntityScopeProvider<TEntity, TIdentifierType>>() is not null;
 
     /// <summary>
-    /// The registered provider's scope, or <paramref name="fallback"/> (the controller's
-    /// synchronous export hook) when no provider is registered.
+    /// The registered provider's scope, or <see langword="null"/> when no provider is registered.
     /// </summary>
     /// <typeparam name="TEntity">The entity type.</typeparam>
     /// <typeparam name="TIdentifierType">The entity's identifier type.</typeparam>
     /// <param name="httpContext">The current request.</param>
-    /// <param name="fallback">The controller's own scope, used when no provider is registered.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The scope, or <see langword="null"/> for an unscoped read.</returns>
     public static ValueTask<Specification<TEntity, TIdentifierType>?> ForAsync<TEntity, TIdentifierType>(
         HttpContext? httpContext,
-        Func<Specification<TEntity, TIdentifierType>?> fallback,
         CancellationToken cancellationToken)
         where TEntity : AuditableBaseEntity<TIdentifierType>
         where TIdentifierType : notnull =>
         httpContext?.RequestServices?.GetService<IEntityScopeProvider<TEntity, TIdentifierType>>() is { } provider
             ? provider.GetScopeAsync(cancellationToken)
-            : ValueTask.FromResult(fallback());
+            : ValueTask.FromResult<Specification<TEntity, TIdentifierType>?>(null);
 }

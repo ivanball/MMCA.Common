@@ -127,6 +127,34 @@ public sealed class AuthenticatedServiceBaseRetryTests
         final.Dispose();
     }
 
+    // -- A 409 is final unless the server marks it as "the first attempt is still running" --
+    [Theory]
+    [InlineData("POST")]
+    [InlineData("PATCH")]
+    public async Task RetryPolicy_AnInFlight409OnAKeyedWrite_IsRetried(string method)
+    {
+        var (attempts, final) = await RunAsync(
+            new HttpMethod(method),
+            idempotencyKey: "key-1",
+            HttpStatusCode.Conflict,
+            response => response.Headers.Add(IdempotentRequestInFlight.HeaderName, IdempotentRequestInFlight.HeaderValue));
+
+        attempts.Should().Be(4, "a resend under the same key gets the first attempt's response once it is stored");
+        final.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        final.Dispose();
+    }
+
+    [Theory]
+    [InlineData("POST", "key-1")]
+    [InlineData("PUT", null)]
+    public async Task RetryPolicy_AnUnmarked409_IsSentOnce(string method, string? idempotencyKey)
+    {
+        var (attempts, final) = await RunAsync(new HttpMethod(method), idempotencyKey, HttpStatusCode.Conflict);
+
+        attempts.Should().Be(1, "a real conflict does not go away by asking again");
+        final.Dispose();
+    }
+
     // -- L185: a transport failure is method-aware too --
     // The exception arm sees no response, so the API client pipeline (AuthDelegatingHandler) marks the
     // exception with its request's replay safety. A keyless POST or PATCH is then retried only when the

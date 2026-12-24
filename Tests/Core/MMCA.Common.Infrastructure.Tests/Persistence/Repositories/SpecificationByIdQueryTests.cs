@@ -17,7 +17,7 @@ using Moq;
 namespace MMCA.Common.Infrastructure.Tests.Persistence.Repositories;
 
 /// <summary>
-/// The by-id read (<c>EntityQueryService.GetEntityByIdAsync</c>) with a shaped specification, end to
+/// The by-id read (<c>EntityQueryService.GetByIdAsync</c>) with a shaped specification, end to
 /// end over SQLite through the real query service, pipeline and repository (G3-1, the by-id half of
 /// <see cref="SpecificationListQueryTests"/>). A specification disqualifies the keyed fast path, so the
 /// read runs through the pipeline, and that pipeline starts from <c>IReadRepository.QueryFor</c>
@@ -38,11 +38,11 @@ public sealed class SpecificationByIdQueryTests : IDisposable
         await using var acme = TenantTestContext.Create(_connection, () => Acme);
         var sut = CreateQueryService(acme);
 
-        var result = await sut.GetEntityByIdAsync("2", specification: new DeletedIncludedSpecification());
+        var result = await sut.GetByIdAsync(new() { Id = 2, Specification = new DeletedIncludedSpecification() });
 
         result.IsSuccess.Should().BeTrue(
             "the specification opted into soft-deleted rows, and the by-id read must honour it as the list read does");
-        result.Value!.Name.Should().Be("keep-2");
+        result.Value.Should().BeOfType<ThingDTO>().Which.Name.Should().Be("keep-2");
     }
 
     [Fact]
@@ -52,9 +52,12 @@ public sealed class SpecificationByIdQueryTests : IDisposable
         await using var acme = TenantTestContext.Create(_connection, () => Acme);
         var sut = CreateQueryService(acme);
 
-        var result = await sut.GetEntityByIdAsync(
-            "2",
-            specification: new InlineSpecification<TenantThing, int>(t => t.Name.StartsWith("keep")));
+        var result = await sut.GetByIdAsync(
+            new()
+            {
+                Id = 2,
+                Specification = new InlineSpecification<TenantThing, int>(t => t.Name.StartsWith("keep")),
+            });
 
         result.IsFailure.Should().BeTrue("a specification that does not opt into soft-deleted rows keeps the filter");
         result.Errors.Should().ContainSingle(e => e.Code == Error.NotFound.Code);
@@ -67,25 +70,25 @@ public sealed class SpecificationByIdQueryTests : IDisposable
         await using var acme = TenantTestContext.Create(_connection, () => Acme);
         var sut = CreateQueryService(acme);
 
-        var result = await sut.GetEntityByIdAsync("1", specification: new DeletedIncludedSpecification());
+        var result = await sut.GetByIdAsync(new() { Id = 1, Specification = new DeletedIncludedSpecification() });
 
         result.IsFailure.Should().BeTrue(
             "the specification's criteria (keep-2 only) still scopes the read; widening the soft-delete scope widens nothing else");
     }
 
-    [Fact]
-    public async Task SoftDeletedSpec_AsTracking_TracksTheRow()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnlyTheSpecification_DecidesWhetherTheRowIsTracked(bool tracked)
     {
         await SeedAsync();
         await using var acme = TenantTestContext.Create(_connection, () => Acme);
         var sut = CreateQueryService(acme);
 
-        var result = await sut.GetEntityByIdAsync("2", specification: new DeletedIncludedSpecification(), asTracking: true);
+        var result = await sut.GetByIdAsync(new() { Id = 2, Specification = new DeletedIncludedSpecification(tracked) });
 
         result.IsSuccess.Should().BeTrue();
-        acme.Entry(result.Value!).State.Should().Be(
-            EntityState.Unchanged,
-            "the caller asked for tracking, so the row comes back attached even though the specification did not ask");
+        acme.ChangeTracker.Entries<TenantThing>().Should().HaveCount(tracked ? 1 : 0);
     }
 
     // -- Helpers --
@@ -128,7 +131,12 @@ public sealed class SpecificationByIdQueryTests : IDisposable
     /// <summary>Soft-deleted rows in scope, narrowed by criteria to keep-2.</summary>
     private sealed class DeletedIncludedSpecification : QuerySpecification<TenantThing, int>
     {
-        public DeletedIncludedSpecification() => WithSoftDeleted();
+        public DeletedIncludedSpecification(bool tracked = false)
+        {
+            WithSoftDeleted();
+            if (tracked)
+                WithTracking();
+        }
 
         public override System.Linq.Expressions.Expression<Func<TenantThing, bool>> Criteria => t => t.Name == "keep-2";
     }

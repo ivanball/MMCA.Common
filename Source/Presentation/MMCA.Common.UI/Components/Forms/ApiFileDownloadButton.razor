@@ -20,12 +20,28 @@
 
 @if (ExternalLink.InterceptsLinks || RequiresAuthentication)
 {
-    <MudIconButton Icon="@Icon"
-                   Size="@Size"
-                   aria-label="@AccessibleLabel"
-                   title="@AccessibleLabel"
+    @if (Label is null)
+    {
+        <MudIconButton Icon="@Icon"
+                       Size="@Size"
+                       aria-label="@AccessibleLabel"
+                       title="@AccessibleLabel"
+                       Disabled="_isExporting"
+                       OnClick="DownloadThroughClientAsync" />
+    }
+    else
+    {
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                   StartIcon="@Icon"
                    Disabled="_isExporting"
-                   OnClick="DownloadThroughClientAsync" />
+                   OnClick="DownloadThroughClientAsync">@(_isExporting ? BusyLabel ?? Label : Label)</MudButton>
+    }
+}
+else if (Label is not null)
+{
+    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+               StartIcon="@Icon"
+               Href="@BrowserDownloadUrl">@Label</MudButton>
 }
 else
 {

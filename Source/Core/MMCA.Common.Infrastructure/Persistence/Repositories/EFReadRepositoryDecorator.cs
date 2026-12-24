@@ -103,7 +103,7 @@ internal class EFReadRepositoryDecorator<TEntity, TIdentifierType>(IReadReposito
         ProfilingHelper.ProfileAsync(ClassName, nameof(GetByIdAsync),
             () => _inner.GetByIdAsync(id, cancellationToken));
 
-    public Task<TEntity?> GetByIdAsync(TIdentifierType id, IEnumerable<string> includes, bool asTracking = false, CancellationToken cancellationToken = default) =>
+    public Task<TEntity?> GetByIdAsync(TIdentifierType id, IEnumerable<string> includes, bool asTracking, CancellationToken cancellationToken = default) =>
         ProfilingHelper.ProfileAsync(ClassName, nameof(GetByIdAsync),
             () => _inner.GetByIdAsync(id, includes, asTracking, cancellationToken));
 
@@ -155,11 +155,8 @@ internal class EFReadRepositoryDecorator<TEntity, TIdentifierType>(IReadReposito
         ProfilingHelper.ProfileAsync(ClassName, nameof(GetPageByCursorAsync),
             () => _inner.GetPageByCursorAsync(request, specification, cancellationToken));
 
-    public IQueryable<TEntity> Table => _inner.Table;
     public IQueryable<TEntity> TableNoTracking => _inner.TableNoTracking;
-    public IQueryable<TEntity> TableNoTrackingSingleQuery => _inner.TableNoTrackingSingleQuery;
-    public IQueryable<TEntity> TableNoTrackingSplitQuery => _inner.TableNoTrackingSplitQuery;
 
-    // Composes a query without executing one, so there is nothing to time here (like the Table members).
+    // Composes a query without executing one, so there is nothing to time here (like TableNoTracking).
     public IQueryable<TEntity> QueryFor(ISpecification<TEntity, TIdentifierType> specification) => _inner.QueryFor(specification);
 }

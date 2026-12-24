@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using MMCA.Common.API.Idempotency;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Shared.Auth;
+using MMCA.Common.Shared.Http;
 using Moq;
 
 namespace MMCA.Common.API.Tests.Idempotency;
@@ -736,8 +737,18 @@ public sealed class IdempotencyFilterTests
         });
 
         nextCalled.Should().BeFalse("executing while another replica holds the key is exactly the duplicate write");
-        context.Result.Should().BeOfType<ObjectResult>()
-            .Which.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+        var answer = context.Result.Should().BeOfType<ObjectResult>().Subject;
+        answer.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+
+        // The client has to tell this 409 from a real conflict: the header for a retry predicate that
+        // cannot read the body, the code for a caller that parsed it.
+        context.HttpContext.Response.Headers[IdempotentRequestInFlight.HeaderName].ToString()
+            .Should().Be(IdempotentRequestInFlight.HeaderValue);
+        var body = System.Text.Json.JsonSerializer.Serialize(answer.Value, System.Text.Json.JsonSerializerOptions.Web);
+        var error = ProblemDetailsResultReader.ParseProblemDetails(StatusCodes.Status409Conflict, body)
+            .Should().ContainSingle().Subject;
+        IdempotentRequestInFlight.Is(error).Should().BeTrue();
+        error.Type.Should().Be(MMCA.Common.Shared.Abstractions.ErrorType.Conflict);
         cache.Verify(
             x => x.SetAsync(
                 It.IsAny<string>(),

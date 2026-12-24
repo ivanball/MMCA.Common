@@ -112,11 +112,13 @@ public sealed class EntityQueryServiceSpecificationTests
         var sut = CreateSut(crossSourceInclude: true);
 
         var result = await sut.GetAllAsync(
-            includeFKs: true,
-            specification: new RankDescendingSpecification(),
-            filters: null,
-            pageNumber: 1,
-            pageSize: 3);
+            new()
+            {
+                IncludeFKs = true,
+                Specification = new RankDescendingSpecification(),
+                PageNumber = 1,
+                PageSize = 3,
+            });
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.Items.Cast<RowDTO>().Select(d => d.Id).Should().Equal(
@@ -131,13 +133,15 @@ public sealed class EntityQueryServiceSpecificationTests
         var sut = CreateSut(crossSourceInclude: true);
 
         var result = await sut.GetAllAsync(
-            includeFKs: true,
-            specification: new RankDescendingSpecification(),
-            filters: null,
-            sortColumn: nameof(RowDTO.Name),
-            sortDirection: "asc",
-            pageNumber: 2,
-            pageSize: 2);
+            new()
+            {
+                IncludeFKs = true,
+                Specification = new RankDescendingSpecification(),
+                SortColumn = nameof(RowDTO.Name),
+                SortDirection = "asc",
+                PageNumber = 2,
+                PageSize = 2,
+            });
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.Items.Cast<RowDTO>().Select(d => d.Id).Should().Equal(3, 4);
@@ -148,35 +152,22 @@ public sealed class EntityQueryServiceSpecificationTests
     {
         var sut = CreateSut(crossSourceInclude: false);
 
-        var result = await sut.GetAllAsync(specification: new RankDescendingSpecification(), filters: null);
+        var result = await sut.GetAllAsync(new() { Specification = new RankDescendingSpecification() });
 
         result.Value!.Items.Cast<RowDTO>().Select(d => d.Id).Should().Equal(
             [2, 4, 1, 3],
             "the spec's ordering applies to an unpaged read too, and its Take(1) still does not");
     }
 
-    [Fact]
-    public async Task RequestedTracking_OnAnUntrackedSpec_IsCarriedThroughATrackedViewOfTheSameScope()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASpecification_IsPassedThroughUnchanged(bool tracked)
     {
         var sut = CreateSut(crossSourceInclude: false);
+        var specification = new RankDescendingSpecification(tracked);
 
-        await sut.GetAllAsync(specification: new RankDescendingSpecification(), filters: null, asTracking: true);
-
-        var scoped = _scopedBy.Should().ContainSingle().Which.Should().BeAssignableTo<QuerySpecification<Row, int>>().Subject;
-        scoped.AsTracking.Should().BeTrue("the request asked for tracking");
-        scoped.IgnoreQueryFilters.Should().BeTrue("the soft-delete scope travels with the view");
-        scoped.IncludePaths.Should().ContainSingle().Which.Should().Be("Elsewhere");
-        scoped.OrderBy.Should().BeEmpty("QueryFor applies no ordering; the default ordering is read from the original spec");
-        scoped.Take.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task TrackedSpec_IsPassedThroughUnchanged()
-    {
-        var sut = CreateSut(crossSourceInclude: false);
-        var specification = new RankDescendingSpecification(tracked: true);
-
-        await sut.GetAllAsync(specification: specification, filters: null, asTracking: true);
+        await sut.GetAllAsync(new() { Specification = specification });
 
         _scopedBy.Should().ContainSingle().Which.Should().BeSameAs(specification);
     }
@@ -187,7 +178,7 @@ public sealed class EntityQueryServiceSpecificationTests
         _repository.SetupGet(r => r.TableNoTracking).Returns(Rows.AsQueryable());
         var sut = CreateSut(crossSourceInclude: false);
 
-        var result = await sut.GetAllAsync(filters: null);
+        var result = await sut.GetAllAsync(new());
 
         result.Value!.Items.Should().HaveCount(5);
         _scopedBy.Should().BeEmpty();

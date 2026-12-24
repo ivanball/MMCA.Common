@@ -20,13 +20,12 @@ namespace MMCA.Common.Architecture.Tests.Api;
 public sealed class PublicCachedReadScopeTestsBaseTests
 {
     [Fact]
-    public void Base_Fails_WhenAPublicCachedReadsControllerOverridesEitherReadScopeHook()
+    public void Base_Fails_WhenAPublicCachedReadsControllerOverridesTheReadScopeHook()
     {
         var assert = new DriftedTests().PublicCachedReadControllers_DoNotScopeReadsPerCaller;
 
         var message = assert.Should().Throw<Exception>().Which.Message;
         message.Should().Contain(nameof(ReadScopedPublicCachedReadsFixtureController), "an override of GetReadSpecificationAsync scopes the cached reads");
-        message.Should().Contain(nameof(ExportScopedPublicCachedReadsFixtureController), "GetExportSpecification is what the default read hook returns");
     }
 
     [Fact]
@@ -36,10 +35,9 @@ public sealed class PublicCachedReadScopeTestsBaseTests
 
         reported.Should().Equal(
             [
-                typeof(ExportScopedPublicCachedReadsFixtureController).FullName!,
                 typeof(ReadScopedPublicCachedReadsFixtureController).FullName!,
             ],
-            "a [PublicCachedReads] controller that leaves both hooks alone is fine, and a scoped controller without the attribute is not cached");
+            "a [PublicCachedReads] controller that leaves the hook alone is fine, and a scoped controller without the attribute is not cached");
     }
 
     [Fact]
@@ -73,7 +71,7 @@ public sealed class PublicCachedReadScopeTestsBaseTests
         assert.Should().Throw<Exception>();
     }
 
-    /// <summary>Violation: inherits <c>[PublicCachedReads]</c> and scopes reads through the asynchronous hook.</summary>
+    /// <summary>Violation: inherits <c>[PublicCachedReads]</c> and scopes reads.</summary>
     public sealed class ReadScopedPublicCachedReadsFixtureController(
         IEntityQueryService<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int> queryService,
         ILogger<EntityControllerBase<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int>> logger)
@@ -82,15 +80,6 @@ public sealed class PublicCachedReadScopeTestsBaseTests
         protected override ValueTask<Specification<ControllerConventionFixtureEntity, int>?> GetReadSpecificationAsync(
             CancellationToken cancellationToken) =>
             ValueTask.FromResult<Specification<ControllerConventionFixtureEntity, int>?>(null);
-    }
-
-    /// <summary>Violation: inherits <c>[PublicCachedReads]</c> and scopes reads through the synchronous hook.</summary>
-    public sealed class ExportScopedPublicCachedReadsFixtureController(
-        IEntityQueryService<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int> queryService,
-        ILogger<EntityControllerBase<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int>> logger)
-        : PublicCachedReadsFixtureControllerBase(queryService, logger)
-    {
-        protected override Specification<ControllerConventionFixtureEntity, int>? GetExportSpecification() => null;
     }
 
     /// <summary>Compliant: scopes reads, but carries no <c>[PublicCachedReads]</c>, so nothing is shared-cached.</summary>
@@ -123,11 +112,10 @@ public sealed class PublicCachedReadScopeTestsBaseTests
         protected override IReadOnlyCollection<string> ReviewedReadScopeOverrides =>
         [
             typeof(ReadScopedPublicCachedReadsFixtureController).FullName!,
-            typeof(ExportScopedPublicCachedReadsFixtureController).FullName!,
         ];
 
-        // The two compliant fixtures in AnonymousEndpointTestsBaseTests plus the two violating ones.
-        protected override int MinimumScannedControllers => 4;
+        // The two compliant fixtures in AnonymousEndpointTestsBaseTests plus the violating one.
+        protected override int MinimumScannedControllers => 3;
     }
 
     private sealed class StaleTests : PublicCachedReadScopeTestsBase

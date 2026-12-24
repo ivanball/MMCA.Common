@@ -1,16 +1,114 @@
 using System.Globalization;
 using MMCA.Common.Application.Services.Filtering;
+using MMCA.Common.Domain.Entities;
+using MMCA.Common.Domain.Interfaces;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Http;
+using MMCA.Common.Shared.Time;
 
 namespace MMCA.Common.Application.Services.Query;
 
 /// <content>
-/// The keyset read's request handling: validation of the sort column and the filter dictionary, and
-/// the translation of both from DTO names to the entity property paths the repository reads.
+/// The keyset reads (the page by cursor and the change feed) and their request handling: validation of
+/// the sort column and the filter dictionary, and the translation of both from DTO names to the entity
+/// property paths the repository reads.
 /// </content>
 public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>
 {
+    /// <inheritdoc />
+    /// <remarks>
+    /// The sort column is validated as the list read validates it (one name, resolved through
+    /// <see cref="DTOToEntityPropertyMap"/>, <see cref="FieldContract"/> and the entity's properties) and
+    /// a name found in <see cref="DTOToEntityPropertyMap"/> is replaced by its entity value before the
+    /// repository runs; a mapped navigation path is refused there as <c>Error.InvalidEntityField</c>.
+    /// The filters are validated by the list read's own call and re-keyed to entity property paths
+    /// (<see cref="ToEntityKeysetRequest"/>). Rows are mapped with <see cref="DTOMapper"/> in repository order.
+    /// </remarks>
+    public virtual Task<Result<KeysetCollectionResult<TEntityDTO>>> GetPageByCursorAsync(
+        KeysetPageRequest request,
+        ISpecification<TEntity, TIdentifierType>? specification = null,
+        CancellationToken cancellationToken = default)
+        => MeasureAsync("Cursor", () => ReadPageByCursorAsync(request, specification, cancellationToken), cancellationToken);
+
+    private async Task<Result<KeysetCollectionResult<TEntityDTO>>> ReadPageByCursorAsync(
+        KeysetPageRequest request,
+        ISpecification<TEntity, TIdentifierType>? specification,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var validation = ValidateKeysetRequest(request);
+        if (validation.IsFailure)
+        {
+            return Result.Failure<KeysetCollectionResult<TEntityDTO>>(
+                [.. validation.Errors.Select(e => e with
+                {
+                    Source = nameof(GetPageByCursorAsync),
+                    Target = typeof(TEntity).Name,
+                })
+                ]);
+        }
+
+        var entityRequest = ToEntityKeysetRequest(request);
+        var page = await Repository.GetPageByCursorAsync(entityRequest, specification, cancellationToken).ConfigureAwait(false);
+        if (!page.TryGetValue(out var entities))
+            return Result.Failure<KeysetCollectionResult<TEntityDTO>>(page.Errors);
+
+        return Result.Success(new KeysetCollectionResult<TEntityDTO>(DTOMapper.MapToDTOs([.. entities.Items]), entities.NextCursor));
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// One keyset read over <c>LastModifiedOn</c> ascending (<c>Id</c> as tie-break) through a
+    /// specification that lifts the soft-delete filter only, so the tenant filter stays in force. A
+    /// soft-deleted row is reported as a tombstone and never mapped, so none of its fields leave the
+    /// service; a live row carries its <see cref="DTOMapper"/> DTO. <c>ChangedOn</c> is
+    /// <c>LastModifiedOn</c>, else <c>CreatedOn</c>.
+    /// </remarks>
+    public virtual Task<Result<KeysetCollectionResult<EntityChange<TEntityDTO, TIdentifierType>>>> GetChangesSinceAsync(
+        DateTime? since,
+        string? cursor,
+        int pageSize,
+        ISpecification<TEntity, TIdentifierType>? specification = null,
+        CancellationToken cancellationToken = default)
+        => MeasureAsync("Changes", () => ReadChangesSinceAsync(since, cursor, pageSize, specification, cancellationToken), cancellationToken);
+
+    private async Task<Result<KeysetCollectionResult<EntityChange<TEntityDTO, TIdentifierType>>>> ReadChangesSinceAsync(
+        DateTime? since,
+        string? cursor,
+        int pageSize,
+        ISpecification<TEntity, TIdentifierType>? specification,
+        CancellationToken cancellationToken)
+    {
+        var feedSpecification = new ChangeFeedSpecification<TEntity, TIdentifierType>(since.AsUtc(), specification);
+        var request = new KeysetPageRequest(
+            pageSize,
+            nameof(AuditableBaseEntity<>.LastModifiedOn),
+            descending: false,
+            cursor);
+
+        var page = await Repository.GetPageByCursorAsync(request, feedSpecification, cancellationToken).ConfigureAwait(false);
+        if (!page.TryGetValue(out var entities))
+            return Result.Failure<KeysetCollectionResult<EntityChange<TEntityDTO, TIdentifierType>>>(page.Errors);
+
+        var rows = entities.Items.ToList();
+
+        // Only live rows are mapped, in page order; the mapper returns them in the order given.
+        var liveDtos = new Queue<TEntityDTO>(DTOMapper.MapToDTOs([.. rows.Where(e => !e.IsDeleted)]));
+
+        var changes = rows
+            .Select(row => new EntityChange<TEntityDTO, TIdentifierType>
+            {
+                Id = row.Id,
+                IsDeleted = row.IsDeleted,
+                ChangedOn = row.LastModifiedOn ?? row.CreatedOn,
+                Item = row.IsDeleted ? default : liveDtos.Dequeue(),
+            })
+            .ToList();
+
+        return Result.Success(new KeysetCollectionResult<EntityChange<TEntityDTO, TIdentifierType>>(changes, entities.NextCursor));
+    }
+
     /// <summary>
     /// Validates a keyset request's sort column and filters through the very calls the list read
     /// makes, so a filter refused by the paged read is refused here with the same errors.

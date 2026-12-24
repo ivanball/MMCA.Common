@@ -164,7 +164,7 @@ public sealed class OutboxProcessorContextRestoreTests : IDisposable
             Options.Create(new TenancySettings())))
         {
             var aggregate = new RaisingAggregate { Id = 1 };
-            aggregate.AddDomainEvent(new TestIntegrationEvent { DateOccurred = DateTime.UtcNow.AddMinutes(-5) });
+            aggregate.Enqueue(new TestIntegrationEvent { DateOccurred = DateTime.UtcNow.AddMinutes(-5) });
             factory.GetDbContext(DataSourceKey.Default(DataSource.SQLServer)).Set<RaisingAggregate>().Add(aggregate);
             await factory.SaveChangesAsync(CancellationToken.None);
         }
@@ -283,6 +283,8 @@ public sealed class OutboxProcessorContextRestoreTests : IDisposable
     /// <summary>An aggregate the real factory saves, so its event row is captured exactly as production captures it.</summary>
     public sealed class RaisingAggregate : AuditableAggregateRootEntity<int>
     {
+        public void Enqueue(IDomainEvent domainEvent) => AddDomainEvent(domainEvent);
+
     }
 
     /// <summary>

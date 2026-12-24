@@ -28,8 +28,9 @@ namespace MMCA.Common.Application.Auth;
 ///     its address. The sign-in lookup itself is the framework's (<see cref="UserEmailLookup"/>, over
 ///     the app's <see cref="IEmailIdentifiedUser.Email"/>).</item>
 ///   <item><see cref="CreateUser"/> — the app's factory, default role and profile fields.</item>
-///   <item><see cref="CreateAccessToken"/> — the app's claim set (e.g. <c>speaker_id</c> vs
-///     <c>customer_id</c>) and display-name choice.</item>
+///   <item><see cref="CreateAccessToken"/>: the app's role and claim set (e.g. <c>speaker_id</c> vs
+///     <c>customer_id</c>).</item>
+///   <item><see cref="GetDisplayNameAsync"/>: the name the token shows.</item>
 ///   <item><see cref="ValidateLoginCandidateAsync"/> / <see cref="ValidateRefreshCandidateAsync"/> — extra
 ///     gates such as a deactivated-account check.</item>
 ///   <item><see cref="OnUserRegisteredAsync"/> — the post-commit side-effect (publish an integration
@@ -80,42 +81,8 @@ public abstract partial class AuthenticationServiceBase<TUser>(
     /// <summary>The best-effort operation name (and metric tag) for the sign-in rehash.</summary>
     private const string PasswordRehashOperation = "password-rehash";
 
-    /// <summary>
-    /// The second-factor method that satisfied THIS request's challenge, or null. Armed by
-    /// <see cref="LoginAsync"/> before the token is minted and carried over by
-    /// <see cref="RefreshTokenAsync"/> from the presented token, so a rotation does not silently drop
-    /// a step-up the user already performed.
-    /// </summary>
-    /// <remarks>
-    /// A plain field for the same reason the issuer's session arming is one: this service is scoped,
-    /// resolved per request, and one request issues one token pair.
-    /// </remarks>
-    private string? _multiFactorMethod;
-
-    /// <summary>
-    /// The sign-in instant (<c>auth_time</c>) the presented token carried, armed by
-    /// <see cref="RefreshTokenAsync"/> so the rotated token keeps it UNCHANGED, or null. A sign-in
-    /// leaves it null: the issuer stamps the instant of the session it opens. A plain field for the reason
-    /// <see cref="_multiFactorMethod"/> is one.
-    /// </summary>
-    private DateTimeOffset? _authenticatedAt;
-
     /// <summary>The unit of work (exposed for app-level workflows such as external login).</summary>
     protected IUnitOfWork UnitOfWork => unitOfWork;
-
-    /// <summary>
-    /// The token service (exposed for app-level workflows such as external login).
-    /// <para>
-    /// Minting through this property rather than through an injected <see cref="ITokenService"/> is
-    /// what puts the <c>sid</c>, <c>mfa</c> and <c>auth_time</c> claims on the token: while the
-    /// workflow is issuing or rotating a session, this instance (the
-    /// <see cref="IAuthSessionIssuer.TokenService"/>) stamps them onto every access token it mints. A
-    /// subclass that mints from its own <see cref="ITokenService"/> reference still produces a valid
-    /// token, just one with no <c>sid</c>, <c>mfa</c> or <c>auth_time</c> (so passkey registration
-    /// and two-factor enrollment refuse it).
-    /// </para>
-    /// </summary>
-    protected ITokenService TokenService => sessionIssuer.TokenService;
 
     /// <summary>The user repository resolved from the unit of work.</summary>
     protected IRepository<TUser, UserIdentifierType> Repository =>
@@ -147,8 +114,24 @@ public abstract partial class AuthenticationServiceBase<TUser>(
     /// <summary>Creates the app's <c>User</c> via its domain factory (default role, profile fields).</summary>
     protected abstract Result<TUser> CreateUser(RegisterRequest request, byte[] passwordHash, byte[] passwordSalt);
 
-    /// <summary>Mints the access token with the app's claim set and display-name choice.</summary>
-    protected abstract string CreateAccessToken(TUser user);
+    /// <summary>
+    /// The display name the user's tokens carry. Read once per issued token, before its session is opened
+    /// or rotated, so it may query the store: a name kept on another aggregate needs no state on the
+    /// service.
+    /// </summary>
+    /// <param name="user">The user the token is minted from.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The display name; empty when the user has none.</returns>
+    protected abstract Task<string> GetDisplayNameAsync(TUser user, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Mints the access token with the app's role and claim set: a call to
+    /// <see cref="MintAccessToken"/>, which adds the session's own claims.
+    /// </summary>
+    /// <param name="user">The user the token is minted from.</param>
+    /// <param name="context">The session, the display name and how the user signed in.</param>
+    /// <returns>The signed access token.</returns>
+    protected abstract string CreateAccessToken(TUser user, AccessTokenContext context);
 
     /// <summary>
     /// Post-commit registration side-effect; returns the instance the first access token is minted

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces;
@@ -278,7 +279,7 @@ public sealed class DbContextFactoryCommitAmbiguityTests : IDisposable
     private static TestAggregate CreateAggregateWithEvent()
     {
         var aggregate = new TestAggregate { Id = 1, Name = "Test" };
-        aggregate.AddDomainEvent(new TestLocalEvent());
+        aggregate.Enqueue(new TestLocalEvent());
         return aggregate;
     }
 
@@ -287,6 +288,8 @@ public sealed class DbContextFactoryCommitAmbiguityTests : IDisposable
 
     public sealed class TestAggregate : AuditableAggregateRootEntity<int>
     {
+        public void Enqueue(IDomainEvent domainEvent) => AddDomainEvent(domainEvent);
+
         public string Name { get; set; } = string.Empty;
     }
 
@@ -314,11 +317,22 @@ public sealed class DbContextFactoryCommitAmbiguityTests : IDisposable
         /// </summary>
         public Exception? FailRollbackWith { get; set; }
 
+        /// <summary>
+        /// Whether a failing rollback throws before it rolls back, which leaves EF's transaction in place
+        /// the way a provider error does.
+        /// </summary>
+        public bool FailedRollbackLeavesTheTransactionOpen { get; set; }
+
         public override DatabaseFacade Database => _databaseFacade ??= new FailingDatabaseFacade(this);
 
-        public static CommitFailingDbContext Create(SqliteConnection connection, IDomainEventDispatcher dispatcher)
+        public static CommitFailingDbContext Create(
+            SqliteConnection connection,
+            IDomainEventDispatcher dispatcher,
+            ILogger<DbContextFactory>? logger = null)
         {
             var services = new ServiceCollection();
+            if (logger is not null)
+                services.AddSingleton(logger);
             services.AddSingleton(new AuditSaveChangesInterceptor(TimeProvider.System));
             services.AddSingleton(new DomainEventSaveChangesInterceptor(
                 dispatcher,
@@ -367,6 +381,9 @@ public sealed class DbContextFactoryCommitAmbiguityTests : IDisposable
 
             public override void RollbackTransaction()
             {
+                if (owner.FailedRollbackLeavesTheTransactionOpen && owner.FailRollbackWith is { } early)
+                    throw early;
+
                 base.RollbackTransaction();
 
                 if (owner.FailRollbackWith is { } failure)

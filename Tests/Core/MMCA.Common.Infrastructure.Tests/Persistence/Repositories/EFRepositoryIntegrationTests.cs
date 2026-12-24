@@ -333,15 +333,9 @@ public sealed class EFRepositoryIntegrationTests : IDisposable
         found.Should().NotBeNull();
     }
 
-    // ── Table properties ──
+    // ── The raw query ──
     [Fact]
-    public void Table_ReturnsQueryable()
-    {
-        _sut.Table.Should().NotBeNull();
-        _sut.TableNoTracking.Should().NotBeNull();
-        _sut.TableNoTrackingSingleQuery.Should().NotBeNull();
-        _sut.TableNoTrackingSplitQuery.Should().NotBeNull();
-    }
+    public void TableNoTracking_ReturnsQueryable() => _sut.TableNoTracking.Should().NotBeNull();
 
     // ── ApplyIncludes ──
     [Fact]
@@ -636,7 +630,7 @@ public sealed class EFRepositoryIntegrationTests : IDisposable
         await _context.SaveChangesAsync();
 
         // No actual navigations in TestEntity, but verifies the code path
-        var result = await _sut.GetByIdAsync(1, []);
+        var result = await _sut.GetByIdAsync(1, [], asTracking: false);
 
         result.Should().NotBeNull();
         result!.Name.Should().Be("WithIncludes");
@@ -645,7 +639,7 @@ public sealed class EFRepositoryIntegrationTests : IDisposable
     [Fact]
     public async Task GetByIdAsync_WithIncludes_NonExistent_ReturnsNull()
     {
-        var result = await _sut.GetByIdAsync(999, []);
+        var result = await _sut.GetByIdAsync(999, [], asTracking: false);
         result.Should().BeNull();
     }
 
@@ -653,7 +647,7 @@ public sealed class EFRepositoryIntegrationTests : IDisposable
     [Fact]
     public async Task GetByIdAsync_NullIncludes_Throws()
     {
-        var act = () => _sut.GetByIdAsync(1, null!);
+        var act = () => _sut.GetByIdAsync(1, null!, asTracking: false);
         await act.Should().ThrowAsync<ArgumentNullException>();
     }
 

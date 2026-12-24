@@ -83,6 +83,12 @@ public sealed class SignInAuthenticationService<TUser>(
 
     public Result LoginCandidateResult { get; set; } = Result.Success();
 
+    /// <summary>The app's display-name lookup.</summary>
+    public Func<Task<string>> DisplayName { get; set; } = () => Task.FromResult("Test User");
+
+    /// <summary>The context the last access token was minted from.</summary>
+    public AccessTokenContext? LastContext { get; private set; }
+
     public Task<Result<AuthenticationResponse>> SignInExternallyAsync(TUser user) =>
         IssueTokensAsync(user, "10.0.0.9", "external-agent");
 
@@ -95,8 +101,14 @@ public sealed class SignInAuthenticationService<TUser>(
     protected override Result<TUser> CreateUser(RegisterRequest request, byte[] passwordHash, byte[] passwordSalt) =>
         Result.Failure<TUser>(Error.Validation("Test.NoRegistration", "Registration is not under test."));
 
-    protected override string CreateAccessToken(TUser user) =>
-        string.Create(CultureInfo.InvariantCulture, $"access-{user.Id}");
+    protected override Task<string> GetDisplayNameAsync(TUser user, CancellationToken cancellationToken) =>
+        DisplayName();
+
+    protected override string CreateAccessToken(TUser user, AccessTokenContext context)
+    {
+        LastContext = context;
+        return string.Create(CultureInfo.InvariantCulture, $"access-{user.Id}");
+    }
 
     protected override Task<Result> ValidateLoginCandidateAsync(TUser untrackedUser, CancellationToken cancellationToken) =>
         Task.FromResult(LoginCandidateResult);

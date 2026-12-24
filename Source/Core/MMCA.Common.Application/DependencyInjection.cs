@@ -3,6 +3,7 @@ using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using MMCA.Common.Application.Auth;
+using MMCA.Common.Application.Auth.Administration;
 using MMCA.Common.Application.Auth.SoftDeletedUsers;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Application.Interfaces.Events;
@@ -60,12 +61,12 @@ public static partial class DependencyInjection
             // left on this default.
             services.TryAdd(ServiceDescriptor.Scoped(typeof(INavigationPopulator<>), typeof(NullNavigationPopulator<>)));
 
-            // A factory, not a type registration: a Development host validates every registration at
-            // build, and only a factory defers the writer's dependencies to the moment it is resolved,
-            // so a host that issues no tokens (and never resolves this) still starts.
+            // A factory: a Development host validates type registrations at build, and a host that
+            // issues no tokens (and never resolves this) must still start.
             services.TryAddScoped<ISoftDeletedUserMarkerWriter>(sp => new SoftDeletedUserMarkerWriter(
                 sp.GetRequiredService<ICacheService>(),
                 sp.GetRequiredService<ITokenService>()));
+            services.TryAddScoped<UserAdministrationRules>();
 
             // Register validators defined in MMCA.Common.Application (e.g. LoginRequestValidator,
             // RefreshTokenRequestValidator). Module-level ScanModuleApplicationServices only scans the

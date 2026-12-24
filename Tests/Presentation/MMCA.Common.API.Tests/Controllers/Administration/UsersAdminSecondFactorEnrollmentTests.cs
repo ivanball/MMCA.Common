@@ -5,13 +5,10 @@ using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
-using MMCA.Common.API.Authorization.MultiFactor;
 using MMCA.Common.API.Localization;
 using MMCA.Common.API.Tests.Controllers.TwoFactor;
-using MMCA.Common.Application.Auth.Administration;
 using MMCA.Common.Application.Auth.TwoFactor;
 using MMCA.Common.Domain.Auth;
-using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth;
 using MMCA.Common.Shared.Auth.Permissions;
 using MMCA.Common.Shared.Auth.Requests;
@@ -37,13 +34,8 @@ public sealed class UsersAdminSecondFactorEnrollmentTests
     private const string Support = "Support";
     private const string Member = "Member";
 
-    private readonly Mock<IUserAdministrationService<TestUserDto>> _users = new();
+    private readonly AdministeredAccounts _accounts = new(TargetUserId);
     private readonly Mock<ITwoFactorStore> _store = new();
-
-    public UsersAdminSecondFactorEnrollmentTests() =>
-        _users
-            .Setup(x => x.SetRolesAsync(It.IsAny<UserIdentifierType>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success());
 
     public static TheoryData<bool> NotEnrolledStates => new() { true, false };
 
@@ -145,9 +137,6 @@ public sealed class UsersAdminSecondFactorEnrollmentTests
     [Fact]
     public async Task CallerFailingThePrivilegeCeiling_GetsTheCeilingsAnswer_NotTheEnrollmentOne()
     {
-        _users
-            .Setup(x => x.GetRoleAsync(TargetUserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(Member));
         ArrangeTargetState(null);
         var sut = CreateController(listed: [Admin], withStore: true, registry: CompiledRegistry(), callerRole: Support);
 
@@ -218,18 +207,9 @@ public sealed class UsersAdminSecondFactorEnrollmentTests
             Times.Never());
     }
 
-    private void VerifyNotSaved() =>
-        _users.Verify(
-            x => x.SetRolesAsync(It.IsAny<UserIdentifierType>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+    private void VerifyNotSaved() => _accounts.Applied.Should().BeEmpty();
 
-    private void VerifySavedOnce(string role) =>
-        _users.Verify(
-            x => x.SetRolesAsync(
-                TargetUserId,
-                It.Is<IReadOnlyList<string>>(r => r.Count == 1 && r[0] == role),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
+    private void VerifySavedOnce(string role) => _accounts.Applied.Should().Equal(role);
 
     private TestUsersAdminController CreateController(
         string[] listed,
@@ -239,23 +219,6 @@ public sealed class UsersAdminSecondFactorEnrollmentTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.Configure<MultiFactorAuthorizationSettings>(settings =>
-        {
-            foreach (var role in listed)
-            {
-                settings.RequiredForRoles.Add(role);
-            }
-        });
-        if (withStore)
-        {
-            services.AddSingleton(_store.Object);
-        }
-
-        if (registry is not null)
-        {
-            services.AddSingleton(registry);
-        }
-
         var caller = new ClaimsPrincipal(new ClaimsIdentity(
             [
                 new Claim(AuthClaimTypes.Subject, ActorUserId.ToString(CultureInfo.InvariantCulture)),
@@ -264,7 +227,7 @@ public sealed class UsersAdminSecondFactorEnrollmentTests
             ],
             "Bearer"));
 
-        return new TestUsersAdminController(_users.Object)
+        return new TestUsersAdminController(_accounts.Service(registry, withStore ? _store.Object : null, listed))
         {
             ControllerContext = new ControllerContext
             {

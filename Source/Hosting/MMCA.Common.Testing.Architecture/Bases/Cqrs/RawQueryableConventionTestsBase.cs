@@ -4,8 +4,7 @@ namespace MMCA.Common.Testing.Architecture;
 
 /// <summary>
 /// Opt-in fitness function: Application-layer code must not use the repository's raw
-/// <c>IQueryable</c> surfaces — <c>Table</c>, <c>TableNoTracking</c>,
-/// <c>TableNoTrackingSingleQuery</c>, <c>TableNoTrackingSplitQuery</c> (see
+/// <c>IQueryable</c> surface, <c>TableNoTracking</c> (see
 /// <c>IReadRepository&lt;TEntity, TIdentifierType&gt;</c>). A handler written against a raw
 /// <c>IQueryable</c> is EF-coupled: its query shape cannot cross a gRPC boundary, so the module
 /// loses the framework's monolith-to-microservice extraction promise. Handlers should use the
@@ -15,8 +14,8 @@ namespace MMCA.Common.Testing.Architecture;
 /// <em>usage</em> inside method bodies, and this package deliberately carries no Roslyn
 /// dependency (this rule does not use the IL reader the call-graph rules use). The rule
 /// is therefore an honest textual scan: it reads the <c>.cs</c> files of the
-/// map's module Application projects and flags lines matching <c>.Table</c> /
-/// <c>.TableNoTracking*</c> member access. It cannot see through variable indirection
+/// map's module Application projects and flags lines matching
+/// <c>.TableNoTracking</c> member access. It cannot see through variable indirection
 /// (<c>var q = repo.TableNoTracking;</c> is caught, but an interface alias re-exposing the
 /// queryable is not), and it skips only whole-line <c>//</c> comments, so a match inside a string
 /// literal or trailing comment is a (rare) false positive — record such files in
@@ -109,7 +108,7 @@ public abstract partial class RawQueryableConventionTestsBase
             .Select(entry => $"  - {entry} is in AllowedFiles but names no scanned file that uses a raw IQueryable surface (stale: remove it)"));
 
         ArchitectureAssert.NoViolations(offenders,
-            "Application-layer code must not use the raw IQueryable repository surfaces (Table/TableNoTracking/TableNoTrackingSingleQuery/TableNoTrackingSplitQuery): raw-queryable handlers are EF-coupled and cannot move behind a gRPC boundary; use the focused repository methods, or record the file's repo-relative path in AllowedFiles as a ratchet (and remove the entry once the file no longer needs it)");
+            "Application-layer code must not use the raw IQueryable repository surface (TableNoTracking): raw-queryable handlers are EF-coupled and cannot move behind a gRPC boundary; use the focused repository methods, or record the file's repo-relative path in AllowedFiles as a ratchet (and remove the entry once the file no longer needs it)");
     }
 
     private static IEnumerable<string> ScanFile(string file, string relativePath)
@@ -127,6 +126,6 @@ public abstract partial class RawQueryableConventionTestsBase
         }
     }
 
-    [GeneratedRegex(@"\.Table(NoTracking(SingleQuery|SplitQuery)?)?\b", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
+    [GeneratedRegex(@"\.TableNoTracking\b", RegexOptions.None, matchTimeoutMilliseconds: 2000)]
     private static partial Regex RawQueryableAccessRegex { get; }
 }

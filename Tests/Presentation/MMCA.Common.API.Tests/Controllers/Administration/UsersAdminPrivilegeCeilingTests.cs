@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using MMCA.Common.Application.Auth.Administration;
 using MMCA.Common.Application.Auth.Permissions;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth;
@@ -23,7 +22,7 @@ namespace MMCA.Common.API.Tests.Controllers.Administration;
 /// <c>UserAdministration.PrivilegeCeiling</c> when the requested role, or the target account's current
 /// role, grants a permission the caller does not hold (a permission claim, a role the registry grants it
 /// to, or a stored grant all count as holding it). The refusal names no permission and the service's
-/// mutating member is never reached. A malformed role request, the self refusal and a missing target keep
+/// account is left unchanged. A malformed role request, the self refusal and a missing target keep
 /// their existing answers, a host with no registry applies no ceiling, and each success logs one line.
 /// </summary>
 public sealed class UsersAdminPrivilegeCeilingTests : IDisposable
@@ -37,24 +36,14 @@ public sealed class UsersAdminPrivilegeCeilingTests : IDisposable
     private const string Support = "Support";
     private const string Member = "Member";
 
-    private readonly Mock<IUserAdministrationService<TestUserDto>> _users = new();
+    private readonly AdministeredAccounts _accounts = new(TargetUserId);
     private readonly RecordingLoggerProvider _logs = new();
-
-    public UsersAdminPrivilegeCeilingTests()
-    {
-        _users
-            .Setup(x => x.SetRolesAsync(It.IsAny<UserIdentifierType>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success());
-        _users
-            .Setup(x => x.SetLockedAsync(It.IsAny<UserIdentifierType>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success());
-    }
 
     public void Dispose() => _logs.Dispose();
 
     // -- Refused: the requested role --
     [Fact]
-    public async Task SetRoles_RequestedRoleGrantsAPermissionTheCallerLacks_IsRefusedAndNeverReachesTheService()
+    public async Task SetRoles_RequestedRoleGrantsAPermissionTheCallerLacks_IsRefusedAndChangesNothing()
     {
         ArrangeTargetRole(Member);
         var sut = CreateController(Caller(Role(Support)), CompiledRegistry());
@@ -70,7 +59,7 @@ public sealed class UsersAdminPrivilegeCeilingTests : IDisposable
     [InlineData("set-roles")]
     [InlineData("lock")]
     [InlineData("unlock")]
-    public async Task TargetsCurrentRoleGrantsAPermissionTheCallerLacks_IsRefusedAndNeverReachesTheService(string action)
+    public async Task TargetsCurrentRoleGrantsAPermissionTheCallerLacks_IsRefusedAndChangesNothing(string action)
     {
         ArrangeTargetRole(Admin);
         var sut = CreateController(Caller(Role(Support)), CompiledRegistry());
@@ -135,17 +124,13 @@ public sealed class UsersAdminPrivilegeCeilingTests : IDisposable
         VerifyMutatedOnce(action, Admin);
     }
 
-    // -- A malformed role request is the service's 400, with no ceiling and no load ahead of it --
+    // -- A malformed role request is the app's 400, with no ceiling and no load ahead of it --
     [Theory]
     [InlineData("")]
     [InlineData("Admin,Member")]
-    public async Task SetRoles_ZeroOrSeveralRoles_ReachesTheServiceUnchangedAndReturnsItsBadRequest(string roleList)
+    public async Task SetRoles_ZeroOrSeveralRoles_ReturnsTheAppsBadRequest(string roleList)
     {
         string[] roles = roleList.Split(',', StringSplitOptions.RemoveEmptyEntries);
-        var exactlyOne = Error.Validation("App.ExactlyOneRole", "Exactly one role is required.", "SetRolesAsync", "Roles");
-        _users
-            .Setup(x => x.SetRolesAsync(TargetUserId, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(exactlyOne));
         var registry = new Mock<IPermissionRegistry>();
         var sut = CreateController(Caller(Role(Member)), registry.Object);
 
@@ -154,13 +139,8 @@ public sealed class UsersAdminPrivilegeCeilingTests : IDisposable
         var problem = result.Should().BeAssignableTo<ObjectResult>().Which;
         problem.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
         ErrorsJson(problem).Should().Contain("App.ExactlyOneRole").And.NotContain(CeilingCode);
-        _users.Verify(
-            x => x.SetRolesAsync(
-                TargetUserId,
-                It.Is<IReadOnlyList<string>>(r => r.SequenceEqual(roles)),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-        _users.Verify(x => x.GetRoleAsync(It.IsAny<UserIdentifierType>(), It.IsAny<CancellationToken>()), Times.Never);
+        _accounts.VerifyNothingLoaded();
+        VerifyNoMutation();
         registry.VerifyNoOtherCalls();
     }
 
@@ -179,7 +159,7 @@ public sealed class UsersAdminPrivilegeCeilingTests : IDisposable
         var refusal = result.Should().BeAssignableTo<ObjectResult>().Which;
         refusal.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         ErrorsJson(refusal).Should().Contain("UserAdministration.Self").And.NotContain(CeilingCode);
-        _users.Verify(x => x.GetRoleAsync(It.IsAny<UserIdentifierType>(), It.IsAny<CancellationToken>()), Times.Never);
+        _accounts.VerifyNothingLoaded();
         VerifyNoMutation();
     }
 
@@ -190,25 +170,10 @@ public sealed class UsersAdminPrivilegeCeilingTests : IDisposable
     [InlineData("unlock")]
     public async Task TargetThatDoesNotExist_ReturnsTheSameNotFoundAnswerAsWithoutTheCeiling(string action)
     {
-        // Before: no registry, the service itself reports the missing account.
-        var beforeUsers = new Mock<IUserAdministrationService<TestUserDto>>();
-        beforeUsers
-            .Setup(x => x.SetRolesAsync(TargetUserId, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(Error.NotFound));
-        beforeUsers
-            .Setup(x => x.SetLockedAsync(TargetUserId, It.IsAny<bool>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(Error.NotFound));
-        var before = CreateController(beforeUsers.Object, Caller(Role(Admin)), registry: null);
+        _accounts.Vanishes();
+        var before = CreateController(Caller(Role(Admin)), registry: null);
         var beforeResult = (await InvokeAsync(before, action, Support)).Should().BeAssignableTo<ObjectResult>().Which;
 
-        // After: a registry is registered and the target lookup reports the missing account (so does
-        // the service's role change, which set-roles hands an unknown target to).
-        _users
-            .Setup(x => x.GetRoleAsync(TargetUserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<string>(Error.NotFound));
-        _users
-            .Setup(x => x.SetRolesAsync(TargetUserId, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(Error.NotFound));
         var after = CreateController(Caller(Role(Admin)), CompiledRegistry());
         var afterResult = (await InvokeAsync(after, action, Support)).Should().BeAssignableTo<ObjectResult>().Which;
 
@@ -219,15 +184,9 @@ public sealed class UsersAdminPrivilegeCeilingTests : IDisposable
 
     // -- An unknown role on a missing target is refused as an invalid role, not as a missing account --
     [Fact]
-    public async Task SetRoles_UnknownRoleOnATargetThatDoesNotExist_ReturnsTheServicesInvalidRoleRefusal()
+    public async Task SetRoles_UnknownRoleOnATargetThatDoesNotExist_ReturnsTheAppsInvalidRoleRefusal()
     {
-        var invalidRole = Error.Validation("User.Role.Invalid", "The role is not valid.", "roles");
-        _users
-            .Setup(x => x.GetRoleAsync(TargetUserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure<string>(Error.NotFound));
-        _users
-            .Setup(x => x.SetRolesAsync(TargetUserId, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Failure(invalidRole));
+        _accounts.Vanishes();
         var sut = CreateController(Caller(Role(Admin)), CompiledRegistry());
 
         ActionResult result = await sut.SetRolesAsync(TargetUserId, new SetUserRolesRequest(["Nonexistent"]));
@@ -242,7 +201,7 @@ public sealed class UsersAdminPrivilegeCeilingTests : IDisposable
     [InlineData("set-roles")]
     [InlineData("lock")]
     [InlineData("unlock")]
-    public async Task WithNoPermissionRegistry_TheServiceIsCalledWithNoCeiling(string action)
+    public async Task WithNoPermissionRegistry_ThereIsNoCeiling(string action)
     {
         var sut = CreateController(Caller(Role(Member)), registry: null);
 
@@ -250,7 +209,6 @@ public sealed class UsersAdminPrivilegeCeilingTests : IDisposable
 
         result.Should().BeOfType<NoContentResult>();
         VerifyMutatedOnce(action, Admin);
-        _users.Verify(x => x.GetRoleAsync(It.IsAny<UserIdentifierType>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // -- One Information line per success --
@@ -326,64 +284,24 @@ public sealed class UsersAdminPrivilegeCeilingTests : IDisposable
         whole.Should().NotContain(AdministrationPermissions.ManageUsers, "the refusal names no permission");
     }
 
-    private void ArrangeTargetRole(string role) =>
-        _users
-            .Setup(x => x.GetRoleAsync(TargetUserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(role));
+    private void ArrangeTargetRole(string role) => _accounts.Holds(role);
 
-    private void VerifyNoMutation()
-    {
-        _users.Verify(
-            x => x.SetRolesAsync(It.IsAny<UserIdentifierType>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()),
-            Times.Never);
-        _users.Verify(
-            x => x.SetLockedAsync(It.IsAny<UserIdentifierType>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()),
-            Times.Never);
-    }
+    private void VerifyNoMutation() => _accounts.Applied.Should().BeEmpty();
 
-    private void VerifyMutatedOnce(string action, string requestedRole)
-    {
-        switch (action)
-        {
-            case "set-roles":
-                _users.Verify(
-                    x => x.SetRolesAsync(
-                        TargetUserId,
-                        It.Is<IReadOnlyList<string>>(r => r.Count == 1 && r[0] == requestedRole),
-                        It.IsAny<CancellationToken>()),
-                    Times.Once);
-                break;
-            case "lock":
-                _users.Verify(x => x.SetLockedAsync(TargetUserId, true, It.IsAny<CancellationToken>()), Times.Once);
-                break;
-            default:
-                _users.Verify(x => x.SetLockedAsync(TargetUserId, false, It.IsAny<CancellationToken>()), Times.Once);
-                break;
-        }
-    }
+    private void VerifyMutatedOnce(string action, string requestedRole) =>
+        _accounts.Applied.Should().Equal(string.Equals(action, "set-roles", StringComparison.Ordinal) ? requestedRole : action);
 
-    private TestUsersAdminController CreateController(ClaimsPrincipal user, IPermissionRegistry? registry) =>
-        CreateController(_users.Object, user, registry);
-
-    private TestUsersAdminController CreateController(
-        IUserAdministrationService<TestUserDto> users,
-        ClaimsPrincipal user,
-        IPermissionRegistry? registry)
+    private TestUsersAdminController CreateController(ClaimsPrincipal user, IPermissionRegistry? registry)
     {
         var services = new ServiceCollection();
         services.AddLogging(builder => builder.AddProvider(_logs));
-        if (registry is not null)
-        {
-            services.AddSingleton(registry);
-        }
-
         var httpContext = new DefaultHttpContext
         {
             User = user,
             RequestServices = services.BuildServiceProvider(),
         };
 
-        return new TestUsersAdminController(users)
+        return new TestUsersAdminController(_accounts.Service(registry))
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext },
         };
