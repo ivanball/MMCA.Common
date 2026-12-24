@@ -18,9 +18,9 @@ namespace MMCA.Common.Infrastructure.Persistence.Inbox;
 /// a handler built on <c>ScopedIntegrationEventHandlerBase</c> stages its own row in its own scope
 /// through <see cref="EfInboxRecorder"/>, and its save commits the row with its writes. By the time
 /// <see cref="RecordAsync"/> runs for that handler the row is usually already there, and the store
-/// writes nothing. For a handler that never saved (or that writes to another physical source) this
-/// store writes the row after the handler returned; a crash between the two redelivers the message
-/// to that handler, which is why handlers must be idempotent.
+/// writes nothing. For a handler that never saved on that scope this store writes the row after the
+/// handler returned; a crash between the two redelivers the message to that handler, which is why
+/// handlers must be idempotent.
 /// </para>
 /// <para>
 /// Concurrent duplicate deliveries are absorbed by the unique index on
