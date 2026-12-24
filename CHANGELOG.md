@@ -4,6 +4,22 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+### Breaking
+
+- **Breaking (MMCA.Common.API):** a host that registers no notification services no longer has the notification routes. `Notifications/Inbox` and `Notifications` answer 404 there (they answered 500, or 401 to an anonymous caller) and leave its OpenAPI document. Commit the new document.
+- **Breaking (MMCA.Common.Testing.Architecture, build gate):** `ControllersInheritApiControllerBase` accepts every controller base the framework ships, `OAuthControllerBase` and `ServiceInfoControllerBase` included, so a `ControllersExemptFromApiControllerBase` entry for such a controller fails as stale. Delete it. The base must come from the `MMCA.Common.API` assembly: a base of the app that only carries a framework name is flagged.
+- **Breaking (MMCA.Common.Testing, build gate):** `RegistrationGraphSnapshot.Capture` and `CaptureText` throw when a singleton holds a scoped service.
+
+### Added
+
+- **`ScopedCaptureCheck.Find`** (MMCA.Common.Testing) names every singleton whose constructor takes a scoped service, directly, through an enumerable, a key or an open generic, or through another registration. What a factory or an instance uses is not looked into.
+
+### Fixed
+
+- **A notification controller is served only where its services are registered** (MMCA.Common.API). The inbox needs its four handlers, the sender's side its send and history handlers, `Notifications/Devices` an `IPushDeviceRegistrar` (the inert one `AddInfrastructure` registers counts). The order of the registrations does not matter.
+
 ## [1.353.0] - 2026-12-23
 
 An architecture release. It removes second ways to do the same thing, so several contracts change. No answer on the wire changes for a request that worked before, except where "Changed" says so, and there is no migration. [UPGRADING.md](UPGRADING.md) has the full map.
