@@ -70,7 +70,7 @@ public sealed class EntityQueryPipeline(IQueryableExecutor queryableExecutor) : 
         ArgumentNullException.ThrowIfNull(parameters);
         ArgumentNullException.ThrowIfNull(project);
 
-        var query = baseQuery;
+        var query = queryableExecutor.TagWithUseCase(baseQuery);
 
         if (parameters.Criteria is not null)
             query = query.Where(parameters.Criteria);
@@ -120,7 +120,7 @@ public sealed class EntityQueryPipeline(IQueryableExecutor queryableExecutor) : 
         where TEntity : AuditableBaseEntity<TIdentifierType>
         where TIdentifierType : notnull
     {
-        var query = baseQuery;
+        var query = queryableExecutor.TagWithUseCase(baseQuery);
 
         // PATH 1 - Supported includes: Use EF Core .Include() for navigations where the
         // data source supports JOINs (e.g. SQL Server, SQLite). These translate to SQL

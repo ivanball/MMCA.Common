@@ -6,7 +6,7 @@
 442 Source/Core/MMCA.Common.Application/DependencyInjection.cs
 446 Source/Core/MMCA.Common.Application/Interfaces/Infrastructure/Persistence/IRepository.cs
 489 Source/Core/MMCA.Common.Application/Services/Filtering/QueryFilterService.cs
-654 Source/Core/MMCA.Common.Application/Services/Query/EntityQueryService.cs
+590 Source/Core/MMCA.Common.Application/Services/Query/EntityQueryService.cs
 746 Source/Core/MMCA.Common.Application/Services/Query/QueryFieldService.cs
 535 Source/Core/MMCA.Common.Domain/Invariants/CommonInvariants.cs
 421 Source/Core/MMCA.Common.Infrastructure/Caching/CachePrefixGenerations.cs

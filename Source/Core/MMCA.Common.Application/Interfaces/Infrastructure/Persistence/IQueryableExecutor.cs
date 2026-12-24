@@ -30,6 +30,18 @@ public interface IQueryableExecutor
     IQueryable<T> AsSplitQuery<T>(IQueryable<T> query)
         where T : class;
 
+    /// <summary>
+    /// Names the use case that is running (<c>QueryTagScope</c>) in the query's SQL, for a query that
+    /// started from the repository's raw query, which carries no name. Returns the query unchanged when
+    /// no use case is known.
+    /// </summary>
+    /// <typeparam name="T">The entity type.</typeparam>
+    /// <param name="query">The queryable to name.</param>
+    /// <returns>The named queryable; by default the same instance.</returns>
+    IQueryable<T> TagWithUseCase<T>(IQueryable<T> query)
+        where T : class
+        => query;
+
     /// <summary>Materializes a queryable into a list asynchronously.</summary>
     /// <typeparam name="T">The element type.</typeparam>
     /// <param name="query">The queryable to materialize.</param>
