@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
+using MMCA.Common.Application.Notifications;
 using MMCA.Common.Infrastructure;
 using MMCA.Common.ServiceHost.Tests.Support;
 using MMCA.Common.Testing.Registrations;
@@ -36,6 +37,21 @@ public sealed class ServiceHostRegistrationSnapshotTests
         builder.Services.AddReloadableFeatureFlags(builder.Configuration, typeof(ServiceHostTestModule).Assembly);
 
         AssertGolden(builder, "ServiceHost.optins");
+    }
+
+    [Fact]
+    public void ComposedServiceHost_WithEveryOptIn_HasNoSingletonHoldingAScopedService()
+    {
+        var builder = ServiceHostTestHost.CreateBuilder();
+        builder.AddMmcaServiceHost(ServiceHostTestHost.Options(configurePipeline: (pipeline, moduleHost) =>
+        {
+            ServiceHostTestHost.RegisterModules(pipeline, moduleHost);
+            pipeline.Register(services => services.AddNotificationApplicationServices());
+        }));
+        builder.Services.AddStoredPermissionGrants(builder.Configuration);
+        builder.Services.AddReloadableFeatureFlags(builder.Configuration, typeof(ServiceHostTestModule).Assembly);
+
+        ScopedCaptureCheck.Find(builder.Services).Should().BeEmpty("the framework's own registrations must pass the check it ships");
     }
 
     private static void AssertGolden(WebApplicationBuilder builder, string name, [CallerFilePath] string callerPath = "")
