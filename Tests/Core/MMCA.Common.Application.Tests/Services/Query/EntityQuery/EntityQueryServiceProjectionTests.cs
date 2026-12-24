@@ -84,7 +84,6 @@ public sealed class EntityQueryServiceProjectionTests
     private EntityQueryService<ProjectedEntity, ProjectedEntityDTO, int> CreateSut(bool withProjector)
     {
         var repository = new Mock<IReadRepository<ProjectedEntity, int>>();
-        repository.SetupGet(r => r.Table).Returns(Rows.AsQueryable());
         repository.SetupGet(r => r.TableNoTracking).Returns(Rows.AsQueryable());
 
         // A list read with a specification starts from the repository's scoped view of it (G3-1).
@@ -331,7 +330,6 @@ public sealed class EntityQueryServiceProjectionTests
     private static EntityQueryService<FieldsEntity, FieldsEntityDTO, int> CreateFieldsSut(bool withProjector)
     {
         var repository = new Mock<IReadRepository<FieldsEntity, int>>();
-        repository.SetupGet(r => r.Table).Returns(FieldsRows.AsQueryable());
         repository.SetupGet(r => r.TableNoTracking).Returns(FieldsRows.AsQueryable());
 
         var unitOfWork = new Mock<IUnitOfWork>();

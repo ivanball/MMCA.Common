@@ -245,7 +245,6 @@ public sealed class EntityQueryServiceTests
         IEntityQueryPipeline? pipeline = null)
     {
         var repo = new Mock<IReadRepository<FakeEntity, int>>();
-        repo.Setup(r => r.Table).Returns(data.AsQueryable());
         repo.Setup(r => r.TableNoTracking).Returns(data.AsQueryable());
 
         var unitOfWork = new Mock<IUnitOfWork>();

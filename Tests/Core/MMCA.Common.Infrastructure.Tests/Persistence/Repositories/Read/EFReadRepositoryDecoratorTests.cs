@@ -109,39 +109,12 @@ public sealed class EFReadRepositoryDecoratorTests
     }
 
     [Fact]
-    public void Table_DelegatesToInner()
-    {
-        var queryable = Array.Empty<FakeEntity>().AsQueryable();
-        _inner.Setup(x => x.Table).Returns(queryable);
-
-        CreateSut().Table.Should().BeSameAs(queryable);
-    }
-
-    [Fact]
     public void TableNoTracking_DelegatesToInner()
     {
         var queryable = Array.Empty<FakeEntity>().AsQueryable();
         _inner.Setup(x => x.TableNoTracking).Returns(queryable);
 
         CreateSut().TableNoTracking.Should().BeSameAs(queryable);
-    }
-
-    [Fact]
-    public void TableNoTrackingSingleQuery_DelegatesToInner()
-    {
-        var queryable = Array.Empty<FakeEntity>().AsQueryable();
-        _inner.Setup(x => x.TableNoTrackingSingleQuery).Returns(queryable);
-
-        CreateSut().TableNoTrackingSingleQuery.Should().BeSameAs(queryable);
-    }
-
-    [Fact]
-    public void TableNoTrackingSplitQuery_DelegatesToInner()
-    {
-        var queryable = Array.Empty<FakeEntity>().AsQueryable();
-        _inner.Setup(x => x.TableNoTrackingSplitQuery).Returns(queryable);
-
-        CreateSut().TableNoTrackingSplitQuery.Should().BeSameAs(queryable);
     }
 
     [Fact]
@@ -200,7 +173,7 @@ public sealed class EFReadRepositoryDecoratorTests
             .ReturnsAsync(entity);
 
         string[] includes = ["Navigation"];
-        var result = await CreateSut().GetByIdAsync(1, includes);
+        var result = await CreateSut().GetByIdAsync(1, includes, asTracking: false);
 
         result.Should().BeSameAs(entity);
     }

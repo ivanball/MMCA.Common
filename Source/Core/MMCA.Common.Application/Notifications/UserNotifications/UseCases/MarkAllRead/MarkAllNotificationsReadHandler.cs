@@ -37,7 +37,7 @@ public sealed class MarkAllNotificationsReadHandler(
         if (!string.IsNullOrWhiteSpace(command.ScopeKey))
         {
             string scopeKey = command.ScopeKey;
-            var pushNotifications = unitOfWork.GetRepository<PushNotification, PushNotificationIdentifierType>().Table;
+            var pushNotifications = unitOfWork.GetRepository<PushNotification, PushNotificationIdentifierType>().TableNoTracking;
 
             unread = un => un.UserId == command.UserId
                 && !un.IsRead

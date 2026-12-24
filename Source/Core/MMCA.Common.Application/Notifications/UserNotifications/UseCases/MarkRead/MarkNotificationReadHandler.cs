@@ -11,7 +11,6 @@ namespace MMCA.Common.Application.Notifications.UserNotifications.UseCases.MarkR
 /// </summary>
 public sealed class MarkNotificationReadHandler(
     IUnitOfWork unitOfWork,
-    IQueryableExecutor queryableExecutor,
     TimeProvider timeProvider) : ICommandHandler<MarkNotificationReadCommand, Result>
 {
     /// <inheritdoc />
@@ -21,13 +20,12 @@ public sealed class MarkNotificationReadHandler(
     {
         var repository = unitOfWork.GetRepository<UserNotification, UserNotificationIdentifierType>();
 
-        List<UserNotification> matches = await queryableExecutor.ToListAsync(
-            repository.Table
-                .Where(un => un.Id == command.NotificationId && un.UserId == command.UserId)
-                .Take(1),
-            cancellationToken).ConfigureAwait(false);
+        var notification = await repository.FirstOrDefaultAsync(
+            un => un.Id == command.NotificationId && un.UserId == command.UserId,
+            asTracking: true,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        if (matches.Count == 0)
+        if (notification is null)
         {
             return Result.Failure(Error.NotFoundError(
                 code: "UserNotification.NotFound",
@@ -35,7 +33,7 @@ public sealed class MarkNotificationReadHandler(
                 source: nameof(MarkNotificationReadHandler)));
         }
 
-        matches[0].MarkAsRead(timeProvider.GetUtcNow().UtcDateTime);
+        notification.MarkAsRead(timeProvider.GetUtcNow().UtcDateTime);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         return Result.Success();

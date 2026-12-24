@@ -68,7 +68,6 @@ public sealed class EntityQueryServiceMapComparerTests
     {
         var data = Rows();
         repository ??= new Mock<IReadRepository<MapEntity, int>>();
-        repository.Setup(r => r.Table).Returns(data.AsQueryable());
         repository.Setup(r => r.TableNoTracking).Returns(data.AsQueryable());
 
         var unitOfWork = new Mock<IUnitOfWork>();
