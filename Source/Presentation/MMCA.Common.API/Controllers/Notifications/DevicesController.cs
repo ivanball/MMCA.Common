@@ -18,6 +18,8 @@ namespace MMCA.Common.API.Controllers.Notifications;
 /// client-generated GUIDs, so they are not enumerable; ownership is stamped server-side from
 /// the authenticated user. Both actions refuse an id that fails <see cref="DeviceInstallationId.IsValid"/>
 /// with 400 before any registrar call, because every vendor adapter builds an address from it.
+/// A host serves this controller when it registered an <see cref="IPushDeviceRegistrar"/>, the inert
+/// one <c>AddInfrastructure</c> registers included, so clients may call it unconditionally there.
 /// </summary>
 [ApiController]
 [Route("Notifications/Devices")]

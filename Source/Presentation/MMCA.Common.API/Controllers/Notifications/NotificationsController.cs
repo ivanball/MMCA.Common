@@ -21,6 +21,7 @@ namespace MMCA.Common.API.Controllers.Notifications;
 /// REST controller for push notification operations. Sending notifications and reading the send
 /// history both require the <see cref="NotificationPermissions.Manage"/> capability, which a host
 /// grants to whichever roles it wants to hold it.
+/// Only a host that registered the send and history handlers (<c>AddNotificationApplicationServices</c>) serves it.
 /// </summary>
 [ApiController]
 [Route("[controller]")]

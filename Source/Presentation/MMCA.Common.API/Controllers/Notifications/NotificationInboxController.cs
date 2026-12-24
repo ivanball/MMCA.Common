@@ -20,6 +20,7 @@ namespace MMCA.Common.API.Controllers.Notifications;
 /// <summary>
 /// REST controller for the user notification inbox.
 /// Any authenticated user can access their own inbox.
+/// Only a host that registered the four inbox handlers (<c>AddNotificationApplicationServices</c>) serves it.
 /// </summary>
 [ApiController]
 [Route("Notifications/[controller]")]

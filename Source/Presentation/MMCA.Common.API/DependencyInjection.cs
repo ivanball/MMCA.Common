@@ -10,6 +10,7 @@ using MMCA.Common.API.FeatureManagement;
 using MMCA.Common.API.Idempotency;
 using MMCA.Common.API.Localization;
 using MMCA.Common.API.Middleware;
+using MMCA.Common.API.Notifications;
 using MMCA.Common.API.Resources;
 using MMCA.Common.API.SessionCookies;
 using MMCA.Common.API.Uploads;
@@ -34,11 +35,14 @@ public static class DependencyInjection
         /// <see cref="StronglyTypedIdJsonConverterFactory"/>; Currency carries its own converter in
         /// Shared) and XML formatters, optional module-based controller filtering, the scoped action
         /// filters (<see cref="IdempotencyFilter"/>, <see cref="OwnerOrAdminFilter"/>), feature
-        /// management with per-user targeting, and edge error localization.
+        /// management with per-user targeting, and edge error localization. The framework's own
+        /// notification controllers are served only by a host that registers their services, before or
+        /// after this call (<c>AddNotificationApplicationServices</c> for the inbox and the sender's side,
+        /// an <c>IPushDeviceRegistrar</c>, which <c>AddInfrastructure</c> registers, for the devices).
         /// </summary>
         /// <param name="modulesSettings">
         /// When provided, registers <see cref="ModuleControllerFeatureProvider"/> to exclude controllers
-        /// belonging to disabled modules. Pass <see langword="null"/> to include all discovered controllers.
+        /// belonging to disabled modules. Pass <see langword="null"/> to include every module's controllers.
         /// </param>
         /// <param name="configuration">
         /// When provided, binds <see cref="IdempotencySettings"/> from the configuration section.
@@ -68,7 +72,9 @@ public static class DependencyInjection
                     // declares no wrappers the factory converts nothing.
                     options.JsonSerializerOptions.Converters.Add(new StronglyTypedIdJsonConverterFactory());
                 })
-                .AddXmlDataContractSerializerFormatters();
+                .AddXmlDataContractSerializerFormatters()
+                .ConfigureApplicationPartManager(manager =>
+                    manager.FeatureProviders.Add(new NotificationControllerFeatureProvider(services)));
 
             if (modulesSettings is not null)
             {
