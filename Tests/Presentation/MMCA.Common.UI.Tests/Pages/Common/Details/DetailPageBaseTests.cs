@@ -6,7 +6,7 @@ using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.UI.Components.PageState;
 using MMCA.Common.UI.Pages.Common;
 
-namespace MMCA.Common.UI.Tests.Pages.Common;
+namespace MMCA.Common.UI.Tests.Pages.Common.Details;
 
 /// <summary>
 /// Tests for <see cref="DetailPageBase"/>: the inline edit lifecycle an unsaved-changes guard reads,

@@ -1,4 +1,45 @@
 #nullable enable
 MMCA.Common.UI.Services.Connectivity.DevelopmentCertificatePolicy
+MMCA.Common.UI.Pages.Common.CommittedWriteReload
+MMCA.Common.UI.Pages.Common.CommittedWriteReload.CommittedWriteReload() -> void
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.EditableDetailPageBase() -> void
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.Id.get -> TIdentifierType
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.Id.set -> void
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.Toast.get -> MMCA.Common.UI.Common.Interfaces.IToastService!
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.Toast.set -> void
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.NavigationManager.get -> Microsoft.AspNetCore.Components.NavigationManager!
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.NavigationManager.set -> void
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.Record.get -> TRecord?
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.Record.set -> void
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.IsSaving.get -> bool
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.IsSaving.set -> void
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.Form.set -> void
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.DeleteDialog.get -> MMCA.Common.UI.Components.Forms.DeleteConfirmation?
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.DeleteDialog.set -> void
+abstract MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.Service.get -> MMCA.Common.UI.Common.Interfaces.IEntityService<TRecord!, TIdentifierType>!
+abstract MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.Localizer.get -> Microsoft.Extensions.Localization.IStringLocalizer!
+abstract MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.ListPath.get -> string!
+virtual MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.IncludeChildren.get -> bool
+abstract MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.NameOf(TRecord! record) -> string!
+abstract MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.LoadEditModel(TRecord! record) -> void
+abstract MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.ApplyEdit(TRecord! record) -> TRecord!
+virtual MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.CheckEdit() -> string?
+virtual MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.OnRecordLoadedAsync(TRecord! record, int generation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+virtual MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.OnRecordSaved(TRecord! record) -> void
+virtual MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.SendDeleteAsync(TRecord! record, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.Form.get -> MudBlazor.MudForm?
+override MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.OnParametersSetAsync() -> System.Threading.Tasks.Task!
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.LoadAsync() -> System.Threading.Tasks.Task!
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.StartEditingAsync() -> System.Threading.Tasks.Task!
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.SaveChangesAsync() -> System.Threading.Tasks.Task!
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.DeleteRecordAsync() -> System.Threading.Tasks.Task!
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.NavigateToList() -> void
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.EnsureCurrentRecordAsync() -> System.Threading.Tasks.Task<TRecord?>!
+MMCA.Common.UI.Pages.Common.EditableDetailPageBase<TRecord, TIdentifierType>.TryAdoptAfterWrite(MMCA.Common.Shared.Abstractions.Result<TRecord!>! reloaded, string! savedButStaleMessage) -> bool
 static MMCA.Common.UI.Services.Connectivity.DevelopmentCertificatePolicy.Accept(object? sender, System.Net.Security.SslPolicyErrors sslPolicyErrors) -> bool
 static MMCA.Common.UI.Services.Connectivity.DevelopmentCertificatePolicy.CreateHandler() -> System.Net.Http.SocketsHttpHandler!
+MMCA.Common.UI.Pages.Common.CommittedWriteReload.IsStale.get -> bool
+MMCA.Common.UI.Pages.Common.CommittedWriteReload.Reset() -> void
+MMCA.Common.UI.Pages.Common.CommittedWriteReload.TryAdopt<TDto>(MMCA.Common.Shared.Abstractions.Result<TDto>! reloaded, MMCA.Common.UI.Common.Interfaces.IToastService! toast, string! savedButStaleMessage, out TDto refreshed) -> bool
+MMCA.Common.UI.Pages.Common.CommittedWriteReload.EnsureCurrentAsync<TDto>(TDto! current, System.Func<System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<TDto!>!>!>! reread, MMCA.Common.UI.Common.Interfaces.IToastService! toast, Microsoft.Extensions.Localization.IStringLocalizer! localizer) -> System.Threading.Tasks.Task<TDto?>!
