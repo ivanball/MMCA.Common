@@ -3,7 +3,6 @@ using MMCA.Common.Application.Auth.TwoFactor;
 using MMCA.Common.Domain.Auth;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth;
-using MMCA.Common.Shared.Auth.Requests;
 
 namespace MMCA.Common.Application.Auth;
 
@@ -57,26 +56,81 @@ public abstract partial class AuthenticationServiceBase<TUser>
 
     /// <summary>
     /// Runs the second-factor challenge and counts a wrong code against the account exactly like a
-    /// wrong password, so the lockout at the top of <see cref="LoginAsync"/> throttles code guessing
-    /// per account. A missing code (<see cref="TwoFactorErrors.TwoFactorRequiredCode"/>) is the
-    /// ordinary first leg of the challenge and is not counted.
+    /// wrong password, so the lockout both sign-ins check first (<see cref="LoginAsync"/> and
+    /// <see cref="IssueTokensAsync"/>) throttles code guessing per account. A missing code
+    /// (<see cref="TwoFactorErrors.TwoFactorRequiredCode"/>) is the ordinary first leg of the challenge
+    /// and is not counted.
     /// </summary>
-    /// <param name="userId">The account that passed the password check.</param>
-    /// <param name="request">The login request (email for the counter, the presented code).</param>
+    /// <param name="userId">The account that passed the first factor.</param>
+    /// <param name="email">The account's address, which the counter is kept under.</param>
+    /// <param name="code">The presented code, if any.</param>
     /// <param name="ipAddress">The client's address, which scopes the counter to its network.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The challenge result, unchanged.</returns>
     private async Task<Result<TwoFactorOutcome>> ChallengeSecondFactorCountingFailuresAsync(
         UserIdentifierType userId,
-        LoginRequest request,
+        string email,
+        string? code,
         string? ipAddress,
         CancellationToken cancellationToken)
     {
-        var secondFactor = await ChallengeSecondFactorAsync(userId, request.TwoFactorCode, cancellationToken)
+        var secondFactor = await ChallengeSecondFactorAsync(userId, code, cancellationToken)
             .ConfigureAwait(false);
         if (secondFactor.IsFailure && secondFactor.Errors.Any(e => e.Code == TwoFactorErrors.TwoFactorInvalidCode))
         {
-            await loginProtection.IncrementFailedAttemptsAsync(request.Email, ipAddress, cancellationToken).ConfigureAwait(false);
+            await loginProtection.IncrementFailedAttemptsAsync(email, ipAddress, cancellationToken).ConfigureAwait(false);
+        }
+
+        return secondFactor;
+    }
+
+    /// <summary>
+    /// The challenge of an app-level sign-in that brought no code: only an account with nothing to
+    /// challenge passes, and nothing is guessed, so neither the lockout nor the count is touched.
+    /// </summary>
+    /// <param name="user">The account the first factor proved.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns><see cref="TwoFactorOutcome.NotEnrolled"/>, or the refusal.</returns>
+    private async Task<Result<TwoFactorOutcome>> ChallengeWithoutCodeAsync(TUser user, CancellationToken cancellationToken)
+    {
+        var secondFactor = await ChallengeSecondFactorAsync(user.Id, code: null, cancellationToken).ConfigureAwait(false);
+
+        // An override that calls a challenge without a code satisfied has verified nothing.
+        return secondFactor.IsSuccess && secondFactor.Value != TwoFactorOutcome.NotEnrolled
+            ? Result.Failure<TwoFactorOutcome>(TwoFactorErrors.TwoFactorRequired(nameof(IssueTokensAsync)))
+            : secondFactor;
+    }
+
+    /// <summary>
+    /// The challenge of an app-level sign-in that brought a code, under the lockout and the failure
+    /// count of a password sign-in: a locked account is refused before the code is looked at, so a
+    /// single-use recovery code survives that refusal.
+    /// </summary>
+    /// <param name="user">The account the first factor proved.</param>
+    /// <param name="code">The presented code.</param>
+    /// <param name="ipAddress">The client's address, which scopes the lockout and the count to its network.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>How the challenge was satisfied, or the refusal.</returns>
+    private async Task<Result<TwoFactorOutcome>> ChallengeWithCodeAsync(
+        TUser user,
+        string code,
+        string? ipAddress,
+        CancellationToken cancellationToken)
+    {
+        var email = user.Email.Value;
+        var lockout = await loginProtection.CheckLockoutAsync(email, ipAddress, cancellationToken).ConfigureAwait(false);
+        if (lockout.IsFailure)
+        {
+            return Result.Failure<TwoFactorOutcome>(lockout.Errors);
+        }
+
+        var secondFactor = await ChallengeSecondFactorCountingFailuresAsync(user.Id, email, code, ipAddress, cancellationToken)
+            .ConfigureAwait(false);
+
+        // Only a factor that verified clears the count; an account without one proved nothing here.
+        if (secondFactor.IsSuccess && secondFactor.Value != TwoFactorOutcome.NotEnrolled)
+        {
+            await loginProtection.ResetFailedAttemptsAsync(email, ipAddress, cancellationToken).ConfigureAwait(false);
         }
 
         return secondFactor;

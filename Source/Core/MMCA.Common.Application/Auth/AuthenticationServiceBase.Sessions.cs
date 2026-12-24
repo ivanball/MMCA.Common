@@ -169,17 +169,19 @@ public abstract partial class AuthenticationServiceBase<TUser>
     /// <para>
     /// <b>An enrolled second factor is honored.</b> This is the issuance an app-level sign-in that
     /// proves no factor (external login) mints through, so it runs the second-factor challenge
-    /// (<see cref="ChallengeSecondFactorAsync"/>) with no code first, exactly as
-    /// <see cref="SignInVerifiedEmailOwnerAsync"/> does: an account with an enrolled factor is refused
-    /// with <c>Authentication.TwoFactorRequired</c> and no session is opened. With no
+    /// (<see cref="ChallengeSecondFactorAsync"/>) first. With no code, an account with an enrolled factor
+    /// is refused with <c>Authentication.TwoFactorRequired</c>, no session is opened and nothing is
+    /// counted. With a code, the challenge runs as in a password sign-in: a locked account is refused
+    /// before the code is looked at, a wrong code counts against the account, a right one clears the
+    /// count, and the token's <c>mfa</c> claim names the factor that verified. With no
     /// <see cref="ITwoFactorAuthenticator"/> the challenge answers <see cref="TwoFactorOutcome.NotEnrolled"/>
     /// at no cost, so a host that has not adopted two-factor is unaffected.
     /// </para>
     /// </summary>
     /// <param name="user">The authenticated user.</param>
     /// <param name="twoFactorCode">The second-factor code the user supplied, or <see langword="null"/> for none.</param>
-    /// <param name="ipAddress">Optional client IP recorded on the new session.</param>
-    /// <param name="userAgent">Optional client user-agent recorded on the new session.</param>
+    /// <param name="ipAddress">The client IP: the lockout and the wrong-code count apply to its network, and the new session records it.</param>
+    /// <param name="userAgent">The client user-agent recorded on the new session.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The token pair, or the refusal.</returns>
     protected async Task<Result<AuthenticationResponse>> IssueTokensAsync(
@@ -190,22 +192,20 @@ public abstract partial class AuthenticationServiceBase<TUser>
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(user);
-        _ = twoFactorCode; // Stub: the code is not honored yet.
-        if (!user.IsServiceAccount)
-        {
-            var secondFactor = await ChallengeSecondFactorAsync(user.Id, code: null, cancellationToken).ConfigureAwait(false);
-            if (secondFactor.IsFailure)
-            {
-                return Result.Failure<AuthenticationResponse>(secondFactor.Errors);
-            }
 
-            if (secondFactor.Value != TwoFactorOutcome.NotEnrolled)
-            {
-                return Result.Failure<AuthenticationResponse>(TwoFactorErrors.TwoFactorRequired(nameof(IssueTokensAsync)));
-            }
+        // The issuance refuses a service account, so no challenge runs for one.
+        if (user.IsServiceAccount)
+        {
+            return await IssueTokensCoreAsync(user, multiFactorMethod: null, ipAddress, userAgent, cancellationToken).ConfigureAwait(false);
         }
 
-        return await IssueTokensCoreAsync(user, multiFactorMethod: null, ipAddress, userAgent, cancellationToken).ConfigureAwait(false);
+        var secondFactor = string.IsNullOrWhiteSpace(twoFactorCode)
+            ? await ChallengeWithoutCodeAsync(user, cancellationToken).ConfigureAwait(false)
+            : await ChallengeWithCodeAsync(user, twoFactorCode, ipAddress, cancellationToken).ConfigureAwait(false);
+
+        return secondFactor.IsFailure
+            ? Result.Failure<AuthenticationResponse>(secondFactor.Errors)
+            : await IssueTokensCoreAsync(user, MultiFactorMethodFor(secondFactor.Value), ipAddress, userAgent, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

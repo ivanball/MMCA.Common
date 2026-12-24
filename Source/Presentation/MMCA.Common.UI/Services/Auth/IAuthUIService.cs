@@ -26,13 +26,19 @@ public interface IAuthUIService
     /// Exchanges a single-use OAuth completion code (carried in the redirect URL) for the
     /// authentication token pair via <c>auth/oauth/exchange</c>, stores the tokens, and notifies
     /// auth state. Keeps tokens out of the address bar.
+    /// <para>
+    /// An account with a second factor is refused with <c>Authentication.TwoFactorRequired</c>, and nothing is
+    /// stored. The caller asks for the code and calls again with the same <paramref name="code"/> and
+    /// <paramref name="codeVerifier"/>. A wrong code (<c>Authentication.TwoFactorInvalid</c>), a lockout and a
+    /// failed call can be tried again; any other refusal ends the sign-in.
+    /// </para>
     /// </summary>
     /// <param name="code">The single-use completion code.</param>
     /// <param name="codeVerifier">
     /// The proof-key verifier kept with the attempt (<c>OAuthFlowStateStore.FindCodeVerifierAsync</c>), required when the
     /// sign-in was started with its S256 challenge (the native heads); <see langword="null"/> for a flow started without one.
     /// </param>
-    /// <param name="twoFactorCode">The second-factor code, or <see langword="null"/> on the first call.</param>
+    /// <param name="twoFactorCode">The code from the authenticator app or a recovery code, or <see langword="null"/> on the first call.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<Result<AuthenticationResponse>> ExchangeOAuthCodeAsync(string code, string? codeVerifier, string? twoFactorCode, CancellationToken cancellationToken = default);
 

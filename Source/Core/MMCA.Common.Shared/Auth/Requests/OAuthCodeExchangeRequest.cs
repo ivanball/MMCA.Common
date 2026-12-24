@@ -19,8 +19,10 @@ public readonly record struct OAuthCodeExchangeRequest(
     public string? CodeVerifier { get; init; }
 
     /// <summary>
-    /// The second-factor code (from the authenticator app, or a recovery code), sent on the second
-    /// call after the exchange answered <c>Authentication.TwoFactorRequired</c>.
+    /// The second-factor code (from the authenticator app, or a recovery code), sent with the same
+    /// <see cref="Code"/> and <see cref="CodeVerifier"/> after the exchange answered
+    /// <c>Authentication.TwoFactorRequired</c>. The sign-in waits for it for five minutes and at most five
+    /// wrong codes. <see langword="null"/> on the first call; ignored for an account without a second factor.
     /// </summary>
     public string? TwoFactorCode { get; init; }
 }

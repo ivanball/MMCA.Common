@@ -91,7 +91,7 @@ public sealed class AuthUIService(
                 Error.Validation("Auth.OAuth.MissingCode", "Authentication failed: missing exchange code.")));
         }
 
-        return AuthenticateAsync("auth/oauth/exchange", new OAuthCodeExchangeRequest(code) { CodeVerifier = codeVerifier }, cancellationToken);
+        return AuthenticateAsync("auth/oauth/exchange", new OAuthCodeExchangeRequest(code) { CodeVerifier = codeVerifier, TwoFactorCode = twoFactorCode }, cancellationToken);
     }
 
     /// <inheritdoc />

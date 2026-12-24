@@ -152,6 +152,14 @@ public interface IAuthenticationService
     /// unconfirmed, and an existing account with that address is never linked by the address alone.
     /// The member has no default body, and <c>AuthenticationServiceBase</c> declares it abstract, so an
     /// implementation whose signature drifts from this one fails to compile instead of being bypassed.
+    /// <para>
+    /// An account with a second factor is refused with <c>Authentication.TwoFactorRequired</c>, that error
+    /// alone, while <paramref name="twoFactorCode"/> is missing. The OAuth completion then keeps the identity
+    /// on the server and calls again with the same identity and the code the user typed. A wrong code is
+    /// refused with <c>Authentication.TwoFactorInvalid</c>, a locked account with a
+    /// <see cref="ErrorType.TooManyRequests"/> error; both, and a missing code, may be tried again. An
+    /// implementation repeats its account checks on that second call: the account may have changed.
+    /// </para>
     /// </remarks>
     /// <param name="loginProvider">The OAuth provider name (e.g., "Google", "GitHub").</param>
     /// <param name="providerKey">The provider-specific unique identifier.</param>

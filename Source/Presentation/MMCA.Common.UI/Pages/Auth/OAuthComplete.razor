@@ -12,31 +12,78 @@
 @inject IStringLocalizer<SharedResource> L
 @attribute [AllowAnonymous]
 
-<PageTitle>@L["Auth.OAuth.CompletingSignIn"]</PageTitle>
+<PageTitle>@HeadingText()</PageTitle>
 
 <MudContainer MaxWidth="MaxWidth.ExtraSmall" Class="auth-container">
-    <div class="d-flex flex-column align-center">
-        @if (!string.IsNullOrEmpty(_error))
-        {
-            @* role="alert": this page runs unattended, so the failure replaces a spinner with no user
-               action to associate it with; only a live region announces it. *@
-            <MudAlert Severity="Severity.Error" Class="mb-4" role="alert">@_error</MudAlert>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/login">
-                @L["Auth.OAuth.BackToLogin"]
-            </MudButton>
-        }
-        else
-        {
-            <MudProgressCircular Indeterminate="true" Size="Size.Large" Color="Color.Primary" />
-            <MudText Typo="Typo.body1" Class="mt-4">@L["Auth.OAuth.CompletingSignIn"]</MudText>
-        }
+    <div class="d-flex flex-column align-center mb-6">
+        @* HtmlTag="h1": the page's required level-one heading, and what FocusOnNavigate targets. *@
+        <MudText Typo="Typo.h4" HtmlTag="h1" Align="Align.Center">@HeadingText()</MudText>
     </div>
+    @if (_awaitingSecondFactor)
+    {
+        <MudCard Elevation="1">
+            <EditForm Model="_codeModel" OnValidSubmit="SubmitCodeAsync">
+                <MudCardContent Class="pa-6">
+                    @if (!string.IsNullOrEmpty(_error))
+                    {
+                        @* role="alert": the alert only enters the DOM after a failed submit, so nothing
+                           announces it unless it arrives as a live region. *@
+                        <MudAlert Severity="Severity.Error" Class="mb-4" Dense="true" role="alert">@_error</MudAlert>
+                    }
+                    @* A status, not an alert: the provider sign-in worked and this is the expected next step. *@
+                    <MudAlert Severity="Severity.Info" Class="mb-4" Dense="true" role="status"
+                              data-testid="oauth-second-factor-prompt">
+                        @L["Auth.Login.SecondFactor.Prompt"]
+                    </MudAlert>
+                    @* A text input rather than a numeric one: a recovery code is accepted here too. *@
+                    <MudTextField T="string" @bind-Value="_codeModel.Code" @ref="_codeField"
+                                  Label="@L["Auth.Login.SecondFactor.CodeLabel"]" InputType="InputType.Text"
+                                  Immediate="true"
+                                  Variant="Variant.Outlined" Class="mt-2 mb-2"
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Dialpad"
+                                  autocomplete="one-time-code" autocapitalize="none" spellcheck="false"
+                                  data-testid="oauth-second-factor-code" />
+                </MudCardContent>
+                <MudCardActions Class="d-flex flex-column pa-6 pt-0 mmca-auth-actions">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+                               Disabled="@_isVerifying" ButtonType="ButtonType.Submit" Size="Size.Large"
+                               aria-busy="@(_isVerifying ? "true" : "false")">
+                        @if (_isVerifying)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                        }
+                        @L["Auth.Login.SecondFactor.Verify"]
+                    </MudButton>
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" FullWidth="true" Size="Size.Medium"
+                               Href="/login">
+                        @L["Auth.OAuth.BackToLogin"]
+                    </MudButton>
+                </MudCardActions>
+            </EditForm>
+        </MudCard>
+    }
+    else
+    {
+        <div class="d-flex flex-column align-center">
+            @if (!string.IsNullOrEmpty(_error))
+            {
+                @* role="alert": this page runs unattended, so the failure replaces a spinner with no user
+                   action to associate it with; only a live region announces it. *@
+                <MudAlert Severity="Severity.Error" Class="mb-4" role="alert">@_error</MudAlert>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/login">
+                    @L["Auth.OAuth.BackToLogin"]
+                </MudButton>
+            }
+            else
+            {
+                <MudProgressCircular Indeterminate="true" Size="Size.Large" Color="Color.Primary" />
+            }
+        </div>
+    }
 </MudContainer>
 
 @code {
-    // The OAuth complete endpoint mints a single-use code and carries it here in the URL —
-    // the access/refresh tokens are exchanged out-of-band (POST auth/oauth/exchange) so they
-    // never appear in the address bar, browser history, Referer header, or server logs.
     [SupplyParameterFromQuery]
     public string? Code { get; set; }
 
@@ -52,71 +99,35 @@
     [SupplyParameterFromQuery]
     public string? Error { get; set; }
 
-    private string? _error;
-
-    // The query this page last acted on. A native head re-delivers a completion deep link to the page
-    // already showing: the router keeps this component and only the query parameters change, so the
-    // page processes each new query once. It still runs after render, never in OnParametersSetAsync,
-    // because the flow-state store needs JS interop that a prerender does not have.
-    private string? _processedQuery;
-
-    // Set once a completion succeeded and the page is leaving: the query change that navigation raises
-    // is not a new completion URL.
-    private bool _completed;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private async Task ExchangeAsync(string? twoFactorCode)
     {
-        var query = string.Join('\n', Error, Code, State, ReturnUrl);
-        if (_completed || query == _processedQuery)
-            return;
-
-        _processedQuery = query;
-        _error = null;
-
-        if (!string.IsNullOrEmpty(Error))
-        {
-            _error = L["Auth.OAuth.Failed", Error];
-            StateHasChanged();
-            return;
-        }
-
-        if (string.IsNullOrEmpty(Code))
-        {
-            _error = L["Auth.OAuth.MissingCode"];
-            StateHasChanged();
-            return;
-        }
-
-        // Read before the attempt is consumed: a native head started the attempt with a proof-key
-        // verifier, and the exchange must present it (a web attempt has none and sends none).
-        var codeVerifier = await OAuthFlowState.FindCodeVerifierAsync(State);
-
-        if (!await OAuthFlowState.TryCompleteAsync(State))
-        {
-            // No attempt was started on this client, it expired, or the value came back different:
-            // exchanging would sign this app in as whoever the code was minted for.
-            _error = L["Auth.OAuth.UnexpectedCompletion"];
-            StateHasChanged();
-            return;
-        }
-
+        var attempt = _processedQuery;
         try
         {
-            var result = await AuthService.ExchangeOAuthCodeAsync(Code, codeVerifier, twoFactorCode: null);
-            if (result.IsFailure)
+            var result = await AuthService.ExchangeOAuthCodeAsync(_completionCode, _codeVerifier, twoFactorCode);
+            if (result.IsSuccess)
             {
-                _error = result.LocalizedErrorMessage(L) ?? L["Auth.OAuth.CompleteFailed"];
-                StateHasChanged();
-                return;
+                _completed = true;
+                await PostSignIn.NavigateAsync(ReturnUrlProtector.Sanitize(ReturnUrl, "/"));
             }
-
-            _completed = true;
-            await PostSignIn.NavigateAsync(ReturnUrlProtector.Sanitize(ReturnUrl, "/"));
+            else if (attempt == _processedQuery)
+            {
+                ShowRefusal(result);
+            }
+        }
+        catch when (attempt != _processedQuery && !_completed)
+        {
+            // A new completion URL took over while this call ran: its outcome is the one to show.
+        }
+        catch when (_awaitingSecondFactor && !_completed)
+        {
+            // The attempt still waits on the server: keep the step, so the user can try again.
+            _error = L["Auth.Login.GenericError"];
         }
         catch
         {
+            LeaveCodeStep();
             _error = L["Auth.OAuth.CompleteFailed"];
-            StateHasChanged();
         }
     }
 }
