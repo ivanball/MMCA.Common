@@ -26,6 +26,10 @@ namespace MMCA.Common.Testing.Registrations;
 /// assert the next version produces the same text, so a change in decoration order, lifetime or
 /// scan coverage is a reviewable diff instead of a runtime surprise.
 /// </para>
+/// <para>
+/// A graph in which a singleton holds a scoped service is refused: both capture methods run
+/// <see cref="ScopedCaptureCheck"/> first and throw with its findings.
+/// </para>
 /// </remarks>
 public static class RegistrationGraphSnapshot
 {
@@ -34,9 +38,11 @@ public static class RegistrationGraphSnapshot
     /// </summary>
     /// <param name="services">The service collection to describe. It is read, never modified.</param>
     /// <returns>The lines, in registration order.</returns>
+    /// <exception cref="InvalidOperationException">A singleton holds a scoped service; the message names each one.</exception>
     public static IReadOnlyList<string> Capture(IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
+        ThrowOnScopedCapture(services);
 
         var descriptors = services.ToList();
         var provider = new LenientServiceProvider(descriptors);
@@ -61,6 +67,7 @@ public static class RegistrationGraphSnapshot
     /// <summary>Captures the graph as one newline-joined string, convenient for a golden file.</summary>
     /// <param name="services">The service collection to describe.</param>
     /// <returns>The snapshot text, one registration per line, ending with a newline.</returns>
+    /// <exception cref="InvalidOperationException">A singleton holds a scoped service; the message names each one.</exception>
     public static string CaptureText(IServiceCollection services)
     {
         var builder = new StringBuilder();
@@ -102,6 +109,18 @@ public static class RegistrationGraphSnapshot
             : string.Join(", ", type.GetGenericArguments().Select(TypeName));
 
         return name + "<" + arguments + ">";
+    }
+
+    private static void ThrowOnScopedCapture(IServiceCollection services)
+    {
+        var captures = ScopedCaptureCheck.Find(services);
+        if (captures.Count > 0)
+        {
+            throw new InvalidOperationException(
+                "A singleton must not hold a scoped service: it would keep one instance for the life of the process. "
+                + "Take IServiceScopeFactory and open a scope per call, or register the singleton as scoped.\n  - "
+                + string.Join("\n  - ", captures));
+        }
     }
 
     private static string QualifiedName(Type type)
