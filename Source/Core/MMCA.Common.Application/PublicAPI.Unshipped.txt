@@ -1,1 +1,4 @@
 #nullable enable
+*REMOVED*MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>.Fields.get -> string?
+*REMOVED*MMCA.Common.Application.Services.Query.EntityQueryParameters<TEntity>.Fields.init -> void
+*REMOVED*static MMCA.Common.Application.Services.Query.QueryFieldService.ApplyFieldSelection<TEntity>(System.Linq.IQueryable<TEntity>! query, string? fields) -> System.Linq.IQueryable<TEntity>!

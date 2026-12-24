@@ -30,9 +30,6 @@ public sealed record EntityQueryParameters<TEntity>
     /// <summary>Sort direction: "asc" or "desc".</summary>
     public string? SortDirection { get; init; }
 
-    /// <summary>Comma-separated list of fields to include in the projection.</summary>
-    public string? Fields { get; init; }
-
     /// <summary>1-based page number for pagination.</summary>
     public int? PageNumber { get; init; }
 

@@ -347,7 +347,7 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
         var project = CanProject(navigationMetadata, asTracking || shape?.AsTracking == true);
 
         var validateResult = Result.Combine(
-            ValidateFields(fields, project),
+            ValidateFields(fields),
             QueryFieldService.ValidateSortColumn<TEntity>(sortColumn, PropertyMap, FieldContract),
             QueryFieldService.ValidateSortDirection(sortDirection),
             QueryFilterService.ValidateFilters<TEntity>(filters, PropertyMap, FieldContract)
@@ -365,7 +365,7 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
             return Result.Failure<PagedCollectionResult<object>>(errors);
         }
 
-        // Step 2: Execute the query pipeline (includes, filters, sort, pagination, field selection).
+        // Step 2: Execute the query pipeline (includes, filters, sort, pagination).
         // A specification scopes the BASE query through the repository (QueryFor: criteria,
         // soft-delete scope, includes, tracking), so none of its shape is lost on the way in. Its
         // ordering is only the default for a request that names no sort, and its own Skip/Take is
@@ -377,7 +377,6 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
             Filters = filters,
             SortColumn = sortColumn,
             SortDirection = sortDirection,
-            Fields = fields,
             PageNumber = pageNumber,
             PageSize = pageSize,
             IncludeFKs = includeFKs,
@@ -490,9 +489,7 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
         bool asTracking = false,
         CancellationToken cancellationToken = default)
     {
-        // The by-id read always materializes the entity (narrowed by ApplyFieldSelection), so it is
-        // the non-projected path and keeps the writable-entity-property rule.
-        Result validateResult = ValidateFields(fields, projected: false);
+        Result validateResult = ValidateFields(fields);
         if (validateResult.IsFailure)
         {
             var errors = validateResult.Errors
@@ -526,7 +523,6 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
             filters: filters,
             sortColumn: null,
             sortDirection: null,
-            fields: fields,
             asTracking: asTracking,
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
@@ -662,28 +658,20 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
     /// <summary>
     /// Validates a client-supplied <c>fields=</c> list against what shaping will actually do with it
     /// (M227). Shaping reflects over <typeparamref name="TEntityDTO"/>, so every name must resolve
-    /// through <see cref="DTOToEntityPropertyMap"/>, <see cref="FieldContract"/> and the DTO's own
-    /// properties, exactly as sort and filter keys do: a DTO-only name is accepted, and an
-    /// entity-only name (which has no DTO accessor and would shape every row into an empty object)
-    /// is refused.
+    /// through <see cref="FieldContract"/> and the DTO's own properties: a DTO-only name is
+    /// accepted, and a name with no DTO accessor (an entity-only property, or a
+    /// <see cref="DTOToEntityPropertyMap"/> alias that exists for sorting and filtering only) is
+    /// refused, because it would shape every row into an empty object.
     /// </summary>
+    /// <remarks>
+    /// The entity is deliberately not consulted: <c>fields=</c> trims the response after mapping and
+    /// never the entity before it, because a mapper may read any member of the entity it is given.
+    /// </remarks>
     /// <param name="fields">The comma-separated field list, or null.</param>
-    /// <param name="projected">
-    /// Whether the read is served by the projector. When it is not, the pipeline narrows the
-    /// ENTITY with a <c>MemberInit</c> over the requested names before mapping, so each name must
-    /// also be a writable entity property: a name the entity lacks or cannot set would leave the
-    /// mapper reading unprojected (default) values.
-    /// </param>
     /// <returns>A success result, or a failure carrying every validation error.</returns>
-    private Result ValidateFields(string? fields, bool projected)
-    {
-        var dtoResult = QueryFieldService.Validate<TEntityDTO>(
-            fields, PropertyMap, allowWriteableFields: true, FieldContract);
-
-        return projected
-            ? dtoResult
-            : Result.Combine(dtoResult, QueryFieldService.Validate<TEntity>(fields, allowWriteableFields: false));
-    }
+    private Result ValidateFields(string? fields)
+        => QueryFieldService.Validate<TEntityDTO>(
+            fields, FrozenDictionary<string, string>.Empty, allowWriteableFields: true, FieldContract);
 
     /// <summary>
     /// Whether this read can be served by the server-side projection path.
@@ -764,7 +752,6 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
         Dictionary<string, (string Operator, string Value)>? filters,
         string? sortColumn,
         string? sortDirection,
-        string? fields,
         int? pageNumber = null,
         int? pageSize = null,
         bool asTracking = false,
@@ -779,7 +766,6 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
             Filters = filters,
             SortColumn = sortColumn,
             SortDirection = sortDirection,
-            Fields = fields,
             PageNumber = pageNumber,
             PageSize = pageSize,
             IncludeFKs = includeFKs,

@@ -373,14 +373,16 @@ public sealed class EntityQueryServiceProjectionTests
     }
 
     [Fact]
-    public async Task GetAllAsync_NotProjected_StillRequiresAWritableEntityProperty()
+    public async Task GetAllAsync_NotProjected_ShapesADtoOnlyField()
     {
         var sut = CreateFieldsSut(withProjector: false);
 
-        var result = await sut.GetAllAsync(filters: null, fields: "DisplayName");
+        var result = await sut.GetAllAsync(filters: null, fields: "Id,DisplayName");
 
-        result.IsFailure.Should().BeTrue(
-            "the entity path narrows the entity with a MemberInit, which cannot bind a name the entity lacks");
+        result.IsSuccess.Should().BeTrue("fields= names DTO properties, whichever path produced the DTO");
+        result.Value!.Items.Cast<IDictionary<string, object?>>()
+            .Select(shaped => shaped["displayName"])
+            .Should().BeEquivalentTo(["display:a", "display:b"]);
     }
 
     [Fact]
