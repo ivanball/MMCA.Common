@@ -544,17 +544,19 @@ public sealed class TestRenameOrderHandler(IUnitOfWork unitOfWork, List<string> 
     protected override Task<Result> MutateAsync(
         OrderAggregate entity,
         RenameOrderCommand command,
+        MutationContext context,
         CancellationToken cancellationToken)
     {
         calls.Add("mutate");
         return Task.FromResult(entity.Rename(command.Name));
     }
 
-    protected override void LogMutated(OrderAggregate entity, RenameOrderCommand command) => calls.Add("log");
+    protected override void LogMutated(OrderAggregate entity, RenameOrderCommand command, MutationContext context) => calls.Add("log");
 
     protected override Task OnMutatedAsync(
         OrderAggregate entity,
         RenameOrderCommand command,
+        MutationContext context,
         CancellationToken cancellationToken)
     {
         calls.Add("mutated");
@@ -574,6 +576,7 @@ public sealed class TestRenameOrderDTOHandler(
     protected override Task<Result> MutateAsync(
         OrderAggregate entity,
         RenameOrderCommand command,
+        MutationContext context,
         CancellationToken cancellationToken) =>
         Task.FromResult(entity.Rename(command.Name));
 }
@@ -601,6 +604,7 @@ public sealed class TestRemoveOrderLineHandler(IUnitOfWork unitOfWork)
     protected override Task<Result> MutateAsync(
         OrderAggregate entity,
         RemoveOrderLineCommand command,
+        MutationContext context,
         CancellationToken cancellationToken) =>
         Task.FromResult(entity.RemoveLine(command.LineId));
 }

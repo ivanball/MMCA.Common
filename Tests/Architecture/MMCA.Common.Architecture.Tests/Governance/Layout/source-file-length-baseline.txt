@@ -8,7 +8,6 @@
 489 Source/Core/MMCA.Common.Application/Services/Filtering/QueryFilterService.cs
 852 Source/Core/MMCA.Common.Application/Services/Query/EntityQueryService.cs
 746 Source/Core/MMCA.Common.Application/Services/Query/QueryFieldService.cs
-447 Source/Core/MMCA.Common.Application/UseCases/Crud/MutateEntityHandlerBase.cs
 535 Source/Core/MMCA.Common.Domain/Invariants/CommonInvariants.cs
 421 Source/Core/MMCA.Common.Infrastructure/Caching/CachePrefixGenerations.cs
 449 Source/Core/MMCA.Common.Infrastructure/Caching/HybridCacheService.cs

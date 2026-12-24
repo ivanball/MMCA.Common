@@ -84,6 +84,7 @@ public class UpdateEntityHandler<TEntity, TEntityDTO, TIdentifierType, TUpdateRe
     protected override Task<Result> MutateAsync(
         TEntity entity,
         UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType> command,
+        MutationContext context,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -154,6 +155,7 @@ public class UpdateEntityHandler<TEntity, TEntityDTO, TIdentifierType, TUpdateRe
     protected override Task<Result> MutateAsync(
         TEntity entity,
         UpdateEntityCommand<TEntity, TUpdateRequest, TIdentifierType, TApplier> command,
+        MutationContext context,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);

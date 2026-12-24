@@ -35,7 +35,7 @@ namespace MMCA.Common.Application.UseCases.Crud;
 /// through load, mutate and the post-save hooks. It carries values a mutation derived while the
 /// aggregate was loaded out to the post-save hooks and to the result the handler builds, and it
 /// carries the <see cref="MutationContext.SkipSave"/> short-circuit for the idempotent no-op case.
-/// A handler that needs neither keeps overriding the context-free hooks and never sees it.
+/// A handler that needs neither ignores the argument.
 /// </para>
 /// <para>
 /// <b>Attempt scope.</b> <see cref="MutateCoreAsync(IUnitOfWork, TCommand, CancellationToken)"/>
@@ -103,42 +103,22 @@ public abstract class MutateEntityHandlerCore<TCommand, TEntity, TIdentifierType
     /// <see cref="Task.FromResult{TResult}(TResult)"/>; the signature is asynchronous so a mutation
     /// that first has to consult another service (a cross-service lookup, a rights check) fits here
     /// too, with the aggregate already loaded and its concurrency token already stamped.
-    /// </summary>
-    /// <remarks>
-    /// A handler overrides <b>exactly one</b> of the two <c>MutateAsync</c> overloads: this one when
-    /// the mutation needs nothing but the aggregate and the command, and
-    /// <see cref="MutateAsync(TEntity, TCommand, MutationContext, CancellationToken)"/> when it has
-    /// to carry a derived value forward or short-circuit the save. Overriding neither is a
-    /// programming error and throws.
-    /// </remarks>
-    /// <param name="entity">The loaded, tracked aggregate.</param>
-    /// <param name="command">The command being handled.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The mutation's result.</returns>
-    /// <exception cref="InvalidOperationException">Neither <c>MutateAsync</c> overload was overridden.</exception>
-    protected virtual Task<Result> MutateAsync(TEntity entity, TCommand command, CancellationToken cancellationToken) =>
-        throw new InvalidOperationException(
-            $"'{GetType().Name}' overrides neither MutateAsync overload. A mutate handler must override exactly one of them.");
-
-    /// <summary>
-    /// The context-aware mutation. Identical to
-    /// <see cref="MutateAsync(TEntity, TCommand, CancellationToken)"/>, which it forwards to by
-    /// default, except that it also receives this run's <see cref="MutationContext"/>: write the
-    /// values the post-save hooks or the handler's own result will need into it while the aggregate
-    /// is loaded, or call <see cref="MutationContext.SkipSave"/> to finish the command successfully
-    /// without writing.
+    /// <para>
+    /// Write the values the post-save hooks or the handler's own result will need into
+    /// <paramref name="context"/> while the aggregate is loaded, or call
+    /// <see cref="MutationContext.SkipSave"/> to finish the command successfully without writing.
+    /// </para>
     /// </summary>
     /// <param name="entity">The loaded, tracked aggregate.</param>
     /// <param name="command">The command being handled.</param>
     /// <param name="context">This run's mutation context.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The mutation's result.</returns>
-    protected virtual Task<Result> MutateAsync(
+    protected abstract Task<Result> MutateAsync(
         TEntity entity,
         TCommand command,
         MutationContext context,
-        CancellationToken cancellationToken) =>
-        MutateAsync(entity, command, cancellationToken);
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Loads the aggregate. The default is a by-id load using <see cref="Includes"/> and <see cref="AsTracking"/>, filtered in the same query by a registered caller scope (STRIDE-E-003).
@@ -147,34 +127,19 @@ public abstract class MutateEntityHandlerCore<TCommand, TEntity, TIdentifierType
     /// </summary>
     /// <param name="repository">The aggregate's repository, already resolved from the unit of work.</param>
     /// <param name="command">The command being handled.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The aggregate, or <see langword="null"/> when it does not exist.</returns>
-    protected virtual Task<TEntity?> LoadAsync(
-        IRepository<TEntity, TIdentifierType> repository,
-        TCommand command,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(repository);
-        var id = EntityId(command);
-        return Scoping.EntityScope.LoadAsync(unitOfWork, repository, id, Includes, AsTracking, () => repository.GetByIdAsync(id, Includes, AsTracking, cancellationToken), cancellationToken);
-    }
-
-    /// <summary>
-    /// The context-aware load, called by the workflow. Forwards to
-    /// <see cref="LoadAsync(IRepository{TEntity, TIdentifierType}, TCommand, CancellationToken)"/> by
-    /// default; override this overload instead when the load itself derives a value later hooks need.
-    /// </summary>
-    /// <param name="repository">The aggregate's repository, already resolved from the unit of work.</param>
-    /// <param name="command">The command being handled.</param>
-    /// <param name="context">This run's mutation context.</param>
+    /// <param name="context">This run's mutation context, for a load that derives a value later hooks need.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The aggregate, or <see langword="null"/> when it does not exist.</returns>
     protected virtual Task<TEntity?> LoadAsync(
         IRepository<TEntity, TIdentifierType> repository,
         TCommand command,
         MutationContext context,
-        CancellationToken cancellationToken) =>
-        LoadAsync(repository, command, cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+        var id = EntityId(command);
+        return Scoping.EntityScope.LoadAsync(unitOfWork, repository, id, Includes, AsTracking, () => repository.GetByIdAsync(id, Includes, AsTracking, cancellationToken), cancellationToken);
+    }
 
     /// <summary>
     /// Structured-logging hook, called after a successful save. The default does nothing; override it
@@ -184,21 +149,11 @@ public abstract class MutateEntityHandlerCore<TCommand, TEntity, TIdentifierType
     /// </summary>
     /// <param name="entity">The mutated aggregate.</param>
     /// <param name="command">The command that was handled.</param>
-    protected virtual void LogMutated(TEntity entity, TCommand command)
+    /// <param name="context">This run's mutation context, for a value the mutation derived before it wrote.</param>
+    protected virtual void LogMutated(TEntity entity, TCommand command, MutationContext context)
     {
         // No-op by design: logging is per-module vocabulary, so the base only provides the call site.
     }
-
-    /// <summary>
-    /// The context-aware logging hook, called by the workflow. Forwards to
-    /// <see cref="LogMutated(TEntity, TCommand)"/> by default; override this overload instead to log
-    /// a value the mutation derived before it wrote.
-    /// </summary>
-    /// <param name="entity">The mutated aggregate.</param>
-    /// <param name="command">The command that was handled.</param>
-    /// <param name="context">This run's mutation context.</param>
-    protected virtual void LogMutated(TEntity entity, TCommand command, MutationContext context) =>
-        LogMutated(entity, command);
 
     /// <summary>
     /// Post-save hook, called after <see cref="LogMutated(TEntity, TCommand, MutationContext)"/>.
@@ -219,23 +174,7 @@ public abstract class MutateEntityHandlerCore<TCommand, TEntity, TIdentifierType
     /// </summary>
     /// <param name="entity">The mutated aggregate.</param>
     /// <param name="command">The command that was handled.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    protected virtual Task OnMutatedAsync(TEntity entity, TCommand command, CancellationToken cancellationToken) =>
-        Task.CompletedTask;
-
-    /// <summary>
-    /// The context-aware post-save hook, called by the workflow. Forwards to
-    /// <see cref="OnMutatedAsync(TEntity, TCommand, CancellationToken)"/> by default; override this
-    /// overload instead to act on a value the mutation derived before it wrote, which is the shape of
-    /// every "clean up what the write replaced" step. The same contract applies: it runs unguarded
-    /// after the save, which is the commit only for a command that is not <c>ITransactional</c> (an
-    /// <c>ITransactional</c> command commits after the handler returns), so an override must catch and
-    /// log its own failures.
-    /// </summary>
-    /// <param name="entity">The mutated aggregate.</param>
-    /// <param name="command">The command that was handled.</param>
-    /// <param name="context">This run's mutation context.</param>
+    /// <param name="context">This run's mutation context, for a value the mutation derived before it wrote.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     protected virtual Task OnMutatedAsync(
@@ -243,7 +182,7 @@ public abstract class MutateEntityHandlerCore<TCommand, TEntity, TIdentifierType
         TCommand command,
         MutationContext context,
         CancellationToken cancellationToken) =>
-        OnMutatedAsync(entity, command, cancellationToken);
+        Task.CompletedTask;
 
     /// <summary>
     /// Runs the whole load-mutate-save workflow against the injected unit of work and returns the
