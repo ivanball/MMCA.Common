@@ -47,7 +47,8 @@ namespace MMCA.Common.Application.DomainEvents;
 /// <para>
 /// Two writes are outside that promise. First, the scope's first save marks the message, so a
 /// subclass that saves more than once does it inside <c>IUnitOfWork.ExecuteInTransactionAsync</c>;
-/// otherwise a crash between two saves loses the later ones, with a single database too. Second, a
+/// otherwise a crash between two saves loses the later ones, with a single database too. A save after
+/// <c>RequestExplicitKeyInsert</c> counts as several, one per table. Second, a
 /// domain event raised by an aggregate in the inbox's OWN database is handled only once that database,
 /// row included, is written. If the event's handler writes to another database and the process dies
 /// first, the message is not delivered again. With the outbox on, the event is: its outbox row was
