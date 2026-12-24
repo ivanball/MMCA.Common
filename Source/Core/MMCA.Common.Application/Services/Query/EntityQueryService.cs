@@ -4,7 +4,6 @@ using System.Runtime.CompilerServices;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.Interfaces.Navigation;
-using MMCA.Common.Application.Services.Filtering;
 using MMCA.Common.Application.Services.Navigation;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Domain.Interfaces;
@@ -268,9 +267,9 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
 
         var validateResult = Result.Combine(
             ValidateFields(request.Fields),
-            QueryFieldService.ValidateSortColumn<TEntity>(request.SortColumn, PropertyMap, FieldContract),
+            ValidateSortColumn(request.SortColumn),
             QueryFieldService.ValidateSortDirection(request.SortDirection),
-            QueryFilterService.ValidateFilters<TEntity>(request.Filters, PropertyMap, FieldContract)
+            ValidateFilters(request.Filters)
             );
         if (validateResult.IsFailure)
         {
@@ -382,7 +381,8 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
             ]);
         }
 
-        Result validateResult = QueryFieldService.Validate<TEntity>(nameProperty, allowWriteableFields: true);
+        // The property map does not apply here: the repository reads the named member itself.
+        Result validateResult = RequireColumn(nameProperty, QueryFieldService.Validate<TEntity>(nameProperty, allowWriteableFields: true));
         if (validateResult.IsFailure)
         {
             var errors = validateResult.Errors

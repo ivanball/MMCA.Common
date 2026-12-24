@@ -22,6 +22,8 @@ internal class EFReadRepositoryDecorator<TEntity, TIdentifierType>(IReadReposito
     private const string ClassName = "EFReadRepository";
     private readonly IReadRepository<TEntity, TIdentifierType> _inner = inner ?? throw new ArgumentNullException(nameof(inner));
 
+    public bool HasNoColumn(string propertyName) => _inner.HasNoColumn(propertyName);
+
     public Task<IReadOnlyCollection<TEntity>> GetAllAsync(
         IEnumerable<string> includes,
         Expression<Func<TEntity, bool>>? where = null,

@@ -4,6 +4,17 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+### Added
+
+- **`IReadRepository.HasNoColumn(propertyName)`** (MMCA.Common.Application) says whether the database model is known to store no column for a member of the entity. It has a default answer of `false` (not known), so a repository of your own keeps compiling and refuses nothing.
+
+### Fixed
+
+- **A crash between two databases no longer loses a message** (MMCA.Common.Infrastructure). When a `ScopedIntegrationEventHandlerBase` handler writes to a database other than the inbox's, the database that holds the inbox row is now saved and committed last. A process that dies before it leaves the message unmarked, so it is delivered again. Before, the row could be stored first, and the redelivery then skipped a handler whose work was lost. The XML comments of `ScopedIntegrationEventHandlerBase` name the two writes this does not cover: a second save outside `ExecuteInTransactionAsync`, and another database that a domain event raised in the inbox's own database leads to.
+- **Sorting, filtering or looking up by a member the database does not store answers 400** (MMCA.Common.Application, MMCA.Common.Infrastructure) with the error of an unknown column (`Error.InvalidEntityField`, or `Filter.Property.NotFound` for a filter) instead of 500. This covers a calculated or ignored property, a collection and a whole owned value object, on the paged, unpaged, export, cursor and lookup reads. An entry of `DTOToEntityPropertyMap` is trusted as before, for sorting and filtering; the lookup reads the named member itself and does not use the map.
+
 ## [1.353.0] - 2026-12-23
 
 An architecture release. It removes second ways to do the same thing, so several contracts change. No answer on the wire changes for a request that worked before, except where "Changed" says so, and there is no migration. [UPGRADING.md](UPGRADING.md) has the full map.
