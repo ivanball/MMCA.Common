@@ -35,11 +35,26 @@ namespace MMCA.Common.Application.DomainEvents;
 /// <para>
 /// On the broker path the base also stages this handler's inbox row (ADR-021) in the scope it opens,
 /// through <see cref="IInboxRecorder"/>, BEFORE the subclass runs. A subclass that saves on that
-/// scope commits the row in the same transaction as its own writes, so a rollback discards both
-/// and a crash cannot separate them; the redelivery then skips this handler and runs only the
-/// handlers that have not succeeded yet. A subclass that never saves leaves the row unsaved and the
+/// scope commits the row in the same transaction as its own writes to the inbox's database, so a
+/// rollback discards both and a crash cannot separate them; the redelivery then skips this handler
+/// and runs only the handlers that have not succeeded yet. When the scope also writes to other
+/// databases, the one holding the row is saved and committed last: a crash before it leaves the
+/// message unmarked, and the redelivery runs this handler again over whatever the crash left behind.
+/// A subclass that never saves leaves the row unsaved and the
 /// broker consumer records it after this handler returns. With the inbox disabled, or outside a
 /// broker consume, nothing is staged.
+/// </para>
+/// <para>
+/// Two writes are outside that promise. First, the scope's first save marks the message, so a
+/// subclass that saves more than once does it inside <c>IUnitOfWork.ExecuteInTransactionAsync</c>;
+/// otherwise a crash between two saves loses the later ones, with a single database too. A save after
+/// <c>RequestExplicitKeyInsert</c> counts as several, one per table. Second, a
+/// domain event raised by an aggregate in the inbox's OWN database is handled only once that database,
+/// row included, is written. If the event's handler writes to another database and the process dies
+/// first, the message is not delivered again. With the outbox on, the event is: its outbox row was
+/// saved with the inbox row, and the outbox processor delivers it once the row's lease expires, as
+/// long as the handler saves its own work before it returns. With the outbox off nothing recovers
+/// that write.
 /// </para>
 /// <para>
 /// The row rides the scope's FIRST successful save, so a subclass that saves and THEN fails has

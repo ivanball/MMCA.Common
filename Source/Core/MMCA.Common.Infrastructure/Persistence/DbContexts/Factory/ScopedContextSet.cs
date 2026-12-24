@@ -1,4 +1,5 @@
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Infrastructure.Persistence.Inbox;
 
 namespace MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 
@@ -29,6 +30,36 @@ internal sealed class ScopedContextSet : IDisposable, IAsyncDisposable
     /// <returns>A snapshot.</returns>
     internal KeyValuePair<DataSourceKey, ApplicationDbContext>[] SnapshotEntries() => [.. _contexts];
 
+    /// <summary>
+    /// The contexts with their sources, in the order their writes become durable: creation order, except
+    /// that a context holding an inbox row goes last. Saving and committing both follow it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The databases of one scope are written one after the other, with no two-phase commit, and a
+    /// durable inbox row (ADR-021) makes the redelivery skip the message's handler. Written last, the
+    /// row says that the handler's other databases are already durable. A process that dies before it
+    /// leaves the message unmarked, so the message comes again and the idempotent handler finishes.
+    /// </para>
+    /// <para>
+    /// The order cannot cover a database that is written only because the inbox's own database was: the
+    /// one a domain event handler reaches when the event was raised by an aggregate stored beside the
+    /// inbox row. The message is marked by then. With the outbox on, the event's outbox row was saved
+    /// together with the inbox row, leased and unprocessed, and the outbox processor delivers the event
+    /// again once the lease expires. That holds for a handler that has saved its work when it returns,
+    /// because the row is marked processed right after it. With the outbox off, or for a handler that
+    /// leaves its save to this scope, nothing recovers the write.
+    /// </para>
+    /// </remarks>
+    /// <returns>A snapshot.</returns>
+    internal KeyValuePair<DataSourceKey, ApplicationDbContext>[] SnapshotInWriteOrder()
+    {
+        var entries = SnapshotEntries();
+
+        // OrderBy is stable, so the rest keep their creation order.
+        return entries.Length < 2 ? entries : [.. entries.OrderBy(entry => HoldsInboxRow(entry.Value))];
+    }
+
     /// <summary>Gets the sources that have a context.</summary>
     internal IReadOnlyCollection<DataSourceKey> Sources => _contexts.Keys;
 
@@ -51,6 +82,26 @@ internal sealed class ScopedContextSet : IDisposable, IAsyncDisposable
 
     internal static bool HasActiveTransaction(ApplicationDbContext context) =>
         context.Database.CurrentTransaction is not null;
+
+    /// <summary>
+    /// Whether the context tracks an inbox row, in any state: added before its save, unchanged between
+    /// its save and its commit. The row is always added explicitly, so finding it needs no change
+    /// detection, which would cost a comparison of every tracked entity.
+    /// </summary>
+    private static bool HoldsInboxRow(ApplicationDbContext context)
+    {
+        var tracker = context.ChangeTracker;
+        var autoDetect = tracker.AutoDetectChangesEnabled;
+        tracker.AutoDetectChangesEnabled = false;
+        try
+        {
+            return tracker.Entries<InboxMessage>().Any();
+        }
+        finally
+        {
+            tracker.AutoDetectChangesEnabled = autoDetect;
+        }
+    }
 
     public void Dispose()
     {

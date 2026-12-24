@@ -17,9 +17,10 @@ namespace MMCA.Common.Infrastructure.Persistence.Inbox;
 /// writes, a rollback discards it with them, and a scope that never saves discards it on disposal.
 /// Atomicity holds when the handler writes to the SAME physical source the inbox lives in (the
 /// <c>Outbox:DataSource</c>/<c>Outbox:DatabaseName</c> pair: the single database of a monolith and of
-/// a service that owns one). A handler writing elsewhere is back to two transactions, and the broker
-/// consumer's own record of the row after the handler returns covers it: delivery stays
-/// at-least-once, which is the contract handlers are written against anyway.
+/// a service that owns one). A handler that writes elsewhere has one transaction per source, and the
+/// context holding this row is saved and committed last
+/// (<see cref="DbContexts.Factory.ScopedContextSet.SnapshotInWriteOrder"/>, which also states what the
+/// order cannot cover): a crash in between leaves the message unmarked and it is delivered again.
 /// </para>
 /// <para>
 /// Staging happens only for the handler and message the broker consumer is running right now
