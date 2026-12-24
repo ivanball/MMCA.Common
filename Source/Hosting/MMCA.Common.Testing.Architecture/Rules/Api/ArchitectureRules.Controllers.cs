@@ -2,6 +2,8 @@ namespace MMCA.Common.Testing.Architecture;
 
 public static partial class ArchitectureRules
 {
+    private const string FrameworkApiAssemblyName = "MMCA.Common.API";
+    private const string FrameworkControllersNamespace = "MMCA.Common.API.Controllers";
     private const string EntityControllerBaseDefinitionFullName = "MMCA.Common.API.Controllers.EntityControllerBase`3";
     private const string AllowAnonymousAttributeFullName = "Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute";
     private const string OutputCacheAttributeFullName = "Microsoft.AspNetCore.OutputCaching.OutputCacheAttribute";
@@ -54,13 +56,15 @@ public static partial class ArchitectureRules
     }
 
     /// <summary>
-    /// Module controllers inherit the framework <c>ApiControllerBase</c> (RFC 9457 failure mapping).
-    /// <paramref name="exemptFullNames"/> lists controllers that legitimately bypass it (e.g. a payment
+    /// Module controllers inherit a framework controller base: <c>ApiControllerBase</c> (RFC 9457 failure
+    /// mapping) or a base derived from it, or one that owns its responses, such as
+    /// <c>OAuthControllerBase</c> and <c>ServiceInfoControllerBase</c>.
+    /// <paramref name="exemptFullNames"/> lists controllers that legitimately bypass them (e.g. a payment
     /// webhook endpoint that owns its own response semantics).
     /// </summary>
     /// <remarks>
     /// An exemption entry must earn its place: one that names no module controller (renamed or deleted)
-    /// or names a controller that already inherits the framework base fails the rule as stale, so the
+    /// or names a controller that already inherits a framework base fails the rule as stale, so the
     /// list cannot silently pre-approve a future controller that reuses the name.
     /// </remarks>
     public static void ControllersInheritApiControllerBase(IArchitectureMap map, IEnumerable<string>? exemptFullNames = null)
@@ -82,21 +86,35 @@ public static partial class ArchitectureRules
             .Select(entry => $"  - {entry}");
 
         ArchitectureAssert.NoViolations(stale,
-            "every ControllersExemptFromApiControllerBase entry must name a module controller that bypasses ApiControllerBase/EntityControllerBase; "
-            + "delete an entry that names no controller or one that already inherits the framework base");
+            "every ControllersExemptFromApiControllerBase entry must name a module controller that bypasses every framework controller base; "
+            + "delete an entry that names no controller or one that already inherits a framework base");
 
         var offenders = controllers
             .Where(t => !exempt.Contains(t.FullName ?? t.Name))
             .Select(t => $"  - {t.FullName}");
 
         ArchitectureAssert.NoViolations(offenders,
-            "controllers must inherit ApiControllerBase/EntityControllerBase (consistent Result → HTTP mapping), not raw ControllerBase");
+            "controllers must inherit ApiControllerBase/EntityControllerBase (consistent Result → HTTP mapping) or another framework controller base, not raw ControllerBase");
     }
 
-    /// <summary>Whether the controller inherits <c>ApiControllerBase</c> or <c>EntityControllerBase</c>.</summary>
-    private static bool InheritsFrameworkControllerBase(Type controllerType) =>
-        controllerType.HasBaseTypeStartingWith("MMCA.Common.API.Controllers.ApiControllerBase")
-        || controllerType.HasBaseTypeStartingWith("MMCA.Common.API.Controllers.EntityControllerBase");
+    /// <summary>
+    /// Whether a base type of the controller, at any depth, is one the framework ships. The assembly name
+    /// is compared as well as the namespace, so an app type declared in the framework's namespace does not
+    /// count; both by name, which keeps this package free of an ASP.NET reference.
+    /// </summary>
+    private static bool InheritsFrameworkControllerBase(Type controllerType)
+    {
+        for (var current = controllerType.BaseType; current is not null; current = current.BaseType)
+        {
+            if (string.Equals(current.Namespace, FrameworkControllersNamespace, StringComparison.Ordinal)
+                && string.Equals(current.Assembly.GetName().Name, FrameworkApiAssemblyName, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// No controller overrides a base read action of <c>EntityControllerBase</c> (both
