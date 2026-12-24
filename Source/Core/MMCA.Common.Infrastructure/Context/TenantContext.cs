@@ -8,14 +8,20 @@ namespace MMCA.Common.Infrastructure.Context;
 /// <see cref="SetTenant"/> is called; an unresolved scope reads no tenant-owned rows, and a system
 /// operation that must see every tenant declares so with <see cref="SetAllTenants"/>. A scope
 /// created while a background hop (an outbox row, a broker message, an internal command) is being
-/// delivered starts with the tenant that hop restored, so a handler that opens its own scope runs
-/// under the original tenant.
+/// delivered starts with the tenant that hop restored, and a scope created while an event is handled
+/// in the process that raised it starts with the tenant of the scope that saved, so a handler that
+/// opens its own scope runs under the original tenant.
 /// </summary>
+/// <remarks>
+/// Work for another tenant, or for all of them, inside a handler needs a scope that starts without
+/// that tenant: open it with <c>TenantDataSourceTargets.CreateTenantScope</c>. On a plain scope
+/// <see cref="SetAllTenants"/> and a different <see cref="SetTenant"/> throw there.
+/// </remarks>
 public sealed class TenantContext : ITenantContext
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="TenantContext"/> class, seeded with the tenant
-    /// of the enclosing background hop when there is one.
+    /// of the enclosing background hop or in-process event dispatch when there is one.
     /// </summary>
     public TenantContext() => TenantId = AmbientOrigin.Current?.TenantId;
 

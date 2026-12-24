@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.FeatureFlags;
 using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Infrastructure.Context;
 using MMCA.Common.Shared.FeatureFlags;
 
 namespace MMCA.Common.Infrastructure.FeatureFlags;
@@ -33,7 +34,8 @@ namespace MMCA.Common.Infrastructure.FeatureFlags;
 /// </para>
 /// <para>
 /// Singleton, and it opens its own DI scope per load because the store is scoped (it shares the
-/// owning service's <c>DbContext</c>): the <c>PermissionGrantCache</c> shape.
+/// owning service's <c>DbContext</c>): the <c>PermissionGrantCache</c> shape, always read from the
+/// shared database for the same reason.
 /// </para>
 /// </remarks>
 /// <param name="cache">The host's cache service.</param>
@@ -98,6 +100,7 @@ internal sealed class FeatureFlagOverrideSnapshot(
     /// <returns>Every active override, as an array so the two-level cache can serialize it.</returns>
     private async Task<FeatureFlagOverrideResponse[]> LoadAsync(CancellationToken cancellationToken)
     {
+        using var withdrawn = AmbientOrigin.Suppress();
         var scope = scopeFactory.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))
         {

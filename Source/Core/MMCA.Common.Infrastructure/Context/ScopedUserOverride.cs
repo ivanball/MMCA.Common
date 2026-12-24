@@ -20,10 +20,12 @@ namespace MMCA.Common.Infrastructure.Context;
 /// request pipeline ever writes to it, so an HTTP request resolves an empty carrier and reads
 /// straight through to the HTTP principal. The principal itself is never an ambient value: a scope
 /// created while a hop is being delivered (a handler opening its own scope from the root factory)
-/// reads the hop's published origin (<see cref="AmbientOrigin.Current"/>) ONCE, at construction,
+/// reads the published origin (<see cref="AmbientOrigin.Current"/>) ONCE, at construction,
 /// and owns its copy from then on. Nothing is shared or mutated across scopes, which is the leak a
 /// live ambient override would have caused; the published origin is withdrawn when the hop's row or
-/// message is done, and HTTP requests never publish one.
+/// message is done. An event dispatched in-process inside a hop publishes the user of the scope that
+/// saved; one dispatched in an HTTP request publishes no user, so its handlers' scopes also read
+/// straight through to the HTTP principal, with every claim.
 /// </remarks>
 internal sealed class ScopedUserOverride
 {

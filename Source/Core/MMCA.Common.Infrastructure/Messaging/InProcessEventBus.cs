@@ -143,22 +143,24 @@ public sealed partial class InProcessEventBus(
         // a successful commit and drops it on rollback, on both branches below.
         var deferToCommit = context.Database.CurrentTransaction is not null;
 
+        // One read of the scope's ambient context for the whole batch, through the live accessor the
+        // scoped context factory attached: the batch is one caller's work, so one origin describes it,
+        // on its rows and for the scopes its handlers open.
+        var origin = context.CurrentOutboxOrigin;
+
         if (!context.Engine.Capabilities.IsRelational || !_outboxEnabled)
         {
             if (deferToCommit)
             {
                 DomainEventSaveChangesInterceptor.DeferUntilCommit(
-                    context, ct => InProcessDispatch.DispatchUnbackedAsync(domainEventDispatcher, logger, events, ct));
+                    context, ct => InProcessDispatch.DispatchUnbackedAsync(domainEventDispatcher, logger, events, origin, ct));
                 return;
             }
 
-            await InProcessDispatch.DispatchUnbackedAsync(domainEventDispatcher, logger, events, cancellationToken).ConfigureAwait(false);
+            await InProcessDispatch.DispatchUnbackedAsync(domainEventDispatcher, logger, events, origin, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        // One read of the scope's ambient context for the whole batch, through the live accessor the
-        // scoped context factory attached: the batch is one caller's work, so one origin describes it.
-        var origin = context.CurrentOutboxOrigin;
         var leaseToken = Guid.NewGuid();
         var leasedUntil = _timeProvider.GetUtcNow().UtcDateTime.AddSeconds(outboxOptions.Value.LeaseSeconds);
 
@@ -181,11 +183,11 @@ public sealed partial class InProcessEventBus(
             // change; their lease keeps every processor off them until this deferred dispatch settles
             // them, or until it expires if the flush never runs.
             DomainEventSaveChangesInterceptor.DeferUntilCommit(
-                context, ct => DispatchAndSettleAsync(context, events, outboxEntries, leaseToken, ct));
+                context, ct => DispatchAndSettleAsync(context, events, outboxEntries, origin, leaseToken, ct));
             return;
         }
 
-        await DispatchAndSettleAsync(context, events, outboxEntries, leaseToken, cancellationToken).ConfigureAwait(false);
+        await DispatchAndSettleAsync(context, events, outboxEntries, origin, leaseToken, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -198,13 +200,14 @@ public sealed partial class InProcessEventBus(
         ApplicationDbContext context,
         IIntegrationEvent[] events,
         List<OutboxMessage> outboxEntries,
+        OutboxOrigin origin,
         Guid leaseToken,
         CancellationToken cancellationToken)
     {
         try
         {
             var (delivered, undelivered) = await InProcessDispatch.DispatchBackedAsync(
-                domainEventDispatcher, logger, events, outboxEntries, cancellationToken).ConfigureAwait(false);
+                domainEventDispatcher, logger, events, outboxEntries, origin, cancellationToken).ConfigureAwait(false);
 
             await OutboxFinalizer.MarkProcessedAsync(context, delivered, _timeProvider, cancellationToken).ConfigureAwait(false);
 

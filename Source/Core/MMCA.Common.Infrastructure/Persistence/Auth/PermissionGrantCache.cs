@@ -3,6 +3,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth.Permissions;
+using MMCA.Common.Infrastructure.Context;
 
 namespace MMCA.Common.Infrastructure.Persistence.Auth;
 
@@ -26,7 +27,9 @@ namespace MMCA.Common.Infrastructure.Persistence.Auth;
 /// </para>
 /// <para>
 /// Singleton, and it opens its own DI scope per load because the store is scoped (it shares the
-/// Identity <c>DbContext</c>). That is the <c>RefreshSessionCleanupService</c> shape.
+/// Identity <c>DbContext</c>). That is the <c>RefreshSessionCleanupService</c> shape. The entries
+/// answer for the whole process, so a load that runs inside a tenant's event handler or background hop
+/// withdraws that origin first and reads the shared database, not the tenant's own.
 /// </para>
 /// </remarks>
 /// <param name="cache">The process memory cache the entries live in.</param>
@@ -67,6 +70,7 @@ internal sealed class PermissionGrantCache(
         await _rebuildLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            using var withdrawn = AmbientOrigin.Suppress();
             using var scope = scopeFactory.CreateScope();
             var store = scope.ServiceProvider.GetRequiredService<IPermissionGrantStore>();
 

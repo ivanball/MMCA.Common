@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Domain.Interfaces;
+using MMCA.Common.Infrastructure.Context;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 
 namespace MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
@@ -10,6 +11,12 @@ namespace MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
 /// process that raised it: the save interceptor's fast path (<c>DomainEventSaveChangesInterceptor</c>)
 /// and <c>InProcessEventBus</c>. One implementation, so the two cannot drift on how a failing event is
 /// settled. Every line is logged through the caller's logger, so it keeps the caller's category.
+/// <para>
+/// While the handlers run, the origin of the scope that saved is published on the async flow
+/// (<see cref="AmbientOrigin.PublishSaver"/>), so a handler that opens its own scope from the root
+/// factory runs as the saver's tenant under its correlation id, as it does when the outbox processor
+/// delivers the event. It is taken back however the loop ends.
+/// </para>
 /// </summary>
 internal static partial class InProcessDispatch
 {
@@ -31,6 +38,7 @@ internal static partial class InProcessDispatch
     /// <param name="logger">The caller's logger.</param>
     /// <param name="events">The events, in dispatch order.</param>
     /// <param name="entries">The outbox rows backing <paramref name="events"/>, one per event, in the same order.</param>
+    /// <param name="saver">The origin of the scope that saved, read once for the batch.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The entries of the events that succeeded, and of those that failed or were held back.</returns>
     internal static async Task<(IReadOnlyList<OutboxMessage> Delivered, IReadOnlyList<OutboxMessage> Undelivered)> DispatchBackedAsync(
@@ -38,8 +46,10 @@ internal static partial class InProcessDispatch
         ILogger logger,
         IReadOnlyList<IDomainEvent> events,
         IReadOnlyList<OutboxMessage> entries,
+        OutboxOrigin saver,
         CancellationToken cancellationToken)
     {
+        using var published = AmbientOrigin.PublishSaver(saver);
         List<OutboxMessage> delivered = [with(entries.Count)];
         List<OutboxMessage> undelivered = [];
         HashSet<string>? failedKeys = null;
@@ -85,14 +95,18 @@ internal static partial class InProcessDispatch
     /// <param name="dispatcher">Dispatches one event to its in-process handlers.</param>
     /// <param name="logger">The caller's logger.</param>
     /// <param name="events">The events, in dispatch order.</param>
+    /// <param name="saver">The origin of the scope that saved, read once for the batch.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task that completes once every event has been attempted.</returns>
     internal static async Task DispatchUnbackedAsync(
         IDomainEventDispatcher dispatcher,
         ILogger logger,
         IReadOnlyList<IDomainEvent> events,
+        OutboxOrigin saver,
         CancellationToken cancellationToken)
     {
+        using var published = AmbientOrigin.PublishSaver(saver);
+
         foreach (var domainEvent in events)
         {
             try

@@ -91,11 +91,14 @@ public static class TenantDataSourceTargets
     /// <param name="target">The target the scope will work against.</param>
     /// <returns>The new scope; the caller owns its disposal.</returns>
     /// <remarks>
-    /// The explicit target always wins over an enclosing background hop's origin
-    /// (<c>AmbientOrigin.Current</c>, which a scope created inside an outbox, broker or internal
-    /// command delivery otherwise inherits): the scope's tenant context is created with that origin
-    /// withdrawn, so a scope for another tenant does not collide with the hop's tenant, and a
-    /// shared-target scope stays unresolved and routes to the shared source.
+    /// The explicit target always wins over the origin of an enclosing background hop or in-process
+    /// event dispatch (<c>AmbientOrigin.Current</c>, which a scope created inside an outbox, broker or
+    /// internal command delivery, or inside an event handler, otherwise inherits): the scope's tenant
+    /// context is created with that origin withdrawn, so a scope for another tenant does not collide
+    /// with the enclosing tenant, and a shared-target scope stays unresolved and routes to the shared
+    /// source. It is therefore the way for an event handler to work for another tenant, or, by calling
+    /// <c>ITenantContext.SetAllTenants()</c> on a shared-target scope, for all of them. Only the tenant
+    /// is the target's: the user and the correlation id are still the enclosing ones.
     /// </remarks>
     public static IServiceScope CreateTenantScope(this IServiceScopeFactory scopeFactory, TenantDataSourceTarget target)
     {

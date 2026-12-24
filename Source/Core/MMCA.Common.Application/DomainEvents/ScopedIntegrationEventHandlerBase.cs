@@ -18,6 +18,14 @@ namespace MMCA.Common.Application.DomainEvents;
 /// body is only its own resolutions plus its own logic, and the scope is always disposed.
 /// </para>
 /// <para>
+/// The scope runs as the publisher's: it has the tenant and the correlation id of the scope that
+/// published, whether the event is handled in the publishing process or delivered by the outbox
+/// processor or a broker. A delivery also restores the publisher's user, while a handler called
+/// during a web request reads the request's own principal. So <c>SetAllTenants()</c> or another
+/// tenant's <c>SetTenant</c> throws on this scope when the publisher had a tenant; for such work open
+/// a scope with <c>TenantDataSourceTargets.CreateTenantScope</c> (MMCA.Common.Infrastructure).
+/// </para>
+/// <para>
 /// <see cref="HandleScopedAsync"/> runs inside an exception filter that writes one error log line
 /// and then lets the exception propagate unchanged; <see cref="OperationCanceledException"/> passes
 /// straight through without a log line, because host shutdown is not a delivery failure. This

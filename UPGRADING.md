@@ -35,7 +35,8 @@ The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the
 ## [Unreleased]
 
 The compiler finds the signature changes of the outside sign-in and of the token freshness check. Three gates
-can turn red: the OpenAPI documents, the controller rule and the registration snapshot.
+can turn red: the OpenAPI documents, the controller rule and the registration snapshot. Nothing reports the last
+section: with tenancy on, read it for every event handler that opens its own scope.
 
 ### Outside sign-in with a second factor
 
@@ -120,6 +121,48 @@ without notifications: the inbox and sender paths disappear. A host that should 
 | Failure line | Fix |
 | --- | --- |
 | `singleton <handler> holds scoped <service>` | take `IServiceScopeFactory` and open a scope per call, or register the singleton as scoped |
+
+### An event handler's own scope has the saver's tenant
+
+**Breaking:** a scope that a handler opens with `CreateScope()` or `CreateAsyncScope()`, and the scope that
+`ScopedIntegrationEventHandlerBase` or `ProcessDomainEventHandlerBase` hands to it, now starts with the tenant and
+the correlation id of the scope that saved or published, when the event is handled in the process that raised it.
+Outbox, broker and internal-command deliveries already did this. With tenancy off only the correlation id changes.
+
+With tenancy on, and a saver that has a tenant:
+
+| In the handler's own scope | Before, during a web request | Now |
+| --- | --- | --- |
+| reads of tenant-owned rows | none | the saver's tenant's rows |
+| writes of tenant-owned rows | refused | stamped with the saver's tenant |
+| a tenant with its own database | the shared database | the tenant's database |
+| live message to a user | reached nobody | reaches that user in the tenant |
+| `BroadcastAsync` | reached the connections of every tenant | reaches the tenant's connections |
+| webhooks | subscriptions with no tenant | the tenant's subscriptions |
+| `SetAllTenants()`, or `SetTenant` with another tenant | worked | throws `InvalidOperationException` |
+
+A saver with no tenant, or one that declared all tenants, still hands down no tenant.
+
+**Mechanical fix.** Search the event handlers for `SetAllTenants` and `SetTenant`. A `SetTenant` with the saver's own
+tenant can stay or go. For another tenant, or for all of them, open the scope with `CreateTenantScope`:
+
+```csharp
+// using MMCA.Common.Infrastructure.Persistence.DataSources;
+var source = DataSourceKey.Default(DataSource.SQLServer);
+
+// one other tenant
+using var other = scopeFactory.CreateTenantScope(new TenantDataSourceTarget(source, "globex"));
+
+// all tenants of the shared database
+using var all = scopeFactory.CreateTenantScope(new TenantDataSourceTarget(source, TenantId: null));
+all.ServiceProvider.GetRequiredService<ITenantContext>().SetAllTenants();
+```
+
+The source only describes the target: the scope opens no database by itself. A tenant with its own database is not
+in the shared one, so it needs a scope of its own (`TenantDataSourceTargets.Expand` lists them). The method is in
+`MMCA.Common.Infrastructure`, which an Application project may not reference: put such a handler in the module's
+Infrastructure project, or the work behind an interface that is implemented there. A handler that broadcasts to every
+tenant on purpose does it from such a scope too.
 
 ## [1.353.0] - 2026-12-23
 
