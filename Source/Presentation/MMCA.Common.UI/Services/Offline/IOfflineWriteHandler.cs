@@ -15,7 +15,8 @@ public interface IOfflineWriteHandler
     /// Sends the write, with its <see cref="PendingWrite.IdempotencyKey"/> (and <see cref="PendingWrite.IfMatch"/>
     /// when set), and returns the server's answer as a <see cref="Result"/>. A transport failure, a
     /// timeout, an unavailable, too-many-requests or unauthorized error keeps the write for a later
-    /// replay and ends the pass; an unexpected error keeps it and the pass goes on to the next write;
+    /// replay and ends the pass; an unexpected error, or a 409 marked <c>IdempotentRequestInFlight</c>,
+    /// keeps it and the pass goes on to the next write;
     /// a commit with an unknown outcome (<c>CommitOutcomeUnknown</c>), a conflict or any other failure
     /// discards it.
     /// </summary>

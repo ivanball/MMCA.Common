@@ -1,1 +1,9 @@
 #nullable enable
+MMCA.Common.Shared.Http.IdempotentRequestInFlight
+const MMCA.Common.Shared.Http.IdempotentRequestInFlight.RequestInFlightCode = "Idempotency.RequestInFlight" -> string!
+const MMCA.Common.Shared.Http.IdempotentRequestInFlight.HeaderName = "X-Idempotency-Status" -> string!
+const MMCA.Common.Shared.Http.IdempotentRequestInFlight.HeaderValue = "in-flight" -> string!
+const MMCA.Common.Shared.Http.IdempotentRequestInFlight.Message = "This request is still being processed. Wait a moment and try again." -> string!
+static MMCA.Common.Shared.Http.IdempotentRequestInFlight.Is(MMCA.Common.Shared.Abstractions.Error! error) -> bool
+static MMCA.Common.Shared.Http.IdempotentRequestInFlight.Is(MMCA.Common.Shared.Abstractions.Result! result) -> bool
+static MMCA.Common.Shared.Http.IdempotentRequestInFlight.Is(System.Net.Http.HttpResponseMessage! response) -> bool

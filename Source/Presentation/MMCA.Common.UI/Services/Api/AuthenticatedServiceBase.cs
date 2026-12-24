@@ -259,7 +259,7 @@ public abstract class AuthenticatedServiceBase(
     /// <summary>
     /// Decides whether a response is worth another attempt: server-side failures (5xx) except the
     /// two that are permanent verdicts about the request itself, plus the two explicit
-    /// "come back later" codes.
+    /// "come back later" codes, a 409 marked <see cref="IdempotentRequestInFlight"/> included (any other is final).
     /// </summary>
     /// <remarks>
     /// 501 (Not Implemented) and 505 (HTTP Version Not Supported) are permanent: the endpoint or
@@ -298,7 +298,7 @@ public abstract class AuthenticatedServiceBase(
         }
 
         return (int)response.StatusCode >= 500
-            || response.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests;
+            || response.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests || IdempotentRequestInFlight.Is(response);
     }
 
     /// <summary>
