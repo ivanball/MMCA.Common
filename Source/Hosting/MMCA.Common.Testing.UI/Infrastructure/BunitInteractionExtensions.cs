@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace MMCA.Common.Testing.UI;
 
@@ -27,6 +28,18 @@ public static class BunitInteractionExtensions
         /// <summary>Clicks the first <c>&lt;button&gt;</c> whose visible text contains <paramref name="text"/>.</summary>
         public void ClickButtonByText(string text)
             => cut.FindButtonByText(text).Click();
+
+        /// <summary>Clicks the first <c>&lt;button&gt;</c> whose visible text contains <paramref name="text"/> and returns its handler.</summary>
+        public Task ClickButtonAsync(string text)
+            => cut.FindButtonByText(text).ClickAsync(new MouseEventArgs());
+
+        /// <summary>Clicks the match at <paramref name="index"/> of <paramref name="selector"/> and returns its handler.</summary>
+        public Task ClickAsync(string selector, int index = 0)
+            => cut.FindAll(selector)[index].ClickAsync(new MouseEventArgs());
+
+        /// <summary>Changes the value of the match at <paramref name="index"/> of <paramref name="selector"/> and returns its handler.</summary>
+        public Task ChangeAsync(string selector, string value, int index = 0)
+            => cut.FindAll(selector)[index].ChangeAsync(new ChangeEventArgs { Value = value });
 
         /// <summary>True if the component's current markup contains <paramref name="text"/> (case-insensitive).</summary>
         public bool HasText(string text)
