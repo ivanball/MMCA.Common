@@ -72,6 +72,7 @@ public sealed class SignInAuthenticationService<TUser>(
         string firstName,
         string lastName,
         bool emailVerified,
+        string? twoFactorCode,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 
@@ -89,8 +90,8 @@ public sealed class SignInAuthenticationService<TUser>(
     /// <summary>The context the last access token was minted from.</summary>
     public AccessTokenContext? LastContext { get; private set; }
 
-    public Task<Result<AuthenticationResponse>> SignInExternallyAsync(TUser user) =>
-        IssueTokensAsync(user, "10.0.0.9", "external-agent");
+    public Task<Result<AuthenticationResponse>> SignInExternallyAsync(TUser user, string? twoFactorCode = null) =>
+        IssueTokensAsync(user, twoFactorCode, "10.0.0.9", "external-agent");
 
     /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
     public UserLookupStub<TUser> Lookup { get; } = UserLookupStub.Wire<TUser>(unitOfWork);

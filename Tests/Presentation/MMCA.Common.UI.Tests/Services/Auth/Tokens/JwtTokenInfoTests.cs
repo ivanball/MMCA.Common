@@ -22,15 +22,35 @@ public sealed class JwtTokenInfoTests
 
     [Fact]
     public void IsFresh_ATokenExpiringAfterTheSkew_IsFresh() =>
-        JwtTokenInfo.IsFresh(Token(DateTime.UtcNow.AddMinutes(10)), JwtTokenInfo.DefaultExpirySkew).Should().BeTrue();
+        JwtTokenInfo.IsFresh(Token(DateTime.UtcNow.AddMinutes(10)), JwtTokenInfo.DefaultExpirySkew, TimeProvider.System).Should().BeTrue();
 
     [Fact]
     public void IsFresh_ATokenInsideTheSkew_IsStale() =>
-        JwtTokenInfo.IsFresh(Token(DateTime.UtcNow.AddSeconds(10)), JwtTokenInfo.DefaultExpirySkew).Should().BeFalse();
+        JwtTokenInfo.IsFresh(Token(DateTime.UtcNow.AddSeconds(10)), JwtTokenInfo.DefaultExpirySkew, TimeProvider.System).Should().BeFalse();
 
     [Fact]
     public void IsFresh_AnExpiredToken_IsStale() =>
-        JwtTokenInfo.IsFresh(Token(DateTime.UtcNow.AddMinutes(-1)), TimeSpan.Zero).Should().BeFalse();
+        JwtTokenInfo.IsFresh(Token(DateTime.UtcNow.AddMinutes(-1)), TimeSpan.Zero, TimeProvider.System).Should().BeFalse();
+
+    // The given clock decides, not the machine's: one start lies years behind it and one years ahead.
+    [Theory]
+    [InlineData(2020)]
+    [InlineData(2060)]
+    public void IsFresh_FollowsTheGivenClock_PastTheExpiry(int year)
+    {
+        var start = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(start);
+        var token = Token(start.UtcDateTime.AddMinutes(10));
+
+        JwtTokenInfo.IsFresh(token, TimeSpan.Zero, clock).Should().BeTrue();
+
+        clock.Advance(TimeSpan.FromMinutes(10) - TimeSpan.FromSeconds(1));
+        JwtTokenInfo.IsFresh(token, TimeSpan.Zero, clock).Should().BeTrue("one second is left");
+        JwtTokenInfo.IsFresh(token, JwtTokenInfo.DefaultExpirySkew, clock).Should().BeFalse("the margin is measured on the same clock");
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        JwtTokenInfo.IsFresh(token, TimeSpan.Zero, clock).Should().BeFalse("a token is over at its expiry, not after it");
+    }
 
     [Theory]
     [InlineData(null)]
@@ -44,7 +64,7 @@ public sealed class JwtTokenInfoTests
     [InlineData("eyJhbGciOiJub25lIn0..sig")]
     [InlineData("eyJhbGciOiJub25lIn0.!!!.sig")]
     public void IsFresh_AnUnreadableToken_IsStale(string? token) =>
-        JwtTokenInfo.IsFresh(token, TimeSpan.Zero).Should().BeFalse();
+        JwtTokenInfo.IsFresh(token, TimeSpan.Zero, TimeProvider.System).Should().BeFalse();
 
     [Theory]
     [InlineData("""{"sub":"u"}""")]
@@ -54,14 +74,14 @@ public sealed class JwtTokenInfoTests
     [InlineData("""{"exp":-5}""")]
     [InlineData("not json")]
     public void IsFresh_APayloadWithoutAUsableExp_IsStale(string payload) =>
-        JwtTokenInfo.IsFresh(Compose(payload), TimeSpan.Zero).Should().BeFalse();
+        JwtTokenInfo.IsFresh(Compose(payload), TimeSpan.Zero, TimeProvider.System).Should().BeFalse();
 
     [Fact]
     public void IsFresh_ANumericStringExp_IsRead()
     {
         var exp = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
 
-        JwtTokenInfo.IsFresh(Compose($$"""{"exp":"{{exp}}"}"""), TimeSpan.Zero).Should().BeTrue();
+        JwtTokenInfo.IsFresh(Compose($$"""{"exp":"{{exp}}"}"""), TimeSpan.Zero, TimeProvider.System).Should().BeTrue();
     }
 
     [Fact]
@@ -69,7 +89,7 @@ public sealed class JwtTokenInfoTests
     {
         var exp = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
 
-        JwtTokenInfo.IsFresh(Compose($$"""{"roles":["a","b"],"ctx":{"exp":1},"exp":{{exp}}}"""), TimeSpan.Zero)
+        JwtTokenInfo.IsFresh(Compose($$"""{"roles":["a","b"],"ctx":{"exp":1},"exp":{{exp}}}"""), TimeSpan.Zero, TimeProvider.System)
             .Should().BeTrue("only the top-level exp counts");
     }
 

@@ -17,7 +17,7 @@ public sealed class OAuthCompleteStoredPreferencesTests : StoredPreferencesAfter
     public OAuthCompleteStoredPreferencesTests()
     {
         var auth = new Mock<IAuthUIService>();
-        auth.Setup(a => a.ExchangeOAuthCodeAsync("c-1", It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+        auth.Setup(a => a.ExchangeOAuthCodeAsync("c-1", It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(SignedIn());
         Services.AddSingleton(auth.Object);
         Services.AddSingleton(_flowState);

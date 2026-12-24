@@ -34,6 +34,26 @@ public sealed class ApiUserPreferenceWriterTests
         return (new ApiUserPreferenceWriter(new StubHttpClientFactory(handler), storage.Object), handler);
     }
 
+    [Theory]
+    [InlineData(2020)]
+    [InlineData(2060)]
+    public async Task SaveAsync_TheGivenClockDecidesWhetherTheTokenIsStillGood(int year)
+    {
+        var start = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(start);
+        using var handler = StubHttpMessageHandler.RespondingWith(HttpStatusCode.NoContent);
+        var storage = new Mock<ITokenStorageService>();
+        storage.Setup(s => s.GetAccessTokenAsync()).ReturnsAsync(Jwt(start.UtcDateTime.AddMinutes(15)));
+        var writer = new ApiUserPreferenceWriter(new StubHttpClientFactory(handler), storage.Object, clock);
+
+        await writer.SaveAsync("es", theme: null, TestContext.Current.CancellationToken);
+        handler.CallCount.Should().Be(1, "the token has fifteen minutes left on the given clock");
+
+        clock.Advance(TimeSpan.FromMinutes(16));
+        await writer.SaveAsync("es", theme: null, TestContext.Current.CancellationToken);
+        handler.CallCount.Should().Be(1, "the token is over on the given clock, so the call could only be refused");
+    }
+
     [Fact]
     public async Task SaveAsync_WithFreshToken_PutsThePreference()
     {

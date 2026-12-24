@@ -19,9 +19,11 @@ namespace MMCA.Common.UI.Services.Preferences;
 /// </summary>
 /// <param name="httpClientFactory">Factory for the named <c>"APIClient"</c>.</param>
 /// <param name="tokenStorageService">Supplies the token this reader decides against and attaches.</param>
+/// <param name="timeProvider">The clock token freshness is measured on; <see cref="TimeProvider.System"/> when null.</param>
 public sealed class ApiUserPreferenceReader(
     IHttpClientFactory httpClientFactory,
-    ITokenStorageService tokenStorageService) : IUserPreferenceReader
+    ITokenStorageService tokenStorageService,
+    TimeProvider? timeProvider = null) : IUserPreferenceReader
 {
     private static readonly UserPreferences Empty = new(null, null);
 
@@ -33,7 +35,7 @@ public sealed class ApiUserPreferenceReader(
         // Same guard as the writer: an expired or unreadable token buys a guaranteed 401, and this read
         // is best-effort, so the caller cannot act on the failure either way. IsFresh also covers the
         // anonymous (null) case.
-        if (!JwtTokenInfo.IsFresh(token, JwtTokenInfo.DefaultExpirySkew))
+        if (!JwtTokenInfo.IsFresh(token, JwtTokenInfo.DefaultExpirySkew, timeProvider ?? TimeProvider.System))
         {
             return Empty;
         }

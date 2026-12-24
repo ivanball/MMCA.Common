@@ -240,7 +240,7 @@ public abstract class OAuthControllerBase(
         }
 
         var result = await authenticationService.ExternalLoginAsync(
-            providerName, providerKey, email, firstName, lastName, emailVerified).ConfigureAwait(false);
+            providerName, providerKey, email, firstName, lastName, emailVerified, twoFactorCode: null).ConfigureAwait(false);
 
         if (result.IsFailure)
         {

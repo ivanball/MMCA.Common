@@ -177,17 +177,20 @@ public abstract partial class AuthenticationServiceBase<TUser>
     /// </para>
     /// </summary>
     /// <param name="user">The authenticated user.</param>
+    /// <param name="twoFactorCode">The second-factor code the user supplied, or <see langword="null"/> for none.</param>
     /// <param name="ipAddress">Optional client IP recorded on the new session.</param>
     /// <param name="userAgent">Optional client user-agent recorded on the new session.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The token pair, or the refusal.</returns>
     protected async Task<Result<AuthenticationResponse>> IssueTokensAsync(
         TUser user,
+        string? twoFactorCode,
         string? ipAddress = null,
         string? userAgent = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(user);
+        _ = twoFactorCode; // Stub: the code is not honored yet.
         if (!user.IsServiceAccount)
         {
             var secondFactor = await ChallengeSecondFactorAsync(user.Id, code: null, cancellationToken).ConfigureAwait(false);

@@ -163,6 +163,7 @@ public interface IAuthenticationService
     /// claim, as the framework's provider registrations map it); <see langword="false"/> when the
     /// provider asserted nothing.
     /// </param>
+    /// <param name="twoFactorCode">The second-factor code the user supplied, or <see langword="null"/> when none was asked for yet.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A result containing the authentication tokens, or an error.</returns>
     Task<Result<AuthenticationResponse>> ExternalLoginAsync(
@@ -172,6 +173,7 @@ public interface IAuthenticationService
         string firstName,
         string lastName,
         bool emailVerified,
+        string? twoFactorCode,
         CancellationToken cancellationToken = default);
 
     /// <summary>

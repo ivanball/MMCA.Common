@@ -110,7 +110,7 @@ public sealed class ServerTokenStorageService(
         }
 
         // Interactive circuit: in-memory token, re-acquired from the cookie via JS when missing/near-expiry.
-        if (JwtTokenInfo.IsFresh(_accessToken, JwtTokenInfo.DefaultExpirySkew))
+        if (JwtTokenInfo.IsFresh(_accessToken, JwtTokenInfo.DefaultExpirySkew, TimeProvider.System))
         {
             return _accessToken;
         }
@@ -382,7 +382,7 @@ public sealed class ServerTokenStorageService(
             _shownToken = token;
         }
 
-        return token is null || JwtTokenInfo.IsFresh(token, JwtTokenInfo.DefaultExpirySkew);
+        return token is null || JwtTokenInfo.IsFresh(token, JwtTokenInfo.DefaultExpirySkew, TimeProvider.System);
     }
 
     /// <summary>

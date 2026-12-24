@@ -23,6 +23,7 @@ public abstract partial class AuthenticationServiceBase<TUser>
         string firstName,
         string lastName,
         bool emailVerified,
+        string? twoFactorCode,
         CancellationToken cancellationToken = default);
 
     /// <inheritdoc />

@@ -102,7 +102,7 @@
 
         try
         {
-            var result = await AuthService.ExchangeOAuthCodeAsync(Code, codeVerifier);
+            var result = await AuthService.ExchangeOAuthCodeAsync(Code, codeVerifier, twoFactorCode: null);
             if (result.IsFailure)
             {
                 _error = result.LocalizedErrorMessage(L) ?? L["Auth.OAuth.CompleteFailed"];

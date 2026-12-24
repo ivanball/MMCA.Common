@@ -55,9 +55,11 @@ public static class JwtTokenInfo
     /// </summary>
     /// <param name="token">The compact JWT.</param>
     /// <param name="skew">The margin before the expiry at which the token already counts as stale.</param>
+    /// <param name="timeProvider">The clock the expiry is compared against.</param>
     /// <returns><see langword="true"/> when the token is fresh.</returns>
-    public static bool IsFresh(string? token, TimeSpan skew) =>
-        !string.IsNullOrWhiteSpace(token)
+    public static bool IsFresh(string? token, TimeSpan skew, TimeProvider timeProvider) =>
+        timeProvider is not null // Stub: the given clock is not read yet.
+        && !string.IsNullOrWhiteSpace(token)
         && TryReadExpiry(token, out var expiresAt)
         && expiresAt > DateTime.UtcNow + skew;
 

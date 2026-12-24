@@ -27,9 +27,11 @@ namespace MMCA.Common.UI.Services.Preferences;
 /// </summary>
 /// <param name="httpClientFactory">Factory for the named <c>"APIClient"</c>.</param>
 /// <param name="tokenStorageService">Supplies the token this writer decides against.</param>
+/// <param name="timeProvider">The clock token freshness is measured on; <see cref="TimeProvider.System"/> when null.</param>
 public sealed class ApiUserPreferenceWriter(
     IHttpClientFactory httpClientFactory,
-    ITokenStorageService tokenStorageService) : IUserPreferenceWriter
+    ITokenStorageService tokenStorageService,
+    TimeProvider? timeProvider = null) : IUserPreferenceWriter
 {
     private readonly Lock _gate = new();
 
@@ -74,7 +76,7 @@ public sealed class ApiUserPreferenceWriter(
     {
         // Best-effort either way: a fault, a timeout or a cancellation of the earlier save only ends the
         // wait, and this save goes ahead.
-        await previous.WaitAsync(PreviousSaveWait, cancellationToken)
+        await previous.WaitAsync(PreviousSaveWait, timeProvider ?? TimeProvider.System, cancellationToken)
             .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
 
         await PutAsync(culture, theme, cancellationToken);
@@ -87,7 +89,7 @@ public sealed class ApiUserPreferenceWriter(
         // Anonymous users have no profile to persist to, and an expired token cannot acquire one: the
         // cookie is the only channel either way. IsFresh covers null and unreadable tokens too, so this
         // is also the anonymous guard.
-        if (!JwtTokenInfo.IsFresh(token, JwtTokenInfo.DefaultExpirySkew))
+        if (!JwtTokenInfo.IsFresh(token, JwtTokenInfo.DefaultExpirySkew, timeProvider ?? TimeProvider.System))
         {
             return;
         }

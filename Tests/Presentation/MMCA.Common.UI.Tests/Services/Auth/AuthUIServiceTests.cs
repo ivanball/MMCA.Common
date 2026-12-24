@@ -414,7 +414,7 @@ public sealed class AuthUIServiceTests : IDisposable
         var accessToken = Jwt();
         var sut = CreateSut(_ => AuthResponse(accessToken, "oauth-refresh"));
 
-        var result = await sut.ExchangeOAuthCodeAsync("single-use-code", null, Ct);
+        var result = await sut.ExchangeOAuthCodeAsync("single-use-code", null, null, Ct);
 
         result.IsSuccess.Should().BeTrue();
         _handler.LastRequest.Uri!.AbsolutePath.Should().Be("/auth/oauth/exchange");
@@ -430,7 +430,7 @@ public sealed class AuthUIServiceTests : IDisposable
     {
         var sut = CreateSut(_ => AuthResponse(Jwt()));
 
-        var result = await sut.ExchangeOAuthCodeAsync(code!, null, Ct);
+        var result = await sut.ExchangeOAuthCodeAsync(code!, null, null, Ct);
 
         result.IsFailure.Should().BeTrue();
         var error = result.Errors.Should().ContainSingle().Subject;
@@ -444,10 +444,38 @@ public sealed class AuthUIServiceTests : IDisposable
     {
         var sut = CreateSut(HttpStatusCode.Unauthorized, MmcaErrorBody);
 
-        var result = await sut.ExchangeOAuthCodeAsync("expired-code", null, Ct);
+        var result = await sut.ExchangeOAuthCodeAsync("expired-code", null, null, Ct);
 
         result.IsFailure.Should().BeTrue();
         result.Errors.Should().ContainSingle().Subject.Type.Should().Be(ErrorType.Unauthorized);
+        _authStates.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ExchangeOAuthCodeAsync_WithASecondFactorCode_SendsItBesideTheCodeAndTheVerifier()
+    {
+        var sut = CreateSut(_ => AuthResponse(Jwt()));
+
+        await sut.ExchangeOAuthCodeAsync("single-use-code", "the-verifier", "123456", Ct);
+
+        using var body = System.Text.Json.JsonDocument.Parse(_handler.LastRequest.Body!);
+        body.RootElement.GetProperty("code").GetString().Should().Be("single-use-code");
+        body.RootElement.GetProperty("codeVerifier").GetString().Should().Be("the-verifier");
+        body.RootElement.GetProperty("twoFactorCode").GetString().Should().Be("123456");
+    }
+
+    [Fact]
+    public async Task ExchangeOAuthCodeAsync_WhenASecondFactorIsRequired_CarriesTheCodeThePageActsOn_AndStoresNothing()
+    {
+        // Control: the page can only show its code step if the refusal keeps its code on the way through.
+        var sut = CreateSut(
+            HttpStatusCode.Unauthorized,
+            """{"status":401,"title":"Operation failed","errors":[{"code":"Authentication.TwoFactorRequired","message":"A code is required.","type":"Unauthorized"}]}""");
+
+        var result = await sut.ExchangeOAuthCodeAsync("single-use-code", null, null, Ct);
+
+        result.Errors.Should().ContainSingle().Which.Code.Should().Be("Authentication.TwoFactorRequired");
+        _tokenStorage.Verify(s => s.SetTokensAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         _authStates.Should().BeEmpty();
     }
 
@@ -1099,7 +1127,7 @@ public sealed class AuthUIServiceTests : IDisposable
     {
         "login" => sut.LoginAsync(Credentials(), Ct),
         "register" => sut.RegisterAsync(Registration(), Ct),
-        "oauth-exchange" => sut.ExchangeOAuthCodeAsync("code-1", null, Ct),
+        "oauth-exchange" => sut.ExchangeOAuthCodeAsync("code-1", null, null, Ct),
         "sign-in-link-redeem" => sut.RedeemSignInLinkAsync("user@test.com", "link-token", acceptedTerms: true, Ct),
         "passkey-sign-in" => sut.SignInAsync(
             new PasskeySignInRequest("flow-1", System.Text.Json.JsonElement.Parse("{}")), Ct),

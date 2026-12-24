@@ -58,11 +58,13 @@ namespace MMCA.Common.UI.Services.Auth.Tokens;
 /// <param name="tokenRefresher">Acquires a fresh access token from the stored refresh token.</param>
 /// <param name="deviceMetadataReporter">Optional per-session device reporter for the refresh backfill.</param>
 /// <param name="logger">Optional logger for a failed device report.</param>
+/// <param name="timeProvider">The clock token freshness is measured on; <see cref="TimeProvider.System"/> when null.</param>
 public sealed class SecureStoreTokenStorageService(
     ISecureTokenStore store,
     ITokenRefresher tokenRefresher,
     IDeviceMetadataReporter? deviceMetadataReporter = null,
-    ILogger<SecureStoreTokenStorageService>? logger = null) : ISessionAwareTokenStorage, IDisposable
+    ILogger<SecureStoreTokenStorageService>? logger = null,
+    TimeProvider? timeProvider = null) : ISessionAwareTokenStorage, IDisposable
 {
     private static readonly Lock HydrateSync = new();
 
@@ -153,7 +155,7 @@ public sealed class SecureStoreTokenStorageService(
     public async Task<string?> GetAccessTokenAsync()
     {
         var stored = await store.GetAccessTokenAsync();
-        if (JwtTokenInfo.IsFresh(stored, JwtTokenInfo.DefaultExpirySkew))
+        if (JwtTokenInfo.IsFresh(stored, JwtTokenInfo.DefaultExpirySkew, timeProvider ?? TimeProvider.System))
         {
             return stored;
         }

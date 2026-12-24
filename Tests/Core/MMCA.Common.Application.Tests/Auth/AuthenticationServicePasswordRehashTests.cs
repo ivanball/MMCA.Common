@@ -298,6 +298,7 @@ public sealed class RehashTestAuthenticationService<TUser>(
         string firstName,
         string lastName,
         bool emailVerified,
+        string? twoFactorCode,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 

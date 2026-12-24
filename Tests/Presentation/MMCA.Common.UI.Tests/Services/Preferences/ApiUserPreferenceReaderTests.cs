@@ -55,6 +55,26 @@ public sealed class ApiUserPreferenceReaderTests
         handler.LastRequest.Authorization.Parameter.Should().Be(token);
     }
 
+    [Theory]
+    [InlineData(2020)]
+    [InlineData(2060)]
+    public async Task GetAsync_TheGivenClockDecidesWhetherTheTokenIsStillGood(int year)
+    {
+        var start = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(start);
+        using var handler = StubHttpMessageHandler.RespondingWith(HttpStatusCode.OK, PreferencesJson);
+        var storage = new Mock<ITokenStorageService>();
+        storage.Setup(s => s.GetAccessTokenAsync()).ReturnsAsync(Jwt(start.UtcDateTime.AddMinutes(15)));
+        var reader = new ApiUserPreferenceReader(new StubHttpClientFactory(handler), storage.Object, clock);
+
+        await reader.GetAsync(TestContext.Current.CancellationToken);
+        handler.CallCount.Should().Be(1, "the token has fifteen minutes left on the given clock");
+
+        clock.Advance(TimeSpan.FromMinutes(16));
+        await reader.GetAsync(TestContext.Current.CancellationToken);
+        handler.CallCount.Should().Be(1, "the token is over on the given clock, so the call could only be refused");
+    }
+
     [Fact]
     public async Task GetAsync_WhenAnonymous_DoesNotCallTheApi()
     {

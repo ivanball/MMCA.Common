@@ -32,8 +32,9 @@ public interface IAuthUIService
     /// The proof-key verifier kept with the attempt (<c>OAuthFlowStateStore.FindCodeVerifierAsync</c>), required when the
     /// sign-in was started with its S256 challenge (the native heads); <see langword="null"/> for a flow started without one.
     /// </param>
+    /// <param name="twoFactorCode">The second-factor code, or <see langword="null"/> on the first call.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    Task<Result<AuthenticationResponse>> ExchangeOAuthCodeAsync(string code, string? codeVerifier, CancellationToken cancellationToken = default);
+    Task<Result<AuthenticationResponse>> ExchangeOAuthCodeAsync(string code, string? codeVerifier, string? twoFactorCode, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Signs out this device: revokes this device's server-side refresh session through

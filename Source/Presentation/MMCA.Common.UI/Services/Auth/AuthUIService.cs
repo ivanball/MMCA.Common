@@ -83,7 +83,7 @@ public sealed class AuthUIService(
         AuthenticateAsync("auth/register", request, cancellationToken, allowConfirmationPending: true);
 
     /// <inheritdoc />
-    public Task<Result<AuthenticationResponse>> ExchangeOAuthCodeAsync(string code, string? codeVerifier, CancellationToken cancellationToken = default)
+    public Task<Result<AuthenticationResponse>> ExchangeOAuthCodeAsync(string code, string? codeVerifier, string? twoFactorCode, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(code))
         {

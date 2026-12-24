@@ -72,7 +72,7 @@ public sealed class WasmTokenStorageService(
 
     public async Task<string?> GetAccessTokenAsync()
     {
-        if (JwtTokenInfo.IsFresh(_accessToken, JwtTokenInfo.DefaultExpirySkew))
+        if (JwtTokenInfo.IsFresh(_accessToken, JwtTokenInfo.DefaultExpirySkew, TimeProvider.System))
         {
             return _accessToken;
         }

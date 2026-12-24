@@ -176,12 +176,13 @@ public sealed class ServiceAccountAuthenticationService(
         string firstName,
         string lastName,
         bool emailVerified,
+        string? twoFactorCode,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 
     /// <summary>What an app's ExternalLoginAsync does once it has found the linked account.</summary>
     public Task<Result<AuthenticationResponse>> ExternalLoginLikeAsync(ServiceAccountCapableUser account) =>
-        IssueTokensAsync(account);
+        IssueTokensAsync(account, twoFactorCode: null);
 
     /// <summary>The framework\'s by-address read, as the workflow performed it.</summary>
     public UserLookupStub<ServiceAccountCapableUser> Lookup { get; } = UserLookupStub.Wire<ServiceAccountCapableUser>(unitOfWork, user);
