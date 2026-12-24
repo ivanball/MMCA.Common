@@ -781,6 +781,7 @@ MMCA.Common.Shared.Http.CommitOutcomeUnknown
 MMCA.Common.Shared.Http.ConcurrencyETag
 MMCA.Common.Shared.Http.HttpsUrl
 MMCA.Common.Shared.Http.IdempotencyHeaders
+MMCA.Common.Shared.Http.IdempotentRequestInFlight
 MMCA.Common.Shared.Http.ProblemDetailsResultReader
 MMCA.Common.Shared.Http.QueryFilterKeys
 MMCA.Common.Shared.Identifiers.IStronglyTypedId<TSelf, TValue>
@@ -1131,6 +1132,10 @@ const MMCA.Common.Shared.Http.ConcurrencyETag.IfMatchHeaderName = "If-Match" -> 
 const MMCA.Common.Shared.Http.ConcurrencyETag.Wildcard = "*" -> string!
 const MMCA.Common.Shared.Http.IdempotencyHeaders.IdempotencyKey = "Idempotency-Key" -> string!
 const MMCA.Common.Shared.Http.IdempotencyHeaders.IdempotentReplay = "X-Idempotent-Replay" -> string!
+const MMCA.Common.Shared.Http.IdempotentRequestInFlight.HeaderName = "X-Idempotency-Status" -> string!
+const MMCA.Common.Shared.Http.IdempotentRequestInFlight.HeaderValue = "in-flight" -> string!
+const MMCA.Common.Shared.Http.IdempotentRequestInFlight.Message = "This request is still being processed. Wait a moment and try again." -> string!
+const MMCA.Common.Shared.Http.IdempotentRequestInFlight.RequestInFlightCode = "Idempotency.RequestInFlight" -> string!
 const MMCA.Common.Shared.Http.ProblemDetailsResultReader.EmptyResponseCode = "Http.EmptyResponse" -> string!
 const MMCA.Common.Shared.Http.ProblemDetailsResultReader.MalformedResponseCode = "Http.MalformedResponse" -> string!
 const MMCA.Common.Shared.Http.ProblemDetailsResultReader.StatusErrorCodePrefix = "Http." -> string!
@@ -1578,6 +1583,9 @@ static MMCA.Common.Shared.Http.ConcurrencyETag.Format(byte[]! rowVersion) -> str
 static MMCA.Common.Shared.Http.ConcurrencyETag.TryParse(string? value, out byte[]? rowVersion) -> bool
 static MMCA.Common.Shared.Http.HttpsUrl.IsAbsoluteHttps(System.Uri? uri) -> bool
 static MMCA.Common.Shared.Http.HttpsUrl.IsAbsoluteHttps(string? value) -> bool
+static MMCA.Common.Shared.Http.IdempotentRequestInFlight.Is(MMCA.Common.Shared.Abstractions.Error! error) -> bool
+static MMCA.Common.Shared.Http.IdempotentRequestInFlight.Is(MMCA.Common.Shared.Abstractions.Result! result) -> bool
+static MMCA.Common.Shared.Http.IdempotentRequestInFlight.Is(System.Net.Http.HttpResponseMessage! response) -> bool
 static MMCA.Common.Shared.Http.ProblemDetailsResultReader.FromHttpStatusCode(int statusCode) -> MMCA.Common.Shared.Abstractions.ErrorType
 static MMCA.Common.Shared.Http.ProblemDetailsResultReader.ParseProblemDetails(int statusCode, string? jsonBody) -> System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Abstractions.Error!>!
 static MMCA.Common.Shared.Http.ProblemDetailsResultReader.ReadAsync(System.Net.Http.HttpResponseMessage! response, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!

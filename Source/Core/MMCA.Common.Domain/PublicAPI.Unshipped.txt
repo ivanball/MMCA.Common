@@ -1,2 +1,1 @@
 #nullable enable
-*REMOVED*MMCA.Common.Domain.Interfaces.IAggregateRoot.AddDomainEvent(MMCA.Common.Domain.Interfaces.IDomainEvent! domainEvent) -> void
