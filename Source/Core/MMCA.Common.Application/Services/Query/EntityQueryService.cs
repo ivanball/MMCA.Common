@@ -1,7 +1,4 @@
-using System.Collections.Concurrent;
 using System.Collections.Frozen;
-using System.ComponentModel;
-using System.Globalization;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
@@ -91,7 +88,7 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
     /// <summary>Gets the read repository. Override to provide a custom repository (e.g. with query filters).</summary>
     protected virtual IReadRepository<TEntity, TIdentifierType> Repository { get; } = unitOfWork.GetReadRepository<TEntity, TIdentifierType>();
 
-    /// <inheritdoc />
+    /// <summary>Gets the mapper that turns the entities this service reads into DTOs.</summary>
     public IEntityDTOMapper<TEntity, TEntityDTO, TIdentifierType> DTOMapper { get; } = dtoMapper ?? throw new ArgumentNullException(nameof(dtoMapper));
 
     /// <summary>Gets the navigation populator for manually loading unsupported navigations.</summary>
@@ -180,42 +177,28 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
 
     private const string IdField = "Id";
 
-    // Cached TypeConverter per identifier type: the by-id fast path parses the string id into the
-    // typed key without per-call reflection. A type with no usable string converter simply misses
-    // the fast path and uses the pipeline.
-    private static readonly ConcurrentDictionary<Type, TypeConverter?> IdConverterCache = new();
-
     // Case-insensitive copies of DTOToEntityPropertyMap overrides, keyed by the override's own
     // instance: a static map is copied once per process, an instance map is collected with it.
     private static readonly ConditionalWeakTable<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>> CaseInsensitiveMaps = [];
 
     /// <summary>
     /// Attempts the keyed by-id fast path: for a plain primary-key lookup (no field projection, no
-    /// specification, default id field, no cross-source navigations) it issues a single
+    /// specification, no cross-source navigations) it issues a single
     /// <c>TOP 1 WHERE Id = @id</c> via the repository's include overload, skipping the
     /// dynamic-filter pipeline (which parses a string predicate and emits <c>TOP 1000</c> + a
     /// client-side <c>FirstOrDefault</c>). That overload runs on the filtered
     /// <c>TableNoTracking</c>, so soft-delete query filters still apply (unlike <c>FindAsync</c>,
     /// which bypasses them). Returns <see langword="null"/> when the request is not a plain key
-    /// lookup or the id is not convertible, so the caller uses the pipeline.
+    /// lookup, so the caller uses the pipeline.
     /// </summary>
     private async Task<Result<TEntity>?> TryGetByIdFastPathAsync(
-        string idValue,
-        string? idField,
-        bool includeFKs,
-        bool includeChildren,
-        ISpecification<TEntity, TIdentifierType>? specification,
-        string? fields,
-        bool asTracking,
+        EntityByIdRequest<TEntity, TIdentifierType> request,
         CancellationToken cancellationToken)
     {
-        if (!TryGetFastPathIncludes(idField, includeFKs, includeChildren, specification, fields, out var includes)
-            || !TryConvertId(idValue, out var typedId))
-        {
+        if (!TryGetFastPathIncludes(request, out var includes))
             return null;
-        }
 
-        var entity = await Repository.GetByIdAsync(typedId, includes, asTracking, cancellationToken).ConfigureAwait(false);
+        var entity = await Repository.GetByIdAsync(request.Id, includes, asTracking: false, cancellationToken).ConfigureAwait(false);
         return entity is null
             ? Result.Failure<TEntity>(Error.NotFound.WithSource(nameof(GetByIdAsync)).WithTarget(typeof(TEntity).Name))
             : Result.Success(entity);
@@ -242,28 +225,22 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
     /// </para>
     /// </remarks>
     private bool TryGetFastPathIncludes(
-        string? idField,
-        bool includeFKs,
-        bool includeChildren,
-        ISpecification<TEntity, TIdentifierType>? specification,
-        string? fields,
+        EntityByIdRequest<TEntity, TIdentifierType> request,
         out IReadOnlyList<string> includes)
     {
         includes = [];
 
-        if (fields is not null
-            || specification is not null
-            || idField is not null && !string.Equals(idField, IdField, StringComparison.OrdinalIgnoreCase))
+        if (request.Fields is not null || request.Specification is not null)
         {
             return false;
         }
 
-        if (!includeFKs && !includeChildren)
+        if (!request.IncludeFKs && !request.IncludeChildren)
         {
             return true;
         }
 
-        var metadata = NavigationMetadataProvider.BuildIncludes<TEntity>(includeFKs, includeChildren);
+        var metadata = NavigationMetadataProvider.BuildIncludes<TEntity>(request.IncludeFKs, request.IncludeChildren);
         if (metadata.UnsupportedIncludes.Count != 0)
         {
             return false;
@@ -273,84 +250,23 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
         return true;
     }
 
-    /// <summary>
-    /// Converts the string id to <typeparamref name="TIdentifierType"/> for the keyed fast path.
-    /// Returns <see langword="false"/> (so the caller falls back to the pipeline) when the value is
-    /// not convertible, preserving the pipeline's tolerance of malformed ids.
-    /// </summary>
-    private static bool TryConvertId(string idValue, out TIdentifierType id)
-    {
-        id = default!;
-        var converter = IdConverterCache.GetOrAdd(typeof(TIdentifierType), static t =>
-        {
-            var c = TypeDescriptor.GetConverter(t);
-            return c.CanConvertFrom(typeof(string)) ? c : null;
-        });
-
-        if (converter is null)
-            return false;
-
-        try
-        {
-            if (converter.ConvertFromString(null, CultureInfo.InvariantCulture, idValue) is TIdentifierType converted)
-            {
-                id = converted;
-                return true;
-            }
-        }
-        catch (Exception ex) when (ex is FormatException or NotSupportedException or ArgumentException)
-        {
-            // Malformed id for this key type: fall back to the pipeline path.
-        }
-
-        return false;
-    }
-
-    /// <inheritdoc />
-    public virtual Task<Result<PagedCollectionResult<object>>> GetAllAsync(
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<TEntity, TIdentifierType>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
-        CancellationToken cancellationToken = default)
-        => GetAllAsync(
-            includeFKs: includeFKs,
-            includeChildren: includeChildren,
-            specification: specification,
-            filters: null,
-            sortColumn: null,
-            sortDirection: null,
-            fields: fields,
-            pageNumber: null,
-            pageSize: null,
-            asTracking: asTracking,
-            cancellationToken: cancellationToken);
-
     /// <inheritdoc />
     public virtual async Task<Result<PagedCollectionResult<object>>> GetAllAsync(
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<TEntity, TIdentifierType>? specification = null,
-        Dictionary<string, (string Operator, string Value)>? filters = null,
-        string? sortColumn = null,
-        string? sortDirection = null,
-        string? fields = null,
-        int? pageNumber = null,
-        int? pageSize = null,
-        bool asTracking = false,
+        EntityListRequest<TEntity, TIdentifierType> request,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(request);
+
         // Step 1: Validate all query parameters upfront before touching the database
-        var navigationMetadata = NavigationMetadataProvider.BuildIncludes<TEntity>(includeFKs, includeChildren);
-        var shape = specification as QuerySpecification<TEntity, TIdentifierType>;
-        var project = CanProject(navigationMetadata, asTracking || shape?.AsTracking == true);
+        var navigationMetadata = NavigationMetadataProvider.BuildIncludes<TEntity>(request.IncludeFKs, request.IncludeChildren);
+        var shape = request.Specification as QuerySpecification<TEntity, TIdentifierType>;
+        var project = CanProject(navigationMetadata, shape);
 
         var validateResult = Result.Combine(
-            ValidateFields(fields),
-            QueryFieldService.ValidateSortColumn<TEntity>(sortColumn, PropertyMap, FieldContract),
-            QueryFieldService.ValidateSortDirection(sortDirection),
-            QueryFilterService.ValidateFilters<TEntity>(filters, PropertyMap, FieldContract)
+            ValidateFields(request.Fields),
+            QueryFieldService.ValidateSortColumn<TEntity>(request.SortColumn, PropertyMap, FieldContract),
+            QueryFieldService.ValidateSortDirection(request.SortDirection),
+            QueryFilterService.ValidateFilters<TEntity>(request.Filters, PropertyMap, FieldContract)
             );
         if (validateResult.IsFailure)
         {
@@ -374,18 +290,18 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
         var parameters = new EntityQueryParameters<TEntity>
         {
             DefaultOrdering = shape?.OrderBy,
-            Filters = filters,
-            SortColumn = sortColumn,
-            SortDirection = sortDirection,
-            PageNumber = pageNumber,
-            PageSize = pageSize,
-            IncludeFKs = includeFKs,
-            IncludeChildren = includeChildren,
+            Filters = request.Filters,
+            SortColumn = request.SortColumn,
+            SortDirection = request.SortDirection,
+            PageNumber = request.PageNumber,
+            PageSize = request.PageSize,
+            IncludeFKs = request.IncludeFKs,
+            IncludeChildren = request.IncludeChildren,
             DTOToEntityPropertyMap = PropertyMap,
             FieldContract = FieldContract
         };
 
-        var baseQuery = ListBaseQuery(specification, asTracking);
+        var baseQuery = BaseQuery(request.Specification);
 
         IReadOnlyCollection<TEntityDTO> pagedDTOs;
         int totalItemCount;
@@ -419,11 +335,11 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
         // otherwise the typed DTOs are returned as-is and serialize to the same camelCase
         // JSON without the per-row ExpandoObject allocation and boxing. It reflects over the runtime
         // object, so it works identically on a mapped DTO and a projected one.
-        var paginationMetadata = BuildPaginationMetadata(totalItemCount, pageNumber, pageSize);
+        var paginationMetadata = BuildPaginationMetadata(totalItemCount, request.PageNumber, request.PageSize);
 
-        ICollection<object> items = string.IsNullOrWhiteSpace(fields)
+        ICollection<object> items = string.IsNullOrWhiteSpace(request.Fields)
             ? [.. pagedDTOs.Cast<object>()]
-            : [.. QueryFieldService.ShapeCollectionData(pagedDTOs, fields)];
+            : [.. QueryFieldService.ShapeCollectionData(pagedDTOs, request.Fields)];
 
         var paginationResult = new PagedCollectionResult<object>
         {
@@ -438,7 +354,6 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
     public virtual async Task<Result<IReadOnlyCollection<BaseLookup<TIdentifierType>>>> GetAllForLookupAsync(
         string nameProperty,
         Expression<Func<TEntity, bool>>? where = null,
-        bool asTracking = false,
         CancellationToken cancellationToken = default)
     {
         // SECURITY (SEC-Common-24): the lookup projects the named column verbatim for every row, so
@@ -474,22 +389,40 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
         return Result.Success(await Repository.GetAllForLookupAsync(
                 nameProperty,
                 where: where,
-                asTracking: asTracking,
+                asTracking: false,
                 cancellationToken: cancellationToken).ConfigureAwait(false));
     }
 
     /// <inheritdoc />
-    public virtual async Task<Result<TEntity>> GetEntityByIdAsync(
-        string idValue,
-        string? idField = null,
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<TEntity, TIdentifierType>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
+    public virtual async Task<Result<object>> GetByIdAsync(
+        EntityByIdRequest<TEntity, TIdentifierType> request,
         CancellationToken cancellationToken = default)
     {
-        Result validateResult = ValidateFields(fields);
+        ArgumentNullException.ThrowIfNull(request);
+
+        var getResult = await GetEntityByIdAsync(request, cancellationToken).ConfigureAwait(false);
+        if (!getResult.TryGetValue(out var found))
+            return Result.Failure<object>(getResult.Errors);
+
+        var dto = DTOMapper.MapToDTO(found);
+
+        // Same rule as the list path: only shape when a field subset was requested.
+        return string.IsNullOrWhiteSpace(request.Fields)
+            ? Result.Success<object>(dto)
+            : Result.Success<object>(QueryFieldService.ShapeData(dto, request.Fields));
+    }
+
+    /// <summary>
+    /// Reads the entity behind <see cref="GetByIdAsync"/>. The base query is <see cref="BaseQuery"/>,
+    /// the one the list read starts from, so a specification scopes both reads alike and neither can
+    /// drop part of it: handing the pipeline only the criteria would silently lose a
+    /// <c>WithSoftDeleted()</c> scope on the by-id read alone.
+    /// </summary>
+    private async Task<Result<TEntity>> GetEntityByIdAsync(
+        EntityByIdRequest<TEntity, TIdentifierType> request,
+        CancellationToken cancellationToken)
+    {
+        Result validateResult = ValidateFields(request.Fields);
         if (validateResult.IsFailure)
         {
             var errors = validateResult.Errors
@@ -505,67 +438,34 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
 
         // Fast path: a plain primary-key lookup skips the dynamic-filter pipeline (see
         // TryGetByIdFastPathAsync). Any other shape falls through to the full pipeline unchanged.
-        Result<TEntity>? fastPath = await TryGetByIdFastPathAsync(
-            idValue, idField, includeFKs, includeChildren, specification, fields, asTracking, cancellationToken)
-            .ConfigureAwait(false);
+        Result<TEntity>? fastPath = await TryGetByIdFastPathAsync(request, cancellationToken).ConfigureAwait(false);
         if (fastPath is not null)
             return fastPath;
 
-        var filters = new Dictionary<string, (string Operator, string Value)>(StringComparer.OrdinalIgnoreCase)
+        var idValue = request.Id.ToString() ?? throw new InvalidOperationException($"The identifier type '{typeof(TIdentifierType).Name}' returned null from ToString().");
+        var parameters = new EntityQueryParameters<TEntity>
         {
-            [idField ?? IdField] = ("EQUALS", idValue)
+            Filters = new Dictionary<string, (string Operator, string Value)>(StringComparer.OrdinalIgnoreCase)
+            {
+                [IdField] = ("EQUALS", idValue)
+            },
+            IncludeFKs = request.IncludeFKs,
+            IncludeChildren = request.IncludeChildren,
+            DTOToEntityPropertyMap = PropertyMap,
+            FieldContract = FieldContract
         };
 
-        var (entities, _) = await BuildQueryAsync(
-            includeFKs: includeFKs,
-            includeChildren: includeChildren,
-            specification: specification,
-            filters: filters,
-            sortColumn: null,
-            sortDirection: null,
-            asTracking: asTracking,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var (entities, _) = await QueryPipeline.ExecuteAsync<TEntity, TIdentifierType>(
+            BaseQuery(request.Specification),
+            NavigationMetadataProvider.BuildIncludes<TEntity>(request.IncludeFKs, request.IncludeChildren),
+            parameters,
+            NavigationPopulator.PopulateAsync,
+            cancellationToken).ConfigureAwait(false);
 
         var item = entities.FirstOrDefault();
-        if (item is null)
-        {
-            return Result.Failure<TEntity>(
-                Error.NotFound
-                    .WithSource(nameof(GetByIdAsync))
-                    .WithTarget(typeof(TEntity).Name));
-        }
-
-        return Result.Success(item);
-    }
-
-    /// <inheritdoc />
-    public virtual async Task<Result<object>> GetByIdAsync(
-        TIdentifierType id,
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<TEntity, TIdentifierType>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
-        CancellationToken cancellationToken = default)
-    {
-        var idValue = id.ToString() ?? throw new InvalidOperationException($"The identifier type '{typeof(TIdentifierType).Name}' returned null from ToString().");
-        var getResult = await GetEntityByIdAsync(
-            idValue: idValue,
-            includeFKs: includeFKs,
-            includeChildren: includeChildren,
-            specification: specification,
-            fields: fields,
-            asTracking: asTracking,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (!getResult.TryGetValue(out var found))
-            return Result.Failure<object>(getResult.Errors);
-
-        var dto = DTOMapper.MapToDTO(found);
-
-        // Same rule as the list path: only shape when a field subset was requested.
-        return string.IsNullOrWhiteSpace(fields)
-            ? Result.Success<object>(dto)
-            : Result.Success<object>(QueryFieldService.ShapeData(dto, fields));
+        return item is null
+            ? Result.Failure<TEntity>(Error.NotFound.WithSource(nameof(GetByIdAsync)).WithTarget(typeof(TEntity).Name))
+            : Result.Success(item);
     }
 
     /// <inheritdoc />
@@ -680,107 +580,28 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>(
     /// <para>
     /// Three conditions. A projector must be registered at all. There must be no unsupported
     /// (cross-source) includes: those are loaded row by row after materialization by the navigation
-    /// populator, which a projection has no rows to hand it. And the caller must not have asked for
+    /// populator, which a projection has no rows to hand it. And the specification must not ask for
     /// tracking: a projection produces DTOs, which the change tracker has nothing to do with, so
-    /// honoring <c>asTracking</c> means staying on the entity path.
+    /// honoring it means staying on the entity path.
     /// </para>
     /// <para>
     /// Field shaping deliberately does NOT disqualify: shaping runs after materialization, over
     /// whatever object the pipeline produced, so it behaves the same on a projected DTO.
     /// </para>
     /// </remarks>
-    private bool CanProject(NavigationMetadata navigationMetadata, bool asTracking)
+    private bool CanProject(NavigationMetadata navigationMetadata, QuerySpecification<TEntity, TIdentifierType>? shape)
         => DTOProjector is not null
-            && !asTracking
+            && shape is not { AsTracking: true }
             && navigationMetadata.UnsupportedIncludes.Count == 0;
 
     /// <summary>
     /// The base query of a list read and of a by-id read that carries a specification: the plain
     /// table without a specification, otherwise the repository's
-    /// <see cref="IReadRepository{TEntity, TIdentifierType}.QueryFor"/> view of it.
+    /// <see cref="IReadRepository{TEntity, TIdentifierType}.QueryFor"/> view of it, which is tracked only
+    /// when the specification asks for it.
     /// </summary>
-    private IQueryable<TEntity> ListBaseQuery(ISpecification<TEntity, TIdentifierType>? specification, bool asTracking)
-    {
-        if (specification is null)
-            return asTracking ? Repository.Table : Repository.TableNoTracking;
-
-        // The caller asked for tracking and the specification did not: the request's choice wins,
-        // carried through a tracked view of the same scope.
-        return asTracking && specification is not QuerySpecification<TEntity, TIdentifierType> { AsTracking: true }
-            ? Repository.QueryFor(new TrackedView(specification))
-            : Repository.QueryFor(specification);
-    }
-
-    /// <summary>
-    /// A tracked copy of a specification's scope (criteria, includes, soft-delete scope), for a list or
-    /// by-id read whose caller asked for tracking when the specification itself did not. Ordering and
-    /// paging are not copied: <see cref="IReadRepository{TEntity, TIdentifierType}.QueryFor"/> applies
-    /// neither, and the default ordering is read from the original specification.
-    /// </summary>
-    private sealed class TrackedView : QuerySpecification<TEntity, TIdentifierType>
-    {
-        public TrackedView(ISpecification<TEntity, TIdentifierType> scope)
-        {
-            Criteria = scope.Criteria;
-
-            if (scope is QuerySpecification<TEntity, TIdentifierType> shaped)
-            {
-                foreach (var path in shaped.IncludePaths)
-                    AddInclude(path);
-
-                if (shaped.IgnoreQueryFilters)
-                    WithSoftDeleted();
-            }
-
-            WithTracking();
-        }
-
-        public override Expression<Func<TEntity, bool>> Criteria { get; }
-    }
-
-    /// <summary>
-    /// Assembles the query parameters and delegates execution to the <see cref="IEntityQueryPipeline"/>
-    /// for the by-id read. The base query is <see cref="ListBaseQuery"/>, the same one the list read
-    /// starts from, so a specification scopes both reads alike (criteria, soft-delete scope, includes,
-    /// tracking) and neither can drop part of it: handing the pipeline only the criteria would
-    /// silently lose a <c>WithSoftDeleted()</c> scope on the by-id read alone.
-    /// </summary>
-    private Task<(IReadOnlyCollection<TEntity> Items, int TotalCount)> BuildQueryAsync(
-        bool includeFKs,
-        bool includeChildren,
-        ISpecification<TEntity, TIdentifierType>? specification,
-        Dictionary<string, (string Operator, string Value)>? filters,
-        string? sortColumn,
-        string? sortDirection,
-        int? pageNumber = null,
-        int? pageSize = null,
-        bool asTracking = false,
-        CancellationToken cancellationToken = default)
-    {
-        var baseQuery = ListBaseQuery(specification, asTracking);
-
-        var navigationMetadata = NavigationMetadataProvider.BuildIncludes<TEntity>(includeFKs, includeChildren);
-
-        var parameters = new EntityQueryParameters<TEntity>
-        {
-            Filters = filters,
-            SortColumn = sortColumn,
-            SortDirection = sortDirection,
-            PageNumber = pageNumber,
-            PageSize = pageSize,
-            IncludeFKs = includeFKs,
-            IncludeChildren = includeChildren,
-            DTOToEntityPropertyMap = PropertyMap,
-            FieldContract = FieldContract
-        };
-
-        return QueryPipeline.ExecuteAsync<TEntity, TIdentifierType>(
-            baseQuery,
-            navigationMetadata,
-            parameters,
-            NavigationPopulator.PopulateAsync,
-            cancellationToken);
-    }
+    private IQueryable<TEntity> BaseQuery(ISpecification<TEntity, TIdentifierType>? specification)
+        => specification is null ? Repository.TableNoTracking : Repository.QueryFor(specification);
 
     /// <summary>
     /// Builds the response's pagination metadata so that every value describes what the pipeline

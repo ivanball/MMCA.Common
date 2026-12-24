@@ -101,7 +101,7 @@ public sealed class EntityQueryServiceMapComparerTests
         // miss would sort by the entity property (Name) instead of the mapped path (SortKey).
         var sut = CreateSut(new Dictionary<string, string> { [nameof(MapEntityDTO.Name)] = nameof(MapEntity.SortKey) });
 
-        var result = await sut.GetAllAsync(sortColumn: sortColumn, sortDirection: "asc");
+        var result = await sut.GetAllAsync(new() { SortColumn = sortColumn, SortDirection = "asc" });
 
         result.IsSuccess.Should().BeTrue();
         Ids(result).Should().Equal(3, 2, 1);
@@ -114,7 +114,7 @@ public sealed class EntityQueryServiceMapComparerTests
         // lookup makes it sortable, so a case-sensitive miss returned a validation failure.
         var sut = CreateSut(new Dictionary<string, string> { ["DisplayName"] = nameof(MapEntity.SortKey) });
 
-        var result = await sut.GetAllAsync(sortColumn: "displayname", sortDirection: "asc");
+        var result = await sut.GetAllAsync(new() { SortColumn = "displayname", SortDirection = "asc" });
 
         result.IsSuccess.Should().BeTrue();
         Ids(result).Should().Equal(3, 2, 1);
@@ -126,7 +126,10 @@ public sealed class EntityQueryServiceMapComparerTests
         var sut = CreateSut(new Dictionary<string, string> { ["DisplayName"] = nameof(MapEntity.SortKey) });
 
         var result = await sut.GetAllAsync(
-            filters: new Dictionary<string, (string, string)> { ["displayname"] = ("EQUALS", "2") });
+            new()
+            {
+                Filters = new Dictionary<string, (string, string)> { ["displayname"] = ("EQUALS", "2") },
+            });
 
         result.IsSuccess.Should().BeTrue();
         Ids(result).Should().Equal(2);
@@ -163,7 +166,7 @@ public sealed class EntityQueryServiceMapComparerTests
         var pipeline = new CapturingPipeline();
         var sut = CreateSut(map, pipeline);
 
-        await sut.GetAllAsync(filters: null);
+        await sut.GetAllAsync(new());
 
         pipeline.Parameters.Should().NotBeNull();
         pipeline.Parameters!.DTOToEntityPropertyMap.Should().BeSameAs(map);
@@ -177,8 +180,8 @@ public sealed class EntityQueryServiceMapComparerTests
         var first = new CapturingPipeline();
         var second = new CapturingPipeline();
 
-        await CreateSut(map, first).GetAllAsync(filters: null);
-        await CreateSut(map, second).GetAllAsync(filters: null);
+        await CreateSut(map, first).GetAllAsync(new());
+        await CreateSut(map, second).GetAllAsync(new());
 
         first.Parameters!.DTOToEntityPropertyMap.Should().NotBeSameAs(map);
         first.Parameters.DTOToEntityPropertyMap.Should().ContainKey("displayname");
@@ -194,7 +197,7 @@ public sealed class EntityQueryServiceMapComparerTests
             ["displayname"] = nameof(MapEntity.Name),
         });
 
-        var act = () => sut.GetAllAsync(filters: null);
+        var act = () => sut.GetAllAsync(new());
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*differ only by case*");
     }

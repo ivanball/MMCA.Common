@@ -68,12 +68,15 @@ public abstract class EnumerationFilterTestsBase(EnumerationFilterHostFixture fi
         for (var page = 1; page <= PageCount(expectedIds); page++)
         {
             var result = await queryService.GetAllAsync(
-                filters: Filter(column, op, value),
-                sortColumn: nameof(FilterTicketDTO.Id),
-                sortDirection: "asc",
-                pageNumber: page,
-                pageSize: PageSize,
-                cancellationToken: TestContext.Current.CancellationToken);
+                new()
+                {
+                    Filters = Filter(column, op, value),
+                    SortColumn = nameof(FilterTicketDTO.Id),
+                    SortDirection = "asc",
+                    PageNumber = page,
+                    PageSize = PageSize,
+                },
+                TestContext.Current.CancellationToken);
 
             result.IsSuccess.Should().BeTrue("the filter is valid: {0}", string.Join("; ", result.Errors.Select(e => e.Message)));
             result.Value!.PaginationMetadata.TotalItemCount.Should().Be(expectedIds.Length, "the total counts the filtered rows");

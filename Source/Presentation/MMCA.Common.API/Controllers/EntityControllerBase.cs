@@ -116,14 +116,16 @@ public abstract class EntityControllerBase<
         var specification = await GetReadSpecificationAsync(cancellationToken).ConfigureAwait(false);
 
         var result = await QueryService.GetAllAsync(
-            includeFKs: includeFKs,
-            includeChildren: includeChildren,
-            specification: specification,
-            fields: fields,
-            pageNumber: 1,
-            pageSize: MaxPageSize,
-            asTracking: false,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            new()
+            {
+                IncludeFKs = includeFKs,
+                IncludeChildren = includeChildren,
+                Specification = specification,
+                Fields = fields,
+                PageNumber = 1,
+                PageSize = MaxPageSize,
+            },
+            cancellationToken).ConfigureAwait(false);
 
         return result.IsFailure
             ? HandleFailure(result.Errors)
@@ -171,17 +173,19 @@ public abstract class EntityControllerBase<
         var specification = await GetReadSpecificationAsync(cancellationToken).ConfigureAwait(false);
 
         var result = await QueryService.GetAllAsync(
-            includeFKs: includeFKs,
-            includeChildren: includeChildren,
-            specification: specification,
-            filters: filters,
-            sortColumn: sortColumn,
-            sortDirection: sortDirection,
-            fields: fields,
-            pageNumber: pageNumber,
-            pageSize: pageSize,
-            asTracking: false,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            new()
+            {
+                IncludeFKs = includeFKs,
+                IncludeChildren = includeChildren,
+                Specification = specification,
+                Filters = filters,
+                SortColumn = sortColumn,
+                SortDirection = sortDirection,
+                Fields = fields,
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+            },
+            cancellationToken).ConfigureAwait(false);
         if (!result.TryGetValue(out var page))
             return HandleFailure(result.Errors);
 
@@ -294,17 +298,19 @@ public abstract class EntityControllerBase<
         var written = await EntityCsvExporter<TEntityDTO>.WriteAsync(
             Response.Body,
             (pageNumber, token) => QueryService.GetAllAsync(
-                includeFKs: includeFKs || ExportIncludeFKs,
-                includeChildren: ExportIncludeChildren,
-                specification: specification,
-                filters: filters,
-                sortColumn: sortColumn,
-                sortDirection: sortDirection,
-                fields: fields,
-                pageNumber: pageNumber,
-                pageSize: pageSize,
-                asTracking: false,
-                cancellationToken: token),
+                new()
+                {
+                    IncludeFKs = includeFKs || ExportIncludeFKs,
+                    IncludeChildren = ExportIncludeChildren,
+                    Specification = specification,
+                    Filters = filters,
+                    SortColumn = sortColumn,
+                    SortDirection = sortDirection,
+                    Fields = fields,
+                    PageNumber = pageNumber,
+                    PageSize = pageSize,
+                },
+                token),
             pageSize,
             maxExportRows,
             fields,
@@ -341,7 +347,6 @@ public abstract class EntityControllerBase<
         var result = await QueryService.GetAllForLookupAsync(
             nameProperty,
             where: specification?.Criteria,
-            asTracking: false,
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return !result.TryGetValue(out var lookups)
@@ -383,13 +388,8 @@ public abstract class EntityControllerBase<
         var specification = await GetReadSpecificationAsync(cancellationToken).ConfigureAwait(false);
 
         var result = await QueryService.GetByIdAsync(
-            id,
-            includeFKs,
-            includeChildren,
-            specification: specification,
-            fields: fields,
-            asTracking: false,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            new() { Id = id, IncludeFKs = includeFKs, IncludeChildren = includeChildren, Specification = specification, Fields = fields },
+            cancellationToken).ConfigureAwait(false);
 
         if (result.IsFailure)
             return HandleFailure(result.Errors);

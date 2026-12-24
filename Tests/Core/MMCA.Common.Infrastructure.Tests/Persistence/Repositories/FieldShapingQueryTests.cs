@@ -33,7 +33,7 @@ public sealed class FieldShapingQueryTests : IDisposable
     {
         await using var context = await SeedAsync();
 
-        var result = await CreateQueryService(context).GetAllAsync(filters: null, fields: "Name");
+        var result = await CreateQueryService(context).GetAllAsync(new() { Fields = "Name" });
 
         result.IsSuccess.Should().BeTrue();
         var row = result.Value!.Items.Cast<IDictionary<string, object?>>().Should().ContainSingle().Subject;
@@ -45,7 +45,7 @@ public sealed class FieldShapingQueryTests : IDisposable
     {
         await using var context = await SeedAsync();
 
-        var result = await CreateQueryService(context).GetByIdAsync(1, fields: "Email");
+        var result = await CreateQueryService(context).GetByIdAsync(new() { Id = 1, Fields = "Email" });
 
         result.IsSuccess.Should().BeTrue();
         var row = result.Value.Should().BeAssignableTo<IDictionary<string, object?>>().Subject;

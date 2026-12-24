@@ -86,18 +86,7 @@ public sealed class EntityControllerBaseExportTests : IDisposable
     }
 
     private ISetupSequentialResult<Task<Result<PagedCollectionResult<object>>>> SetupPages() =>
-        _queryServiceMock.SetupSequence(q => q.GetAllAsync(
-            It.IsAny<bool>(),
-            It.IsAny<bool>(),
-            It.IsAny<Specification<ExportTestEntity, int>?>(),
-            It.IsAny<Dictionary<string, (string, string)>?>(),
-            It.IsAny<string?>(),
-            It.IsAny<string?>(),
-            It.IsAny<string?>(),
-            It.IsAny<int?>(),
-            It.IsAny<int?>(),
-            It.IsAny<bool>(),
-            It.IsAny<CancellationToken>()));
+        _queryServiceMock.SetupSequence(q => q.GetAllAsync(It.IsAny<EntityListRequest<ExportTestEntity, int>>(), It.IsAny<CancellationToken>()));
 
     // ── Kestrel's default: synchronous I/O on the response body is disallowed ──
     [Fact]
@@ -151,18 +140,7 @@ public sealed class EntityControllerBaseExportTests : IDisposable
         await sut.ExportAsync(cancellationToken: CancellationToken.None);
 
         _queryServiceMock.Verify(
-            q => q.GetAllAsync(
-                It.IsAny<bool>(),
-                It.IsAny<bool>(),
-                It.IsAny<Specification<ExportTestEntity, int>?>(),
-                It.IsAny<Dictionary<string, (string, string)>?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<int?>(),
-                It.IsAny<int?>(),
-                It.IsAny<bool>(),
-                It.IsAny<CancellationToken>()),
+            q => q.GetAllAsync(It.IsAny<EntityListRequest<ExportTestEntity, int>>(), It.IsAny<CancellationToken>()),
             Times.Once,
             "a page shorter than the page size is the last page");
     }
@@ -182,16 +160,7 @@ public sealed class EntityControllerBaseExportTests : IDisposable
         {
             _queryServiceMock.Verify(
                 q => q.GetAllAsync(
-                    It.IsAny<bool>(),
-                    It.IsAny<bool>(),
-                    It.IsAny<Specification<ExportTestEntity, int>?>(),
-                    It.IsAny<Dictionary<string, (string, string)>?>(),
-                    It.IsAny<string?>(),
-                    It.IsAny<string?>(),
-                    It.IsAny<string?>(),
-                    pageNumber,
-                    1,
-                    It.IsAny<bool>(),
+                    It.Is<EntityListRequest<ExportTestEntity, int>>(r => r.PageNumber == pageNumber && r.PageSize == 1),
                     It.IsAny<CancellationToken>()),
                 Times.Once);
         }
@@ -453,16 +422,15 @@ public sealed class EntityControllerBaseExportTests : IDisposable
 
         _queryServiceMock.Verify(
             q => q.GetAllAsync(
-                true,
-                false,
-                null,
-                filters,
-                "Name",
-                "desc",
-                null,
-                1,
-                25,
-                false,
+                It.Is<EntityListRequest<ExportTestEntity, int>>(r => r.IncludeFKs
+                    && !r.IncludeChildren
+                    && r.Specification == null
+                    && r.Filters == filters
+                    && r.SortColumn == "Name"
+                    && r.SortDirection == "desc"
+                    && r.Fields == null
+                    && r.PageNumber == 1
+                    && r.PageSize == 25),
                 It.IsAny<CancellationToken>()),
             Times.Once,
             "the export must query exactly what the paged endpoint would, at the max page size");
@@ -478,32 +446,12 @@ public sealed class EntityControllerBaseExportTests : IDisposable
 
         _queryServiceMock.Verify(
             q => q.GetAllAsync(
-                false,
-                false,
-                It.IsAny<Specification<ExportTestEntity, int>?>(),
-                It.IsAny<Dictionary<string, (string, string)>?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<int?>(),
-                It.IsAny<int?>(),
-                It.IsAny<bool>(),
+                It.Is<EntityListRequest<ExportTestEntity, int>>(r => !r.IncludeFKs && !r.IncludeChildren),
                 It.IsAny<CancellationToken>()),
             Times.Once,
             "with both switches at their default the export loads neither children nor foreign keys unless the request asks");
         _queryServiceMock.Verify(
-            q => q.GetAllAsync(
-                It.IsAny<bool>(),
-                true,
-                It.IsAny<Specification<ExportTestEntity, int>?>(),
-                It.IsAny<Dictionary<string, (string, string)>?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<int?>(),
-                It.IsAny<int?>(),
-                It.IsAny<bool>(),
-                It.IsAny<CancellationToken>()),
+            q => q.GetAllAsync(It.Is<EntityListRequest<ExportTestEntity, int>>(r => r.IncludeChildren), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -578,18 +526,7 @@ public sealed class EntityControllerBaseExportTests : IDisposable
         objectResult.Value.Should().BeOfType<ProblemDetails>();
         _body.ToArray().Should().BeEmpty(because: "a refused export writes no header row and no data");
         _queryServiceMock.Verify(
-            q => q.GetAllAsync(
-                It.IsAny<bool>(),
-                It.IsAny<bool>(),
-                It.IsAny<Specification<ExportTestEntity, int>?>(),
-                It.IsAny<Dictionary<string, (string, string)>?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<int?>(),
-                It.IsAny<int?>(),
-                It.IsAny<bool>(),
-                It.IsAny<CancellationToken>()),
+            q => q.GetAllAsync(It.IsAny<EntityListRequest<ExportTestEntity, int>>(), It.IsAny<CancellationToken>()),
             Times.Never,
             "fail-closed means the unscoped query is never issued, not issued and discarded");
     }
@@ -608,18 +545,7 @@ public sealed class EntityControllerBaseExportTests : IDisposable
             + "2,Grace,true,2026-01-01T00:00:00.0000000Z\r\n",
             because: "a controller that opts in through AllowUnscopedExport exports the whole table");
         _queryServiceMock.Verify(
-            q => q.GetAllAsync(
-                It.IsAny<bool>(),
-                It.IsAny<bool>(),
-                null,
-                It.IsAny<Dictionary<string, (string, string)>?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<int?>(),
-                It.IsAny<int?>(),
-                It.IsAny<bool>(),
-                It.IsAny<CancellationToken>()),
+            q => q.GetAllAsync(It.Is<EntityListRequest<ExportTestEntity, int>>(r => r.Specification == null), It.IsAny<CancellationToken>()),
             Times.Once,
             "with the opt-in, a null specification is the deliberate whole-table query");
     }
@@ -752,26 +678,15 @@ public sealed class SpecificationHonoringQueryService(IEnumerable<int> ids)
     /// <summary>Gets the specification passed to each page query, in call order.</summary>
     public List<ISpecification<ExportTestEntity, int>?> SpecificationsSeen { get; } = [];
 
-    public IEntityDTOMapper<ExportTestEntity, ExportTestDTO, int> DTOMapper => throw new NotSupportedException();
-
     public Task<Result<PagedCollectionResult<object>>> GetAllAsync(
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<ExportTestEntity, int>? specification = null,
-        Dictionary<string, (string Operator, string Value)>? filters = null,
-        string? sortColumn = null,
-        string? sortDirection = null,
-        string? fields = null,
-        int? pageNumber = null,
-        int? pageSize = null,
-        bool asTracking = false,
+        EntityListRequest<ExportTestEntity, int> request,
         CancellationToken cancellationToken = default)
     {
-        SpecificationsSeen.Add(specification);
+        SpecificationsSeen.Add(request.Specification);
 
-        List<ExportTestEntity> matching = [.. _rows.Where(row => specification is null || specification.IsSatisfiedBy(row))];
-        int size = Math.Max(1, pageSize ?? matching.Count);
-        int page = Math.Max(1, pageNumber ?? 1);
+        List<ExportTestEntity> matching = [.. _rows.Where(row => request.Specification is null || request.Specification.IsSatisfiedBy(row))];
+        int size = Math.Max(1, request.PageSize ?? matching.Count);
+        int page = Math.Max(1, request.PageNumber ?? 1);
 
         IReadOnlyCollection<object> items =
         [
@@ -791,37 +706,13 @@ public sealed class SpecificationHonoringQueryService(IEnumerable<int> ids)
             new PagedCollectionResult<object>(items, new PaginationMetadata(matching.Count, size, page))));
     }
 
-    public Task<Result<PagedCollectionResult<object>>> GetAllAsync(
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<ExportTestEntity, int>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
     public Task<Result<IReadOnlyCollection<BaseLookup<int>>>> GetAllForLookupAsync(
         string nameProperty,
         Expression<Func<ExportTestEntity, bool>>? where = null,
-        bool asTracking = false,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-    public Task<Result<ExportTestEntity>> GetEntityByIdAsync(
-        string idValue,
-        string? idField = null,
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<ExportTestEntity, int>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task<Result<object>> GetByIdAsync(
-        int id,
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<ExportTestEntity, int>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
+        EntityByIdRequest<ExportTestEntity, int> request,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task<bool> ExistsAsync(
@@ -930,18 +821,7 @@ public sealed class EntityControllerBaseExportColumnTests : IDisposable
         Encoding.UTF8.GetString(_body.ToArray()).TrimStart('﻿').Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
 
     private void SetupPage(IReadOnlyCollection<object> items) =>
-        _queryServiceMock.Setup(q => q.GetAllAsync(
-                It.IsAny<bool>(),
-                It.IsAny<bool>(),
-                It.IsAny<Specification<ExportTestEntity, int>?>(),
-                It.IsAny<Dictionary<string, (string, string)>?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<int?>(),
-                It.IsAny<int?>(),
-                It.IsAny<bool>(),
-                It.IsAny<CancellationToken>()))
+        _queryServiceMock.Setup(q => q.GetAllAsync(It.IsAny<EntityListRequest<ExportTestEntity, int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(new PagedCollectionResult<object>(
                 items,
                 new PaginationMetadata(items.Count, pageSize: 10, currentPage: 1))));
@@ -1119,17 +999,8 @@ public sealed class EntityControllerBaseExportNavigationTests : IDisposable
 
     private void SetupPage(bool includeChildren, IReadOnlyCollection<string> comments) =>
         _queryServiceMock.Setup(q => q.GetAllAsync(
-                It.IsAny<bool>(),
-                includeChildren,
-                It.IsAny<Specification<ExportTestEntity, int>?>(),
-                It.IsAny<Dictionary<string, (string, string)>?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<int?>(),
-                It.IsAny<int?>(),
-                It.IsAny<bool>(),
-                It.IsAny<CancellationToken>()))
+            It.Is<EntityListRequest<ExportTestEntity, int>>(r => r.IncludeChildren == includeChildren),
+            It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(new PagedCollectionResult<object>(
                 [new ExportNavigationTestDTO { Id = 1, Name = "Ada", Comments = comments, CommentCount = comments.Count }],
                 new PaginationMetadata(1, pageSize: 10, currentPage: 1))));
@@ -1137,16 +1008,7 @@ public sealed class EntityControllerBaseExportNavigationTests : IDisposable
     private void VerifyQueried(bool includeFKs, bool includeChildren) =>
         _queryServiceMock.Verify(
             q => q.GetAllAsync(
-                includeFKs,
-                includeChildren,
-                It.IsAny<Specification<ExportTestEntity, int>?>(),
-                It.IsAny<Dictionary<string, (string, string)>?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<int?>(),
-                It.IsAny<int?>(),
-                It.IsAny<bool>(),
+                It.Is<EntityListRequest<ExportTestEntity, int>>(r => r.IncludeFKs == includeFKs && r.IncludeChildren == includeChildren),
                 It.IsAny<CancellationToken>()),
             Times.Once);
 }

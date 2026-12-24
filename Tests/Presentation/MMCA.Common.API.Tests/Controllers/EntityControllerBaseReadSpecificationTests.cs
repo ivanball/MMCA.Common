@@ -411,27 +411,15 @@ public sealed class RecordingQueryService(params int[] ids)
     public List<Expression<Func<ReadScopeEntity, bool>>?> LookupPredicatesSeen { get; } = [];
 
     /// <inheritdoc />
-    public IEntityDTOMapper<ReadScopeEntity, ReadScopeDTO, int> DTOMapper => throw new NotSupportedException();
-
-    /// <inheritdoc />
     public Task<Result<PagedCollectionResult<object>>> GetAllAsync(
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<ReadScopeEntity, int>? specification = null,
-        Dictionary<string, (string Operator, string Value)>? filters = null,
-        string? sortColumn = null,
-        string? sortDirection = null,
-        string? fields = null,
-        int? pageNumber = null,
-        int? pageSize = null,
-        bool asTracking = false,
+        EntityListRequest<ReadScopeEntity, int> request,
         CancellationToken cancellationToken = default)
     {
-        SpecificationsSeen.Add(specification);
+        SpecificationsSeen.Add(request.Specification);
 
-        List<ReadScopeEntity> matching = Matching(specification);
-        int size = Math.Max(1, pageSize ?? matching.Count);
-        int page = Math.Max(1, pageNumber ?? 1);
+        List<ReadScopeEntity> matching = Matching(request.Specification);
+        int size = Math.Max(1, request.PageSize ?? matching.Count);
+        int page = Math.Max(1, request.PageNumber ?? 1);
 
         IReadOnlyCollection<object> items =
         [
@@ -443,19 +431,9 @@ public sealed class RecordingQueryService(params int[] ids)
     }
 
     /// <inheritdoc />
-    public Task<Result<PagedCollectionResult<object>>> GetAllAsync(
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<ReadScopeEntity, int>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-    /// <inheritdoc />
     public Task<Result<IReadOnlyCollection<BaseLookup<int>>>> GetAllForLookupAsync(
         string nameProperty,
         Expression<Func<ReadScopeEntity, bool>>? where = null,
-        bool asTracking = false,
         CancellationToken cancellationToken = default)
     {
         LookupPredicatesSeen.Add(where);
@@ -473,17 +451,12 @@ public sealed class RecordingQueryService(params int[] ids)
 
     /// <inheritdoc />
     public Task<Result<object>> GetByIdAsync(
-        int id,
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<ReadScopeEntity, int>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
+        EntityByIdRequest<ReadScopeEntity, int> request,
         CancellationToken cancellationToken = default)
     {
-        SpecificationsSeen.Add(specification);
+        SpecificationsSeen.Add(request.Specification);
 
-        ReadScopeEntity? row = Matching(specification).Find(candidate => candidate.Id == id);
+        ReadScopeEntity? row = Matching(request.Specification).Find(candidate => candidate.Id == request.Id);
 
         // A row the specification filtered out is simply absent from the query, which is the same
         // NotFound the real query service reports for an id that never existed.
@@ -491,17 +464,6 @@ public sealed class RecordingQueryService(params int[] ids)
             ? Result.Failure<object>(Error.NotFoundError("Test.NotFound", "Entity not found"))
             : Result.Success<object>(Dto(row)));
     }
-
-    /// <inheritdoc />
-    public Task<Result<ReadScopeEntity>> GetEntityByIdAsync(
-        string idValue,
-        string? idField = null,
-        bool includeFKs = false,
-        bool includeChildren = false,
-        ISpecification<ReadScopeEntity, int>? specification = null,
-        string? fields = null,
-        bool asTracking = false,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<bool> ExistsAsync(

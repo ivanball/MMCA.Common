@@ -9,7 +9,6 @@ using MMCA.Common.API.Controllers;
 using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Application.Settings;
 using MMCA.Common.Domain.Entities;
-using MMCA.Common.Domain.Specifications;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.DTOs;
 using Moq;
@@ -46,34 +45,12 @@ public sealed class EntityControllerBaseTests
 
     private void SetupGetAllPagedSuccess(PagedCollectionResult<object> items) =>
         _queryServiceMock
-            .Setup(q => q.GetAllAsync(
-                It.IsAny<bool>(),
-                It.IsAny<bool>(),
-                It.IsAny<Specification<TestEntity, int>?>(),
-                It.IsAny<Dictionary<string, (string, string)>?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<int?>(),
-                It.IsAny<int?>(),
-                It.IsAny<bool>(),
-                It.IsAny<CancellationToken>()))
+            .Setup(q => q.GetAllAsync(It.IsAny<EntityListRequest<TestEntity, int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(items));
 
     private void SetupGetAllPagedFailure(Error error) =>
         _queryServiceMock
-            .Setup(q => q.GetAllAsync(
-                It.IsAny<bool>(),
-                It.IsAny<bool>(),
-                It.IsAny<Specification<TestEntity, int>?>(),
-                It.IsAny<Dictionary<string, (string, string)>?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<int?>(),
-                It.IsAny<int?>(),
-                It.IsAny<bool>(),
-                It.IsAny<CancellationToken>()))
+            .Setup(q => q.GetAllAsync(It.IsAny<EntityListRequest<TestEntity, int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<PagedCollectionResult<object>>(error));
 
     // ── GetAllAsync (non-paged) ──
@@ -154,35 +131,13 @@ public sealed class EntityControllerBaseTests
         var metadata = new PaginationMetadata(totalItemCount: 100, pageSize: maxPageSize, currentPage: 1);
         var items = new PagedCollectionResult<object>(items: [], paginationMetadata: metadata);
         _queryServiceMock
-            .Setup(q => q.GetAllAsync(
-                It.IsAny<bool>(),
-                It.IsAny<bool>(),
-                It.IsAny<Specification<TestEntity, int>?>(),
-                It.IsAny<Dictionary<string, (string, string)>?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<string?>(),
-                It.IsAny<int?>(),
-                maxPageSize,
-                It.IsAny<bool>(),
-                It.IsAny<CancellationToken>()))
+            .Setup(q => q.GetAllAsync(It.Is<EntityListRequest<TestEntity, int>>(r => r.PageSize == maxPageSize), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(items));
         TestEntityController sut = CreateController(maxPageSize: maxPageSize);
 
         await sut.GetAllAsync(pageNumber: 1, pageSize: 9999, cancellationToken: CancellationToken.None);
 
-        _queryServiceMock.Verify(q => q.GetAllAsync(
-            It.IsAny<bool>(),
-            It.IsAny<bool>(),
-            It.IsAny<Specification<TestEntity, int>?>(),
-            It.IsAny<Dictionary<string, (string, string)>?>(),
-            It.IsAny<string?>(),
-            It.IsAny<string?>(),
-            It.IsAny<string?>(),
-            It.IsAny<int?>(),
-            maxPageSize,
-            It.IsAny<bool>(),
-            It.IsAny<CancellationToken>()), Times.Once);
+        _queryServiceMock.Verify(q => q.GetAllAsync(It.Is<EntityListRequest<TestEntity, int>>(r => r.PageSize == maxPageSize), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     // ── GetAllForLookupAsync ──
@@ -198,7 +153,6 @@ public sealed class EntityControllerBaseTests
             .Setup(q => q.GetAllForLookupAsync(
                 "Name",
                 null,
-                false,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(lookups));
         TestEntityController sut = CreateController(maxPageSize: 100);
@@ -221,7 +175,6 @@ public sealed class EntityControllerBaseTests
             .Setup(q => q.GetAllForLookupAsync(
                 "Name",
                 null,
-                false,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<IReadOnlyCollection<BaseLookup<int>>>(
                 Error.Validation("Test.Failure", "Lookup failed")));
@@ -244,12 +197,9 @@ public sealed class EntityControllerBaseTests
         ((IDictionary<string, object?>)expando)["Id"] = 42;
         _queryServiceMock
             .Setup(q => q.GetByIdAsync(
-                42,
-                true,
-                false,
-                It.IsAny<Specification<TestEntity, int>?>(),
-                It.IsAny<string?>(),
-                false,
+                It.Is<EntityByIdRequest<TestEntity, int>>(r => r.Id == 42
+                    && r.IncludeFKs
+                    && !r.IncludeChildren),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<object>(expando));
         TestEntityController sut = CreateController(maxPageSize: 100);
@@ -267,12 +217,9 @@ public sealed class EntityControllerBaseTests
     {
         _queryServiceMock
             .Setup(q => q.GetByIdAsync(
-                99,
-                true,
-                false,
-                It.IsAny<Specification<TestEntity, int>?>(),
-                It.IsAny<string?>(),
-                false,
+                It.Is<EntityByIdRequest<TestEntity, int>>(r => r.Id == 99
+                    && r.IncludeFKs
+                    && !r.IncludeChildren),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure<object>(
                 Error.NotFoundError("Test.NotFound", "Entity not found")));

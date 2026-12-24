@@ -7,7 +7,6 @@ using Microsoft.Extensions.Logging;
 using MMCA.Common.API.Controllers;
 using MMCA.Common.Application.Interfaces.Mapping;
 using MMCA.Common.Domain.Entities;
-using MMCA.Common.Domain.Specifications;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.DTOs;
 using MMCA.Common.Shared.Http;
@@ -47,14 +46,7 @@ public sealed class EntityControllerBaseETagTests
         Mock<IEntityQueryService<VersionedEntity, VersionedDTO, int>> queryService,
         object? value) =>
         queryService
-            .Setup(q => q.GetByIdAsync(
-                It.IsAny<int>(),
-                It.IsAny<bool>(),
-                It.IsAny<bool>(),
-                It.IsAny<Specification<VersionedEntity, int>?>(),
-                It.IsAny<string?>(),
-                It.IsAny<bool>(),
-                It.IsAny<CancellationToken>()))
+            .Setup(q => q.GetByIdAsync(It.IsAny<EntityByIdRequest<VersionedEntity, int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(value!));
 
     [Fact]
@@ -82,14 +74,7 @@ public sealed class EntityControllerBaseETagTests
         };
         var queryService = new Mock<IEntityQueryService<VersionedEntity, VersionedDTO, int>>();
         queryService
-            .Setup(q => q.GetByIdAsync(
-                It.IsAny<int>(),
-                It.IsAny<bool>(),
-                It.IsAny<bool>(),
-                It.IsAny<Specification<VersionedEntity, int>?>(),
-                It.IsAny<string?>(),
-                It.IsAny<bool>(),
-                It.IsAny<CancellationToken>()))
+            .Setup(q => q.GetByIdAsync(It.IsAny<EntityByIdRequest<VersionedEntity, int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(read);
         var sut = CreateVersionedController(queryService);
 
@@ -119,14 +104,7 @@ public sealed class EntityControllerBaseETagTests
     {
         var queryService = new Mock<IEntityQueryService<PlainEntity, PlainDTO, int>>();
         queryService
-            .Setup(q => q.GetByIdAsync(
-                It.IsAny<int>(),
-                It.IsAny<bool>(),
-                It.IsAny<bool>(),
-                It.IsAny<Specification<PlainEntity, int>?>(),
-                It.IsAny<string?>(),
-                It.IsAny<bool>(),
-                It.IsAny<CancellationToken>()))
+            .Setup(q => q.GetByIdAsync(It.IsAny<EntityByIdRequest<PlainEntity, int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<object>(new PlainDTO { Id = 1 }));
 
         var sut = CreateController(httpContext => new PlainEntityController(

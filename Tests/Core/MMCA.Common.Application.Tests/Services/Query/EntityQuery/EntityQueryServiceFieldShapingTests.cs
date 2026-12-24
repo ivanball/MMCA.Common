@@ -98,7 +98,7 @@ public sealed class EntityQueryServiceFieldShapingTests
     {
         var sut = CreateSut(crossSourceInclude);
 
-        var result = await sut.GetAllAsync(filters: null, fields: "Name");
+        var result = await sut.GetAllAsync(new() { Fields = "Name" });
 
         result.IsSuccess.Should().BeTrue();
         var row = result.Value!.Items.Cast<IDictionary<string, object?>>().Should().ContainSingle().Subject;
@@ -110,7 +110,7 @@ public sealed class EntityQueryServiceFieldShapingTests
     {
         var sut = CreateSut(crossSourceInclude: false);
 
-        var result = await sut.GetAllAsync(filters: null, fields: "Id,Label");
+        var result = await sut.GetAllAsync(new() { Fields = "Id,Label" });
 
         result.IsSuccess.Should().BeTrue("fields= names response properties, and the response carries Label");
         var row = result.Value!.Items.Cast<IDictionary<string, object?>>().Should().ContainSingle().Subject;
@@ -122,7 +122,7 @@ public sealed class EntityQueryServiceFieldShapingTests
     {
         var sut = CreateSut(crossSourceInclude: false);
 
-        var result = await sut.GetByIdAsync(1, fields: "Id,Label");
+        var result = await sut.GetByIdAsync(new() { Id = 1, Fields = "Id,Label" });
 
         result.IsSuccess.Should().BeTrue();
         var row = result.Value.Should().BeAssignableTo<IDictionary<string, object?>>().Subject;
@@ -136,7 +136,7 @@ public sealed class EntityQueryServiceFieldShapingTests
     {
         var sut = CreateSut(crossSourceInclude: false);
 
-        var result = await sut.GetAllAsync(filters: null, fields: "Name,CreatedBy");
+        var result = await sut.GetAllAsync(new() { Fields = "Name,CreatedBy" });
 
         result.IsFailure.Should().BeTrue("the response has no CreatedBy, so there is nothing to shape");
     }
@@ -148,7 +148,7 @@ public sealed class EntityQueryServiceFieldShapingTests
     {
         var sut = CreateSut(crossSourceInclude: false, withProjector);
 
-        var result = await sut.GetAllAsync(filters: null, fields: "ContactAddress");
+        var result = await sut.GetAllAsync(new() { Fields = "ContactAddress" });
 
         result.IsFailure.Should().BeTrue(
             "the property map names a sort key the response does not carry, so every row would be shaped into an empty object");
