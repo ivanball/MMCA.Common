@@ -16,8 +16,8 @@ namespace MMCA.Common.Testing.Architecture;
 /// same rows, so the controller is judged as if it had no override;</item>
 /// <item>a concrete <c>IEntityScopeProvider&lt;TEntity, TId&gt;</c> for its entity is declared in
 /// <see cref="ScopeProviderAssemblies"/>: the default read hook and the write handlers apply that
-/// provider's scope, so the controller needs no override (registering the provider is the host's job,
-/// which its registration tests cover);</item>
+/// provider's scope, so the controller needs no override. The provider must also be registered, because
+/// an unregistered one scopes nothing: <see cref="RegisteredServiceTypes"/> says what is;</item>
 /// <item>it carries <c>[PublicCachedReads]</c>, on the type or inherited, which declares its rows public
 /// (one shared cache for every caller);</item>
 /// <item>it is a reviewed entry in <see cref="ReviewedUnscopedControllers"/>, by its type's
@@ -59,6 +59,15 @@ public abstract class EntityReadScopeDeclarationTestsBase
     /// the modules' Application assemblies. Defaults to <see cref="TargetAssemblies"/>.
     /// </summary>
     protected virtual IReadOnlyCollection<Assembly> ScopeProviderAssemblies => TargetAssemblies;
+
+    /// <summary>
+    /// The service types the modules register, read from their real registration code:
+    /// <c>[.. services.Select(descriptor =&gt; descriptor.ServiceType)]</c> after calling each module's
+    /// <c>Add...</c> method on an empty <c>ServiceCollection</c>. Empty by default, which is right only
+    /// while <see cref="ScopeProviderAssemblies"/> declares no scope provider: with one declared, the
+    /// check fails until this is supplied.
+    /// </summary>
+    protected virtual IReadOnlyCollection<Type> RegisteredServiceTypes => [];
 
     /// <summary>
     /// Entity controllers reviewed as needing no read scope, each by its type's <c>FullName</c>: every
@@ -123,6 +132,23 @@ public abstract class EntityReadScopeDeclarationTestsBase
     }
 
     [Fact]
+    public void DeclaredScopeProviders_AreRegistered()
+    {
+        var registered = RegisteredServiceTypes.ToHashSet();
+
+        var unregistered = DeclaredScopeProviders()
+            .Where(declared => !registered.Contains(declared.Contract))
+            .Select(declared => declared.Provider.FullName!)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        unregistered.Should().BeEmpty(
+            "a scope provider scopes nothing until it is registered, and its entity's reads then serve every row; register it in its module, and return the service types the modules register from RegisteredServiceTypes; not registered: {0}",
+            string.Join("; ", unregistered));
+    }
+
+    [Fact]
     public void ReviewedUnscopedControllers_HaveNoStaleEntries()
     {
         var undeclared = UndeclaredControllers().ToHashSet(StringComparer.Ordinal);
@@ -175,16 +201,17 @@ public abstract class EntityReadScopeDeclarationTestsBase
 
     /// <summary>The entity types a concrete scope provider in <see cref="ScopeProviderAssemblies"/> scopes.</summary>
     private HashSet<Type> ScopedEntities() =>
-    [
-        .. ScopeProviderAssemblies
+        [.. DeclaredScopeProviders().Select(declared => declared.Contract.GetGenericArguments()[0])];
+
+    /// <summary>Every concrete scope provider in <see cref="ScopeProviderAssemblies"/>, once per scope contract it implements.</summary>
+    private IEnumerable<(Type Provider, Type Contract)> DeclaredScopeProviders() =>
+        ScopeProviderAssemblies
             .Distinct()
             .SelectMany(assembly => assembly.LoadableTypes)
             .Where(type => type is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false })
-            .SelectMany(type => type.GetInterfaces())
-            .Where(contract => contract.IsGenericType
-                && string.Equals(contract.GetGenericTypeDefinition().FullName, EntityScopeProviderFullName, StringComparison.Ordinal))
-            .Select(contract => contract.GetGenericArguments()[0]),
-    ];
+            .SelectMany(type => type.GetInterfaces(), (provider, contract) => (Provider: provider, Contract: contract))
+            .Where(declared => declared.Contract.IsGenericType
+                && string.Equals(declared.Contract.GetGenericTypeDefinition().FullName, EntityScopeProviderFullName, StringComparison.Ordinal));
 
     /// <summary>The <c>TEntity</c> of the <c>EntityControllerBase</c> in the controller's chain.</summary>
     private static Type? EntityOf(Type controller)

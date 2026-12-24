@@ -1,1 +1,10 @@
 #nullable enable
+MMCA.Common.Testing.Architecture.ArchitectureMapCompletenessTestsBase
+MMCA.Common.Testing.Architecture.ArchitectureMapCompletenessTestsBase.ArchitectureMapCompletenessTestsBase() -> void
+MMCA.Common.Testing.Architecture.ArchitectureMapCompletenessTestsBase.Module_projects_are_in_the_map() -> void
+MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.DeclaredScopeProviders_AreRegistered() -> void
+abstract MMCA.Common.Testing.Architecture.ArchitectureMapCompletenessTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
+abstract MMCA.Common.Testing.Architecture.ArchitectureMapCompletenessTestsBase.RepoRoot.get -> string!
+static MMCA.Common.Testing.Architecture.ArchitectureRules.ModuleProjectsAreMapped(MMCA.Common.Testing.Architecture.IArchitectureMap! map, string! repoRoot, System.Collections.Generic.IReadOnlyCollection<string!>! reviewedUnmappedProjects) -> void
+virtual MMCA.Common.Testing.Architecture.ArchitectureMapCompletenessTestsBase.ReviewedUnmappedProjects.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+virtual MMCA.Common.Testing.Architecture.EntityReadScopeDeclarationTestsBase.RegisteredServiceTypes.get -> System.Collections.Generic.IReadOnlyCollection<System.Type!>!
