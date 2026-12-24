@@ -32,7 +32,7 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
-## [Unreleased]
+## [1.354.0] - 2026-12-24
 
 The compiler finds the signature changes of the outside sign-in and of the token freshness check. Three gates
 can turn red: the OpenAPI documents, the controller rule and the registration snapshot. Nothing reports the last

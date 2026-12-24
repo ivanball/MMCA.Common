@@ -6,6 +6,10 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 ## [Unreleased]
 
+## [1.354.0] - 2026-12-24
+
+Fixes from the first builds on the templates: outside sign-in with a second factor, a message that could be lost between two databases, and event handlers that lost their tenant. A few contracts change for them, and there is no migration. [UPGRADING.md](UPGRADING.md) has the full map.
+
 ### Breaking
 
 - **Breaking (MMCA.Common.Application):** an outside sign-in takes the second-factor code and its caller. `IAuthenticationService.ExternalLoginAsync` gains `string? twoFactorCode, string? ipAddress, string? userAgent` after `emailVerified`, and `AuthenticationServiceBase.IssueTokensAsync` is `(user, twoFactorCode, ipAddress, userAgent, cancellationToken)` with the three strings required. An app's own `ExternalLoginAsync` hands all three to `IssueTokensAsync`.
