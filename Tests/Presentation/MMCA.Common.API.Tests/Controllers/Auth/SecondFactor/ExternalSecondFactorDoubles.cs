@@ -9,7 +9,8 @@ namespace MMCA.Common.API.Tests.Controllers.Auth.SecondFactor;
 /// A shared store as two replicas see it. Values go through JSON, the way a real distributed cache keeps
 /// them, and expire on the given clock. <see cref="GetAsync{T}"/> and its siblings answer from a local copy
 /// that never notices a later write or removal, which is what another replica's in-process copy can be:
-/// only <see cref="GetFromSharedStoreAsync{T}"/> sees the current value.
+/// only <see cref="GetFromSharedStoreAsync{T}"/> sees the current value. A write whose token is cancelled is
+/// not made.
 /// </summary>
 internal sealed class ClockedSharedStore(FakeTimeProvider clock) : ICacheService
 {
@@ -49,6 +50,7 @@ internal sealed class ClockedSharedStore(FakeTimeProvider clock) : ICacheService
 
     public Task SetAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var json = JsonSerializer.Serialize(value);
         _shared[key] = (json, expiration is { } lifetime ? clock.GetUtcNow() + lifetime : DateTimeOffset.MaxValue);
         _staleLocalCopies.TryAdd(key, json);
@@ -57,6 +59,7 @@ internal sealed class ClockedSharedStore(FakeTimeProvider clock) : ICacheService
 
     public Task RemoveAsync(string key, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         _shared.TryRemove(key, out _);
         return Task.CompletedTask;
     }

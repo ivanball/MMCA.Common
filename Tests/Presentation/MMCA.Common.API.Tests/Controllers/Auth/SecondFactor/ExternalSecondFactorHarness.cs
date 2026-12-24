@@ -169,11 +169,15 @@ internal sealed class ExternalSecondFactorHarness : IDisposable
     }
 
     /// <summary>One exchange call, on a controller of its own.</summary>
-    public async Task<ExchangeAnswer> ExchangeAsync(string code, string? twoFactorCode = null, string? codeVerifier = null)
+    public async Task<ExchangeAnswer> ExchangeAsync(
+        string code,
+        string? twoFactorCode = null,
+        string? codeVerifier = null,
+        CancellationToken requestAborted = default)
     {
         var action = await CreateController().ExchangeAsync(
             new OAuthCodeExchangeRequest(code) { CodeVerifier = codeVerifier, TwoFactorCode = twoFactorCode },
-            CancellationToken.None);
+            requestAborted);
 
         // Read back with the client's own reader, so an answer counts only if the UI can act on it.
         var answer = action.Should().BeAssignableTo<ObjectResult>().Which;
@@ -183,7 +187,7 @@ internal sealed class ExternalSecondFactorHarness : IDisposable
         {
             Content = new StringContent(body, Encoding.UTF8, status == StatusCodes.Status200OK ? "application/json" : "application/problem+json"),
         };
-        return new ExchangeAnswer(status, body, await ProblemDetailsResultReader.ReadAsync<AuthenticationResponse>(response));
+        return new ExchangeAnswer(status, body, await ProblemDetailsResultReader.ReadAsync<AuthenticationResponse>(response, cancellationToken: CancellationToken.None));
     }
 
     public void VerifyTheExternalCookieWasCleared() =>

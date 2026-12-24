@@ -244,6 +244,48 @@ public sealed class OAuthCompleteSecondFactorTests : BunitTestBase
         await cut.WaitForAssertionAsync(() => CurrentPathAndQuery.Should().Be("/"));
     }
 
+    // The server has completed the sign-in here, so the attempt is spent, though the client reports a fault.
+    [Theory]
+    [InlineData(AuthUIService.TokenStorageUnavailableCode, "The session could not be stored on this device. Try again.")]
+    [InlineData(AuthUIService.MissingAccessTokenCode, "The sign-in response carried no access token.")]
+    public async Task ASignInThisDeviceCouldNotKeep_DropsTheStep_SaysSo_AndOffersTheWayBackToSignIn(string errorCode, string message)
+    {
+        var cut = await RenderAtTheCodeStepAsync();
+        _answer = _ => Refused(errorCode, message, Error.Unexpected);
+
+        await SubmitCodeAsync(cut, "123456");
+
+        await cut.WaitForAssertionAsync(() => cut.Find("[role='alert']").TextContent.Should().Contain(message));
+        cut.FindAll(CodeField).Should().BeEmpty("the code was spent, so trying again could only fail");
+        cut.FindAll("a[href='/login']").Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ALateAnswerToTheAttemptBefore_LeavesTheNewAttemptAlone()
+    {
+        var cut = await RenderAtTheCodeStepAsync();
+        var late = new TaskCompletionSource<Result<AuthenticationResponse>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _auth
+            .Setup(a => a.ExchangeOAuthCodeAsync("c-1", It.IsAny<string?>(), "000000", It.IsAny<CancellationToken>()))
+            .Returns(late.Task);
+        await cut.Find(CodeField).InputAsync("000000");
+        var submit = cut.Find("form").SubmitAsync();
+        var state = await _flowState.BeginAsync(Xunit.TestContext.Current.CancellationToken);
+        Navigation.NavigateTo($"/auth/oauth-complete?code=c-2&state={state}");
+        await cut.WaitForAssertionAsync(() => _exchanges.Should().HaveCount(2));
+        await cut.WaitForAssertionAsync(() => cut.FindAll(CodeField).Should().ContainSingle());
+        await cut.Find(CodeField).InputAsync("123456");
+
+        late.SetResult(Refused("Http.400", "The sign-in code is invalid or has expired.", Error.Validation));
+        await submit;
+
+        cut.FindAll("[role='alert']").Should().BeEmpty("the answer is about the attempt this page has left");
+        cut.Find(CodeField).GetAttribute("value").Should().Be("123456");
+        await cut.Find("form").SubmitAsync();
+        await cut.WaitForAssertionAsync(() => CurrentPathAndQuery.Should().Be("/"));
+        _exchanges[^1].Should().Be(("c-2", null, "123456"));
+    }
+
     // The words are the page's own; that they come from the language's own resources is not.
     [Theory]
     [InlineData("en")]

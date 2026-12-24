@@ -143,6 +143,19 @@ public sealed class AuthenticationServiceExternalSecondFactorCodeTests
         VerifyNothingCounted(harness);
     }
 
+    [Fact]
+    public async Task ACodeForAnAccountWithoutASecondFactor_DoesNotClearItsCountedFailures()
+    {
+        var (harness, twoFactor, user) = Arrange();
+        ArrangeNotEnrolled(twoFactor);
+
+        await harness.Sut.SignInExternallyAsync(user, TotpCode);
+
+        // Any typed text would do, so it must not wipe the count of someone guessing the password.
+        harness.LoginProtection.Verify(
+            x => x.ResetFailedAttemptsAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     // == Controls: these hold before and after ==
     [Fact]
     public async Task Control_WithoutASecondFactor_TheSessionRecordsTheCallersAddressAndUserAgent()

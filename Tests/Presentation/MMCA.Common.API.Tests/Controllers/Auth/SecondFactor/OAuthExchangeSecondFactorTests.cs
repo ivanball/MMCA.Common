@@ -232,6 +232,76 @@ public sealed class OAuthExchangeSecondFactorTests : IDisposable
         AssertSignedIn(await _harness.ExchangeAsync(code, Right));
     }
 
+    [Theory]
+    [InlineData(false, StatusCodes.Status500InternalServerError)]
+    [InlineData(true, StatusCodes.Status503ServiceUnavailable)]
+    public async Task AServerFault_KeepsTheAttempt_AndUsesUpNoTry(bool unavailable, int status)
+    {
+        var code = await _harness.StartAsync();
+        await PresentWrongCodesAsync(code, 4);
+        AnswerWithAServerFault(unavailable);
+        for (var i = 0; i < 6; i++)
+        {
+            AssertRefused(await _harness.ExchangeAsync(code, Right), status, "Test.StoreDown");
+        }
+
+        _harness.Answer = presented => Task.FromResult(_harness.DefaultAnswer(presented));
+        AssertSignedIn(await _harness.ExchangeAsync(code, Right));
+    }
+
+    [Theory]
+    [InlineData(false, StatusCodes.Status500InternalServerError)]
+    [InlineData(true, StatusCodes.Status503ServiceUnavailable)]
+    public async Task AServerFault_DoesNotMakeTheAttemptLastLonger(bool unavailable, int status)
+    {
+        var code = await _harness.StartAsync();
+        _harness.Clock.Advance(TimeSpan.FromMinutes(4));
+        AnswerWithAServerFault(unavailable);
+        AssertRefused(await _harness.ExchangeAsync(code, Right), status, "Test.StoreDown");
+        _harness.Clock.Advance(TimeSpan.FromSeconds(61));
+
+        _harness.Answer = presented => Task.FromResult(_harness.DefaultAnswer(presented));
+        AssertInvalidAttempt(await _harness.ExchangeAsync(code, Right));
+    }
+
+    // == A caller that wants more than its tries ==
+    [Fact]
+    public async Task AWrongCode_FromACallerThatHangsUp_StillUsesUpATry()
+    {
+        var code = await _harness.StartAsync();
+
+        for (var i = 0; i < 5; i++)
+        {
+            await ExchangeAndHangUpAsync(code, Wrong);
+        }
+
+        _harness.CallsWithACode.Should().HaveCount(5);
+        AssertInvalidAttempt(await _harness.ExchangeAsync(code, Right));
+    }
+
+    [Fact]
+    public async Task TheRightCode_FromACallerThatHangsUp_StillSpendsTheAttempt()
+    {
+        var code = await _harness.StartAsync();
+
+        await ExchangeAndHangUpAsync(code, Right);
+
+        AssertInvalidAttempt(await _harness.ExchangeAsync(code, Right));
+        _harness.CallsWithACode.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ACodeSentForASignInThatNeedsNone_IsIgnored_AndTheTokensAreHandedOutOnce()
+    {
+        _harness.Answer = _ => Task.FromResult(Result.Success(_harness.TokenPair));
+        var code = await _harness.StartAsync();
+
+        AssertSignedIn(await _harness.ExchangeAsync(code, Wrong));
+
+        AssertInvalidAttempt(await _harness.ExchangeAsync(code, Right));
+        _harness.CallsWithACode.Should().BeEmpty("the account signed in at the completion, so no code reaches it");
+    }
+
     // == The proof key ==
     [Fact]
     public async Task AProofKeyFlow_WithItsVerifierOnBothCalls_SignsIn()
@@ -296,6 +366,33 @@ public sealed class OAuthExchangeSecondFactorTests : IDisposable
         var answer = await _harness.ExchangeAsync(code);
 
         answer.Result.IsSuccess.Should().Be(redeemed);
+    }
+
+    private void AnswerWithAServerFault(bool unavailable) =>
+        _harness.Answer = _ => Task.FromResult(Result.Failure<AuthenticationResponse>(unavailable
+            ? Error.Unavailable("Test.StoreDown", "The store is down.")
+            : Error.Unexpected("Test.StoreDown", "The store is down.")));
+
+    // The caller goes away once the account has answered. Whether the call still produces an answer that
+    // nobody reads is not the point; what it leaves on the server is.
+    private async Task ExchangeAndHangUpAsync(string code, string twoFactorCode)
+    {
+        using var request = new CancellationTokenSource();
+        _harness.Answer = async presented =>
+        {
+            await request.CancelAsync();
+            return _harness.DefaultAnswer(presented);
+        };
+        try
+        {
+            await _harness.ExchangeAsync(code, twoFactorCode, requestAborted: request.Token);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            // An abandoned request may end this way.
+        }
+
+        _harness.Answer = presented => Task.FromResult(_harness.DefaultAnswer(presented));
     }
 
     private Task<string> StartNativeAsync() =>

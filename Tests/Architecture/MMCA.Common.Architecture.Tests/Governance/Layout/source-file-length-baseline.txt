@@ -33,7 +33,7 @@
 667 Source/Hosting/MMCA.Common.Testing/Conformance/OpenApiBreakingChangeDetector.cs
 480 Source/Presentation/MMCA.Common.API/Controllers/AuthControllerBase.cs
 744 Source/Presentation/MMCA.Common.API/Controllers/EntityControllerBase.cs
-515 Source/Presentation/MMCA.Common.API/Controllers/OAuthControllerBase.cs
+446 Source/Presentation/MMCA.Common.API/Controllers/OAuthControllerBase.cs
 621 Source/Presentation/MMCA.Common.API/Idempotency/IdempotencyFilter.cs
 531 Source/Presentation/MMCA.Common.API/Startup/WebApplicationBuilderExtensions.RateLimiting.cs
 562 Source/Presentation/MMCA.Common.UI.Maui/Capabilities/DeviceStorage/MauiLocalCacheStore.cs
