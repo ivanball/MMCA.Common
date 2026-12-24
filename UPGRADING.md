@@ -34,8 +34,56 @@ The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the
 
 ## [Unreleased]
 
-Nothing here fails to compile. Three gates can turn red: the OpenAPI documents, the controller rule and
-the registration snapshot.
+The compiler finds the signature changes of the outside sign-in and of the token freshness check. Three gates
+can turn red: the OpenAPI documents, the controller rule and the registration snapshot.
+
+### Outside sign-in with a second factor
+
+**Breaking:** an outside sign-in (Google, Apple, GitHub, OIDC) of an account with a second factor asks for the
+code on `/auth/oauth-complete` and signs in with it. The three strings are required, so every call names them.
+
+| Old | New |
+| --- | --- |
+| `IAuthenticationService.ExternalLoginAsync(string loginProvider, string providerKey, string email, string firstName, string lastName, bool emailVerified, CancellationToken cancellationToken = default)` | `ExternalLoginAsync(string loginProvider, string providerKey, string email, string firstName, string lastName, bool emailVerified, string? twoFactorCode, string? ipAddress, string? userAgent, CancellationToken cancellationToken = default)` |
+| `AuthenticationServiceBase<TUser>.ExternalLoginAsync` (abstract) | the same new signature |
+| `AuthenticationServiceBase<TUser>.IssueTokensAsync(TUser user, string? ipAddress = null, string? userAgent = null, CancellationToken cancellationToken = default)` | `IssueTokensAsync(TUser user, string? twoFactorCode, string? ipAddress, string? userAgent, CancellationToken cancellationToken = default)` |
+| `IAuthUIService.ExchangeOAuthCodeAsync(string code, string? codeVerifier, CancellationToken cancellationToken = default)`, and the same on `AuthUIService` | `ExchangeOAuthCodeAsync(string code, string? codeVerifier, string? twoFactorCode, CancellationToken cancellationToken = default)` |
+
+**Mechanical fix.**
+
+1. Change the `ExternalLoginAsync` override to the new signature and pass the three new values on wherever it
+   issues tokens. Do not answer the second factor yourself: `IssueTokensAsync` runs the challenge, the lockout
+   check and the wrong-code count, and records the address and the user agent on the session.
+
+   ```csharp
+   return await IssueTokensAsync(user, twoFactorCode, ipAddress, userAgent, cancellationToken);
+   ```
+
+2. Return the errors of `IssueTokensAsync` unchanged. The completion waits for a code only when
+   `Authentication.TwoFactorRequired` is the one error of the refusal.
+3. Keep the account checks (a deactivated account, for example) in `ExternalLoginAsync`. It runs again, with the
+   same identity, when the user sends the code.
+4. A call of `IssueTokensAsync` outside an outside sign-in passes `twoFactorCode: null` and its caller's address
+   and user agent.
+5. A test double or a page of your own that calls `ExchangeOAuthCodeAsync` passes `twoFactorCode`, `null` on the
+   first call.
+
+An app that built its own code step for outside sign-ins can drop it. The completion no longer redirects to
+`/login?error=Authentication.TwoFactorRequired`, so a page that reacted to that address is not reached any more.
+
+### Token freshness on a given clock
+
+**Breaking:** the check has no overload without a clock.
+
+| Old | New |
+| --- | --- |
+| `JwtTokenInfo.IsFresh(string? token, TimeSpan skew)` | `JwtTokenInfo.IsFresh(string? token, TimeSpan skew, TimeProvider timeProvider)` |
+
+**Mechanical fix.** Pass the `TimeProvider` the class was given, or `TimeProvider.System`.
+`SecureStoreTokenStorageService`, `ApiUserPreferenceReader`, `ApiUserPreferenceWriter` and
+`JwtAuthenticationStateProvider` take an optional `TimeProvider` as their last constructor argument, so a call that
+constructs one keeps compiling. A test that registers a fixed `TimeProvider` in a UI host now decides with it
+whether a token is still good.
 
 ### Notification routes only where notifications are hosted
 
