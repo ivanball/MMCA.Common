@@ -8,10 +8,9 @@ public abstract partial class DataGridListPageBase<TDto>
         if (_disposed)
             return;
 
-        _disposed = true;
-
-        _persistenceSubscription?.Dispose();
-        UnsubscribeLocationChanged();
+        // The renderer calls only this method on an IAsyncDisposable component, so a page's own
+        // Dispose(bool) override runs from here.
+        Dispose(true);
 
         await ReleaseScrollTrackingAsync();
 
@@ -26,8 +25,6 @@ public abstract partial class DataGridListPageBase<TDto>
             // Best-effort: JS interop may fail during app shutdown
         }
 
-        await (_cts?.CancelAsync() ?? Task.CompletedTask);
-        _cts?.Dispose();
         GC.SuppressFinalize(this);
     }
 

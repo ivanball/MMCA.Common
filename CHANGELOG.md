@@ -42,6 +42,7 @@ An architecture release. It removes second ways to do the same thing, so several
 - **A failed rollback no longer lets a retry commit both attempts** (MMCA.Common.Infrastructure). When a unit spans several databases and one rollback threw, the others kept their transactions open.
 - **The offline queue keeps a write whose first attempt is still running** (MMCA.Common.UI). It took the 409 as final and dropped the write.
 - **`fields=` works for an entity with value objects or without a parameterless constructor** (MMCA.Common.Application). It answered 500.
+- **A list page's own `Dispose(bool)` runs** (MMCA.Common.UI). `DataGridListPageBase.DisposeAsync`, the only method the renderer calls, skipped it.
 - **A handler that overrides no `MutateAsync` no longer compiles** (MMCA.Common.Application). It threw on its first request.
 
 ## [1.352.0] - 2026-12-23
