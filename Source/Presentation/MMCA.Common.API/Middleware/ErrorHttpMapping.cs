@@ -1,15 +1,18 @@
 using System.Collections.Frozen;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.API.Localization;
 using MMCA.Common.Shared.Abstractions;
+using MMCA.Common.Shared.Resilience;
 
 namespace MMCA.Common.API.Middleware;
 
 /// <summary>
 /// Shared mapping from domain <see cref="ErrorType"/> values to HTTP status codes and RFC 9457
 /// Problem Details responses. Centralizes the error-to-HTTP translation so that
-/// <see cref="Controllers.ApiControllerBase"/> and <see cref="UnhandledResultFailureFilter"/>
-/// stay consistent without duplicating the mapping dictionary.
+/// <see cref="Controllers.ApiControllerBase"/>, <see cref="Controllers.OAuthControllerBase"/> and
+/// <see cref="UnhandledResultFailureFilter"/> stay consistent without duplicating the mapping dictionary.
 /// </summary>
 internal static class ErrorHttpMapping
 {
@@ -53,6 +56,66 @@ internal static class ErrorHttpMapping
     /// <returns>The HTTP status code of the highest-ranked error type present.</returns>
     internal static int GetStatusCode(IReadOnlyList<Error> errors) =>
         GetStatusCode(ErrorTypeSeverity.MostSevere(errors).Type);
+
+    /// <summary>
+    /// Builds the whole Problem Details answer of a failed result: the status of the most severe error,
+    /// never of the first one, every error in the "errors" extension, and the <c>Retry-After</c> header
+    /// when the failure knows how long it lasts.
+    /// </summary>
+    /// <param name="httpContext">The request being answered: its services localize, its response takes the header.</param>
+    /// <param name="errors">The errors carried by the failed result. Must not be empty.</param>
+    /// <returns>The answer.</returns>
+    internal static ObjectResult BuildFailure(HttpContext httpContext, IReadOnlyList<Error> errors)
+    {
+        var statusCode = GetStatusCode(errors);
+        var problemDetails = new ProblemDetails
+        {
+            Status = statusCode,
+            Title = "Operation failed",
+            Detail = "One or more errors occurred."
+        };
+
+        var localizer = httpContext.RequestServices?.GetService<IErrorLocalizer>();
+        problemDetails.Extensions["errors"] = BuildErrorsExtension(errors, localizer);
+
+        SetRetryAfter(httpContext.Response, statusCode, errors);
+
+        return new ObjectResult(problemDetails) { StatusCode = statusCode };
+    }
+
+    /// <summary>
+    /// A 429 whose <see cref="ErrorType.TooManyRequests"/> errors, or a 503 whose
+    /// <see cref="ErrorType.Unavailable"/> errors, know how long the refusal lasts
+    /// (<see cref="Error.RetryAfter"/>) answers with a <c>Retry-After</c> header, in the same whole,
+    /// rounded-up seconds the rate limiters send (<see cref="RetryAfterHeader.Format"/>), so a client
+    /// waits out a sign-in lockout or a dependency outage instead of guessing. With several, the
+    /// longest wins: retrying before it would only be refused again. Any other status, or a 429 or
+    /// 503 that carries no hint, sends no header.
+    /// </summary>
+    private static void SetRetryAfter(HttpResponse response, int statusCode, IReadOnlyList<Error> errors)
+    {
+        ErrorType hintedType;
+        if (statusCode == StatusCodes.Status429TooManyRequests)
+        {
+            hintedType = ErrorType.TooManyRequests;
+        }
+        else if (statusCode == StatusCodes.Status503ServiceUnavailable)
+        {
+            hintedType = ErrorType.Unavailable;
+        }
+        else
+        {
+            return;
+        }
+
+        var retryAfter = errors
+            .Where(e => e.Type == hintedType && e.RetryAfter is not null)
+            .Max(static e => e.RetryAfter);
+        if (retryAfter is { } delay && delay > TimeSpan.Zero)
+        {
+            response.Headers.RetryAfter = RetryAfterHeader.Format(delay);
+        }
+    }
 
     /// <summary>
     /// Builds the "errors" extension array used in Problem Details responses. Each error is

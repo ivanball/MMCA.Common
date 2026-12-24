@@ -235,6 +235,9 @@ internal sealed class PasskeyTestAuthenticationService(PasskeyTestUsers users, I
         string firstName,
         string lastName,
         bool emailVerified,
+        string? twoFactorCode,
+        string? ipAddress,
+        string? userAgent,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 

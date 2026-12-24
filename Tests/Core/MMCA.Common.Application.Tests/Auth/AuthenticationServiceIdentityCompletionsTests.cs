@@ -434,6 +434,9 @@ public sealed class ConfirmableAuthenticationService(
         string firstName,
         string lastName,
         bool emailVerified,
+        string? twoFactorCode,
+        string? ipAddress,
+        string? userAgent,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 

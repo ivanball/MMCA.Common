@@ -2,13 +2,17 @@ namespace MMCA.Common.Testing.Architecture;
 
 /// <summary>
 /// Presentation fitness functions: controllers are thin and sealed, never reach Infrastructure or EF
-/// Core directly, and inherit the framework <c>ApiControllerBase</c> for consistent Result → HTTP mapping.
+/// Core directly, and inherit a framework controller base: <c>ApiControllerBase</c> for consistent Result →
+/// HTTP mapping, or one that owns its responses (<c>OAuthControllerBase</c>, <c>ServiceInfoControllerBase</c>).
 /// </summary>
 public abstract class ControllerConventionTestsBase
 {
     protected abstract IArchitectureMap Map { get; }
 
-    /// <summary>Controllers (by full name) that legitimately bypass <c>ApiControllerBase</c> (e.g. webhook endpoints).</summary>
+    /// <summary>
+    /// Controllers (by full name) that legitimately bypass every framework controller base (e.g. webhook
+    /// endpoints). An entry for a controller on any framework base, or for none at all, fails as stale.
+    /// </summary>
     protected virtual IEnumerable<string> ControllersExemptFromApiControllerBase => [];
 
     [Fact]

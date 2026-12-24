@@ -65,6 +65,23 @@ public class JwtAuthenticationStateProviderTests
         state.User.Identity!.IsAuthenticated.Should().BeFalse();
     }
 
+    // The given clock decides, not the machine's: one start lies years behind it and one years ahead.
+    [Theory]
+    [InlineData(2020)]
+    [InlineData(2060)]
+    public async Task GetAuthenticationStateAsync_OnceTheGivenClockPassesTheTokensEnd_ReturnsAnonymous(int year)
+    {
+        var start = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(start);
+        _tokenStorage.Setup(t => t.GetAccessTokenAsync()).ReturnsAsync(GenerateToken(start.UtcDateTime.AddMinutes(15)));
+        var sut = new JwtAuthenticationStateProvider(_tokenStorage.Object, timeProvider: clock);
+
+        (await sut.GetAuthenticationStateAsync()).User.Identity!.IsAuthenticated.Should().BeTrue();
+
+        clock.Advance(TimeSpan.FromMinutes(16));
+        (await sut.GetAuthenticationStateAsync()).User.Identity!.IsAuthenticated.Should().BeFalse();
+    }
+
     [Fact]
     public async Task GetAuthenticationStateAsync_WithValidToken_ReturnsAuthenticated()
     {

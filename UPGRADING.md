@@ -32,6 +32,138 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [1.354.0] - 2026-12-24
+
+The compiler finds the signature changes of the outside sign-in and of the token freshness check. Three gates
+can turn red: the OpenAPI documents, the controller rule and the registration snapshot. Nothing reports the last
+section: with tenancy on, read it for every event handler that opens its own scope.
+
+### Outside sign-in with a second factor
+
+**Breaking:** an outside sign-in (Google, Apple, GitHub, OIDC) of an account with a second factor asks for the
+code on `/auth/oauth-complete` and signs in with it. The three strings are required, so every call names them.
+
+| Old | New |
+| --- | --- |
+| `IAuthenticationService.ExternalLoginAsync(string loginProvider, string providerKey, string email, string firstName, string lastName, bool emailVerified, CancellationToken cancellationToken = default)` | `ExternalLoginAsync(string loginProvider, string providerKey, string email, string firstName, string lastName, bool emailVerified, string? twoFactorCode, string? ipAddress, string? userAgent, CancellationToken cancellationToken = default)` |
+| `AuthenticationServiceBase<TUser>.ExternalLoginAsync` (abstract) | the same new signature |
+| `AuthenticationServiceBase<TUser>.IssueTokensAsync(TUser user, string? ipAddress = null, string? userAgent = null, CancellationToken cancellationToken = default)` | `IssueTokensAsync(TUser user, string? twoFactorCode, string? ipAddress, string? userAgent, CancellationToken cancellationToken = default)` |
+| `IAuthUIService.ExchangeOAuthCodeAsync(string code, string? codeVerifier, CancellationToken cancellationToken = default)`, and the same on `AuthUIService` | `ExchangeOAuthCodeAsync(string code, string? codeVerifier, string? twoFactorCode, CancellationToken cancellationToken = default)` |
+
+**Mechanical fix.**
+
+1. Change the `ExternalLoginAsync` override to the new signature and pass the three new values on wherever it
+   issues tokens. Do not answer the second factor yourself: `IssueTokensAsync` runs the challenge, the lockout
+   check and the wrong-code count, and records the address and the user agent on the session.
+
+   ```csharp
+   return await IssueTokensAsync(user, twoFactorCode, ipAddress, userAgent, cancellationToken);
+   ```
+
+2. Return the errors of `IssueTokensAsync` unchanged. The completion waits for a code only when
+   `Authentication.TwoFactorRequired` is the one error of the refusal.
+3. Keep the account checks (a deactivated account, for example) in `ExternalLoginAsync`. It runs again, with the
+   same identity, when the user sends the code.
+4. A call of `IssueTokensAsync` outside an outside sign-in passes `twoFactorCode: null` and its caller's address
+   and user agent.
+5. A test double or a page of your own that calls `ExchangeOAuthCodeAsync` passes `twoFactorCode`, `null` on the
+   first call.
+
+An app that built its own code step for outside sign-ins can drop it. The completion no longer redirects to
+`/login?error=Authentication.TwoFactorRequired`, so a page that reacted to that address is not reached any more.
+
+### Token freshness on a given clock
+
+**Breaking:** the check has no overload without a clock.
+
+| Old | New |
+| --- | --- |
+| `JwtTokenInfo.IsFresh(string? token, TimeSpan skew)` | `JwtTokenInfo.IsFresh(string? token, TimeSpan skew, TimeProvider timeProvider)` |
+
+**Mechanical fix.** Pass the `TimeProvider` the class was given, or `TimeProvider.System`.
+`SecureStoreTokenStorageService`, `ApiUserPreferenceReader`, `ApiUserPreferenceWriter` and
+`JwtAuthenticationStateProvider` take an optional `TimeProvider` as their last constructor argument, so a call that
+constructs one keeps compiling. A test that registers a fixed `TimeProvider` in a UI host now decides with it
+whether a token is still good.
+
+### Notification routes only where notifications are hosted
+
+**Breaking:** a host built with `AddAPI` serves each of the framework's notification controllers only when it
+registered the services that controller takes.
+
+| Routes | Served when the host registered |
+| --- | --- |
+| `Notifications/Inbox` and below | the four inbox handlers (`AddNotificationApplicationServices`) |
+| `Notifications` (send, history) | the send and history handlers (`AddNotificationApplicationServices`) |
+| `Notifications/Devices` | an `IPushDeviceRegistrar`; `AddInfrastructure` registers an inert one, so nothing changes there |
+
+In any other host the routes answer 404 and are absent from its OpenAPI document.
+
+**Mechanical fix.** Regenerate the committed OpenAPI document and the breaking-change baseline of every host
+without notifications: the inbox and sender paths disappear. A host that should serve them calls
+`AddNotificationApplicationServices`, before or after `AddAPI`.
+
+### Exemptions for framework controller bases are stale
+
+**Breaking (build gate):** `ControllerConventionTestsBase` accepts a controller on any base in
+`MMCA.Common.API.Controllers`, so no exemption is needed for one.
+
+| Failure line | Fix |
+| --- | --- |
+| `every ControllersExemptFromApiControllerBase entry must name a module controller that bypasses ...` followed by the entries | delete each listed entry, typically the app's `OAuthController` and `ServiceInfoController` |
+| `controllers must inherit ApiControllerBase/EntityControllerBase ...` for a controller on a base of the app's own | derive that base from a framework one; a matching name is not enough |
+
+### Registration snapshots refuse a captured scoped service
+
+**Breaking (build gate):** `RegistrationGraphSnapshot.Capture` and `CaptureText` throw
+`InvalidOperationException` when a singleton's constructor ends up with a scoped service.
+
+| Failure line | Fix |
+| --- | --- |
+| `singleton <handler> holds scoped <service>` | take `IServiceScopeFactory` and open a scope per call, or register the singleton as scoped |
+
+### An event handler's own scope has the saver's tenant
+
+**Breaking:** a scope that a handler opens with `CreateScope()` or `CreateAsyncScope()`, and the scope that
+`ScopedIntegrationEventHandlerBase` or `ProcessDomainEventHandlerBase` hands to it, now starts with the tenant and
+the correlation id of the scope that saved or published, when the event is handled in the process that raised it.
+Outbox, broker and internal-command deliveries already did this. With tenancy off only the correlation id changes.
+
+With tenancy on, and a saver that has a tenant:
+
+| In the handler's own scope | Before, during a web request | Now |
+| --- | --- | --- |
+| reads of tenant-owned rows | none | the saver's tenant's rows |
+| writes of tenant-owned rows | refused | stamped with the saver's tenant |
+| a tenant with its own database | the shared database | the tenant's database |
+| live message to a user | reached nobody | reaches that user in the tenant |
+| `BroadcastAsync` | reached the connections of every tenant | reaches the tenant's connections |
+| webhooks | subscriptions with no tenant | the tenant's subscriptions |
+| `SetAllTenants()`, or `SetTenant` with another tenant | worked | throws `InvalidOperationException` |
+
+A saver with no tenant, or one that declared all tenants, still hands down no tenant.
+
+**Mechanical fix.** Search the event handlers for `SetAllTenants` and `SetTenant`. A `SetTenant` with the saver's own
+tenant can stay or go. For another tenant, or for all of them, open the scope with `CreateTenantScope`:
+
+```csharp
+// using MMCA.Common.Infrastructure.Persistence.DataSources;
+var source = DataSourceKey.Default(DataSource.SQLServer);
+
+// one other tenant
+using var other = scopeFactory.CreateTenantScope(new TenantDataSourceTarget(source, "globex"));
+
+// all tenants of the shared database
+using var all = scopeFactory.CreateTenantScope(new TenantDataSourceTarget(source, TenantId: null));
+all.ServiceProvider.GetRequiredService<ITenantContext>().SetAllTenants();
+```
+
+The source only describes the target: the scope opens no database by itself. A tenant with its own database is not
+in the shared one, so it needs a scope of its own (`TenantDataSourceTargets.Expand` lists them). The method is in
+`MMCA.Common.Infrastructure`, which an Application project may not reference: put such a handler in the module's
+Infrastructure project, or the work behind an interface that is implemented there. A handler that broadcasts to every
+tenant on purpose does it from such a scope too.
+
 ## [1.353.0] - 2026-12-23
 
 Second ways to do the same thing are gone. The compiler finds every place but three: the test of

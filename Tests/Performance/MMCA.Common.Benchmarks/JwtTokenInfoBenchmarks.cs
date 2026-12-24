@@ -40,5 +40,5 @@ public class JwtTokenInfoBenchmarks
 
     /// <summary>Production path: the exp claim read straight from the payload.</summary>
     [Benchmark]
-    public bool IsFresh_ExpClaimOnly() => JwtTokenInfo.IsFresh(_token, Skew);
+    public bool IsFresh_ExpClaimOnly() => JwtTokenInfo.IsFresh(_token, Skew, TimeProvider.System);
 }

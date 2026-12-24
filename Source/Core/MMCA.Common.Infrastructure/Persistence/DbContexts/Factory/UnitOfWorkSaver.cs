@@ -10,20 +10,13 @@ using MMCA.Common.Infrastructure.Persistence.Interceptors;
 namespace MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 
 /// <summary>
-/// Saves every context of a scope as one unit of work: the bounded save loop, the per-table rounds of
+/// Saves every context of a scope as one unit of work: the order of the saves, the per-table rounds of
 /// an explicit-key insert, and the check that nothing was left unsaved.
 /// </summary>
 /// <param name="contexts">The scope's contexts.</param>
 /// <param name="currentUserService">Supplies the user id used for audit stamps on save.</param>
 internal sealed class UnitOfWorkSaver(ScopedContextSet contexts, ICurrentUserService currentUserService)
 {
-    /// <summary>
-    /// Bound on the save re-loop in <see cref="SaveChangesAsync"/>. Two passes cover the realistic
-    /// case (a handler touching one further source); the third is slack before giving up rather
-    /// than spinning.
-    /// </summary>
-    private const int MaxSavePasses = 3;
-
     /// <summary>
     /// When <see langword="true"/>, <see cref="SaveChangesAsync"/> lets each context's engine find
     /// the Added entities carrying explicit store-generated key values and switch its explicit-key
@@ -45,32 +38,24 @@ internal sealed class UnitOfWorkSaver(ScopedContextSet contexts, ICurrentUserSer
         var result = 0;
         var saved = new HashSet<ApplicationDbContext>();
 
-        // Snapshot before iterating: saving dispatches domain events in-process, and a handler that
-        // resolves a repository for a source not yet materialized calls GetDbContext, which adds to
-        // the set mid-enumeration. Re-loop so a context created that way is still saved; the
-        // bound stops a handler that keeps creating work from looping forever.
-        for (var pass = 0; pass < MaxSavePasses; pass++)
+        // The next context is picked from a fresh snapshot each time: saving dispatches domain events
+        // in-process, and a handler that resolves a repository for a source not yet materialized calls
+        // GetDbContext, which adds to the set. A context added that way is still saved, and before one
+        // that holds an inbox row (SnapshotInWriteOrder). Each context is saved once and a scope has at
+        // most one per source, so the loop ends.
+        while (contexts.SnapshotInWriteOrder().Select(entry => entry.Value).FirstOrDefault(c => !saved.Contains(c)) is { } context)
         {
-            var pending = contexts.Snapshot().Where(c => !saved.Contains(c)).ToArray();
-            if (pending.Length == 0)
-                break;
+            saved.Add(context);
 
-            foreach (var context in pending)
-            {
-                saved.Add(context);
-
-                result += explicitKeyInsertRequested && context.Engine.ExplicitKeyInsert is { } dialect
-                    ? await SaveWithExplicitKeyInsertAsync(context, dialect, cancellationToken).ConfigureAwait(false)
-                    : await context.SaveChangesAsync(currentUserService.UserId, cancellationToken).ConfigureAwait(false);
-            }
+            result += explicitKeyInsertRequested && context.Engine.ExplicitKeyInsert is { } dialect
+                ? await SaveWithExplicitKeyInsertAsync(context, dialect, cancellationToken).ConfigureAwait(false)
+                : await context.SaveChangesAsync(currentUserService.UserId, cancellationToken).ConfigureAwait(false);
         }
 
         // Every cached context must be clean by the time the unit of work returns; anything still
-        // tracked here is silently lost. The assertion reads the change tracker rather than the
-        // saved set because both loss shapes must be caught: a context materialized past the pass
-        // bound (never in the set) AND a handler mutating an already-saved context (in the set, yet
-        // dirty). Read-only contexts and the outbox finalizer leave nothing tracked, so a clean
-        // scope never trips this.
+        // tracked here is silently lost: a handler changed a context that was already saved.
+        // Read-only contexts and the outbox finalizer leave nothing tracked, so a clean scope never
+        // trips this.
         var unsaved = contexts.SnapshotEntries()
             .Where(entry => entry.Value.ChangeTracker.HasChanges())
             .Select(entry => entry.Key.ToString())
@@ -81,7 +66,7 @@ internal sealed class UnitOfWorkSaver(ScopedContextSet contexts, ICurrentUserSer
             throw new InvalidOperationException(
                 "The unit of work finished with unsaved changes still tracked on: "
                 + string.Join(", ", unsaved)
-                + ". A domain event handler mutated or materialized a context after the bounded save loop had finished; those changes would have been discarded.");
+                + ". A domain event handler changed a context that had already been saved; those changes would have been discarded.");
         }
 
         return result;
@@ -91,9 +76,9 @@ internal sealed class UnitOfWorkSaver(ScopedContextSet contexts, ICurrentUserSer
     internal int SaveChanges()
     {
         var result = 0;
-        // Snapshot: see the async overload. The sync path cannot dispatch in-process, but a
-        // handler is not the only thing that can materialize a context mid-loop.
-        foreach (var context in contexts.Snapshot())
+        // One snapshot in write order: the sync path dispatches nothing in-process, so no handler adds
+        // a context while the others are saved.
+        foreach (var (_, context) in contexts.SnapshotInWriteOrder())
             result += context.SaveChanges(currentUserService.UserId);
         return result;
     }

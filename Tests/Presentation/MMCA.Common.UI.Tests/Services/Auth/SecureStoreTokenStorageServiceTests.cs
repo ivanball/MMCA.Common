@@ -37,6 +37,25 @@ public sealed class SecureStoreTokenStorageServiceTests
         refresher.VerifyNoOtherCalls();
     }
 
+    [Theory]
+    [InlineData(2020)]
+    [InlineData(2060)]
+    public async Task GetAccessTokenAsync_OnceTheGivenClockPassesTheTokensEnd_RefreshesIt(int year)
+    {
+        var start = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(start);
+        var stored = CreateJwt(start.UtcDateTime.AddMinutes(15));
+        var store = new FakeSecureTokenStore(stored, StoredRefresh);
+        var refresher = SessionAwareRefresher(TokenAcquisition.Acquired("renewed-token"));
+        using var sut = new SecureStoreTokenStorageService(store, refresher.Object, timeProvider: clock);
+
+        (await sut.GetAccessTokenAsync()).Should().Be(stored);
+        refresher.VerifyNoOtherCalls();
+
+        clock.Advance(TimeSpan.FromMinutes(16));
+        (await sut.GetAccessTokenAsync()).Should().Be("renewed-token");
+    }
+
     [Fact]
     public async Task GetAccessTokenAsync_WhenTheHeldSessionIsRefusedForGood_ClearsThePair_AndRaisesSessionEndedOnce()
     {

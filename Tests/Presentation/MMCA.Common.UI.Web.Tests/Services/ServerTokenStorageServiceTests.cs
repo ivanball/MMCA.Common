@@ -175,6 +175,23 @@ public sealed class ServerTokenStorageServiceTests : TokenStorageServiceTestsBas
             "a logout must not be undone by the token the connection request carried");
     }
 
+    [Theory]
+    [InlineData(2020)]
+    [InlineData(2060)]
+    public async Task GetAccessTokenAsync_OnHubConnection_TheGivenClockDecidesWhetherTheCookieIsStillGood(int year)
+    {
+        var start = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var clock = new ManualClock(start);
+        var cookieToken = CreateJwt(start.UtcDateTime.AddMinutes(15));
+        var (sut, mocks) = CreateServerSut(HubConnectionContext(cookieToken), timeProvider: clock);
+
+        (await sut.GetAccessTokenAsync()).Should().Be(cookieToken);
+        mocks.Refresher.Verify(r => r.AcquireAccessTokenAsync(It.IsAny<CancellationToken>()), Times.Never);
+
+        clock.Advance(TimeSpan.FromMinutes(16));
+        (await sut.GetAccessTokenAsync()).Should().Be("hydrated-token");
+    }
+
     [Fact]
     public async Task GetAccessTokenAsync_OnHubConnectionWithExpiredCookie_RehydratesInsteadOfReturningIt()
     {

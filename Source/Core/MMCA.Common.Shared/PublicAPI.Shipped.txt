@@ -357,6 +357,8 @@ MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.Deconstruct(out string
 MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.Equals(MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest other) -> bool
 MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.OAuthCodeExchangeRequest() -> void
 MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.OAuthCodeExchangeRequest(string! Code) -> void
+MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.TwoFactorCode.get -> string?
+MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.TwoFactorCode.init -> void
 MMCA.Common.Shared.Auth.Requests.RedeemSignInLinkRequest
 MMCA.Common.Shared.Auth.Requests.RedeemSignInLinkRequest.AcceptedTerms.get -> bool
 MMCA.Common.Shared.Auth.Requests.RedeemSignInLinkRequest.AcceptedTerms.init -> void

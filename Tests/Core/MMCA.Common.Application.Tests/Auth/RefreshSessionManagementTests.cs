@@ -570,6 +570,9 @@ public sealed class SessionAwareAuthenticationService(
         string firstName,
         string lastName,
         bool emailVerified,
+        string? twoFactorCode,
+        string? ipAddress,
+        string? userAgent,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 

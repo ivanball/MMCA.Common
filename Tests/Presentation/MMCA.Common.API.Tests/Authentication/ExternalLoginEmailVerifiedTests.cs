@@ -147,9 +147,12 @@ public sealed class ExternalLoginEmailVerifiedTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<bool>(),
+                It.IsAny<string?>(),
+                It.IsAny<string?>(),
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<string, string, string, string, string, bool, CancellationToken>(
-                (_, _, _, _, _, emailVerified, _) => captured = emailVerified)
+            .Callback<string, string, string, string, string, bool, string?, string?, string?, CancellationToken>(
+                (_, _, _, _, _, emailVerified, _, _, _, _) => captured = emailVerified)
             .ReturnsAsync(Result.Failure<AuthenticationResponse>(Error.Validation("Test.Stop", "stop here")));
 
         var httpAuth = new Mock<AspNetAuthenticationService>();

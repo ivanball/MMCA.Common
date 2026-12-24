@@ -1,4 +1,5 @@
 using System.Globalization;
+using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Services.Filtering;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Domain.Interfaces;
@@ -11,7 +12,7 @@ namespace MMCA.Common.Application.Services.Query;
 /// <content>
 /// The keyset reads (the page by cursor and the change feed) and their request handling: validation of
 /// the sort column and the filter dictionary, and the translation of both from DTO names to the entity
-/// property paths the repository reads.
+/// property paths the repository reads. The validation is the list read's too.
 /// </content>
 public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>
 {
@@ -115,8 +116,71 @@ public partial class EntityQueryService<TEntity, TEntityDTO, TIdentifierType>
     /// </summary>
     private Result ValidateKeysetRequest(KeysetPageRequest request) =>
         Result.Combine(
-            QueryFieldService.ValidateSortColumn<TEntity>(request.SortColumn, PropertyMap, FieldContract),
-            QueryFilterService.ValidateFilters<TEntity>(ToFilterDictionary(request.Filters), PropertyMap, FieldContract));
+            ValidateSortColumn(request.SortColumn),
+            ValidateFilters(ToFilterDictionary(request.Filters)));
+
+    /// <summary>
+    /// Validates a client's sort column: one name, part of <see cref="FieldContract"/>, and stored by
+    /// the database. An entry of <see cref="DTOToEntityPropertyMap"/> is server-written and trusted.
+    /// </summary>
+    private Result ValidateSortColumn(string? sortColumn)
+    {
+        var validation = QueryFieldService.ValidateSortColumn<TEntity>(sortColumn, PropertyMap, FieldContract);
+        return string.IsNullOrWhiteSpace(sortColumn) || PropertyMap.ContainsKey(sortColumn.Trim())
+            ? validation
+            : RequireColumn(sortColumn.Trim(), validation);
+    }
+
+    /// <summary>
+    /// Adds the refusal of a member the database does not store (calculated, ignored, a collection, a
+    /// whole owned value object) to a name that is valid otherwise. No query can be translated for it
+    /// and the caller named it, so it is the error of an unknown field, not a server error. A
+    /// repository that does not know (<see cref="IReadRepository{TEntity, TIdentifierType}.HasNoColumn"/>)
+    /// refuses nothing.
+    /// </summary>
+    private Result RequireColumn(string property, Result validation) =>
+        validation.IsSuccess && Repository.HasNoColumn(property)
+            ? Result.Failure(Error.InvalidEntityField with
+            {
+                Message = $"Field '{property}' of type '{typeof(TEntity).Name}' is not stored in the database, so it cannot be queried.",
+                Target = typeof(TEntity).Name,
+            })
+            : validation;
+
+    /// <summary>
+    /// Validates a client's filters. A filter on a member the database does not store gets the error of
+    /// an unknown property, and only that one; the other filters are validated as usual. The repository is
+    /// asked only about a name the contract admits: any other is refused without it.
+    /// </summary>
+    private Result ValidateFilters(Dictionary<string, (string Operator, string Value)>? filters)
+    {
+        // Over the cap the request is refused as a whole, before any name is resolved.
+        if (filters is null or { Count: 0 or > QueryFilterService.MaxFilters })
+            return QueryFilterService.ValidateFilters<TEntity>(filters, PropertyMap, FieldContract);
+
+        var stored = new Dictionary<string, (string Operator, string Value)>(filters.Count, StringComparer.Ordinal);
+        List<Error> errors = [];
+        foreach (var (key, filter) in filters)
+        {
+            var property = QueryFilterKeys.PropertyOf(key);
+            if (PropertyMap.ContainsKey(property)
+                || FieldContract?.AllowsClientKey(property) == false
+                || !Repository.HasNoColumn(property))
+            {
+                stored.Add(key, filter);
+                continue;
+            }
+
+            errors.Add(Error.Validation(
+                "Filter.Property.NotFound",
+                $"Filter property '{property}' is not filterable on type '{typeof(TEntity).Name}'.",
+                source: nameof(ValidateFilters),
+                target: typeof(TEntity).Name));
+        }
+
+        errors.AddRange(QueryFilterService.ValidateFilters<TEntity>(stored, PropertyMap, FieldContract).Errors);
+        return errors.Count == 0 ? Result.Success() : Result.Failure(errors);
+    }
 
     /// <summary>
     /// Rewrites a validated keyset request in entity terms: a sort column or filter key found in

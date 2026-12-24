@@ -46,6 +46,7 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
     private readonly ListPageStateService? _listPageState;
     private readonly IIdentityTransitionParticipant[] _participants;
     private readonly ILogger<JwtAuthenticationStateProvider>? _logger;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="JwtAuthenticationStateProvider"/> class.
@@ -62,17 +63,20 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
     /// (<see cref="IIdentityTransitionParticipant"/>). <see langword="null"/> runs none.
     /// </param>
     /// <param name="logger">Optional logger for a participant that failed.</param>
+    /// <param name="timeProvider">The clock the token's expiry is compared against; <see cref="TimeProvider.System"/> when null.</param>
     public JwtAuthenticationStateProvider(
         ITokenStorageService tokenStorageService,
         ListPageStateService? listPageState = null,
         IEnumerable<IIdentityTransitionParticipant>? participants = null,
-        ILogger<JwtAuthenticationStateProvider>? logger = null)
+        ILogger<JwtAuthenticationStateProvider>? logger = null,
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(tokenStorageService);
         _tokenStorageService = tokenStorageService;
         _listPageState = listPageState;
         _participants = participants is null ? [] : [.. participants];
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
 
         // Same DI scope and lifetime as the storage, so the subscription never outlives either.
         if (tokenStorageService is ISessionAwareTokenStorage sessionAware)
@@ -104,7 +108,7 @@ public sealed class JwtAuthenticationStateProvider : AuthenticationStateProvider
             }
 
             var jwtToken = handler.ReadJwtToken(token);
-            if (jwtToken.ValidTo < DateTime.UtcNow)
+            if (jwtToken.ValidTo < _timeProvider.GetUtcNow().UtcDateTime)
             {
                 return AnonymousState;
             }

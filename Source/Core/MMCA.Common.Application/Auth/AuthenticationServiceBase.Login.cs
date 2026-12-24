@@ -114,7 +114,7 @@ public abstract partial class AuthenticationServiceBase<TUser>
                 Result.Failure<AuthenticationResponse>(confirmationResult.Errors));
         }
 
-        var secondFactor = await ChallengeSecondFactorCountingFailuresAsync(untracked.Id, request, ipAddress, cancellationToken)
+        var secondFactor = await ChallengeSecondFactorCountingFailuresAsync(untracked.Id, request.Email, request.TwoFactorCode, ipAddress, cancellationToken)
             .ConfigureAwait(false);
         if (secondFactor.IsFailure)
         {

@@ -19,6 +19,9 @@ MMCA.Common.Testing.UI.BunitComponentTestBase.RenderUnderTest<TComponent>(System
 MMCA.Common.Testing.UI.BunitComponentTestBase.SetUser(System.Security.Claims.ClaimsPrincipal! principal) -> void
 MMCA.Common.Testing.UI.BunitInteractionExtensions
 MMCA.Common.Testing.UI.BunitInteractionExtensions.extension<TComponent>(Bunit.IRenderedComponent<TComponent>!)
+MMCA.Common.Testing.UI.BunitInteractionExtensions.extension<TComponent>(Bunit.IRenderedComponent<TComponent>!).ChangeAsync(string! selector, string! value, int index = 0) -> System.Threading.Tasks.Task!
+MMCA.Common.Testing.UI.BunitInteractionExtensions.extension<TComponent>(Bunit.IRenderedComponent<TComponent>!).ClickAsync(string! selector, int index = 0) -> System.Threading.Tasks.Task!
+MMCA.Common.Testing.UI.BunitInteractionExtensions.extension<TComponent>(Bunit.IRenderedComponent<TComponent>!).ClickButtonAsync(string! text) -> System.Threading.Tasks.Task!
 MMCA.Common.Testing.UI.BunitInteractionExtensions.extension<TComponent>(Bunit.IRenderedComponent<TComponent>!).ClickButtonByText(string! text) -> void
 MMCA.Common.Testing.UI.BunitInteractionExtensions.extension<TComponent>(Bunit.IRenderedComponent<TComponent>!).FindButtonByText(string! text) -> AngleSharp.Dom.IElement!
 MMCA.Common.Testing.UI.BunitInteractionExtensions.extension<TComponent>(Bunit.IRenderedComponent<TComponent>!).HasText(string! text) -> bool
@@ -241,6 +244,9 @@ override MMCA.Common.Testing.UI.Theming.MudPaletteScanResult.GetHashCode() -> in
 override MMCA.Common.Testing.UI.Theming.MudPaletteScanResult.ToString() -> string!
 static MMCA.Common.Testing.UI.BunitComponentTestBase.MudProviderHandles.operator !=(MMCA.Common.Testing.UI.BunitComponentTestBase.MudProviderHandles? left, MMCA.Common.Testing.UI.BunitComponentTestBase.MudProviderHandles? right) -> bool
 static MMCA.Common.Testing.UI.BunitComponentTestBase.MudProviderHandles.operator ==(MMCA.Common.Testing.UI.BunitComponentTestBase.MudProviderHandles? left, MMCA.Common.Testing.UI.BunitComponentTestBase.MudProviderHandles? right) -> bool
+static MMCA.Common.Testing.UI.BunitInteractionExtensions.ChangeAsync<TComponent>(this Bunit.IRenderedComponent<TComponent>! cut, string! selector, string! value, int index = 0) -> System.Threading.Tasks.Task!
+static MMCA.Common.Testing.UI.BunitInteractionExtensions.ClickAsync<TComponent>(this Bunit.IRenderedComponent<TComponent>! cut, string! selector, int index = 0) -> System.Threading.Tasks.Task!
+static MMCA.Common.Testing.UI.BunitInteractionExtensions.ClickButtonAsync<TComponent>(this Bunit.IRenderedComponent<TComponent>! cut, string! text) -> System.Threading.Tasks.Task!
 static MMCA.Common.Testing.UI.BunitInteractionExtensions.ClickButtonByText<TComponent>(this Bunit.IRenderedComponent<TComponent>! cut, string! text) -> void
 static MMCA.Common.Testing.UI.BunitInteractionExtensions.FindButtonByText<TComponent>(this Bunit.IRenderedComponent<TComponent>! cut, string! text) -> AngleSharp.Dom.IElement!
 static MMCA.Common.Testing.UI.BunitInteractionExtensions.HasText<TComponent>(this Bunit.IRenderedComponent<TComponent>! cut, string! text) -> bool

@@ -1,6 +1,4 @@
-﻿using System.Buffers.Text;
-using System.Security.Claims;
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using AspNet.Security.OAuth.Apple;
 using AspNet.Security.OAuth.GitHub;
 using Microsoft.AspNetCore.Authentication;
@@ -13,6 +11,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.API.Authentication;
 using MMCA.Common.API.Idempotency;
+using MMCA.Common.API.Middleware;
 using MMCA.Common.API.Startup;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Shared.Abstractions;
@@ -34,6 +33,12 @@ namespace MMCA.Common.API.Controllers;
 /// redirects to the UI with only that code. The UI then calls <see cref="ExchangeAsync"/> out-of-band
 /// to swap the code for the tokens — so tokens are never carried in the redirect URL.
 /// </para>
+/// <para>
+/// An account with a second factor refuses that sign-in until it gets a code. Then the identity the
+/// provider vouched for waits under the single-use code instead of a token pair, the redirect is the
+/// same, and the exchange answers <c>Authentication.TwoFactorRequired</c> until the UI sends
+/// <see cref="OAuthCodeExchangeRequest.TwoFactorCode"/> with it.
+/// </para>
 /// Pair with <see cref="ExternalAuthExtensions"/> (scheme registration) and an
 /// <c>IAuthenticationService</c> that implements <c>ExternalLoginAsync</c>. The sealed app subclass
 /// carries the class-level routing/versioning attributes (not reliably inherited):
@@ -41,12 +46,12 @@ namespace MMCA.Common.API.Controllers;
 /// <para>
 /// The subclass passes an <see cref="IDistributedLock"/> (<c>AddCaching</c> always registers one:
 /// Redis-backed when an <c>IConnectionMultiplexer</c> is present). <see cref="ExchangeAsync"/> reads and
-/// burns the single-use code inside that lock, so two replicas redeeming the same code at the same
-/// instant cannot both mint the token pair.
+/// burns the single-use code inside that lock, and counts wrong second-factor codes there, so two
+/// replicas redeeming the same code at the same instant cannot both mint the token pair.
 /// </para>
 /// </summary>
 /// <param name="authenticationService">Issues the local token pair for an external sign-in.</param>
-/// <param name="cacheService">Holds the single-use exchange codes.</param>
+/// <param name="cacheService">Holds the token pairs and the waiting sign-ins of the single-use exchange codes.</param>
 /// <param name="configuration">Supplies the <c>OAuth</c> settings (UI base URL, allowed return schemes).</param>
 /// <param name="distributedLock">The lock that makes the code exchange atomic across replicas.</param>
 public abstract class OAuthControllerBase(
@@ -72,41 +77,16 @@ public abstract class OAuthControllerBase(
     // that name belongs to the OAuth handler's own protocol value.
     private const string ClientStateItemKey = "clientState";
 
-    // Proof key for the code exchange (RFC 7636, S256 only): the challenge a client sends with the
-    // challenge request rides through the provider round trip in this authentication-properties item,
-    // and the token pair is then stashed under a key that only the matching code_verifier reproduces.
-    private const string CodeChallengeItemKey = "codeChallenge";
-    private const string CodeChallengeQueryKey = "code_challenge";
-    private const string CodeChallengeMethodQueryKey = "code_challenge_method";
-    private const string CodeChallengeMethodS256 = "S256";
+    // A flow started with a proof key (OAuthProofKey) is stashed under a key that only the matching
+    // code_verifier reproduces.
     private const string ProofKeyExchangeCodePrefix = "oauth-exchange-pkce:";
-    private const string InvalidCodeChallengeErrorCode = "invalid_code_challenge";
-
-    // Stands in for a challenge that was sent but is not a well-formed S256 challenge. It can never
-    // equal a computed challenge, so such a flow fails closed instead of losing its binding.
-    private const string InvalidCodeChallengeMarker = "!";
-
-    // A base64url SHA-256 digest without padding, the only challenge shape S256 produces.
-    private const int CodeChallengeLength = 43;
-
-    // RFC 7636 section 4.1 verifier length bounds.
-    private const int MinCodeVerifierLength = 43;
-    private const int MaxCodeVerifierLength = 128;
-
-    // The GitHub handler maps ClaimTypes.Name to the login handle and the profile display name here.
-    private const string GitHubDisplayNameClaimType = "urn:github:name";
-
-    // Stand-ins for a name the provider did not supply. Never empty: user invariants reject an
-    // empty first or last name, so an empty value fails the first external sign-up outright.
-    private const string PlaceholderFirstName = "User";
-    private const string PlaceholderLastName = "User";
 
     private static readonly TimeSpan OAuthExchangeCodeLifetime = TimeSpan.FromMinutes(2);
 
-    // Lease and wait for the exchange-code redeem lock, matching PasswordResetTokenService: the
-    // critical section is one cache read and one remove, so ten seconds is far past its length, and a
-    // caller that cannot get the lock within five is answered as an invalid code.
-    private static readonly TimeSpan RedeemLockTimeToLive = TimeSpan.FromSeconds(10);
+    // Lease and wait for the exchange-code redeem lock. The critical section can hold a whole sign-in
+    // (the second-factor check and the new session), so the lease must outlive a slow one; a caller that
+    // cannot get the lock within five seconds is answered as an invalid code.
+    private static readonly TimeSpan RedeemLockTimeToLive = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan RedeemLockWait = TimeSpan.FromSeconds(5);
 
     /// <summary>
@@ -186,6 +166,9 @@ public abstract class OAuthControllerBase(
             : Ok(new OidcDiscoveryResponse(oidcProvider.Name, oidcProvider.DisplayName));
     }
 
+    private WaitingExternalSignIns WaitingSignIns =>
+        new(cacheService, HttpContext.RequestServices?.GetService<TimeProvider>() ?? TimeProvider.System);
+
     // Registered by AddExternalAuthProviders only when at least one OIDC provider is configured.
     private OidcProviderRegistry? OidcProviders => HttpContext.RequestServices?.GetService<OidcProviderRegistry>();
 
@@ -202,6 +185,11 @@ public abstract class OAuthControllerBase(
     /// <c>state</c> value echoed back, so the client can bind the completion to the attempt it
     /// started. With an empty allowlist (the default) every completion redirects to <c>OAuth:UIBaseUrl</c>.
     /// A native completion needs an S256 <c>code_challenge</c> on its challenge (RFC 8252 section 8.1).
+    /// </para>
+    /// <para>
+    /// A refusal that is exactly <c>Authentication.TwoFactorRequired</c> redirects like a success: the
+    /// identity waits on the server for five minutes under the single-use code, and nothing in the
+    /// address says so. Every other refusal redirects with its error code.
     /// </para>
     /// </summary>
     [HttpGet("complete")]
@@ -224,45 +212,70 @@ public abstract class OAuthControllerBase(
         // must fall back to "/" instead of throwing KeyNotFoundException on the Items indexer.
         var (returnUrl, clientState) = ReadChallengeState(authenticateResult.Properties);
         var mobileReturnUrl = OAuthReturnUrls.GetAllowedMobileReturnUrl(configuration, returnUrl);
-        var codeChallenge = authenticateResult.Properties?.GetString(CodeChallengeItemKey);
+        var codeChallenge = authenticateResult.Properties?.GetString(OAuthProofKey.ChallengeItemKey);
 
-        if (OAuthReturnUrls.ChallengeRefusal(mobileReturnUrl, codeChallenge, InvalidCodeChallengeMarker, InvalidCodeChallengeErrorCode) is { } refusal)
+        if (OAuthReturnUrls.ChallengeRefusal(mobileReturnUrl, codeChallenge, OAuthProofKey.InvalidChallengeMarker, OAuthProofKey.InvalidChallengeErrorCode) is { } refusal)
         {
             // An unverifiable challenge, or a native completion without one: no token pair is minted.
             return Redirect(OAuthReturnUrls.ErrorRedirectUrl(uiBaseUrl, mobileReturnUrl, refusal));
         }
 
-        var (providerName, providerKey, email, firstName, lastName, emailVerified) = ExtractClaims(authenticateResult.Principal);
-
-        if (string.IsNullOrEmpty(providerKey) || string.IsNullOrEmpty(email))
+        if (ExternalIdentity.FromClaims(authenticateResult.Principal) is not { } identity)
         {
             return Redirect(OAuthReturnUrls.ErrorRedirectUrl(uiBaseUrl, mobileReturnUrl, "missing_claims"));
         }
 
-        var result = await authenticationService.ExternalLoginAsync(
-            providerName, providerKey, email, firstName, lastName, emailVerified).ConfigureAwait(false);
+        var result = await SignInAsync(identity, twoFactorCode: null, CancellationToken.None).ConfigureAwait(false);
 
-        if (result.IsFailure)
+        if (result.IsFailure && !WaitingExternalSignIns.IsCodeRequired(result.Errors))
         {
             return Redirect(OAuthReturnUrls.ErrorRedirectUrl(uiBaseUrl, mobileReturnUrl, GetErrorCode(result.Errors)));
         }
 
-        var response = result.Value;
-
         // Clear the temporary external login cookie
         await HttpContext.SignOutAsync(ExternalLoginScheme).ConfigureAwait(false);
 
-        // Mint a single-use code and stash the token pair server-side; the redirect carries only
-        // the opaque code, so access/refresh tokens never land in the address bar, browser history,
-        // the Referer header, or upstream access logs. The UI exchanges the code via POST below. When
-        // the challenge request carried a code_challenge, the pair is stashed under a key bound to it,
-        // so the code alone (a custom-scheme redirect another app captured) redeems nothing.
-        var exchangeCode = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        await cacheService.SetAsync(
-            ExchangeCacheKey(exchangeCode, codeChallenge), response, OAuthExchangeCodeLifetime, HttpContext.RequestAborted).ConfigureAwait(false);
+        var exchangeCode = await StashUnderSingleUseCodeAsync(result, identity, codeChallenge).ConfigureAwait(false);
 
         return Redirect(BuildSuccessRedirectUrl(uiBaseUrl, mobileReturnUrl, exchangeCode, returnUrl, clientState));
     }
+
+    /// <summary>
+    /// Mints a single-use code and stashes the token pair (or, for an account that asked for its second
+    /// factor, the identity) under it on the server. The redirect carries only the opaque code, so
+    /// tokens never land in the address bar, browser history, the Referer header, or upstream access
+    /// logs; the UI exchanges the code via POST below. When the challenge request carried a
+    /// <c>code_challenge</c>, the entry is stashed under a key bound to it, so the code alone (a
+    /// custom-scheme redirect another app captured) redeems nothing.
+    /// </summary>
+    private async Task<string> StashUnderSingleUseCodeAsync(
+        Result<AuthenticationResponse> result,
+        ExternalIdentity identity,
+        string? codeChallenge)
+    {
+        var exchangeCode = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var exchangeKey = ExchangeCacheKey(exchangeCode, codeChallenge);
+        await (result.IsSuccess
+            ? cacheService.SetAsync(exchangeKey, result.Value, OAuthExchangeCodeLifetime, HttpContext.RequestAborted)
+            : WaitingSignIns.StartAsync(exchangeKey, identity, HttpContext.RequestAborted)).ConfigureAwait(false);
+
+        return exchangeCode;
+    }
+
+    // The address and the user agent are the ones of the call being answered, read as password sign-in
+    // reads them (AuthControllerBase): the lockout and the wrong-code count apply to that network.
+    private Task<Result<AuthenticationResponse>> SignInAsync(ExternalIdentity identity, string? twoFactorCode, CancellationToken cancellationToken) =>
+        authenticationService.ExternalLoginAsync(
+            identity.Provider,
+            identity.ProviderKey,
+            identity.Email,
+            identity.FirstName,
+            identity.LastName,
+            identity.EmailVerified,
+            twoFactorCode,
+            HttpContext.Connection.RemoteIpAddress?.ToString(),
+            Request.Headers.UserAgent.ToString(),
+            cancellationToken);
 
     // Safe lookups (GetString is TryGetValue under the hood): the challenge normally stashes both,
     // but a ticket minted without them (custom challenge, provider round-trip edge) must fall back
@@ -296,6 +309,13 @@ public abstract class OAuthControllerBase(
     /// that cannot take the lock within five seconds also yields the HTTP 400 invalid-code answer.
     /// </para>
     /// <para>
+    /// Second factor: when the account asked for a code at the completion, the exchange answers 401
+    /// <c>Authentication.TwoFactorRequired</c> until <see cref="OAuthCodeExchangeRequest.TwoFactorCode"/>
+    /// is sent. A wrong code and a locked account answer what a password sign-in answers. The sign-in
+    /// waits five minutes and takes five wrong codes; a lockout or a server fault uses up no try. Any
+    /// other refusal ends it, and an ended one is an invalid code. The right code burns it.
+    /// </para>
+    /// <para>
     /// Proof key (RFC 7636, S256): a flow whose challenge request carried a <c>code_challenge</c>
     /// redeems only with the matching <see cref="OAuthCodeExchangeRequest.CodeVerifier"/>; a missing
     /// or wrong verifier is answered as an invalid code and leaves the code redeemable by its owner
@@ -324,22 +344,18 @@ public abstract class OAuthControllerBase(
             return InvalidCode();
         }
 
-        string? codeChallenge = null;
-        if (!string.IsNullOrEmpty(request.CodeVerifier))
+        // Before anything is read: the key of a bound flow is made from the proven challenge, so without
+        // its verifier neither a token pair nor a waiting sign-in is found.
+        if (!OAuthProofKey.TryComputeChallenge(request.CodeVerifier, out var codeChallenge))
         {
-            if (!IsWellFormedCodeVerifier(request.CodeVerifier))
-            {
-                return InvalidCode();
-            }
-
-            codeChallenge = ComputeCodeChallenge(request.CodeVerifier);
+            return InvalidCode();
         }
 
         var cacheKey = ExchangeCacheKey(request.Code, codeChallenge);
 
-        // The read and the burn are one critical section: without it, two replicas that both read
-        // before either removes would both hand out the token pair. A contended redeem is answered
-        // as an invalid code, never as a second success.
+        // The read, the second-factor try with its count, and the burn are one critical section: without
+        // it, two replicas that both read before either removes would both hand out a token pair. A
+        // contended redeem is answered as an invalid code, never as a second success.
         var handle = await distributedLock
             .TryAcquireAsync($"lock:{cacheKey}", RedeemLockTimeToLive, RedeemLockWait, cancellationToken)
             .ConfigureAwait(false);
@@ -350,11 +366,11 @@ public abstract class OAuthControllerBase(
 
         await using (handle.ConfigureAwait(false))
         {
-            return await RedeemExchangeCodeAsync(cacheKey, cancellationToken).ConfigureAwait(false);
+            return await RedeemExchangeCodeAsync(cacheKey, request.TwoFactorCode, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private async Task<IActionResult> RedeemExchangeCodeAsync(string cacheKey, CancellationToken cancellationToken)
+    private async Task<IActionResult> RedeemExchangeCodeAsync(string cacheKey, string? twoFactorCode, CancellationToken cancellationToken)
     {
         // AuthenticationResponse is a struct, so a cache miss yields default(AuthenticationResponse)
         // (null AccessToken) rather than null — detect the miss via the token, matching AuthUIService.
@@ -363,7 +379,7 @@ public abstract class OAuthControllerBase(
         var response = await cacheService.GetFromSharedStoreAsync<AuthenticationResponse>(cacheKey, cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrEmpty(response.AccessToken))
         {
-            return InvalidCode();
+            return await RedeemWaitingSignInAsync(cacheKey, twoFactorCode, cancellationToken).ConfigureAwait(false);
         }
 
         // Single-use: burn the code so a leaked or replayed code can't mint a second token pair.
@@ -372,8 +388,21 @@ public abstract class OAuthControllerBase(
         return Ok(response);
     }
 
+    private async Task<IActionResult> RedeemWaitingSignInAsync(string cacheKey, string? twoFactorCode, CancellationToken cancellationToken)
+    {
+        var result = await WaitingSignIns
+            .RedeemAsync(cacheKey, twoFactorCode, (identity, code) => SignInAsync(identity, code, cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+        if (result is null)
+        {
+            return InvalidCode();
+        }
+
+        return result.IsSuccess ? Ok(result.Value) : ErrorHttpMapping.BuildFailure(HttpContext, result.Errors);
+    }
+
     /// <summary>
-    /// The cache key the token pair of <paramref name="exchangeCode"/> waits under. A bound flow uses
+    /// The cache key the token pair (or the waiting sign-in) of <paramref name="exchangeCode"/> is kept under. A bound flow uses
     /// its own prefix and puts the challenge (fixed length, no separator characters) before the code,
     /// so no caller-chosen code can spell the key of a bound flow without its verifier.
     /// </summary>
@@ -382,18 +411,6 @@ public abstract class OAuthControllerBase(
             ? OAuthExchangeCodePrefix + exchangeCode
             : ProofKeyExchangeCodePrefix + codeChallenge + ":" + exchangeCode;
 
-    /// <summary>The base64url SHA-256 of the ASCII verifier, without padding (RFC 7636 S256).</summary>
-    private static string ComputeCodeChallenge(string codeVerifier) =>
-        Base64Url.EncodeToString(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(codeVerifier)));
-
-    private static bool IsWellFormedCodeVerifier(string codeVerifier) =>
-        codeVerifier.Length is >= MinCodeVerifierLength and <= MaxCodeVerifierLength
-        && codeVerifier.All(static c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_' or '~');
-
-    private static bool IsWellFormedCodeChallenge(string codeChallenge) =>
-        codeChallenge.Length == CodeChallengeLength
-        && codeChallenge.All(static c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
-
     private BadRequestObjectResult InvalidCode() =>
         BadRequest(new ProblemDetails
         {
@@ -401,67 +418,6 @@ public abstract class OAuthControllerBase(
             Title = "Invalid sign-in code",
             Detail = "The sign-in code is invalid or has expired.",
         });
-
-    private static (string ProviderName, string? ProviderKey, string? Email, string FirstName, string LastName, bool EmailVerified)
-        ExtractClaims(ClaimsPrincipal claims)
-    {
-        var providerName = claims.Identity?.AuthenticationType ?? "Unknown";
-        var providerKey = claims.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        var email = claims.FindFirst(ClaimTypes.Email)?.Value;
-        var (firstName, lastName) = ExtractName(claims);
-
-        // Fail closed: an absent or unparseable assertion reads as unverified.
-        var emailVerified = bool.TryParse(claims.FindFirst(OidcClaimNormalizer.EmailVerifiedClaimType)?.Value, out var verified)
-            && verified;
-        return (providerName, providerKey, email, firstName, lastName, emailVerified);
-    }
-
-    private static (string FirstName, string LastName) ExtractName(ClaimsPrincipal claims)
-    {
-        var givenName = claims.FindFirst(ClaimTypes.GivenName)?.Value;
-        var surname = claims.FindFirst(ClaimTypes.Surname)?.Value;
-
-        if (!string.IsNullOrWhiteSpace(givenName) && !string.IsNullOrWhiteSpace(surname))
-        {
-            return (givenName, surname);
-        }
-
-        // GitHub maps ClaimTypes.Name to the LOGIN handle and puts the profile display name in
-        // "urn:github:name", so the display-name claim wins whenever the provider issues one.
-        var fullName = claims.FindFirst(GitHubDisplayNameClaimType)?.Value;
-        if (string.IsNullOrWhiteSpace(fullName))
-        {
-            fullName = claims.FindFirst(ClaimTypes.Name)?.Value;
-        }
-
-        var (fallbackFirst, fallbackLast) = SplitFullName(fullName);
-        var firstName = string.IsNullOrWhiteSpace(givenName) ? fallbackFirst : givenName;
-        var lastName = string.IsNullOrWhiteSpace(surname) ? fallbackLast : surname;
-        return (firstName, lastName);
-    }
-
-    /// <summary>
-    /// Splits a display name at its first space. A missing or single-token name yields the
-    /// placeholders, never an empty last name: user invariants reject an empty last name, which
-    /// would bounce every such first sign-up back to the login page.
-    /// </summary>
-    private static (string First, string Last) SplitFullName(string? fullName)
-    {
-        if (string.IsNullOrWhiteSpace(fullName))
-        {
-            return (PlaceholderFirstName, PlaceholderLastName);
-        }
-
-        var trimmed = fullName.Trim();
-        var spaceIndex = trimmed.IndexOf(' ', StringComparison.Ordinal);
-        if (spaceIndex <= 0)
-        {
-            return (PlaceholderFirstName, PlaceholderLastName);
-        }
-
-        var last = trimmed[(spaceIndex + 1)..].Trim();
-        return (trimmed[..spaceIndex], last.Length == 0 ? PlaceholderLastName : last);
-    }
 
     private static string GetErrorCode(IReadOnlyList<Error> errors) =>
         errors.Count > 0 ? errors[0].Code : "unknown";
@@ -482,34 +438,9 @@ public abstract class OAuthControllerBase(
 
                 // SECURITY: the proof-key challenge, when the client sent one; the exchange then
                 // requires the matching verifier (see ExchangeAsync).
-                [CodeChallengeItemKey] = ReadCodeChallenge(),
+                [OAuthProofKey.ChallengeItemKey] = OAuthProofKey.ReadChallenge(HttpContext?.Request.Query),
             }
         };
         return new RegisteredSchemeChallengeResult(scheme, properties);
-    }
-
-    /// <summary>
-    /// The <c>code_challenge</c> of the challenge request, read from the query so every challenge
-    /// route takes it the same way. <see langword="null"/> when none was sent; the invalid marker when
-    /// one was sent that is not a well-formed S256 challenge (the method must be <c>S256</c>).
-    /// </summary>
-    private string? ReadCodeChallenge()
-    {
-        var query = HttpContext?.Request.Query;
-        if (query is null)
-        {
-            return null;
-        }
-
-        string? challenge = query[CodeChallengeQueryKey];
-        if (string.IsNullOrEmpty(challenge))
-        {
-            return null;
-        }
-
-        string? method = query[CodeChallengeMethodQueryKey];
-        return string.Equals(method, CodeChallengeMethodS256, StringComparison.Ordinal) && IsWellFormedCodeChallenge(challenge)
-            ? challenge
-            : InvalidCodeChallengeMarker;
     }
 }

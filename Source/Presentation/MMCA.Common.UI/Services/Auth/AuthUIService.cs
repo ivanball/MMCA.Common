@@ -83,7 +83,7 @@ public sealed class AuthUIService(
         AuthenticateAsync("auth/register", request, cancellationToken, allowConfirmationPending: true);
 
     /// <inheritdoc />
-    public Task<Result<AuthenticationResponse>> ExchangeOAuthCodeAsync(string code, string? codeVerifier, CancellationToken cancellationToken = default)
+    public Task<Result<AuthenticationResponse>> ExchangeOAuthCodeAsync(string code, string? codeVerifier, string? twoFactorCode, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(code))
         {
@@ -91,7 +91,7 @@ public sealed class AuthUIService(
                 Error.Validation("Auth.OAuth.MissingCode", "Authentication failed: missing exchange code.")));
         }
 
-        return AuthenticateAsync("auth/oauth/exchange", new OAuthCodeExchangeRequest(code) { CodeVerifier = codeVerifier }, cancellationToken);
+        return AuthenticateAsync("auth/oauth/exchange", new OAuthCodeExchangeRequest(code) { CodeVerifier = codeVerifier, TwoFactorCode = twoFactorCode }, cancellationToken);
     }
 
     /// <inheritdoc />

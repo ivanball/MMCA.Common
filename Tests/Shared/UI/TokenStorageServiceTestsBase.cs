@@ -72,6 +72,28 @@ public abstract class TokenStorageServiceTestsBase
         mocks.Refresher.Verify(r => r.AcquireAccessTokenAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    // The storage's own clock decides when the token is over, wherever the machine's clock stands.
+    [Theory]
+    [InlineData(2020)]
+    [InlineData(2060)]
+    public async Task GetAccessTokenAsync_OnceTheGivenClockPassesTheTokensEnd_RefreshesIt(int year)
+    {
+        var start = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var clock = new ManualClock(start);
+        var (sut, mocks) = CreateSut(timeProvider: clock);
+        var jwt = CreateJwt(start.UtcDateTime.AddMinutes(15));
+        await sut.SetTokensAsync(jwt, "refresh-token");
+
+        (await sut.GetAccessTokenAsync()).Should().Be(jwt);
+        clock.Advance(TimeSpan.FromMinutes(14));
+        (await sut.GetAccessTokenAsync()).Should().Be(jwt, "a minute is left, more than the margin");
+        mocks.Refresher.Verify(r => r.AcquireAccessTokenAsync(It.IsAny<CancellationToken>()), Times.Never);
+
+        clock.Advance(TimeSpan.FromMinutes(2));
+        (await sut.GetAccessTokenAsync()).Should().Be("hydrated-token");
+        mocks.Refresher.Verify(r => r.AcquireAccessTokenAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task GetAccessTokenAsync_ConcurrentCallers_ShareOneSingleFlightAcquisition()
     {

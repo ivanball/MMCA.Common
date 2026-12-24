@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Messaging.OriginSigning;
+using MMCA.Common.Infrastructure.Persistence.Outbox;
 using MMCA.Common.Shared.Auth;
 
 namespace MMCA.Common.Infrastructure.Context;
@@ -16,19 +17,20 @@ namespace MMCA.Common.Infrastructure.Context;
 /// restores them the same way, so the capture and the restore live here rather than once per
 /// mechanism: a single helper keeps one hop from carrying them while another carries none.
 /// </para>
+/// An event handled in the process that raised it crosses no hop: see <see cref="PublishSaver"/>.
 /// </summary>
 internal static class AmbientOrigin
 {
     /// <summary>
-    /// The origin restored by the hop currently running on this async flow, or null outside one.
+    /// The origin published by the hop or in-process dispatch running on this async flow, or null.
     /// </summary>
     private static readonly AsyncLocal<OriginSnapshot?> CurrentOrigin = new();
 
     /// <summary>
-    /// Gets the origin the enclosing background hop restored, or null when no hop is running on
-    /// this async flow (every HTTP request, and every background service outside a delivery). The
-    /// three scoped carriers read it once, at construction, so a scope a handler opens for itself
-    /// from the root factory inside the delivery still runs as the original interaction.
+    /// Gets the origin of the innermost background hop or in-process event dispatch running on this
+    /// async flow, or null when there is none (an HTTP request or a background service while it runs
+    /// no event handler). The three scoped carriers read it once, at construction, so a scope a
+    /// handler opens for itself from the root factory still runs as the original interaction.
     /// </summary>
     internal static OriginSnapshot? Current => CurrentOrigin.Value;
 
@@ -356,9 +358,30 @@ internal static class AmbientOrigin
     private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
 
     /// <summary>
-    /// Withdraws the published origin until the returned handle is disposed, so a scope created
-    /// meanwhile does not inherit it. Used where an EXPLICIT choice must win over an enclosing hop:
-    /// <c>TenantDataSourceTargets.CreateTenantScope</c>.
+    /// Publishes the origin of the scope that saved while an in-process dispatch runs its events'
+    /// handlers, so a scope a handler opens has the saver's tenant and correlation id. A saver with
+    /// no tenant publishes none, whatever encloses the dispatch.
+    /// </summary>
+    /// <remarks>
+    /// The user is published only inside a background hop. Outside one, a handler's scope reads through
+    /// to the HTTP principal, because a rebuilt copy would lose <c>mfa</c> and the app's own claims. A
+    /// dispatch nested in such a dispatch is outside a hop too, so the origin records its kind.
+    /// </remarks>
+    /// <param name="saver">What the saving scope's context captured.</param>
+    /// <returns>A handle that puts back the previously published origin; dispose it when the handlers are done.</returns>
+    internal static IDisposable PublishSaver(OutboxOrigin saver)
+    {
+        var previous = CurrentOrigin.Value;
+        CurrentOrigin.Value = previous is { IsOutsideAHop: false } hop
+            ? new OriginSnapshot(saver.UserId, saver.UserRoles, saver.UserPermissions, saver.TenantId, saver.CorrelationId, hop.AuthenticationType)
+            : new OriginSnapshot(UserId: null, UserRoles: null, UserPermissions: null, saver.TenantId, saver.CorrelationId, "InProcessDispatch", IsOutsideAHop: true);
+        return new RestoreHandle(previous);
+    }
+
+    /// <summary>
+    /// Withdraws the published origin until the returned handle is disposed, so carriers first
+    /// resolved meanwhile do not inherit it: where an EXPLICIT choice must win over it
+    /// (<c>TenantDataSourceTargets.CreateTenantScope</c>), and around a process-wide cache's load.
     /// </summary>
     /// <returns>A handle that puts the withdrawn origin back.</returns>
     internal static IDisposable Suppress()
@@ -368,33 +391,10 @@ internal static class AmbientOrigin
         return new RestoreHandle(previous);
     }
 
-    /// <summary>Puts back the origin that was published before a <see cref="Restore"/>.</summary>
+    /// <summary>Puts back the origin that was published before this handle's change.</summary>
     /// <param name="previous">The origin to put back, or null.</param>
     private sealed class RestoreHandle(OriginSnapshot? previous) : IDisposable
     {
         public void Dispose() => CurrentOrigin.Value = previous;
     }
-}
-
-/// <summary>The origin a background hop restored, as published on the async flow.</summary>
-/// <param name="UserId">The captured user id, or null for system-raised work.</param>
-/// <param name="UserRoles">The captured roles as a comma-separated list, or null.</param>
-/// <param name="UserPermissions">
-/// The captured permission claims as a JSON array, or as a JSON object when they carry view-as claims
-/// or a row signature (see <see cref="OriginClaims"/>), or null.
-/// </param>
-/// <param name="TenantId">The tenant the restored scope runs as, or null.</param>
-/// <param name="CorrelationId">The correlation id the restored scope carries, or null.</param>
-/// <param name="AuthenticationType">The authentication type stamped on a rebuilt identity.</param>
-internal sealed record OriginSnapshot(
-    UserIdentifierType? UserId,
-    string? UserRoles,
-    string? UserPermissions,
-    string? TenantId,
-    string? CorrelationId,
-    string AuthenticationType)
-{
-    /// <summary>Rebuilds the captured principal, or null when no user was captured.</summary>
-    /// <returns>The principal, or null.</returns>
-    public ClaimsPrincipal? BuildPrincipal() => AmbientOrigin.BuildPrincipal(UserId, UserRoles, UserPermissions, AuthenticationType);
 }

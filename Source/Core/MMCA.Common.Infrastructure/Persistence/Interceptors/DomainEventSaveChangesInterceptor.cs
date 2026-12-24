@@ -277,6 +277,11 @@ public sealed partial class DomainEventSaveChangesInterceptor(
 
         IDomainEvent[] localEvents;
         var hasIntegrationEvents = false;
+
+        // Read ONCE per save, through the live accessor the scoped context factory assigned: this
+        // singleton and the context's root provider cannot reach a scoped service. One save is one
+        // scope's work, so its rows and the scopes its handlers open all carry this origin.
+        var origin = context.CurrentOutboxOrigin;
         var localOutboxEntries = new List<OutboxMessage>(domainEvents.Length);
         var addedOutboxEntries = new List<OutboxMessage>(domainEvents.Length);
 
@@ -285,13 +290,6 @@ public sealed partial class DomainEventSaveChangesInterceptor(
             // Integration events get outbox rows but no in-process dispatch: the rows stay
             // unprocessed and the OutboxProcessor publishes them via IMessageBus. Local events
             // get rows AND fast-path in-process dispatch (rows marked processed on success).
-            //
-            // The ambient context is read ONCE per save, through the live accessor the scoped
-            // context factory assigned: this interceptor is a singleton and the only provider the
-            // context carries is the root one, so a scoped service is not reachable from here. Every
-            // row of the save carries the same origin, which is correct by construction (one save is
-            // one scope's work).
-            var origin = context.CurrentOutboxOrigin;
             var locals = new List<IDomainEvent>(domainEvents.Length);
             // A local event nothing in this host handles gets no row and no dispatch (see NeedsOutboxRow).
             foreach (var domainEvent in domainEvents.Where(NeedsOutboxRow))
@@ -324,7 +322,7 @@ public sealed partial class DomainEventSaveChangesInterceptor(
             localEvents = domainEvents;
         }
 
-        var state = new CapturedState(captures, localEvents, localOutboxEntries, addedOutboxEntries, hasIntegrationEvents, localLease?.Token);
+        var state = new CapturedState(captures, localEvents, localOutboxEntries, addedOutboxEntries, hasIntegrationEvents, localLease?.Token, origin);
         StateTable.AddOrUpdate(context, state);
     }
 
@@ -422,14 +420,14 @@ public sealed partial class DomainEventSaveChangesInterceptor(
             {
                 if (state.LocalOutboxEntries.Count == 0)
                 {
-                    await InProcessDispatch.DispatchUnbackedAsync(domainEventDispatcher, logger, state.LocalEvents, cancellationToken)
+                    await InProcessDispatch.DispatchUnbackedAsync(domainEventDispatcher, logger, state.LocalEvents, state.Origin, cancellationToken)
                         .ConfigureAwait(false);
                 }
                 else
                 {
                     // LocalEvents and LocalOutboxEntries are built together in capture order, one entry per event.
                     (delivered, undelivered) = await InProcessDispatch.DispatchBackedAsync(
-                        domainEventDispatcher, logger, state.LocalEvents, state.LocalOutboxEntries, cancellationToken)
+                        domainEventDispatcher, logger, state.LocalEvents, state.LocalOutboxEntries, state.Origin, cancellationToken)
                         .ConfigureAwait(false);
                 }
             }
@@ -501,13 +499,15 @@ public sealed partial class DomainEventSaveChangesInterceptor(
     /// <param name="AddedOutboxEntries">Every outbox row this capture added (local and integration), detached by reference if the save is abandoned.</param>
     /// <param name="HasIntegrationEvents">Whether any captured event routes through the outbox to <c>IMessageBus</c>.</param>
     /// <param name="LocalLeaseToken">The token <paramref name="LocalOutboxEntries"/> were leased under, or null when they were inserted unleased.</param>
+    /// <param name="Origin">The ambient context of the scope that saved, handed to the scopes the handlers open.</param>
     private sealed record CapturedState(
         AggregateCapture[] Captures,
         IDomainEvent[] LocalEvents,
         List<OutboxMessage> LocalOutboxEntries,
         List<OutboxMessage> AddedOutboxEntries,
         bool HasIntegrationEvents,
-        Guid? LocalLeaseToken);
+        Guid? LocalLeaseToken,
+        OutboxOrigin Origin);
 
     /// <summary>The lease one save's local rows are inserted under.</summary>
     /// <param name="Until">When the lease expires and pollers may take the rows.</param>

@@ -226,6 +226,9 @@
   <data name="Auth.OAuth.MissingCode" xml:space="preserve">
     <value>Error de autenticación: falta el código de intercambio.</value>
   </data>
+  <data name="Auth.OAuth.AttemptEnded" xml:space="preserve">
+    <value>El código de inicio de sesión no es válido o ha caducado. Inicie sesión de nuevo.</value>
+  </data>
   <data name="Auth.OAuth.UnexpectedCompletion" xml:space="preserve">
     <value>Este enlace de inicio de sesión no procede de un inicio de sesión comenzado en este dispositivo. Vuelve a iniciar sesión.</value>
   </data>

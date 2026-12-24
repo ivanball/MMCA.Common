@@ -152,6 +152,14 @@ public interface IAuthenticationService
     /// unconfirmed, and an existing account with that address is never linked by the address alone.
     /// The member has no default body, and <c>AuthenticationServiceBase</c> declares it abstract, so an
     /// implementation whose signature drifts from this one fails to compile instead of being bypassed.
+    /// <para>
+    /// An account with a second factor is refused with <c>Authentication.TwoFactorRequired</c>, that error
+    /// alone, while <paramref name="twoFactorCode"/> is missing. The OAuth completion then keeps the identity
+    /// on the server and calls again with the same identity and the code the user typed. A wrong code is
+    /// refused with <c>Authentication.TwoFactorInvalid</c>, a locked account with a
+    /// <see cref="ErrorType.TooManyRequests"/> error; both, and a missing code, may be tried again. An
+    /// implementation repeats its account checks on that second call: the account may have changed.
+    /// </para>
     /// </remarks>
     /// <param name="loginProvider">The OAuth provider name (e.g., "Google", "GitHub").</param>
     /// <param name="providerKey">The provider-specific unique identifier.</param>
@@ -163,6 +171,9 @@ public interface IAuthenticationService
     /// claim, as the framework's provider registrations map it); <see langword="false"/> when the
     /// provider asserted nothing.
     /// </param>
+    /// <param name="twoFactorCode">The second-factor code the user supplied, or <see langword="null"/> when none was asked for yet.</param>
+    /// <param name="ipAddress">The client address of this call: the lockout and the failure count apply to it, and the session records it.</param>
+    /// <param name="userAgent">The client user-agent of this call, recorded on the session.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A result containing the authentication tokens, or an error.</returns>
     Task<Result<AuthenticationResponse>> ExternalLoginAsync(
@@ -172,6 +183,9 @@ public interface IAuthenticationService
         string firstName,
         string lastName,
         bool emailVerified,
+        string? twoFactorCode,
+        string? ipAddress,
+        string? userAgent,
         CancellationToken cancellationToken = default);
 
     /// <summary>

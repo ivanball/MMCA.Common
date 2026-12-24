@@ -203,7 +203,7 @@ public static class ExternalAuthExtensions
             options.CallbackPath = "/auth/callback/github";
             options.Events.OnRemoteFailure = OAuthReturnUrls.RedirectRemoteFailureAsync;
             // GitHub does not return the email on the default scope; request it so the
-            // ClaimTypes.Email lookup in OAuthControllerBase.ExtractClaims succeeds.
+            // ClaimTypes.Email lookup in ExternalIdentity.FromClaims succeeds.
             options.Scope.Add("user:email");
             options.SaveTokens = true;
         });

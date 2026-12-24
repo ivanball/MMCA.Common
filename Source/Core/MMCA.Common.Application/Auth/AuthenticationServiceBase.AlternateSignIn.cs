@@ -14,7 +14,10 @@ public abstract partial class AuthenticationServiceBase<TUser>
     /// <inheritdoc />
     /// <remarks>
     /// Abstract: the app implements it (OAuth linking is coupled to its <c>User</c> factory), or refuses
-    /// it explicitly when it offers no external sign-in.
+    /// it explicitly when it offers no external sign-in. An implementation hands
+    /// <paramref name="twoFactorCode"/>, <paramref name="ipAddress"/> and <paramref name="userAgent"/> to
+    /// <see cref="IssueTokensAsync"/>, which runs the second-factor challenge, the lockout check and the
+    /// wrong-code count.
     /// </remarks>
     public abstract Task<Result<AuthenticationResponse>> ExternalLoginAsync(
         string loginProvider,
@@ -23,6 +26,9 @@ public abstract partial class AuthenticationServiceBase<TUser>
         string firstName,
         string lastName,
         bool emailVerified,
+        string? twoFactorCode,
+        string? ipAddress,
+        string? userAgent,
         CancellationToken cancellationToken = default);
 
     /// <inheritdoc />

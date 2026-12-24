@@ -2,14 +2,11 @@ using System.Collections.Concurrent;
 using System.Reflection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.API.Concurrency;
-using MMCA.Common.API.Localization;
 using MMCA.Common.API.Middleware;
 using MMCA.Common.Application.UseCases.Contracts;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Http;
-using MMCA.Common.Shared.Resilience;
 
 namespace MMCA.Common.API.Controllers;
 
@@ -59,56 +56,7 @@ public abstract class ApiControllerBase : ControllerBase
                 detail: "An unknown error has occurred.");
         }
 
-        // Status code is driven by the most severe error present, never by position.
-        var statusCode = ErrorHttpMapping.GetStatusCode(errorList);
-
-        var problemDetails = new ProblemDetails
-        {
-            Status = statusCode,
-            Title = "Operation failed",
-            Detail = "One or more errors occurred."
-        };
-
-        var localizer = HttpContext.RequestServices?.GetService<IErrorLocalizer>();
-        problemDetails.Extensions["errors"] = ErrorHttpMapping.BuildErrorsExtension(errorList, localizer);
-
-        SetRetryAfter(statusCode, errorList);
-
-        return StatusCode(statusCode, problemDetails);
-    }
-
-    /// <summary>
-    /// A 429 whose <see cref="ErrorType.TooManyRequests"/> errors, or a 503 whose
-    /// <see cref="ErrorType.Unavailable"/> errors, know how long the refusal lasts
-    /// (<see cref="Error.RetryAfter"/>) answers with a <c>Retry-After</c> header, in the same whole,
-    /// rounded-up seconds the rate limiters send (<see cref="RetryAfterHeader.Format"/>), so a client
-    /// waits out a sign-in lockout or a dependency outage instead of guessing. With several, the
-    /// longest wins: retrying before it would only be refused again. Any other status, or a 429 or
-    /// 503 that carries no hint, sends no header.
-    /// </summary>
-    private void SetRetryAfter(int statusCode, List<Error> errors)
-    {
-        ErrorType hintedType;
-        if (statusCode == StatusCodes.Status429TooManyRequests)
-        {
-            hintedType = ErrorType.TooManyRequests;
-        }
-        else if (statusCode == StatusCodes.Status503ServiceUnavailable)
-        {
-            hintedType = ErrorType.Unavailable;
-        }
-        else
-        {
-            return;
-        }
-
-        var retryAfter = errors
-            .Where(e => e.Type == hintedType && e.RetryAfter is not null)
-            .Max(static e => e.RetryAfter);
-        if (retryAfter is { } delay && delay > TimeSpan.Zero)
-        {
-            Response.Headers.RetryAfter = RetryAfterHeader.Format(delay);
-        }
+        return ErrorHttpMapping.BuildFailure(HttpContext, errorList);
     }
 
     /// <summary>
