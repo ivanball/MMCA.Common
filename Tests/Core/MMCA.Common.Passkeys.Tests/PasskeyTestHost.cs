@@ -244,8 +244,11 @@ internal sealed class PasskeyTestAuthenticationService(PasskeyTestUsers users, I
     protected override Result<PasskeyTestUser> CreateUser(RegisterRequest request, byte[] passwordHash, byte[] passwordSalt) =>
         Result.Failure<PasskeyTestUser>(Error.Validation("Test.NoRegistration", "Not used by these tests."));
 
-    protected override string CreateAccessToken(PasskeyTestUser user) =>
-        TokenService.GenerateAccessToken(user.Id, string.Create(CultureInfo.InvariantCulture, $"user{user.Id}@example.com"), "Member", "Test User");
+    protected override Task<string> GetDisplayNameAsync(PasskeyTestUser user, CancellationToken cancellationToken) =>
+        Task.FromResult("Test User");
+
+    protected override string CreateAccessToken(PasskeyTestUser user, AccessTokenContext context) =>
+        MintAccessToken(user, "Member", context);
 
     private static IUnitOfWork UnitOfWorkOver(PasskeyTestUsers users)
     {

@@ -93,7 +93,7 @@ public sealed class AuthSessionIssuerTokenSignOutTests
 
     private async Task<string> SignInAsync(UserIdentifierType userId)
     {
-        var issued = await _sut.IssueAsync(userId, _ => "access", "203.0.113.7", "Firefox", CancellationToken.None);
+        var issued = await _sut.IssueAsync(userId, (_, _) => "access", "203.0.113.7", "Firefox", CancellationToken.None);
         return issued.Value.RefreshToken;
     }
 

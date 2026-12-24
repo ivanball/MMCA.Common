@@ -66,7 +66,7 @@ public abstract partial class AuthenticationServiceBase<TUser>
                 SignInLinks.SignInLinkErrors.SecondFactorRequired(nameof(SignInVerifiedEmailOwnerAsync)));
         }
 
-        return await IssueTokensCoreAsync(user, ipAddress, userAgent, cancellationToken).ConfigureAwait(false);
+        return await IssueTokensCoreAsync(user, multiFactorMethod: null, ipAddress, userAgent, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -105,15 +105,8 @@ public abstract partial class AuthenticationServiceBase<TUser>
             return Result.Failure<AuthenticationResponse>(candidateResult.Errors);
         }
 
-        _multiFactorMethod = AuthClaimTypes.MultiFactorMethodPasskey;
-        try
-        {
-            return await IssueTokensCoreAsync(user, ipAddress, userAgent, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            _multiFactorMethod = null;
-        }
+        return await IssueTokensCoreAsync(user, AuthClaimTypes.MultiFactorMethodPasskey, ipAddress, userAgent, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <inheritdoc />

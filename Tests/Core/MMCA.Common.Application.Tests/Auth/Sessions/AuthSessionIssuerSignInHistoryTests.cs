@@ -244,7 +244,7 @@ public sealed class AuthSessionIssuerSignInHistoryTests
 
         public async Task<string> SignInAsync(UserIdentifierType userId)
         {
-            var issued = await Sut.IssueAsync(userId, Mint, IpAddress, UserAgent, CancellationToken.None);
+            var issued = await Sut.IssueAsync(userId, (sessionId, _) => Mint(sessionId), IpAddress, UserAgent, CancellationToken.None);
             return issued.Value.RefreshToken;
         }
 

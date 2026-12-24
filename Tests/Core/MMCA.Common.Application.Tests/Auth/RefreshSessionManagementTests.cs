@@ -543,8 +543,8 @@ public sealed class RefreshSessionManagementTests
 }
 
 /// <summary>
-/// Concrete subclass that mints through the base's <see cref="ITokenService"/> property, the way both
-/// shipped consumers do, so the <c>sid</c>-stamping wrapper is actually exercised.
+/// Concrete subclass that mints through the base's <c>MintAccessToken</c>, the way the shipped consumers
+/// do, so the session claims are the real ones.
 /// </summary>
 public sealed class SessionAwareAuthenticationService(
     IUnitOfWork unitOfWork,
@@ -595,6 +595,10 @@ public sealed class SessionAwareAuthenticationService(
         Result.Success(new TestAuthUser { Id = 77, PasswordHash = passwordHash, PasswordSalt = passwordSalt });
 
     /// <inheritdoc />
-    protected override string CreateAccessToken(TestAuthUser user) =>
-        TokenService.GenerateAccessToken(user.Id, "user@example.com", "Member", "Test User", AdditionalClaims);
+    protected override Task<string> GetDisplayNameAsync(TestAuthUser user, CancellationToken cancellationToken) =>
+        Task.FromResult("Test User");
+
+    /// <inheritdoc />
+    protected override string CreateAccessToken(TestAuthUser user, AccessTokenContext context) =>
+        MintAccessToken(user, "Member", context, AdditionalClaims);
 }

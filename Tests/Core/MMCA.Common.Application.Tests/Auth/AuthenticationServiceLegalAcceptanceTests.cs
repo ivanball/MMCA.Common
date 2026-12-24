@@ -218,6 +218,9 @@ public sealed class TermsAwareAuthenticationService(
         return Result.Success(new TestAuthUser { Id = 77, PasswordHash = passwordHash, PasswordSalt = passwordSalt });
     }
 
-    protected override string CreateAccessToken(TestAuthUser user) =>
+    protected override Task<string> GetDisplayNameAsync(TestAuthUser user, CancellationToken cancellationToken) =>
+        Task.FromResult("Test User");
+
+    protected override string CreateAccessToken(TestAuthUser user, AccessTokenContext context) =>
         string.Create(CultureInfo.InvariantCulture, $"access-{user.Id}");
 }

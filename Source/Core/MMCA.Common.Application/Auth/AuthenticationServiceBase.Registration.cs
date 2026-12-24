@@ -113,7 +113,7 @@ public abstract partial class AuthenticationServiceBase<TUser>
 
         // The session is opened AFTER the user save because it carries the user id, which a
         // store-generated key only has once the insert has run.
-        return await IssueTokensCoreAsync(tokenUser, ipAddress, userAgent, cancellationToken).ConfigureAwait(false);
+        return await IssueTokensCoreAsync(tokenUser, multiFactorMethod: null, ipAddress, userAgent, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

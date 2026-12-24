@@ -151,7 +151,7 @@ public sealed class AuthSessionIssuerDeviceTests
 
         public async Task<string> SignInAsync(UserIdentifierType userId)
         {
-            var issued = await Sut.IssueAsync(userId, Mint, "203.0.113.7", "Firefox", CancellationToken.None);
+            var issued = await Sut.IssueAsync(userId, (sessionId, _) => Mint(sessionId), "203.0.113.7", "Firefox", CancellationToken.None);
             return issued.Value.RefreshToken;
         }
 

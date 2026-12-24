@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Security.Claims;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -59,22 +57,8 @@ public sealed partial class AuthSessionIssuer(
     ILogger<AuthSessionIssuer>? logger = null,
     ViewAs.IViewAsGrantStore? viewAsGrants = null) : IAuthSessionIssuer
 {
-    /// <summary>
-    /// The token service handed to callers, wrapped so that a token minted while a session is being
-    /// opened or rotated carries that session's <c>sid</c> claim without the app's claim code knowing
-    /// it exists.
-    /// </summary>
-    private readonly SessionStampingTokenService _sessionStampingTokenService = new(tokenService);
-
-    /// <summary>
-    /// The instant of the sign-in <see cref="IssueAsync"/> is opening a session for, armed only while
-    /// it mints that session's first access token, so the token carries it as <c>auth_time</c>. A plain
-    /// field for the reason the session arming is one (see <see cref="MintForSession(Guid, string?, Func{string})"/>).
-    /// </summary>
-    private DateTimeOffset? _signInInstant;
-
     /// <inheritdoc />
-    public ITokenService TokenService => _sessionStampingTokenService;
+    public ITokenService TokenService => tokenService;
 
     private TimeSpan AccessTokenLifetime =>
         tokenService.AccessTokenLifetime > TimeSpan.Zero ? tokenService.AccessTokenLifetime : TimeSpan.FromMinutes(15);
@@ -85,7 +69,7 @@ public sealed partial class AuthSessionIssuer(
     /// <inheritdoc />
     public async Task<Result<AuthenticationResponse>> IssueAsync(
         UserIdentifierType userId,
-        Func<Guid, string> mintAccessToken,
+        Func<Guid, DateTimeOffset, string> mintAccessToken,
         string? ipAddress,
         string? userAgent,
         CancellationToken cancellationToken)
@@ -106,18 +90,10 @@ public sealed partial class AuthSessionIssuer(
 
         // Opening a session IS an interactive sign-in (rotation goes through RotateAsync), so the token
         // minted here carries this instant as its auth_time, and every refresh carries it over.
-        _signInInstant = new DateTimeOffset(now, TimeSpan.Zero);
-        try
-        {
-            return Result.Success(new AuthenticationResponse(
-                mintAccessToken(issued.SessionId),
-                issued.RefreshToken,
-                now.Add(AccessTokenLifetime)));
-        }
-        finally
-        {
-            _signInInstant = null;
-        }
+        return Result.Success(new AuthenticationResponse(
+            mintAccessToken(issued.SessionId, new DateTimeOffset(now, TimeSpan.Zero)),
+            issued.RefreshToken,
+            now.Add(AccessTokenLifetime)));
     }
 
     /// <inheritdoc />
@@ -161,35 +137,6 @@ public sealed partial class AuthSessionIssuer(
     /// The arming is a plain field because this issuer is resolved per request (scoped, like the store
     /// it saves through) and one request mints one token at a time.
     /// </remarks>
-    public string MintForSession(Guid sessionId, string? multiFactorMethod, Func<string> mintAccessToken) =>
-        MintForSession(sessionId, multiFactorMethod, authenticatedAt: null, mintAccessToken);
-
-    /// <inheritdoc />
-    /// <remarks>
-    /// A null <paramref name="authenticatedAt"/> stamps the instant of the sign-in
-    /// <see cref="IssueAsync"/> is opening, and nothing outside it (a rotation whose presented token
-    /// carried no <c>auth_time</c> mints none, rather than inventing a sign-in).
-    /// </remarks>
-    public string MintForSession(Guid sessionId, string? multiFactorMethod, DateTimeOffset? authenticatedAt, Func<string> mintAccessToken)
-    {
-        ArgumentNullException.ThrowIfNull(mintAccessToken);
-
-        _sessionStampingTokenService.CurrentSessionId = sessionId;
-        _sessionStampingTokenService.CurrentMultiFactorMethod = multiFactorMethod;
-        _sessionStampingTokenService.CurrentAuthTime = authenticatedAt ?? _signInInstant;
-        try
-        {
-            return mintAccessToken();
-        }
-        finally
-        {
-            _sessionStampingTokenService.CurrentSessionId = null;
-            _sessionStampingTokenService.CurrentMultiFactorMethod = null;
-            _sessionStampingTokenService.CurrentAuthTime = null;
-        }
-    }
-
-    /// <inheritdoc />
     public async Task SignOutAsync(UserIdentifierType userId, string? refreshToken, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
@@ -706,98 +653,4 @@ public sealed partial class AuthSessionIssuer(
     /// access token's <c>sid</c> claim carries.
     /// </summary>
     private sealed record IssuedSession(string RefreshToken, Guid SessionId);
-
-    /// <summary>
-    /// Pass-through <see cref="ITokenService"/> that appends the armed claims to every access token it
-    /// mints, the configured-lifetime and the short-lived kind alike: the current session's <c>sid</c>
-    /// while <see cref="CurrentSessionId"/> is set, the verified second factor's <c>mfa</c> while
-    /// <see cref="CurrentMultiFactorMethod"/> is set, and the sign-in instant as <c>auth_time</c> while
-    /// <see cref="CurrentAuthTime"/> is set. With none armed it is the plain inner service.
-    /// </summary>
-    /// <remarks>
-    /// This is what keeps the claim additive. The alternative (an extra parameter on the app's
-    /// <c>CreateAccessToken</c> hook) would be a compile break for every consumer, for a claim the
-    /// app has no decision to make about.
-    /// </remarks>
-    private sealed class SessionStampingTokenService(ITokenService inner) : ITokenService
-    {
-        /// <summary>The session whose id is stamped on the next token, or null to mint unchanged.</summary>
-        public Guid? CurrentSessionId { get; set; }
-
-        /// <summary>
-        /// The <c>mfa</c> claim value stamped on the next token, or null to mint no such claim. Set
-        /// only when a second factor really verified for this request.
-        /// </summary>
-        public string? CurrentMultiFactorMethod { get; set; }
-
-        /// <summary>The sign-in instant stamped on the next token as <c>auth_time</c>, or null to mint no such claim.</summary>
-        public DateTimeOffset? CurrentAuthTime { get; set; }
-
-        /// <inheritdoc />
-        public TimeSpan AccessTokenLifetime => inner.AccessTokenLifetime;
-
-        /// <inheritdoc />
-        public TimeSpan RefreshTokenLifetime => inner.RefreshTokenLifetime;
-
-        /// <inheritdoc />
-        public string GenerateAccessToken(
-            UserIdentifierType userId,
-            string email,
-            string role,
-            string fullName,
-            IEnumerable<Claim>? additionalClaims = null) =>
-            inner.GenerateAccessToken(userId, email, role, fullName, Stamp(additionalClaims));
-
-        /// <inheritdoc />
-        public string GenerateShortLivedAccessToken(
-            UserIdentifierType userId,
-            string email,
-            string role,
-            string fullName,
-            IEnumerable<Claim>? additionalClaims,
-            TimeSpan lifetime) =>
-            inner.GenerateShortLivedAccessToken(userId, email, role, fullName, Stamp(additionalClaims), lifetime);
-
-        /// <inheritdoc />
-        public string GenerateRefreshToken() => inner.GenerateRefreshToken();
-
-        /// <inheritdoc />
-        public ClaimsPrincipal? GetPrincipalFromExpiredToken(string token) =>
-            inner.GetPrincipalFromExpiredToken(token);
-
-        /// <summary>Appends the armed claims to the caller's, or hands the caller's back when none is armed.</summary>
-        /// <param name="additionalClaims">The caller's extra claims.</param>
-        /// <returns>The claims to mint with.</returns>
-        private IEnumerable<Claim>? Stamp(IEnumerable<Claim>? additionalClaims)
-        {
-            if (CurrentSessionId is null && CurrentMultiFactorMethod is null && CurrentAuthTime is null)
-            {
-                return additionalClaims;
-            }
-
-            List<Claim> claims = additionalClaims is null ? [] : [.. additionalClaims];
-
-            if (CurrentSessionId is { } sessionId)
-            {
-                // "D" (lower-case, hyphenated) is the canonical Guid text form, and the one
-                // ClaimsPrincipalExtensions.FindSessionId parses back.
-                claims.Add(new Claim(AuthClaimTypes.SessionId, sessionId.ToString("D", CultureInfo.InvariantCulture)));
-            }
-
-            if (CurrentMultiFactorMethod is { } method)
-            {
-                claims.Add(new Claim(AuthClaimTypes.MultiFactor, method));
-            }
-
-            if (CurrentAuthTime is { } authTime)
-            {
-                claims.Add(new Claim(
-                    AuthClaimTypes.AuthTime,
-                    authTime.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
-                    ClaimValueTypes.Integer64));
-            }
-
-            return claims;
-        }
-    }
 }

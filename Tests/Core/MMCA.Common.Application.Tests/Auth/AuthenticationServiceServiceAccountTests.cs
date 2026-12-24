@@ -192,6 +192,9 @@ public sealed class ServiceAccountAuthenticationService(
     protected override Result<ServiceAccountCapableUser> CreateUser(RegisterRequest request, byte[] passwordHash, byte[] passwordSalt) =>
         Result.Failure<ServiceAccountCapableUser>(Error.Validation("Test.NoRegistration", "Not used by these tests."));
 
-    protected override string CreateAccessToken(ServiceAccountCapableUser user) =>
-        TokenService.GenerateAccessToken(user.Id, "user@example.com", "Member", "Test User");
+    protected override Task<string> GetDisplayNameAsync(ServiceAccountCapableUser user, CancellationToken cancellationToken) =>
+        Task.FromResult("Test User");
+
+    protected override string CreateAccessToken(ServiceAccountCapableUser user, AccessTokenContext context) =>
+        MintAccessToken(user, "Member", context);
 }
