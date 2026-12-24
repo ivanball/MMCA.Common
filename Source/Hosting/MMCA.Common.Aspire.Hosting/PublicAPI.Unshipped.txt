@@ -1,1 +1,11 @@
 #nullable enable
+MMCA.Common.Aspire.Hosting.OriginSigningExtensions
+static MMCA.Common.Aspire.Hosting.OriginSigningExtensions.AddOriginSigningKey(this Aspire.Hosting.IDistributedApplicationBuilder! builder, string! name = "origin-signing-key") -> Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.ApplicationModel.ParameterResource!>!
+static MMCA.Common.Aspire.Hosting.OriginSigningExtensions.WithOriginSigning<TService>(this Aspire.Hosting.ApplicationModel.IResourceBuilder<TService>! service, Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.ApplicationModel.ParameterResource!>! signingKey, System.DateTimeOffset enforceAfter) -> Aspire.Hosting.ApplicationModel.IResourceBuilder<TService>!
+static MMCA.Common.Aspire.Hosting.OriginSigningExtensions.WithoutAnonymousRateLimit<TService>(this Aspire.Hosting.ApplicationModel.IResourceBuilder<TService>! service) -> Aspire.Hosting.ApplicationModel.IResourceBuilder<TService>!
+MMCA.Common.Aspire.Hosting.OriginSigningExtensions.extension(Aspire.Hosting.IDistributedApplicationBuilder!)
+const MMCA.Common.Aspire.Hosting.OriginSigningExtensions.DefaultSigningKeyParameterName = "origin-signing-key" -> string!
+MMCA.Common.Aspire.Hosting.OriginSigningExtensions.extension<TService>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TService>!)
+MMCA.Common.Aspire.Hosting.OriginSigningExtensions.extension(Aspire.Hosting.IDistributedApplicationBuilder!).AddOriginSigningKey(string! name = "origin-signing-key") -> Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.ApplicationModel.ParameterResource!>!
+MMCA.Common.Aspire.Hosting.OriginSigningExtensions.extension<TService>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TService>!).WithoutAnonymousRateLimit() -> Aspire.Hosting.ApplicationModel.IResourceBuilder<TService>!
+MMCA.Common.Aspire.Hosting.OriginSigningExtensions.extension<TService>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TService>!).WithOriginSigning(Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.ApplicationModel.ParameterResource!>! signingKey, System.DateTimeOffset enforceAfter) -> Aspire.Hosting.ApplicationModel.IResourceBuilder<TService>!
