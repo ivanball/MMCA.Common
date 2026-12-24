@@ -82,7 +82,7 @@ public sealed partial class DbContextFactory(
 
     /// <summary>
     /// Tracks whether a transaction is active so that contexts created lazily (after
-    /// <see cref="BeginTransaction"/> was called) are automatically enlisted.
+    /// <see cref="BeginTransaction"/> ran) are automatically enlisted.
     /// </summary>
     private bool _transactionActive;
 
@@ -483,41 +483,17 @@ public sealed partial class DbContextFactory(
         return result;
     }
 
-    public void BeginTransaction()
+    /// <summary>Opens a transaction on every active context that supports one and has none.</summary>
+    private void BeginTransaction()
     {
         _transactionActive = true;
 
-        // Skip contexts that already carry a transaction, symmetrically with Commit/Rollback below.
+        // Skip contexts that already carry a transaction, symmetrically with commit and rollback.
         // EF throws InvalidOperationException on a second BeginTransaction for the same connection,
         // and GetDbContext already enlists late-created contexts, so a context can legitimately be
         // mid-transaction by the time this runs.
         foreach (var context in _dbContexts.Values.Where(SupportsTransactions).Where(c => !HasActiveTransaction(c)).ToArray())
             context.Database.BeginTransaction();
-    }
-
-    public void CommitTransaction()
-    {
-        _transactionActive = false;
-        var committed = _dbContexts.Values.Where(SupportsTransactions).Where(HasActiveTransaction).ToArray();
-        foreach (var context in committed)
-            context.Database.CommitTransaction();
-
-        // Internal commands enrolled during the transaction are durable only now, so this is the
-        // first moment waking the processor finds them.
-        EnrolledCommandWake.Release(committed);
-    }
-
-    public void RollbackTransaction()
-    {
-        _transactionActive = false;
-        foreach (var context in _dbContexts.Values.Where(SupportsTransactions).Where(HasActiveTransaction).ToArray())
-            context.Database.RollbackTransaction();
-
-        // The aggregate changes and their outbox rows just rolled back; any event dispatch
-        // deferred for this transaction must never run (and must not survive into an
-        // execution-strategy retry of the same operation).
-        foreach (var context in _dbContexts.Values.ToArray())
-            DropDeferredWork(context);
     }
 
     /// <inheritdoc />
@@ -674,29 +650,8 @@ public sealed partial class DbContextFactory(
             // transaction zombied by the very fault being reported, so the rollback is best-effort.
             // A throwing rollback must never replace the original exception, or the execution
             // strategy would judge retriability on the rollback error instead of the transient one.
-            RollbackBestEffort();
+            AbandonOpenTransactions();
             throw;
-        }
-    }
-
-    /// <summary>
-    /// Rolls back the open transaction without letting a rollback failure escape. On failure the
-    /// transaction is marked inactive and every context's deferred dispatch is dropped, which is
-    /// what a successful rollback would have done; disposal releases whatever is left.
-    /// </summary>
-    private void RollbackBestEffort()
-    {
-        try
-        {
-            RollbackTransaction();
-        }
-#pragma warning disable CA1031 // A failed rollback leaves nothing to recover: the transaction is marked inactive and its deferred work dropped
-        catch
-#pragma warning restore CA1031
-        {
-            _transactionActive = false;
-            foreach (var abortedContext in _dbContexts.Values.ToArray())
-                DropDeferredWork(abortedContext);
         }
     }
 
@@ -753,7 +708,7 @@ public sealed partial class DbContextFactory(
         _transactionActive = false;
 
         // Snapshot before committing anything: this order IS the commit order, so the entries past
-        // the failing one are exactly what AbandonAfterCommitFailure rolls back.
+        // the failing one are exactly what AbandonOpenTransactions rolls back.
         var enlisted = _dbContexts
             .Where(entry => SupportsTransactions(entry.Value) && HasActiveTransaction(entry.Value))
             .Select(entry => (Source: entry.Key.ToString(), Context: entry.Value))
@@ -774,7 +729,7 @@ public sealed partial class DbContextFactory(
 #pragma warning restore CA1031
             {
                 var rolledBack = enlisted[(index + 1)..].Select(entry => entry.Source).ToArray();
-                AbandonAfterCommitFailure();
+                AbandonOpenTransactions();
                 return new TransactionCommitAmbiguousException(ex, committed, source, rolledBack);
             }
 
@@ -782,38 +737,6 @@ public sealed partial class DbContextFactory(
         }
 
         return null;
-    }
-
-    /// <summary>
-    /// Best-effort cleanup after a commit whose outcome is unknown: roll back whatever has not
-    /// committed yet (with multiple sources the commits are sequential, so later ones may still be
-    /// open) and drop every context's deferred dispatch. The outbox rows are the only delivery
-    /// record that survives an ambiguous commit, and the outbox processor delivers them if the
-    /// commit did land.
-    /// </summary>
-    private void AbandonAfterCommitFailure()
-    {
-        _transactionActive = false;
-
-        foreach (var context in _dbContexts.Values.ToArray())
-        {
-            DropDeferredWork(context);
-
-            if (!SupportsTransactions(context) || !HasActiveTransaction(context))
-                continue;
-
-            try
-            {
-                context.Database.RollbackTransaction();
-            }
-#pragma warning disable CA1031 // The transaction is already zombied or the connection gone; the commit ambiguity stays the reported failure
-            catch
-#pragma warning restore CA1031
-            {
-                // The transaction is already zombied or the connection is gone. Swallowing keeps
-                // the commit ambiguity as the reported failure; disposal releases what is left.
-            }
-        }
     }
 
     /// <inheritdoc />

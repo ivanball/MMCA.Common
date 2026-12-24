@@ -40,21 +40,6 @@ public interface IDbContextFactory : IDisposable, IAsyncDisposable
     void RequestExplicitKeyInsert();
 
     /// <summary>
-    /// Begins a database transaction on all active contexts that support transactions.
-    /// </summary>
-    void BeginTransaction();
-
-    /// <summary>
-    /// Commits the active transaction on all active contexts that support transactions.
-    /// </summary>
-    void CommitTransaction();
-
-    /// <summary>
-    /// Rolls back the active transaction on all active contexts that support transactions.
-    /// </summary>
-    void RollbackTransaction();
-
-    /// <summary>
     /// Executes <paramref name="operation"/> inside a database transaction, wrapped by the
     /// active execution strategy so that retrying strategies can retry the entire unit.
     /// <para>

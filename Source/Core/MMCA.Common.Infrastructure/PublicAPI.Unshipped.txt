@@ -1,1 +1,7 @@
 #nullable enable
+*REMOVED*MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.DbContextFactory.BeginTransaction() -> void
+*REMOVED*MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.DbContextFactory.CommitTransaction() -> void
+*REMOVED*MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.DbContextFactory.RollbackTransaction() -> void
+*REMOVED*MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.IDbContextFactory.BeginTransaction() -> void
+*REMOVED*MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.IDbContextFactory.CommitTransaction() -> void
+*REMOVED*MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.IDbContextFactory.RollbackTransaction() -> void
