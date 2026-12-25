@@ -6,6 +6,7 @@ using MMCA.Common.Domain.Extensions;
 using MMCA.Common.Infrastructure.Persistence.Configuration.EntityTypeConfiguration;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.Tenancy;
+using MMCA.Common.Shared.Identifiers;
 
 namespace MMCA.Common.Infrastructure.Persistence.DataSources.Engines;
 
@@ -96,11 +97,28 @@ internal sealed class SqliteDataSourceEngine : IDataSourceEngine
 
         builder.ToTable(typeof(TEntity).Name);
         builder.HasKey(p => p.Id);
-        if (typeof(TEntity).IsIdValueGenerated)
-            builder.Property(p => p.Id).ValueGeneratedOnAdd().UseIdentityColumn(1, 1);
-        else
+        if (!typeof(TEntity).IsIdValueGenerated)
+        {
             builder.Property(p => p.Id).ValueGeneratedNever();
+            return;
+        }
+
+        var id = builder.Property(p => p.Id).ValueGeneratedOnAdd();
+
+        // Said out loud, because EF's own convention gives AUTOINCREMENT only to a plain integer key.
+        // A strongly typed one gets it in the migration but not in the running model, and the host
+        // then stops at startup with PendingModelChangesWarning.
+        if (IsIntegerKey(typeof(TIdentifierType)))
+            id.UseAutoincrement();
     }
+
+    /// <summary>
+    /// Whether the key is stored as a whole number, directly or through a strongly typed identifier:
+    /// the only keys SQLite can autoincrement.
+    /// </summary>
+    private static bool IsIntegerKey(Type identifierType) =>
+        Type.GetTypeCode(StronglyTypedId.GetValueType(identifierType) ?? identifierType) is
+            TypeCode.Int32 or TypeCode.Int64 or TypeCode.Int16 or TypeCode.Byte;
 
     /// <inheritdoc />
     /// <remarks>Keeps the SQL Server annotation it has always been given; the SQLite provider ignores it.</remarks>

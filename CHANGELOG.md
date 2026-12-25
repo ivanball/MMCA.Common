@@ -6,6 +6,30 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 ## [Unreleased]
 
+## [1.355.0] - 2026-12-25
+
+Fixes found while the published guides were checked against the code. No signature changes and no migration. Two behaviors change and the registration snapshots gain lines: see [UPGRADING.md](UPGRADING.md).
+
+### Breaking
+
+- **Breaking (MMCA.Common.Application, behavior):** `UserAdministrationServiceBase.SetLockedAsync` answers success for an account that is already locked. It no longer calls `ApplyLockState` there, so an app whose aggregate refuses a second lock stops answering that failure (409 in most apps).
+- **Breaking (MMCA.Common.Application, startup):** `AddNotificationApplicationServices()` throws when the decorator pipeline is already closed. Its handlers ran without authorization, validation, logging and transaction, and nothing said so.
+
+### Fixed
+
+- **An app on SQLite with a strongly typed generated key starts** (MMCA.Common.Infrastructure). The migration made that key AUTOINCREMENT and the running model did not, so a host that migrates at startup stopped with `PendingModelChangesWarning`. Existing migrations stay valid, with or without the `UseAutoincrement()` workaround.
+- **Locking an account again finishes a lock that could not cancel its access tokens** (MMCA.Common.Application). A lock whose marker did not reach the shared store answers 503 and asks for a second try, and that try could be refused before it wrote the marker. It now writes the marker and revokes the sessions again.
+- **Three retention sweeps reach a tenant's own database** (MMCA.Common.Infrastructure): refresh sessions, notifications and view-as grants. They swept the shared database only, so those rows were kept for ever in the database of a tenant that has its own. The first sweep after the upgrade clears that backlog, in batches for the first two. A refresh-session or notification sweep that fails on one database goes on to the next. The log line of each names its database.
+- **`Idempotency:CacheExpirationHours` is read** (MMCA.Common.ServiceHost). `AddMmcaServiceHost` did not bind the section, so stored answers were always kept for 24 hours. A value outside 1 to 168 now fails at startup.
+
+### Removed
+
+- The unused CSS custom property `--mmca-content-max-width-wide` (MMCA.Common.UI).
+
+### Documentation
+
+- UPGRADING.md gains the sections of 1.301.0 and 1.254.0, which broke consumers and had none.
+
 ## [1.354.0] - 2026-12-24
 
 Fixes from the first builds on the templates: outside sign-in with a second factor, a message that could be lost between two databases, and event handlers that lost their tenant. A few contracts change for them, and there is no migration. [UPGRADING.md](UPGRADING.md) has the full map.

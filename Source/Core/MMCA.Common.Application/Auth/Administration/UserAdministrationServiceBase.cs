@@ -98,6 +98,11 @@ public abstract partial class UserAdministrationServiceBase<TUser, TUserDto>(
     /// (whose failure is returned before anything is saved), saves, then on a lock writes the
     /// soft-deleted user marker and revokes the live refresh sessions; on an unlock of an account
     /// that was locked it clears the marker.
+    /// <para>
+    /// Locking an account that is already locked changes and saves nothing, but writes the marker and
+    /// revokes the sessions again: it is how an administrator finishes a lock that answered
+    /// <see cref="LockMarkerNotWrittenCode"/>.
+    /// </para>
     /// </remarks>
     public async Task<Result> SetLockedAsync(
         ClaimsPrincipal actor,
@@ -130,13 +135,16 @@ public abstract partial class UserAdministrationServiceBase<TUser, TUserDto>(
 
         var wasLocked = IsLocked(user);
 
-        var applied = ApplyLockState(user, locked, timeProvider.GetUtcNow().UtcDateTime);
-        if (applied.IsFailure)
+        if (!(locked && wasLocked))
         {
-            return applied;
-        }
+            var applied = ApplyLockState(user, locked, timeProvider.GetUtcNow().UtcDateTime);
+            if (applied.IsFailure)
+            {
+                return applied;
+            }
 
-        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
 
         if (locked)
         {

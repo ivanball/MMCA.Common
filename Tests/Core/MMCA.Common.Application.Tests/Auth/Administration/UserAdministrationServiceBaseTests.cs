@@ -137,6 +137,24 @@ public sealed class UserAdministrationServiceBaseTests
         _otherUserSession.IsRevoked.Should().BeFalse("only the locked account's sessions are revoked");
     }
 
+    // The retry LockMarkerNotWrittenCode asks for: the aggregate may refuse a second lock, the marker must still land.
+    [Fact]
+    public async Task SetLockedAsync_Lock_OnALockedAccount_WritesTheMarkerAndRevokesAgainWithoutSaving()
+    {
+        var user = ArrangeUser(locked: true);
+        var sut = CreateSut();
+        sut.LockResult = Result.Failure(Error.Conflict("User.AlreadyLocked", "Already locked.", "AdminTestUser"));
+
+        var result = await sut.SetLockedAsync(Actor, KnownUserId, locked: true, Ct);
+
+        result.IsSuccess.Should().BeTrue();
+        user.Locked.Should().BeTrue();
+        VerifyNotSaved();
+        _markerWriter.Verify(w => w.MarkDeletedAsync(KnownUserId, It.IsAny<CancellationToken>()), Times.Once);
+        VerifyNoMarkerCleared();
+        _userSession.IsRevoked.Should().BeTrue();
+    }
+
     // ---- SetLockedAsync(lock = false) ----
     [Fact]
     public async Task SetLockedAsync_Unlock_OnALockedAccount_SavesAndClearsTheMarkerWithoutWritingOne()

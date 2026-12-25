@@ -343,9 +343,9 @@ public static partial class DependencyInjection
         /// <para>
         /// This call binds configuration; it does not install isolation. The <c>Tenant</c> query
         /// filter, <see cref="TenantSaveChangesInterceptor"/> and <see cref="ITenantContext"/> are
-        /// always present and always inert until a tenant is resolved, so the framework can never be
-        /// in the state where entities are marked <c>ITenantEntity</c> but only half the guard is
-        /// wired.
+        /// always present, with or without it. They do nothing to an entity that is not an
+        /// <c>ITenantEntity</c>, and they fail closed for one that is: until a tenant is resolved (or
+        /// the scope is declared all-tenants) its rows are neither read nor written.
         /// </para>
         /// <para>
         /// What this DOES switch on is resolution: with <c>Tenancy:Enabled</c> true,

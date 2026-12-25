@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Infrastructure.Persistence.Tenancy;
@@ -80,6 +81,16 @@ public static class TenantDataSourceTargets
 
         return targets;
     }
+
+    /// <summary>
+    /// The targets of a table that lives in one source: the shared database, then each tenant that
+    /// keeps its own copy of that source.
+    /// </summary>
+    /// <param name="services">The scope to read the tenancy settings from; a host without tenancy has none.</param>
+    /// <param name="source">The one physical source holding the table.</param>
+    /// <returns>The targets to sweep, in a deterministic order.</returns>
+    internal static List<TenantDataSourceTarget> ExpandHome(IServiceProvider services, DataSourceKey source) =>
+        Expand([source], services.GetService<IOptions<TenancySettings>>()?.Value);
 
     /// <summary>
     /// Creates a DI scope for one target and, when the target is a tenant's own database, sets that
