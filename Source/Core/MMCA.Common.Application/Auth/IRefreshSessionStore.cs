@@ -85,6 +85,25 @@ public interface IRefreshSessionStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Returns when each of <paramref name="signInIds"/> started: the earliest
+    /// <see cref="RefreshSession.CreatedAt"/> among the rows <paramref name="userId"/> still holds with
+    /// that <see cref="RefreshSession.SignInId"/>, revoked and expired rows included. A rotation opens a
+    /// new row, so a live row alone says when the device last renewed, not when it signed in.
+    /// <para>
+    /// The user is part of the lookup, so a sign-in of another account is absent, as is one with no row
+    /// left. The read is bounded by the sign-ins asked for, never by the user's total row count.
+    /// </para>
+    /// </summary>
+    /// <param name="userId">The user the sign-ins belong to.</param>
+    /// <param name="signInIds">The sign-ins to read; duplicates count once.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The start of each requested sign-in that has at least one row.</returns>
+    Task<IReadOnlyDictionary<Guid, DateTime>> GetSignInStartsAsync(
+        UserIdentifierType userId,
+        IReadOnlyCollection<Guid> signInIds,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Returns the distinct users holding at least one LIVE session at <paramref name="now"/>: not
     /// revoked and <c>ExpiresAt</c> strictly after <paramref name="now"/>
     /// (<see cref="RefreshSession.IsActiveAt"/>), at most <paramref name="limit"/> of them. One query,

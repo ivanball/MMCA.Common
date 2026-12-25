@@ -1,1 +1,2 @@
 #nullable enable
+MMCA.Common.Application.Auth.IRefreshSessionStore.GetSignInStartsAsync(int userId, System.Collections.Generic.IReadOnlyCollection<System.Guid>! signInIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<System.Guid, System.DateTime>!>!

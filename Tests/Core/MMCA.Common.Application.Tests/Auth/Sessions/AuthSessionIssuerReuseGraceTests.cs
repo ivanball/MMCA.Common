@@ -304,6 +304,12 @@ public sealed class AuthSessionIssuerReuseGraceTests
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
+        public Task<IReadOnlyDictionary<Guid, DateTime>> GetSignInStartsAsync(
+            UserIdentifierType userId,
+            IReadOnlyCollection<Guid> signInIds,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<UserIdentifierType>> GetUserIdsWithLiveSessionsAsync(
             DateTime now,
             int limit,
