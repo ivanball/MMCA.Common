@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using MMCA.Common.Domain.Notifications.PushNotifications.Invariants;
 using MMCA.Common.Shared.Abstractions;
+using MMCA.Common.Shared.Notifications.PushNotifications;
 
 namespace MMCA.Common.Domain.Tests.Notifications;
 
@@ -100,4 +101,12 @@ public sealed class PushNotificationInvariantsTests
     [Fact]
     public void BodyMaxLength_Is2000() =>
         PushNotificationInvariants.BodyMaxLength.Should().Be(2000);
+
+    // A compose form caps its input at the request's limits, and the server rejects at the domain's.
+    [Fact]
+    public void RequestLimits_EqualTheDomainLimits()
+    {
+        SendPushNotificationRequest.TitleMaxLength.Should().Be(PushNotificationInvariants.TitleMaxLength);
+        SendPushNotificationRequest.BodyMaxLength.Should().Be(PushNotificationInvariants.BodyMaxLength);
+    }
 }

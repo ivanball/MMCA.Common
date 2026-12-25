@@ -9,7 +9,7 @@ namespace MMCA.Common.UI.Tests.Services.Capabilities.Interop;
 /// <summary>
 /// Verifies <see cref="BrowserExternalLinkService"/> passes the script's verdict through (L70), and
 /// reports false when JS interop is unavailable (prerender, a torn-down circuit) instead of
-/// claiming an open that never happened.
+/// claiming an open that never happened. A scheme off the allow-list is refused before any script loads.
 /// </summary>
 public sealed class BrowserExternalLinkServiceTests
 {
@@ -44,5 +44,30 @@ public sealed class BrowserExternalLinkServiceTests
         var opened = await sut.OpenAsync(new Uri("https://example.com/"), TestContext.Current.CancellationToken);
 
         opened.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("data:text/html,<script>alert(1)</script>")]
+    [InlineData("file:///etc/passwd")]
+    [InlineData("someapp://open?id=1")]
+    [InlineData("/relative/path")]
+    public async Task OpenAsync_WhenTheSchemeIsNotAllowed_ReturnsFalse_WithoutLoadingTheScript(string target)
+    {
+        // The script would report success, so only the refusal itself can produce false.
+        var module = new Mock<IJSObjectReference>();
+        module.Setup(m => m.InvokeAsync<bool?>("openExternal", It.IsAny<CancellationToken>(), It.IsAny<object?[]?>()))
+            .ReturnsAsync(true);
+        var js = new Mock<IJSRuntime>();
+        js.Setup(j => j.InvokeAsync<IJSObjectReference>("import", It.IsAny<CancellationToken>(), It.IsAny<object?[]?>()))
+            .ReturnsAsync(module.Object);
+        await using var capabilities = new CapabilitiesJsModule(js.Object);
+        var sut = new BrowserExternalLinkService(capabilities);
+
+        var opened = await sut.OpenAsync(new Uri(target, UriKind.RelativeOrAbsolute), TestContext.Current.CancellationToken);
+
+        opened.Should().BeFalse();
+        js.Invocations.Should().BeEmpty("a refused target must not import the script, let alone reach window.open");
+        module.Invocations.Should().BeEmpty();
     }
 }

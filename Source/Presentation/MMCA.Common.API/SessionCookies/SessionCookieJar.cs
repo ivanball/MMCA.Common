@@ -36,9 +36,6 @@ internal static class SessionCookieJar
         return provider.CreateProtector(SessionCookieEndpoints.AccessTokenCookieProtectionPurpose);
     }
 
-    internal static void Append(HttpContext context, IDataProtector accessTokenProtector, string accessToken, string refreshToken, IWebHostEnvironment environment) =>
-        Append(context, accessTokenProtector, accessToken, refreshToken, environment, SameSiteMode.Lax);
-
     internal static void Append(HttpContext context, IDataProtector accessTokenProtector, string accessToken, string refreshToken, IWebHostEnvironment environment, SameSiteMode sameSite)
     {
         var options = BuildOptions(context, environment, ResolveLifetime(context), sameSite);
@@ -91,9 +88,6 @@ internal static class SessionCookieJar
             ? TimeSpan.FromDays(jwt.RefreshTokenExpirationDays)
             : DefaultLifetime;
     }
-
-    internal static void Delete(HttpContext context, IWebHostEnvironment environment) =>
-        Delete(context, environment, SameSiteMode.Lax);
 
     internal static void Delete(HttpContext context, IWebHostEnvironment environment, SameSiteMode sameSite)
     {

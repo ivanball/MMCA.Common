@@ -221,18 +221,40 @@ public abstract class BrokerTransportConformanceTestsBase
         RegisterTransport(services, settings, configuration, topology);
 
         var host = new TransportHost(services.BuildServiceProvider());
-        await host.StartAsync();
-
-        // A receiver binds its queue in the background once started; a publish before that would
-        // reach no queue, so wait until this receiver (and any earlier one on the queue) is bound.
-        if (topics.Length > 0)
+        try
         {
-            var receivers = _receivers.TryGetValue(queue, out var running) ? running + 1 : 1;
-            _receivers[queue] = receivers;
-            await WaitUntilReceivingAsync(queue, topics, receivers);
-        }
+            await host.StartAsync();
 
-        return host;
+            // A receiver binds its queue in the background once started; a publish before that would
+            // reach no queue, so wait until this receiver (and any earlier one on the queue) is bound.
+            if (topics.Length > 0)
+            {
+                var receivers = _receivers.TryGetValue(queue, out var running) ? running + 1 : 1;
+                _receivers[queue] = receivers;
+                await WaitUntilReceivingAsync(queue, topics, receivers);
+            }
+
+            return host;
+        }
+        catch
+        {
+            // The scenario never gets this host, so nobody else would stop its receivers.
+            await DisposeAfterFailedStartAsync(host);
+            throw;
+        }
+    }
+
+    /// <summary>Disposes a host that did not become ready; a clean-up failure is written to the test output, so the start failure stays the test's result.</summary>
+    private static async Task DisposeAfterFailedStartAsync(TransportHost host)
+    {
+        try
+        {
+            await host.DisposeAsync();
+        }
+        catch (Exception cleanupFailure)
+        {
+            TestContext.Current.TestOutputHelper?.WriteLine($"Disposing the host after its failed start also failed: {cleanupFailure}");
+        }
     }
 
     /// <summary>One dead-lettered message, as the transport stored it.</summary>
@@ -259,12 +281,17 @@ public abstract class BrokerTransportConformanceTestsBase
 
         public async ValueTask DisposeAsync()
         {
-            for (var i = _started.Count - 1; i >= 0; i--)
+            try
             {
-                await _started[i].StopAsync(CancellationToken.None);
+                for (var i = _started.Count - 1; i >= 0; i--)
+                {
+                    await _started[i].StopAsync(CancellationToken.None);
+                }
             }
-
-            await provider.DisposeAsync();
+            finally
+            {
+                await provider.DisposeAsync();
+            }
         }
     }
 }
