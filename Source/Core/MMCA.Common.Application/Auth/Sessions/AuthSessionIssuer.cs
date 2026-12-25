@@ -200,35 +200,19 @@ public sealed partial class AuthSessionIssuer(
 
     /// <inheritdoc />
     /// <remarks>
-    /// Reads through the same "un-revoked sessions for this user" query the cap and family revocation
-    /// use, then drops the expired ones in memory: the store returns expired-but-unrevoked rows on
-    /// purpose (they still occupy a row against the table). No user lookup is involved, so a list is
-    /// one query.
+    /// The shared device read (<see cref="SignedInDevices"/>). No user lookup is involved, so a list is
+    /// one query, or two when a listed device has renewed.
     /// </remarks>
-    public async Task<IReadOnlyList<RefreshSessionSummaryResponse>> ListActiveAsync(
+    public Task<IReadOnlyList<RefreshSessionSummaryResponse>> ListActiveAsync(
         UserIdentifierType userId,
         Guid? currentSessionId,
-        CancellationToken cancellationToken)
-    {
-        var now = timeProvider.GetUtcNow().UtcDateTime;
-        var sessions = await refreshSessions.GetUnrevokedByUserAsync(userId, cancellationToken).ConfigureAwait(false);
-
-        return
-        [
-            .. sessions
-                .Where(s => s.IsActiveAt(now))
-                .OrderByDescending(s => s.CreatedAt)
-                .ThenByDescending(s => s.Id)
-                .Select(s => new RefreshSessionSummaryResponse(
-                    s.Id,
-                    s.CreatedAt,
-                    s.ExpiresAt,
-                    s.IpAddress,
-                    s.UserAgent,
-                    currentSessionId is { } current && s.Id == current,
-                    s.ToDeviceMetadata()))
-        ];
-    }
+        CancellationToken cancellationToken) =>
+        SignedInDevices.ReadAsync(
+            refreshSessions,
+            userId,
+            timeProvider.GetUtcNow().UtcDateTime,
+            currentSessionId,
+            cancellationToken);
 
     /// <inheritdoc />
     /// <remarks>

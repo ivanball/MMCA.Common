@@ -28,7 +28,7 @@ namespace MMCA.Common.Infrastructure.Persistence.Auth;
 /// <see cref="FindByIdUntrackedAsync"/>, a read-only re-read for the rotation loser, and
 /// <see cref="GetRecentSignInsAsync"/>, a read-only sign-in history page. The scalar
 /// projections (<see cref="GetUserIdsWithLiveSessionsAsync"/>, <see cref="QueryUserIdsWithLiveSessions"/>,
-/// <see cref="CountLiveSessionsByUserAsync"/>)
+/// <see cref="CountLiveSessionsByUserAsync"/>, <see cref="GetSignInStartsAsync"/>)
 /// return no entities, so nothing is tracked there either.
 /// </para>
 /// </summary>
