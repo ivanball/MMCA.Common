@@ -23,8 +23,9 @@ namespace MMCA.Common.UI.Pages.Auth;
 /// <c>.../confirm-email#email=..&amp;token=..</c>, and browsers never send a fragment to a server,
 /// so the live token stays out of ingress access logs, request telemetry and Referer headers. It can
 /// only be read from JS, and <c>locationHashTake</c> also scrubs it from the address bar and the
-/// history entry. Query-string parameters are honored as a fallback, and both fields stay editable so
-/// the raw code from the message body can be typed by hand. This mirrors the reset-password page.
+/// history entry. Query-string parameters are honored as a fallback and leave the address bar the same
+/// way before the token is sent, and both fields stay editable so the raw code from the message body can
+/// be typed by hand. This mirrors the reset-password page.
 /// </para>
 /// <para>
 /// <b>One POST per link.</b> A link carrying both values is redeemed once, on the first interactive
@@ -148,6 +149,7 @@ public sealed partial class ConfirmEmail : IDisposable
 
         _attempted = true;
         ApplyFragment(await TakeFragmentAsync(), replace: false);
+        EmailedLinkReader.ScrubFirstLinkQuery(Navigation);
         await RedeemOrShowFormAsync();
     }
 

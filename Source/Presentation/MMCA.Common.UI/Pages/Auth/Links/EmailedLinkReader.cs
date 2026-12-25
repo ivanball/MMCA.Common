@@ -80,6 +80,22 @@ internal static class EmailedLinkReader
             navigation.GetUriWithQueryParameters(location, new Dictionary<string, object?>(StringComparer.Ordinal) { ["email"] = null, ["token"] = null }),
             replace: true);
 
+    /// <summary>
+    /// <see cref="ScrubLinkQuery"/> for the address a page was opened with, when its query carries a link.
+    /// Call it after the fragment was read: reading takes the fragment out of the browser's address bar
+    /// but not out of <see cref="NavigationManager.Uri"/>, so the fragment is cut off here and a token
+    /// in it is not put back.
+    /// </summary>
+    /// <param name="navigation">The page's navigation manager.</param>
+    internal static void ScrubFirstLinkQuery(NavigationManager navigation)
+    {
+        var location = navigation.Uri.Split('#')[0];
+        if (LinkQueryOf(location) is not null)
+        {
+            ScrubLinkQuery(navigation, location);
+        }
+    }
+
     /// <summary>Whether <paramref name="location"/> carries a non-empty fragment.</summary>
     /// <param name="location">The absolute location navigated to.</param>
     /// <returns><see langword="true"/> when a fragment follows the hash.</returns>
