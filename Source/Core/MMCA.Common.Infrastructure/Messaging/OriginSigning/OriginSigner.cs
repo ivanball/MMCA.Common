@@ -231,8 +231,10 @@ internal sealed partial class OriginSigner
         OriginSigningMode mode,
         DateTimeOffset? enforceAfterUtc);
 
+    // A refused origin is a possible forgery, not a delivery that ran out of attempts, so this text stays
+    // clear of the wording a dead-letter alert matches. Hosts alert on "and origin signing is enforced".
     [LoggerMessage(
         Level = LogLevel.Error,
-        Message = "The origin of {Hop} {SubjectType} {SubjectId} is {Outcome} and origin signing is enforced: it runs with no user and none of the row's tenant (a broker message is dead-lettered). A party able to publish to the broker or write that table may be forging an identity; check the key configuration of every service first.")]
+        Message = "The origin of {Hop} {SubjectType} {SubjectId} is {Outcome} and origin signing is enforced: a row runs with no user and none of its tenant, and a broker message is refused without running its handlers. A party able to publish to the broker or write that table may be forging an identity; check the key configuration of every service first.")]
     private static partial void LogRejected(ILogger logger, string hop, string subjectType, string subjectId, string outcome);
 }
