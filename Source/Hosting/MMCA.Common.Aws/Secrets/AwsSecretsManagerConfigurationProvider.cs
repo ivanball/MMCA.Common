@@ -131,10 +131,11 @@ internal sealed partial class AwsSecretsManagerConfigurationProvider : Configura
                 OnReload();
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             // A throttled call, a network blip or a revoked grant must not take down a host that
-            // already has its values: keep them and try again on the next tick.
+            // already has its values: keep them and try again on the next tick. A read that timed out
+            // surfaces as a cancellation too; only the provider's own disposal ends the loop.
             LastReloadFailure = ex;
             LogReloadFailed(ReloadLogger, ex, _namePrefix);
         }
