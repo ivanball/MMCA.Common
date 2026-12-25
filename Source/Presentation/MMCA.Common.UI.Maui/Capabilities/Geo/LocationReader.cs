@@ -15,6 +15,12 @@ internal sealed class LocationReader(ILocationPlatform platform)
     private static readonly TimeSpan LastKnownFreshness = TimeSpan.FromMinutes(5);
 
     /// <summary>
+    /// Whether the user answered the permission question with a refusal while the app runs. It stops the
+    /// question only: the current grant is still read every time, so one given in the device settings counts.
+    /// </summary>
+    private bool _wasRefused;
+
+    /// <summary>
     /// Returns the last known position when fresh enough, otherwise one current-position read.
     /// </summary>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -24,9 +30,10 @@ internal sealed class LocationReader(ILocationPlatform platform)
         try
         {
             var grant = await platform.CheckGrantAsync().ConfigureAwait(false);
-            if (grant is LocationGrant.None)
+            if (grant is LocationGrant.None && !_wasRefused)
             {
                 grant = await platform.RequestGrantAsync().ConfigureAwait(false);
+                _wasRefused = grant is LocationGrant.None;
             }
 
             if (grant is LocationGrant.None)
