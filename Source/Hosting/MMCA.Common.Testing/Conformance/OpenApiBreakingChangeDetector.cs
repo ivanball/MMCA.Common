@@ -27,10 +27,10 @@ namespace MMCA.Common.Testing.Conformance;
 /// always required. Parameter and request-body findings carry a <see cref="OpenApiBreakingChange.Detail"/>
 /// naming the method, the path and the parameter or body (for example
 /// <c>GET /Orders: query parameter 'page'</c>), and their pointer is the declaration site in the
-/// operation, so the same shared component reached from two operations is reported for each.
+/// operation, so a shared parameter, body or response used by two operations is reported for each.
 /// </para>
 /// <para>
-/// Schemas are followed through local <c>$ref</c>s, and a component reached from several operations is
+/// Local <c>$ref</c>s are followed, and a component schema reached from several operations is
 /// reported once. Request bodies are compared in the request direction (a newly required property
 /// breaks a caller) and responses in the response direction (a removed property breaks a reader);
 /// a type change and a removed enum value break either way (a value a client read from a response is
@@ -477,7 +477,7 @@ public static class OpenApiBreakingChangeDetector
                 var responsePointer = pointer + "/responses/" + Escape(response.Name);
                 if (TryGetObject(liveResponses, response.Name, out var liveResponse))
                 {
-                    CompareContent(response.Value, liveResponse, responsePointer, Direction.Response);
+                    CompareContent(Resolve(baselineRoot, response.Value, responsePointer).Schema, Resolve(liveRoot, liveResponse, responsePointer).Schema, responsePointer, Direction.Response);
                 }
                 else
                 {
