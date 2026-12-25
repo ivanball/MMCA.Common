@@ -45,11 +45,16 @@ public sealed class ErrorCatalogFitnessTests
     [Fact]
     public void SharedCode_OnTheAllowList_IsExemptFromUniqueness()
     {
-        var act = () => ArchitectureRules.ErrorCodesAreUnique(_map, SharedCodes);
+        var withoutTheList = () => ArchitectureRules.ErrorCodesAreUnique(_map, []);
+        var withTheList = () => ArchitectureRules.ErrorCodesAreUnique(_map, SharedCodes);
 
-        act.Should().Throw<XunitException>()
+        withoutTheList.Should().Throw<XunitException>()
+            .Which.Message.Should().Contain(
+                "\"Error.NotFound\"",
+                "two types construct the code, so it is a collision until the allow list names it");
+        withTheList.Should().Throw<XunitException>()
             .Which.Message.Should().NotContain(
-                nameof(SharedCodeErrors),
+                "\"Error.NotFound\"",
                 "the generic statics on Error exist to be reused, which is what the allow list records");
     }
 
@@ -75,6 +80,22 @@ public sealed class ErrorCatalogFitnessTests
 
         message.Should().Contain("TooFast", "a code built through Error.TooManyRequests is part of the catalog");
         message.Should().Contain(nameof(ThrottledErrors), "the report must name the owning type");
+    }
+
+    [Theory]
+    [InlineData("RefusedUnauthorized")]
+    [InlineData("RefusedForbidden")]
+    [InlineData("RefusedUnprocessable")]
+    [InlineData("RefusedUnavailable")]
+    [InlineData("RefusedUnexpected")]
+    public void CodeOfEveryRefusalFactory_IsReadIntoTheCatalog(string code)
+    {
+        var act = () => ArchitectureRules.ErrorCodesUseAnAllowedPrefix(_map, IsTicketsCode, SharedCodes);
+
+        var message = act.Should().Throw<XunitException>().Which.Message;
+
+        message.Should().Contain($"\"{code}\"", "every code-first factory on Error feeds the catalog");
+        message.Should().Contain(nameof(RefusalErrors), "the report must name the owning type");
     }
 
     [Fact]

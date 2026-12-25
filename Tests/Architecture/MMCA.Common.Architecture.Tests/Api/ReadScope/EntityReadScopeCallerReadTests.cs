@@ -36,7 +36,7 @@ public sealed partial class EntityReadScopeCallerReadTests
     ];
 
     /// <summary>
-    /// Every shape: cases (a) to (d), (f) to (j), (l) to (n), the consumer accessor read under the
+    /// Every shape: cases (a) to (d), (f) to (j), (l) to (o), the consumer accessor read under the
     /// defaults, and the separate-helper known limit.
     /// </summary>
     private static readonly Type[] AllShapes =
@@ -47,6 +47,7 @@ public sealed partial class EntityReadScopeCallerReadTests
         typeof(ScopeProviderReadScopeFixtureController),
         typeof(BaseOnlyReadScopeFixtureController),
         typeof(RequestHeaderReadScopeFixtureController),
+        typeof(HttpContextReadScopeFixtureController),
         typeof(HttpContextAccessorReadScopeFixtureController),
         typeof(ClaimsPrincipalReadScopeFixtureController),
         typeof(CustomAccessorReadScopeFixtureController),
@@ -79,7 +80,7 @@ public sealed partial class EntityReadScopeCallerReadTests
                 typeof(CustomAccessorReadScopeFixtureController).FullName!,
                 typeof(StaticHelperReadScopeFixtureController).FullName!,
             }.Order(StringComparer.Ordinal),
-            "an override that reads the current user (directly, after an await, through a private helper or inside an expression tree), the tenant context, a scope provider, the request, an IHttpContextAccessor or a ClaimsPrincipal declares a scope; one that orders only, only calls the base hook, reads a consumer accessor not yet in CallerSources, or leaves the read to a separate helper type does not");
+            "an override that reads the current user (directly, after an await, through a private helper or inside an expression tree), the tenant context, a scope provider, the request, the HttpContext, an IHttpContextAccessor or a ClaimsPrincipal declares a scope; one that orders only, only calls the base hook, reads a consumer accessor not yet in CallerSources, or leaves the read to a separate helper type does not");
     }
 
     // Case (b).
