@@ -133,10 +133,10 @@ public static partial class WebApplicationBuilderExtensions
         /// service's JWKS endpoint at runtime, use <c>AddForwardedJwtBearer</c> instead.
         /// </para>
         /// <para>
-        /// Startup also holds every configured key to the strength floor: outside Development an RSA
-        /// key below <c>Jwt:MinimumRsaKeySizeBits</c> (default 3072) or an EC key not on P-384, as the
-        /// signing key, the validation key or any JWKS key, fails options validation; in Development it
-        /// logs one warning instead.
+        /// Startup also checks every configured key (the signing key, the validation key and any JWKS
+        /// key): an EC key not on P-384 fails options validation in every environment; a key that cannot
+        /// be read, or an RSA key below <c>Jwt:MinimumRsaKeySizeBits</c> (default 3072), fails it outside
+        /// Development and logs one warning in Development.
         /// </para>
         /// </summary>
         public IServiceCollection AddCommonAuthentication(IConfiguration configuration)

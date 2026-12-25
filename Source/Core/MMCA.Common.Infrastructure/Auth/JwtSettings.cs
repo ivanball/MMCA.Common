@@ -12,8 +12,8 @@ namespace MMCA.Common.Infrastructure.Auth;
 ///   <item><see cref="JwtSigningAlgorithm.ES384"/>: <see cref="EcPrivateKeyPem"/> is required for issuers; <see cref="EcPublicKeyPem"/> is required for in-process validators. Both are P-384 keys.</item>
 ///   <item><see cref="JwtSigningAlgorithm.HS256"/>: <see cref="SecretForKey"/> is required (Base64 HMAC key decoding to at least 32 bytes).</item>
 /// </list>
-/// Outside Development, host startup also refuses an RSA key below <see cref="MinimumRsaKeySizeBits"/>
-/// and an EC key not on P-384 (in Development it logs a warning instead).
+/// Host startup also refuses an EC key not on P-384, and outside Development a key that cannot be read
+/// and an RSA key below <see cref="MinimumRsaKeySizeBits"/> (in Development these two log a warning).
 /// Implements <see cref="IValidatableObject"/> so key-material validation is
 /// conditional on the selected <see cref="SigningAlgorithm"/>.
 /// </summary>
