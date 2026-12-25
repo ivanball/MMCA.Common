@@ -70,19 +70,24 @@ public static class AddressInvariants
         string? addressLine1, string? addressLine2, string? city, string? state, string? zipCode, string? country, string source)
         => Result.Combine(
             EnsureAddressLine1IsValid(addressLine1 ?? string.Empty, source),
-            EnsureMaxLength(addressLine1, AddressLine1MaxLength, "Address.AddressLine1.MaxLength", "Address Line 1", source, nameof(addressLine1)),
-            EnsureMaxLength(addressLine2, AddressLine2MaxLength, "Address.AddressLine2.MaxLength", "Address Line 2", source, nameof(addressLine2)),
-            EnsureMaxLength(city, CityMaxLength, "Address.City.MaxLength", "City", source, nameof(city)),
-            EnsureMaxLength(state, StateMaxLength, "Address.State.MaxLength", "State", source, nameof(state)),
-            EnsureMaxLength(zipCode, ZipCodeMaxLength, "Address.ZipCode.MaxLength", "Zip Code", source, nameof(zipCode)),
-            EnsureMaxLength(country, CountryMaxLength, "Address.Country.MaxLength", "Country", source, nameof(country)));
+            EnsureMaxLength(addressLine1, AddressLine1MaxLength, max => Error.Invariant(
+                code: "Address.AddressLine1.MaxLength", message: TooLong("Address Line 1", max), source: source, target: nameof(addressLine1))),
+            EnsureMaxLength(addressLine2, AddressLine2MaxLength, max => Error.Invariant(
+                code: "Address.AddressLine2.MaxLength", message: TooLong("Address Line 2", max), source: source, target: nameof(addressLine2))),
+            EnsureMaxLength(city, CityMaxLength, max => Error.Invariant(
+                code: "Address.City.MaxLength", message: TooLong("City", max), source: source, target: nameof(city))),
+            EnsureMaxLength(state, StateMaxLength, max => Error.Invariant(
+                code: "Address.State.MaxLength", message: TooLong("State", max), source: source, target: nameof(state))),
+            EnsureMaxLength(zipCode, ZipCodeMaxLength, max => Error.Invariant(
+                code: "Address.ZipCode.MaxLength", message: TooLong("Zip Code", max), source: source, target: nameof(zipCode))),
+            EnsureMaxLength(country, CountryMaxLength, max => Error.Invariant(
+                code: "Address.Country.MaxLength", message: TooLong("Country", max), source: source, target: nameof(country))));
 
-    private static Result EnsureMaxLength(string? value, int maxLength, string code, string field, string source, string target)
+    private static Result EnsureMaxLength(string? value, int maxLength, Func<int, Error> tooLong)
         => value?.Length > maxLength
-            ? Result.Failure(Error.Invariant(
-                code: code,
-                message: string.Create(CultureInfo.InvariantCulture, $"{field} cannot be longer than {maxLength} characters"),
-                source: source,
-                target: target))
+            ? Result.Failure(tooLong(maxLength))
             : Result.Success();
+
+    private static string TooLong(string field, int maxLength)
+        => string.Create(CultureInfo.InvariantCulture, $"{field} cannot be longer than {maxLength} characters");
 }
