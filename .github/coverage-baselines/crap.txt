@@ -12,4 +12,3 @@ MiddlewarePipelineBuilder::CreateDefault	38
 ModuleLoader::TopologicalSort	34
 PageExtensions::AssertNoAccessibilityViolationsAsync	42
 PageExtensions::DescribeChecks	156
-RuleHelpers::InheritsGeneric	42
