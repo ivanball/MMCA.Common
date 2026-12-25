@@ -118,6 +118,18 @@ public sealed class NotificationDependencyInjectionTests
             && d.ImplementationType == typeof(DeliverPushNotificationPageInternalCommandHandler));
     }
 
+    [Fact]
+    public void AddNotificationApplicationServices_AfterThePipelineIsClosed_ThrowsNamingTheCall()
+    {
+        var services = new ServiceCollection();
+        services.AddApplication();
+        services.AddApplicationDecorators();
+
+        Action act = () => services.AddNotificationApplicationServices();
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*'AddNotificationApplicationServices'*AddApplicationDecorators()*");
+    }
+
     private sealed class StubRecipientProvider : INotificationRecipientProvider
     {
         public Task<IReadOnlyList<UserIdentifierType>> GetRecipientPageAsync(

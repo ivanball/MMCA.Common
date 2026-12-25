@@ -415,7 +415,7 @@ public static partial class DependencyInjection
     private static void SealPipeline(IServiceCollection services) =>
         services.TryAddSingleton(new DecoratorPipelineSeal());
 
-    private static void ThrowIfPipelineSealed(IServiceCollection services, string callerName)
+    internal static void ThrowIfPipelineSealed(IServiceCollection services, string callerName)
     {
         if (IsPipelineSealed(services))
         {

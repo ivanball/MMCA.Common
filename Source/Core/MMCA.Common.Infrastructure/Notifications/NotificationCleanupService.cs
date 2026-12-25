@@ -31,7 +31,7 @@ namespace MMCA.Common.Infrastructure.Notifications;
 /// <para>
 /// <b>One logical source.</b> Both tables live in the <c>Notification</c> logical database, so the
 /// sweep resolves that one physical source through the entity registry, as the refresh-session sweep
-/// does. Registered by <c>AddNotificationInfrastructure(configuration)</c> when
+/// does, and like it also visits each tenant that keeps its own copy of the source. Registered by <c>AddNotificationInfrastructure(configuration)</c> when
 /// <see cref="NotificationSettings.RetentionEnabled"/> is set.
 /// </para>
 /// </summary>
@@ -108,15 +108,50 @@ internal sealed partial class NotificationCleanupService(
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         var cutoff = now.Subtract(TimeSpan.FromDays(_settings.RetentionDays));
 
+        foreach (var target in GetTargets())
+        {
+            var sourceName = target.ToString();
+            try
+            {
+                await PurgeTargetAsync(target, sourceName, cutoff, now, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+#pragma warning disable CA1031 // One unreachable database must not stop the others from being swept
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                LogSourcePurgeError(logger, sourceName, ex);
+            }
+        }
+    }
+
+    /// <summary>The databases holding both tables: the shared one, then each tenant's own copy.</summary>
+    private List<TenantDataSourceTarget> GetTargets()
+    {
         using var scope = scopeFactory.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IEntityDataSourceRegistry>();
-        if (!registry.TryGetDataSourceKey(typeof(UserNotification).FullName!, out var key))
+        if (registry.TryGetDataSourceKey(typeof(UserNotification).FullName!, out var key))
         {
-            LogTablesNotMapped(logger);
-            return;
+            return TenantDataSourceTargets.ExpandHome(scope.ServiceProvider, key);
         }
 
-        var context = scope.ServiceProvider.GetRequiredService<IDbContextFactory>().GetDbContext(key);
+        LogTablesNotMapped(logger);
+        return [];
+    }
+
+    private async Task PurgeTargetAsync(
+        TenantDataSourceTarget target,
+        string sourceName,
+        DateTime cutoff,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        // The tenant is set before the context is asked for (see CreateTenantScope).
+        using var scope = scopeFactory.CreateTenantScope(target);
+        var context = scope.ServiceProvider.GetRequiredService<IDbContextFactory>().GetDbContext(target.Source);
         if (context.Model.FindEntityType(typeof(UserNotification)) is null
             || context.Model.FindEntityType(typeof(PushNotification)) is null)
         {
@@ -126,7 +161,7 @@ internal sealed partial class NotificationCleanupService(
 
         // Logged on every sweep, zero included: the line is the operator's evidence that retention runs.
         var (inboxRows, notifications) = await RetireAsync(context, cutoff, now, BatchSize, cancellationToken).ConfigureAwait(false);
-        LogPurged(logger, inboxRows, notifications, _settings.RetentionDays);
+        LogPurged(logger, inboxRows, notifications, _settings.RetentionDays, sourceName);
     }
 
     /// <summary>
@@ -216,11 +251,14 @@ internal sealed partial class NotificationCleanupService(
     [LoggerMessage(Level = LogLevel.Information, Message = "Notification retention disabled: Notifications:RetentionEnabled is false")]
     private static partial void LogCleanupDisabled(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Retired {InboxCount} inbox rows and {NotificationCount} notifications older than {RetentionDays} days")]
-    private static partial void LogPurged(ILogger logger, int inboxCount, int notificationCount, int retentionDays);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Retired {InboxCount} inbox rows and {NotificationCount} notifications older than {RetentionDays} days in {DataSourceName}")]
+    private static partial void LogPurged(ILogger logger, int inboxCount, int notificationCount, int retentionDays, string dataSourceName);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Notification retention found no notification tables in this host's model; nothing to sweep")]
     private static partial void LogTablesNotMapped(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Notification retention sweep failed for data source {DataSourceName}")]
+    private static partial void LogSourcePurgeError(ILogger logger, string dataSourceName, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Notification retention sweep encountered an error")]
     private static partial void LogCleanupError(ILogger logger, Exception exception);

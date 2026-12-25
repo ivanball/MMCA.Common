@@ -7,7 +7,7 @@ namespace MMCA.Common.UI.Maui;
 
 /// <summary>
 /// Base content page for a MAUI Blazor Hybrid head whose XAML hosts a single <c>BlazorWebView</c>.
-/// Intercepts the platform back-button gesture (Android hardware back, iOS swipe) and forwards it
+/// Intercepts the platform back button (Android's back button or gesture; iOS has none) and forwards it
 /// to the WebView's internal history stack via <see cref="MauiBackNavigationBridge"/>, exiting the
 /// app only when the WebView has nowhere to go back to.
 /// <para>

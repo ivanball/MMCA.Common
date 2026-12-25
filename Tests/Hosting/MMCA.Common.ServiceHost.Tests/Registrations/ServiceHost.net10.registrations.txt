@@ -147,6 +147,9 @@ MMCA.Common.Application.Interfaces.Infrastructure.Notifications.INativePushSende
 MMCA.Common.Application.Interfaces.Infrastructure.Notifications.IPushDeviceRegistrar [Transient] type MMCA.Common.Infrastructure.Notifications.Push.NullPushDeviceRegistrar
 MMCA.Common.Application.Interfaces.Infrastructure.Storage.IFileStorageService [Transient] type MMCA.Common.Infrastructure.Storage.NullFileStorageService
 MMCA.Common.Infrastructure.Context.ScopedUserOverride [Scoped] type MMCA.Common.Infrastructure.Context.ScopedUserOverride
+Microsoft.Extensions.Options.IOptionsChangeTokenSource<MMCA.Common.API.Idempotency.IdempotencySettings> [Singleton] instance Microsoft.Extensions.Options.ConfigurationChangeTokenSource<MMCA.Common.API.Idempotency.IdempotencySettings>
+Microsoft.Extensions.Options.IConfigureOptions<MMCA.Common.API.Idempotency.IdempotencySettings> [Singleton] instance Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<MMCA.Common.API.Idempotency.IdempotencySettings>
+Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.API.Idempotency.IdempotencySettings> [Singleton] instance Microsoft.Extensions.Options.DataAnnotationValidateOptions<MMCA.Common.API.Idempotency.IdempotencySettings>
 MMCA.Common.API.Idempotency.IdempotencyFilter [Scoped] type MMCA.Common.API.Idempotency.IdempotencyFilter
 MMCA.Common.API.Authorization.OwnerOrAdminFilter [Scoped] type MMCA.Common.API.Authorization.OwnerOrAdminFilter
 Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.API.Authorization.OwnerOrAdminFilterOptions> [Singleton] instance Microsoft.Extensions.Options.DataAnnotationValidateOptions<MMCA.Common.API.Authorization.OwnerOrAdminFilterOptions>

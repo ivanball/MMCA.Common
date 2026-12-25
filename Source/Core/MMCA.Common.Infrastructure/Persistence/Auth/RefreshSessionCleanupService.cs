@@ -32,10 +32,12 @@ namespace MMCA.Common.Infrastructure.Persistence.Auth;
 /// choosing to lose that signal.
 /// </para>
 /// <para>
-/// <b>One database, unlike the outbox.</b> Sessions live in exactly one physical source (the outbox
+/// <b>One source, unlike the outbox.</b> Sessions live in exactly one physical source (the outbox
 /// lives in all of them), so the sweep resolves that single source the same way
 /// <see cref="EFRefreshSessionStore"/> does: the entity registry first, then the source named by
-/// <c>RefreshSessions:DataSourceName</c>. It is registered only when <c>RefreshSessions:Enabled</c>
+/// <c>RefreshSessions:DataSourceName</c>. A tenant that keeps its own copy of that source has its own
+/// table, so the sweep visits the shared database and then each such tenant's, and one it cannot
+/// reach does not stop the others. It is registered only when <c>RefreshSessions:Enabled</c>
 /// is set, so a host that never mapped the table never starts it.
 /// </para>
 /// </summary>
@@ -115,15 +117,48 @@ public sealed partial class RefreshSessionCleanupService(
     /// a candidate however old it is, and a session revoked minutes ago survives even if it expired
     /// long before (that recent revocation is exactly what reuse detection reads).
     /// </summary>
-    private async Task PurgeAsync(CancellationToken cancellationToken)
+    internal async Task PurgeAsync(CancellationToken cancellationToken)
     {
         var cutoff = _timeProvider.GetUtcNow().UtcDateTime.Subtract(TimeSpan.FromDays(_settings.RetentionDays));
 
+        foreach (var target in GetTargets())
+        {
+            var sourceName = target.ToString();
+            try
+            {
+                await PurgeTargetAsync(target, sourceName, cutoff, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+#pragma warning disable CA1031 // One unreachable database must not stop the others from being purged
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                LogSourcePurgeError(logger, sourceName, ex);
+            }
+        }
+    }
+
+    /// <summary>The databases holding the table: the shared one, then each tenant's own copy.</summary>
+    private List<TenantDataSourceTarget> GetTargets()
+    {
         using var scope = scopeFactory.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IEntityDataSourceRegistry>();
         var resolver = scope.ServiceProvider.GetRequiredService<IDataSourceResolver>();
-        var dbContextFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory>();
-        var context = dbContextFactory.GetDbContext(ResolveDataSourceKey(registry, resolver));
+        return TenantDataSourceTargets.ExpandHome(scope.ServiceProvider, ResolveDataSourceKey(registry, resolver));
+    }
+
+    private async Task PurgeTargetAsync(
+        TenantDataSourceTarget target,
+        string sourceName,
+        DateTime cutoff,
+        CancellationToken cancellationToken)
+    {
+        // The tenant is set before the context is asked for (see CreateTenantScope).
+        using var scope = scopeFactory.CreateTenantScope(target);
+        var context = scope.ServiceProvider.GetRequiredService<IDbContextFactory>().GetDbContext(target.Source);
 
         // The source can be reachable and still not map the table (a host that pointed
         // RefreshSessions:DataSourceName at the wrong database). Say so once per sweep rather than
@@ -143,7 +178,7 @@ public sealed partial class RefreshSessionCleanupService(
             s => s.RevokedAt != null && s.RevokedAt < cutoff
                 || s.RevokedAt == null && s.ExpiresAt < cutoff,
             s => s.Id,
-            deleted => LogPurged(logger, deleted, _settings.RetentionDays),
+            deleted => LogPurged(logger, deleted, _settings.RetentionDays, sourceName),
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -161,11 +196,14 @@ public sealed partial class RefreshSessionCleanupService(
     [LoggerMessage(Level = LogLevel.Information, Message = "Refresh-session cleanup disabled: RefreshSessions:RetentionDays is 0")]
     private static partial void LogCleanupDisabled(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Purged {Count} refresh sessions that stopped being usable more than {RetentionDays} days ago")]
-    private static partial void LogPurged(ILogger logger, int count, int retentionDays);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Purged {Count} refresh sessions that stopped being usable more than {RetentionDays} days ago from {DataSourceName}")]
+    private static partial void LogPurged(ILogger logger, int count, int retentionDays, string dataSourceName);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Refresh-session cleanup found no RefreshSessions table on data source {DataSourceName}; check RefreshSessions:DataSourceName")]
     private static partial void LogTableNotMapped(ILogger logger, string dataSourceName);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Refresh-session cleanup failed for data source {DataSourceName}")]
+    private static partial void LogSourcePurgeError(ILogger logger, string dataSourceName, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Refresh-session cleanup encountered an error")]
     private static partial void LogCleanupError(ILogger logger, Exception exception);

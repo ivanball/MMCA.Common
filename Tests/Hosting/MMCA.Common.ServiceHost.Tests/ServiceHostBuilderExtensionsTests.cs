@@ -165,6 +165,18 @@ public sealed class ServiceHostBuilderExtensionsTests
         apiRegistered.Should().BeTrue("AddAPI registers the IdempotencyFilter before the host's own registrations run");
     }
 
+    [Fact]
+    public void AddMmcaServiceHost_BindsTheIdempotencySection()
+    {
+        var builder = ServiceHostTestHost.CreateBuilder(
+            adjustSettings: settings => settings["Idempotency:CacheExpirationHours"] = "48");
+
+        builder.AddMmcaServiceHost(ServiceHostTestHost.Options());
+
+        using var provider = builder.Services.BuildServiceProvider();
+        provider.GetRequiredService<IOptions<IdempotencySettings>>().Value.CacheExpirationHours.Should().Be(48);
+    }
+
     // Rule 19.17
     [Fact]
     public void ConfigurePipeline_IsInvokedOnce_WithTheReturnedModuleHost()

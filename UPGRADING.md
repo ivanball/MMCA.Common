@@ -4,8 +4,8 @@ Breaking changes in MMCA.Common ship as **MINOR** bumps (see the
 [versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)). This file is
 the durable companion to [CHANGELOG.md](CHANGELOG.md): one section per release that breaks a
 consumer, newest first, holding the full old-to-new map and the mechanical fix. The changelog entry
-for the same release carries the same map under its bold **Breaking:** line; the two are kept
-identical.
+for the same release names each break under its bold **Breaking:** line; the map here is the
+complete one.
 
 There is no dual-namespace grace release and no `[Obsolete]` shim for a namespace move: C# cannot
 forward a type across namespaces inside one assembly, so the old namespaces stop existing in the
@@ -31,6 +31,33 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
+
+## [1.355.0] - 2026-12-25
+
+No signature changes and no migration. The first two breaks are behavior; the third shows in a test.
+
+**Breaking (MMCA.Common.Application):** `UserAdministrationServiceBase.SetLockedAsync(..., locked: true)` on an
+account that is already locked writes the marker, revokes the sessions and answers success. It saves nothing and does
+not call `ApplyLockState`.
+
+| Old | New |
+| --- | --- |
+| a second lock answers what the aggregate answers, for example 409 `User.AlreadyDeactivated` | 204 |
+| a test asserting that failure on a second lock | assert success, no save and a written marker |
+
+Unlocking an account that is not locked is unchanged.
+
+**Breaking (MMCA.Common.Application):** `AddNotificationApplicationServices()` throws `InvalidOperationException` when
+`AddApplicationDecorators()` has already run on the collection. Move the call before it, or register the module inside
+`AddMmcaApplicationPipeline(...)`.
+
+**Registration snapshots.** A host composed by `AddMmcaServiceHost` now binds the `Idempotency` section, so its
+registration snapshot gains the option registrations of `IdempotencySettings`. Regenerate it with
+`MMCA_UPDATE_REGISTRATION_SNAPSHOTS=1` and review the diff. A host that composes itself passes its configuration:
+`services.AddAPI(modulesSettings, builder.Configuration)`.
+
+**SQLite.** Delete a `UseAutoincrement()` added to a key only to get past `PendingModelChangesWarning`. Leaving it is
+harmless, and no migration is needed either way.
 
 ## [1.354.0] - 2026-12-24
 
@@ -1277,6 +1304,40 @@ Then regenerate the lock files (`dotnet restore <solution> --force-evaluate`). A
 | `options.Converters.Add(new MMCA.Common.API.JsonConverters.CurrencyJsonConverter())` | delete the line; `Currency` serializes through its own attribute |
 | a test asserting the text `Invalid currency code: XYZ` | assert `Invalid currency code 'XYZ'.` |
 
+## [1.301.0] - 2026-11-17
+
+**Breaking (MMCA.Common.UI):** the client-side read cache is removed. No consumer registered a cache-backed service.
+
+| Old | New |
+|---|---|
+| `IUiReadCache`, `UiReadCache`, `UiReadCacheOptions` | delete the uses |
+| the `UiReadCache` configuration section | delete it (it no longer binds) |
+| the `IUiReadCache? readCache` argument of the `EntityServiceBase`, `AuthUIService` and `JwtAuthenticationStateProvider` constructors | drop it; `JwtAuthenticationStateProvider` has one constructor, `(ITokenStorageService, ListPageStateService? listPageState = null)` |
+| `EntityServiceBase.ReadCache` | delete the uses |
+| `EntityServiceBase.GetCachedAsync<T>(url, cancellationToken, bypassCache)` | `SendGetAsync<T>(url, cancellationToken)` |
+
+**Breaking (MMCA.Common.UI):** two layout switches are removed, and what they turned on is now unconditional.
+
+| Old | New |
+|---|---|
+| `LayoutSettings.HideNotificationPagesWhenUnregistered`, `Layout:HideNotificationPagesWhenUnregistered` | delete both; without `AddNotificationUI()` the notification pages answer 404 |
+| `LayoutSettings.ClearToastsOnNavigation`, `Layout:ClearToastsOnNavigation` | delete both; a toast shown before a navigation does not follow the user |
+
+**Breaking (MMCA.Common.UI):** `UIModuleConfiguration.IsModuleEnabled(configuration, name)` is true only when
+`Modules:{name}` exists and its `Enabled` is not false. A UI head that gates registration on it lists every module it
+registers under `Modules`; a missing one used to be enabled.
+
+**Breaking (MMCA.Common.UI):** the confirmation dialogs.
+
+| Old | New |
+|---|---|
+| a hand-written `IAppDialogService` | also implement `ConfirmAsync(string title, string message, string confirmText, string cancelText, bool destructive)` |
+| a test that sets up the four-argument `ConfirmAsync` for a framework component that ends or removes something | set up the five-argument one |
+| `DeleteConfirmationDialog` | `ConfirmationDialog` (`Title`, `Message`, `ConfirmText`, `CancelText`, `Destructive`, `ConfirmTestId`); callers of `DeleteConfirmation` change nothing |
+
+**Breaking (MMCA.Common.Testing.Architecture):** `PageE2ECoverageTestsBase` gains `AllowList_HasNoStaleEntries`. Delete
+each `AllowedUntestedRoutes` entry the failure lists: its route is gone, or an E2E test now reaches it.
+
 ## [1.300.0] - 2026-11-17
 
 **Breaking (MMCA.Common.API):** `MapCommonScalarUi()` is removed, and with it the `Scalar.AspNetCore` dependency of MMCA.Common.API (no host called it). The rate-limit policies "FixedPolicy" and "UserPolicy" are removed (no endpoint named them), together with the settings only they read (`RateLimitingSettings.PermitLimit`, `QueueLimit`, `PerUserPermitLimit`) and the matching parameters of the permit-count `AddCommonRateLimiting` overload, which is now `AddCommonRateLimiting(int globalPermitLimit = 300, int authIpPermitLimit = 30)`. A call with no arguments is unchanged.
@@ -2037,6 +2098,15 @@ The fix, per host:
 To run on AWS instead, reference `MMCA.Common.Aws` and call `services.AddS3FileStorage(configuration)`
 (`FileStorage:Bucket` plus `Region` or `ServiceUrl`) and `services.AddAmazonSqsTransport()` with
 `MessageBus:Provider=AmazonSqs` and `MessageBus:AmazonSqs:Region`.
+
+## [1.254.0] - 2026-10-24
+
+**Breaking (MMCA.Common.Infrastructure):** `AddTypedServiceClient` is removed. gRPC through
+`AddTypedGrpcClient<TClient>` is the supported client between services.
+
+| Old | New |
+|---|---|
+| `services.AddTypedServiceClient<TInterface, TImplementation>(serviceName)` | `services.AddHttpClient<TInterface, TImplementation>(...)` followed by `.AddStandardResilienceHandler()` |
 
 ## [1.252.0] - 2026-10-23
 

@@ -19,7 +19,7 @@ namespace MMCA.Common.UI.Services.Navigation;
 public sealed record BackNavigationResult(bool Handled, bool AtRoot);
 
 /// <summary>
-/// Bridges native MAUI back-button events (Android hardware back, iOS swipe gesture)
+/// Bridges native MAUI back-button events (Android's back button or gesture; iOS has none)
 /// into the BlazorWebView's internal history stack. Call from
 /// <c>ContentPage.OnBackButtonPressed</c> via <c>BlazorWebView.TryDispatchAsync</c>
 /// so the call runs on the renderer thread with access to the WebView's

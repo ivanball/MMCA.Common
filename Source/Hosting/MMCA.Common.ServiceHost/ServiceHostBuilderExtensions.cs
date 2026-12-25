@@ -144,7 +144,7 @@ public static class ServiceHostBuilderExtensions
 
             services.AddCommonExceptionHandlers();
             services.AddInfrastructure(configuration);
-            services.AddAPI(moduleHost.ModulesSettings);
+            services.AddAPI(moduleHost.ModulesSettings, configuration);
 
             // ApplicationSettings:UseMiniProfiler (off by default) registers the profiler and its EF
             // Core listener; with the flag off this registers nothing.

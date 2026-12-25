@@ -43,8 +43,15 @@ public static class DependencyInjection
         /// message naming the registration, instead of failing every send.
         /// </remarks>
         /// <returns>The <see cref="IServiceCollection"/> for chaining.</returns>
+        /// <exception cref="InvalidOperationException">
+        /// The decorator pipeline is already closed, so the handlers registered here would run
+        /// undecorated. Call it before <c>AddApplicationDecorators()</c>, or inside
+        /// <c>AddMmcaApplicationPipeline(...)</c>.
+        /// </exception>
         public IServiceCollection AddNotificationApplicationServices()
         {
+            Application.DependencyInjection.ThrowIfPipelineSealed(services, nameof(AddNotificationApplicationServices));
+
             // PushNotification aggregate services. Its navigation populator is the open-generic
             // NullNavigationPopulator<> every host registers through AddApplication.
             services.TryAddScoped<IEntityQueryService<PushNotification, PushNotificationDTO, PushNotificationIdentifierType>,
