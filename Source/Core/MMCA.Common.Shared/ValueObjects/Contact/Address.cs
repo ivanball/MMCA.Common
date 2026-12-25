@@ -6,7 +6,8 @@ namespace MMCA.Common.Shared.ValueObjects.Contact;
 
 /// <summary>
 /// Immutable value object representing a postal address. Only <see cref="AddressLine1"/> is required;
-/// all other fields are optional to support international address formats. Invariants are enforced
+/// all other fields are optional to support international address formats, and every field has a
+/// maximum length. Invariants are enforced
 /// via <see cref="AddressInvariants"/> at creation time.
 /// </summary>
 /// <remarks>
@@ -74,8 +75,8 @@ public sealed record Address : ValueObject
         string? zipCode,
         string? country)
     {
-        var result = Result.Combine(
-            AddressInvariants.EnsureAddressLine1IsValid(addressLine1, nameof(Create)));
+        var result = AddressInvariants.EnsureFieldsAreValid(
+            addressLine1, addressLine2, city, state, zipCode, country, nameof(Create));
         if (result.IsFailure)
             return Result.Failure<Address>(result.Errors);
 

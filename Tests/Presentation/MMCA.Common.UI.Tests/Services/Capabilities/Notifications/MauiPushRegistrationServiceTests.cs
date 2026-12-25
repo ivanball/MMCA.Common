@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using AwesomeAssertions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MMCA.Common.UI.Maui.Capabilities.Notifications;
 using MMCA.Common.UI.Services.Capabilities.DeviceStorage;
@@ -23,6 +25,7 @@ public sealed class MauiPushRegistrationServiceTests : IDisposable
 
     private readonly InMemoryDevicePreferences _preferences = new();
     private readonly RecordingHandler _handler = new();
+    private readonly CapturingLogger _logger = new();
     private readonly Mock<IPushDeviceTokenProvider> _tokenProvider = new();
     private readonly MauiPushRegistrationService _sut;
 
@@ -40,7 +43,7 @@ public sealed class MauiPushRegistrationServiceTests : IDisposable
             _tokenProvider.Object,
             httpClientFactory.Object,
             _preferences,
-            NullLogger<MauiPushRegistrationService>.Instance);
+            _logger);
     }
 
     // L176 review (R1): the server answers 409 when the persisted installation id belongs to another
@@ -181,6 +184,36 @@ public sealed class MauiPushRegistrationServiceTests : IDisposable
         order.Should().Equal("permission", "token");
     }
 
+    // A refused DELETE leaves a live device row on the server, so the device keeps getting the
+    // signed-out user's notifications: the log is the only trace of it.
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task UnregisterAsync_WhenTheServerRefusesTheDelete_LogsOneWarningWithTheStatus(HttpStatusCode status)
+    {
+        await _preferences.SetAsync(InstallationIdKey, TakenId, TestContext.Current.CancellationToken);
+        _handler.Responses.Enqueue(status);
+
+        var unregister = () => _sut.UnregisterAsync(TestContext.Current.CancellationToken);
+
+        await unregister.Should().NotThrowAsync("sign-out goes on whatever the server answers");
+        _handler.Methods.Should().Equal(HttpMethod.Delete);
+        _logger.Warnings.Should().ContainSingle()
+            .Which.Should().Contain(((int)status).ToString(CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public async Task UnregisterAsync_WhenTheRowIsGone_LogsNoWarning()
+    {
+        await _preferences.SetAsync(InstallationIdKey, TakenId, TestContext.Current.CancellationToken);
+        _handler.Responses.Enqueue(HttpStatusCode.NoContent);
+
+        await _sut.UnregisterAsync(TestContext.Current.CancellationToken);
+
+        _handler.Methods.Should().Equal(HttpMethod.Delete);
+        _logger.Warnings.Should().BeEmpty();
+    }
+
     private MauiPushRegistrationService CreateSut(TimeSpan unregisterLockWait)
     {
         var httpClientFactory = new Mock<IHttpClientFactory>();
@@ -201,6 +234,24 @@ public sealed class MauiPushRegistrationServiceTests : IDisposable
     {
         _sut.Dispose();
         _handler.Dispose();
+    }
+
+    private sealed class CapturingLogger : ILogger<MauiPushRegistrationService>
+    {
+        public List<string> Warnings { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel >= LogLevel.Warning)
+            {
+                Warnings.Add(formatter(state, exception));
+            }
+        }
     }
 
     private sealed class RecordingHandler : HttpMessageHandler

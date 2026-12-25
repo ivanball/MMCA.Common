@@ -142,6 +142,46 @@ public sealed class LocationReaderTests
         platform.Reads.Should().Be(0);
     }
 
+    // The reader is one instance for the app, and a page reads the position each time it opens.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AfterARefusal_LaterReadsDoNotAskAgain(bool onMainThread)
+    {
+        var platform = new FakeLocationPlatform(LocationGrant.None)
+        {
+            OnMainThread = onMainThread,
+            Answer = LocationGrant.None,
+            LastKnown = Fresh(LastKnownPoint),
+        };
+        var reader = new LocationReader(platform);
+
+        var first = await reader.ReadAsync(Ct);
+        var second = await reader.ReadAsync(Ct);
+        var third = await reader.ReadAsync(Ct);
+
+        new[] { first, second, third }.Should().AllBeEquivalentTo((GeoPoint?)null);
+        platform.Prompts.Should().Be(1, "the user answered the question once");
+        platform.Reads.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AfterARefusal_AGrantGivenInTheDeviceSettings_IsUsed_WithoutAskingAgain(bool precise)
+    {
+        var platform = new FakeLocationPlatform(LocationGrant.None) { Answer = LocationGrant.None, LastKnown = Fresh(LastKnownPoint) };
+        var reader = new LocationReader(platform);
+        await reader.ReadAsync(Ct);
+        await reader.ReadAsync(Ct);
+
+        platform.ChangeInSettings(precise ? LocationGrant.Full : LocationGrant.Approximate);
+        var point = await reader.ReadAsync(Ct);
+
+        point.Should().Be(LastKnownPoint, "the refusal stops the question, not the reading");
+        platform.Prompts.Should().Be(1, "the user answered the question once");
+    }
+
     [Fact]
     public async Task PreciseGrant_WithLocationServicesOff_ReturnsNull()
     {
@@ -190,6 +230,9 @@ public sealed class LocationReaderTests
 
         /// <summary>Times a position was asked for, by any route.</summary>
         public int Reads { get; private set; }
+
+        /// <summary>The user changes the permission in the device settings, without a prompt.</summary>
+        public void ChangeInSettings(LocationGrant grant) => _grant = grant;
 
         public Task<LocationGrant> CheckGrantAsync() => Task.FromResult(_grant);
 

@@ -9,6 +9,7 @@
 @* Inline rather than a snackbar, for the RoleAdminList reason: an empty table and a failed load look
    identical once a toast expires. A source that failed does not hide the sources that loaded. *@
 <ErrorSummary Result="_loadResult" Localizer="L" />
+<ErrorSummary Result="_actionResult" Localizer="L" />
 
 @if (IsLoading)
 {

@@ -11,4 +11,5 @@
   <data name="DeleteAccount.ConfirmMessage" xml:space="preserve"><value>¿Está seguro de que desea eliminar su cuenta? Esto cerrará su sesión y ya no podrá iniciar sesión.</value></data>
   <data name="Snackbar.AccountDeleted" xml:space="preserve"><value>La cuenta se eliminó correctamente.</value></data>
   <data name="Snackbar.DeleteAccountFailed" xml:space="preserve"><value>No se pudo eliminar la cuenta.</value></data>
+  <data name="Snackbar.DeleteAccountUnknown" xml:space="preserve"><value>No pudimos confirmar si su cuenta se eliminó. Inicie sesión de nuevo para comprobarlo.</value></data>
 </root>

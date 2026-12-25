@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Text.Json;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.Tokens;
 
@@ -7,8 +8,8 @@ namespace MMCA.Common.UI.Services.Preferences;
 /// <summary>
 /// Default <see cref="IUserPreferenceReader"/>: GETs <c>auth/preferences</c> via the shared
 /// <c>"APIClient"</c>, attaching the bearer token it read itself on the request message. Returns empty
-/// preferences for anonymous users or on any transport error, so login reconciliation is strictly
-/// best-effort (ADR-027 / ADR-028).
+/// preferences for anonymous users, on any transport error and for an answer that is not preferences (a
+/// captive portal's page), so login reconciliation is strictly best-effort (ADR-027 / ADR-028).
 /// <para>
 /// The bearer goes on the request rather than being left to <c>AuthDelegatingHandler</c>: that handler
 /// resolves its storage in a separate DI scope (the scope <c>AuthenticatedServiceBase</c> documents),
@@ -63,6 +64,10 @@ public sealed class ApiUserPreferenceReader(
             return Empty;
         }
         catch (TaskCanceledException)
+        {
+            return Empty;
+        }
+        catch (JsonException)
         {
             return Empty;
         }

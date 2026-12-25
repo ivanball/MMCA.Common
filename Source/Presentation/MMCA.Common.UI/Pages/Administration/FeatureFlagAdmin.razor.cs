@@ -46,6 +46,12 @@ public partial class FeatureFlagAdmin : ComponentBase, IDisposable
     /// <summary>The last load's outcome; a failure is rendered inline with a retry.</summary>
     private Result? _loadResult;
 
+    /// <summary>
+    /// The last row action's outcome, rendered inline beside the load's: a row action never replaces or
+    /// removes the message of a source that did not load.
+    /// </summary>
+    private Result? _actionResult;
+
     /// <summary>The last save's outcome, rendered inside the editor.</summary>
     private Result? _saveResult;
 
@@ -213,6 +219,7 @@ public partial class FeatureFlagAdmin : ComponentBase, IDisposable
                 Replace(row, row with { Flag = updated });
                 _editing = null;
                 _saveResult = null;
+                _actionResult = null;
             }
             else
             {
@@ -228,9 +235,9 @@ public partial class FeatureFlagAdmin : ComponentBase, IDisposable
     private async Task ClearAsync(FlagRow row)
     {
         var result = await Flags.ClearOverrideAsync(row.Source, row.Flag.Name, _cts.LifetimeToken());
+        _actionResult = result;
         if (result.IsFailure)
         {
-            _loadResult = result;
             return;
         }
 

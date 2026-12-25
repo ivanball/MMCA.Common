@@ -144,15 +144,13 @@ public partial class ApiFileDownloadButton
     // header. On a WebAssembly client of a host running the same-origin API proxy the link targets
     // the proxy (the same base the "APIClient" uses): the browser sends the HttpOnly session cookie
     // and the proxy attaches the real bearer server-side, so an authenticated download works without
-    // a token in script. Everywhere else browsers need the EXTERNAL gateway URL: WasmApiEndpoint on
-    // the Server head (its ApiEndpoint may be container-internal in prod), ApiEndpoint on the WASM
-    // head (already the browser-reachable value fetched from /client-config).
+    // a token in script. Everywhere else browsers need the EXTERNAL gateway URL.
+    // ApiSettings.BrowserApiEndpoint makes that choice and skips blank values.
     private string BrowserDownloadUrl
     {
         get
         {
-            var settings = ApiOptions.Value;
-            var baseUrl = settings.SameOriginApiEndpoint ?? settings.WasmApiEndpoint ?? settings.ApiEndpoint;
+            var baseUrl = ApiOptions.Value.BrowserApiEndpoint;
             return string.IsNullOrWhiteSpace(baseUrl)
                 ? RelativeApiPath
                 : new Uri(new Uri(baseUrl), RelativeApiPath).OriginalString;

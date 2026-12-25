@@ -59,7 +59,7 @@ public abstract class EditableDetailPageBase<TRecord, TIdentifierType> : DetailP
     /// <summary>Gets or sets the record the page shows, or <see langword="null"/> when it holds none.</summary>
     protected TRecord? Record { get; set; }
 
-    /// <summary>Gets or sets a value indicating whether a write is in flight. A page's own writes set it too.</summary>
+    /// <summary>Gets or sets a value indicating whether a save or a delete is in flight. A page's own writes set it too, and its buttons bind <c>Disabled</c> to it.</summary>
     protected bool IsSaving { get; set; }
 
     /// <summary>Gets or sets the page's edit form. The page binds it with <c>@ref="Form"</c>.</summary>
@@ -249,21 +249,27 @@ public abstract class EditableDetailPageBase<TRecord, TIdentifierType> : DetailP
         }
     }
 
-    /// <summary>Asks for the confirmation, deletes the record and returns to the list.</summary>
+    /// <summary>
+    /// Asks for the confirmation, deletes the record and returns to the list. Does nothing while another
+    /// write is in flight.
+    /// </summary>
     /// <returns>A task that completes when the delete ended.</returns>
     protected async Task DeleteRecordAsync()
     {
-        if (Record is not { } record || DeleteDialog is null)
+        if (Record is not { } record || DeleteDialog is null || IsSaving)
         {
             return;
         }
 
         var token = PageToken;
-        if (!await DeleteDialog.ShowAsync(NameOf(record)))
+        if (!await DeleteDialog.ShowAsync(NameOf(record)) || IsSaving)
         {
             return;
         }
 
+        // The click's own render ended with the confirmation, so the disabled buttons need this one.
+        IsSaving = true;
+        StateHasChanged();
         try
         {
             var deleted = await SendDeleteAsync(record, token);
@@ -282,6 +288,10 @@ public abstract class EditableDetailPageBase<TRecord, TIdentifierType> : DetailP
         catch (OperationCanceledException)
         {
             // Disposed, another record, or a render mode transition.
+        }
+        finally
+        {
+            IsSaving = false;
         }
     }
 

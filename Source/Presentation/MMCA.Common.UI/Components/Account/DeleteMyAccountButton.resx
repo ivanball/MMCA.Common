@@ -11,4 +11,5 @@
   <data name="DeleteAccount.ConfirmMessage" xml:space="preserve"><value>Are you sure you want to delete your account? This will sign you out and you will no longer be able to sign in.</value></data>
   <data name="Snackbar.AccountDeleted" xml:space="preserve"><value>Account deleted successfully.</value></data>
   <data name="Snackbar.DeleteAccountFailed" xml:space="preserve"><value>Failed to delete account.</value></data>
+  <data name="Snackbar.DeleteAccountUnknown" xml:space="preserve"><value>We could not confirm whether your account was deleted. Sign in again to check.</value></data>
 </root>

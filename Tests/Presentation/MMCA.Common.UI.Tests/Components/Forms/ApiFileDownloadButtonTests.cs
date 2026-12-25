@@ -87,6 +87,45 @@ public sealed class ApiFileDownloadButtonTests : BunitTestBase
         cut.Find("a").GetAttribute("href").Should().Be("https://gateway.test/Sessions/42/ics");
     }
 
+    // An optional endpoint left empty in configuration is one the host does not use, so the link goes to
+    // the next address and is never relative to the page.
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("   ", null)]
+    [InlineData(null, "")]
+    [InlineData(null, "   ")]
+    [InlineData("", "")]
+    public void OnWeb_WithABlankOptionalEndpoint_LinksToTheConfiguredApi(string? wasmApiEndpoint, string? sameOriginApiEndpoint)
+    {
+        ArrangeWebHead();
+        Services.AddSingleton(Options.Create(new ApiSettings
+        {
+            ApiEndpoint = "https://gateway.test/",
+            WasmApiEndpoint = wasmApiEndpoint,
+            SameOriginApiEndpoint = sameOriginApiEndpoint,
+        }));
+
+        var cut = RenderButton();
+
+        cut.Find("a").GetAttribute("href").Should().Be("https://gateway.test/Sessions/42/ics");
+    }
+
+    [Fact]
+    public void OnWeb_WithABlankProxyEndpoint_StillPrefersTheBrowserReachableApiBase()
+    {
+        ArrangeWebHead();
+        Services.AddSingleton(Options.Create(new ApiSettings
+        {
+            ApiEndpoint = "http://internal-gateway/",
+            WasmApiEndpoint = "https://gateway.test/",
+            SameOriginApiEndpoint = string.Empty,
+        }));
+
+        var cut = RenderButton();
+
+        cut.Find("a").GetAttribute("href").Should().Be("https://gateway.test/Sessions/42/ics");
+    }
+
     [Fact]
     public void OnWeb_WithoutAnAriaLabel_FallsBackToTheLocalizedDefault()
     {

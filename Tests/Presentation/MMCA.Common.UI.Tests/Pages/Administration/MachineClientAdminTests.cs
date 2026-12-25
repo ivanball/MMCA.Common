@@ -214,6 +214,45 @@ public sealed class MachineClientAdminTests : BunitTestBase
         cut.Find("[data-testid=\"create-client\"]").TextContent.Should().Contain("Required");
     }
 
+    // Every pair starts with one refused row action; the next one that succeeds removes its message.
+    [Theory]
+    [InlineData("rotate-client", "rotate-client")]
+    [InlineData("promote-client", "promote-client")]
+    [InlineData("revoke-client", "revoke-client")]
+    [InlineData("rotate-client", "revoke-client")]
+    [InlineData("revoke-client", "rotate-client")]
+    public async Task ARowAction_AfterARefusedOne_RemovesTheMessageOnSuccess(string refused, string succeeding)
+    {
+        const string message = "The client is busy.";
+        var waiting = Active with { HasSecondarySecret = true };
+        _clients.Setup(x => x.GetAllAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success<IReadOnlyList<MachineClientResponse>>([waiting]));
+        RowActionsAnswer(waiting, Error.Conflict("MachineClients.Busy", message));
+        var cut = RenderUnderTest<MachineClientAdmin>(_ => { });
+        await cut.WaitForAssertionAsync(() => cut.FindAll("[data-testid=\"client-row-name\"]").Should().ContainSingle());
+
+        await cut.Find($"[data-testid=\"{refused}\"]").ClickAsync(new MouseEventArgs());
+        cut.Markup.Should().Contain(message);
+        RowActionsAnswer(waiting, error: null);
+        await cut.Find($"[data-testid=\"{succeeding}\"]").ClickAsync(new MouseEventArgs());
+
+        cut.FindAll("[role=\"alert\"]").Select(alert => alert.TextContent.Trim())
+            .Should().NotContain(text => text.Contains(message, StringComparison.Ordinal), "the row action after the refused one succeeded");
+    }
+
+    private void RowActionsAnswer(MachineClientResponse client, Error? error)
+    {
+        var updated = error is null
+            ? Result.Success(client with { HasSecondarySecret = false })
+            : Result.Failure<MachineClientResponse>(error);
+        var rotated = error is null
+            ? Result.Success(new MachineClientSecretResponse(client, "s3cr3t-value"))
+            : Result.Failure<MachineClientSecretResponse>(error);
+        _clients.Setup(x => x.RotateAsync(client.ClientId, It.IsAny<CancellationToken>())).ReturnsAsync(rotated);
+        _clients.Setup(x => x.PromoteAsync(client.ClientId, It.IsAny<CancellationToken>())).ReturnsAsync(updated);
+        _clients.Setup(x => x.RevokeAsync(client.ClientId, It.IsAny<CancellationToken>())).ReturnsAsync(updated);
+    }
+
     // Fills both fields the way a person does, leaving each one, so the form has validated them.
     private async Task<IRenderedComponent<MachineClientAdmin>> RenderAndFillAsync()
     {

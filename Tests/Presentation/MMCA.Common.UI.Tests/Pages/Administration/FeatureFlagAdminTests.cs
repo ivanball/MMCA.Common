@@ -21,6 +21,7 @@ public sealed class FeatureFlagAdminTests : BunitTestBase
 {
     private const string Conference = "Admin/Conference/FeatureFlags";
     private const string Engagement = "Admin/Engagement/FeatureFlags";
+    private const string ClearRefusal = "The override could not be cleared.";
 
     private readonly Mock<IFeatureFlagAdminUIService> _flags = new();
 
@@ -82,6 +83,73 @@ public sealed class FeatureFlagAdminTests : BunitTestBase
         await cut.Find("[data-testid=\"clear-override\"]").ClickAsync(new MouseEventArgs());
 
         _flags.Verify(x => x.ClearOverrideAsync(Engagement, "Engagement.Points", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ClearingAnOverride_AfterARefusal_RemovesTheMessageOnSuccess()
+    {
+        _flags.SetupSequence(x => x.ClearOverrideAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ClearRefused())
+            .ReturnsAsync(Result.Success());
+        var cut = await RenderWithAnOverrideAsync();
+
+        await cut.Find("[data-testid=\"clear-override\"]").ClickAsync(new MouseEventArgs());
+        Alerts(cut).Should().ContainSingle().Which.Should().Contain(ClearRefusal);
+        await cut.Find("[data-testid=\"clear-override\"]").ClickAsync(new MouseEventArgs());
+
+        cut.FindAll("[data-testid=\"clear-override\"]").Should().BeEmpty("the override is gone");
+        Alerts(cut).Should().BeEmpty("the action that failed has since succeeded");
+    }
+
+    [Fact]
+    public async Task SettingAnOverride_AfterARefusedClear_RemovesTheMessageOnSuccess()
+    {
+        _flags.Setup(x => x.ClearOverrideAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ClearRefused());
+        _flags.Setup(x => x.SetOverrideAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<SetFeatureFlagOverrideRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(Flag("Engagement.Points", FeatureFlagValueKind.On, null)));
+        var cut = await RenderWithAnOverrideAsync();
+        await cut.Find("[data-testid=\"clear-override\"]").ClickAsync(new MouseEventArgs());
+        Alerts(cut).Should().ContainSingle();
+
+        await cut.FindAll("[data-testid=\"set-override\"]")[^1].ClickAsync(new MouseEventArgs());
+        await cut.Find("textarea").InputAsync(new ChangeEventArgs { Value = "Back on" });
+        await cut.Find("[data-testid=\"save-override\"]").ClickAsync(new MouseEventArgs());
+
+        Alerts(cut).Should().BeEmpty("the row action after the refused one succeeded");
+    }
+
+    // The load error says a source is missing from the table. A row action knows nothing about that, so it
+    // neither replaces the message nor takes it away.
+    [Fact]
+    public async Task ARowAction_LeavesTheMessageOfASourceThatDidNotLoad()
+    {
+        _flags.Setup(x => x.GetAllAsync(Conference, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<IReadOnlyList<FeatureFlagStatusResponse>>(Error.Unexpected("Flags.SourceDown", "The conference flags did not load.")));
+        _flags.SetupSequence(x => x.ClearOverrideAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ClearRefused())
+            .ReturnsAsync(Result.Success());
+        var cut = await RenderWithAnOverrideAsync();
+        Alerts(cut).Should().ContainSingle().Which.Should().Contain("The conference flags did not load.");
+
+        await cut.Find("[data-testid=\"clear-override\"]").ClickAsync(new MouseEventArgs());
+        string.Join('\n', Alerts(cut)).Should().Contain("The conference flags did not load.").And.Contain(ClearRefusal);
+
+        await cut.Find("[data-testid=\"clear-override\"]").ClickAsync(new MouseEventArgs());
+        Alerts(cut).Should().ContainSingle().Which.Should().Contain("The conference flags did not load.")
+            .And.NotContain(ClearRefusal);
+    }
+
+    private static Result ClearRefused() => Result.Failure(Error.Conflict("Flags.ClearRefused", ClearRefusal));
+
+    private static IReadOnlyList<string> Alerts(IRenderedComponent<FeatureFlagAdmin> cut) =>
+        [.. cut.FindAll("[role=\"alert\"]").Select(alert => alert.TextContent.Trim())];
+
+    private async Task<IRenderedComponent<FeatureFlagAdmin>> RenderWithAnOverrideAsync()
+    {
+        var cut = RenderUnderTest<FeatureFlagAdmin>(_ => { });
+        await cut.WaitForAssertionAsync(() => cut.FindAll("[data-testid=\"clear-override\"]").Should().ContainSingle());
+        return cut;
     }
 
     private static FeatureFlagStatusResponse Flag(string name, FeatureFlagValueKind configured, FeatureFlagOverrideResponse? stored) =>
