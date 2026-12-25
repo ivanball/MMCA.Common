@@ -757,23 +757,8 @@
   <data name="TwoFactorCode.Code.MaxLength" xml:space="preserve">
     <value>El código de autenticación en dos pasos no es válido.</value>
   </data>
-  <data name="SetUserRoles.Roles.Required" xml:space="preserve">
-    <value>La lista de roles es obligatoria.</value>
-  </data>
-  <data name="SetUserRoles.RoleName.Required" xml:space="preserve">
-    <value>El nombre de un rol no puede estar vacío.</value>
-  </data>
-  <data name="SetUserRoles.RoleName.MaxLength" xml:space="preserve">
-    <value>El nombre de un rol no puede superar los 64 caracteres.</value>
-  </data>
-  <data name="SetRolePermissions.Permissions.Required" xml:space="preserve">
-    <value>La lista de permisos es obligatoria.</value>
-  </data>
   <data name="SetRolePermissions.PermissionName.Required" xml:space="preserve">
     <value>El nombre de un permiso no puede estar vacío.</value>
-  </data>
-  <data name="SetRolePermissions.PermissionName.MaxLength" xml:space="preserve">
-    <value>El nombre de un permiso no puede superar los 128 caracteres.</value>
   </data>
   <data name="SendPushNotification.Title.Required" xml:space="preserve">
     <value>El título de la notificación es obligatorio.</value>
