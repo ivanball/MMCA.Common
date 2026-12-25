@@ -10,6 +10,7 @@ using MMCA.Common.API.SessionCookies;
 using MMCA.Common.Infrastructure.Auth;
 using Moq;
 using HeaderSameSiteMode = Microsoft.Net.Http.Headers.SameSiteMode;
+using SameSiteMode = Microsoft.AspNetCore.Http.SameSiteMode;
 
 namespace MMCA.Common.API.Tests.SessionCookies;
 
@@ -31,7 +32,7 @@ public sealed class SessionCookieJarTests
     {
         var context = new DefaultHttpContext();
 
-        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Production));
+        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Production), SameSiteMode.Lax);
 
         var cookies = ParseSetCookies(context);
         cookies.Should().HaveCount(2);
@@ -71,7 +72,7 @@ public sealed class SessionCookieJarTests
     {
         var context = new DefaultHttpContext();
 
-        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Production));
+        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Production), SameSiteMode.Lax);
 
         foreach (SetCookieHeaderValue cookie in ParseSetCookies(context))
         {
@@ -95,7 +96,7 @@ public sealed class SessionCookieJarTests
                 .BuildServiceProvider(),
         };
 
-        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Production));
+        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Production), SameSiteMode.Lax);
 
         foreach (SetCookieHeaderValue cookie in ParseSetCookies(context))
         {
@@ -114,7 +115,7 @@ public sealed class SessionCookieJarTests
                 .BuildServiceProvider(),
         };
 
-        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Production));
+        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Production), SameSiteMode.Lax);
 
         foreach (SetCookieHeaderValue cookie in ParseSetCookies(context))
         {
@@ -127,7 +128,7 @@ public sealed class SessionCookieJarTests
     {
         var context = new DefaultHttpContext();
 
-        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Development));
+        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Development), SameSiteMode.Lax);
 
         foreach (SetCookieHeaderValue cookie in ParseSetCookies(context))
         {
@@ -145,7 +146,7 @@ public sealed class SessionCookieJarTests
         var context = new DefaultHttpContext();
         context.Request.IsHttps = true;
 
-        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Development));
+        SessionCookieJar.Append(context, AccessProtector, "access-value", "refresh-value", CreateEnvironment(Environments.Development), SameSiteMode.Lax);
 
         foreach (SetCookieHeaderValue cookie in ParseSetCookies(context))
         {
@@ -160,7 +161,7 @@ public sealed class SessionCookieJarTests
         var context = new DefaultHttpContext();
         context.Request.IsHttps = true;
 
-        SessionCookieJar.Delete(context, CreateEnvironment(Environments.Development));
+        SessionCookieJar.Delete(context, CreateEnvironment(Environments.Development), SameSiteMode.Lax);
 
         foreach (SetCookieHeaderValue cookie in ParseSetCookies(context))
         {
@@ -174,7 +175,7 @@ public sealed class SessionCookieJarTests
     {
         var context = new DefaultHttpContext();
 
-        SessionCookieJar.Delete(context, CreateEnvironment(Environments.Production));
+        SessionCookieJar.Delete(context, CreateEnvironment(Environments.Production), SameSiteMode.Lax);
 
         var cookies = ParseSetCookies(context);
         cookies.Should().HaveCount(2);
@@ -196,7 +197,7 @@ public sealed class SessionCookieJarTests
         // browser treats it as a different cookie and keeps the original.
         var context = new DefaultHttpContext();
 
-        SessionCookieJar.Delete(context, CreateEnvironment(Environments.Production));
+        SessionCookieJar.Delete(context, CreateEnvironment(Environments.Production), SameSiteMode.Lax);
 
         foreach (SetCookieHeaderValue cookie in ParseSetCookies(context))
         {
