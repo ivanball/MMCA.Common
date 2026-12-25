@@ -23,8 +23,9 @@ internal static class SoftDeleteFilterSql
     /// <param name="engine">The engine of the model being built (identifier quoting differs per provider).</param>
     /// <param name="entityType">The entity type owning the index.</param>
     /// <returns>
-    /// The predicate SQL, or <see langword="null"/> for an engine with no filtered-index support
-    /// (Cosmos), where the caller must leave the index untouched.
+    /// The predicate SQL, or <see langword="null"/> when there is nothing to filter on: an engine with
+    /// no filtered-index support (Cosmos), or a table with no soft-delete column
+    /// (<see cref="ColumnName"/>).
     /// </returns>
     /// <remarks>
     /// The predicate itself is the engine's (<see cref="IDataSourceEngine.BuildSoftDeleteFilter"/>).
@@ -33,7 +34,7 @@ internal static class SoftDeleteFilterSql
     /// the only place the soft-delete filter differs by engine beyond quoting.
     /// </remarks>
     internal static string? Build(DataSource engine, IReadOnlyEntityType entityType) =>
-        DataSourceEngines.For(engine).BuildSoftDeleteFilter(ColumnName(entityType));
+        ColumnName(entityType) is { } column ? DataSourceEngines.For(engine).BuildSoftDeleteFilter(column) : null;
 
     /// <summary>
     /// Determines whether an existing index filter already constrains the soft-delete column, so the
@@ -53,7 +54,8 @@ internal static class SoftDeleteFilterSql
     internal static bool ContainsPredicate(string existingFilter, IReadOnlyEntityType entityType)
     {
         var normalized = Normalize(existingFilter);
-        var column = ColumnName(entityType);
+        if (ColumnName(entityType) is not { } column)
+            return false;
 
         return normalized.Contains(Normalize($"{column} = 0"), StringComparison.OrdinalIgnoreCase)
             || normalized.Contains(Normalize($"{column} = false"), StringComparison.OrdinalIgnoreCase);
@@ -70,9 +72,26 @@ internal static class SoftDeleteFilterSql
     internal static string QuoteColumn(DataSource engine, string column) =>
         DataSourceEngines.For(engine).QuoteColumn(column);
 
-    private static string ColumnName(IReadOnlyEntityType entityType) =>
-        entityType.FindProperty(nameof(IAuditableEntity.IsDeleted))?.GetColumnName()
-            ?? nameof(IAuditableEntity.IsDeleted);
+    /// <summary>
+    /// The soft-delete column of the table <paramref name="entityType"/> is stored in: its own flag, or
+    /// for an owned type the flag of the owner whose table it shares (walked outwards through nested
+    /// ownerships). An owned type in a table of its own has none, because the owner's flag is a column
+    /// of another table.
+    /// </summary>
+    /// <returns>The column name, or <see langword="null"/> when that table has no soft-delete column.</returns>
+    private static string? ColumnName(IReadOnlyEntityType entityType)
+    {
+        if (entityType.FindProperty(nameof(IAuditableEntity.IsDeleted)) is { } flag)
+            return flag.GetColumnName();
+
+        return entityType.FindOwnership()?.PrincipalEntityType is { } owner && SharesTable(entityType, owner)
+            ? ColumnName(owner)
+            : null;
+    }
+
+    private static bool SharesTable(IReadOnlyEntityType owned, IReadOnlyEntityType owner) =>
+        string.Equals(owned.GetTableName(), owner.GetTableName(), StringComparison.Ordinal)
+        && string.Equals(owned.GetSchema(), owner.GetSchema(), StringComparison.Ordinal);
 
     /// <summary>Strips whitespace and the three identifier quoting styles the engines use.</summary>
     private static string Normalize(string sql) =>
