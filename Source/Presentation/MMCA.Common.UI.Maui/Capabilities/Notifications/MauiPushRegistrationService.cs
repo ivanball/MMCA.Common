@@ -172,6 +172,10 @@ public sealed partial class MauiPushRegistrationService(
         using var response = await client.DeleteAsync(
             new Uri($"Notifications/Devices/{Uri.EscapeDataString(installationId)}", UriKind.Relative),
             cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            LogUnregistrationRejected(logger, (int)response.StatusCode);
+        }
     }
 
     private async Task<string> GetOrCreateInstallationIdAsync(CancellationToken cancellationToken)
@@ -200,6 +204,9 @@ public sealed partial class MauiPushRegistrationService(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Push registration still held the lock after {Seconds} s; deleting the stored installation without it")]
     private static partial void LogUnregistrationLockTimedOut(ILogger logger, double seconds);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Push device unregistration rejected with status {StatusCode}")]
+    private static partial void LogUnregistrationRejected(ILogger logger, int statusCode);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Push device unregistration failed")]
     private static partial void LogUnregistrationFailed(ILogger logger, Exception exception);
