@@ -1,10 +1,14 @@
+using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
 using System.Net.Mail;
 using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using MMCA.Common.Application.Interfaces.Infrastructure.Mail;
 using MMCA.Common.Infrastructure.Mail;
 using Moq;
 
@@ -108,6 +112,61 @@ public sealed class SmtpEmailSenderTests
         var sut = CreateSut();
         var act = () => sut.SendAsync("subject", string.Empty);
         await act.Should().ThrowAsync<ArgumentException>();
+    }
+
+    // -- The TLS-off warning --
+    // The container builds one sender per use, so a host that sends mail all day builds thousands. This is
+    // the one test here that builds a sender with TLS off outside Development: the guard may be per process.
+    [Fact]
+    public void ManySendersOfAHostWithTlsOff_WarnOnce()
+    {
+        var warnings = new ConcurrentQueue<string>();
+        var services = new ServiceCollection();
+        services.AddLogging(logging => logging.AddProvider(new WarningLoggerProvider(warnings)));
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
+            .AddInMemoryCollection([new KeyValuePair<string, string?>(SmtpTransportSecurity.EnableSslConfigKey, "false")])
+            .Build());
+        services.AddSingleton(Mock.Of<IHostEnvironment>(e => e.EnvironmentName == Environments.Production));
+        services.AddSingleton(Options.Create(new SmtpSettings { Host = "smtp-relay.example.com", From = "from@test.com" }));
+        services.AddTransient<IEmailSender, SmtpEmailSender>();
+        using var provider = services.BuildServiceProvider();
+
+        List<IEmailSender> senders = [];
+        for (var i = 0; i < 5; i++)
+        {
+            using var scope = provider.CreateScope();
+            senders.Add(scope.ServiceProvider.GetRequiredService<IEmailSender>());
+        }
+
+        senders.Should().OnlyHaveUniqueItems("each use gets its own sender");
+        warnings.Should().ContainSingle("the decision is the host's, not the message's")
+            .Which.Should().Contain("smtp-relay.example.com").And.Contain(SmtpTransportSecurity.EnableSslConfigKey);
+    }
+
+    private sealed class WarningLoggerProvider(ConcurrentQueue<string> warnings) : ILoggerProvider
+    {
+        public ILogger CreateLogger(string categoryName) => new WarningLogger(warnings);
+
+        public void Dispose()
+        {
+            // Nothing to release: the queue belongs to the test.
+        }
+
+        private sealed class WarningLogger(ConcurrentQueue<string> warnings) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            {
+                if (logLevel == LogLevel.Warning)
+                {
+                    warnings.Enqueue(formatter(state, exception));
+                }
+            }
+        }
     }
 
     // ── Bounded send (ADR-070) ──
