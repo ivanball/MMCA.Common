@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using System.Globalization;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -40,6 +39,7 @@ public sealed class NotificationsController(
     /// as the command's <c>DedupKey</c> so the domain refuses a second send even when the filter's
     /// cache is cold, evicted, or degraded (a restarted host, an entry past its retention window, an unreachable
     /// distributed cache). The filter alone protects the response; the DedupKey protects delivery.
+    /// The 201 carries the notification and no <c>Location</c>: no endpoint reads a single notification.
     /// </summary>
     [HttpPost]
     [Idempotent]
@@ -72,7 +72,7 @@ public sealed class NotificationsController(
 
         return !result.TryGetValue(out var created)
             ? HandleFailure(result.Errors)
-            : Created(new Uri(string.Create(CultureInfo.InvariantCulture, $"/notifications/{created.Id}"), UriKind.Relative), created);
+            : Created((Uri?)null, created);
     }
 
     /// <summary>Gets push notification history (GET /Notifications).</summary>
