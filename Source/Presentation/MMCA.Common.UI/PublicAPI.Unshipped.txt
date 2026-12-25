@@ -1,11 +1,1 @@
 #nullable enable
-MMCA.Common.UI.Components.Capabilities.ExternalLink.AdditionalAttributes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>?
-MMCA.Common.UI.Components.Capabilities.ExternalLink.AdditionalAttributes.set -> void
-MMCA.Common.UI.Components.Capabilities.ExternalLink.Color.get -> MudBlazor.Color
-MMCA.Common.UI.Components.Capabilities.ExternalLink.Color.set -> void
-MMCA.Common.UI.Components.Capabilities.ExternalLink.Size.get -> MudBlazor.Size
-MMCA.Common.UI.Components.Capabilities.ExternalLink.Size.set -> void
-MMCA.Common.UI.Components.Capabilities.ExternalLink.StartIcon.get -> string?
-MMCA.Common.UI.Components.Capabilities.ExternalLink.StartIcon.set -> void
-MMCA.Common.UI.Components.Capabilities.ExternalLink.Variant.get -> MudBlazor.Variant?
-MMCA.Common.UI.Components.Capabilities.ExternalLink.Variant.set -> void

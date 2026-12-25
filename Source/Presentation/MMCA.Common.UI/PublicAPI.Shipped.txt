@@ -246,15 +246,25 @@ MMCA.Common.UI.Components.Capabilities.DeepLinkListener
 MMCA.Common.UI.Components.Capabilities.DeepLinkListener.DeepLinkListener() -> void
 MMCA.Common.UI.Components.Capabilities.DeepLinkListener.Dispose() -> void
 MMCA.Common.UI.Components.Capabilities.ExternalLink
+MMCA.Common.UI.Components.Capabilities.ExternalLink.AdditionalAttributes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>?
+MMCA.Common.UI.Components.Capabilities.ExternalLink.AdditionalAttributes.set -> void
 MMCA.Common.UI.Components.Capabilities.ExternalLink.ChildContent.get -> Microsoft.AspNetCore.Components.RenderFragment?
 MMCA.Common.UI.Components.Capabilities.ExternalLink.ChildContent.set -> void
 MMCA.Common.UI.Components.Capabilities.ExternalLink.Class.get -> string?
 MMCA.Common.UI.Components.Capabilities.ExternalLink.Class.set -> void
+MMCA.Common.UI.Components.Capabilities.ExternalLink.Color.get -> MudBlazor.Color
+MMCA.Common.UI.Components.Capabilities.ExternalLink.Color.set -> void
 MMCA.Common.UI.Components.Capabilities.ExternalLink.ExternalLink() -> void
 MMCA.Common.UI.Components.Capabilities.ExternalLink.Href.get -> string!
 MMCA.Common.UI.Components.Capabilities.ExternalLink.Href.set -> void
+MMCA.Common.UI.Components.Capabilities.ExternalLink.Size.get -> MudBlazor.Size
+MMCA.Common.UI.Components.Capabilities.ExternalLink.Size.set -> void
+MMCA.Common.UI.Components.Capabilities.ExternalLink.StartIcon.get -> string?
+MMCA.Common.UI.Components.Capabilities.ExternalLink.StartIcon.set -> void
 MMCA.Common.UI.Components.Capabilities.ExternalLink.Underline.get -> MudBlazor.Underline
 MMCA.Common.UI.Components.Capabilities.ExternalLink.Underline.set -> void
+MMCA.Common.UI.Components.Capabilities.ExternalLink.Variant.get -> MudBlazor.Variant?
+MMCA.Common.UI.Components.Capabilities.ExternalLink.Variant.set -> void
 MMCA.Common.UI.Components.Capabilities.OfflineBanner
 MMCA.Common.UI.Components.Capabilities.OfflineBanner.Dispose() -> void
 MMCA.Common.UI.Components.Capabilities.OfflineBanner.OfflineBanner() -> void

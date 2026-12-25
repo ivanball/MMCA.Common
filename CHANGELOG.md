@@ -6,6 +6,101 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 ## [Unreleased]
 
+## [1.356.0] - 2026-12-25
+
+Fixes for problems found while the onboarding guide was checked against the code. A few contracts change and there is no migration. Five of the breaks are behavior the compiler does not report: [UPGRADING.md](UPGRADING.md) has the full map.
+
+### Breaking
+
+- **Breaking (MMCA.Common.Infrastructure):** `IRepository<,>` can no longer be injected. The open-generic registration gave a repository outside the unit of work. Use `IUnitOfWork.GetRepository<TEntity, TIdentifierType>()`.
+- **Breaking (MMCA.Common.Application):** `IProcessTimeoutScheduler` has the new member `ArmForAsync`, without a default body.
+- **Breaking (MMCA.Common.Application):** `IRefreshSessionStore` has the new member `GetSignInStartsAsync`. A custom store must implement it.
+- **Breaking (MMCA.Common.Application, MMCA.Common.Infrastructure):** `SetUserRolesRequestValidator` and `SetRolePermissionsRequestValidator` are removed; nothing ran them. `IRoleAdministrationService.SetStoredPermissionsAsync` refuses a list that holds a blank name with 400 `SetRolePermissions.PermissionName.Required` and writes nothing. It dropped blanks before, so a list of blanks removed every stored grant. An empty list still removes them all.
+- **Breaking (MMCA.Common.API):** the `key` parameter of `AuditHistoryControllerBase.GetHistoryAsync` is `string?`.
+- **Breaking (MMCA.Common.API, startup):** outside Development a host does not start when a JWT or published JWKS key it reads cannot be read: a placeholder, a damaged PEM or a key of the other type. In every environment it does not start with an EC key that is not on P-384. It failed at the first sign-in before.
+- **Breaking (MMCA.Common.API, behavior):** `PublicEndpointOutputCachePolicy` and `AddPublicEndpointPolicy` no longer separate entries by host name. The scheme, the tenant and the API version stay in the key.
+- **Breaking (MMCA.Common.Shared, behavior):** `Address.Create` and `AddressInvariants.EnsureAddressIsValid` refuse a field over its maximum length (200, 200, 100, 100, 20, 100) and report every violated rule, with the codes the API validators already use (`Address.City.MaxLength` and so on).
+- **Breaking (MMCA.Common.UI, behavior):** `EditableDetailPageBase.IsSaving` is also true during a delete, and `DeleteRecordAsync` returns without asking when `IsSaving` is already true.
+- **Breaking (MMCA.Common.UI, behavior):** `ExternalLink` passes unknown attributes on to the anchor, where they used to throw, and ignores `target` and `rel`.
+- **Breaking (MMCA.Common.Testing.Architecture, build gate):** `ServiceContractPurityTestsBase` also fails on a `[ServiceContract]` type declared in the root namespace of a Domain, Application or Infrastructure layer, or below it. `AuditedSecretsAreMarked` also reads internal and private properties, and those of base classes.
+- **Breaking (MMCA.Common.Testing, build gate):** `OpenApiBreakingChangeDetector` follows a response declared as a `$ref` to `components/responses`, so a removed or retyped property behind it is reported.
+
+### Added
+
+- **`IProcessTimeoutScheduler.ArmForAsync<TOwner, TProcessId>(timeout, after, cancellationToken)`** (MMCA.Common.Application) arms a process timeout in the data source that owns `TOwner`, in the caller's transaction.
+- **`IRefreshSessionStore.GetSignInStartsAsync(userId, signInIds, cancellationToken)`** (MMCA.Common.Application): when each sign-in started, from the earliest row the store still keeps.
+- **The audit trail records the items of an owned collection** (MMCA.Common.Infrastructure): added, edited and removed, under the owner's type and key and named with the item's key, such as `Lines[42].Sku`. A key the database generates is filled in after the insert, inside the save's transaction. The key is left out of the name when it is itself redacted.
+- **`ExternalLink` has a button form and takes a page's own attributes** (MMCA.Common.UI): `Variant` (null is the text link, a value gives the look of a `MudButton`), `Color`, `Size`, `StartIcon`, and any other attribute such as `aria-label` or `data-testid`.
+- **`SensitiveFileStagingFolder.PurgeInBackgroundAsync()`** (MMCA.Common.UI.Maui) deletes the staged files off the caller's thread.
+- Error codes `Outbox.DataSourceUnavailable` and `InternalCommands.DataSourceUnavailable` (`ErrorType.Unavailable`, HTTP 503), in English and Spanish.
+
+### Changed
+
+- **The administration of the outbox and of internal commands answers 503 when a database cannot be reached** (MMCA.Common.Infrastructure), instead of throwing. Rows already reset on an earlier source stay reset and wake the processor. The exception is logged as a Warning.
+- **A save that only removes an item from an owned collection updates the owner** (MMCA.Common.Infrastructure): `LastModifiedOn`, `LastModifiedBy` and `RowVersion` move, so a client that holds the old version gets a conflict.
+- **An invalid webhook definition answers 400 even at the subscription limit** (MMCA.Common.Application), where it answered 409, and is refused before the DNS lookup.
+- **The Error line for a refused origin no longer says "dead-lettered"** (MMCA.Common.Infrastructure). Both the old and the new text hold `and origin signing is enforced`.
+- **The startup warm-up asks for each path twice** (MMCA.Common.Aspire), plain and with `X-Forwarded-Proto: https`, because the scheme is part of the output-cache key.
+- `UsersAdminControllerBase.SetRolesAsync` declares its 409 answer (MMCA.Common.API). The answer itself is not new.
+- The Development warning about JWT keys starts with "JWT key unreadable or below the strength floor" (MMCA.Common.API).
+- The register page shows an address refusal in the person's language (MMCA.Common.UI).
+- The minimum test counts of the seven container jobs in `ci.yml` count both target frameworks, so a whole framework can no longer go missing. Repository only.
+
+### Fixed
+
+Security and accounts:
+
+- **A passkey sign-in applies the confirmed-address rule** (MMCA.Common.Application). With `RequireConfirmedEmail` on, an account with an unconfirmed address is refused with `Authentication.EmailNotConfirmed`, as with a password. An emailed sign-in link stays exempt, because it proves the address.
+- **`[Pii]` and `[Sensitive]` on a non-public property redact its value in the audit trail** (MMCA.Common.Infrastructure), and `PiiRedactor.HasPii` sees them.
+- **An emailed link in the query string leaves the address bar on first load** (MMCA.Common.UI). The confirm email and reset password pages remove the token before they use it, as they did for a token in the fragment.
+- **The device lists show when a device signed in** (MMCA.Common.Application), for the user and for the administrator. They showed the last renewal. A sign-in older than the retention period shows its oldest kept row.
+- **Deleting an account says when the outcome is unknown** (MMCA.Common.UI). A lost connection, a 401 or a 404 no longer reads as "failed": the person is told to sign in again to check.
+- **A failed sign-out leaves the terms dialog usable** (MMCA.Common.UI), with a message.
+- The token handoff of the same-origin proxy uses the clock of the host for a view-as session (MMCA.Common.UI.Web).
+
+Web API and hosting:
+
+- **A warmed path is served from the cache** (MMCA.Common.API, MMCA.Common.Aspire). The key held the host name, so an entry stored for `localhost` was never served to a caller who used another name.
+- **An error that Redis answers does not switch the shared rate limit off for 10 seconds** (MMCA.Common.API). The request that meets the error still falls back and warns; the next one asks Redis again.
+- **A call refused by the concurrency limit answers 503** (MMCA.Common.Grpc), like an open circuit or a timeout. It answered 500.
+- **A read of AWS Secrets Manager that times out no longer ends the timed reloads** (MMCA.Common.Aws).
+- `POST /Notifications` answers 201 without a `Location` header (MMCA.Common.API). The address it gave answered 404.
+- A blank key in the audit-history route answers 400 with the documented code `AuditHistory.KeyRequired` (MMCA.Common.API).
+- A host with SMTP TLS off warns once per process, not once per message (MMCA.Common.Infrastructure).
+
+Data and messaging (MMCA.Common.Infrastructure unless named):
+
+- **The list filter operator IN works on a nullable number, date, Guid or strongly typed identifier column** (MMCA.Common.Application).
+- **A 410 answer from a webhook endpoint disables the subscription** even when another write to the row wins the race.
+- **An internal command whose payload cannot be read logs the "dead-lettered" Error line**, so a dead-letter alert sees it.
+- `HasSoftDeleteFilter` adds no predicate on a table without the soft-delete column (the additional filter stays), and follows the owner's renamed column for an owned type in the owner's table.
+- An empty `--datasource` value reports that the value is missing.
+
+UI and mobile:
+
+- **One tap on an outside link in a phone app opens it once** (MMCA.Common.UI). `ExternalLink` opened the page through the system browser and left the anchor's own opening alive, so Android opened it twice.
+- **Overlapping joins and leaves of a live channel end in the right state** (MMCA.Common.UI). One join, leave or rejoin runs at a time per channel, and each decides again when its turn comes.
+- **A row action's message and the load message are separate** on the feature flag and machine client screens (MMCA.Common.UI). A success removes only its own earlier message.
+- **The support access log reaches every grant** (MMCA.Common.UI). A page size over the server's maximum counts as that maximum.
+- **A blank endpoint setting no longer gives a relative download link** (MMCA.Common.UI). `ApiFileDownloadButton` uses `ApiSettings.BrowserApiEndpoint`.
+- **An answer that is not preferences no longer breaks a sign-in** (MMCA.Common.UI), such as the page of a captive portal.
+- **The purge of staged files leaves the UI thread free** (MMCA.Common.UI.Maui). Stages and purges run in the order they were asked for, so a file staged after a sign-in or sign-out is kept.
+- **An unsupported language still leaves the login page** (MMCA.Common.UI.Maui). Nothing is changed or saved.
+- A refused push unregistration is logged, and a refused location question is asked once while the app runs (MMCA.Common.UI.Maui).
+
+Testing packages:
+
+- The hard-delete rule names EF Core's internal entity-set type correctly (MMCA.Common.Testing.Architecture).
+
+### Removed
+
+- Error codes that nothing answered: `SetUserRoles.Roles.Required`, `SetUserRoles.RoleName.Required`, `SetUserRoles.RoleName.MaxLength`, `SetRolePermissions.Permissions.Required` and `SetRolePermissions.PermissionName.MaxLength`.
+
+### Documentation
+
+- `AuditHistory.OrderInvalid` is documented as an answer to code that calls the action. Over HTTP an undefined order gets the automatic 400.
+- The text of `AddModuleHealthChecks` no longer promises a filter by query string.
+
 ## [1.355.0] - 2026-12-25
 
 Fixes found while the published guides were checked against the code. No signature changes and no migration. Two behaviors change and the registration snapshots gain lines: see [UPGRADING.md](UPGRADING.md).
