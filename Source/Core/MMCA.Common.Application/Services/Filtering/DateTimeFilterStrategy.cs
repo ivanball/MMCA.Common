@@ -10,7 +10,11 @@ namespace MMCA.Common.Application.Services.Filtering;
 /// comma-separated IN set, and an inclusive BETWEEN range. All date parsing uses
 /// <see cref="CultureInfo.InvariantCulture"/> to ensure consistent behavior across server locales.
 /// </summary>
-internal sealed class DateTimeFilterStrategy : IFilterStrategy
+/// <param name="nullableColumn">
+/// Whether the column is <see cref="Nullable{T}"/>: the IN list is then built of nullable values,
+/// because <c>Contains</c> needs the list's element type to be the column's own type.
+/// </param>
+internal sealed class DateTimeFilterStrategy(bool nullableColumn) : IFilterStrategy
 {
     private static readonly IFormatProvider FormatProvider = CultureInfo.InvariantCulture;
 
@@ -46,7 +50,7 @@ internal sealed class DateTimeFilterStrategy : IFilterStrategy
             _ => ApplyInOrRange(query, property, op, value)
         };
 
-    private static IQueryable<T> ApplyInOrRange<T>(IQueryable<T> query, string property, string op, string value)
+    private IQueryable<T> ApplyInOrRange<T>(IQueryable<T> query, string property, string op, string value)
         => op switch
         {
             "IN" => ApplyIn(query, property, value),
@@ -54,10 +58,14 @@ internal sealed class DateTimeFilterStrategy : IFilterStrategy
             _ => query
         };
 
-    private static IQueryable<T> ApplyIn<T>(IQueryable<T> query, string property, string value)
+    private IQueryable<T> ApplyIn<T>(IQueryable<T> query, string property, string value)
     {
         var values = FilterValueParser.ParseList(value, ParseDateTime);
-        return values.Count == 0 ? query : query.Where(DynamicQueryConfig.Parameterized, $"@0.Contains({property})", values);
+        if (values.Count == 0)
+            return query;
+
+        object list = nullableColumn ? values.ConvertAll(item => (DateTime?)item) : values;
+        return query.Where(DynamicQueryConfig.Parameterized, $"@0.Contains({property})", list);
     }
 
     private static IQueryable<T> ApplyBetween<T>(IQueryable<T> query, string property, string value)

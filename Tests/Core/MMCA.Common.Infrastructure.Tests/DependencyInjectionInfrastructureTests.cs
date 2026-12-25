@@ -69,7 +69,6 @@ public sealed class DependencyInjectionInfrastructureTests
     [InlineData(typeof(IConfigureOptions<SmtpSettings>), null)]
     [InlineData(typeof(IConfigureOptions<ConnectionStringSettings>), null)]
     [InlineData(typeof(IConfigureOptions<OutboxSettings>), null)]
-    [InlineData(typeof(IRepository<,>), ServiceLifetime.Scoped)]
     [InlineData(typeof(IQueryableExecutor), ServiceLifetime.Singleton)]
     [InlineData(typeof(Infrastructure.Persistence.Repositories.Factory.IRepositoryFactory), ServiceLifetime.Scoped)]
     [InlineData(typeof(IDataSourceService), ServiceLifetime.Singleton)]
@@ -90,6 +89,18 @@ public sealed class DependencyInjectionInfrastructureTests
         {
             descriptor!.Lifetime.Should().Be(expectedLifetime.Value);
         }
+    }
+
+    // A repository is bound to the unit of work that saves it, so a handler asks IUnitOfWork for one. An
+    // injected repository would follow a different path to its context and its decorators.
+    [Fact]
+    public void AddInfrastructure_RegistersNoInjectableRepository()
+    {
+        var services = new ServiceCollection();
+
+        services.AddInfrastructure(CreateMinimalConfiguration());
+
+        services.Should().NotContain(d => d.ServiceType == typeof(IRepository<,>));
     }
 
     // The processor is registered for a host that runs the outbox. Whether a given host does is the

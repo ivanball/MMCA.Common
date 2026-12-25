@@ -13,7 +13,7 @@ public static partial class ArchitectureRules
 
     /// <summary>
     /// Audited secrets are redacted: on every <c>IAuditedEntity</c> in the repo's Domain assemblies, a
-    /// public property whose name ends in <c>Hash</c>, <c>Secret</c>, <c>Token</c>, <c>Salt</c> or
+    /// property of any visibility whose name ends in <c>Hash</c>, <c>Secret</c>, <c>Token</c>, <c>Salt</c> or
     /// <c>Password</c> carries <c>[Sensitive]</c> or <c>[Pii]</c>.
     /// </summary>
     /// <param name="map">The repo's architecture map.</param>
@@ -25,12 +25,14 @@ public static partial class ArchitectureRules
 
     /// <summary>
     /// Audited secrets are redacted, over an explicit type population: on every class implementing
-    /// <c>IAuditedEntity</c>, a public instance property whose name ends in <c>Hash</c>, <c>Secret</c>,
+    /// <c>IAuditedEntity</c>, an instance property whose name ends in <c>Hash</c>, <c>Secret</c>,
     /// <c>Token</c>, <c>Salt</c> or <c>Password</c> carries <c>[Sensitive]</c> or <c>[Pii]</c>. Without
     /// a marker the audit trail writes the old and new values of the secret in readable form, a copy
     /// of the credential that outlives every rotation. Types that are not audited are out of scope,
     /// and so are properties that cannot hold a secret value: only a <see cref="string"/> or a
     /// <see cref="byte"/> array is checked, so a flag such as <c>bool HasLocalPassword</c> is not.
+    /// Visibility does not matter, because an internal or private property can be a mapped column too,
+    /// one declared on a base class included; an explicit interface member cannot, so it is skipped.
     /// </summary>
     /// <param name="types">The types to check.</param>
     public static void AuditedSecretsAreMarked(IEnumerable<Type> types)
@@ -39,8 +41,9 @@ public static partial class ArchitectureRules
 
         var violations = types
             .Where(IsAuditedEntity)
-            .SelectMany(static t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .SelectMany(static t => InstancePropertiesOfAnyVisibility(t)
                 .Where(static p => p.GetIndexParameters().Length == 0
+                    && !p.Name.Contains('.', StringComparison.Ordinal)
                     && (p.PropertyType == typeof(string) || p.PropertyType == typeof(byte[]))
                     && SecretPropertySuffixes.Any(s => p.Name.EndsWith(s, StringComparison.Ordinal))
                     && !IsRedactedByTheAuditTrail(p))
@@ -73,6 +76,22 @@ public static partial class ArchitectureRules
     private static bool IsAuditedEntity(Type type) =>
         type.IsClass
         && type.GetInterfaces().Any(static i => string.Equals(i.FullName, AuditedEntityFullName, StringComparison.Ordinal));
+
+    /// <summary>
+    /// Every instance property of a type and its base classes, walked level by level because reflection
+    /// leaves a base class's private members out of a derived type's list.
+    /// </summary>
+    private static IEnumerable<PropertyInfo> InstancePropertiesOfAnyVisibility(Type type)
+    {
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            foreach (var property in current.GetProperties(
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            {
+                yield return property;
+            }
+        }
+    }
 
     // Attribute.GetCustomAttributes walks an override back to the base declaration (the PropertyInfo
     // instance method ignores inherit for properties), matching the lookup of the audit trail itself.

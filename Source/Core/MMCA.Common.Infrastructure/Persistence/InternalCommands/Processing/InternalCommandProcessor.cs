@@ -315,12 +315,12 @@ public sealed partial class InternalCommandProcessor(
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
-            // A payload that no longer fits the type is terminal for the same reason an unresolvable
-            // type is: retrying cannot change the stored bytes. Letting the exception escape would strand
-            // the rest of the claimed batch under this replica's lease and would never dead-letter the row.
+            // A payload that no longer fits the type is terminal like an unresolvable type: retrying cannot
+            // change the stored bytes, and an escaping exception would strand the rest of the claimed batch.
             await DeadLetterAsync(context, row, claimToken, $"Payload cannot be deserialized as {row.CommandType}: {ex.Message}", "payload_invalid", cancellationToken)
                 .ConfigureAwait(false);
-            LogPayloadInvalid(logger, row.Id, row.CommandType, ex);
+            LogAttemptThrew(logger, row.Id, row.CommandType, row.Attempts + 1, ex);
+            LogPayloadInvalid(logger, row.Id, row.CommandType);
             return true;
         }
 
@@ -748,8 +748,8 @@ public sealed partial class InternalCommandProcessor(
     [LoggerMessage(Level = LogLevel.Error, Message = "Internal command {CommandId} dead-lettered: this host registers no ICommandHandler for {CommandType}. Either the owning module is disabled here, or the row belongs to another service's queue")]
     private static partial void LogHandlerMissing(ILogger logger, Guid commandId, string commandType);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Internal command {CommandId} dead-lettered: its payload cannot be deserialized as {CommandType}")]
-    private static partial void LogPayloadInvalid(ILogger logger, Guid commandId, string commandType, Exception exception);
+    [LoggerMessage(Level = LogLevel.Error, Message = "Internal command {CommandId} dead-lettered: its payload cannot be deserialized as {CommandType}")]
+    private static partial void LogPayloadInvalid(ILogger logger, Guid commandId, string commandType);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Internal command {CommandId} was skipped: another replica took over its claim before it ran")]
     private static partial void LogLeaseLostBeforeExecution(ILogger logger, Guid commandId);

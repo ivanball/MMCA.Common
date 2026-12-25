@@ -31,6 +31,8 @@ public sealed class StronglyTypedIdFilterStrategyTests
         public OrderId? ParentId { get; set; }
 
         public SkuId Sku { get; set; }
+
+        public SkuId? ReplacedBy { get; set; }
     }
 
     private static readonly Dictionary<string, string> EmptyMap = [];
@@ -39,7 +41,7 @@ public sealed class StronglyTypedIdFilterStrategyTests
         new List<Item>
         {
             new() { Id = OrderId.From(1), ParentId = null, Sku = SkuId.From("A") },
-            new() { Id = OrderId.From(2), ParentId = OrderId.From(1), Sku = SkuId.From("B") },
+            new() { Id = OrderId.From(2), ParentId = OrderId.From(1), Sku = SkuId.From("B"), ReplacedBy = SkuId.From("C") },
             new() { Id = OrderId.From(3), ParentId = OrderId.From(1), Sku = SkuId.From("C") },
         }.AsQueryable();
 
@@ -60,6 +62,14 @@ public sealed class StronglyTypedIdFilterStrategyTests
     [Fact]
     public void In_MatchesTheListedPrimitives() =>
         Filter("Id", "in", "1,3").Should().HaveCount(2);
+
+    [Fact]
+    public void In_OnTheOptionalIdentifier_MatchesTheListedPrimitives_AndNoUnsetOne() =>
+        Filter("ParentId", "in", "1,2").Select(i => i.Id).Should().BeEquivalentTo([OrderId.From(2), OrderId.From(3)]);
+
+    [Fact]
+    public void In_OnTheOptionalStringBackedIdentifier_MatchesTheListedText() =>
+        Filter("ReplacedBy", "in", "A,C").Should().ContainSingle().Which.Id.Should().Be(OrderId.From(2));
 
     [Fact]
     public void IsEmpty_FindsTheUnsetOptionalIdentifier() =>

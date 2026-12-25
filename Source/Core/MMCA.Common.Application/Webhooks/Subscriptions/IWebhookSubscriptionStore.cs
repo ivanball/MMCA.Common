@@ -47,8 +47,11 @@ public interface IWebhookSubscriptionStore
     Task SaveAsync(WebhookSubscription subscription, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Saves a delivery's last-outcome columns. A concurrency conflict is swallowed: a concurrent
-    /// administrative change or delivery outcome already moved the row.
+    /// Saves a delivery's last-outcome columns. A concurrency conflict never throws: a concurrent
+    /// administrative change or delivery outcome already moved the row, and the lost stamp is dropped.
+    /// An outcome that disables the subscription (the endpoint answered 410) is not dropped: it is
+    /// applied again to the row as the other writer left it, while that row still exists and still
+    /// targets the same URL.
     /// </summary>
     /// <param name="subscription">The subscription.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

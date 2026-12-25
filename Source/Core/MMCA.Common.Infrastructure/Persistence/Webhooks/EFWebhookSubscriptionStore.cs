@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.Webhooks;
@@ -34,6 +35,12 @@ internal sealed class EFWebhookSubscriptionStore(
     IOptions<WebhookSettings> settings,
     IConcurrencyConflictDetector concurrencyConflictDetector) : IWebhookSubscriptionStore
 {
+    /// <summary>
+    /// The most times one delivery's 410 outcome is saved. Each retry starts from a fresh read, so
+    /// losing them all takes a writer that lands between every read and its save.
+    /// </summary>
+    private const int MaxDisableSaves = 5;
+
     private ApplicationDbContext Context => dbContextFactory.GetDbContext(ResolveDataSourceKey());
 
     private DbSet<WebhookSubscription> Subscriptions => Context.Set<WebhookSubscription>();
@@ -90,15 +97,51 @@ internal sealed class EFWebhookSubscriptionStore(
     {
         ArgumentNullException.ThrowIfNull(subscription);
 
+        var entry = Context.Entry(subscription);
+        var answeredUrl = subscription.Url;
+        var (disabledOn, failedOn, failure) = (subscription.DisabledOn, subscription.LastFailedOn, subscription.LastFailure);
+        var disables = disabledOn is not null && entry.Property(s => s.DisabledOn).OriginalValue is null;
+
+        // An administrative change or another delivery's outcome can save between this delivery's read
+        // and its write (the row version moved). The delivery already happened, so a lost last-outcome
+        // stamp is dropped rather than failing the row into a retry. A lost 410 is not: dropping it
+        // would keep posting to an endpoint that said it is gone.
+        var attempts = disables ? MaxDisableSaves : 1;
+        while (!await TrySaveOutcomeAsync(cancellationToken).ConfigureAwait(false) && --attempts > 0)
+        {
+            await entry.ReloadAsync(cancellationToken).ConfigureAwait(false);
+            if (!StillTargets(entry, answeredUrl))
+                return;
+
+            if (failedOn is { } failedAt)
+                subscription.RecordFailed(failedAt, failure ?? string.Empty);
+
+            subscription.Disable(disabledOn!.Value);
+        }
+    }
+
+    /// <summary>
+    /// Whether a reloaded row still delivers to <paramref name="url"/>. It does not when the other
+    /// writer deleted it (hard or soft), disabled it, or gave it another URL, which never answered 410.
+    /// </summary>
+    private static bool StillTargets(EntityEntry<WebhookSubscription> entry, string url) =>
+        entry.State != EntityState.Detached
+        && entry.Entity is { IsDeleted: false } subscription
+        && subscription.IsEnabled()
+        && string.Equals(subscription.Url, url, StringComparison.Ordinal);
+
+    /// <summary>Saves the tracked outcome.</summary>
+    /// <returns><see langword="false"/> when a concurrent write to the row won.</returns>
+    private async Task<bool> TrySaveOutcomeAsync(CancellationToken cancellationToken)
+    {
         try
         {
             await dbContextFactory.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return true;
         }
         catch (Exception exception) when (concurrencyConflictDetector.IsConcurrencyConflict(exception))
         {
-            // An administrative change or another delivery's outcome saved between this delivery's
-            // read and its write (the row version moved). The delivery already happened, so the lost
-            // last-outcome stamp is dropped rather than failing the row into a retry.
+            return false;
         }
     }
 

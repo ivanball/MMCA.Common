@@ -76,6 +76,28 @@ public sealed class GuidFilterStrategyTests
     public void IsEmpty_ReturnsNullTags() =>
         FilterOptional("IS EMPTY", string.Empty).Should().HaveCount(3);
 
+    // ── IN (nullable) ──
+    [Fact]
+    public void In_OnTheNullableColumn_ReturnsItemsMatchingAnyListedValue_AndNoNullRow()
+    {
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var rows = new List<Item>
+        {
+            new() { OptionalTag = first },
+            new() { OptionalTag = second },
+            new() { OptionalTag = Guid.NewGuid() },
+            new() { OptionalTag = null },
+        }.AsQueryable();
+
+        var matched = QueryFilterService.ApplyFilters(
+            rows,
+            new Dictionary<string, (string, string)> { ["OptionalTag"] = ("IN", $"{first},{second}") },
+            EmptyMap, fieldContract: null);
+
+        matched.Select(i => i.OptionalTag).Should().BeEquivalentTo(new Guid?[] { first, second });
+    }
+
     [Fact]
     public void IsNotEmpty_ReturnsNonNullTags() =>
         FilterOptional("IS NOT EMPTY", string.Empty).Should().ContainSingle();

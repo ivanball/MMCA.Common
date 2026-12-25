@@ -37,6 +37,20 @@ public sealed class DesignTimeDbContextHelperTests
         act.Should().Throw<InvalidOperationException>().WithMessage("*--datasource*");
     }
 
+    [Theory]
+    [InlineData("--datasource=")]
+    [InlineData("--datasource=  ")]
+    [InlineData("--datasource", "")]
+    [InlineData("--datasource", "  ")]
+    public void ParseDataSourceName_EmptyValue_ThrowsTheMissingValueMessage(params string[] args)
+    {
+        var parse = () => DesignTimeDbContextHelper.ParseDataSourceName(args);
+        var create = () => DesignTimeDbContextHelper.CreateSqlServer(args, ConfigureOptions);
+
+        parse.Should().Throw<InvalidOperationException>().WithMessage("*--datasource requires a value*");
+        create.Should().Throw<InvalidOperationException>().WithMessage("*--datasource requires a value*");
+    }
+
     // ── Context creation per data source ──
     [Fact]
     public void CreateSqlServer_NamedSource_BuildsModelWithOnlyThatSourcesEntities()

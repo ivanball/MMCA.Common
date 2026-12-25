@@ -2,7 +2,7 @@ namespace MMCA.Common.Testing.Architecture;
 
 /// <summary>
 /// Audit-trail secret fitness function: on every <c>IAuditedEntity</c> in the repo's Domain
-/// assemblies, a public property whose name ends in <c>Hash</c>, <c>Secret</c>, <c>Token</c>,
+/// assemblies, a property of any visibility whose name ends in <c>Hash</c>, <c>Secret</c>, <c>Token</c>,
 /// <c>Salt</c> or <c>Password</c> must carry <c>[Sensitive]</c> or <c>[Pii]</c>, so the audit trail
 /// records the redaction placeholder instead of the value of the secret (ADR-005).
 /// </summary>

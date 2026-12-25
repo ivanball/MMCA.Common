@@ -153,6 +153,33 @@ public sealed class OriginSignerTests
         log.Entries.Should().ContainSingle(e => e.Level == LogLevel.Error && e.Message.Contains("unsigned"));
     }
 
+    // A refused origin has its own alert, on the phrase below. The dead-letter alert matches
+    // "dead-lettered", and a refused row runs with no user: it is not a dead letter.
+    [Theory]
+    [InlineData(nameof(OriginHop.Broker))]
+    [InlineData(nameof(OriginHop.Outbox))]
+    [InlineData(nameof(OriginHop.InternalCommand))]
+    public void ARefusedOrigin_LogsItsOwnErrorText_NotTheDeadLetterOne(string hop)
+    {
+        var log = new RecordingLogger<OriginSigner>();
+
+        Signer(logger: log).Verify(Origin with { Hop = Enum.Parse<OriginHop>(hop) }, null).Should().Be(OriginVerdict.Rejected);
+
+        var refused = log.Entries.Should().ContainSingle(e => e.Level == LogLevel.Error).Which.Message;
+        refused.Should().Contain("and origin signing is enforced", "the refused-origin alert matches this phrase");
+        refused.Should().NotContainEquivalentOf("lettered", "the dead-letter alert would page for it");
+    }
+
+    [Fact]
+    public void AToleratedOrigin_DoesNotUseTheRefusedText()
+    {
+        var log = new RecordingLogger<OriginSigner>();
+
+        Signer(mode: OriginSigningMode.Permissive, logger: log).Verify(Origin, null).Should().Be(OriginVerdict.Tolerated);
+
+        log.Entries.Should().ContainSingle().Which.Message.Should().NotContain("and origin signing is enforced");
+    }
+
     [Fact]
     public void Enforce_ToleratesUntilEnforceAfterUtc_AndRejectsFromIt()
     {

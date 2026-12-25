@@ -81,7 +81,7 @@ namespace MMCA.Common.Infrastructure.Persistence.AuditTrail;
 /// </para>
 /// </remarks>
 /// <param name="timeProvider">Provides the UTC capture timestamp.</param>
-public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) : SaveChangesInterceptor
+public sealed partial class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) : SaveChangesInterceptor
 {
     /// <summary>Operation recorded for an inserted entity (one summary row).</summary>
     internal const string OperationAdded = "Added";
@@ -114,10 +114,10 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     internal const int KeyFixUpBatchSize = 256;
 
     /// <summary>
-    /// Trail rows whose <see cref="AuditTrailEntry.EntityKey"/> could not be known before the save,
-    /// keyed by context. Used only by the store-generated-key fix-up below.
+    /// Trail rows whose <see cref="AuditTrailEntry.EntityKey"/>, or whose owned item's key inside
+    /// <see cref="AuditTrailEntry.PropertyName"/>, could not be known before the save, keyed by context. Used only by the store-generated-key fix-up below.
     /// </summary>
-    private static readonly ConditionalWeakTable<DbContext, List<PendingEntityKey>> PendingKeyTable = [];
+    private static readonly ConditionalWeakTable<DbContext, List<PendingKey>> PendingKeyTable = [];
 
     /// <summary>
     /// The rows the most recent capture on a context staged, held by reference. Pending (see
@@ -232,29 +232,26 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
             timeProvider.GetUtcNow().UtcDateTime,
             ColumnWidth.Truncate(Activity.Current?.TraceId.ToString(), MaxCorrelationIdLength),
             ColumnWidth.Truncate(context.CurrentTenantId, MaxTenantIdLength),
+            OwnedDependents.RemovedItems(context),
+            [],
             []);
 
         // Snapshot before adding: the rows this method writes land in the same tracker, and
         // enumerating it lazily while adding to it would throw.
-        var entries = context.ChangeTracker.Entries().Where(ShouldAudit).ToArray();
+        var entries = context.ChangeTracker.Entries().Where(entry => ShouldAudit(entry, capture.RemovedItems)).ToArray();
         if (entries.Length == 0)
         {
             return;
         }
 
-        List<PendingEntityKey>? pending = null;
-
         foreach (var entry in entries)
         {
-            if (CaptureEntry(context, entry, capture) is { } pendingRow)
-            {
-                (pending ??= []).Add(pendingRow);
-            }
+            CaptureEntry(context, entry, capture);
         }
 
-        if (pending is not null)
+        if (capture.Pending.Count > 0)
         {
-            PendingKeyTable.AddOrUpdate(context, pending);
+            PendingKeyTable.AddOrUpdate(context, capture.Pending);
         }
 
         StagedCaptureTable.AddOrUpdate(context, new StagedCapture(capture.Staged));
@@ -263,31 +260,28 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     /// <summary>
     /// Whether a tracked entry belongs in the trail: it opted in, it is not one of the framework's
     /// own bookkeeping entities, and it is actually being written. An owner left
-    /// <see cref="EntityState.Unchanged"/> whose owned value object changed is being written too.
+    /// <see cref="EntityState.Unchanged"/> whose owned value object or owned collection changed is
+    /// being written too.
     /// </summary>
-    private static bool ShouldAudit(EntityEntry entry) =>
+    private static bool ShouldAudit(EntityEntry entry, IReadOnlyList<EntityEntry> removedItems) =>
         entry.Entity is IAuditedEntity
         && !IsFrameworkEntity(entry.Metadata.ClrType)
-        && IsBeingWritten(entry);
+        && IsBeingWritten(entry, removedItems);
 
     /// <summary>Whether this save inserts, updates or deletes the entry's row.</summary>
-    private static bool IsBeingWritten(EntityEntry entry) => entry.State switch
+    private static bool IsBeingWritten(EntityEntry entry, IReadOnlyList<EntityEntry> removedItems) => entry.State switch
     {
         EntityState.Added or EntityState.Modified or EntityState.Deleted => true,
-        EntityState.Unchanged => OwnedDependents.HaveChanges(entry),
+        EntityState.Unchanged => OwnedDependents.HaveChanges(entry, removedItems),
         EntityState.Detached => false,
         _ => false,
     };
 
     /// <summary>
     /// Records one changed entry: a row per changed property for an update, one summary row for an
-    /// insert or a delete.
+    /// insert or a delete. An inserted row whose key the database assigns is remembered as pending.
     /// </summary>
-    /// <returns>
-    /// The inserted row awaiting a store-generated key, or <see langword="null"/> when the key was
-    /// already known (or the entry was not an insert).
-    /// </returns>
-    private static PendingEntityKey? CaptureEntry(
+    private static void CaptureEntry(
         ApplicationDbContext context,
         EntityEntry entry,
         CaptureContext capture)
@@ -299,7 +293,7 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
         {
             CaptureModifiedProperties(context, entry, entityType, entityKey, capture);
             CaptureOwnedChanges(context, entry, entityType, entityKey, capture);
-            return null;
+            return;
         }
 
         var row = AddRow(context, capture, new AuditTrailEntry
@@ -317,9 +311,10 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
         // EF holds a temporary sentinel that would make the row unfindable by key. Remember it and
         // rewrite the column once the insert has assigned the real value, always inside the save's
         // transaction (ApplicationDbContext opens one for this case when the caller has none).
-        return entry.State == EntityState.Added && HasTemporaryKey(entry)
-            ? new PendingEntityKey(row, entry)
-            : null;
+        if (entry.State == EntityState.Added && HasTemporaryKey(entry))
+        {
+            capture.Pending.Add(new PendingKey(row, entry, ItemColumn: null));
+        }
     }
 
     /// <summary>
@@ -371,123 +366,6 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
                 TenantId = capture.TenantId,
             });
         }
-    }
-
-    /// <summary>
-    /// Adds one row per changed column of each owned value object the owner carries (an
-    /// <c>OwnsOne</c> address, an <c>OwnsMoney</c> amount), named <c>Navigation.Property</c> and
-    /// recorded under the owner's type and key. EF tracks an owned edit on the owned entry, and a
-    /// replaced instance arrives as a new Added entry beside the Deleted one it replaces, so the
-    /// previous value is read from that Deleted entry.
-    /// </summary>
-    /// <remarks>
-    /// Clearing an optional owned reference to <see langword="null"/> leaves no owned entry on the
-    /// owner's navigation and is not recorded.
-    /// </remarks>
-    private static void CaptureOwnedChanges(
-        ApplicationDbContext context,
-        EntityEntry entry,
-        string entityType,
-        string entityKey,
-        CaptureContext capture)
-    {
-        foreach (var reference in entry.References)
-        {
-            if (reference.Metadata.TargetEntityType.IsOwned()
-                && reference.TargetEntry is { State: EntityState.Added or EntityState.Modified } target)
-            {
-                CaptureOwnedReference(
-                    context,
-                    reference.Metadata.Name,
-                    IsPiiMember(reference.Metadata.PropertyInfo),
-                    target,
-                    entityType,
-                    entityKey,
-                    capture);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Adds one row per changed value column of one owned entry, named after its navigation.
-    /// </summary>
-    /// <remarks>
-    /// When the owner marks the navigation itself with <see cref="PiiAttribute"/> (an
-    /// <c>[Pii] Address</c> on a customer), every value column of the owned entry records the
-    /// redaction token, whether or not the owned type marks its own members.
-    /// </remarks>
-    private static void CaptureOwnedReference(
-        ApplicationDbContext context,
-        string navigationName,
-        bool navigationIsPii,
-        EntityEntry target,
-        string entityType,
-        string entityKey,
-        CaptureContext capture)
-    {
-        var replaced = target.State == EntityState.Added ? FindReplacedOwnedEntry(context, target) : null;
-        var typeHasPii = PiiRedactor.HasPii(target.Metadata.ClrType);
-        var credentials = CredentialPropertyNames(target.Metadata.ClrType);
-
-        foreach (var property in target.Properties.Where(p => IsOwnedValueColumn(p.Metadata)))
-        {
-            var original = target.State == EntityState.Added
-                ? replaced?.Property(property.Metadata.Name).OriginalValue
-                : property.OriginalValue;
-            var current = property.CurrentValue;
-            if (ValuesEqual(original, current))
-            {
-                continue;
-            }
-
-            var isRedacted = navigationIsPii || IsRedacted(property, typeHasPii, credentials);
-
-            AddRow(context, capture, new AuditTrailEntry
-            {
-                EntityType = entityType,
-                EntityKey = entityKey,
-                PropertyName = ColumnWidth.Truncate($"{navigationName}.{property.Metadata.Name}", MaxKeyLength),
-                OldValue = isRedacted ? PiiRedactor.RedactedToken : FormatValue(original),
-                NewValue = isRedacted ? PiiRedactor.RedactedToken : FormatValue(current),
-                Operation = OperationModified,
-                ChangedBy = capture.ChangedBy,
-                ChangedOn = capture.ChangedOn,
-                CorrelationId = capture.CorrelationId,
-                TenantId = capture.TenantId,
-            });
-        }
-    }
-
-    /// <summary>
-    /// Whether an owned entry's property is a value the owner exposes, rather than the shadow key it
-    /// shares with its owner or a concurrency token.
-    /// </summary>
-    private static bool IsOwnedValueColumn(Microsoft.EntityFrameworkCore.Metadata.IProperty property) =>
-        !property.IsKey() && !property.IsForeignKey() && !property.IsConcurrencyToken;
-
-    /// <summary>
-    /// Finds the Deleted owned entry a newly Added one replaces: same owned entity type, same key
-    /// (an owned reference shares its owner's key). Null when the owned value is new, not replaced.
-    /// </summary>
-    private static EntityEntry? FindReplacedOwnedEntry(ApplicationDbContext context, EntityEntry added)
-    {
-        var key = added.Metadata.FindPrimaryKey();
-        if (key is null)
-        {
-            return null;
-        }
-
-        foreach (var candidate in context.ChangeTracker.Entries())
-        {
-            if (candidate.State == EntityState.Deleted
-                && candidate.Metadata == added.Metadata
-                && key.Properties.All(k => Equals(candidate.Property(k.Name).CurrentValue, added.Property(k.Name).CurrentValue)))
-            {
-                return candidate;
-            }
-        }
-
-        return null;
     }
 
     /// <summary>
@@ -543,7 +421,8 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
 
     /// <summary>
     /// Rewrites the <c>EntityKey</c> of rows captured before a store-generated key existed, now that
-    /// the insert has assigned one. Set-based: one <c>ExecuteUpdate</c> per batch of up to
+    /// the insert has assigned one, and the <c>PropertyName</c> of rows describing an owned item
+    /// inserted the same way. Set-based: one <c>ExecuteUpdate</c> per column and batch of up to
     /// <see cref="KeyFixUpBatchSize"/> rows, whose value is a CASE on the row id (each row gets its
     /// own key value), so a bulk insert of N audited identity-keyed rows costs N / batch statements
     /// rather than N. Like <c>OutboxFinalizer</c>, it bypasses the change tracker and the interceptor
@@ -560,12 +439,12 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     {
         var fixes = TakeKeyFixes(context);
 
-        foreach (var batch in fixes.Chunk(KeyFixUpBatchSize))
+        foreach (var batch in KeyFixBatches(fixes))
         {
-            var (ids, value) = BuildKeyFixUp(batch);
+            var (ids, column, value) = BuildKeyFixUp(batch);
             await context.Set<AuditTrailEntry>()
                 .Where(r => ids.Contains(r.Id))
-                .ExecuteUpdateAsync(s => s.SetProperty(r => r.EntityKey, value), cancellationToken)
+                .ExecuteUpdateAsync(s => s.SetProperty(column, value), cancellationToken)
                 .ConfigureAwait(false);
         }
 
@@ -580,12 +459,12 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     {
         var fixes = TakeKeyFixes(context);
 
-        foreach (var batch in fixes.Chunk(KeyFixUpBatchSize))
+        foreach (var batch in KeyFixBatches(fixes))
         {
-            var (ids, value) = BuildKeyFixUp(batch);
+            var (ids, column, value) = BuildKeyFixUp(batch);
             context.Set<AuditTrailEntry>()
                 .Where(r => ids.Contains(r.Id))
-                .ExecuteUpdate(s => s.SetProperty(r => r.EntityKey, value));
+                .ExecuteUpdate(s => s.SetProperty(column, value));
         }
 
         CompleteKeyFixUp(context, fixes);
@@ -598,14 +477,22 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     /// its own; the answer mirrors exactly what <c>CaptureChanges</c> will remember as pending.
     /// </summary>
     /// <param name="context">The context about to save; change detection has already run.</param>
-    /// <returns><see langword="true"/> when the trail is mapped and an audited insert has a temporary key.</returns>
+    /// <returns>
+    /// <see langword="true"/> when the trail is mapped and an audited insert, or an item added to an
+    /// audited owner's collection, has a temporary key.
+    /// </returns>
     internal static bool HasPendingGeneratedKeys(ApplicationDbContext context) =>
         context.Model.FindEntityType(typeof(AuditTrailEntry)) is not null
         && context.ChangeTracker.Entries().Any(entry =>
-            entry.State == EntityState.Added
-            && entry.Entity is IAuditedEntity
+            entry.Entity is IAuditedEntity
             && !IsFrameworkEntity(entry.Metadata.ClrType)
-            && HasTemporaryKey(entry));
+            && entry.State switch
+            {
+                EntityState.Added => HasTemporaryKey(entry),
+                EntityState.Modified or EntityState.Unchanged => HasItemAwaitingKey(entry),
+                EntityState.Deleted or EntityState.Detached => false,
+                _ => false,
+            });
 
     /// <summary>
     /// Re-arms the discard of staged trail rows after a save that failed past <c>SavedChanges</c>
@@ -625,8 +512,8 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     }
 
     /// <summary>
-    /// Takes the rows captured with a temporary key off the context and pairs each with the key the
-    /// insert assigned, skipping any whose key did not change.
+    /// Takes the rows captured with a temporary key off the context and pairs each with the column
+    /// value the assigned key gives it, skipping any whose value did not change.
     /// </summary>
     private static KeyFix[] TakeKeyFixes(ApplicationDbContext context)
     {
@@ -638,13 +525,19 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
         PendingKeyTable.Remove(context);
 
         return [.. pending
-            .Select(item => new KeyFix(item.Row, BuildEntityKey(item.Entry)))
-            .Where(fix => !string.Equals(fix.Key, fix.Row.EntityKey, StringComparison.Ordinal))];
+            .Select(item => item.ItemColumn is { } column
+                ? new KeyFix(item.Row, nameof(AuditTrailEntry.PropertyName), OwnedColumnName(item.Entry, column))
+                : new KeyFix(item.Row, nameof(AuditTrailEntry.EntityKey), BuildEntityKey(item.Entry)))
+            .Where(fix => !string.Equals(fix.Value, fix.Current, StringComparison.Ordinal))];
     }
 
+    /// <summary>Splits the fixes into statements: one column each, and at most <see cref="KeyFixUpBatchSize"/> rows.</summary>
+    private static IEnumerable<KeyFix[]> KeyFixBatches(KeyFix[] fixes) =>
+        fixes.GroupBy(fix => fix.Column).SelectMany(column => column.Chunk(KeyFixUpBatchSize));
+
     /// <summary>
-    /// Builds one batch's statement parts: the ids the update is restricted to, and the value
-    /// <c>CASE WHEN Id = @id1 THEN @key1 WHEN Id = @id2 THEN @key2 ... ELSE EntityKey END</c>.
+    /// Builds one batch's statement parts: the ids the update is restricted to, the column it writes,
+    /// and the value <c>CASE WHEN Id = @id1 THEN @key1 WHEN Id = @id2 THEN @key2 ... ELSE column END</c>.
     /// </summary>
     /// <remarks>
     /// Every id and key reaches SQL as a parameter (a member read off a boxed value, which EF
@@ -654,7 +547,8 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     /// shapes, and therefore of compiled queries in EF's cache, to a handful. EF flattens the nested
     /// conditional into one CASE, so the depth of the expression is not a nesting depth in SQL.
     /// </remarks>
-    private static (Guid[] Ids, Expression<Func<AuditTrailEntry, string>> Value) BuildKeyFixUp(KeyFix[] batch)
+    private static (Guid[] Ids, Expression<Func<AuditTrailEntry, string?>> Column, Expression<Func<AuditTrailEntry, string?>> Value) BuildKeyFixUp(
+        KeyFix[] batch)
     {
         var size = (int)Math.Min(BitOperations.RoundUpToPowerOf2((uint)batch.Length), KeyFixUpBatchSize);
         var padded = new KeyFix[size];
@@ -665,17 +559,21 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
 
         var row = Expression.Parameter(typeof(AuditTrailEntry), "r");
         var id = Expression.Property(row, nameof(AuditTrailEntry.Id));
-        Expression value = Expression.Property(row, nameof(AuditTrailEntry.EntityKey));
+        var column = Expression.Property(row, batch[0].Column);
+        Expression value = column;
 
         for (var index = padded.Length - 1; index >= 0; index--)
         {
             value = Expression.Condition(
                 Expression.Equal(id, AsSqlParameter(padded[index].Row.Id)),
-                AsSqlParameter(padded[index].Key),
+                AsSqlParameter(padded[index].Value),
                 value);
         }
 
-        return ([.. padded.Select(fix => fix.Row.Id)], Expression.Lambda<Func<AuditTrailEntry, string>>(value, row));
+        return (
+            [.. padded.Select(fix => fix.Row.Id)],
+            Expression.Lambda<Func<AuditTrailEntry, string?>>(column, row),
+            Expression.Lambda<Func<AuditTrailEntry, string?>>(value, row));
     }
 
     /// <summary>A member read off a boxed value, which EF turns into a SQL parameter.</summary>
@@ -690,7 +588,7 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     {
         foreach (var fix in fixes)
         {
-            SyncTrackedKey(context, fix.Row, fix.Key);
+            SyncTrackedKey(context, fix);
         }
 
         // The rows stay recorded (not pending) so a failure past this point, such as the commit of
@@ -707,10 +605,11 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     /// original-value write must precede clearing <c>IsModified</c>: clearing the flag reverts the
     /// current value to the original.
     /// </summary>
-    private static void SyncTrackedKey(ApplicationDbContext context, AuditTrailEntry row, string resolvedKey)
+    private static void SyncTrackedKey(ApplicationDbContext context, KeyFix fix)
     {
-        var entry = context.Entry(row);
-        row.EntityKey = resolvedKey;
+        var entry = context.Entry(fix.Row);
+        var property = entry.Property(fix.Column);
+        property.CurrentValue = fix.Value;
 
         // A save that defers acceptance (the transaction ApplicationDbContext opens for the fix-up)
         // still holds the row as Added here; accepting it after the commit snapshots this value.
@@ -719,8 +618,7 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
             return;
         }
 
-        var property = entry.Property(nameof(AuditTrailEntry.EntityKey));
-        property.OriginalValue = resolvedKey;
+        property.OriginalValue = fix.Value;
         property.IsModified = false;
     }
 
@@ -809,12 +707,13 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     /// The names of the properties of <paramref name="clrType"/> whose values are credentials: the
     /// members implementing <see cref="IAuthUser"/> or <see cref="ITwoFactorUserState"/> (resolved
     /// through the interface map, so an implementation inherited from a base class is found too) and
-    /// every property carrying <see cref="SensitiveAttribute"/>. Computed once per type.
+    /// every property carrying <see cref="SensitiveAttribute"/>, whatever its visibility: an internal
+    /// or private property can be a mapped column too. Computed once per type.
     /// </summary>
     private static HashSet<string> CredentialPropertyNames(Type clrType) =>
         CredentialCache.GetOrAdd(clrType, static type =>
         {
-            var properties = type.GetProperties(BindingFlags.Instance | BindingFlags.Public);
+            var properties = AllProperties(type);
             var names = new HashSet<string>(StringComparer.Ordinal);
 
             foreach (var credentialInterface in CredentialInterfaces.Where(i => i.IsAssignableFrom(type)))
@@ -839,6 +738,21 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
 
             return names;
         });
+
+    /// <summary>
+    /// Every property of a type and its base classes, walked level by level because reflection leaves
+    /// a base class's private members out of a derived type's list.
+    /// </summary>
+    private static PropertyInfo[] AllProperties(Type type)
+    {
+        List<PropertyInfo> properties = [];
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            properties.AddRange(current.GetTypeInfo().DeclaredProperties);
+        }
+
+        return [.. properties];
+    }
 
     /// <summary>
     /// Whether a credential-interface member is state rather than secret material, and so stays
@@ -889,12 +803,16 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
     /// <param name="ChangedOn">The UTC capture instant.</param>
     /// <param name="CorrelationId">The ambient trace identifier, or null.</param>
     /// <param name="TenantId">The tenant the saving scope resolved, or null for a system save.</param>
+    /// <param name="RemovedItems">Every owned collection item this save deletes.</param>
+    /// <param name="Pending">The rows whose key the database assigns during the insert, recorded as they are added.</param>
     /// <param name="Staged">Every trail row this capture adds, recorded by reference as it is added.</param>
     private readonly record struct CaptureContext(
         UserIdentifierType? ChangedBy,
         DateTime ChangedOn,
         string? CorrelationId,
         string? TenantId,
+        IReadOnlyList<EntityEntry> RemovedItems,
+        List<PendingKey> Pending,
         List<AuditTrailEntry> Staged);
 
     /// <summary>The trail rows one capture staged on a context, and whether its save is still outstanding.</summary>
@@ -911,13 +829,23 @@ public sealed class AuditTrailSaveChangesInterceptor(TimeProvider timeProvider) 
         public bool Pending { get; set; } = true;
     }
 
-    /// <summary>A trail row awaiting the store-generated key of the entity it describes.</summary>
-    /// <param name="Row">The tracked trail row whose <c>EntityKey</c> must be rewritten.</param>
-    /// <param name="Entry">The audited entry whose key the database assigns during the insert.</param>
-    private sealed record PendingEntityKey(AuditTrailEntry Row, EntityEntry Entry);
+    /// <summary>A trail row awaiting a store-generated key.</summary>
+    /// <param name="Row">The tracked trail row to rewrite.</param>
+    /// <param name="Entry">The audited entry, or the owned item, whose key the database assigns during the insert.</param>
+    /// <param name="ItemColumn">
+    /// The item's column the row describes, whose <c>PropertyName</c> carries the item's key; null when
+    /// the row describes the audited entry itself and its <c>EntityKey</c> is awaited.
+    /// </param>
+    private sealed record PendingKey(AuditTrailEntry Row, EntityEntry Entry, OwnedColumn? ItemColumn);
 
-    /// <summary>A trail row and the key the insert assigned to the entity it describes.</summary>
-    /// <param name="Row">The tracked trail row whose <c>EntityKey</c> is rewritten.</param>
-    /// <param name="Key">The resolved key.</param>
-    private sealed record KeyFix(AuditTrailEntry Row, string Key);
+    /// <summary>A trail row and the text one of its columns takes from the key the insert assigned.</summary>
+    /// <param name="Row">The tracked trail row to rewrite.</param>
+    /// <param name="Column">The column written: <c>EntityKey</c> or <c>PropertyName</c>.</param>
+    /// <param name="Value">The text to write.</param>
+    private sealed record KeyFix(AuditTrailEntry Row, string Column, string Value)
+    {
+        /// <summary>Gets the text the row was captured with.</summary>
+        public string? Current =>
+            Column == nameof(AuditTrailEntry.EntityKey) ? Row.EntityKey : Row.PropertyName;
+    }
 }

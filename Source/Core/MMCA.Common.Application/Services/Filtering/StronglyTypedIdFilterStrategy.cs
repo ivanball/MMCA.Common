@@ -21,7 +21,11 @@ namespace MMCA.Common.Application.Services.Filtering;
 /// </summary>
 /// <typeparam name="TSelf">The identifier type.</typeparam>
 /// <typeparam name="TValue">The wrapped primitive.</typeparam>
-internal sealed class StronglyTypedIdFilterStrategy<TSelf, TValue> : IFilterStrategy
+/// <param name="nullableColumn">
+/// Whether the column is <see cref="Nullable{T}"/>: the IN list is then built of nullable values,
+/// because <c>Contains</c> needs the list's element type to be the column's own type.
+/// </param>
+internal sealed class StronglyTypedIdFilterStrategy<TSelf, TValue>(bool nullableColumn) : IFilterStrategy
     where TSelf : struct, IStronglyTypedId<TSelf, TValue>
     where TValue : notnull, IEquatable<TValue>
 {
@@ -49,12 +53,14 @@ internal sealed class StronglyTypedIdFilterStrategy<TSelf, TValue> : IFilterStra
     private static bool TryParse(string value, out TSelf result)
         => StronglyTypedId.TryParse<TSelf, TValue>(value, CultureInfo.InvariantCulture, out result);
 
-    private static IQueryable<T> ApplyIn<T>(IQueryable<T> query, string property, string value)
+    private IQueryable<T> ApplyIn<T>(IQueryable<T> query, string property, string value)
     {
         var values = FilterValueParser.ParseList(value, ParseIdentifier);
-        return values.Count == 0
-            ? query
-            : query.Where(DynamicQueryConfig.Parameterized, $"@0.Contains({property})", values);
+        if (values.Count == 0)
+            return query;
+
+        object list = nullableColumn ? values.ConvertAll(item => (TSelf?)item) : values;
+        return query.Where(DynamicQueryConfig.Parameterized, $"@0.Contains({property})", list);
     }
 
     private static TSelf? ParseIdentifier(string candidate)
@@ -80,7 +86,8 @@ internal static class StronglyTypedIdFilterStrategy
         if (StronglyTypedId.TryDescribe(propertyType, out var identifierType, out var valueType))
         {
             strategy = (IFilterStrategy)Activator.CreateInstance(
-                typeof(StronglyTypedIdFilterStrategy<,>).MakeGenericType(identifierType, valueType))!;
+                typeof(StronglyTypedIdFilterStrategy<,>).MakeGenericType(identifierType, valueType),
+                args: [Nullable.GetUnderlyingType(propertyType) is not null])!;
             return true;
         }
 

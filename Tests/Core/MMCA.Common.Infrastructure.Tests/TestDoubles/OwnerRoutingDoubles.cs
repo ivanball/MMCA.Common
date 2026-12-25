@@ -1,5 +1,7 @@
+using System.Data.Common;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MMCA.Common.Application.Interfaces.Events;
@@ -157,6 +159,32 @@ internal sealed class OwnerRoutingRelationalContext : ApplicationDbContext
         return context;
     }
 
+    /// <summary>
+    /// A context whose database cannot be opened, so every statement fails as it does against a server
+    /// that is down.
+    /// </summary>
+    /// <param name="retries">
+    /// Whether the context runs under a retrying execution strategy: EF then reports the failure as
+    /// <see cref="RetryLimitExceededException"/>, as SQL Server and PostgreSQL hosts see it.
+    /// </param>
+    public static OwnerRoutingRelationalContext CreateUnreachable(bool retries)
+    {
+        var missing = Path.Combine(Path.GetTempPath(), $"mmca-missing-{Guid.NewGuid():N}", "missing.db");
+        var options = new DbContextOptionsBuilder<OwnerRoutingRelationalContext>()
+            .UseSqlite(
+                $"Data Source={missing};Mode=ReadOnly",
+                sqlite =>
+                {
+                    if (retries)
+                    {
+                        sqlite.ExecutionStrategy(static dependencies => new RetryOnceStrategy(dependencies));
+                    }
+                })
+            .Options;
+
+        return new OwnerRoutingRelationalContext(options, OwnerRoutingContextServices.Build());
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<OutboxMessage>(entity =>
@@ -178,6 +206,16 @@ internal sealed class OwnerRoutingRelationalContext : ApplicationDbContext
             entity.Property(e => e.UserRoles).HasMaxLength(512);
         });
     }
+}
+
+/// <summary>Retries every database failure once, with no delay, then gives up.</summary>
+internal sealed class RetryOnceStrategy(ExecutionStrategyDependencies dependencies)
+    : ExecutionStrategy(dependencies, maxRetryCount: 1, maxRetryDelay: TimeSpan.Zero)
+{
+    protected override bool ShouldRetryOn(Exception exception) => exception is DbException;
+
+    protected override TimeSpan? GetNextDelay(Exception lastException) =>
+        base.GetNextDelay(lastException) is null ? null : TimeSpan.Zero;
 }
 
 /// <summary>

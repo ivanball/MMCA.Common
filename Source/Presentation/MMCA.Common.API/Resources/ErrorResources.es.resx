@@ -211,6 +211,9 @@
   <data name="Filter.TooMany" xml:space="preserve">
     <value>Una solicitud admite como máximo 50 filtros.</value>
   </data>
+  <data name="InternalCommands.DataSourceUnavailable" xml:space="preserve">
+    <value>No se puede acceder al origen de datos de comandos internos '{0}'.</value>
+  </data>
   <data name="InternalCommands.InvalidOlderThan" xml:space="preserve">
     <value>OlderThan debe ser cero o mayor.</value>
   </data>
@@ -234,6 +237,9 @@
   </data>
   <data name="Notification.Unauthorized" xml:space="preserve">
     <value>El usuario no está autenticado.</value>
+  </data>
+  <data name="Outbox.DataSourceUnavailable" xml:space="preserve">
+    <value>No se puede acceder al origen de datos de la bandeja de salida '{0}'.</value>
   </data>
   <data name="Outbox.InvalidSkip" xml:space="preserve">
     <value>Skip debe estar entre 0 y 10000.</value>
