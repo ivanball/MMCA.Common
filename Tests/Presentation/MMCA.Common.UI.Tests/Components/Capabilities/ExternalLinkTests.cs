@@ -187,6 +187,73 @@ public sealed class ExternalLinkTests : BunitTestBase
         cut.Markup.Should().Contain("Open").And.NotContain(href);
     }
 
+    // == One click, one page ==
+    // The web view follows the anchor on its own, so a host that opens the link itself has to cancel that.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OnInterceptingHosts_OneClick_OpensThroughTheServiceOnly(bool asButton)
+    {
+        var opened = UseHost(intercepts: true);
+
+        var cut = RenderMarkup(
+            [
+                ("Href", "https://example.com/sponsor"),
+                ("aria-label", "Visit Contoso"),
+                ("data-testid", "sponsor-link"),
+                .. asButton ? ButtonLook : [],
+            ]);
+
+        var anchor = cut.Find("a[data-testid=sponsor-link]");
+        var browserAlsoFollows = !IsDefaultActionPrevented(anchor);
+        anchor.GetAttribute("aria-label").Should().Be("Visit Contoso");
+        await AssertOpensOutsideAsync(anchor, "https://example.com/sponsor", opened);
+        browserAlsoFollows.Should().BeFalse("the service already opened the page, so the browser must not open it again");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OnWebHosts_TheBrowserFollowsTheLink(bool asButton)
+    {
+        var opened = UseHost(intercepts: false);
+
+        var cut = RenderMarkup(
+            [
+                ("Href", "https://example.com/sponsor"),
+                ("aria-label", "Visit Contoso"),
+                ("data-testid", "sponsor-link"),
+                .. asButton ? ButtonLook : [],
+            ]);
+
+        var anchor = cut.Find("a[data-testid=sponsor-link]");
+        anchor.GetAttribute("aria-label").Should().Be("Visit Contoso");
+        await AssertOpensOutsideAsync(anchor, "https://example.com/sponsor", opened);
+        IsDefaultActionPrevented(anchor).Should().BeFalse("nothing else opens the page on the web");
+    }
+
+    /// <summary>
+    /// Follows a click up from the anchor as Blazor does: each element may cancel the default action, and
+    /// an element that stops propagation hides the click from everything above it.
+    /// </summary>
+    private static bool IsDefaultActionPrevented(IElement anchor)
+    {
+        for (var element = anchor; element is not null; element = element.ParentElement)
+        {
+            if (element.HasAttribute("blazor:onclick:preventdefault"))
+            {
+                return true;
+            }
+
+            if (element.HasAttribute("blazor:onclick:stoppropagation"))
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
     private static (string Name, object Value)[] ButtonLook =>
         [("Variant", Variant.Filled), ("Color", Color.Secondary), ("Size", Size.Large), ("StartIcon", Icons.Material.Filled.ConfirmationNumber)];
 
