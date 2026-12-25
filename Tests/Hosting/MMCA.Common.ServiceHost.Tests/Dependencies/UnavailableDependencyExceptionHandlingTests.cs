@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using MMCA.Common.API;
 using MMCA.Common.Grpc;
 using Polly.CircuitBreaker;
+using Polly.RateLimiting;
 using Polly.Timeout;
 
 namespace MMCA.Common.ServiceHost.Tests.Dependencies;
@@ -87,6 +88,7 @@ public sealed class UnavailableDependencyExceptionHandlingTests
     [Theory]
     [InlineData(typeof(BrokenCircuitException))]
     [InlineData(typeof(TimeoutRejectedException))]
+    [InlineData(typeof(RateLimiterRejectedException))]
     public async Task PlainPipelineRejection_Answers503_LoggedOnceAsAnError(Type rejection)
     {
         var logs = new ErrorLog();
@@ -101,6 +103,29 @@ public sealed class UnavailableDependencyExceptionHandlingTests
         response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
         response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
         logs.Errors.Should().ContainSingle().Which.Should().BeOfType(rejection);
+    }
+
+    // The gRPC client reports a call its resilience pipeline refused as status Internal, with the
+    // pipeline's exception behind it.
+    [Theory]
+    [InlineData(typeof(BrokenCircuitException))]
+    [InlineData(typeof(TimeoutRejectedException))]
+    [InlineData(typeof(RateLimiterRejectedException))]
+    public async Task PipelineRejectionBehindAnRpcException_Answers503_LoggedOnceAsAnError(Type rejection)
+    {
+        var logs = new ErrorLog();
+        var refused = (Exception)Activator.CreateInstance(rejection)!;
+        await using var app = await StartAsync(
+            Registration.ExceptionHandlersThenServer,
+            logs,
+            new RpcException(new Status(StatusCode.Internal, InternalDetail, refused)));
+        using var client = app.GetTestClient();
+
+        using var response = await client.GetAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        logs.Errors.Should().ContainSingle().Which.Should().BeOfType<RpcException>();
     }
 
     [Theory]
