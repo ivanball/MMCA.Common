@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.Options;
@@ -25,12 +26,17 @@ public sealed class WebhookSubscriptionServiceTests
 
     private static readonly JsonSerializerOptions WebJsonOptions = new(JsonSerializerDefaults.Web);
 
+    /// <summary>One more distinct event type than a subscription may list.</summary>
+    private static readonly string[] ManyEventTypes =
+        [.. Enumerable.Range(1, WebhookSubscription.MaxEventTypes + 1).Select(i => string.Create(CultureInfo.InvariantCulture, $"ticket.extra{i}"))];
+
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 11, 12, 9, 0, 0, TimeSpan.Zero));
     private readonly Mock<IWebhookSubscriptionStore> _store = new();
     private readonly Mock<IWebhookTargetValidator> _targetValidator = new();
     private readonly Mock<IWebhookSecretProtector> _protector = new();
     private readonly Mock<ITenantContext> _tenant = new();
     private readonly List<WebhookSubscription> _added = [];
+    private readonly List<string> _extraEventTypes = [];
     private WebhookSettings _settings = new() { Enabled = true, PreviousSecretGraceHours = 6, MaxSubscriptionsPerTenant = 3 };
 
     public WebhookSubscriptionServiceTests()
@@ -201,6 +207,70 @@ public sealed class WebhookSubscriptionServiceTests
         var result = await CreateSut().CreateAsync(Request(["ticket.opened"]), TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
+    }
+
+    // -- The whole definition is checked before the tenant count and the DNS lookup --
+    public static TheoryData<string, string?, string[], string> InvalidDefinitions() => new()
+    {
+        { Url, null, [], WebhookErrorCodes.EventTypesRequired },
+        { Url, null, ["ticket.opened", " "], WebhookErrorCodes.EventTypesRequired },
+        { Url, null, ManyEventTypes, "Webhooks.TooManyEventTypes" },
+        { Url, new string('d', WebhookSubscription.DescriptionMaxLength + 1), ["ticket.opened"], "Webhooks.DescriptionTooLong" },
+        { "ftp://hooks.example.com/inbound", null, ["ticket.opened"], WebhookErrorCodes.UrlInvalid },
+        { "https://user:secret@hooks.example.com/inbound", null, ["ticket.opened"], WebhookErrorCodes.UrlInvalid },
+        { Url + "#fragment", null, ["ticket.opened"], WebhookErrorCodes.UrlInvalid },
+        { Url + "/" + new string('p', WebhookSubscription.UrlMaxLength), null, ["ticket.opened"], WebhookErrorCodes.UrlInvalid },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidDefinitions))]
+    public async Task Create_InvalidDefinition_AtTheLimit_AnswersValidationWithoutCountingOrResolvingTheHost(
+        string url, string? description, string[] eventTypes, string expectedCode)
+    {
+        _extraEventTypes.AddRange(ManyEventTypes);
+        _store.Setup(s => s.CountAsync(Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(_settings.MaxSubscriptionsPerTenant);
+
+        var result = await CreateSut().CreateAsync(
+            new CreateWebhookSubscriptionRequest(url, description, eventTypes), TestContext.Current.CancellationToken);
+
+        result.Errors.Should().ContainSingle(
+            "an invalid request is a 400 whether or not the tenant is at its limit").Which.Code.Should().Be(expectedCode);
+        result.Errors.Single().Type.Should().Be(ErrorType.Validation);
+        _store.Verify(s => s.CountAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        _targetValidator.Verify(v => v.ValidateAsync(It.IsAny<Uri>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidDefinitions))]
+    public async Task Update_InvalidDefinition_AnswersValidationWithoutResolvingTheHost(
+        string url, string? description, string[] eventTypes, string expectedCode)
+    {
+        _extraEventTypes.AddRange(ManyEventTypes);
+        var subscription = SeedOwn("protected:s");
+
+        var result = await CreateSut().UpdateAsync(
+            subscription.Id, new UpdateWebhookSubscriptionRequest(url, description, eventTypes), TestContext.Current.CancellationToken);
+
+        result.Errors.Should().ContainSingle().Which.Code.Should().Be(expectedCode);
+        _targetValidator.Verify(v => v.ValidateAsync(It.IsAny<Uri>(), It.IsAny<CancellationToken>()), Times.Never);
+        subscription.Url.Should().Be(Url);
+        subscription.GetEventTypes().Should().Equal("ticket.opened");
+        _store.Verify(s => s.SaveAsync(It.IsAny<WebhookSubscription>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateAndUpdate_RelativeUrl_ReportTheUrlOnce()
+    {
+        var subscription = SeedOwn("protected:s");
+        var sut = CreateSut();
+
+        var created = await sut.CreateAsync(
+            new CreateWebhookSubscriptionRequest("/relative", null, ["ticket.opened"]), TestContext.Current.CancellationToken);
+        var updated = await sut.UpdateAsync(
+            subscription.Id, new UpdateWebhookSubscriptionRequest("/relative", null, ["ticket.opened"]), TestContext.Current.CancellationToken);
+
+        created.Errors.Should().ContainSingle("one wrong field is one error").Which.Code.Should().Be(WebhookErrorCodes.UrlInvalid);
+        updated.Errors.Should().ContainSingle().Which.Code.Should().Be(WebhookErrorCodes.UrlInvalid);
     }
 
     // -- Tenant isolation and not-found (rule 35.17) --
@@ -385,6 +455,7 @@ public sealed class WebhookSubscriptionServiceTests
         [
             new WebhookEventRegistration(typeof(WebhookServiceProbeOpened), "ticket.opened"),
             new WebhookEventRegistration(typeof(WebhookServiceProbeClosed), "ticket.closed"),
+            .. _extraEventTypes.Select(name => new WebhookEventRegistration(typeof(WebhookServiceProbeOpened), name)),
         ]),
         _tenant.Object,
         Options.Create(_settings),

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Application.InternalCommands;
+using MMCA.Common.Application.ProcessManagers;
 using MMCA.Common.Infrastructure.Context;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
@@ -77,6 +78,22 @@ public sealed class InternalCommandSchedulerOwnerRoutingTests : IDisposable
         var row = (await OwnerRouting.CommandRowsAsync(_owner)).Should().ContainSingle().Which;
         row.ScheduledOn.Should().Be(InternalCommandTestHarness.EpochUtc.AddMinutes(5));
         (await OwnerRouting.CommandRowsAsync(_configured)).Should().BeEmpty();
+    }
+
+    // -- A process timeout armed for its process aggregate lands beside the aggregate --
+    [Fact]
+    public async Task ArmForAsync_WritesTheTimeoutRowToTheOwnersSource()
+    {
+        IProcessTimeoutScheduler timeouts = new ProcessTimeoutScheduler(CreateScheduler(), _clock);
+
+        var armed = await timeouts.ArmForAsync<RoutedOwner, int>(new OwnerTimeout(7), TimeSpan.FromMinutes(5), TestContext.Current.CancellationToken);
+
+        armed.IsSuccess.Should().BeTrue();
+        var row = (await OwnerRouting.CommandRowsAsync(_owner)).Should().ContainSingle(
+            "the timeout belongs with RoutedOwner, so it commits in RoutedOwner's database").Which;
+        row.Id.Should().Be(armed.Value);
+        row.ScheduledOn.Should().Be(InternalCommandTestHarness.EpochUtc.AddMinutes(5));
+        (await OwnerRouting.CommandRowsAsync(_configured)).Should().BeEmpty("a row in the configured source is a second commit");
     }
 
     // -- Item 2: no owner, the configured source (green pin) --
@@ -245,6 +262,10 @@ public sealed class InternalCommandSchedulerOwnerRoutingTests : IDisposable
         error.Code.Should().StartWith("InternalCommands.", "the scheduler's failures share one code prefix");
         error.Message.Should().Contain(nameof(UnregisteredOwner), "the message names the owner the registry does not know");
     }
+
+    /// <summary>A timeout of one <see cref="RoutedOwner"/> process.</summary>
+    /// <param name="ProcessId">The process id.</param>
+    private sealed record OwnerTimeout(int ProcessId) : IProcessTimeoutCommand<int>;
 
     private InternalCommandScheduler CreateScheduler(
         ApplicationDbContext? configured = null,

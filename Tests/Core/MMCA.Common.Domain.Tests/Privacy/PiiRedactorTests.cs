@@ -55,6 +55,30 @@ public sealed class PiiRedactorTests
     public void HasPii_IsFalse_WhenTypeHasNoPiiProperty() =>
         PiiRedactor.HasPii(typeof(NoPii)).Should().BeFalse();
 
+    private sealed class InternalPii
+    {
+        [Pii]
+        internal string Email { get; init; } = "jane@example.com";
+    }
+
+    private class PrivatePii
+    {
+        [Pii]
+        private string Email { get; init; } = "jane@example.com";
+
+        public override string ToString() => Email.Length > 0 ? "has an email" : "has none";
+    }
+
+    private sealed class InheritsPrivatePii : PrivatePii;
+
+    // The audit trail records every mapped property, so the marker counts whatever the visibility.
+    [Theory]
+    [InlineData(typeof(InternalPii))]
+    [InlineData(typeof(PrivatePii))]
+    [InlineData(typeof(InheritsPrivatePii))]
+    public void HasPii_IsTrue_WhenTheMarkedPropertyIsNotPublic(Type type) =>
+        PiiRedactor.HasPii(type).Should().BeTrue();
+
     private sealed class OnlySensitive
     {
         public int Id { get; init; } = 7;

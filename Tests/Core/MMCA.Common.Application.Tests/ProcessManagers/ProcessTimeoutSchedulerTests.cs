@@ -84,6 +84,63 @@ public sealed class ProcessTimeoutSchedulerTests
         result.Should().BeSameAs(failure, "a scheduling failure is the caller's to handle, not the primitive's to rewrite");
     }
 
+    // -- Owner given: the row belongs with the process aggregate's data source --
+    [Fact]
+    public async Task ArmFor_SchedulesForTheOwnerAtNowPlusAfter()
+    {
+        var command = new ExpireWidgetTimeout(7);
+        var scheduled = Result.Success(Guid.NewGuid());
+        using var cts = new CancellationTokenSource();
+        _internalCommandScheduler
+            .Setup(s => s.ScheduleForAsync<Widget>(It.IsAny<IInternalCommand>(), It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(scheduled);
+        IProcessTimeoutScheduler sut = CreateScheduler();
+
+        var result = await sut.ArmForAsync<Widget, int>(command, TimeSpan.FromMinutes(15), cts.Token);
+
+        _internalCommandScheduler.Verify(
+            s => s.ScheduleForAsync<Widget>(
+                It.Is<IInternalCommand>(c => ReferenceEquals(c, command)),
+                (DateTimeOffset?)Now.AddMinutes(15),
+                cts.Token),
+            Times.Once,
+            "the owner names the database the timeout commits in, and the due instant comes from the injected clock");
+        _internalCommandScheduler.Verify(
+            s => s.ScheduleAsync(It.IsAny<IInternalCommand>(), It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>()),
+            Times.Never,
+            "the owner-less overload writes to the configured source");
+        result.Should().BeSameAs(scheduled, "the internal command scheduler's result is returned unchanged");
+    }
+
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(-TimeSpan.TicksPerSecond)]
+    public async Task ArmFor_ZeroAfter_FailsAndSchedulesNothing(long afterTicks)
+    {
+        IProcessTimeoutScheduler sut = CreateScheduler();
+
+        var result = await sut.ArmForAsync<Widget, int>(
+            new ExpireWidgetTimeout(7),
+            TimeSpan.FromTicks(afterTicks),
+            TestContext.Current.CancellationToken);
+
+        result.Errors.Should().ContainSingle().Which.Code.Should().Be("ProcessManagers.TimeoutNotInFuture");
+        _internalCommandScheduler.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ArmFor_OnASchedulerWithOnlyArm_ReachesArm()
+    {
+        var recording = new OwnerlessTimeoutScheduler();
+        IProcessTimeoutScheduler sut = recording;
+        var command = new ExpireWidgetTimeout(7);
+
+        var result = await sut.ArmForAsync<Widget, int>(command, TimeSpan.FromMinutes(5), TestContext.Current.CancellationToken);
+
+        result.Value.Should().Be(OwnerlessTimeoutScheduler.Id);
+        recording.Armed.Should().ContainSingle().Which.Should().Be((command, TimeSpan.FromMinutes(5)));
+    }
+
     [Fact]
     public void ExplicitProcessId_IsNotPartOfTheStoredPayload()
     {
@@ -96,6 +153,27 @@ public sealed class ProcessTimeoutSchedulerTests
     }
 
     private ProcessTimeoutScheduler CreateScheduler() => new(_internalCommandScheduler.Object, _timeProvider);
+
+    /// <summary>The process aggregate the timeouts belong with.</summary>
+    public sealed class Widget;
+
+    /// <summary>A hand-written double implementing only the owner-less member, as a consumer's does.</summary>
+    private sealed class OwnerlessTimeoutScheduler : IProcessTimeoutScheduler
+    {
+        public static readonly Guid Id = Guid.NewGuid();
+
+        public List<(object Timeout, TimeSpan After)> Armed { get; } = [];
+
+        public Task<Result<Guid>> ArmAsync<TProcessId>(
+            IProcessTimeoutCommand<TProcessId> timeout,
+            TimeSpan after,
+            CancellationToken cancellationToken = default)
+            where TProcessId : notnull
+        {
+            Armed.Add((timeout, after));
+            return Task.FromResult(Result.Success(Id));
+        }
+    }
 
     /// <summary>A consumer-owned timeout command: stable name, ProcessId as an explicit implementation.</summary>
     [InternalCommandName("Tests.ExpireWidget")]

@@ -63,7 +63,6 @@ MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IQueryableExecutor
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IRawSqlQueryExecutor [Scoped] type MMCA.Common.Infrastructure.Persistence.EFRawSqlQueryExecutor
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUniqueConstraintViolationDetector [Singleton] type MMCA.Common.Infrastructure.Persistence.SqlServerUniqueConstraintViolationDetector
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IConcurrencyConflictDetector [Singleton] type MMCA.Common.Infrastructure.Persistence.EfCoreConcurrencyConflictDetector
-MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IRepository<,> [Scoped] type MMCA.Common.Infrastructure.Persistence.Repositories.EFRepository<,>
 MMCA.Common.Infrastructure.Persistence.Repositories.Factory.IRepositoryFactory [Scoped] type MMCA.Common.Infrastructure.Persistence.Repositories.Factory.RepositoryFactory
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork [Scoped] type MMCA.Common.Infrastructure.Persistence.UnitOfWork
 MMCA.Common.Application.Interfaces.IAuditTrailWriter [Scoped] type MMCA.Common.Infrastructure.Persistence.AuditTrail.AuditTrailWriter

@@ -112,7 +112,17 @@ public sealed class DateTimeFilterStrategyTests
     public void InvalidDate_ReturnsAll() =>
         Filter("IS", "not-a-date").Should().HaveCount(5);
 
-    // ── IN (non-nullable column; matches EF IN-translation, LINQ Dynamic binds the set to a non-null type) ──
+    // ── IN (nullable column) ──
+    [Fact]
+    public void In_OnTheNullableColumn_ReturnsItemsMatchingAnyListedValue_AndNoNullRow() =>
+        Filter("IN", "2026-01-01,2026-03-01").Select(i => i.Created)
+            .Should().BeEquivalentTo(new DateTime?[]
+            {
+                new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc),
+            });
+
+    // ── IN (non-nullable column) ──
     [Fact]
     public void In_ReturnsItemsMatchingAnyListedValue() =>
         FilterOccurred("IN", "2026-01-01,2026-03-01").Should().HaveCount(2);

@@ -34,6 +34,21 @@ public sealed class AuditedSecretConventionTests : AuditedSecretConventionTestsB
     }
 
     [Theory]
+    [InlineData(typeof(AuditedWithUnmarkedInternalSecret), nameof(AuditedWithUnmarkedInternalSecret.ApiTokenHash))]
+    [InlineData(typeof(AuditedWithInheritedPrivateSecret), "RecoveryToken")]
+    public void UnmarkedNonPublicSecretOnAnAuditedEntity_Fails(Type type, string property)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+
+        var act = () => ArchitectureRules.AuditedSecretsAreMarked([type]);
+
+        act.Should().Throw<XunitException>()
+            .Which.Message.Should().Contain($"{type.Name}.{property}");
+    }
+
+    [Theory]
+    [InlineData(typeof(AuditedWithSensitiveInternalSecret))]
+    [InlineData(typeof(AuditedWithExplicitInterfaceSecret))]
     [InlineData(typeof(AuditedWithSensitiveSecret))]
     [InlineData(typeof(AuditedWithPiiSecret))]
     [InlineData(typeof(NotAuditedWithUnmarkedSecret))]

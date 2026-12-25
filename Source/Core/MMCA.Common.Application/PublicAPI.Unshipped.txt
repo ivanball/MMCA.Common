@@ -1,1 +1,2 @@
 #nullable enable
+MMCA.Common.Application.ProcessManagers.IProcessTimeoutScheduler.ArmForAsync<TOwner, TProcessId>(MMCA.Common.Application.ProcessManagers.IProcessTimeoutCommand<TProcessId>! timeout, System.TimeSpan after, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<System.Guid>!>!
