@@ -14,6 +14,13 @@ namespace MMCA.Common.Aspire.Warmup;
 /// (ingress connection, Kestrel, output cache, routing, authentication, controller, EF Core, SQL),
 /// which is where the cold-start cost of an idle, CPU-throttled replica lives.
 /// <para>
+/// Each path is asked for twice, plain and with <c>X-Forwarded-Proto: https</c>. The scheme is part of
+/// every output-cache key, and callers arrive with both: another service by its internal <c>http</c>
+/// name, a browser or a phone through an ingress that ended TLS. The request goes to <c>localhost</c>,
+/// so it fills an entry real callers read only under a policy that leaves the host out of the key, as
+/// <c>PublicEndpointOutputCachePolicy</c> does.
+/// </para>
+/// <para>
 /// Register a derived task with <c>AddWarmupTask&lt;T&gt;()</c>; the <c>AddWarmupReadiness()</c>
 /// runner from <c>AddServiceDefaults()</c> executes it, so <c>/health/ready</c> stays not-ready until
 /// the warm-up has had its chance. Failures are logged and never fatal: the host falls back to lazy
@@ -49,11 +56,12 @@ public abstract partial class SelfHttpWarmupTaskBase(
     public abstract string Name { get; }
 
     /// <summary>
-    /// The paths to replay, relative to the host's own base address, in the order they are issued.
+    /// The paths to replay, relative to the host's own base address, in the order they are issued (each
+    /// one for both schemes before the next).
     /// <para>
     /// These must match the URLs real callers issue character for character in their VALUES, not
     /// just their shape: an output-cache policy that varies by query string keys the entry on the
-    /// exact URL, so a warmed entry built from different values is an entry nothing ever reads.
+    /// exact path and query, so a warmed entry built from different values is an entry nothing ever reads.
     /// </para>
     /// </summary>
     protected abstract IReadOnlyList<string> WarmupPaths { get; }
@@ -112,24 +120,12 @@ public abstract partial class SelfHttpWarmupTaskBase(
             using var httpClient = new HttpClient(handler, disposeHandler: false)
             {
                 BaseAddress = baseAddress,
-                DefaultRequestVersion = RequestVersion,
-                DefaultVersionPolicy = RequestVersionPolicy,
             };
 
             foreach (var path in WarmupPaths)
             {
-                using var response = await httpClient
-                    .GetAsync(new Uri(path, UriKind.Relative), cancellationToken)
-                    .ConfigureAwait(false);
-
-                if (RequireSuccessStatusCode)
-                {
-                    response.EnsureSuccessStatusCode();
-
-                    // Draining the body is the point for an output-cache warm-up: the entry is only
-                    // worth priming if the whole response was produced and transferred.
-                    _ = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                }
+                await ReplayAsync(httpClient, path, forwardedScheme: null, cancellationToken).ConfigureAwait(false);
+                await ReplayAsync(httpClient, path, Uri.UriSchemeHttps, cancellationToken).ConfigureAwait(false);
             }
 
             LogWarmupCompleted(logger, Name, WarmupPaths.Count, baseAddress);
@@ -143,6 +139,36 @@ public abstract partial class SelfHttpWarmupTaskBase(
 #pragma warning restore CA1031
         {
             LogWarmupFailed(logger, ex, Name);
+        }
+    }
+
+    /// <summary>Requests one path once, as a caller of the given scheme would arrive.</summary>
+    /// <param name="httpClient">The client addressing this host.</param>
+    /// <param name="path">The path to request.</param>
+    /// <param name="forwardedScheme">The <c>X-Forwarded-Proto</c> value, or <see langword="null"/> to send none.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    private async Task ReplayAsync(HttpClient httpClient, string path, string? forwardedScheme, CancellationToken cancellationToken)
+    {
+        // The client's default version and policy do not reach a request message, so both are set here.
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(path, UriKind.Relative))
+        {
+            Version = RequestVersion,
+            VersionPolicy = RequestVersionPolicy,
+        };
+        if (forwardedScheme is not null)
+        {
+            request.Headers.Add("X-Forwarded-Proto", forwardedScheme);
+        }
+
+        using var response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+
+        if (RequireSuccessStatusCode)
+        {
+            response.EnsureSuccessStatusCode();
+
+            // Draining the body is the point for an output-cache warm-up: the entry is only
+            // worth priming if the whole response was produced and transferred.
+            _ = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
