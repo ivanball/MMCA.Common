@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Net.WebSockets;
@@ -27,7 +28,9 @@ namespace MMCA.Common.UI.Services.Notifications;
 /// is reference-counted per key: the server is told to join on the first join and to leave only on the
 /// last matching leave, so one subscriber leaving never cuts the channel off for the others still
 /// holding it. Held channels are re-joined automatically after an automatic reconnect, because
-/// SignalR group membership does not survive a new connection.
+/// SignalR group membership does not survive a new connection. Joins, leaves and rejoins of one channel
+/// reach the server one at a time, each deciding from the count of that moment, so pages that open and
+/// close while a call is unanswered still leave the server agreeing with them.
 /// </para>
 /// <para>
 /// A dropped connection reconnects for as long as the service is alive: the automatic reconnect
@@ -61,6 +64,11 @@ public sealed partial class NotificationHubService : IAsyncDisposable
     private readonly SemaphoreSlim _startSync = new(1, 1);
 
     private readonly ChannelReferenceCounter _channelRefs = new();
+
+    // One gate per channel: its join, leave and rejoin calls run one at a time. Never held across
+    // StartAsync, which runs the rejoin and so takes the gates itself.
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _channelGates = new(StringComparer.Ordinal);
+
     private readonly Dictionary<string, List<ChannelSubscription>> _channelSubscriptions = [];
     private readonly List<ConnectionRestoredSubscription> _connectionRestoredSubscriptions = [];
     private HubConnection? _hubConnection;
@@ -348,22 +356,7 @@ public sealed partial class NotificationHubService : IAsyncDisposable
         // Not "first join only": a first join the hub refused leaves the key counted but not joined,
         // and the count is never rolled back (another holder may share it), so any later join of a
         // counted, unjoined key invokes again. A key the start's rejoin replay just joined is skipped.
-        HubConnection? connection = _hubConnection;
-        if (connection?.State == HubConnectionState.Connected && _channelRefs.NeedsServerJoin(channelKey))
-        {
-            try
-            {
-                await connection.InvokeAsync(JoinChannelMethodName, channelKey, CancellationToken.None).ConfigureAwait(false);
-                _channelRefs.MarkJoined(channelKey);
-                LogChannelJoined(channelKey);
-            }
-#pragma warning disable CA1031 // A failed channel join is logged; the next join of the key or the next reconnect retries it
-            catch (Exception ex)
-#pragma warning restore CA1031
-            {
-                LogChannelJoinFailed(ex, channelKey);
-            }
-        }
+        await JoinOnServerAsync(channelKey, () => _channelRefs.NeedsServerJoin(channelKey)).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -379,22 +372,32 @@ public sealed partial class NotificationHubService : IAsyncDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(channelKey);
 
-        bool isLastLeave = _channelRefs.Release(channelKey);
-
-        HubConnection? connection = _hubConnection;
-        if (isLastLeave && connection?.State == HubConnectionState.Connected)
+        if (!_channelRefs.Release(channelKey))
         {
-            try
+            return;
+        }
+
+        SemaphoreSlim gate = ChannelGate(channelKey);
+        await gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            // Counted again under the gate: a page that opened while this leave waited holds the channel.
+            if (_channelRefs.RefCountFor(channelKey) == 0
+                && _hubConnection is { State: HubConnectionState.Connected } connection)
             {
                 await connection.InvokeAsync(LeaveChannelMethodName, channelKey, CancellationToken.None).ConfigureAwait(false);
                 LogChannelLeft(channelKey);
             }
+        }
 #pragma warning disable CA1031 // A failed channel leave is logged; the server drops membership with the connection
-            catch (Exception ex)
+        catch (Exception ex)
 #pragma warning restore CA1031
-            {
-                LogChannelLeaveFailed(ex, channelKey);
-            }
+        {
+            LogChannelLeaveFailed(ex, channelKey);
+        }
+        finally
+        {
+            gate.Release();
         }
     }
 
@@ -844,28 +847,46 @@ public sealed partial class NotificationHubService : IAsyncDisposable
         // Distinct keys with at least one outstanding join: a channel held twice is re-joined once.
         string[] channels = _channelRefs.Snapshot();
 
-        HubConnection? connection = _hubConnection;
-        if (channels.Length == 0 || connection?.State != HubConnectionState.Connected)
-        {
-            return;
-        }
-
         foreach (string channelKey in channels)
         {
-            try
+            // Whoever still holds it, whatever the joined flag says: a join answered on the previous
+            // connection may have set the flag after the reset above.
+            await JoinOnServerAsync(channelKey, () => _channelRefs.RefCountFor(channelKey) > 0).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Sends one join under the channel's gate, when it is still wanted once the gate is taken.
+    /// </summary>
+    /// <param name="channelKey">The channel key.</param>
+    /// <param name="isWanted">Whether the server has to be told to join; asked under the gate.</param>
+    private async Task JoinOnServerAsync(string channelKey, Func<bool> isWanted)
+    {
+        SemaphoreSlim gate = ChannelGate(channelKey);
+        await gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            if (_hubConnection is { State: HubConnectionState.Connected } connection && isWanted())
             {
                 await connection.InvokeAsync(JoinChannelMethodName, channelKey, CancellationToken.None).ConfigureAwait(false);
                 _channelRefs.MarkJoined(channelKey);
                 LogChannelJoined(channelKey);
             }
-#pragma warning disable CA1031 // A failed channel join is logged; the next reconnect rejoins
-            catch (Exception ex)
+        }
+#pragma warning disable CA1031 // A failed channel join is logged; the next join of the key or the next reconnect retries it
+        catch (Exception ex)
 #pragma warning restore CA1031
-            {
-                LogChannelJoinFailed(ex, channelKey);
-            }
+        {
+            LogChannelJoinFailed(ex, channelKey);
+        }
+        finally
+        {
+            gate.Release();
         }
     }
+
+    private SemaphoreSlim ChannelGate(string channelKey) =>
+        _channelGates.GetOrAdd(channelKey, static _ => new SemaphoreSlim(1, 1));
 
     private void RemoveSubscription(ChannelSubscription subscription)
     {
