@@ -1,9 +1,11 @@
+using System.Globalization;
 using AwesomeAssertions;
 using Bunit;
 using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Shared.Abstractions;
+using MMCA.Common.Shared.Http;
 using MMCA.Common.UI.Common.Interfaces;
 using MMCA.Common.UI.Components.Account;
 using MMCA.Common.UI.Services.Account;
@@ -61,10 +63,16 @@ public sealed class DeleteMyAccountButtonTests : BunitTestBase
         _toast.VerifyNoOtherCalls();
     }
 
-    [Fact]
-    public async Task ARefusedDelete_PutsTheDeviceBackOnTheList_AndStaysSignedIn()
+    /// <summary>These answers say the server refused the request, so the account is still there.</summary>
+    [Theory]
+    [InlineData(400)]
+    [InlineData(403)]
+    [InlineData(409)]
+    [InlineData(422)]
+    [InlineData(429)]
+    public async Task ARefusedDelete_PutsTheDeviceBackOnTheList_AndStaysSignedIn(int status)
     {
-        Erases(Result.Failure(Error.Unexpected("Http.TransportFailure", "The request could not be completed.")));
+        Erases(Answered(status));
 
         var cut = await ClickAsync();
 
@@ -72,6 +80,53 @@ public sealed class DeleteMyAccountButtonTests : BunitTestBase
         _toast.Verify(x => x.Error("Failed to delete account."), Times.Once);
         Services.GetRequiredService<BunitNavigationManager>().History.Should().BeEmpty();
         cut.Find("button").HasAttribute("disabled").Should().BeFalse();
+    }
+
+    /// <summary>
+    /// The request may have been carried out with its answer lost, and the delete is sent again on a lost
+    /// answer: the second one then meets a refused token, a missing account or a server error. The person
+    /// is told that the result is unknown, and a device of an erased account never returns to the list.
+    /// </summary>
+    [Theory]
+    [InlineData("Http.Timeout")]
+    [InlineData("Http.TransportFailure")]
+    [InlineData("401")]
+    [InlineData("404")]
+    [InlineData("500")]
+    [InlineData("502")]
+    [InlineData("503")]
+    [InlineData("504")]
+    public async Task ADeleteWithAnUnknownOutcome_SaysSo_AndDoesNotPutTheDeviceBack(string answer)
+    {
+        Erases(Unknown(answer));
+
+        var cut = await ClickAsync();
+
+        Toasts().Should().Equal("We could not confirm whether your account was deleted. Sign in again to check.");
+        _steps.Should().Equal("push off", "erased");
+        Services.GetRequiredService<BunitNavigationManager>().History.Should().BeEmpty();
+        cut.Find("button").HasAttribute("disabled").Should().BeFalse("the person can try again");
+    }
+
+    [Fact]
+    public async Task ADeleteWithAnUnknownOutcome_SaysSo_InSpanish()
+    {
+        _dialogs.Setup(x => x.ConfirmAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), true))
+            .ReturnsAsync(true);
+        Erases(Unknown("Http.Timeout"));
+        var previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = new CultureInfo("es");
+        try
+        {
+            var cut = RenderUnderTest<DeleteMyAccountButton>(p => p.Add(x => x.UserId, 42));
+            await cut.Find("button").ClickAsync(new MouseEventArgs());
+
+            Toasts().Should().Equal("No pudimos confirmar si su cuenta se eliminó. Inicie sesión de nuevo para comprobarlo.");
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     [Fact]
@@ -108,6 +163,17 @@ public sealed class DeleteMyAccountButtonTests : BunitTestBase
         _steps.Should().Equal("push off");
         _auth.Verify(x => x.LogoutAsync(), Times.Never);
     }
+
+    private static Result Unknown(string answer) =>
+        int.TryParse(answer, CultureInfo.InvariantCulture, out var status)
+            ? Answered(status)
+            : Result.Failure(Error.Unexpected(answer, "The request could not be completed."));
+
+    private static Result Answered(int status) =>
+        Result.Failure(ProblemDetailsResultReader.ParseProblemDetails(status, null));
+
+    /// <summary>Every message shown, whatever its severity.</summary>
+    private IEnumerable<string?> Toasts() => _toast.Invocations.Select(call => call.Arguments[0] as string);
 
     private async Task<IRenderedComponent<DeleteMyAccountButton>> ClickAsync()
     {

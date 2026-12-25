@@ -28,9 +28,9 @@ public sealed class ApiUserPreferenceReaderTests
 
     private static string ExpiredJwt() => Jwt(DateTime.UtcNow.AddMinutes(-5));
 
-    private static (ApiUserPreferenceReader Reader, StubHttpMessageHandler Handler) CreateSut(string? token)
+    private static (ApiUserPreferenceReader Reader, StubHttpMessageHandler Handler) CreateSut(string? token, string body = PreferencesJson)
     {
-        var handler = StubHttpMessageHandler.RespondingWith(HttpStatusCode.OK, PreferencesJson);
+        var handler = StubHttpMessageHandler.RespondingWith(HttpStatusCode.OK, body);
         var storage = new Mock<ITokenStorageService>();
         storage.Setup(s => s.GetAccessTokenAsync()).ReturnsAsync(token);
         return (new ApiUserPreferenceReader(new StubHttpClientFactory(handler), storage.Object), handler);
@@ -95,5 +95,35 @@ public sealed class ApiUserPreferenceReaderTests
         await reader.GetAsync(TestContext.Current.CancellationToken);
 
         handler.CallCount.Should().Be(0, "an expired token cannot be accepted, so the request is pure cost");
+    }
+
+    [Fact]
+    public async Task GetAsync_ReadsTheStoredPreferences()
+    {
+        var (reader, _) = CreateSut(FreshJwt());
+
+        var result = await reader.GetAsync(TestContext.Current.CancellationToken);
+
+        result.Culture.Should().Be("es");
+        result.Theme.Should().Be("dark");
+    }
+
+    // A captive portal or a proxy answers 200 with a page of its own. Preferences are best effort, so an
+    // unreadable answer is "nothing stored", never an exception in the middle of a sign-in.
+    [Theory]
+    [InlineData("<!DOCTYPE html><html><body>Sign in to the guest network</body></html>")]
+    [InlineData("""{"culture":"es","the""")]
+    [InlineData("""["es","dark"]""")]
+    [InlineData("""{"culture":{"name":"es"}}""")]
+    [InlineData("")]
+    public async Task GetAsync_WhenTheAnswerIsNotPreferences_ReturnsNoPreferences(string body)
+    {
+        var (reader, handler) = CreateSut(FreshJwt(), body);
+
+        var result = await reader.GetAsync(TestContext.Current.CancellationToken);
+
+        handler.CallCount.Should().Be(1);
+        result.Culture.Should().BeNull();
+        result.Theme.Should().BeNull();
     }
 }

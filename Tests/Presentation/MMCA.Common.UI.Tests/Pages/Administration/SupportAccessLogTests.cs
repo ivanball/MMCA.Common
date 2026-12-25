@@ -64,6 +64,33 @@ public sealed class SupportAccessLogTests : BunitTestBase
             Times.Once()));
     }
 
+    // The server serves at most ViewAsGrantListRequest.MaxPageSize rows a page, whatever the host asks for,
+    // so the page count follows the size served: otherwise the grants past the first page are out of reach.
+    [Fact]
+    public async Task APageSizeAboveTheServersCeiling_StillReachesEveryGrant()
+    {
+        ServerClampsThePageSize(total: 150);
+        var cut = RenderLog(pageSize: 200);
+        await cut.WaitForAssertionAsync(() => cut.FindAll("tbody tr").Should().ContainSingle());
+
+        cut.FindAll(".mud-pagination button").Select(b => b.TextContent.Trim()).Should().Contain("2", "150 grants at 100 per page make two pages");
+        await cut.FindAll(".mud-pagination button").Single(b => b.TextContent.Trim() == "2").ClickAsync(new MouseEventArgs());
+
+        await cut.WaitForAssertionAsync(() => _grants.Verify(
+            g => g.GetPageAsync(It.Is<ViewAsGrantListRequest>(r => r.PageNumber == 2), It.IsAny<CancellationToken>()),
+            Times.Once()));
+    }
+
+    [Fact]
+    public async Task APageSizeAtTheServersCeiling_MakesOnePageOfAFullPage()
+    {
+        ServerClampsThePageSize(total: ViewAsGrantListRequest.MaxPageSize);
+        var cut = RenderLog(pageSize: ViewAsGrantListRequest.MaxPageSize);
+        await cut.WaitForAssertionAsync(() => cut.FindAll("tbody tr").Should().ContainSingle());
+
+        cut.FindAll(".mud-pagination button").Select(b => b.TextContent.Trim()).Should().NotContain("2");
+    }
+
     [Fact]
     public async Task APartyWithNoSnapshot_ShowsThePlaceholderInsteadOfABlankCell()
     {
@@ -188,6 +215,14 @@ public sealed class SupportAccessLogTests : BunitTestBase
     private static Result<PagedCollectionResult<ViewAsGrantSummaryResponse>> Page(int page, int pageSize, int total, params ViewAsGrantSummaryResponse[] rows) =>
         Result.Success(new PagedCollectionResult<ViewAsGrantSummaryResponse>(rows, new PaginationMetadata(total, pageSize, page)));
 
+    private void ServerClampsThePageSize(int total) =>
+        _grants.Setup(g => g.GetPageAsync(It.IsAny<ViewAsGrantListRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ViewAsGrantListRequest request, CancellationToken _) => Page(
+                request.PageNumber,
+                Math.Clamp(request.PageSize, 1, ViewAsGrantListRequest.MaxPageSize),
+                total,
+                Row("ana@staff.test", "bob@example.com", ViewAsGrantStatus.Live, LongReason)));
+
     private static async Task ApplyDateFiltersAsync(IRenderedComponent<SupportAccessLog> cut, string from, string to)
     {
         await cut.Find("[data-testid=\"filter-from\"] input").ChangeAsync(new ChangeEventArgs { Value = from });
@@ -195,10 +230,10 @@ public sealed class SupportAccessLogTests : BunitTestBase
         await cut.Find("[data-testid=\"apply-filters\"]").ClickAsync(new MouseEventArgs());
     }
 
-    private IRenderedComponent<SupportAccessLog> RenderLog()
+    private IRenderedComponent<SupportAccessLog> RenderLog(int pageSize = 2)
     {
         // The filter row's status select and date pickers need a popover host.
         RenderMudProviders();
-        return RenderUnderTest<SupportAccessLog>(p => p.Add(x => x.PageSize, 2));
+        return RenderUnderTest<SupportAccessLog>(p => p.Add(x => x.PageSize, pageSize));
     }
 }

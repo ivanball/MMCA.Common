@@ -43,6 +43,9 @@ public sealed class SensitiveFileStagingFolder
     /// <summary>The full path of the staging folder under the platform temp directory.</summary>
     public string FolderPath { get; }
 
+    /// <summary>Deletes a folder and everything in it. Settable for tests, which hold the delete open.</summary>
+    internal Action<string> DeleteFolder { get; init; } = static path => Directory.Delete(path, recursive: true);
+
     /// <summary>
     /// Empties the folder of every file (creating it when missing), then writes
     /// <paramref name="content"/> under <paramref name="fileName"/> inside it.
@@ -77,7 +80,7 @@ public sealed class SensitiveFileStagingFolder
     {
         try
         {
-            Directory.Delete(FolderPath, recursive: true);
+            DeleteFolder(FolderPath);
         }
         catch (DirectoryNotFoundException)
         {

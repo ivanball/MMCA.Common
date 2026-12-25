@@ -3,6 +3,7 @@ using Bunit;
 using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using MMCA.Common.Shared.Abstractions;
@@ -24,6 +25,7 @@ namespace MMCA.Common.UI.Tests.Pages.Common.Details;
 public sealed class EditableDetailPageBaseTests : BunitTestBase
 {
     private const int WidgetId = 7;
+    private const string DeleteButton = "[data-testid=delete]";
 
     private readonly Mock<IEntityService<WidgetDTO, int>> _service = new();
     private readonly Mock<IToastService> _toast = new();
@@ -285,6 +287,92 @@ public sealed class EditableDetailPageBaseTests : BunitTestBase
         _toast.Verify(x => x.Success(It.IsAny<string>()), Times.Never);
     }
 
+    // == The page is busy while it deletes ==
+    // The confirmation is answered later, as a person answers it: by then the click's own render is over,
+    // so the page has to ask for the one that disables the button.
+    [Fact]
+    public async Task Delete_WhileItRuns_DisablesThePagesButtons_AndARefusalEnablesThemAgain()
+    {
+        var (confirmation, delete) = PendingDelete();
+        var cut = RenderPage();
+        var click = cut.Find(DeleteButton).ClickAsync(new MouseEventArgs());
+        cut.Find(DeleteButton).HasAttribute("disabled").Should().BeFalse("nothing was sent yet");
+
+        await cut.InvokeAsync(() => confirmation.SetResult(true));
+
+        await cut.WaitForAssertionAsync(() => cut.Find(DeleteButton).HasAttribute("disabled").Should().BeTrue("the delete is on its way"));
+        await cut.InvokeAsync(() => delete.SetResult(Result.Failure(Error.Conflict("Widget.InUse", "In use."))));
+        await click;
+        await cut.WaitForAssertionAsync(() => cut.Find(DeleteButton).HasAttribute("disabled").Should().BeFalse("the record is still there"));
+        cut.Instance.Saving.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ASecondDelete_WhileTheFirstRuns_AsksAndSendsNothing()
+    {
+        var (confirmation, delete) = PendingDelete();
+        var cut = RenderPage();
+        var first = RunAsync(cut, page => page.DeleteAsync());
+        await cut.InvokeAsync(() => confirmation.SetResult(true));
+
+        var second = RunAsync(cut, page => page.DeleteAsync());
+        await cut.InvokeAsync(() => delete.TrySetResult(Result.Success()));
+        await Task.WhenAll(first, second);
+
+        DeletesSent(Times.Once());
+        _dialogs.Invocations.Should().ContainSingle("the question was answered once");
+        _toast.Verify(x => x.Success("Snackbar.Deleted"), Times.Once);
+    }
+
+    [Fact]
+    public async Task ADelete_WhileASaveRuns_AsksAndSendsNothing()
+    {
+        Confirms(true);
+        var update = new TaskCompletionSource<Result>();
+        _service.Setup(x => x.UpdateAsync(It.IsAny<WidgetDTO>(), It.IsAny<CancellationToken>())).Returns(update.Task);
+        _service.Setup(x => x.DeleteAsync(WidgetId, It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success());
+        var cut = await EditingAsync("Edited");
+        var save = RunAsync(cut, page => page.SaveEditAsync());
+
+        await RunAsync(cut, page => page.DeleteAsync());
+        await cut.InvokeAsync(() => update.SetResult(Result.Success()));
+        await save;
+
+        DeletesSent(Times.Never());
+        _dialogs.Invocations.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ASave_WhileADeleteRuns_SendsNothing()
+    {
+        var (confirmation, delete) = PendingDelete();
+        Updates(Result.Success());
+        var cut = await EditingAsync("Edited");
+        var deleting = RunAsync(cut, page => page.DeleteAsync());
+        await cut.InvokeAsync(() => confirmation.SetResult(true));
+
+        await RunAsync(cut, page => page.SaveEditAsync());
+        await cut.InvokeAsync(() => delete.SetResult(Result.Success()));
+        await deleting;
+
+        NothingSent();
+    }
+
+    // Control: a person who says no can press the button again.
+    [Fact]
+    public async Task ADeleteNotConfirmed_LeavesTheButtonsEnabled()
+    {
+        var (confirmation, _) = PendingDelete();
+        var cut = RenderPage();
+        var click = cut.Find(DeleteButton).ClickAsync(new MouseEventArgs());
+
+        await cut.InvokeAsync(() => confirmation.SetResult(false));
+        await click;
+
+        cut.Find(DeleteButton).HasAttribute("disabled").Should().BeFalse();
+        DeletesSent(Times.Never());
+    }
+
     private static WidgetDTO Widget(string name, int id = WidgetId) => new() { Id = id, Name = name };
 
     private static Task RunAsync(IRenderedComponent<WidgetPage> cut, Func<WidgetPage, Task> action) =>
@@ -312,6 +400,21 @@ public sealed class EditableDetailPageBaseTests : BunitTestBase
 
     private void NothingSent() =>
         _service.Verify(x => x.UpdateAsync(It.IsAny<WidgetDTO>(), It.IsAny<CancellationToken>()), Times.Never);
+
+    private void DeletesSent(Times times) =>
+        _service.Verify(x => x.DeleteAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), times);
+
+    /// <summary>A confirmation and a delete that the test answers when it wants to.</summary>
+    private (TaskCompletionSource<bool> Confirmation, TaskCompletionSource<Result> Delete) PendingDelete()
+    {
+        var confirmation = new TaskCompletionSource<bool>();
+        var delete = new TaskCompletionSource<Result>();
+        _dialogs.Setup(x => x.ConfirmAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), true, It.IsAny<string>()))
+            .Returns(confirmation.Task);
+        _service.Setup(x => x.DeleteAsync(WidgetId, It.IsAny<CancellationToken>())).Returns(delete.Task);
+        return (confirmation, delete);
+    }
 
     private void Confirms(bool answer) =>
         _dialogs.Setup(x => x.ConfirmAsync(
@@ -392,6 +495,12 @@ public sealed class EditableDetailPageBaseTests : BunitTestBase
             builder.OpenComponent<DeleteConfirmation>(6);
             builder.AddComponentReferenceCapture(7, dialog => DeleteDialog = (DeleteConfirmation)dialog);
             builder.CloseComponent();
+
+            builder.OpenElement(8, "button");
+            builder.AddAttribute(9, "data-testid", "delete");
+            builder.AddAttribute(10, "disabled", IsSaving);
+            builder.AddAttribute(11, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, DeleteRecordAsync));
+            builder.CloseElement();
         }
     }
 
