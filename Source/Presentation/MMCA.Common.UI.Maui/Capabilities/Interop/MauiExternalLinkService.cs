@@ -4,8 +4,8 @@ namespace MMCA.Common.UI.Maui.Capabilities.Interop;
 
 /// <summary>
 /// MAUI <see cref="IExternalLinkService"/>: intercepts external links
-/// (<see cref="InterceptsLinks"/> is <see langword="true"/> because <c>target="_blank"</c>
-/// dead-ends inside a BlazorWebView) and opens them in the system browser. A URI whose scheme is
+/// (<see cref="InterceptsLinks"/> is <see langword="true"/>, so the scheme check below runs before
+/// anything reaches the OS) and opens them in the system browser. A URI whose scheme is
 /// not on the external-link allow-list (<c>ExternalLinkScheme</c>) reports <see langword="false"/>.
 /// </summary>
 public sealed class MauiExternalLinkService : IExternalLinkService

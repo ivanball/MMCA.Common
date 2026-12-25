@@ -2,11 +2,11 @@
 
 @inject IExternalLinkService ExternalLinks
 
-@* External-link wrapper (ADR-042). On web heads this renders a normal new-tab anchor. Inside
-   a BlazorWebView, target="_blank" silently dead-ends (WKWebView returns null from
-   window.open; Android WebView needs multi-window support), so the MAUI head's
-   IExternalLinkService intercepts the click and launches the system browser instead. Shared
-   components must use this instead of raw MudLink or MudButton Target="_blank" for any external URL.
+@* External-link wrapper (ADR-042). On web heads this renders a normal new-tab anchor. On the MAUI
+   head, IExternalLinkService intercepts the click and launches the system browser. The web view of
+   the phone opens a target="_blank" anchor too, so the wrapper around the anchor prevents the
+   click's default action: without it one tap opens the page twice. Shared components must use this
+   instead of raw MudLink or MudButton Target="_blank" for any external URL.
    Setting Variant gives the anchor the look of a MudButton. Attributes of the page's own (aria-label,
    data-testid) land on the anchor; they are splatted first, so target and rel stay the ones set here.
    An Href whose scheme is not on the allow-list (http, https, mailto, tel, sms, otpauth; see
@@ -17,28 +17,13 @@
 {
     <span class="@Class">@ChildContent</span>
 }
-else if (Variant is { } variant)
+else if (ExternalLinks.InterceptsLinks)
 {
-    <MudButton @attributes="AdditionalAttributes"
-               Href="@Href"
-               Target="_blank"
-               Rel="@OutsideRel"
-               Class="@Class"
-               Variant="@variant"
-               Color="@Color"
-               Size="@Size"
-               StartIcon="@StartIcon"
-               OnClick="@ClickHandler">@ChildContent</MudButton>
+    <span class="d-contents" @onclick:preventDefault="true">@Anchor</span>
 }
 else
 {
-    <MudLink @attributes="AdditionalAttributes"
-             Href="@Href"
-             Target="_blank"
-             Class="@Class"
-             Underline="@Underline"
-             rel="@OutsideRel"
-             OnClick="@ClickHandler">@ChildContent</MudLink>
+    @Anchor
 }
 
 @code {
@@ -77,6 +62,25 @@ else
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    private RenderFragment Anchor => Variant is { } variant
+        ? @<MudButton @attributes="AdditionalAttributes"
+                      Href="@Href"
+                      Target="_blank"
+                      Rel="@OutsideRel"
+                      Class="@Class"
+                      Variant="@variant"
+                      Color="@Color"
+                      Size="@Size"
+                      StartIcon="@StartIcon"
+                      OnClick="@ClickHandler">@ChildContent</MudButton>
+        : @<MudLink @attributes="AdditionalAttributes"
+                    Href="@Href"
+                    Target="_blank"
+                    Class="@Class"
+                    Underline="@Underline"
+                    rel="@OutsideRel"
+                    OnClick="@ClickHandler">@ChildContent</MudLink>;
 
     private EventCallback<MouseEventArgs> ClickHandler =>
         ExternalLinks.InterceptsLinks
