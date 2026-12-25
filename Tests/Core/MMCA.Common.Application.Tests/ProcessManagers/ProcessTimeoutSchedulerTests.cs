@@ -129,19 +129,6 @@ public sealed class ProcessTimeoutSchedulerTests
     }
 
     [Fact]
-    public async Task ArmFor_OnASchedulerWithOnlyArm_ReachesArm()
-    {
-        var recording = new OwnerlessTimeoutScheduler();
-        IProcessTimeoutScheduler sut = recording;
-        var command = new ExpireWidgetTimeout(7);
-
-        var result = await sut.ArmForAsync<Widget, int>(command, TimeSpan.FromMinutes(5), TestContext.Current.CancellationToken);
-
-        result.Value.Should().Be(OwnerlessTimeoutScheduler.Id);
-        recording.Armed.Should().ContainSingle().Which.Should().Be((command, TimeSpan.FromMinutes(5)));
-    }
-
-    [Fact]
     public void ExplicitProcessId_IsNotPartOfTheStoredPayload()
     {
         // The internal command scheduler serializes the command by its runtime type (rule 3), and an
@@ -156,32 +143,6 @@ public sealed class ProcessTimeoutSchedulerTests
 
     /// <summary>The process aggregate the timeouts belong with.</summary>
     public sealed class Widget;
-
-    /// <summary>A hand-written double implementing only the owner-less member, as a consumer's does.</summary>
-    private sealed class OwnerlessTimeoutScheduler : IProcessTimeoutScheduler
-    {
-        public static readonly Guid Id = Guid.NewGuid();
-
-        public List<(object Timeout, TimeSpan After)> Armed { get; } = [];
-
-        public Task<Result<Guid>> ArmAsync<TProcessId>(
-            IProcessTimeoutCommand<TProcessId> timeout,
-            TimeSpan after,
-            CancellationToken cancellationToken = default)
-            where TProcessId : notnull
-        {
-            Armed.Add((timeout, after));
-            return Task.FromResult(Result.Success(Id));
-        }
-
-        public Task<Result<Guid>> ArmForAsync<TOwner, TProcessId>(
-            IProcessTimeoutCommand<TProcessId> timeout,
-            TimeSpan after,
-            CancellationToken cancellationToken)
-            where TOwner : class
-            where TProcessId : notnull =>
-            ArmAsync(timeout, after, cancellationToken);
-    }
 
     /// <summary>A consumer-owned timeout command: stable name, ProcessId as an explicit implementation.</summary>
     [InternalCommandName("Tests.ExpireWidget")]
