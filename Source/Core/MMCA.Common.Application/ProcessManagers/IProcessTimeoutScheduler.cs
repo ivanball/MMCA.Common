@@ -43,14 +43,13 @@ public interface IProcessTimeoutScheduler
     /// owner no data source is registered for.
     /// </returns>
     /// <remarks>
-    /// The default implementation ignores the owner and calls <see cref="ArmAsync"/>, so an existing
-    /// implementation (a hand-written test double, for example) keeps compiling.
+    /// There is no default implementation: one could only ignore the owner, and the timeout would then
+    /// commit in the wrong database without a word.
     /// </remarks>
     Task<Result<Guid>> ArmForAsync<TOwner, TProcessId>(
         IProcessTimeoutCommand<TProcessId> timeout,
         TimeSpan after,
         CancellationToken cancellationToken)
         where TOwner : class
-        where TProcessId : notnull =>
-        ArmAsync(timeout, after, cancellationToken);
+        where TProcessId : notnull;
 }

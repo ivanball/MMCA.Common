@@ -173,6 +173,14 @@ public sealed class ProcessTimeoutSchedulerTests
             Armed.Add((timeout, after));
             return Task.FromResult(Result.Success(Id));
         }
+
+        public Task<Result<Guid>> ArmForAsync<TOwner, TProcessId>(
+            IProcessTimeoutCommand<TProcessId> timeout,
+            TimeSpan after,
+            CancellationToken cancellationToken)
+            where TOwner : class
+            where TProcessId : notnull =>
+            ArmAsync(timeout, after, cancellationToken);
     }
 
     /// <summary>A consumer-owned timeout command: stable name, ProcessId as an explicit implementation.</summary>
