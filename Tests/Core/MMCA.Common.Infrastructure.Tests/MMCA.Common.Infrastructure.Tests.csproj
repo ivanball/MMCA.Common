@@ -22,4 +22,10 @@
          assembly precisely because it declares none. -->
     <ProjectReference Include="..\MMCA.Common.Infrastructure.Tests.MigrationsFixture\MMCA.Common.Infrastructure.Tests.MigrationsFixture.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The broker conformance base of the Docker tiers, linked so BrokerConformanceHostCleanupTests can
+         check its host clean-up here, with no broker. -->
+    <Compile Include="..\..\Shared\Messaging\BrokerTransportConformanceTestsBase.cs" Link="Shared\Messaging\BrokerTransportConformanceTestsBase.cs" />
+    <Compile Include="..\..\Shared\Messaging\ScriptedReceivePipeline.cs" Link="Shared\Messaging\ScriptedReceivePipeline.cs" />
+  </ItemGroup>
 </Project>
