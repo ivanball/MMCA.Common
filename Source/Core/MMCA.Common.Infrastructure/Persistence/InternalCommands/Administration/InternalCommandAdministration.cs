@@ -1,4 +1,6 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -72,13 +74,18 @@ public sealed partial class InternalCommandAdministration(
 
         foreach (var target in targets)
         {
-            pending += await VisitAsync(
+            var visited = await VisitAsync(
                 target,
                 async context => await context.Set<InternalCommandMessage>()
                     .Where(c => c.ProcessedOn == null && c.DeadLetteredOn == null)
                     .LongCountAsync(cancellationToken)
                     .ConfigureAwait(false),
                 cancellationToken).ConfigureAwait(false);
+
+            if (visited.IsFailure)
+                return visited;
+
+            pending += visited.Value;
         }
 
         return Result.Success(pending);
@@ -115,7 +122,7 @@ public sealed partial class InternalCommandAdministration(
             // Paging is applied across the merged result, not per target: "skip 50" must mean the
             // same thing whether this host owns one database or four. Each target therefore returns
             // at most skip + take rows, which is all the merge can need from it.
-            var page = await VisitAsync(
+            var visited = await VisitAsync(
                 target,
                 async context => await context.Set<InternalCommandMessage>().AsNoTracking()
                     .Where(c => c.DeadLetteredOn != null)
@@ -135,7 +142,10 @@ public sealed partial class InternalCommandAdministration(
                     .ConfigureAwait(false),
                 cancellationToken).ConfigureAwait(false);
 
-            collected.AddRange(page);
+            if (visited.IsFailure)
+                return Result.Failure<IReadOnlyList<InternalCommandDeadLetter>>(visited.Errors);
+
+            collected.AddRange(visited.Value!);
         }
 
         IReadOnlyList<InternalCommandDeadLetter> result =
@@ -161,7 +171,7 @@ public sealed partial class InternalCommandAdministration(
 
         foreach (var target in targets)
         {
-            var updated = await VisitAsync(
+            var visited = await VisitAsync(
                 target,
                 async context =>
                 {
@@ -187,20 +197,21 @@ public sealed partial class InternalCommandAdministration(
                 },
                 cancellationToken).ConfigureAwait(false);
 
-            if (updated > 0)
+            if (visited.IsFailure)
             {
-                LogRequeued(logger, updated, target.ToString());
+                SignalWhenRequeued(requeued);
+                return visited;
             }
 
-            requeued += updated;
+            if (visited.Value > 0)
+            {
+                LogRequeued(logger, visited.Value, target.ToString());
+            }
+
+            requeued += visited.Value;
         }
 
-        if (requeued > 0)
-        {
-            // Wake the processor rather than leaving the requeue to the next polling interval.
-            signal.Signal();
-        }
-
+        SignalWhenRequeued(requeued);
         return Result.Success(requeued);
     }
 
@@ -222,7 +233,7 @@ public sealed partial class InternalCommandAdministration(
 
         foreach (var target in targets)
         {
-            var deleted = await VisitAsync(
+            var visited = await VisitAsync(
                 target,
                 async context => await context.Set<InternalCommandMessage>()
                     .Where(c => c.ProcessedOn != null && c.ProcessedOn <= cutoff)
@@ -230,16 +241,33 @@ public sealed partial class InternalCommandAdministration(
                     .ConfigureAwait(false),
                 cancellationToken).ConfigureAwait(false);
 
-            if (deleted > 0)
+            if (visited.IsFailure)
+                return visited;
+
+            if (visited.Value > 0)
             {
                 var sourceName = target.ToString();
-                LogPurged(logger, deleted, sourceName);
+                LogPurged(logger, visited.Value, sourceName);
             }
 
-            purged += deleted;
+            purged += visited.Value;
         }
 
         return Result.Success(purged);
+    }
+
+    /// <summary>
+    /// Wakes the processor for the rows already requeued, rather than leaving them to the next polling
+    /// interval. Called before a failure is returned too: the rows requeued on the sources visited
+    /// earlier stay requeued.
+    /// </summary>
+    /// <param name="count">The rows requeued so far.</param>
+    private void SignalWhenRequeued(int count)
+    {
+        if (count > 0)
+        {
+            signal.Signal();
+        }
     }
 
     private static Error UnknownSourceError(string? dataSource) =>
@@ -260,7 +288,12 @@ public sealed partial class InternalCommandAdministration(
     /// the context is asked for (the tenant is what routes the scoped factory to that tenant's
     /// database, and it is also what the query filter reads).
     /// </summary>
-    private async Task<T> VisitAsync<T>(
+    /// <returns>
+    /// The work's value, or an <see cref="ErrorType.Unavailable"/> failure naming the target when its
+    /// database does not answer: a provider error, or the retrying execution strategy giving up on
+    /// one. Cancellation and every other exception propagate.
+    /// </returns>
+    private async Task<Result<T>> VisitAsync<T>(
         TenantDataSourceTarget target,
         Func<ApplicationDbContext, Task<T>> work,
         CancellationToken cancellationToken)
@@ -270,8 +303,26 @@ public sealed partial class InternalCommandAdministration(
         using var scope = scopeFactory.CreateTenantScope(target);
 
         var dbContextFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory>();
-        return await work(dbContextFactory.GetDbContext(target.Source)).ConfigureAwait(false);
+        try
+        {
+            return Result.Success(await work(dbContextFactory.GetDbContext(target.Source)).ConfigureAwait(false));
+        }
+        catch (Exception exception) when (exception is DbException or RetryLimitExceededException)
+        {
+            // A provider may report a canceled command as its own exception type.
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var sourceName = target.ToString();
+            LogSourceUnavailable(logger, sourceName, exception);
+            return Result.Failure<T>(Error.Unavailable(
+                "InternalCommands.DataSourceUnavailable",
+                $"The internal-command data source '{sourceName}' cannot be reached.",
+                target: sourceName));
+        }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The internal-command data source {DataSourceName} could not be reached for an operator request")]
+    private static partial void LogSourceUnavailable(ILogger logger, string dataSourceName, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Requeued {Count} dead-lettered internal commands in {DataSourceName}: attempt counts reset and claims cleared")]
     private static partial void LogRequeued(ILogger logger, int count, string dataSourceName);

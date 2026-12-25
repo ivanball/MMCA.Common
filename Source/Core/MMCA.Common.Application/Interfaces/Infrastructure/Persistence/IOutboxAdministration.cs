@@ -10,7 +10,10 @@ namespace MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 /// <para>
 /// Expose it from an admin endpoint, a support command, or a scheduled job. Every method returns
 /// <see cref="Result{T}"/>: an unreachable source or an unknown source name is an expected failure
-/// an operator screen renders, not an exception.
+/// an operator screen renders, not an exception. An unreachable source fails the call with
+/// <c>Outbox.DataSourceUnavailable</c>, which names it; the sources are visited in order, so the
+/// rows already returned to the pending pool on an earlier one stay there. Name one of the other
+/// sources to work on it meanwhile.
 /// </para>
 /// </summary>
 public interface IOutboxAdministration
