@@ -30,7 +30,6 @@ using MMCA.Common.Infrastructure.Persistence.DataSources.Engines;
 using MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 using MMCA.Common.Infrastructure.Persistence.Interceptors;
 using MMCA.Common.Infrastructure.Persistence.Outbox.Administration;
-using MMCA.Common.Infrastructure.Persistence.Repositories;
 using MMCA.Common.Infrastructure.Persistence.Repositories.Factory;
 using MMCA.Common.Infrastructure.Persistence.Tenancy;
 using MMCA.Common.Infrastructure.Storage;
@@ -133,7 +132,7 @@ public static partial class DependencyInjection
             // exception type in the Application layer. TryAdd, like the one above.
             services.TryAddSingleton<IConcurrencyConflictDetector, Persistence.EfCoreConcurrencyConflictDetector>();
 
-            services.TryAddScoped(typeof(IRepository<,>), typeof(EFRepository<,>));
+            // No injectable IRepository<,>: only the unit of work knows the data source of an entity.
             services.TryAddScoped<IRepositoryFactory, RepositoryFactory>();
             services.TryAddScoped<IUnitOfWork, UnitOfWork>();
 
