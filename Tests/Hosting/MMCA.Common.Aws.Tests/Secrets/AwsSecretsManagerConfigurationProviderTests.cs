@@ -189,6 +189,72 @@ public sealed class AwsSecretsManagerConfigurationProviderTests
         entry.Message.Should().Contain(Prefix);
     }
 
+    // The SDK reports a request that ran out of time as a cancellation. It is a failed read like any
+    // other: were it taken for the end of the host, no later rotation would ever be read.
+    [Fact]
+    public async Task ReloadInterval_AReadThatTimedOut_IsLoggedAndTheNextReloadStillPicksUpAChange()
+    {
+        var store = new FakeSecretsStore(new() { ["adc/prod/Jwt--SigningKey"] = "first" });
+        var logger = new RecordingLogger();
+        using var provider = new AwsSecretsManagerConfigurationProvider(store.Client, Prefix, TimeSpan.FromMilliseconds(50))
+        {
+            ReloadLogger = logger,
+        };
+        provider.Load();
+        var reloaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = provider.GetReloadToken().RegisterChangeCallback(_ => reloaded.TrySetResult(), null);
+        var timedOut = false;
+        store.BeforeList = _ =>
+        {
+            if (timedOut)
+            {
+                return Task.CompletedTask;
+            }
+
+            timedOut = true;
+            store.Set("adc/prod/Jwt--SigningKey", "second");
+            throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout.", new TimeoutException());
+        };
+
+        var finished = await Task.WhenAny(reloaded.Task, Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+
+        timedOut.Should().BeTrue("control: the first timed reload ran");
+        finished.Should().BeSameAs(reloaded.Task, "a read that timed out must not end the reloads");
+        provider.TryGet("Jwt:SigningKey", out var current).Should().BeTrue();
+        current.Should().Be("second");
+        logger.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Warning)
+            .Which.Exception.Should().BeOfType<TaskCanceledException>();
+    }
+
+    // -- Control: the host going away is not a failure --
+    [Fact]
+    public async Task Dispose_DuringATimedReload_EndsTheReloadsWithoutAWarning()
+    {
+        var store = new FakeSecretsStore(new() { ["adc/prod/Jwt--SigningKey"] = "first" });
+        var logger = new RecordingLogger();
+        var provider = new AwsSecretsManagerConfigurationProvider(store.Client, Prefix, TimeSpan.FromMilliseconds(50))
+        {
+            ReloadLogger = logger,
+        };
+        provider.Load();
+        var reads = 0;
+        var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.BeforeList = async cancellationToken =>
+        {
+            Interlocked.Increment(ref reads);
+            reading.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        };
+        await reading.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        provider.Dispose();
+        await Task.Delay(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
+
+        logger.Entries.Should().BeEmpty();
+        provider.LastReloadFailure.Should().BeNull();
+        Volatile.Read(ref reads).Should().Be(1, "no reload starts after the provider is gone");
+    }
+
     [Fact]
     public async Task ReloadLogging_AttachesTheHostLogger_ToTheProviderTheSourceBuilt()
     {
@@ -230,7 +296,15 @@ public sealed class AwsSecretsManagerConfigurationProviderTests
 
             var client = new Mock<IAmazonSecretsManager>(MockBehavior.Strict);
             client.Setup(c => c.ListSecretsAsync(It.IsAny<ListSecretsRequest>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync((ListSecretsRequest request, CancellationToken _) => List(request));
+                .Returns(async (ListSecretsRequest request, CancellationToken cancellationToken) =>
+                {
+                    if (BeforeList is { } before)
+                    {
+                        await before(cancellationToken);
+                    }
+
+                    return List(request);
+                });
             client.Setup(c => c.BatchGetSecretValueAsync(It.IsAny<BatchGetSecretValueRequest>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((BatchGetSecretValueRequest request, CancellationToken _) => Batch(request));
             client.Setup(c => c.Dispose());
@@ -244,6 +318,9 @@ public sealed class AwsSecretsManagerConfigurationProviderTests
         public List<BatchGetSecretValueRequest> BatchRequests { get; } = [];
 
         public string? FailSecret { get; set; }
+
+        /// <summary>Runs before each listing answers, with the token the provider passed.</summary>
+        public Func<CancellationToken, Task>? BeforeList { get; set; }
 
         public void Set(string name, string? value)
         {

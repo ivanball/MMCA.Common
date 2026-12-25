@@ -20,13 +20,14 @@ namespace MMCA.Common.Application.Auth.Administration;
 /// never touched by a set.
 /// </para>
 /// <para>
-/// Two refusals guard the set, both validation failures: <c>PermissionGrant.ManageRolesMustBeCompiled</c>
-/// when the submitted set names the permission that gates this very surface, and
+/// Three refusals guard the set, all validation failures: <c>SetRolePermissions.PermissionName.Required</c>
+/// when the submitted set holds a blank name, <c>PermissionGrant.ManageRolesMustBeCompiled</c>
+/// when it names the permission that gates this very surface, and
 /// <c>PermissionGrant.UnknownPermission</c> when it names something outside
 /// <see cref="GetCatalogAsync"/>.
 /// </para>
 /// <para>
-/// A third guards privilege: when the caller supplies a ceiling predicate, a set that ADDS a permission
+/// A fourth guards privilege: when the caller supplies a ceiling predicate, a set that ADDS a permission
 /// the caller does not hold is refused as forbidden with <c>UserAdministration.PrivilegeCeiling</c>,
 /// the users-admin code. Only additions are checked, because the set replaces the whole stored list: an
 /// operator may keep or remove a permission they do not hold, never grant one.
@@ -74,8 +75,8 @@ public interface IRoleAdministrationService
     /// <param name="role">The role to edit.</param>
     /// <param name="permissions">
     /// The complete set of stored permissions the role should grant. Every entry must appear in
-    /// <see cref="GetCatalogAsync"/>, and none of them may be
-    /// <c>AdministrationPermissions.ManageRoles</c>.
+    /// <see cref="GetCatalogAsync"/>, and none of them may be blank or
+    /// <c>AdministrationPermissions.ManageRoles</c>. An empty list removes every stored grant.
     /// </param>
     /// <param name="callerHoldsPermission">
     /// The privilege ceiling: answers whether the caller holds a permission. Every permission the set

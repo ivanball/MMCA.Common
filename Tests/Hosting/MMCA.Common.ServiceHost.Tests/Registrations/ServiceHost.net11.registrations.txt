@@ -206,10 +206,6 @@ FluentValidation.IValidator<MMCA.Common.Shared.ValueObjects.Contact.Address> [Sc
 MMCA.Common.Application.Validation.AddressValidator [Scoped] type MMCA.Common.Application.Validation.AddressValidator
 FluentValidation.IValidator<MMCA.Common.Shared.Notifications.PushNotifications.SendPushNotificationRequest> [Scoped] type MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.SendPushNotificationRequestValidator
 MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.SendPushNotificationRequestValidator [Scoped] type MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.SendPushNotificationRequestValidator
-FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.SetUserRolesRequest> [Scoped] type MMCA.Common.Application.Auth.Validation.SetUserRolesRequestValidator
-MMCA.Common.Application.Auth.Validation.SetUserRolesRequestValidator [Scoped] type MMCA.Common.Application.Auth.Validation.SetUserRolesRequestValidator
-FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.SetRolePermissionsRequest> [Scoped] type MMCA.Common.Application.Auth.Validation.SetRolePermissionsRequestValidator
-MMCA.Common.Application.Auth.Validation.SetRolePermissionsRequestValidator [Scoped] type MMCA.Common.Application.Auth.Validation.SetRolePermissionsRequestValidator
 FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.ChangePasswordRequest> [Scoped] type MMCA.Common.Application.Auth.Validation.ChangePasswordRequestValidator
 MMCA.Common.Application.Auth.Validation.ChangePasswordRequestValidator [Scoped] type MMCA.Common.Application.Auth.Validation.ChangePasswordRequestValidator
 FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.SendEmailConfirmationRequest> [Scoped] type MMCA.Common.Application.Auth.Validation.SendEmailConfirmationRequestValidator

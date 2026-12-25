@@ -66,6 +66,29 @@ public sealed class UnavailableDependencyPipelineTests
         calls.Should().Be(HttpResilienceDefaults.GrpcCircuitBreakerMinimumThroughput, "the last call was rejected by the breaker");
     }
 
+    [Fact]
+    public async Task CallRejectedByTheConcurrencyLimit_Answers503()
+    {
+        var busy = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var app = await StartAsync(
+            (request, cancellationToken) =>
+            {
+                busy.TrySetResult();
+                return HangAsync(request, cancellationToken);
+            },
+            configureResilience: options => options.RateLimiter.DefaultRateLimiterOptions = new() { PermitLimit = 1, QueueLimit = 0 });
+        using var client = app.GetTestClient();
+        using var hangUp = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var occupying = client.GetAsync(new Uri("/call", UriKind.Relative), hangUp.Token);
+        await busy.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        await AssertUnavailableAsync(app);
+
+        occupying.IsCompleted.Should().BeFalse("control: the first call still holds the only permit");
+        await hangUp.CancelAsync();
+        await FluentActions.Awaiting(() => occupying).Should().ThrowAsync<OperationCanceledException>();
+    }
+
     // -- Control --
     [Fact]
     public async Task PeerAnsweringNotFound_StillAnswers500()

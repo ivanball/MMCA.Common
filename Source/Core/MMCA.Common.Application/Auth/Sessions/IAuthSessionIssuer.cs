@@ -111,8 +111,9 @@ public interface IAuthSessionIssuer
     Task SignOutEverywhereAsync(UserIdentifierType userId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Lists the user's live sessions, newest first. Expired-but-unrevoked rows are left out, since a
-    /// device list must not offer a device that can no longer authenticate.
+    /// Lists the user's live sessions, the most recently renewed first, each with the instant its
+    /// device signed in. Expired-but-unrevoked rows are left out, since a device list must not offer a
+    /// device that can no longer authenticate.
     /// </summary>
     /// <param name="userId">The signed-in user.</param>
     /// <param name="currentSessionId">The caller's own session id, flagged in the result, or null.</param>

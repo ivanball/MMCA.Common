@@ -104,31 +104,25 @@ internal static class JwtKeyMaterial
     /// <param name="minimumRsaKeySizeBits">The RSA modulus floor in bits.</param>
     /// <returns>
     /// A description of the shortfall (<c>is a 2048-bit RSA key</c>), or <see langword="null"/> when the
-    /// key meets the floor or cannot be read (reading it is the loader's check, not this one).
+    /// key meets the floor.
     /// </returns>
+    /// <exception cref="ArgumentException">The text holds no key the algorithm can use.</exception>
+    /// <exception cref="CryptographicException">The text is framed as a key and its content is not one, or is of another type.</exception>
     internal static string? StrengthShortfall(JwtSigningAlgorithm algorithm, string pem, int minimumRsaKeySizeBits)
     {
-        try
+        if (JwtAlgorithms.UsesEcKey(algorithm))
         {
-            if (JwtAlgorithms.UsesEcKey(algorithm))
-            {
-                using var ecdsa = ECDsa.Create();
-                ecdsa.ImportFromPem(pem);
-                return IsP384(ecdsa)
-                    ? null
-                    : $"is an EC key on curve '{CurveName(ecdsa)}', not P-384";
-            }
-
-            using var rsa = RSA.Create();
-            rsa.ImportFromPem(pem);
-            return rsa.KeySize >= minimumRsaKeySizeBits
+            using var ecdsa = ECDsa.Create();
+            ecdsa.ImportFromPem(pem);
+            return IsP384(ecdsa)
                 ? null
-                : string.Create(CultureInfo.InvariantCulture, $"is a {rsa.KeySize}-bit RSA key, below the {minimumRsaKeySizeBits}-bit floor");
+                : $"is an EC key on curve '{CurveName(ecdsa)}', not P-384";
         }
-        catch (Exception ex) when (ex is ArgumentException or CryptographicException)
-        {
-            return null;
-        }
+
+        using var rsa = ImportRsa(pem);
+        return rsa.KeySize >= minimumRsaKeySizeBits
+            ? null
+            : string.Create(CultureInfo.InvariantCulture, $"is a {rsa.KeySize}-bit RSA key, below the {minimumRsaKeySizeBits}-bit floor");
     }
 
     private static bool IsP384(ECDsa ecdsa)

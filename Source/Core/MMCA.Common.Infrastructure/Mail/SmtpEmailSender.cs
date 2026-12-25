@@ -14,6 +14,10 @@ namespace MMCA.Common.Infrastructure.Mail;
 /// </summary>
 public sealed class SmtpEmailSender : IEmailSender
 {
+    // Set by the first sender that warns. Per process, not per instance: the container builds one sender
+    // per use, and the decision is the host's.
+    private static int _cleartextWarned;
+
     private readonly SmtpSettings _smtpSettings;
     private readonly bool _enableSsl;
 
@@ -24,7 +28,7 @@ public sealed class SmtpEmailSender : IEmailSender
     /// <param name="smtpOptions">The bound SMTP settings.</param>
     /// <param name="configuration">Application configuration, read for the explicit setting.</param>
     /// <param name="environment">The host environment, deciding the default.</param>
-    /// <param name="logger">Logger warning once when a deployed host disables TLS deliberately.</param>
+    /// <param name="logger">Logger warning once per process when a deployed host disables TLS deliberately.</param>
     public SmtpEmailSender(
         IOptions<SmtpSettings> smtpOptions,
         IConfiguration configuration,
@@ -33,7 +37,9 @@ public sealed class SmtpEmailSender : IEmailSender
     {
         ArgumentNullException.ThrowIfNull(smtpOptions);
         _smtpSettings = smtpOptions.Value;
-        _enableSsl = SmtpTransportSecurity.Resolve(_smtpSettings, configuration, environment, logger);
+        var warns = SmtpTransportSecurity.IsCleartextOutsideDevelopment(_smtpSettings, configuration, environment)
+            && Interlocked.Exchange(ref _cleartextWarned, 1) == 0;
+        _enableSsl = SmtpTransportSecurity.Resolve(_smtpSettings, configuration, environment, warns ? logger : null);
     }
 
     /// <inheritdoc />

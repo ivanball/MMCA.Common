@@ -133,6 +133,30 @@ public sealed class AdministrationControllerBaseTests
         _users.Verify(x => x.SetLockedAsync(caller, TargetUserId, true, It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    // The published contract of the role change: a client generated from it has to expect the conflict.
+    [Fact]
+    public void SetRolesAsync_DeclaresTheConflictAnswer()
+    {
+        var conflict = DeclaredAnswers(nameof(UsersAdminControllerBase<>.SetRolesAsync))
+            .Where(a => a.StatusCode == StatusCodes.Status409Conflict)
+            .ToList();
+
+        conflict.Should().ContainSingle("an account without the second factor its new role requires answers 409")
+            .Which.Type.Should().Be<ProblemDetails>();
+    }
+
+    // -- Control: only the role change can conflict --
+    [Theory]
+    [InlineData(nameof(UsersAdminControllerBase<>.GetAsync))]
+    [InlineData(nameof(UsersAdminControllerBase<>.LockAsync))]
+    [InlineData(nameof(UsersAdminControllerBase<>.UnlockAsync))]
+    public void TheOtherAccountActions_DeclareNoConflictAnswer(string action) =>
+        DeclaredAnswers(action).Should().NotBeEmpty()
+            .And.NotContain(a => a.StatusCode == StatusCodes.Status409Conflict);
+
+    private static List<ProducesResponseTypeAttribute> DeclaredAnswers(string action) =>
+        [.. typeof(UsersAdminControllerBase<>).GetMethod(action)!.GetCustomAttributes<ProducesResponseTypeAttribute>(inherit: true)];
+
     // ── Roles ──
     [Fact]
     public async Task GetAllRolesAsync_ReturnsTheRoles()

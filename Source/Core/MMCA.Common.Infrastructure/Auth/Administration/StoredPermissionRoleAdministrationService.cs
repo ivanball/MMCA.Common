@@ -22,8 +22,11 @@ namespace MMCA.Common.Infrastructure.Auth.Administration;
 /// listed exactly once.
 /// </para>
 /// <para>
-/// <b>Two of the three refusals on a set</b> (the third, the privilege ceiling, follows). The catalog is a closed list, so a permission outside it is a typo
-/// rather than an intent (<c>PermissionGrant.UnknownPermission</c>). And
+/// <b>Three of the four refusals on a set</b> (the fourth, the privilege ceiling, follows). A blank
+/// permission name is a malformed set, never a shorter one
+/// (<c>SetRolePermissions.PermissionName.Required</c>): dropping it would read a list of blanks as the
+/// empty list, which removes every stored grant of the role. The catalog is a closed list, so a
+/// permission outside it is a typo rather than an intent (<c>PermissionGrant.UnknownPermission</c>). And
 /// <see cref="AdministrationPermissions.ManageRoles"/> is refused outright
 /// (<c>PermissionGrant.ManageRolesMustBeCompiled</c>): granting the key to this surface from inside
 /// this surface makes the permission that guards it a matter of data, and a deleted row would then
@@ -174,7 +177,7 @@ internal sealed class StoredPermissionRoleAdministrationService(
 
     /// <summary>
     /// The body of a set, run under the role's lock inside one transaction: the existence check, the
-    /// three refusals, then the diff's grants and revokes. A failure result rolls the unit back.
+    /// four refusals, then the diff's grants and revokes. A failure result rolls the unit back.
     /// </summary>
     /// <param name="request">The set as the caller submitted it, with the role's canonical spelling.</param>
     /// <param name="reachedWrites">Set once the checks have passed and the writes begin.</param>
@@ -196,9 +199,16 @@ internal sealed class StoredPermissionRoleAdministrationService(
             return Result.Failure<RolePermissionsResponse>(RoleNotFound(role));
         }
 
-        var desired = new HashSet<string>(
-            permissions.Where(permission => !string.IsNullOrWhiteSpace(permission)).Select(permission => permission.Trim()),
-            StringComparer.Ordinal);
+        if (permissions.Any(string.IsNullOrWhiteSpace))
+        {
+            return Result.Failure<RolePermissionsResponse>(Error.Validation(
+                "SetRolePermissions.PermissionName.Required",
+                "A permission name cannot be empty.",
+                nameof(IRoleAdministrationService),
+                role));
+        }
+
+        var desired = new HashSet<string>(permissions.Select(permission => permission.Trim()), StringComparer.Ordinal);
         var existing = new HashSet<string>(current, StringComparer.Ordinal);
 
         var refusal = RefuseSet(role, desired, existing, callerHoldsPermission);
@@ -236,7 +246,7 @@ internal sealed class StoredPermissionRoleAdministrationService(
     }
 
     /// <summary>
-    /// The three refusals on a set, in order: the guarding permission named, a permission outside the
+    /// The refusals on a set of named permissions, in order: the guarding permission named, a permission outside the
     /// catalog, then an added permission beyond the caller's ceiling. <see langword="null"/> when the
     /// set may be written.
     /// </summary>

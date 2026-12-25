@@ -142,6 +142,24 @@ public sealed class InMemoryRefreshSessionStore : IRefreshSessionStore
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyDictionary<Guid, DateTime>> GetSignInStartsAsync(
+        UserIdentifierType userId,
+        IReadOnlyCollection<Guid> signInIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(signInIds);
+
+        IReadOnlyDictionary<Guid, DateTime> starts = _sessions
+            .Where(s => EqualityComparer<UserIdentifierType>.Default.Equals(s.UserId, userId)
+                && s.SignInId is { } signIn
+                && signInIds.Contains(signIn))
+            .GroupBy(s => s.SignInId.GetValueOrDefault())
+            .ToDictionary(g => g.Key, g => g.Min(s => s.CreatedAt));
+
+        return Task.FromResult(starts);
+    }
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<UserIdentifierType>> GetUserIdsWithLiveSessionsAsync(
         DateTime now,
         int limit,

@@ -48,7 +48,7 @@ public static partial class SmtpTransportSecurity
     }
 
     /// <summary>
-    /// Resolves the effective value and logs one startup warning when a non-Development host has
+    /// Resolves the effective value and logs one warning per call when a non-Development host has
     /// deliberately turned TLS off for a configured relay, so the decision is visible in the logs of
     /// the deployment that made it.
     /// </summary>
@@ -65,18 +65,26 @@ public static partial class SmtpTransportSecurity
     {
         ArgumentNullException.ThrowIfNull(settings);
 
-        var enableSsl = Resolve(configuration, environment);
-
-        if (!enableSsl
-            && environment?.IsDevelopment() != true
-            && !string.IsNullOrWhiteSpace(settings.Host)
-            && logger is not null)
+        if (logger is not null && IsCleartextOutsideDevelopment(settings, configuration, environment))
         {
             LogCleartextSmtp(logger, EnableSslConfigKey, settings.Host);
         }
 
-        return enableSsl;
+        return Resolve(configuration, environment);
     }
+
+    /// <summary>Whether a non-Development host turned TLS off for a configured relay, which is what is warned about.</summary>
+    /// <param name="settings">The bound SMTP settings.</param>
+    /// <param name="configuration">Application configuration, or null.</param>
+    /// <param name="environment">The host environment, or null.</param>
+    /// <returns><see langword="true"/> when mail to the relay travels in cleartext outside Development.</returns>
+    internal static bool IsCleartextOutsideDevelopment(
+        SmtpSettings settings,
+        IConfiguration? configuration,
+        IHostEnvironment? environment) =>
+        !Resolve(configuration, environment)
+        && environment?.IsDevelopment() != true
+        && !string.IsNullOrWhiteSpace(settings.Host);
 
     [LoggerMessage(
         EventId = 5401,

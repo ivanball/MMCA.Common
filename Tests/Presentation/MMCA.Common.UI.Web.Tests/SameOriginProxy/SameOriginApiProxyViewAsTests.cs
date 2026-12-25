@@ -3,6 +3,8 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.API.SessionCookies;
 using MMCA.Common.UI.Web.SameOriginProxy;
 
@@ -287,5 +289,34 @@ public sealed class SameOriginApiProxyViewAsTests : IAsyncLifetime
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var handoff = JsonElement.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).GetProperty("handoff").GetString();
         host.Services.GetRequiredService<SessionHandoffProtector>().UnprotectAccessToken(handoff).Should().Be(viewAs);
+    }
+
+    // The overlay is live or over by the host's clock, as the session behind it is: read by another
+    // clock, one page would open as the viewed user and its circuit as the staff user.
+    [Theory]
+    [InlineData(10, 30, false)]
+    [InlineData(-10, -30, true)]
+    public async Task TokenHandoff_JudgesTheOverlayByTheHostsClock_AsTheSessionTokenEndpointDoes(
+        int overlayExpiresInMinutes, int hostClockOffsetMinutes, bool overlayIsLive)
+    {
+        var now = DateTime.UtcNow;
+        var admin = Jwt.Create(now.AddMinutes(90), "admin");
+        var viewAs = Jwt.Create(now.AddMinutes(overlayExpiresInMinutes), "viewed-user");
+        var clock = new FakeTimeProvider(new DateTimeOffset(now).AddMinutes(hostClockOffsetMinutes));
+        using var host = await ProxyHost.StartAsync(_gateway, afterOptIn: services => services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock)));
+        using var client = host.GetTestClient();
+        using var tokenRequest = ProxyHost.Request(HttpMethod.Post, "/auth/session/token", admin, "refresh-1", viewAsToken: viewAs);
+        using var handoffRequest = ProxyHost.Request(HttpMethod.Post, "/auth/session/handoff", admin, "refresh-1", csrf: true, viewAsToken: viewAs);
+
+        using var tokenResponse = await client.SendAsync(tokenRequest, TestContext.Current.CancellationToken);
+        using var handoffResponse = await client.SendAsync(handoffRequest, TestContext.Current.CancellationToken);
+
+        var session = await tokenResponse.Content.ReadFromJsonAsync<SessionTokenResponse>(TestContext.Current.CancellationToken);
+        var subject = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(session!.AccessToken).Subject;
+        subject.Should().Be(overlayIsLive ? "viewed-user" : "admin", "control: the browser's copy already follows the host's clock");
+        handoffResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var handoff = JsonElement.Parse(await handoffResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).GetProperty("handoff").GetString();
+        host.Services.GetRequiredService<SessionHandoffProtector>().UnprotectAccessToken(handoff).Should().Be(overlayIsLive ? viewAs : admin);
+        _gateway.RefreshCalls.Should().Be(0, "the session token is live by either clock");
     }
 }

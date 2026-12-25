@@ -7,13 +7,14 @@ namespace MMCA.Common.Application.Auth.Administration;
 
 /// <summary>
 /// The administrator's read-only view of another account's signed-in devices: that user's live
-/// refresh sessions (not revoked, not expired), newest first, and its sign-in history
+/// refresh sessions (not revoked, not expired) and its sign-in history
 /// (<see cref="GetSignInsAsync"/>, ended sign-ins included). View only; it never revokes.
 /// </summary>
 public interface IUserSessionsAdministrationService
 {
     /// <summary>
-    /// Returns <paramref name="userId"/>'s live sessions, newest first, each with
+    /// Returns <paramref name="userId"/>'s live sessions, the most recently renewed first, each with the
+    /// instant its device signed in and
     /// <see cref="RefreshSessionSummaryResponse.IsCurrent"/> false (an administrator is never on the
     /// viewed user's device). A user with no live sessions, or no such user, yields an empty list.
     /// </summary>

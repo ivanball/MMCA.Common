@@ -757,23 +757,8 @@
   <data name="TwoFactorCode.Code.MaxLength" xml:space="preserve">
     <value>The two-factor code is not valid.</value>
   </data>
-  <data name="SetUserRoles.Roles.Required" xml:space="preserve">
-    <value>A role list is required.</value>
-  </data>
-  <data name="SetUserRoles.RoleName.Required" xml:space="preserve">
-    <value>A role name cannot be empty.</value>
-  </data>
-  <data name="SetUserRoles.RoleName.MaxLength" xml:space="preserve">
-    <value>A role name cannot exceed 64 characters.</value>
-  </data>
-  <data name="SetRolePermissions.Permissions.Required" xml:space="preserve">
-    <value>A permission list is required.</value>
-  </data>
   <data name="SetRolePermissions.PermissionName.Required" xml:space="preserve">
     <value>A permission name cannot be empty.</value>
-  </data>
-  <data name="SetRolePermissions.PermissionName.MaxLength" xml:space="preserve">
-    <value>A permission name cannot exceed 128 characters.</value>
   </data>
   <data name="SendPushNotification.Title.Required" xml:space="preserve">
     <value>Notification title is required.</value>

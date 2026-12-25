@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -177,6 +178,47 @@ public sealed class AuditHistoryOrderEndpointTests
 
         forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         unauthenticated.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        _reader.VerifyNoOtherCalls();
+    }
+
+    // A blank route segment is the caller's mistake the endpoint documents, answered with its own code.
+    [Theory]
+    [InlineData("%20")]
+    [InlineData("%20%20")]
+    [InlineData("%09")]
+    public async Task Http_BlankKey_Is400WithTheDocumentedCode_ReaderNotCalled(string key)
+    {
+        SetupReader();
+        await using var app = await StartHostAsync();
+        using var client = AuditorClient(app);
+
+        using var response = await client.GetAsync(new Uri("Admin/AuditHistory/AuditedOrder/" + key, UriKind.Relative), Ct);
+
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+        body.Should().Contain(AuditHistoryControllerBase.KeyRequiredErrorCode, "a client tells the refusals apart by their code");
+        _reader.VerifyNoOtherCalls();
+    }
+
+    // -- Controls --
+    // Model binding refuses an undefined number before the action runs, so the answer is the automatic
+    // validation problem, which names the argument and carries no code of this endpoint.
+    [Theory]
+    [InlineData("?order=7")]
+    [InlineData("?order=Bogus")]
+    public async Task Http_UndefinedOrder_IsTheAutomatic400NamingTheArgument(string query)
+    {
+        SetupReader();
+        await using var app = await StartHostAsync();
+        using var client = AuditorClient(app);
+
+        using var response = await client.GetAsync(new Uri(HistoryPath + query, UriKind.Relative), Ct);
+
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        problem.RootElement.GetProperty("errors").TryGetProperty("order", out _).Should().BeTrue();
+        problem.RootElement.GetRawText().Should().NotContain(AuditHistoryControllerBase.OrderInvalidErrorCode);
         _reader.VerifyNoOtherCalls();
     }
 

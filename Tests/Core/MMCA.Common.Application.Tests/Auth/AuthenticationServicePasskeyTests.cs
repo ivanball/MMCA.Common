@@ -10,6 +10,7 @@ using MMCA.Common.Application.Auth.EmailConfirmation;
 using MMCA.Common.Application.Auth.Passkeys;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.Tests.Auth.SignIn;
 using MMCA.Common.Domain.Auth;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth;
@@ -94,6 +95,39 @@ public sealed class AuthenticationServicePasskeyTests
         var harness = new Harness(passwordHash: []);
 
         (await harness.Sut.HasSignInMethodBesidesPasskeysAsync(1)).Should().BeFalse();
+    }
+
+    // -- The email-confirmation gate --
+    // A passkey proves the authenticator, not the address: an address changed after the passkey was
+    // registered is unconfirmed again.
+    [Fact]
+    public async Task SignInWithPasskeyAsync_WithAnUnconfirmedAddress_WhenTheHostRequiresOne_IsRefusedAsAPasswordSignInIs()
+    {
+        var harness = new SignInHarness<SignInTestUser>(requireConfirmedEmail: true);
+        harness.Arrange(new SignInTestUser { Id = 1, Confirmed = false });
+        Result<AuthenticationResponse> password = await harness.Sut.LoginAsync(new LoginRequest("user@example.com", "pw"));
+
+        Result<AuthenticationResponse> result = await harness.Sut.SignInWithPasskeyAsync(1);
+
+        result.IsFailure.Should().BeTrue("the address behind the account is not confirmed");
+        result.Errors.Should().ContainSingle(e => e.Code == "Authentication.EmailNotConfirmed");
+        password.Errors.Should().ContainSingle(e => e.Code == "Authentication.EmailNotConfirmed");
+        harness.Sessions.Sessions.Should().BeEmpty("a refused sign-in opens no session");
+        harness.TokenService.Verify(x => x.GenerateRefreshToken(), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task SignInWithPasskeyAsync_WithAConfirmedAddress_OrNoSuchRequirement_SignsIn(bool confirmed, bool required)
+    {
+        var harness = new SignInHarness<SignInTestUser>(requireConfirmedEmail: required);
+        harness.Arrange(new SignInTestUser { Id = 1, Confirmed = confirmed });
+
+        Result<AuthenticationResponse> result = await harness.Sut.SignInWithPasskeyAsync(1);
+
+        result.IsSuccess.Should().BeTrue();
+        harness.Sessions.Sessions.Should().ContainSingle();
     }
 
     private sealed class Harness
