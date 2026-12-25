@@ -859,6 +859,9 @@
   <data name="Legal.Gate.AcceptFailed" xml:space="preserve">
     <value>We could not record your acceptance. Please try again.</value>
   </data>
+  <data name="Legal.Gate.SignOutFailed" xml:space="preserve">
+    <value>We could not sign you out. Please try again.</value>
+  </data>
   <data name="Http.Status" xml:space="preserve">
     <value>The request failed with HTTP status code {0}.</value>
   </data>

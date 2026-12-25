@@ -35,7 +35,7 @@
                      Label="@L["Legal.Gate.Agree"]" data-testid="terms-acceptance-gate-agree" />
         @if (!string.IsNullOrWhiteSpace(_errorMessage))
         {
-            @* role="alert": the message only enters the DOM after a failed accept. *@
+            @* role="alert": the message only enters the DOM after a failed accept or sign-out. *@
             <MudAlert Severity="Severity.Error" Class="mt-3" Dense="true" role="alert">@_errorMessage</MudAlert>
         }
     </DialogContent>
