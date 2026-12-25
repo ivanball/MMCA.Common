@@ -46,6 +46,25 @@ public sealed class BrokerConformanceHostCleanupTests
         running.Disposed.Should().BeTrue("the provider owns the receiver's connection");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HostThatFailsToStart_AndThenToStop_StillReportsTheStartFailure(bool failsWaitingForTheQueue)
+    {
+        var running = new RecordingReceiver(stopFailure: new InvalidOperationException("the receiver refused to stop"));
+        var startFailure = new TimeoutException("the broker never became ready");
+        var scenarios = failsWaitingForTheQueue
+            ? new ProbeScenarios([running], startFailure)
+            : new ProbeScenarios([running, new RecordingReceiver(startFailure)]);
+
+        var act = scenarios.Publish_ReachesTheSubscribedQueue_WithBodyAndHeadersIntact;
+
+        (await act.Should().ThrowAsync<TimeoutException>("the clean-up failure is not why the scenario failed"))
+            .Which.Should().BeSameAs(startFailure);
+        running.Disposed.Should().BeTrue("a receiver that does not stop must still give its connection back");
+        TestContext.Current.TestOutputHelper!.Output.Should().Contain("the receiver refused to stop", "the second failure stays visible");
+    }
+
     /// <summary>
     /// The shared scenarios over receivers that only record what happens to them. Private, so xUnit does
     /// not collect the inherited scenarios.
@@ -71,7 +90,7 @@ public sealed class BrokerConformanceHostCleanupTests
         protected override Task AssertSettledAsync(string queue) => Task.CompletedTask;
     }
 
-    private sealed class RecordingReceiver(Exception? startFailure = null) : IHostedService, IDisposable
+    private sealed class RecordingReceiver(Exception? startFailure = null, Exception? stopFailure = null) : IHostedService, IDisposable
     {
         public bool Started { get; private set; }
 
@@ -93,7 +112,7 @@ public sealed class BrokerConformanceHostCleanupTests
         public Task StopAsync(CancellationToken cancellationToken)
         {
             Stopped = true;
-            return Task.CompletedTask;
+            return stopFailure is null ? Task.CompletedTask : Task.FromException(stopFailure);
         }
 
         public void Dispose() => Disposed = true;
