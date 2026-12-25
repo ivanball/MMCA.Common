@@ -44,14 +44,18 @@ public sealed class AuditTrailEntry
     /// <remarks>
     /// Settable, unlike every other property here, for exactly one reason: an entity with a
     /// store-generated key (the framework's identity columns) has no key yet when the change is
-    /// captured, so <see cref="AuditTrailSaveChangesInterceptor"/> rewrites this one column once the
-    /// insert has assigned it. Nothing else ever changes a trail row.
+    /// captured, so <see cref="AuditTrailSaveChangesInterceptor"/> rewrites this column once the insert
+    /// has assigned it. The same rewrite completes the <see cref="PropertyName"/> of an owned item with
+    /// such a key. Nothing else ever changes a trail row.
     /// </remarks>
     public required string EntityKey { get; set; }
 
     /// <summary>
     /// Gets the name of the property that changed, or <see langword="null"/> on the summary row of
-    /// an <c>Added</c> or <c>Deleted</c> operation.
+    /// an <c>Added</c> or <c>Deleted</c> operation. A column of an owned value object is named through
+    /// its owner's navigation (<c>Address.City</c>), and one of an owned collection's item carries the
+    /// item's key too (<c>Lines[42].Sku</c>). An item added to or removed from the collection is a
+    /// change of its owner, with no old or no new values.
     /// </summary>
     public string? PropertyName { get; init; }
 
