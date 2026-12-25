@@ -8,7 +8,7 @@ using MMCA.Common.Infrastructure.Persistence.Conversions;
 using MMCA.Common.Infrastructure.Persistence.DataSources.Engines;
 using MMCA.Common.Shared.Identifiers;
 
-namespace MMCA.Common.Infrastructure.Tests.Persistence.DataSources;
+namespace MMCA.Common.Infrastructure.Tests.Persistence.DataSources.Engines;
 
 /// <summary>
 /// The key mapping of the SQLite engine agrees with the migration made from it. A generated strongly
