@@ -18,7 +18,7 @@ public abstract partial class AuthenticationServiceBase<TUser>
     /// <c>User</c> implements <see cref="IEmailConfirmableUser"/>, so adopting the token workflow
     /// without flipping the flag changes nothing about who can sign in.
     /// </summary>
-    /// <param name="untrackedUser">The candidate whose password has just been proved.</param>
+    /// <param name="untrackedUser">The candidate whose password or passkey has just been proved.</param>
     /// <returns>A success result, or the <c>Authentication.EmailNotConfirmed</c> failure.</returns>
     protected virtual Result CheckEmailConfirmed(TUser untrackedUser)
     {
