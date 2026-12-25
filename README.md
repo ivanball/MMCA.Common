@@ -11,15 +11,15 @@ A .NET 10 and .NET 11 framework for building a modular monolith you can extract 
 
 ## Why it exists
 
-Most teams face the same fork: start as a monolith and pay for it when you need to scale a piece of it, or start with microservices and pay for it immediately. MMCA takes the first path and removes the later cost. Modules are discovered and registered in dependency order, each owns its own database and transactional outbox from day one, and application code talks to abstractions (`IMessageBus`, `INavigationPopulator`, repositories) while transport choices stay at the edges. Lifting a module into its own gRPC service changes hosting and configuration, not your handlers.
+Most teams face the same fork: start as a monolith and pay for it when you need to scale a piece of it, or start with microservices and pay for it immediately. MMCA takes the first path and removes the later cost. Modules are discovered and registered in dependency order, each owns its own database from day one, a transactional outbox is one setting away (and on by default with a message broker), and application code talks to abstractions (`IMessageBus`, `INavigationPopulator`, repositories) while transport choices stay at the edges. Lifting a module into its own gRPC service changes hosting and configuration, not your handlers.
 
 What comes in the box:
 
-- **DDD + CQRS** with rich aggregates, static factories returning `Result<T>`, and a decorator pipeline (feature gate, logging, caching, validation, transactions) that wraps every handler without touching one.
+- **DDD + CQRS** with rich aggregates, static factories returning `Result<T>`, and a decorator pipeline (feature gate, authorization, logging, opt-in caching, validation, timeout, transactions) that wraps every handler without touching one.
 - **The Result railway** instead of exceptions for expected failures, mapped consistently to HTTP Problem Details (RFC 9457) and gRPC status.
-- **Transactional outbox** persisted atomically with your data, drained per data source, at-least-once, with OpenTelemetry metrics.
-- **Database-per-module** over one context class per engine, with cross-source relationships degrading automatically instead of breaking.
-- **Auth at the edge**: JWKS cross-service validation with no shared secret, permission-based authorization, rotating refresh tokens, idempotency keys, and rate limiting.
+- **Transactional outbox**, on by default with a message broker and opt-in for an in-process monolith: persisted atomically with your data, drained per data source, at-least-once, with OpenTelemetry metrics.
+- **Database-per-module** over one context class per engine, with cross-database relationships loaded by registered batch loaders; a missing one stops the host at startup instead of failing at run time.
+- **Auth at the edge**: JWKS cross-service validation with no shared token-signing secret, permission-based authorization, rotating refresh tokens, idempotency keys, and rate limiting.
 - **Architecture that fails the build**: a compile-time layer guard plus a shared architecture rule library read straight from the compiled assemblies, re-run identically in every consuming repo (counts in [FACTS.md](https://github.com/ivanball/MMCA.Common/blob/main/FACTS.md)).
 
 The framework is not a demo. It runs two production applications (a conference platform and an e-commerce store) plus a minimal reference app, and it is graded against a published 34-category rubric with the gaps left visible.
@@ -30,9 +30,9 @@ The framework is not a demo. It runs two production applications (a conference p
 dotnet add package MMCA.Common.API
 ```
 
-Each package transitively includes the layers below it (`API -> Infrastructure -> Application -> Domain -> Shared`), so one reference is usually enough to start. Requires **.NET 10 or .NET 11** (every package carries both) with `LangVersion: preview` (the DI registration uses C# extension types).
+Each package transitively includes the layers below it (`API -> Infrastructure -> Application -> Domain -> Shared`), so one reference is usually enough to start. Requires **.NET 10 or .NET 11** (every package carries both).
 
-## Try it in 15 minutes
+## Try it with two commands
 
 Scaffold a complete solution on the framework, no cloning and no credentials:
 
@@ -49,8 +49,8 @@ That is a warning-free build under all five analyzers and a passing test run inc
 
 The full reference library is published at **<https://ivanball.github.io/docs/>**:
 
-- **[Architecture Decision Records](https://ivanball.github.io/docs/adr/)**: the context, decision, and trade-offs behind every cross-cutting pattern. That index owns the canonical count and range.
-- **[Getting Started](https://ivanball.github.io/docs/guides/common-GETTING-STARTED.html)**: standing up a new application from the `MMCA.Templates` scaffold, in six steps. [Templates](https://ivanball.github.io/docs/guides/common-TEMPLATES.html) documents every parameter of the four templates.
+- **[Architecture Decision Records](https://ivanball.github.io/docs/adr/)**: the context, decision, and trade-offs behind the cross-cutting patterns. That index owns the canonical count and range.
+- **[Getting Started](https://ivanball.github.io/docs/guides/common-GETTING-STARTED.html)**: standing up a new application from the `MMCA.Templates` scaffold, in six steps. [Templates](https://ivanball.github.io/docs/guides/common-TEMPLATES.html) documents every parameter of the templates.
 - **[Building by Hand](https://ivanball.github.io/docs/guides/common-BUILD-BY-HAND.html)**: the same solution phase by phase (build plumbing, a module vertical slice, the Aspire host, the fitness map, and a worked service extraction), for retrofitting an existing solution or understanding what the scaffold generated.
 - **[Onboarding guide](https://ivanball.github.io/docs/onboarding/)**: a chapter-per-subsystem walkthrough of every first-party type.
 - **[Architecture scorecard](https://ivanball.github.io/docs/governance/common-ArchitectureScorecard.html)**: the framework graded against the 34-category rubric, with every score citing the code that earns it.
@@ -63,10 +63,12 @@ Every package ships at the same version and is bumped in lockstep (ADR-016). The
 
 | Package | Description |
 |---|---|
+| `MMCA.Common` | Metapackage: one reference that brings the six core packages (Shared, Domain, Application, Infrastructure, API, Aspire) |
 | `MMCA.Common.Shared` | Result pattern, value objects, error handling, DTOs |
 | `MMCA.Common.Domain` | DDD base entities, aggregate roots, domain events, specifications |
 | `MMCA.Common.Application` | CQRS handlers, decorator pipeline, module system, query service, `IMessageBus` |
 | `MMCA.Common.Infrastructure` | EF Core multi-DB, repositories, UoW, caching, JWT, JWKS, outbox, message bus, SignalR |
+| `MMCA.Common.Passkeys` | Opt-in passkey (WebAuthn) sign-in and second factor; off unless `AddPasskeys` is called and `Passkeys:Enabled` is true |
 | `MMCA.Common.AI` | Governed, provider-agnostic `IChatClient` (Microsoft.Extensions.AI): versioned prompt contracts with a stable hash, per-call output-token / timeout / model bounds, a tool policy with a confirmation path, request redaction and guardrails, a content policy (injection markers, response patterns), token-usage metrics and prompt-tagged traces. Optional; nothing else references it, and it names no vendor |
 | `MMCA.Common.AI.Anthropic` | The Anthropic provider for `MMCA.Common.AI`: one `IAiProviderFactory` over the official Anthropic .NET SDK, selected by `Ai:Provider=Anthropic` |
 | `MMCA.Common.AI.OpenAI` | The OpenAI provider for `MMCA.Common.AI`: one `IAiProviderFactory` over the official OpenAI .NET SDK (Microsoft.Extensions.AI.OpenAI), selected by `Ai:Provider=OpenAI`, pointable at any OpenAI-compatible endpoint |
@@ -74,12 +76,13 @@ Every package ships at the same version and is bumped in lockstep (ADR-016). The
 | `MMCA.Common.Mcp` | Opt-in Model Context Protocol endpoint over a host's read-only tools (the official MCP C# SDK, stateless streamable HTTP): per-tool enable, `perm:` permission and per-minute limit, the `mcp` rate-limit policy, and a startup refusal of hidden text in any tool, parameter or server description. Off unless `Mcp:Enabled` is true; the only package that references the MCP SDK |
 | `MMCA.Common.ServiceHost` | The composed service-host start-up: `AddMmcaServiceHost` registers the shared service list (endpoints with the health-probe listener, Serilog, service defaults, Redis caching, the module host, health checks, CORS, versioning, rate limiting, output cache, compression, the OpenAPI 3.1 pin, JWT validation, infrastructure, API, the application pipeline and gRPC defaults) in one order, and `UseMmcaServiceHostAsync` initializes the database and maps the shared endpoints. The host keeps its own `builder.Services.AddOpenApi()` call, since controller summaries come from the host project's XML comments. Cloud-neutral: vendor calls arrive as callbacks |
 | `MMCA.Common.Grpc` | gRPC server defaults, Result to RpcException mapping, JWT-forwarding client interceptor, typed gRPC clients behind an Anti-Corruption Layer adapter |
+| `MMCA.Common.Gateway` | YARP gateway building blocks: shared cluster request profiles, route and cluster trace headers, named per-route rate-limiter policies, and passive health-check defaults |
 | `MMCA.Common.UI` | Blazor shared components, auth state, MudBlazor theme |
 | `MMCA.Common.UI.Web` | Blazor Web (Server + WASM) UI host helpers built on `MMCA.Common.UI` |
 | `MMCA.Common.UI.Maui` | .NET MAUI UI head (the one MAUI-TFM package; built and packed by dedicated windows jobs, outside `MMCA.Common.slnx`, ADR-042) |
 | `MMCA.Common.Aspire` | Service defaults, OpenTelemetry, health checks, Polly resilience |
 | `MMCA.Common.Aspire.Hosting` | Aspire AppHost extensions: RabbitMQ broker, JWKS service discovery, gRPC project wiring |
-| `MMCA.Common.Azure` | The Microsoft Azure adapter: Azure Blob file storage, Notification Hubs native push, the Azure Service Bus transport and the Entra SQL authentication provider, plus everything in `MMCA.Common.Azure.Startup` (referenced). Each capability is one registration call; the core packages reference no cloud SDK |
+| `MMCA.Common.Azure` | The Microsoft Azure adapter: Azure Blob file storage, Notification Hubs native push, the Azure Service Bus transport and the Entra SQL authentication provider, plus everything in `MMCA.Common.Azure.Startup` (referenced). Each capability is one registration call; the core packages reference no cloud SDK apart from the Cosmos DB engine provider |
 | `MMCA.Common.Azure.Startup` | The Azure start-up adapter: Key Vault configuration, the Azure Monitor exporter and the Blob + Key Vault DataProtection key ring (namespace `MMCA.Common.Azure`), with no persistence or messaging dependency, for a gateway or any host that needs only start-up wiring |
 | `MMCA.Common.Aws` | The AWS adapter: S3-compatible file storage (Amazon S3, Cloudflare R2, MinIO, the GCS XML API), the Amazon SQS/SNS broker transport, Secrets Manager configuration, the S3 DataProtection key ring, SNS native push and RDS IAM authentication for PostgreSQL |
 | `MMCA.Common.Gcp` | The Google Cloud adapter: Google Cloud Storage file storage, Secret Manager configuration, the Cloud Storage DataProtection key ring with optional Cloud KMS, FCM native push over a Firestore installation registry, Cloud SQL IAM authentication for PostgreSQL and the Telemetry (OTLP) API exporter for traces and logs |
