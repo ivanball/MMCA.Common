@@ -88,6 +88,18 @@ public partial class Register : IDisposable
         AuthEmailPrefill.NavigateWithEmail(Navigation, SignInPath, _pendingEmail ?? string.Empty);
 
     /// <summary>
+    /// Words for an address the value object refused: its message is an English sentence, so the
+    /// error's code picks the text in the active culture. A code without a text keeps the message.
+    /// </summary>
+    /// <param name="error">The error of the refused address.</param>
+    /// <returns>The message for the alert.</returns>
+    private string AddressErrorMessage(Error error)
+    {
+        var byCode = L[error.Code];
+        return byCode.ResourceNotFound ? error.Message : byCode.Value;
+    }
+
+    /// <summary>
     /// Null means "no address entered", which is legitimate: the address block is optional. Anything
     /// the user DID type is validated, and an invalid address blocks the registration instead of
     /// being silently dropped (the account used to be created with no address at all). With address
