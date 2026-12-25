@@ -203,7 +203,7 @@ public sealed class AuditTrailOwnedCollectionTests : IDisposable
         _context.Baskets.AsNoTracking().SingleAsync(b => b.Id == id, TestContext.Current.CancellationToken);
 }
 
-/// <summary>An audited aggregate with two owned collections, one of them marked personal data.</summary>
+/// <summary>An audited aggregate with owned collections: generated and assigned keys, plain and personal data.</summary>
 public sealed class Basket : AuditableAggregateRootEntity<int>, IAuditedEntity
 {
     public string Name { get; set; } = string.Empty;
@@ -212,6 +212,13 @@ public sealed class Basket : AuditableAggregateRootEntity<int>, IAuditedEntity
 
     [Pii]
     public List<BasketContact> Contacts { get; set; } = [];
+
+    public List<BasketTag> Tags { get; set; } = [];
+
+    [Pii]
+    public List<BasketRecipient> Recipients { get; set; } = [];
+
+    public List<BasketVoucher> Vouchers { get; set; } = [];
 }
 
 /// <summary>An owned item, one column of which is a credential.</summary>
@@ -229,6 +236,31 @@ public sealed class BasketLine
 public sealed class BasketContact
 {
     public string Phone { get; set; } = string.Empty;
+}
+
+/// <summary>An owned item whose key the application assigns.</summary>
+public sealed class BasketTag
+{
+    public string Code { get; set; } = string.Empty;
+
+    public string Note { get; set; } = string.Empty;
+}
+
+/// <summary>An owned item of a personal-data collection, keyed by the personal value itself.</summary>
+public sealed class BasketRecipient
+{
+    public string Email { get; set; } = string.Empty;
+
+    public string Note { get; set; } = string.Empty;
+}
+
+/// <summary>An owned item whose key is a credential.</summary>
+public sealed class BasketVoucher
+{
+    [Sensitive]
+    public string Token { get; set; } = string.Empty;
+
+    public string Note { get; set; } = string.Empty;
 }
 
 /// <summary>A SQLite context running the real interceptors over <see cref="Basket"/>.</summary>
@@ -286,6 +318,23 @@ public sealed class BasketContext : ApplicationDbContext
             {
                 contact.Property<int>("ContactId");
                 contact.HasKey("ContactId");
+            });
+
+            // Assigned keys, unique within their basket only.
+            entity.OwnsMany(e => e.Tags, static tag =>
+            {
+                tag.WithOwner().HasForeignKey("BasketId");
+                tag.HasKey("BasketId", nameof(BasketTag.Code));
+            });
+            entity.OwnsMany(e => e.Recipients, static recipient =>
+            {
+                recipient.WithOwner().HasForeignKey("BasketId");
+                recipient.HasKey("BasketId", nameof(BasketRecipient.Email));
+            });
+            entity.OwnsMany(e => e.Vouchers, static voucher =>
+            {
+                voucher.WithOwner().HasForeignKey("BasketId");
+                voucher.HasKey("BasketId", nameof(BasketVoucher.Token));
             });
         });
 
