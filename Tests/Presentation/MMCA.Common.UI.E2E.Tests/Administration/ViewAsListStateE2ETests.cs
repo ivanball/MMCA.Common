@@ -11,16 +11,19 @@ namespace MMCA.Common.UI.E2E.Tests.Administration;
 /// </summary>
 public sealed class ViewAsListStateE2ETests : GalleryAxeTestBase
 {
-    // Loads the script, stores one list state and one unrelated key, runs the call, and returns the keys
-    // left before the reload it asked for.
+    // Loads the script, stores one list state and one unrelated key, answers the script's request with
+    // the given status, runs the call, and returns that request's method with the keys left before the
+    // reload. The answer is faked in the page: a request that passes through the service worker does not
+    // reach a Playwright route on WebKit.
     private const string KeysLeftAfter =
-        "async (end) => { "
+        "async ({ end, status }) => { "
         + "await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/_content/MMCA.Common.UI/mmca-auth-cookie.js'; s.onload = ok; s.onerror = no; document.head.append(s); }); "
         + "sessionStorage.clear(); "
         + "sessionStorage.setItem('mmca.lps:/users', '{\"filters\":{\"search\":\"private\"}}'); "
         + "sessionStorage.setItem('unrelated', 'kept'); "
+        + "const sent = []; window.fetch = async (url, options) => { sent.push(options.method + ' ' + url); return new Response(null, { status }); }; "
         + "if (end) { await window.mmcaViewAs.end('/view-as-probe'); } else { await window.mmcaViewAs.start('/view-as-probe', 'support ticket'); } "
-        + "return Object.keys(sessionStorage).filter(k => k === 'unrelated' || k.startsWith('mmca.lps:')); }";
+        + "return [...sent, ...Object.keys(sessionStorage).filter(k => k === 'unrelated' || k.startsWith('mmca.lps:')).sort()]; }";
 
     public ViewAsListStateE2ETests(PlaywrightFixture playwright, GalleryHostFixture gallery)
         : base(playwright, gallery)
@@ -34,12 +37,11 @@ public sealed class ViewAsListStateE2ETests : GalleryAxeTestBase
     [InlineData(false, 403, true)]
     public async Task AViewThatStartsOrEnds_ForgetsTheListState_AndARefusedStartKeepsIt(bool end, int status, bool kept)
     {
-        await Page.RouteAsync("**/view-as-probe", route => route.FulfillAsync(new() { Status = status }));
         await Page.GotoAndWaitForBlazorAsync("/login");
 
-        var keys = await Page.EvaluateAsync<string[]>(KeysLeftAfter, end);
+        var keys = await Page.EvaluateAsync<string[]>(KeysLeftAfter, new { end, status });
 
-        string[] expected = kept ? ["mmca.lps:/users", "unrelated"] : ["unrelated"];
-        Assert.Equal(expected, keys.Order(StringComparer.Ordinal));
+        string[] expected = kept ? ["POST /view-as-probe", "mmca.lps:/users", "unrelated"] : ["POST /view-as-probe", "unrelated"];
+        Assert.Equal(expected, keys);
     }
 }
