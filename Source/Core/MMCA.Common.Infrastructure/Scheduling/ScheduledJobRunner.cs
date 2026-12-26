@@ -56,12 +56,18 @@ public sealed partial class ScheduledJobRunner(
 
     /// <summary>
     /// Outcome recorded when the schedule could not be honored at all: the cron expression does not
-    /// parse, or the claimed row's job is no longer registered in this host.
+    /// parse or is longer than its column, or the claimed row's job is no longer registered in this host.
     /// </summary>
     internal const string OutcomeSkipped = "Skipped";
 
     /// <summary>Column width of <c>LastError</c>; longer messages are truncated to fit.</summary>
     internal const int MaxErrorLength = 2048;
+
+    /// <summary>Column width of <c>JobName</c>; a job with a longer name is left out.</summary>
+    internal const int MaxJobNameLength = 128;
+
+    /// <summary>Column width of <c>CronExpression</c>; a job with a longer expression is parked.</summary>
+    internal const int MaxCronExpressionLength = 128;
 
     /// <summary>
     /// Brief startup delay so the host finishes initializing (module registration, database
@@ -266,114 +272,6 @@ public sealed partial class ScheduledJobRunner(
         }
 
         return jobs;
-    }
-
-    /// <summary>
-    /// Reconciles the store against the registered jobs: inserts a row for a job seen for the first
-    /// time, and rewrites the expression plus the next occurrence for a job whose schedule changed
-    /// in code or configuration. An unparsable expression parks the row at
-    /// <see cref="DateTime.MaxValue"/> and records <see cref="OutcomeSkipped"/> instead of throwing:
-    /// one bad cron string in configuration must not stop every other job in the host.
-    /// </summary>
-    private async Task SyncRegistrationsAsync(
-        ApplicationDbContext context,
-        Dictionary<string, IScheduledJob> jobs,
-        CancellationToken cancellationToken)
-    {
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
-        string[] names = [.. jobs.Keys];
-
-        var existing = await context.Set<ScheduledJobEntry>().AsNoTracking()
-            .Where(e => names.Contains(e.JobName))
-            .Select(e => new { e.JobName, e.CronExpression })
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        var storedCron = existing.ToDictionary(e => e.JobName, e => e.CronExpression, StringComparer.Ordinal);
-        var inserted = false;
-
-        foreach (var job in jobs.Values)
-        {
-            var cron = ResolveCronExpression(_settings, job);
-            if (storedCron.TryGetValue(job.Name, out var current)
-                && string.Equals(current, cron, StringComparison.Ordinal))
-            {
-                // Unchanged: leave the row (and its computed NextRunOn) exactly as it is. Recomputing
-                // here would push every schedule forward on every cycle and nothing would ever fire.
-                continue;
-            }
-
-            var nextRun = TryGetNextOccurrence(cron, now, out var parseError);
-            if (parseError is not null)
-            {
-                LogInvalidCronExpression(logger, job.Name, cron, parseError);
-            }
-
-            if (storedCron.ContainsKey(job.Name))
-            {
-                await UpdateScheduleAsync(context, job.Name, cron, nextRun, parseError, cancellationToken)
-                    .ConfigureAwait(false);
-                LogScheduleChanged(logger, job.Name, current!, cron);
-            }
-            else
-            {
-                context.Add(new ScheduledJobEntry
-                {
-                    JobName = job.Name,
-                    CronExpression = cron,
-                    NextRunOn = nextRun ?? DateTime.MaxValue,
-                    LastOutcome = parseError is null ? null : OutcomeSkipped,
-                    LastError = ColumnWidth.Truncate(parseError, MaxErrorLength),
-                });
-                inserted = true;
-                LogJobRegistered(logger, job.Name, cron);
-            }
-        }
-
-        if (inserted)
-        {
-            // Plain SaveChangesAsync without a user id: ScheduledJobEntry is neither auditable nor an
-            // aggregate root, so the interceptors have nothing to stamp and no events to capture.
-            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    /// <summary>
-    /// Rewrites one row's expression and next occurrence through a set-based update, so a row a
-    /// replica is currently executing is not disturbed by the change tracker.
-    /// </summary>
-    private static async Task UpdateScheduleAsync(
-        ApplicationDbContext context,
-        string jobName,
-        string cron,
-        DateTime? nextRun,
-        string? parseError,
-        CancellationToken cancellationToken)
-    {
-        var effectiveNextRun = nextRun ?? DateTime.MaxValue;
-
-        if (parseError is null)
-        {
-            await context.Set<ScheduledJobEntry>()
-                .Where(e => e.JobName == jobName)
-                .ExecuteUpdateAsync(
-                    s => s.SetProperty(e => e.CronExpression, cron)
-                          .SetProperty(e => e.NextRunOn, effectiveNextRun),
-                    cancellationToken)
-                .ConfigureAwait(false);
-            return;
-        }
-
-        var truncated = ColumnWidth.Truncate(parseError, MaxErrorLength);
-        await context.Set<ScheduledJobEntry>()
-            .Where(e => e.JobName == jobName)
-            .ExecuteUpdateAsync(
-                s => s.SetProperty(e => e.CronExpression, cron)
-                      .SetProperty(e => e.NextRunOn, effectiveNextRun)
-                      .SetProperty(e => e.LastOutcome, OutcomeSkipped)
-                      .SetProperty(e => e.LastError, truncated),
-                cancellationToken)
-            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -761,12 +659,6 @@ public sealed partial class ScheduledJobRunner(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Scheduled job cycle failed")]
     private static partial void LogCycleError(ILogger logger, Exception exception);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Scheduled job {JobName} registered with schedule \"{CronExpression}\"")]
-    private static partial void LogJobRegistered(ILogger logger, string jobName, string cronExpression);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Scheduled job {JobName} schedule changed from \"{PreviousCronExpression}\" to \"{CronExpression}\"; next occurrence recomputed")]
-    private static partial void LogScheduleChanged(ILogger logger, string jobName, string previousCronExpression, string cronExpression);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Scheduled job {JobName} has an invalid cron expression \"{CronExpression}\" and will never run: {ParseError}")]
     private static partial void LogInvalidCronExpression(ILogger logger, string jobName, string cronExpression, string parseError);

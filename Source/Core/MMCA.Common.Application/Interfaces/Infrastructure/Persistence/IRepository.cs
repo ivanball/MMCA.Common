@@ -14,15 +14,23 @@ namespace MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 /// <typeparam name="TEntity">The entity type.</typeparam>
 /// <typeparam name="TIdentifierType">The entity's primary key type.</typeparam>
 /// <remarks>
+/// <para>
 /// Every <c>ignoreQueryFilters</c> parameter on this interface means "include soft-deleted rows",
 /// nothing more. It drops the named <c>SoftDelete</c> filter and leaves the named <c>Tenant</c>
 /// filter applied.
+/// </para>
+/// <para>
+/// A read whose includes name a list (a collection navigation) is not one statement: every list is read
+/// by a statement of its own, after the entity. Another writer can commit between two of them, so the
+/// parts of one result can be of different moments. A rule that must not see such a mix reads through
+/// <see cref="GetProjectedAsync{TResult}"/> with the lists in the projection, which is one statement.
+/// </para>
 /// </remarks>
 public interface IEntityQuerier<TEntity, TIdentifierType>
     where TEntity : AuditableBaseEntity<TIdentifierType>
     where TIdentifierType : notnull
 {
-    /// <summary>Retrieves all entities matching optional includes, filter, ordering, and projection.</summary>
+    /// <summary>Retrieves all entities matching optional includes (a list among them is read by a statement of its own, see the remarks of this interface), filter, ordering, and projection.</summary>
     Task<IReadOnlyCollection<TEntity>> GetAllAsync(
         IEnumerable<string> includes,
         Expression<Func<TEntity, bool>>? where = null,
@@ -32,16 +40,12 @@ public interface IEntityQuerier<TEntity, TIdentifierType>
         bool ignoreQueryFilters = false,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Retrieves entities projected to a different type via a selector expression (translated to SQL).</summary>
+    /// <summary>Retrieves entities projected to a different type via a selector expression (translated to SQL), in one statement, lists in the projection included.</summary>
     /// <typeparam name="TResult">The projected result type.</typeparam>
     /// <param name="select">The projection expression.</param>
     /// <param name="where">Optional filter predicate.</param>
     /// <param name="asTracking">Whether to track the source entities for changes.</param>
-    /// <param name="ignoreQueryFilters">
-    /// Whether to include soft-deleted rows. It drops the <c>SoftDelete</c> global query filter and
-    /// <b>only</b> that one: the <c>Tenant</c> filter stays in force, so a caller asking for deleted
-    /// rows can never read another tenant's data.
-    /// </param>
+    /// <param name="ignoreQueryFilters">Whether to include soft-deleted rows. <b>Only</b> the <c>SoftDelete</c> filter is dropped: a caller can never read another tenant's data.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<IReadOnlyCollection<TResult>> GetProjectedAsync<TResult>(
         Expression<Func<TEntity, TResult>> select,
@@ -62,13 +66,9 @@ public interface IEntityQuerier<TEntity, TIdentifierType>
     /// when the choice among several matches has to be deterministic.
     /// </remarks>
     /// <param name="where">The filter predicate.</param>
-    /// <param name="includes">Navigation properties to eager-load.</param>
+    /// <param name="includes">Navigation properties to eager-load. A list among them is read by a statement of its own (see the remarks of this interface).</param>
     /// <param name="asTracking">Whether to track the returned entity for changes.</param>
-    /// <param name="ignoreQueryFilters">
-    /// Whether to include soft-deleted rows. It drops the <c>SoftDelete</c> global query filter and
-    /// <b>only</b> that one: the <c>Tenant</c> filter stays in force, so a caller asking for deleted
-    /// rows can never read another tenant's data.
-    /// </param>
+    /// <param name="ignoreQueryFilters">Whether to include soft-deleted rows. <b>Only</b> the <c>SoftDelete</c> filter is dropped: a caller can never read another tenant's data.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The first matching entity, or <see langword="null"/>.</returns>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0026:Do not add multiple public overloads with optional parameters", Justification = "Grandfathered public overload released after the v1.152 baseline while RS0026/RS0027 were off; changing its signature is a breaking change (RS0026/RS0027 baseline)")]
@@ -148,7 +148,7 @@ public interface IEntityQuerier<TEntity, TIdentifierType>
     /// </para>
     /// </remarks>
     /// <param name="where">The filter predicate.</param>
-    /// <param name="includes">Navigation properties to eager-load.</param>
+    /// <param name="includes">Navigation properties to eager-load. A list among them is read by a statement of its own (see the remarks of this interface).</param>
     /// <param name="asTracking">
     /// Whether to track the returned entities. A caller that intends to reactivate a soft-deleted row
     /// wants <see langword="true"/>, otherwise the reactivation saves nothing.
@@ -195,7 +195,7 @@ public interface IEntityQuerier<TEntity, TIdentifierType>
     /// <c>Criteria</c> only. A
     /// <see cref="Domain.Specifications.QuerySpecification{TEntity, TIdentifierType}"/> also
     /// contributes its includes, ordering, paging, tracking, and soft-delete scope, so the whole
-    /// read is described by one object instead of five loose arguments.
+    /// read is described by one object instead of five loose arguments. A list among its includes is read by a statement of its own.
     /// </remarks>
     /// <param name="specification">The specification describing the read.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

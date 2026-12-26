@@ -30,13 +30,14 @@ public sealed class ScheduledJobEntry
     /// Gets or sets the five-field UTC cron expression currently in force, which is either the
     /// job's code default or the <c>Scheduler:Jobs:{Name}:Cron</c> configuration override. The
     /// runner compares this against the resolved expression on every cycle and recomputes
-    /// <see cref="NextRunOn"/> whenever it has changed.
+    /// <see cref="NextRunOn"/> whenever it has changed. For an expression longer than the column it
+    /// keeps a note with the length instead, which no valid expression equals.
     /// </summary>
     public required string CronExpression { get; set; }
 
     /// <summary>
     /// Gets or sets the UTC instant at which this job next becomes due. A row whose expression
-    /// cannot be parsed is parked at <see cref="DateTime.MaxValue"/> so it is never claimed.
+    /// cannot be parsed or stored is parked at <see cref="DateTime.MaxValue"/> so it is never claimed.
     /// </summary>
     public DateTime NextRunOn { get; set; }
 

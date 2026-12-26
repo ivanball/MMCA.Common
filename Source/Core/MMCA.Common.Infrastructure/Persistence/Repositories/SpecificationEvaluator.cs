@@ -75,10 +75,17 @@ internal static class SpecificationEvaluator
     /// single-query JOIN strategy.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// Split-query mode means that every list is read by a statement of its own, so another writer can
+    /// commit between two of them and the parts of one result can be of different moments. A projection
+    /// (<c>GetProjectedAsync</c>) does not come through here and stays one statement.
+    /// </para>
+    /// <para>
     /// This is the single home of that heuristic: <c>EFReadRepository.ApplyIncludes</c> and
     /// <c>EFQueryableExecutor.Include</c> (which <c>EntityQueryPipeline</c> calls per navigation)
     /// delegate here, so the string-include, specification and query-pipeline paths can never drift
     /// apart.
+    /// </para>
     /// </remarks>
     /// <typeparam name="TEntity">The entity type.</typeparam>
     /// <param name="query">The queryable to apply the includes to.</param>

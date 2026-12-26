@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Data;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Respawn;
@@ -349,20 +350,29 @@ public abstract partial class SqlServerIntegrationTestFixtureBase<TEntryPoint> :
         await using (connection.ConfigureAwait(false))
         {
             await connection.OpenAsync().ConfigureAwait(false);
-            foreach (var databaseName in databaseNames)
-            {
-                var command = connection.CreateCommand();
-                await using (command.ConfigureAwait(false))
-                {
-#pragma warning disable CA2100 // _databaseName is a server-generated GUID (Guid.NewGuid), never user input; DB names can't be parameterized.
-                    command.CommandText =
-                        $"IF DB_ID(N'{databaseName}') IS NOT NULL BEGIN " +
-                        $"ALTER DATABASE [{databaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; " +
-                        $"DROP DATABASE [{databaseName}]; END";
+            await TestDatabaseCleanup.DropAllAsync(databaseNames, name => DropDatabaseAsync(connection, name), Task.Delay).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task DropDatabaseAsync(SqlConnection connection, string databaseName)
+    {
+        // A failure on the database before this one may have ended the connection.
+        if (connection.State != ConnectionState.Open)
+        {
+            await connection.CloseAsync().ConfigureAwait(false);
+            await connection.OpenAsync().ConfigureAwait(false);
+        }
+
+        var command = connection.CreateCommand();
+        await using (command.ConfigureAwait(false))
+        {
+#pragma warning disable CA2100 // databaseName starts with a server-generated GUID (Guid.NewGuid), never user input; DB names can't be parameterized.
+            command.CommandText =
+                $"IF DB_ID(N'{databaseName}') IS NOT NULL BEGIN " +
+                $"ALTER DATABASE [{databaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; " +
+                $"DROP DATABASE [{databaseName}]; END";
 #pragma warning restore CA2100
-                    await command.ExecuteNonQueryAsync().ConfigureAwait(false);
-                }
-            }
+            await command.ExecuteNonQueryAsync().ConfigureAwait(false);
         }
     }
 }

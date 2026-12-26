@@ -91,7 +91,11 @@ public sealed partial class DbContextFactory(
             AttachScopeAccessors(context);
 
             // Enlist late-created contexts in the active transaction so that all
-            // persistence within a transactional command shares the same boundary.
+            // persistence within a transactional command shares the same boundary. This one start
+            // blocks while it waits for a connection: the method is synchronous by contract, and the
+            // transaction has to exist before the caller builds its first command on the context. It
+            // concerns only a source first touched inside the unit; TransactionRunner starts the
+            // transactions of the contexts that exist by then, and of the first one, asynchronously.
             if (_contexts.TransactionActive && ScopedContextSet.SupportsTransactions(context))
                 context.Database.BeginTransaction();
         }
