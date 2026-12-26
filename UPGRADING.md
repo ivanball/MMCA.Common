@@ -48,8 +48,10 @@ sessions and knows only `Rotated` would show it as one.
 
 ### What nothing reports before it happens
 
-1. **Idempotency keys and formats.** An endpoint that offers XML or CSV answers JSON when the request carries a key.
-2. **Calendar files on Android.** List the calendar type under `<queries>` in the head's `AndroidManifest.xml`.
+1. **View-as during a cache outage.** The view-as session is refused until the shared cache can be read again. The
+   administrator's own session is not affected.
+2. **Idempotency keys and formats.** An endpoint that offers XML or CSV answers JSON when the request carries a key.
+3. **Calendar files on Android.** List the calendar type under `<queries>` in the head's `AndroidManifest.xml`.
    Android 11 and later otherwise hides the calendar apps, and every calendar file goes to the share sheet, which
    offers none of them:
 
@@ -60,7 +62,7 @@ sessions and knows only `Rotated` would show it as one.
    </intent>
    ```
 
-3. **Internal commands.** A failure with `Error.RetryAfter` waits that long, up to one day, and still uses one attempt.
+4. **Internal commands.** A failure with `Error.RetryAfter` waits that long, up to one day, and still uses one attempt.
 
 ### Gates that can turn red
 
