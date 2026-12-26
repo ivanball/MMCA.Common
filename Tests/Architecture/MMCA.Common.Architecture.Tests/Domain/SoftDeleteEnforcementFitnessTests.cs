@@ -1,3 +1,6 @@
+using System.Reflection.Emit;
+using System.Runtime.Loader;
+using Microsoft.EntityFrameworkCore;
 using MMCA.Common.Architecture.Tests.HardDeleteFixtures;
 using MMCA.Common.Testing.Architecture;
 using Xunit.Sdk;
@@ -10,7 +13,9 @@ namespace MMCA.Common.Architecture.Tests.Domain;
 /// reading it, so this points a map at THIS assembly, which compiles the offending and the innocent
 /// call sites side by side in <c>HardDeleteFixtures</c>, and pins all three behaviours: EF's erasing
 /// members are caught, an allowlist entry silences exactly the type it names, and an ordinary
-/// collection <c>Remove</c> is never mistaken for one.
+/// collection <c>Remove</c> is never mistaken for one. A C# compiler names <c>DbSet</c> as the owner of
+/// an overridden <c>Remove</c>, so the calls that name EF Core's other entity-set types directly are
+/// emitted into an assembly of their own.
 /// </summary>
 public sealed class SoftDeleteEnforcementFitnessTests
 {
@@ -24,7 +29,7 @@ public sealed class SoftDeleteEnforcementFitnessTests
         var act = () => ArchitectureRules.HardDeletesOnlyInAllowedTypes(_map, []);
 
         act.Should().Throw<XunitException>()
-            .WithMessage("*DbSetRemovingFixture*", "DbSet.Remove erases a row and must be reported");
+            .WithMessage("*DbSetRemovingFixture.Purge calls *", "DbSet.Remove erases a row and must be reported");
     }
 
     [Fact]
@@ -34,9 +39,37 @@ public sealed class SoftDeleteEnforcementFitnessTests
 
         var message = act.Should().Throw<XunitException>().Which.Message;
 
-        message.Should().Contain("Purge", "DbSet.Remove is an erasing member");
-        message.Should().Contain("PurgeMany", "DbSet.RemoveRange is an erasing member");
-        message.Should().Contain("PurgeAsync", "ExecuteDeleteAsync is an erasing member");
+        message.Should().Contain("DbSetRemovingFixture.Purge calls ", "DbSet.Remove is an erasing member");
+        message.Should().Contain("DbSetRemovingFixture.PurgeMany calls ", "DbSet.RemoveRange is an erasing member");
+        message.Should().Contain("ExecuteDeletingFixture.PurgeAsync calls ", "ExecuteDeleteAsync is an erasing member");
+    }
+
+    [Theory]
+    [InlineData("Microsoft.EntityFrameworkCore.DbContext")]
+    [InlineData("Microsoft.EntityFrameworkCore.DbSet`1")]
+    [InlineData("Microsoft.EntityFrameworkCore.Internal.InternalDbSet`1")]
+    [InlineData("Microsoft.EntityFrameworkCore.ChangeTracking.LocalView`1")]
+    public void RemoveNamingAnyEntitySetTypeOfEFCore_IsFlagged(string entitySetTypeName)
+    {
+        var caller = EmitRemoveCaller(entitySetTypeName);
+
+        var act = () => ArchitectureRules.HardDeletesOnlyInAllowedTypes(new EmittedAssemblyMap(caller), []);
+
+        act.Should().Throw<XunitException>($"{entitySetTypeName}.Remove erases a row")
+            .Which.Message.Should().Contain("Emitted.EntitySetCaller.Erase calls ");
+    }
+
+    // A name EF Core does not declare matches no call, so the entry would silently check nothing.
+    [Fact]
+    public void EveryEntitySetTypeTheRuleLists_ExistsInEFCore()
+    {
+        var listed = (string[])typeof(ArchitectureRules)
+            .GetField("EntitySetTypeNames", BindingFlags.NonPublic | BindingFlags.Static)!
+            .GetValue(null)!;
+
+        listed.Should().NotBeEmpty();
+        listed.Where(name => typeof(DbContext).Assembly.GetType(name) is null)
+            .Should().BeEmpty("every listed entity-set type must be one EF Core declares, arity included");
     }
 
     [Fact]
@@ -104,6 +137,44 @@ public sealed class SoftDeleteEnforcementFitnessTests
             _map, [$"{FixtureNamespace}.{nameof(DropEveryFilterFixture)}"]);
 
         act.Should().NotThrow("the allowlist entry covers the type and its compiler-generated state machine");
+    }
+
+    /// <summary>
+    /// Emits <c>Emitted.EntitySetCaller.Erase</c>, whose body calls the one-argument <c>Remove</c> the
+    /// named EF Core type itself declares, into an assembly file the rule can read.
+    /// </summary>
+    private static Assembly EmitRemoveCaller(string entitySetTypeName)
+    {
+        var definition = typeof(DbContext).Assembly.GetType(entitySetTypeName, throwOnError: true)!;
+        var entitySet = definition.IsGenericTypeDefinition ? definition.MakeGenericType(typeof(FixtureEntity)) : definition;
+        var remove = entitySet
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Single(method => method.Name == "Remove" && !method.IsGenericMethodDefinition && method.GetParameters().Length == 1);
+
+        var name = $"EmittedCaller.{definition.Name.Replace('`', '_')}";
+        var assembly = new PersistedAssemblyBuilder(new AssemblyName(name), typeof(object).Assembly);
+        var type = assembly.DefineDynamicModule(name)
+            .DefineType("Emitted.EntitySetCaller", TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed);
+        var body = type.DefineMethod("Erase", MethodAttributes.Public | MethodAttributes.Static, typeof(void), [entitySet, typeof(FixtureEntity)])
+            .GetILGenerator();
+        body.Emit(OpCodes.Ldarg_0);
+        body.Emit(OpCodes.Ldarg_1);
+        body.Emit(OpCodes.Callvirt, remove);
+        body.Emit(OpCodes.Pop);
+        body.Emit(OpCodes.Ret);
+        type.CreateType();
+
+        var path = Path.Combine(AppContext.BaseDirectory, name + ".dll");
+        assembly.Save(path);
+        return new AssemblyLoadContext(name).LoadFromAssemblyPath(path);
+    }
+
+    /// <summary>A map whose single layer is an emitted assembly.</summary>
+    private sealed class EmittedAssemblyMap(Assembly emitted) : ArchitectureMapBase
+    {
+        public override string RepoToken => "MMCA.Common";
+
+        protected override IEnumerable<LayerRef> DefineLayers() => [Framework(Layer.Infrastructure, emitted)];
     }
 
     /// <summary>A map whose single layer is this test assembly, so the rule scans the fixtures above.</summary>

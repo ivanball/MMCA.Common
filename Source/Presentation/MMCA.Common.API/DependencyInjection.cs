@@ -229,8 +229,10 @@ public static class DependencyInjection
         /// Registers per-module health checks based on <see cref="ModuleLoader"/> discovery results.
         /// Enabled modules report <see cref="HealthStatus.Healthy"/>;
         /// disabled modules report <see cref="HealthStatus.Degraded"/>.
-        /// Health check names follow the pattern <c>module-{Name}</c> and are tagged with "module"
-        /// for easy filtering via <c>/health?tag=module</c>.
+        /// Health check names follow the pattern <c>module-{Name}</c> and are tagged with "module",
+        /// so a health endpoint the host maps can select or leave them out with a
+        /// <c>HealthCheckOptions.Predicate</c> on that tag. The query string of a health endpoint
+        /// filters nothing.
         /// </summary>
         /// <param name="moduleLoader">
         /// The module loader containing discovered enabled and disabled modules.

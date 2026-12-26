@@ -20,7 +20,11 @@ namespace MMCA.Common.Application.Services.Filtering;
 /// it first through <see cref="CanParseValue"/>.
 /// </remarks>
 /// <typeparam name="TNumber">The numeric value type the filtered property holds.</typeparam>
-internal sealed class NumericFilterStrategy<TNumber> : IFilterStrategy
+/// <param name="nullableColumn">
+/// Whether the column is <see cref="Nullable{T}"/>: the IN list is then built of nullable values,
+/// because <c>Contains</c> needs the list's element type to be the column's own type.
+/// </param>
+internal sealed class NumericFilterStrategy<TNumber>(bool nullableColumn) : IFilterStrategy
     where TNumber : struct, INumber<TNumber>
 {
     /// <inheritdoc />
@@ -54,7 +58,7 @@ internal sealed class NumericFilterStrategy<TNumber> : IFilterStrategy
     private static bool TryParse(string value, out TNumber result) =>
         TNumber.TryParse(value, CultureInfo.InvariantCulture, out result);
 
-    private static IQueryable<T> ApplyInOrRange<T>(IQueryable<T> query, string property, string op, string value)
+    private IQueryable<T> ApplyInOrRange<T>(IQueryable<T> query, string property, string op, string value)
         => op switch
         {
             "IN" => ApplyIn(query, property, value),
@@ -62,10 +66,14 @@ internal sealed class NumericFilterStrategy<TNumber> : IFilterStrategy
             _ => query
         };
 
-    private static IQueryable<T> ApplyIn<T>(IQueryable<T> query, string property, string value)
+    private IQueryable<T> ApplyIn<T>(IQueryable<T> query, string property, string value)
     {
         var values = FilterValueParser.ParseList(value, Parse);
-        return values.Count == 0 ? query : query.Where(DynamicQueryConfig.Parameterized, $"@0.Contains({property})", values);
+        if (values.Count == 0)
+            return query;
+
+        object list = nullableColumn ? values.ConvertAll(item => (TNumber?)item) : values;
+        return query.Where(DynamicQueryConfig.Parameterized, $"@0.Contains({property})", list);
     }
 
     private static IQueryable<T> ApplyBetween<T>(IQueryable<T> query, string property, string value)

@@ -82,6 +82,16 @@ public abstract class NumericFilterStrategyTestsBase<T>
     public void IsNotEmpty_ReturnsNonNullScores() =>
         FilterScore("IS NOT EMPTY", string.Empty).Should().HaveCount(2);
 
+    // ── IN (nullable) ──
+    [Fact]
+    public void In_OnTheNullableColumn_ReturnsItemsMatchingAnyListedValue_AndNoNullRow() =>
+        FilterScore("IN", $"{Text(0)},{Text(1)},{Text(2)}").Select(i => i.Score)
+            .Should().BeEquivalentTo(new T?[] { Values[0], Values[2] });
+
+    [Fact]
+    public void In_OnTheNullableColumn_WithNoParseableValue_ReturnsAll() =>
+        FilterScore("IN", "not-a-number").Should().HaveCount(4);
+
     /// <summary>Filters the four-row set on <see cref="Item.Count"/>.</summary>
     protected IQueryable<Item> Filter(string op, string value) =>
         QueryFilterService.ApplyFilters(

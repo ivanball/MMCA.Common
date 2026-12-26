@@ -211,6 +211,9 @@
   <data name="Filter.TooMany" xml:space="preserve">
     <value>A request may carry at most 50 filters.</value>
   </data>
+  <data name="InternalCommands.DataSourceUnavailable" xml:space="preserve">
+    <value>The internal-command data source '{0}' cannot be reached.</value>
+  </data>
   <data name="InternalCommands.InvalidOlderThan" xml:space="preserve">
     <value>OlderThan must be zero or greater.</value>
   </data>
@@ -234,6 +237,9 @@
   </data>
   <data name="Notification.Unauthorized" xml:space="preserve">
     <value>User is not authenticated.</value>
+  </data>
+  <data name="Outbox.DataSourceUnavailable" xml:space="preserve">
+    <value>The outbox data source '{0}' cannot be reached.</value>
   </data>
   <data name="Outbox.InvalidSkip" xml:space="preserve">
     <value>Skip must be between 0 and 10000.</value>
@@ -757,23 +763,8 @@
   <data name="TwoFactorCode.Code.MaxLength" xml:space="preserve">
     <value>The two-factor code is not valid.</value>
   </data>
-  <data name="SetUserRoles.Roles.Required" xml:space="preserve">
-    <value>A role list is required.</value>
-  </data>
-  <data name="SetUserRoles.RoleName.Required" xml:space="preserve">
-    <value>A role name cannot be empty.</value>
-  </data>
-  <data name="SetUserRoles.RoleName.MaxLength" xml:space="preserve">
-    <value>A role name cannot exceed 64 characters.</value>
-  </data>
-  <data name="SetRolePermissions.Permissions.Required" xml:space="preserve">
-    <value>A permission list is required.</value>
-  </data>
   <data name="SetRolePermissions.PermissionName.Required" xml:space="preserve">
     <value>A permission name cannot be empty.</value>
-  </data>
-  <data name="SetRolePermissions.PermissionName.MaxLength" xml:space="preserve">
-    <value>A permission name cannot exceed 128 characters.</value>
   </data>
   <data name="SendPushNotification.Title.Required" xml:space="preserve">
     <value>Notification title is required.</value>

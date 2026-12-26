@@ -211,6 +211,9 @@
   <data name="Filter.TooMany" xml:space="preserve">
     <value>Una solicitud admite como máximo 50 filtros.</value>
   </data>
+  <data name="InternalCommands.DataSourceUnavailable" xml:space="preserve">
+    <value>No se puede acceder al origen de datos de comandos internos '{0}'.</value>
+  </data>
   <data name="InternalCommands.InvalidOlderThan" xml:space="preserve">
     <value>OlderThan debe ser cero o mayor.</value>
   </data>
@@ -234,6 +237,9 @@
   </data>
   <data name="Notification.Unauthorized" xml:space="preserve">
     <value>El usuario no está autenticado.</value>
+  </data>
+  <data name="Outbox.DataSourceUnavailable" xml:space="preserve">
+    <value>No se puede acceder al origen de datos de la bandeja de salida '{0}'.</value>
   </data>
   <data name="Outbox.InvalidSkip" xml:space="preserve">
     <value>Skip debe estar entre 0 y 10000.</value>
@@ -757,23 +763,8 @@
   <data name="TwoFactorCode.Code.MaxLength" xml:space="preserve">
     <value>El código de autenticación en dos pasos no es válido.</value>
   </data>
-  <data name="SetUserRoles.Roles.Required" xml:space="preserve">
-    <value>La lista de roles es obligatoria.</value>
-  </data>
-  <data name="SetUserRoles.RoleName.Required" xml:space="preserve">
-    <value>El nombre de un rol no puede estar vacío.</value>
-  </data>
-  <data name="SetUserRoles.RoleName.MaxLength" xml:space="preserve">
-    <value>El nombre de un rol no puede superar los 64 caracteres.</value>
-  </data>
-  <data name="SetRolePermissions.Permissions.Required" xml:space="preserve">
-    <value>La lista de permisos es obligatoria.</value>
-  </data>
   <data name="SetRolePermissions.PermissionName.Required" xml:space="preserve">
     <value>El nombre de un permiso no puede estar vacío.</value>
-  </data>
-  <data name="SetRolePermissions.PermissionName.MaxLength" xml:space="preserve">
-    <value>El nombre de un permiso no puede superar los 128 caracteres.</value>
   </data>
   <data name="SendPushNotification.Title.Required" xml:space="preserve">
     <value>El título de la notificación es obligatorio.</value>

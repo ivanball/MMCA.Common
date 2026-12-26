@@ -15,7 +15,9 @@ namespace MMCA.Common.UI.Tests.Services.Notifications;
 /// <see cref="HubConnectionState.Connected"/> with no network, and lets the test drop every live
 /// connection, with or without an error, to drive the client's close path. It can also refuse new
 /// connections (a network that is still down, or a server refusing authentication), counts connection attempts, and answers hub
-/// invocations with an empty completion while recording each <c>JoinChannel</c> it receives.
+/// invocations with an empty completion while recording each <c>JoinChannel</c> it receives. Like the real
+/// hub it keeps the channel membership of each connection, handles a connection's invocations in the
+/// order they arrive, and forgets the membership with the connection.
 /// </summary>
 internal sealed class InMemoryHubServer : IConnectionFactory
 {
@@ -23,6 +25,7 @@ internal sealed class InMemoryHubServer : IConnectionFactory
     private readonly Lock _sync = new();
     private readonly List<IDuplexPipe> _live = [];
     private readonly List<string> _joinedChannels = [];
+    private readonly Dictionary<IDuplexPipe, HashSet<string>> _members = [];
     private int _connectAttempts;
     private volatile bool _refuseConnections;
     private volatile bool _refuseAuthentication;
@@ -66,6 +69,17 @@ internal sealed class InMemoryHubServer : IConnectionFactory
         }
     }
 
+    /// <summary>Gets whether a live connection is a member of <paramref name="channelKey"/>, so its events reach the client.</summary>
+    /// <param name="channelKey">The channel key.</param>
+    /// <returns><see langword="true"/> when the last join of the channel was not followed by a leave.</returns>
+    public bool IsMember(string channelKey)
+    {
+        lock (_sync)
+        {
+            return _live.Exists(connection => _members.TryGetValue(connection, out var channels) && channels.Contains(channelKey));
+        }
+    }
+
     /// <summary>Builds a client connection bound to this server (no automatic reconnect).</summary>
     /// <returns>The client connection.</returns>
     public HubConnection CreateConnection() => CreateConnection(null);
@@ -94,6 +108,7 @@ internal sealed class InMemoryHubServer : IConnectionFactory
         {
             live = [.. _live];
             _live.Clear();
+            _members.Clear();
         }
 
         foreach (var application in live)
@@ -123,6 +138,17 @@ internal sealed class InMemoryHubServer : IConnectionFactory
     /// <returns>A task that completes once the record has been written to every live connection.</returns>
     public Task SendChannelEventAsync(string channelKey, string eventName, string payloadJson) =>
         SendToAllAsync("ReceiveChannelEvent", [channelKey, eventName, payloadJson]);
+
+    /// <summary>
+    /// Pushes the same <c>ReceiveChannelEvent</c> invocation as the real hub does: only to a client whose
+    /// connection is a member of the channel.
+    /// </summary>
+    /// <param name="channelKey">The channel the event belongs to.</param>
+    /// <param name="eventName">The event name.</param>
+    /// <param name="payloadJson">The serialized payload.</param>
+    /// <returns>A task that completes once the record, if any, has been written.</returns>
+    public Task PublishToMembersAsync(string channelKey, string eventName, string payloadJson) =>
+        IsMember(channelKey) ? SendChannelEventAsync(channelKey, eventName, payloadJson) : Task.CompletedTask;
 
     public ValueTask<ConnectionContext> ConnectAsync(EndPoint endpoint, CancellationToken cancellationToken = default)
     {
@@ -239,14 +265,11 @@ internal sealed class InMemoryHubServer : IConnectionFactory
             return true;
         }
 
-        var isJoin = root.TryGetProperty("target", out var target)
-            && string.Equals(target.GetString(), "JoinChannel", StringComparison.Ordinal);
-        if (isJoin && root.TryGetProperty("arguments", out var arguments) && arguments.GetArrayLength() > 0)
+        var method = root.TryGetProperty("target", out var target) ? target.GetString() : null;
+        var isJoin = string.Equals(method, "JoinChannel", StringComparison.Ordinal);
+        if (root.TryGetProperty("arguments", out var arguments) && arguments.GetArrayLength() > 0)
         {
-            lock (_sync)
-            {
-                _joinedChannels.Add(arguments[0].GetString() ?? string.Empty);
-            }
+            Record(application, method, arguments[0]);
         }
 
         if (isJoin && JoinGate is { } gate)
@@ -265,6 +288,31 @@ internal sealed class InMemoryHubServer : IConnectionFactory
         {
             // DropAll completed the output underneath this write: the connection is gone.
             return false;
+        }
+    }
+
+    private void Record(IDuplexPipe application, string? method, JsonElement argument)
+    {
+        lock (_sync)
+        {
+            if (string.Equals(method, "JoinChannel", StringComparison.Ordinal))
+            {
+                var channelKey = argument.GetString() ?? string.Empty;
+                _joinedChannels.Add(channelKey);
+                if (!FailJoins)
+                {
+                    if (!_members.TryGetValue(application, out var channels))
+                    {
+                        _members[application] = channels = new HashSet<string>(StringComparer.Ordinal);
+                    }
+
+                    channels.Add(channelKey);
+                }
+            }
+            else if (string.Equals(method, "LeaveChannel", StringComparison.Ordinal) && _members.TryGetValue(application, out var channels))
+            {
+                channels.Remove(argument.GetString() ?? string.Empty);
+            }
         }
     }
 

@@ -1,6 +1,9 @@
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.API.Controllers.Notifications;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Application.Notifications.PushNotifications.UseCases.GetHistory;
@@ -95,6 +98,25 @@ public sealed class NotificationsControllerTests
         createdResult.Should().NotBeNull();
         createdResult!.StatusCode.Should().Be(StatusCodes.Status201Created);
         createdResult.Value.Should().Be(dto);
+    }
+
+    // The API has no address that reads one sent notification, so the answer names none.
+    [Fact]
+    public async Task SendAsync_Success_AnswersCreatedWithNoLocation()
+    {
+        ArrangeCapture();
+        NotificationsController sut = CreateController();
+        await using ServiceProvider services = new ServiceCollection().AddLogging().AddControllers().Services.BuildServiceProvider();
+        sut.HttpContext.RequestServices = services;
+        sut.HttpContext.Response.Body = new MemoryStream();
+
+        ActionResult<PushNotificationDTO> result = await sut.SendAsync(new SendPushNotificationRequest("Title", "Body"));
+        await result.Result!.ExecuteResultAsync(new ActionContext(sut.HttpContext, new RouteData(), new ActionDescriptor()));
+
+        HttpResponse response = sut.HttpContext.Response;
+        response.StatusCode.Should().Be(StatusCodes.Status201Created);
+        response.Headers.Location.Should().BeEmpty("a client that follows the address would get a 404");
+        response.Body.Length.Should().BePositive("the created notification is the body");
     }
 
     [Fact]

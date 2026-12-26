@@ -3,7 +3,8 @@ namespace MMCA.Common.Testing.Architecture;
 /// <summary>
 /// Purity fitness function for the <c>[ServiceContract]</c> wire surface: a type marked as part of a
 /// published service contract (ADR-007) must not depend on the producing service's Domain, Application
-/// or Infrastructure, so a consumer takes the contract package without taking the producer's internals.
+/// or Infrastructure, nor be declared in one of those layers' namespaces, so a consumer takes the
+/// contract package without taking the producer's internals.
 /// The marker itself is mandatory on every module interface a gRPC adapter serves.
 /// </summary>
 /// <remarks>

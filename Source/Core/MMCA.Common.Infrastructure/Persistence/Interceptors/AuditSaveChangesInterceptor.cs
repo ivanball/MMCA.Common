@@ -27,11 +27,12 @@ namespace MMCA.Common.Infrastructure.Persistence.Interceptors;
 /// </para>
 /// <para>
 /// An owner whose only change is inside an owned value object (an <c>OwnsOne</c> address, an
-/// <c>OwnsMoney</c> amount) is stamped as modified too: EF tracks that edit on the owned entry and
-/// leaves the owner unchanged, so without the owner-side walk the row would be rewritten with stale
-/// <c>LastModifiedOn/By</c> and, on PostgreSQL and SQLite, an unchanged <c>RowVersion</c>. Clearing
-/// an optional owned reference to <see langword="null"/> leaves no owned entry to see and is not
-/// stamped.
+/// <c>OwnsMoney</c> amount) or its owned collection (an item added, edited or removed) is stamped as
+/// modified too: EF tracks that edit on the owned entry and leaves the owner unchanged, so without
+/// the owner-side walk the change would leave <c>LastModifiedOn/By</c> stale and the owner's
+/// <c>RowVersion</c> where it was, and a client holding the old version would not see a conflict.
+/// Clearing an optional owned reference to <see langword="null"/> leaves no owned entry to see and is
+/// not stamped.
 /// </para>
 /// </summary>
 /// <param name="timeProvider">Provides UTC timestamps for audit fields.</param>
@@ -64,13 +65,14 @@ public sealed class AuditSaveChangesInterceptor(TimeProvider timeProvider) : Sav
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var resolvedUserId = context.CurrentSaveUserId ?? default;
+        var removedItems = OwnedDependents.RemovedItems(context);
         var stampsRowVersion = context.Engine.Capabilities.RowVersion == RowVersionStrategy.ClientStamped;
 
         foreach (var entry in context.ChangeTracker.Entries<IAuditableEntity>())
         {
             // An edit confined to an owned value object leaves the owner Unchanged (the owned entry
             // carries the state), yet it is an update of the owner's row: stamp it as one.
-            var state = entry.State == EntityState.Unchanged && OwnedDependents.HaveChanges(entry)
+            var state = entry.State == EntityState.Unchanged && OwnedDependents.HaveChanges(entry, removedItems)
                 ? EntityState.Modified
                 : entry.State;
 

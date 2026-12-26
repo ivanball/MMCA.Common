@@ -8,15 +8,14 @@ using MMCA.Common.Infrastructure.Auth;
 namespace MMCA.Common.API.Startup.Auth;
 
 /// <summary>
-/// Holds every JWKS key to the same strength floor as <see cref="JwtKeyStrengthValidator"/>: the
-/// current key while publishing is enabled (read as the signing algorithm's key type) and every
-/// <see cref="JwksSettings.AdditionalKeys"/> entry (read by its own algorithm). Outside Development a
-/// shortfall fails options validation naming the key and <c>Jwt:MinimumRsaKeySizeBits</c>; in
-/// Development it logs one warning.
+/// Holds every JWKS key to the same startup checks as <see cref="JwtKeyStrengthValidator"/>, with the
+/// same split between a failure and a Development warning: the current key while publishing is enabled
+/// (read as the signing algorithm's key type) and every <see cref="JwksSettings.AdditionalKeys"/> entry
+/// (read by its own algorithm).
 /// </summary>
 /// <param name="jwtOptions">The JWT settings, read for the floor and the current key's algorithm.</param>
 /// <param name="logger">Receives the Development warning.</param>
-/// <param name="environment">The host environment; when absent the floor is enforced.</param>
+/// <param name="environment">The host environment; when absent every check is enforced.</param>
 internal sealed class JwksKeyStrengthValidator(
     IOptions<JwtSettings> jwtOptions,
     ILogger<JwksKeyStrengthValidator> logger,
@@ -29,7 +28,7 @@ internal sealed class JwksKeyStrengthValidator(
 
         var jwtSettings = jwtOptions.Value;
         var floor = jwtSettings.MinimumRsaKeySizeBits;
-        var shortfalls = new List<string>();
+        var findings = new JwtKeyStrengthValidator.Findings();
 
         if (options.Enabled)
         {
@@ -38,7 +37,7 @@ internal sealed class JwksKeyStrengthValidator(
                 : JwtSigningAlgorithm.RS256;
             var (setting, pem) = Material(
                 "Jwks:", currentAlgorithm, options.RsaPublicKeyPem, options.RsaPublicKeyPath, options.EcPublicKeyPem);
-            JwtKeyStrengthValidator.AddShortfall(shortfalls, setting, currentAlgorithm, pem, floor);
+            JwtKeyStrengthValidator.Check(findings, setting, currentAlgorithm, pem, floor);
         }
 
         for (var i = 0; i < options.AdditionalKeys.Count; i++)
@@ -55,10 +54,10 @@ internal sealed class JwksKeyStrengthValidator(
                 key.RsaPublicKeyPem,
                 key.RsaPublicKeyPath,
                 key.EcPublicKeyPem);
-            JwtKeyStrengthValidator.AddShortfall(shortfalls, setting, key.Algorithm, pem, floor);
+            JwtKeyStrengthValidator.Check(findings, setting, key.Algorithm, pem, floor);
         }
 
-        return JwtKeyStrengthValidator.Outcome(shortfalls, environment, logger);
+        return JwtKeyStrengthValidator.Outcome(findings, environment, logger);
     }
 
     /// <summary>

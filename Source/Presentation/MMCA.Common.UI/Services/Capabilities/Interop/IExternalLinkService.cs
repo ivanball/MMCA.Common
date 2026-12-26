@@ -2,9 +2,9 @@ namespace MMCA.Common.UI.Services.Capabilities.Interop;
 
 /// <summary>
 /// Opens URLs outside the current UI surface. In browsers this is a new tab; inside a
-/// BlazorWebView it launches the system browser — <c>target="_blank"</c> silently dead-ends
-/// in WKWebView, so shared components must route external links through this service
-/// (via the <c>ExternalLink</c> component) instead of raw anchor targets.
+/// BlazorWebView it launches the system browser. Shared components route external links through
+/// this service (via the <c>ExternalLink</c> component, which also prevents the anchor's own
+/// opening) instead of raw anchor targets.
 /// </summary>
 public interface IExternalLinkService
 {

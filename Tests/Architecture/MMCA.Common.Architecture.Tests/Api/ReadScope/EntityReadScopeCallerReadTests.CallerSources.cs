@@ -11,8 +11,8 @@ using MMCA.Common.Domain.Specifications;
 namespace MMCA.Common.Architecture.Tests.Api.ReadScope;
 
 // The caller sources as a consumer meets them: a consumer-added accessor (reported with the defaults,
-// accepted once listed), one shape per later default (the request, IHttpContextAccessor, an injected
-// ClaimsPrincipal), and the known limit: a read made only inside a separate helper type is not seen.
+// accepted once listed), one shape per later default (the request, the controller's HttpContext,
+// IHttpContextAccessor, an injected ClaimsPrincipal), and the known limit: a read made only inside a separate helper type is not seen.
 public sealed partial class EntityReadScopeCallerReadTests
 {
     [Fact]
@@ -46,6 +46,13 @@ public sealed partial class EntityReadScopeCallerReadTests
         new CallerReadTests(AllShapes).UndeclaredControllersForTest().Should().NotContain(
             typeof(ClaimsPrincipalReadScopeFixtureController).FullName!,
             "ClaimsPrincipal is a default caller source");
+
+    // Case (o).
+    [Fact]
+    public void Base_Accepts_AnOverrideThatReadsOnlyTheControllersHttpContext() =>
+        new CallerReadTests(AllShapes).UndeclaredControllersForTest().Should().NotContain(
+            typeof(HttpContextReadScopeFixtureController).FullName!,
+            "ControllerBase.HttpContext is a default caller source");
 
     // Known limit, pinned.
     [Fact]
@@ -85,6 +92,22 @@ public sealed partial class EntityReadScopeCallerReadTests
             CancellationToken cancellationToken) =>
             ValueTask.FromResult<Specification<ControllerConventionFixtureEntity, int>?>(
                 OwnerOrNothing(Request.Headers["X-Fixture-Owner"].ToString()));
+    }
+
+    /// <summary>
+    /// Case (o), compliant: reads the caller only through the controller's own <c>HttpContext</c>. The
+    /// request is taken from it, not from the controller, so no other default caller source is named.
+    /// </summary>
+    [Authorize]
+    public sealed class HttpContextReadScopeFixtureController(
+        IEntityQueryService<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int> queryService,
+        ILogger<EntityControllerBase<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int>> logger)
+        : EntityControllerBase<ControllerConventionFixtureEntity, ControllerConventionFixtureDto, int>(queryService, logger)
+    {
+        protected override ValueTask<Specification<ControllerConventionFixtureEntity, int>?> GetReadSpecificationAsync(
+            CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Specification<ControllerConventionFixtureEntity, int>?>(
+                OwnerOrNothing(HttpContext.Request.Headers["X-Fixture-Owner"].ToString()));
     }
 
     /// <summary>Case (m), compliant: reads the caller only through an injected <c>IHttpContextAccessor</c>.</summary>

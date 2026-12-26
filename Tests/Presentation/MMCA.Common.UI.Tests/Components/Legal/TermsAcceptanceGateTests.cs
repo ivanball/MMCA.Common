@@ -1,3 +1,4 @@
+using System.Globalization;
 using AwesomeAssertions;
 using Bunit;
 using Bunit.TestDoubles;
@@ -176,6 +177,58 @@ public sealed class TermsAcceptanceGateTests : BunitTestBase
         navigations.Should().ContainSingle("RedirectToLogin stands down while the sign-out owns the navigation");
         navigations[0].Uri.Should().Be("/login");
         navigations[0].Options.ForceLoad.Should().BeTrue();
+    }
+
+    // == A failed sign-out ==
+    // The gate sits in the layout, outside the page's error boundary, and it is one of the two ways out:
+    // a sign-out that fails must leave a dialog the person can still use.
+    [Fact]
+    public async Task ASignOutThatFails_KeepsTheDialogUsable_AndSaysSo()
+    {
+        StandingIs(Result.Success(LegalAcceptanceDTO.Evaluate("v2", acceptedVersion: null, acceptedOn: null)));
+        _auth.SetupSequence(a => a.LogoutAsync())
+            .ThrowsAsync(new InvalidOperationException("The token store could not be cleared."))
+            .Returns(Task.CompletedTask);
+        var providers = RenderSignedIn();
+        await providers.Dialog.WaitForAssertionAsync(() => providers.Dialog.FindAll("h2").Should().ContainSingle());
+
+        var signOut = () => providers.Dialog.FindButtonByText("Sign out").ClickAsync(new MouseEventArgs());
+
+        await signOut.Should().NotThrowAsync("nothing above the gate catches it");
+        providers.Dialog.FindAll("h2").Should().ContainSingle("the terms are still unaccepted");
+        providers.Dialog.FindAll("[role='alert']").Should().ContainSingle()
+            .Which.TextContent.Trim().Should().Be("We could not sign you out. Please try again.");
+        providers.Dialog.FindButtonByText("Sign out").HasAttribute("disabled").Should().BeFalse();
+        await providers.Dialog.Find(AgreeSelector).ChangeAsync(new ChangeEventArgs { Value = true });
+        providers.Dialog.Find(AcceptSelector).HasAttribute("disabled").Should().BeFalse("accepting is still a way out");
+        Services.GetRequiredService<BunitNavigationManager>().History.Should().BeEmpty();
+
+        await signOut();
+
+        Services.GetRequiredService<NavigationManager>().Uri.Should().EndWith("/login", "the second try worked");
+    }
+
+    [Fact]
+    public async Task ASignOutThatFails_SaysSo_InSpanish()
+    {
+        StandingIs(Result.Success(LegalAcceptanceDTO.Evaluate("v2", acceptedVersion: null, acceptedOn: null)));
+        _auth.Setup(a => a.LogoutAsync()).ThrowsAsync(new HttpRequestException("Connection refused"));
+        var previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = new CultureInfo("es");
+        try
+        {
+            var providers = RenderSignedIn();
+            await providers.Dialog.WaitForAssertionAsync(() => providers.Dialog.FindAll("h2").Should().ContainSingle());
+
+            await providers.Dialog.FindButtonByText("Cerrar sesión").ClickAsync(new MouseEventArgs());
+
+            providers.Dialog.FindAll("[role='alert']").Should().ContainSingle()
+                .Which.TextContent.Trim().Should().Be("No pudimos cerrar su sesión. Inténtelo de nuevo.");
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     // ── Navigation must not dismiss the gate (A-45) ──

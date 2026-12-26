@@ -53,7 +53,6 @@ MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IQueryableExecutor
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IRawSqlQueryExecutor [Scoped] type MMCA.Common.Infrastructure.Persistence.EFRawSqlQueryExecutor
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUniqueConstraintViolationDetector [Singleton] type MMCA.Common.Infrastructure.Persistence.SqlServerUniqueConstraintViolationDetector
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IConcurrencyConflictDetector [Singleton] type MMCA.Common.Infrastructure.Persistence.EfCoreConcurrencyConflictDetector
-MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IRepository<,> [Scoped] type MMCA.Common.Infrastructure.Persistence.Repositories.EFRepository<,>
 MMCA.Common.Infrastructure.Persistence.Repositories.Factory.IRepositoryFactory [Scoped] type MMCA.Common.Infrastructure.Persistence.Repositories.Factory.RepositoryFactory
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork [Scoped] type MMCA.Common.Infrastructure.Persistence.UnitOfWork
 MMCA.Common.Application.Interfaces.IAuditTrailWriter [Scoped] type MMCA.Common.Infrastructure.Persistence.AuditTrail.AuditTrailWriter
@@ -168,10 +167,6 @@ FluentValidation.IValidator<MMCA.Common.Shared.ValueObjects.Contact.Address> [Sc
 MMCA.Common.Application.Validation.AddressValidator [Scoped] type MMCA.Common.Application.Validation.AddressValidator
 FluentValidation.IValidator<MMCA.Common.Shared.Notifications.PushNotifications.SendPushNotificationRequest> [Scoped] type MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.SendPushNotificationRequestValidator
 MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.SendPushNotificationRequestValidator [Scoped] type MMCA.Common.Application.Notifications.PushNotifications.UseCases.Send.SendPushNotificationRequestValidator
-FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.SetUserRolesRequest> [Scoped] type MMCA.Common.Application.Auth.Validation.SetUserRolesRequestValidator
-MMCA.Common.Application.Auth.Validation.SetUserRolesRequestValidator [Scoped] type MMCA.Common.Application.Auth.Validation.SetUserRolesRequestValidator
-FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.SetRolePermissionsRequest> [Scoped] type MMCA.Common.Application.Auth.Validation.SetRolePermissionsRequestValidator
-MMCA.Common.Application.Auth.Validation.SetRolePermissionsRequestValidator [Scoped] type MMCA.Common.Application.Auth.Validation.SetRolePermissionsRequestValidator
 FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.ChangePasswordRequest> [Scoped] type MMCA.Common.Application.Auth.Validation.ChangePasswordRequestValidator
 MMCA.Common.Application.Auth.Validation.ChangePasswordRequestValidator [Scoped] type MMCA.Common.Application.Auth.Validation.ChangePasswordRequestValidator
 FluentValidation.IValidator<MMCA.Common.Shared.Auth.Requests.SendEmailConfirmationRequest> [Scoped] type MMCA.Common.Application.Auth.Validation.SendEmailConfirmationRequestValidator

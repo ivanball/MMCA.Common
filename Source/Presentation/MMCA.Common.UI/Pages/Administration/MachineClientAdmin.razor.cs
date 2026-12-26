@@ -31,8 +31,11 @@ public partial class MachineClientAdmin : ComponentBase, IDisposable
     private bool _saving;
     private bool _disposed;
 
-    /// <summary>The last load's (or row action's) outcome; a failure is rendered inline.</summary>
+    /// <summary>The last load's outcome; a failure is rendered inline with a retry.</summary>
     private Result? _loadResult;
+
+    /// <summary>The last row action's outcome, rendered inline beside the load's.</summary>
+    private Result? _actionResult;
 
     /// <summary>The last create's outcome, rendered inside the form.</summary>
     private Result? _saveResult;
@@ -174,14 +177,11 @@ public partial class MachineClientAdmin : ComponentBase, IDisposable
     private async Task RotateAsync(MachineClientResponse client)
     {
         var result = await Clients.RotateAsync(client.ClientId, _cts.LifetimeToken());
+        _actionResult = result;
         if (result.TryGetValue(out var issued))
         {
             _issued = issued;
             Replace(issued.Client);
-        }
-        else
-        {
-            _loadResult = Result.Failure(result.Errors);
         }
     }
 
@@ -193,13 +193,10 @@ public partial class MachineClientAdmin : ComponentBase, IDisposable
 
     private void ApplyRowResult(Result<MachineClientResponse> result)
     {
+        _actionResult = result;
         if (result.TryGetValue(out var updated))
         {
             Replace(updated);
-        }
-        else
-        {
-            _loadResult = Result.Failure(result.Errors);
         }
     }
 

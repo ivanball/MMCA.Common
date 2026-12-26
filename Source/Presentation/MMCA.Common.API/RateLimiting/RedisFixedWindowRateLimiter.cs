@@ -44,6 +44,9 @@ namespace MMCA.Common.API.RateLimiting;
 /// an otherwise healthy request is rejected. A fault also opens the connection's
 /// <see cref="RedisOutageCircuit"/>: for its window every request takes the fault answer at once
 /// instead of waiting out the client timeout again, and one request probes Redis when it has passed.
+/// An error Redis answers (<see cref="RedisServerException"/>: out of memory, a wrong type) gets the
+/// fault answer for that request only: the reply proves Redis is reachable, so it closes the circuit
+/// and the next request asks Redis again.
 /// </para>
 /// <para>
 /// <b>Count locally instead</b> (the <c>auth-ip</c> and <c>mcp</c> policies and the per-tool MCP limit):
@@ -226,7 +229,16 @@ public sealed partial class RedisFixedWindowRateLimiter : RateLimiter
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _circuit.RecordFault(_timeProvider);
+            if (ex is RedisServerException)
+            {
+                // An error reply is an answer: this request falls back, the outage circuit closes.
+                _circuit.RecordSuccess();
+            }
+            else
+            {
+                _circuit.RecordFault(_timeProvider);
+            }
+
             var firstInWindow = Interlocked.Exchange(ref _lastLoggedFailureWindow, window) != window;
 
             if (_countLocallyOnFault)

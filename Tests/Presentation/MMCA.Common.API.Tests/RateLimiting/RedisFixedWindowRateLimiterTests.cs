@@ -1,9 +1,11 @@
 ﻿using System.Globalization;
 using System.Threading.RateLimiting;
 using AwesomeAssertions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.API.RateLimiting;
+using MMCA.Common.API.Tests.Startup.Auth;
 using Moq;
 using StackExchange.Redis;
 
@@ -309,6 +311,95 @@ public sealed class RedisFixedWindowRateLimiterTests
         database.Invocations.Should().HaveCount(2);
     }
 
+    // -- A server error is an answer, not an outage --
+    // An error reply (a full or read-only server) proves the connection works, so only the request that
+    // met it takes the fault answer: the shared count resumes with the next one.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AcquireAsync_AfterAServerError_TheNextRequestAsksRedisAgain(bool countLocally)
+    {
+        var (connection, database) = CreateFailingConnection([ServerError()]);
+        await using var sut = new RedisFixedWindowRateLimiter(
+            connection, "auth-ip:203.0.113.9", 1, NullLogger.Instance, new FakeTimeProvider(FixedInstant), countLocally);
+
+        using var fallback = await sut.AcquireAsync();
+        using var next = await sut.AcquireAsync();
+
+        fallback.IsAcquired.Should().BeTrue("the request that met the error takes the fault answer");
+        database.Invocations.Should().HaveCount(2, "Redis answered, so nothing suggests the next request would wait");
+        next.IsAcquired.Should().BeTrue("Redis counted this request as the first of its window");
+    }
+
+    [Fact]
+    public async Task AcquireAsync_WhileRedisKeepsAnsweringWithAnError_StillEnforcesTheLimitInThisProcess()
+    {
+        var (connection, database) = CreateFailingConnection([ServerError(), ServerError(), ServerError()]);
+        await using var sut = new RedisFixedWindowRateLimiter(
+            connection, "auth-ip:203.0.113.9", 2, NullLogger.Instance, new FakeTimeProvider(FixedInstant), countLocallyOnFault: true);
+
+        using var first = await sut.AcquireAsync();
+        using var second = await sut.AcquireAsync();
+        using var third = await sut.AcquireAsync();
+
+        first.IsAcquired.Should().BeTrue();
+        second.IsAcquired.Should().BeTrue();
+        third.IsAcquired.Should().BeFalse("the local count of the window is past the limit");
+        database.Invocations.Should().HaveCount(3, "each request asks Redis first");
+    }
+
+    [Fact]
+    public async Task AcquireAsync_WhenTheProbeAfterAnOutageMeetsAServerError_TheOutageIsOver()
+    {
+        var (connection, database) = CreateFailingConnection([ConnectionFault(), ServerError()]);
+        var time = new FakeTimeProvider(FixedInstant);
+        await using var sut = new RedisFixedWindowRateLimiter(
+            connection, "auth-ip:203.0.113.9", 5, NullLogger.Instance, time, countLocallyOnFault: true);
+
+        using var faulted = await sut.AcquireAsync();
+        time.Advance(TimeSpan.FromSeconds(11));
+        using var probe = await sut.AcquireAsync();
+        using var next = await sut.AcquireAsync();
+
+        probe.IsAcquired.Should().BeTrue();
+        next.IsAcquired.Should().BeTrue();
+        database.Invocations.Should().HaveCount(3, "the error reply came over a working connection");
+    }
+
+    // -- Controls --
+    [Theory]
+    [InlineData(true, 2)]
+    [InlineData(false, 3)]
+    public async Task AcquireAsync_OnAServerError_WarnsAboutTheFallback(bool countLocally, int dayOfWindow)
+    {
+        // The warning is once per window across the process, so each case counts in a window of its own.
+        var instant = new DateTimeOffset(2031, 5, dayOfWindow, 8, 0, 0, TimeSpan.Zero);
+        var (connection, _) = CreateFailingConnection([ServerError()]);
+        using var logs = new CapturingLoggerProvider();
+        await using var sut = new RedisFixedWindowRateLimiter(
+            connection, "auth-ip:203.0.113.9", 1, logs.CreateLogger("limiter"), new FakeTimeProvider(instant), countLocally);
+
+        using var lease = await sut.AcquireAsync();
+
+        lease.IsAcquired.Should().BeTrue();
+        logs.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Warning)
+            .Which.Message.Should().Contain("auth-ip:203.0.113.9");
+    }
+
+    [Fact]
+    public async Task AcquireAsync_AfterATimeout_SkipsRedis()
+    {
+        var (connection, database) = CreateFailingConnection([new RedisTimeoutException(CommandFlags.None, "timed out", CommandStatus.Unknown)]);
+        await using var sut = new RedisFixedWindowRateLimiter(
+            connection, "auth-ip:203.0.113.9", 5, NullLogger.Instance, new FakeTimeProvider(FixedInstant), countLocallyOnFault: true);
+
+        using var faulted = await sut.AcquireAsync();
+        using var skipped = await sut.AcquireAsync();
+
+        skipped.IsAcquired.Should().BeTrue();
+        database.Invocations.Should().HaveCount(1, "a silent server would make the next request wait as long");
+    }
+
     // A request asking for more permits than the window can ever hold is rejected without a round
     // trip: incrementing for it would burn the whole window's allowance on a request that can
     // never be satisfied.
@@ -373,6 +464,27 @@ public sealed class RedisFixedWindowRateLimiterTests
 
     private static RedisFixedWindowRateLimiter CreateLimiter(IConnectionMultiplexer connection, int permitLimit) =>
         new(connection, "global:alice", permitLimit, NullLogger.Instance, new FakeTimeProvider(FixedInstant));
+
+    private static RedisServerException ServerError() =>
+        new(RedisErrorKind.OutOfMemory, CommandFlags.None, "OOM command not allowed when used memory > 'maxmemory'");
+
+    private static RedisConnectionException ConnectionFault() =>
+        new(ConnectionFailureType.UnableToConnect, CommandFlags.None, "down", innerException: null, CommandStatus.Unknown);
+
+    /// <summary>A connection whose first commands fail with <paramref name="failures"/>, in order; every later one counts 1.</summary>
+    private static (IConnectionMultiplexer Connection, Mock<IDatabase> Database) CreateFailingConnection(Exception[] failures)
+    {
+        var pending = new Queue<Exception>(failures);
+        var database = new Mock<IDatabase>();
+        database.Setup(d => d.ScriptEvaluateAsync(It.IsAny<string>(), It.IsAny<RedisKey[]>(), It.IsAny<RedisValue[]>(), It.IsAny<CommandFlags>()))
+            .Returns(() => pending.TryDequeue(out var failure)
+                ? Task.FromException<RedisResult>(failure)
+                : Task.FromResult(RedisResult.Create((RedisValue)1L)));
+
+        var connection = new Mock<IConnectionMultiplexer>();
+        connection.Setup(c => c.GetDatabase(It.IsAny<int>(), It.IsAny<object?>())).Returns(database.Object);
+        return (connection.Object, database);
+    }
 
     private static IConnectionMultiplexer FaultingConnection()
     {

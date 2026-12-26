@@ -5,8 +5,6 @@ using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 using MMCA.Common.Domain.Interfaces;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
-using MMCA.Common.Infrastructure.Persistence.DbContexts;
-using MMCA.Common.Infrastructure.Persistence.DbContexts.Factory;
 using MMCA.Common.Infrastructure.Persistence.Inbox;
 using MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
 using MMCA.Common.Shared.Abstractions;
@@ -117,7 +115,7 @@ public sealed partial class OutboxAdministration(
             // Paging is applied across the merged result, not per target: "skip 50" must mean the
             // same thing whether this host owns one database or four. Each target therefore returns
             // at most skip + take rows, which is all the merge can need from it.
-            var page = await VisitAsync(
+            var visited = await VisitAsync(
                 target,
                 async context => await context.Set<OutboxMessage>().AsNoTracking()
                     .Where(m => m.ProcessedOn == null && m.DeadLetteredOn != null)
@@ -138,7 +136,10 @@ public sealed partial class OutboxAdministration(
                     .ConfigureAwait(false),
                 cancellationToken).ConfigureAwait(false);
 
-            collected.AddRange(page);
+            if (visited.IsFailure)
+                return Result.Failure<IReadOnlyList<OutboxDeadLetter>>(visited.Errors);
+
+            collected.AddRange(visited.Value!);
         }
 
         IReadOnlyList<OutboxDeadLetter> result =
@@ -164,7 +165,7 @@ public sealed partial class OutboxAdministration(
 
         foreach (var target in targets)
         {
-            var updated = await VisitAsync(
+            var visited = await VisitAsync(
                 target,
                 async context =>
                 {
@@ -192,21 +193,21 @@ public sealed partial class OutboxAdministration(
                 },
                 cancellationToken).ConfigureAwait(false);
 
-            if (updated > 0)
+            if (visited.IsFailure)
             {
-                LogReplayed(logger, updated, target.ToString());
+                SignalWhenReset(replayed);
+                return visited;
             }
 
-            replayed += updated;
+            if (visited.Value > 0)
+            {
+                LogReplayed(logger, visited.Value, target.ToString());
+            }
+
+            replayed += visited.Value;
         }
 
-        if (replayed > 0)
-        {
-            // Wake the processor rather than leaving the replay to the next polling interval, which
-            // deployed environments set as high as 300s.
-            outboxSignal.Signal();
-        }
-
+        SignalWhenReset(replayed);
         return Result.Success(replayed);
     }
 
@@ -245,7 +246,7 @@ public sealed partial class OutboxAdministration(
 
         foreach (var target in targets)
         {
-            var updated = await VisitAsync(
+            var visited = await VisitAsync(
                 target,
                 async context =>
                 {
@@ -280,18 +281,20 @@ public sealed partial class OutboxAdministration(
                 },
                 cancellationToken).ConfigureAwait(false);
 
+            if (visited.IsFailure)
+            {
+                SignalWhenReset(republished);
+                return visited;
+            }
+
             // Logged for every source, a zero included: a republish is an operator action taken
             // during an incident or a cutover, and "this source had nothing in the window" is part
             // of its record.
-            LogRepublished(logger, updated, target.ToString(), fromUtc, toUtc);
-            republished += updated;
+            LogRepublished(logger, visited.Value, target.ToString(), fromUtc, toUtc);
+            republished += visited.Value;
         }
 
-        if (republished > 0)
-        {
-            outboxSignal.Signal();
-        }
-
+        SignalWhenReset(republished);
         return Result.Success(republished);
     }
 
@@ -306,13 +309,18 @@ public sealed partial class OutboxAdministration(
 
         foreach (var target in targets)
         {
-            pending += await VisitAsync(
+            var visited = await VisitAsync(
                 target,
                 async context => await context.Set<OutboxMessage>()
                     .Where(m => m.ProcessedOn == null && m.DeadLetteredOn == null)
                     .LongCountAsync(cancellationToken)
                     .ConfigureAwait(false),
                 cancellationToken).ConfigureAwait(false);
+
+            if (visited.IsFailure)
+                return visited;
+
+            pending += visited.Value;
         }
 
         return Result.Success(pending);
@@ -364,24 +372,6 @@ public sealed partial class OutboxAdministration(
     /// </summary>
     private IReadOnlyList<TenantDataSourceTarget> SelectTargets(string? dataSource) =>
         tableTargets.Named(_settings.DataSource, _settings.DatabaseName, dataSource);
-
-    /// <summary>
-    /// Runs <paramref name="work"/> against one target in its own scope, setting the tenant BEFORE
-    /// the context is asked for (the tenant is what routes the scoped factory to that tenant's
-    /// database, and it is also what the query filter reads).
-    /// </summary>
-    private async Task<T> VisitAsync<T>(
-        TenantDataSourceTarget target,
-        Func<ApplicationDbContext, Task<T>> work,
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        using var scope = scopeFactory.CreateTenantScope(target);
-
-        var dbContextFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory>();
-        return await work(dbContextFactory.GetDbContext(target.Source)).ConfigureAwait(false);
-    }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Replayed {Count} dead-lettered outbox messages in {DataSourceName}: retry counts reset and claims cleared")]
     private static partial void LogReplayed(ILogger logger, int count, string dataSourceName);

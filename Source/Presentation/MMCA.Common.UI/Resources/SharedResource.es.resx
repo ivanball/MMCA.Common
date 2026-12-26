@@ -859,6 +859,9 @@
   <data name="Legal.Gate.AcceptFailed" xml:space="preserve">
     <value>No pudimos registrar su aceptación. Inténtelo de nuevo.</value>
   </data>
+  <data name="Legal.Gate.SignOutFailed" xml:space="preserve">
+    <value>No pudimos cerrar su sesión. Inténtelo de nuevo.</value>
+  </data>
   <data name="Http.Status" xml:space="preserve">
     <value>La solicitud falló con el código de estado HTTP {0}.</value>
   </data>
@@ -1251,5 +1254,26 @@
   </data>
   <data name="Auth.TwoFactor.GenericError" xml:space="preserve">
     <value>Algo salió mal. Inténtelo de nuevo.</value>
+  </data>
+  <data name="Address.Line1.Empty" xml:space="preserve">
+    <value>La línea 1 de la dirección no puede estar vacía.</value>
+  </data>
+  <data name="Address.AddressLine1.MaxLength" xml:space="preserve">
+    <value>La línea 1 de la dirección no puede superar los 200 caracteres</value>
+  </data>
+  <data name="Address.AddressLine2.MaxLength" xml:space="preserve">
+    <value>La línea 2 de la dirección no puede superar los 200 caracteres</value>
+  </data>
+  <data name="Address.City.MaxLength" xml:space="preserve">
+    <value>La ciudad no puede superar los 100 caracteres</value>
+  </data>
+  <data name="Address.State.MaxLength" xml:space="preserve">
+    <value>El estado no puede superar los 100 caracteres</value>
+  </data>
+  <data name="Address.ZipCode.MaxLength" xml:space="preserve">
+    <value>El código postal no puede superar los 20 caracteres</value>
+  </data>
+  <data name="Address.Country.MaxLength" xml:space="preserve">
+    <value>El país no puede superar los 100 caracteres</value>
   </data>
 </root>

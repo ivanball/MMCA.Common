@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Polly.CircuitBreaker;
+using Polly.RateLimiting;
 using Polly.Timeout;
 
 namespace MMCA.Common.Grpc.Middleware;
@@ -11,7 +12,7 @@ namespace MMCA.Common.Grpc.Middleware;
 /// <summary>
 /// Answers 503 ProblemDetails for a request that failed because a service it calls is unavailable: an
 /// <see cref="RpcException"/> with status Unavailable or DeadlineExceeded, or a call the resilience
-/// pipeline cut off (an open breaker, a timeout). Every other status is left to the handlers after it.
+/// pipeline refused or cut off (an open breaker, the concurrency limit, a timeout). Every other status is left to the handlers after it.
 /// </summary>
 /// <remarks>
 /// A request the caller aborted is left alone: its internal call ends with the same exceptions, and
@@ -63,9 +64,9 @@ internal sealed partial class UnavailableDependencyExceptionHandler(
     /// <returns><see langword="true"/> for an unavailable dependency.</returns>
     private static bool IsUnavailable(Exception? exception) => exception switch
     {
-        BrokenCircuitException or TimeoutRejectedException => true,
+        BrokenCircuitException or RateLimiterRejectedException or TimeoutRejectedException => true,
         RpcException rpc => rpc.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded
-            || rpc.Status.DebugException is BrokenCircuitException or TimeoutRejectedException,
+            || rpc.Status.DebugException is BrokenCircuitException or RateLimiterRejectedException or TimeoutRejectedException,
         _ => false,
     };
 

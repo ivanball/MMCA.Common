@@ -119,7 +119,7 @@ public abstract partial class AuthenticationServiceBase<TUser>
     }
 
     /// <inheritdoc />
-    /// <remarks>No user lookup is involved, so a list is one query (see <see cref="IAuthSessionIssuer.ListActiveAsync"/>).</remarks>
+    /// <remarks>No user lookup is involved, so a list reads sessions only (see <see cref="IAuthSessionIssuer.ListActiveAsync"/>).</remarks>
     public async Task<Result<IReadOnlyList<RefreshSessionSummaryResponse>>> GetSessionsAsync(
         UserIdentifierType userId,
         Guid? currentSessionId = null,

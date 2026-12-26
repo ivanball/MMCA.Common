@@ -86,8 +86,8 @@ public interface IAuthenticationService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Lists the user's live sessions: one row per signed-in device, newest first, with the caller's
-    /// own device marked. Revoked and expired sessions are left out, so the list is exactly what a
+    /// Lists the user's live sessions: one row per signed-in device with the instant it signed in,
+    /// the most recently renewed first, the caller's own device marked. Revoked and expired sessions are left out, so the list is exactly what a
     /// "sign this device out" control can act on.
     /// </summary>
     /// <param name="userId">The user whose devices to list.</param>
@@ -97,7 +97,7 @@ public interface IAuthenticationService
     /// caller's token carries no <c>sid</c>; no row is then marked current.
     /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The live sessions, newest first.</returns>
+    /// <returns>The live sessions, the most recently renewed first.</returns>
     Task<Result<IReadOnlyList<RefreshSessionSummaryResponse>>> GetSessionsAsync(
         UserIdentifierType userId,
         Guid? currentSessionId = null,

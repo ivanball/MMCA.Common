@@ -36,10 +36,10 @@ namespace MMCA.Common.API.Controllers.Administration;
 /// </para>
 /// <para>
 /// <b>Refusals a client has to expect:</b> <see cref="UnknownEntityErrorCode"/> (404) for an entity name
-/// the controller does not serve, <see cref="KeyRequiredErrorCode"/> (400) for a blank key,
-/// <see cref="OrderInvalidErrorCode"/> (400) for an <c>order</c> number outside the enum, and the
-/// automatic 400 of a <c>page</c> or <c>pageSize</c> outside its range or an <c>order</c> that names no
-/// value. No refusal reaches the reader.
+/// the controller does not serve, <see cref="KeyRequiredErrorCode"/> (400) for a blank key, and the
+/// automatic 400, which names the argument and carries no code of this endpoint, for a <c>page</c> or
+/// <c>pageSize</c> outside its range or an <c>order</c> that is no defined name or number. No refusal
+/// reaches the reader.
 /// </para>
 /// <para>
 /// <c>AddAuditTrail(configuration)</c> registers the reader. The reader reads each entity's
@@ -58,7 +58,11 @@ public abstract class AuditHistoryControllerBase : ApiControllerBase
     /// <summary>Error code of the 400 answered for a blank entity key.</summary>
     public const string KeyRequiredErrorCode = "AuditHistory.KeyRequired";
 
-    /// <summary>Error code of the 400 answered for an <c>order</c> that is not a defined <see cref="AuditHistoryOrder"/> value.</summary>
+    /// <summary>
+    /// Error code of the 400 the action answers when code calls it with an <c>order</c> that is not a
+    /// defined <see cref="AuditHistoryOrder"/> value. An HTTP caller never sees it: model binding refuses
+    /// the value first, with the automatic 400.
+    /// </summary>
     public const string OrderInvalidErrorCode = "AuditHistory.OrderInvalid";
 
     /// <summary>
@@ -93,13 +97,16 @@ public abstract class AuditHistoryControllerBase : ApiControllerBase
     /// Returns one page of the recorded change history of one entity, in the requested order.
     /// </summary>
     /// <param name="entity">The entity's simple type name, case-insensitive.</param>
-    /// <param name="key">The invariant string form of the entity's primary key.</param>
+    /// <param name="key">
+    /// The invariant string form of the entity's primary key. Nullable so a blank segment, which binds as
+    /// null, reaches the action and is refused with <see cref="KeyRequiredErrorCode"/>.
+    /// </param>
     /// <param name="page">The 1-based page number.</param>
     /// <param name="pageSize">The page size, 1 to 500.</param>
     /// <param name="order">
     /// The row order, bound from the query string (<c>?order=OldestFirst</c>, the name matched without
     /// regard to case); a missing value means <see cref="AuditHistoryOrder.NewestFirst"/>, and an
-    /// undefined value is refused with a 400 and never reaches the reader.
+    /// undefined name or number is refused with the automatic 400 and never reaches the reader.
     /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The entries as a bare array, or a Problem Details refusal.</returns>
@@ -111,7 +118,7 @@ public abstract class AuditHistoryControllerBase : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
     public virtual async Task<ActionResult<IReadOnlyList<AuditHistoryEntryDTO>>> GetHistoryAsync(
         string entity,
-        string key,
+        string? key,
         [Range(1, int.MaxValue)] int page = 1,
         [Range(1, 500)] int pageSize = 50,
         AuditHistoryOrder order = AuditHistoryOrder.NewestFirst,
@@ -135,8 +142,8 @@ public abstract class AuditHistoryControllerBase : ApiControllerBase
                 nameof(key))]);
         }
 
-        // Model binding already refuses a name that is not a member (automatic 400), but a number
-        // binds as-is, so an undefined value is refused here rather than handed to the reader.
+        // Over HTTP model binding refuses an undefined name or number first (automatic 400); this holds
+        // the same rule for a derived controller that passes a value of its own.
         if (!Enum.IsDefined(order))
         {
             return HandleFailure([Error.Validation(

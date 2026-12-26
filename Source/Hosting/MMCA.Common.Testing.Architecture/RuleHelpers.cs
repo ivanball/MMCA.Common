@@ -63,25 +63,6 @@ internal static class RuleHelpers
             }
         }
 
-        /// <summary>True if the type derives from the given open generic base type.</summary>
-        internal bool InheritsGeneric(Type openGenericBase)
-        {
-            for (var baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
-            {
-                if (baseType.IsGenericType && baseType.GetGenericTypeDefinition() == openGenericBase)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>True if the type implements the given open generic interface.</summary>
-        internal bool ImplementsGeneric(Type openGenericInterface) =>
-            type.GetInterfaces().Any(i => i.IsGenericType
-                && i.GetGenericTypeDefinition() == openGenericInterface);
-
         /// <summary>
         /// True if any base type's full name starts with the given prefix: used to detect framework
         /// base types (e.g. <c>FluentValidation.AbstractValidator`1</c>) without a compile dependency.

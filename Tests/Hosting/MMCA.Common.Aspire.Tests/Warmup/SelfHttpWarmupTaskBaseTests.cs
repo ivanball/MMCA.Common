@@ -213,10 +213,42 @@ public sealed class SelfHttpWarmupTaskBaseTests
 
         await task.ExecuteAsync(CancellationToken.None);
 
-        server.RequestedPaths.Should().Equal(
+        server.RequestedPaths.Distinct().Should().Equal(
             "/Products/paged?pageNumber=1&pageSize=12",
             "/Categories/lookup?nameProperty=Name");
         logger.Entries.Should().ContainSingle().Which.Level.Should().Be(LogLevel.Information);
+    }
+
+    /// <summary>
+    /// The output cache keeps one entry per scheme, and the scheme is the one the ingress forwards. A
+    /// caller that used https at the edge and a service that calls over plain http each need their own
+    /// entry filled.
+    /// </summary>
+    [Fact]
+    public async Task EveryPath_IsReplayedForBothSchemesACallerCanArriveWith()
+    {
+        await using var server = await TestServerHost.StartAsync(HttpProtocols.Http2, _ => StatusCodes.Status200OK);
+        using var lifetime = new FakeLifetime();
+        lifetime.SignalStarted();
+
+        var task = new ConfigurableWarmupTask(
+            server.Server,
+            Config(),
+            new FakeEnvironment("Production"),
+            lifetime,
+            new CapturingLogger(),
+            ["Products/paged?pageNumber=1", "Categories/lookup"]);
+
+        await task.ExecuteAsync(CancellationToken.None);
+
+        server.Requests.Should().BeEquivalentTo(
+            [
+                ("/Products/paged?pageNumber=1", "http"),
+                ("/Products/paged?pageNumber=1", "https"),
+                ("/Categories/lookup", "http"),
+                ("/Categories/lookup", "https"),
+            ],
+            "each entry is filled once");
     }
 
     /// <summary>
@@ -243,7 +275,7 @@ public sealed class SelfHttpWarmupTaskBaseTests
 
         await task.ExecuteAsync(CancellationToken.None);
 
-        server.RequestedPaths.Should().HaveCount(2, "every path still runs after a by-design refusal");
+        server.RequestedPaths.Distinct().Should().HaveCount(2, "every path still runs after a by-design refusal");
         logger.Entries.Should().ContainSingle().Which.Level.Should().Be(LogLevel.Information);
     }
 
@@ -297,7 +329,7 @@ public sealed class SelfHttpWarmupTaskBaseTests
 
         await task.ExecuteAsync(CancellationToken.None);
 
-        server.RequestedPaths.Should().ContainSingle();
+        server.RequestedPaths.Distinct().Should().ContainSingle();
         logger.Entries.Should().ContainSingle().Which.Level.Should().Be(LogLevel.Information);
     }
 
@@ -426,15 +458,18 @@ public sealed class SelfHttpWarmupTaskBaseTests
     /// enough to prove the h2c prior-knowledge pin and the status-code semantics; it holds no
     /// application pipeline beyond a single terminal delegate.
     /// </summary>
-    private sealed class TestServerHost(WebApplication app, List<string> requestedPaths) : IAsyncDisposable
+    private sealed class TestServerHost(WebApplication app, List<(string Path, string Scheme)> requests) : IAsyncDisposable
     {
         public IServer Server => app.Services.GetRequiredService<IServer>();
 
-        public IReadOnlyList<string> RequestedPaths => requestedPaths;
+        /// <summary>Each request with the scheme a host behind an ingress takes it to have.</summary>
+        public IReadOnlyList<(string Path, string Scheme)> Requests => requests;
+
+        public IReadOnlyList<string> RequestedPaths => [.. requests.Select(request => request.Path)];
 
         public static async Task<TestServerHost> StartAsync(HttpProtocols protocols, Func<string, int> statusFor)
         {
-            var requestedPaths = new List<string>();
+            var requests = new List<(string Path, string Scheme)>();
 
             var builder = WebApplication.CreateSlimBuilder();
             builder.Logging.ClearProviders();
@@ -446,9 +481,10 @@ public sealed class SelfHttpWarmupTaskBaseTests
             var app = builder.Build();
             app.Run(async context =>
             {
-                lock (requestedPaths)
+                lock (requests)
                 {
-                    requestedPaths.Add(context.Request.Path + context.Request.QueryString);
+                    var forwarded = context.Request.Headers["X-Forwarded-Proto"].ToString();
+                    requests.Add((context.Request.Path + context.Request.QueryString, forwarded.Length == 0 ? context.Request.Scheme : forwarded));
                 }
 
                 context.Response.StatusCode = statusFor(context.Request.Path);
@@ -456,7 +492,7 @@ public sealed class SelfHttpWarmupTaskBaseTests
             });
 
             await app.StartAsync();
-            return new TestServerHost(app, requestedPaths);
+            return new TestServerHost(app, requests);
         }
 
         public async ValueTask DisposeAsync()

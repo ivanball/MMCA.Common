@@ -247,25 +247,30 @@ public static class DesignTimeDbContextHelper
     /// <summary>
     /// Parses <c>--datasource &lt;Name&gt;</c> or <c>--datasource=Name</c> from the design-time arguments.
     /// </summary>
+    /// <returns>The name, or <see langword="null"/> when the argument is absent.</returns>
+    /// <exception cref="InvalidOperationException">The argument is present with a missing or blank value.</exception>
     internal static string? ParseDataSourceName(string[] args)
     {
         for (var i = 0; i < args.Length; i++)
         {
             if (string.Equals(args[i], "--datasource", StringComparison.OrdinalIgnoreCase))
             {
-                return i + 1 < args.Length
-                    ? args[i + 1]
-                    : throw new InvalidOperationException("--datasource requires a value (e.g. -- --datasource Conference).");
+                return RequireDataSourceName(i + 1 < args.Length ? args[i + 1] : null);
             }
 
             if (args[i].StartsWith("--datasource=", StringComparison.OrdinalIgnoreCase))
             {
-                return args[i]["--datasource=".Length..];
+                return RequireDataSourceName(args[i]["--datasource=".Length..]);
             }
         }
 
         return null;
     }
+
+    private static string RequireDataSourceName(string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? throw new InvalidOperationException("--datasource requires a value (e.g. -- --datasource Conference).")
+            : value;
 
     private sealed class ExplicitAssemblyProvider(IReadOnlyList<Assembly> assemblies) : IEntityConfigurationAssemblyProvider
     {

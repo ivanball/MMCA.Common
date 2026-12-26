@@ -27,6 +27,14 @@ namespace MMCA.Common.API.Caching;
 /// variants of the same path each get their own entry.
 /// </para>
 /// <para>
+/// HOST: apply this policy ONLY to endpoints whose response does not depend on the host name the
+/// request arrived with. The key leaves the host out, so a server-rendered UI calling by an internal
+/// name, a phone calling by the public name and the startup warm-up calling <c>localhost</c> share one
+/// entry, and a response that carries the request's host (an absolute link, a per-host brand) would be
+/// replayed to callers of every other host. The scheme stays in the key, so <c>http</c> and
+/// <c>https</c> callers hold an entry each.
+/// </para>
+/// <para>
 /// SECURITY: apply this policy ONLY to endpoints whose response does not depend on the
 /// caller's identity — a cached response is served verbatim to every subsequent caller.
 /// When an endpoint returns an elevated payload for a privileged role (e.g. administrators see
@@ -139,6 +147,10 @@ public sealed class PublicEndpointOutputCachePolicy : IOutputCachePolicy
         // (search, paging, filters, field projections) is its own cache entry.
         context.CacheVaryByRules.QueryKeys = "*";
 
+        // The response is host-independent by contract (see class docs), and callers reach the same
+        // service by different names.
+        context.CacheVaryByRules.VaryByHost = false;
+
         // SECURITY: on a multi-tenant host the same path and query mean different rows per tenant,
         // and the entry is shared, so the resolved tenant has to be part of the key. Tenant
         // resolution runs before output caching in the framework pipeline, so the value is already
@@ -149,7 +161,7 @@ public sealed class PublicEndpointOutputCachePolicy : IOutputCachePolicy
             context.CacheVaryByRules.VaryByValues[TenantVaryByKey] = tenantId;
         }
 
-        // Versioning is header-based, and the cache key is path plus query, so without this a v1 body
+        // Versioning is header-based, and the cache key is scheme, path and query, so without this a v1 body
         // would be replayed to a v2 request (and the reverse) once a cached endpoint serves two versions.
         if (apiVersionKey is not null)
         {

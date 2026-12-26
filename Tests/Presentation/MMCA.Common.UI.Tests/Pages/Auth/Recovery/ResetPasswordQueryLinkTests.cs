@@ -1,10 +1,12 @@
 using AwesomeAssertions;
 using Bunit;
+using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.UI.Pages.Auth;
 using MMCA.Common.UI.Services.Auth;
+using MMCA.Common.UI.Services.Capabilities;
 using Moq;
 
 namespace MMCA.Common.UI.Tests.Pages.Auth.Recovery;
@@ -20,6 +22,52 @@ public sealed class ResetPasswordQueryLinkTests : BunitTestBase
     public ResetPasswordQueryLinkTests() => Services.AddSingleton(new Mock<IAuthUIService>().Object);
 
     private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
+
+    [Fact]
+    public async Task TheFirstLink_FillsTheForm_AndLeavesTheAddressBarAndTheHistory()
+    {
+        var cut = RenderPage("/reset-password?email=grace%40example.com&token=tok-1&lang=en");
+
+        await EventuallyAsync(() => Navigation.Uri.Should().EndWith("/reset-password?lang=en"));
+        EmailValue(cut).Should().Be("grace@example.com");
+        TokenValue(cut).Should().Be("tok-1");
+        Services.GetRequiredService<BunitNavigationManager>().History
+            .Should().NotContain(entry => entry.Uri.Contains("tok-1", StringComparison.Ordinal), "Back must not bring the token back");
+    }
+
+    // Reading the fragment takes it out of the browser's address bar, which the navigation manager does
+    // not see: a scrub built on its address would put the token back.
+    [Fact]
+    public async Task TheFirstLink_SplitOverTheQueryAndTheFragment_LeavesNeitherInTheAddressBar()
+    {
+        var addressWhenRead = new List<string>();
+        Services.AddScoped<CapabilitiesJsModule>();
+        JSInterop.SetupModule("./_content/MMCA.Common.UI/capabilities-interop.js")
+            .Setup<string?>("locationHashTake", _ =>
+            {
+                addressWhenRead.Add(Navigation.Uri);
+                return true;
+            })
+            .SetResult("token=tok-1");
+
+        var cut = RenderPage("/reset-password?email=grace%40example.com#token=tok-1");
+
+        await cut.WaitForAssertionAsync(() => TokenValue(cut).Should().Be("tok-1"));
+        EmailValue(cut).Should().Be("grace@example.com");
+        addressWhenRead.Should().NotBeEmpty().And.OnlyContain(uri => uri.EndsWith("#token=tok-1"), "a scrub before the read would lose the fragment");
+        await EventuallyAsync(() => Navigation.Uri.Should().EndWith("/reset-password"));
+    }
+
+    // Control: without a link there is nothing to take out.
+    [Fact]
+    public async Task WithoutALink_TheAddressIsNotTouched()
+    {
+        var cut = RenderPage("/reset-password?lang=en");
+        await cut.InvokeAsync(() => { });
+
+        Services.GetRequiredService<BunitNavigationManager>().History.Should().ContainSingle("the page itself navigated nowhere")
+            .Which.Uri.Should().Be("/reset-password?lang=en");
+    }
 
     [Fact]
     public async Task NewLinkInAChangedQuery_OnTheOpenPage_ReplacesTheStaleValues_AndLeavesTheAddressBar()

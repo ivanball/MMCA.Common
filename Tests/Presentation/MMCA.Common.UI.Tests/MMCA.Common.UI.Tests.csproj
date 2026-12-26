@@ -43,6 +43,9 @@
     <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\Geo\LocationReader.cs" Link="Linked\LocationReader.cs" />
     <!-- Same reason: the notification-tap route rule, applied at schedule time and on tap (NotificationTapRouteTests). -->
     <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\Notifications\NotificationTapRoute.cs" Link="Linked\NotificationTapRoute.cs" />
+    <!-- Same reason: the language switch. Its culture store uses MAUI preferences, so that name is a
+         global using alias of a test double (MauiCultureApplierTests). -->
+    <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Globalization\MauiCultureApplier.cs" Link="Linked\MauiCultureApplier.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Embed the shipped CSS tokens so BrandColorTokenTests can assert app.css mirrors BrandColors.cs. -->

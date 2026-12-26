@@ -58,7 +58,7 @@ public partial class SupportAccessLog : ComponentBase, IDisposable
     /// </summary>
     [Parameter] public IStringLocalizer? Localizer { get; set; }
 
-    /// <summary>Rows per page (clamped by the server to <see cref="ViewAsGrantListRequest.MaxPageSize"/>).</summary>
+    /// <summary>Rows per page, at most <see cref="ViewAsGrantListRequest.MaxPageSize"/>: the server serves no more, so a larger value means that maximum.</summary>
     [Parameter] public int PageSize { get; set; } = ViewAsGrantListRequest.DefaultPageSize;
 
     /// <summary>True while a page is loading.</summary>
@@ -215,7 +215,8 @@ public partial class SupportAccessLog : ComponentBase, IDisposable
 
         try
         {
-            var request = _applied with { PageNumber = _currentPage, PageSize = PageSize };
+            var pageSize = Math.Clamp(PageSize, 1, ViewAsGrantListRequest.MaxPageSize);
+            var request = _applied with { PageNumber = _currentPage, PageSize = pageSize };
             var result = await Grants.GetPageAsync(request, _cts.LifetimeToken());
             _loadResult = result;
             if (!result.TryGetValue(out var page))
@@ -224,7 +225,7 @@ public partial class SupportAccessLog : ComponentBase, IDisposable
             }
 
             _grants = [.. page.Items];
-            _totalPages = Math.Max(1, (int)Math.Ceiling((double)page.PaginationMetadata.TotalItemCount / Math.Max(1, PageSize)));
+            _totalPages = Math.Max(1, (int)Math.Ceiling((double)page.PaginationMetadata.TotalItemCount / pageSize));
             return true;
         }
         finally

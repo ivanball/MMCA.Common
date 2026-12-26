@@ -319,6 +319,29 @@ public sealed class InternalCommandProcessorTests : IDisposable
         storedHealthy.ProcessedOn.Should().Be(InternalCommandTestHarness.EpochUtc);
     }
 
+    [Fact]
+    public async Task Cycle_ARowWhosePayloadCannotBeDeserialized_LogsTheDeadLetterErrorLine()
+    {
+        var broken = Seed(new RecordingCommand("broken"), InternalCommandTestHarness.EpochUtc);
+        await _context.Set<InternalCommandMessage>()
+            .Where(c => c.Id == broken.Id)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(c => c.Payload, "{\"Value\":"),
+                TestContext.Current.CancellationToken);
+        _context.ChangeTracker.Clear();
+        var logger = new RecordingLogger<InternalCommandProcessor>();
+
+        await CreateProcessor(logger: logger).ProcessDueCommandsAsync(TestContext.Current.CancellationToken);
+
+        // The dead-letter alert reads Error lines that say "dead-lettered", from the traces table: an
+        // attached exception would store the line with the exceptions instead.
+        var deadLetter = logger.Entries.Should().ContainSingle(
+            e => e.Level == LogLevel.Error,
+            "a dead letter pages whatever made it one").Which;
+        deadLetter.Message.Should().Contain("dead-lettered").And.Contain(broken.Id.ToString());
+        deadLetter.Exception.Should().BeNull();
+    }
+
     // M116: the lease is renewed and re-checked row by row, so a row another replica took over while
     // an earlier row of the batch was running is not run a second time.
     [Fact]

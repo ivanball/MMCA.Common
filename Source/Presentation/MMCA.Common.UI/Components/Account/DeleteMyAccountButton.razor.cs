@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.UI.Common;
 using MMCA.Common.UI.Common.Interfaces;
 using MMCA.Common.UI.Services.Account;
@@ -79,7 +80,16 @@ public partial class DeleteMyAccountButton : IDisposable
             // is refused and this device would stay on the push list.
             await RunPushStepAsync(() => PushRegistration.UnregisterAsync(CancellationToken.None));
 
-            if ((await Account.DeleteAsync(UserId, _cts.LifetimeToken())).IsFailure)
+            var deleted = await Account.DeleteAsync(UserId, _cts.LifetimeToken());
+            if (IsOutcomeUnknown(deleted))
+            {
+                // The account may be erased, so this device stays off the list; a surviving account
+                // registers again at the next start.
+                Toast.Warning(L["Snackbar.DeleteAccountUnknown"].Value);
+                return;
+            }
+
+            if (deleted.IsFailure)
             {
                 // The account survives, so this device goes back on the list.
                 await RunPushStepAsync(() => PushRegistration.RegisterAsync(CancellationToken.None));
@@ -103,6 +113,18 @@ public partial class DeleteMyAccountButton : IDisposable
             _isDeleting = false;
         }
     }
+
+    /// <summary>
+    /// Whether the failure leaves open if the account was erased: no answer arrived, the server failed
+    /// while handling the request, or the token or the account was not found. The API client sends a
+    /// delete again on a lost answer, and after a first try that worked the second one meets a refused
+    /// token or a missing account.
+    /// </summary>
+    private static bool IsOutcomeUnknown(Result deleted) =>
+        deleted.HasErrorType(ErrorType.Unexpected)
+        || deleted.HasErrorType(ErrorType.Unavailable)
+        || deleted.HasErrorType(ErrorType.Unauthorized)
+        || deleted.HasErrorType(ErrorType.NotFound);
 
     /// <summary>Runs one push step (ADR-044): its failure never decides the account's deletion.</summary>
     private static async Task RunPushStepAsync(Func<Task> pushStep)

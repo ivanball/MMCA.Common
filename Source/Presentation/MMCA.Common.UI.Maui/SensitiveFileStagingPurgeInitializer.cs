@@ -15,6 +15,7 @@ public sealed class SensitiveFileStagingPurgeInitializer : IMauiInitializeServic
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.GetService<SensitiveFileStagingFolder>()?.Purge();
+        // Not awaited: the app start does not wait for the delete, and a file staged meanwhile does.
+        _ = services.GetService<SensitiveFileStagingFolder>()?.PurgeInBackgroundAsync();
     }
 }

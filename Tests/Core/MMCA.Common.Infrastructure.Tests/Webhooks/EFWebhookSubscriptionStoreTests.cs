@@ -1,3 +1,4 @@
+using System.Globalization;
 using AwesomeAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -40,6 +41,7 @@ public sealed class EFWebhookSubscriptionStoreTests : IDisposable
 {
     private const string Acme = "acme";
     private const string Globex = "globex";
+    private const string Url = "https://hooks.example.com/in";
 
     private static readonly DateTime Now = new(2026, 11, 12, 9, 30, 0, DateTimeKind.Utc);
 
@@ -148,6 +150,113 @@ public sealed class EFWebhookSubscriptionStoreTests : IDisposable
         stored.DisabledOn.Should().Be(Now, "the winning write is kept");
     }
 
+    // -- A 410 (Gone) answer disables the subscription even when another write wins the race --
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task RecordOutcome_GoneAnswerLosingToConcurrentWrites_StillDisablesAndKeepsThoseWrites(int conflicts)
+    {
+        var subscription = NewSubscription(Acme);
+        using (var seed = OpenStore())
+        {
+            await seed.Store.AddAsync(subscription, Ct);
+        }
+
+        using var delivery = OpenStore();
+        var gone = (await delivery.Store.FindAsync(subscription.Id, Acme, Ct))!;
+        gone.RecordFailed(Now, "HTTP 410");
+        gone.Disable(Now);
+        var written = 0;
+        delivery.OnBeforeSave(async () =>
+        {
+            if (written < conflicts)
+            {
+                written++;
+                await EditAsAdministratorAsync(subscription.Id, Url, string.Create(CultureInfo.InvariantCulture, $"edit {written}"));
+            }
+        });
+
+        await delivery.Store.RecordOutcomeAsync(gone, Ct);
+
+        var stored = await ReadAsync(subscription.Id);
+        stored!.DisabledOn.Should().Be(Now, "the endpoint said it is gone, so deliveries to it stop");
+        stored.Description.Should().Be(string.Create(CultureInfo.InvariantCulture, $"edit {conflicts}"), "the administrator's edit is kept");
+        stored.ProtectedSecret.Should().Be("rotated-secret", "the administrator's rotation is kept");
+    }
+
+    [Fact]
+    public async Task RecordOutcome_GoneAnswerAfterTheUrlChanged_LeavesTheSubscriptionEnabled()
+    {
+        var subscription = NewSubscription(Acme);
+        using (var seed = OpenStore())
+        {
+            await seed.Store.AddAsync(subscription, Ct);
+        }
+
+        using var delivery = OpenStore();
+        var gone = (await delivery.Store.FindAsync(subscription.Id, Acme, Ct))!;
+        await EditAsAdministratorAsync(subscription.Id, "https://hooks.example.com/moved", "moved");
+        gone.RecordFailed(Now, "HTTP 410");
+        gone.Disable(Now);
+
+        await delivery.Store.RecordOutcomeAsync(gone, Ct);
+
+        var stored = await ReadAsync(subscription.Id);
+        stored!.DisabledOn.Should().BeNull("the URL that answered 410 is no longer the target");
+        stored.Url.Should().Be("https://hooks.example.com/moved");
+    }
+
+    [Fact]
+    public async Task RecordOutcome_GoneAnswerAfterADelete_LeavesTheRowDeleted()
+    {
+        var subscription = NewSubscription(Acme);
+        using (var seed = OpenStore())
+        {
+            await seed.Store.AddAsync(subscription, Ct);
+        }
+
+        using var delivery = OpenStore();
+        var gone = (await delivery.Store.FindAsync(subscription.Id, Acme, Ct))!;
+        using (var admin = OpenStore())
+        {
+            var toDelete = (await admin.Store.FindAsync(subscription.Id, Acme, Ct))!;
+            toDelete.Delete().IsSuccess.Should().BeTrue();
+            await admin.Store.SaveAsync(toDelete, Ct);
+        }
+
+        gone.RecordFailed(Now, "HTTP 410");
+        gone.Disable(Now);
+
+        await delivery.Store.Invoking(s => s.RecordOutcomeAsync(gone, Ct)).Should().NotThrowAsync();
+
+        (await ReadAsync(subscription.Id)).Should().BeNull("a deleted subscription stays deleted");
+    }
+
+    [Fact]
+    public async Task RecordOutcome_GoneAnswerLosingEveryRace_GivesUpWithoutThrowing()
+    {
+        var subscription = NewSubscription(Acme);
+        using (var seed = OpenStore())
+        {
+            await seed.Store.AddAsync(subscription, Ct);
+        }
+
+        using var delivery = OpenStore();
+        var gone = (await delivery.Store.FindAsync(subscription.Id, Acme, Ct))!;
+        gone.RecordFailed(Now, "HTTP 410");
+        gone.Disable(Now);
+        var saves = 0;
+        delivery.OnBeforeSave(() =>
+        {
+            saves++;
+            saves.Should().BeLessThan(50, "the retries are bounded");
+            return EditAsAdministratorAsync(subscription.Id, Url, string.Create(CultureInfo.InvariantCulture, $"edit {saves}"));
+        });
+
+        await delivery.Store.Invoking(s => s.RecordOutcomeAsync(gone, Ct)).Should().NotThrowAsync(
+            "the delivery already happened, so its outcome never fails the row");
+    }
+
     [Fact]
     public async Task RecordOutcome_PersistsTheLastOutcome()
     {
@@ -196,8 +305,24 @@ public sealed class EFWebhookSubscriptionStoreTests : IDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    /// <summary>One administrator's request: a new URL and description, and a rotated secret.</summary>
+    private async Task EditAsAdministratorAsync(Guid id, string url, string description)
+    {
+        using var admin = OpenStore();
+        var tracked = (await admin.Store.FindAsync(id, Acme, Ct))!;
+        tracked.Update(url, description, ["ticket.opened"]).IsSuccess.Should().BeTrue();
+        tracked.RotateSecret("rotated-secret", Now.AddDays(1));
+        await admin.Store.SaveAsync(tracked, Ct);
+    }
+
+    private async Task<WebhookSubscription?> ReadAsync(Guid id)
+    {
+        using var reader = OpenStore();
+        return await reader.Store.FindAsync(id, Acme, Ct);
+    }
+
     private static WebhookSubscription NewSubscription(string? tenantId) =>
-        WebhookSubscription.Create("https://hooks.example.com/in", "test", ["ticket.opened"], tenantId, "protected-secret").Value!;
+        WebhookSubscription.Create(Url, "test", ["ticket.opened"], tenantId, "protected-secret").Value!;
 
     private static ServiceProvider BuildContextServices()
     {
@@ -264,6 +389,9 @@ public sealed class EFWebhookSubscriptionStoreTests : IDisposable
 
         public IWebhookSubscriptionStore Store { get; }
 
+        /// <summary>Sets what happens just before each save of this scope, to stage a concurrent write.</summary>
+        public void OnBeforeSave(Func<Task> action) => _context.BeforeSave = action;
+
         public void Dispose()
         {
             _scope.Dispose();
@@ -283,6 +411,18 @@ public sealed class EFWebhookSubscriptionStoreTests : IDisposable
             new NoConfigurationAssemblies(),
             TestPhysicalDataSources.Sqlite())
     {
+        public Func<Task>? BeforeSave { get; set; }
+
+        public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+        {
+            if (BeforeSave is not null)
+            {
+                await BeforeSave();
+            }
+
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             optionsBuilder.UseSqlite(connection);

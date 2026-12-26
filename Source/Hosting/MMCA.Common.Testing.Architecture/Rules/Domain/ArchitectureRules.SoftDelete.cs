@@ -19,7 +19,7 @@ public static partial class ArchitectureRules
     [
         "Microsoft.EntityFrameworkCore.DbContext",
         "Microsoft.EntityFrameworkCore.DbSet`1",
-        "Microsoft.EntityFrameworkCore.Internal.InternalDbSet`2",
+        "Microsoft.EntityFrameworkCore.Internal.InternalDbSet`1",
         "Microsoft.EntityFrameworkCore.ChangeTracking.LocalView`1",
     ];
 

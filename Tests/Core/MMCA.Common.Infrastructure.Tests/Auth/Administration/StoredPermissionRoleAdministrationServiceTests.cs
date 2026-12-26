@@ -235,6 +235,52 @@ public sealed class StoredPermissionRoleAdministrationServiceTests
         (await _store.GetPermissionsAsync("Manager")).Should().BeEmpty();
     }
 
+    // A blank name is a malformed set, never a shorter one: read as an empty set it would remove every
+    // grant the role has.
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public async Task SetStoredPermissionsAsync_WithOnlyABlankPermission_IsRefusedAndTheRoleKeepsItsGrants(string? blank)
+    {
+        await _store.GrantAsync("Manager", Read);
+        var sut = CreateService(compiled: new PermissionRegistryBuilder().Grant("Admin", Manage, Read, Export), knownRoles: ["Manager"]);
+
+        var result = await sut.SetStoredPermissionsAsync("Manager", [blank!]);
+
+        (await _store.GetPermissionsAsync("Manager")).Should().Equal([Read], "a refused set removes nothing");
+        result.IsFailure.Should().BeTrue();
+        result.Errors.Should().ContainSingle(e =>
+            e.Code == "SetRolePermissions.PermissionName.Required" && e.Type == ErrorType.Validation);
+        _invalidator.Verify(x => x.InvalidateAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task SetStoredPermissionsAsync_WithABlankAmongValidPermissions_IsRefusedAndWritesNothing()
+    {
+        await _store.GrantAsync("Manager", Read);
+        var sut = CreateService(compiled: new PermissionRegistryBuilder().Grant("Admin", Manage, Read, Export), knownRoles: ["Manager"]);
+
+        var result = await sut.SetStoredPermissionsAsync("Manager", [Export, " "]);
+
+        (await _store.GetPermissionsAsync("Manager")).Should().Equal([Read], "the valid names are not applied without the malformed one");
+        result.Errors.Should().ContainSingle(e =>
+            e.Code == "SetRolePermissions.PermissionName.Required" && e.Type == ErrorType.Validation);
+        _invalidator.Verify(x => x.InvalidateAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // -- Control: surrounding spaces are not a blank name --
+    [Fact]
+    public async Task SetStoredPermissionsAsync_WithSpacesAroundAPermission_StoresTheTrimmedName()
+    {
+        var sut = CreateService(compiled: new PermissionRegistryBuilder().Grant("Admin", Manage, Read, Export), knownRoles: ["Manager"]);
+
+        var result = await sut.SetStoredPermissionsAsync("Manager", [$" {Export} "]);
+
+        result.IsSuccess.Should().BeTrue();
+        (await _store.GetPermissionsAsync("Manager")).Should().Equal(Export);
+    }
+
     // ── The two refusals ──
     [Fact]
     public async Task SetStoredPermissionsAsync_RefusesToStoreManageRoles()

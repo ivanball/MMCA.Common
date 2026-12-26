@@ -59,12 +59,38 @@ internal static class SharedCodeErrors
 }
 
 /// <summary>
+/// Reuses the same framework static from a second type, so only the allowed-shared-codes list keeps
+/// the code out of the uniqueness report.
+/// </summary>
+internal static class SecondSharedCodeErrors
+{
+    internal static Error Missing() => Error.NotFoundError("Error.NotFound", "Generic shared code, second owner");
+}
+
+/// <summary>
 /// Builds its code through <c>Error.TooManyRequests</c>, so the catalog must read that factory like
 /// every other code-first one: the code carries no module prefix and the prefix rule must flag it.
 /// </summary>
 internal static class ThrottledErrors
 {
     internal static Error TooFast() => Error.TooManyRequests("TooFast", "Slow down");
+}
+
+/// <summary>
+/// Builds one code through each of the other code-first factories. The codes carry no module prefix,
+/// so the prefix rule must name every one of them.
+/// </summary>
+internal static class RefusalErrors
+{
+    internal static Error NotSignedIn() => Error.Unauthorized("RefusedUnauthorized", "Sign in first");
+
+    internal static Error NotAllowed() => Error.Forbidden("RefusedForbidden", "Not allowed");
+
+    internal static Error NotProcessable() => Error.UnprocessableEntity("RefusedUnprocessable", "Cannot be processed");
+
+    internal static Error NotReachable() => Error.Unavailable("RefusedUnavailable", "Try again later");
+
+    internal static Error NotExpected() => Error.Unexpected("RefusedUnexpected", "Something went wrong");
 }
 
 /// <summary>

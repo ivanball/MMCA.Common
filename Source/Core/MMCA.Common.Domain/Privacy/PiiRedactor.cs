@@ -25,7 +25,8 @@ public static class PiiRedactor
 
     /// <summary>
     /// Indicates whether <paramref name="type"/> declares any <see cref="PiiAttribute"/>-marked
-    /// readable property, an override of a marked base property included.
+    /// readable property, whatever its visibility: an internal column, a private one declared on a base
+    /// class and an override of a marked base property all count.
     /// </summary>
     /// <param name="type">The type to inspect.</param>
     /// <returns><see langword="true"/> if at least one property carries <see cref="PiiAttribute"/>.</returns>
@@ -33,12 +34,26 @@ public static class PiiRedactor
     {
         ArgumentNullException.ThrowIfNull(type);
         return Cache.GetOrAdd(type, static t =>
-            t.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                .Any(static p => p.CanRead
-                    && p.GetIndexParameters().Length == 0
+            DeclaredProperties(t)
+                .Any(static p => p.GetIndexParameters().Length == 0
                     // Attribute.IsDefined walks an override back to the base declaration (the
                     // PropertyInfo instance method ignores inherit for properties), so a derived
                     // type overriding a [Pii] property without repeating the marker still counts.
                     && Attribute.IsDefined(p, typeof(PiiAttribute), inherit: true)));
+    }
+
+    /// <summary>
+    /// Every readable instance property of <paramref name="type"/> and its base classes. Walked level by
+    /// level, because reflection leaves a base class's private members out of a derived type's list.
+    /// </summary>
+    private static IEnumerable<PropertyInfo> DeclaredProperties(Type type)
+    {
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            foreach (var property in current.GetTypeInfo().DeclaredProperties.Where(static p => p.GetMethod is { IsStatic: false }))
+            {
+                yield return property;
+            }
+        }
     }
 }

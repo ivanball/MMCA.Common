@@ -32,6 +32,74 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [1.356.0] - 2026-12-25
+
+No migration. The compiler finds the first group. Nothing reports the second one before the host starts or a user
+meets it, so read it.
+
+### What the compiler, or the first resolve, finds
+
+| Old | New |
+| --- | --- |
+| a constructor that takes `IRepository<TEntity, TIdentifierType>` | take `IUnitOfWork` and call `GetRepository<TEntity, TIdentifierType>()` |
+| a hand-written `IProcessTimeoutScheduler`, test doubles included | add `ArmForAsync<TOwner, TProcessId>(timeout, after, cancellationToken)` |
+| a custom `IRefreshSessionStore` | add `GetSignInStartsAsync(userId, signInIds, cancellationToken)` |
+| `SetUserRolesRequestValidator`, `SetRolePermissionsRequestValidator` | delete the use |
+| an override of `AuditHistoryControllerBase.GetHistoryAsync(string entity, string key, ...)` | `string? key` |
+
+**Repositories.** The compiler does not see a constructor that still takes `IRepository<,>`: it fails when the service
+is resolved. Search for the type before you run the host.
+
+**Process timeouts.** In a host with a database per module, call `ArmForAsync<TAggregate, TId>(command, window,
+cancellationToken)` instead of `ArmAsync`. `ArmAsync` writes to the default data source, which can be another
+module's database and outside the caller's transaction.
+
+**Refresh sessions.** Return, per requested sign-in, the earliest `CreatedAt` among the rows of that user with that
+`SignInId`, revoked and expired rows included, and leave out a sign-in with no row.
+
+### What nothing reports before it happens
+
+1. **Keys.** Outside Development, set `Jwt:RsaPrivateKeyPem` and `Jwt:RsaPublicKeyPem` (or `Jwt:EcPrivateKeyPem` and
+   `Jwt:EcPublicKeyPem` for ES384), and with `Jwks:Enabled` the matching `Jwks:` key, to real PEM keys, or the host
+   stops at startup. Remove a placeholder of a key the host does not use; an unset key is not checked. This includes
+   test hosts under an environment name other than Development. Replace an EC key on another curve:
+   `openssl ecparam -name secp384r1 -genkey`.
+2. **Output cache.** Check every endpoint under `PublicEndpointOutputCachePolicy`. One whose answer depends on the
+   host name (an absolute link built from the request, a brand per host) must leave the policy, or use a policy of its
+   own that keeps the host in the key.
+3. **Origin signing.** A host whose only alert on a refused origin matched "dead-lettered" needs its own alert, in the
+   same deploy. Match `and origin signing is enforced`: the old text has it too, so the alert works while old and new
+   hosts run side by side. Expect the dead-letter alert to fire for an unreadable internal command payload, which was
+   a Warning before.
+4. **Addresses.** Handle the failure of every `Address.Create`, and bind form fields to
+   `AddressInvariants.*MaxLength`.
+5. **Role permissions.** A caller that sends blank names to `PUT .../{role}/permissions` drops them itself. Send an
+   empty list to remove every stored grant.
+6. **Detail pages.** Put `Disabled="IsSaving"` on the Delete button of every page built on `EditableDetailPageBase`,
+   and do not set `IsSaving` before you call `DeleteRecordAsync`.
+
+### Gates that can turn red
+
+- **Registration snapshots** lose the `IRepository<,>` line and the lines of the two validators. Regenerate them with
+  `MMCA_UPDATE_REGISTRATION_SNAPSHOTS=1` and review the diff.
+- **OpenAPI documents** of an app that mounts the user administration controller gain a 409 on the role change.
+- `ServiceContracts_ShouldNotDependOn_ServiceInternals` names a misplaced contract: move it to the module's Shared (or
+  Contracts) namespace.
+- `AuditedSecretsAreMarked` names an internal or private secret on an audited entity: mark it `[Sensitive]`.
+- The OpenAPI conformance test reports a change behind a shared response: treat it like any other breaking change.
+
+### Outside links in a phone app
+
+Replace a hand-written `MudLink` or `MudButton` with `Target="_blank"` by `ExternalLink`, and drop `Target` and `rel`.
+The component checks the scheme and opens the system browser once.
+
+```razor
+<ExternalLink Href="@url" aria-label="@name">@name</ExternalLink>
+<ExternalLink Href="@url" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.OpenInNew">@text</ExternalLink>
+```
+
+An Android app needs an `https` entry under `<queries>` in its manifest to open web links outside the app.
+
 ## [1.355.0] - 2026-12-25
 
 No signature changes and no migration. The first two breaks are behavior; the third shows in a test.

@@ -93,7 +93,7 @@ public abstract partial class ApplicationDbContext
     /// is registered, the engine is relational, nobody already opened a transaction (an
     /// <c>ITransactional</c> command, an explicit one, or an ambient <c>TransactionScope</c>, all of
     /// which the fix-up simply joins), the caller has not switched automatic transactions off, and an
-    /// audited insert really has a temporary key. Every other save keeps EF's own implicit transaction
+    /// audited insert, or an item added to an audited owner's collection, really has a temporary key. Every other save keeps EF's own implicit transaction
     /// and costs nothing extra.
     /// </summary>
     private bool NeedsKeyFixUpTransaction() =>

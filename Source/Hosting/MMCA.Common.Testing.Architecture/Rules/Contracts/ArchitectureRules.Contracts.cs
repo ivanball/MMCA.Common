@@ -1,3 +1,5 @@
+using MMCA.Common.Testing.Architecture.Metadata;
+
 namespace MMCA.Common.Testing.Architecture;
 
 public static partial class ArchitectureRules
@@ -23,9 +25,9 @@ public static partial class ArchitectureRules
     /// contract types live and starts biting the moment the first type is marked. A repo that marks no
     /// type yet passes vacuously.
     /// <para>
-    /// A marked type that lives inside a Domain, Application or Infrastructure assembly fails by
-    /// construction, and that is the intent: a published contract belongs in a <c>*.Contracts</c> (or
-    /// Shared) assembly, not inside the service it describes.
+    /// A marked type declared in the root namespace of a Domain, Application or Infrastructure layer, or
+    /// below it, fails whatever it exposes: a published contract belongs in a <c>*.Contracts</c> (or
+    /// Shared) namespace, not inside the service it describes. The namespace decides, not the assembly.
     /// </para>
     /// </remarks>
     /// <param name="map">The repo's architecture map.</param>
@@ -50,6 +52,20 @@ public static partial class ArchitectureRules
                     + "extracted service (ADR-007), so it must expose only Shared and contract types, never "
                     + $"the producing service's internals ({string.Join(", ", forbidden)})");
         }
+
+        var internals = new DependencyNameTree(forbidden);
+        var misplaced = map.Layers
+            .Select(l => l.Assembly)
+            .Distinct()
+            .SelectMany(a => ArchitectureTypes.InAssembly(a).That().HaveAttribute(ServiceContractAttributeFullName).GetTypeNames())
+            .Where(internals.MatchesAny)
+            .Select(name => $"  - {name}")
+            .Order(StringComparer.Ordinal);
+
+        ArchitectureAssert.NoViolations(misplaced,
+            "a [ServiceContract] type is the published wire surface of an extracted service (ADR-007), so it "
+                + "must be declared in a Contracts or Shared namespace, never inside the producing service's "
+                + $"internals ({string.Join(", ", forbidden)})");
     }
 
     /// <summary>

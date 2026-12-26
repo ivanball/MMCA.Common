@@ -1117,15 +1117,17 @@ jobs:
         if: needs.changes.outputs.code == 'true'
         # Deliberately outside MMCA.Common.slnx (it needs Docker, which the fast solution-wide unit
         # loop must not require), so build/run this project directly by path, like ui-e2e does.
-        # Floor = the exact test case count of the project per framework (18 on 2026-12-22): a tier that
-        # silently discovers fewer tests fails here. Adding a test means raising this number in the same PR.
+        # Floor = the exact test case count of the project over both target frameworks, because this one run
+        # covers net10.0 and net11.0 and the minimum counts them together (18 per framework on 2026-12-25):
+        # a tier that silently discovers fewer tests, or loses a framework, fails here. Adding a test means
+        # raising this number by two in the same PR.
         # dotnet-coverage wraps the run and returns its exit code, so a test failure still fails the step;
         # the cobertura file feeds the coverage-risk job (ADR-147).
         run: |
           dotnet tool install --global dotnet-coverage --version 18.11.0
           export PATH="$PATH:$HOME/.dotnet/tools"
           dotnet-coverage collect -f cobertura -o coverage.integration-redis.cobertura.xml \
-            "dotnet test Tests/Core/MMCA.Common.Infrastructure.Redis.Tests/MMCA.Common.Infrastructure.Redis.Tests.csproj -c Release --minimum-expected-tests 18"
+            "dotnet test Tests/Core/MMCA.Common.Infrastructure.Redis.Tests/MMCA.Common.Infrastructure.Redis.Tests.csproj -c Release --minimum-expected-tests 36"
 
       - name: Upload integration coverage
         if: always() && needs.changes.outputs.code == 'true'
@@ -1174,16 +1176,16 @@ jobs:
         if: needs.changes.outputs.code == 'true'
         # Deliberately outside MMCA.Common.slnx (it needs Docker, which the fast solution-wide unit
         # loop must not require), so build/run this project directly by path, like redis-integration.
-        # Floor = the exact test case count of the project per framework (41 on 2026-12-22, 21 of them the
-        # enumeration filter cases of Tests/Shared/Persistence); adding a test means raising this number
-        # in the same PR.
+        # Floor = the exact test case count of the project over both target frameworks, because the minimum
+        # counts them together (41 per framework on 2026-12-25, 21 of them the enumeration filter cases of
+        # Tests/Shared/Persistence); adding a test means raising this number by two in the same PR.
         # dotnet-coverage wraps the run and returns its exit code, so a test failure still fails the step;
         # the cobertura file feeds the coverage-risk job (ADR-147).
         run: |
           dotnet tool install --global dotnet-coverage --version 18.11.0
           export PATH="$PATH:$HOME/.dotnet/tools"
           dotnet-coverage collect -f cobertura -o coverage.integration-postgresql.cobertura.xml \
-            "dotnet test Tests/Core/MMCA.Common.Infrastructure.PostgreSQL.Tests/MMCA.Common.Infrastructure.PostgreSQL.Tests.csproj -c Release --minimum-expected-tests 41"
+            "dotnet test Tests/Core/MMCA.Common.Infrastructure.PostgreSQL.Tests/MMCA.Common.Infrastructure.PostgreSQL.Tests.csproj -c Release --minimum-expected-tests 82"
 
       - name: Upload integration coverage
         if: always() && needs.changes.outputs.code == 'true'
@@ -1228,14 +1230,15 @@ jobs:
         # Code-guarded like every other heavy job (see postgresql-integration).
         if: needs.changes.outputs.code == 'true'
         # Deliberately outside MMCA.Common.slnx, so build/run this project directly by path, like
-        # postgresql-integration. Floor = the exact test case count of the project per framework (10 on
-        # 2026-12-22: the six shared broker conformance scenarios, 2 RabbitMQ-specific tests and 2 consumer
-        # cache eviction cases); adding a test means raising this number in the same PR.
+        # postgresql-integration. Floor = the exact test case count of the project over both target
+        # frameworks, because the minimum counts them together (10 per framework on 2026-12-25: the six
+        # shared broker conformance scenarios, 2 RabbitMQ-specific tests and 2 consumer cache eviction
+        # cases); adding a test means raising this number by two in the same PR.
         run: |
           dotnet tool install --global dotnet-coverage --version 18.11.0
           export PATH="$PATH:$HOME/.dotnet/tools"
           dotnet-coverage collect -f cobertura -o coverage.integration-rabbitmq.cobertura.xml \
-            "dotnet test Tests/Core/MMCA.Common.Infrastructure.RabbitMq.Tests/MMCA.Common.Infrastructure.RabbitMq.Tests.csproj -c Release --minimum-expected-tests 10"
+            "dotnet test Tests/Core/MMCA.Common.Infrastructure.RabbitMq.Tests/MMCA.Common.Infrastructure.RabbitMq.Tests.csproj -c Release --minimum-expected-tests 20"
 
       - name: Upload integration coverage
         if: always() && needs.changes.outputs.code == 'true'
@@ -1286,15 +1289,16 @@ jobs:
         if: needs.changes.outputs.code == 'true'
         # Deliberately outside MMCA.Common.slnx (it needs Docker, which the fast solution-wide unit
         # loop must not require), so build/run this project directly by path, like
-        # postgresql-integration. Floor = the exact test case count of the project per framework (37 on
-        # 2026-12-22); adding a test means raising this number in the same PR.
+        # postgresql-integration. Floor = the exact test case count of the project over both target
+        # frameworks, because the minimum counts them together (37 per framework on 2026-12-25, 21 of them
+        # the enumeration filter cases); adding a test means raising this number by two in the same PR.
         # dotnet-coverage wraps the run and returns its exit code, so a test failure still fails the step;
         # the cobertura file feeds the coverage-risk job (ADR-147).
         run: |
           dotnet tool install --global dotnet-coverage --version 18.11.0
           export PATH="$PATH:$HOME/.dotnet/tools"
           dotnet-coverage collect -f cobertura -o coverage.integration-sqlserver.cobertura.xml \
-            "dotnet test Tests/Core/MMCA.Common.Infrastructure.SQLServer.Tests/MMCA.Common.Infrastructure.SQLServer.Tests.csproj -c Release --minimum-expected-tests 37"
+            "dotnet test Tests/Core/MMCA.Common.Infrastructure.SQLServer.Tests/MMCA.Common.Infrastructure.SQLServer.Tests.csproj -c Release --minimum-expected-tests 74"
 
       - name: Upload integration coverage
         if: always() && needs.changes.outputs.code == 'true'
@@ -1345,16 +1349,17 @@ jobs:
         if: needs.changes.outputs.code == 'true'
         # Deliberately outside MMCA.Common.slnx (it needs Docker, which the fast solution-wide unit
         # loop must not require), so build/run this project directly by path, like
-        # redis-integration. Floor = the exact [Fact] count in the project (3 S3 + 7 SQS + 2 Secrets
-        # Manager + 1 DataProtection + 5 SNS push, 2026-11-07: the broadcast-topic test went with
-        # BroadcastAsync); adding a test means raising this number in the same PR.
+        # redis-integration. Floor = the exact test case count of the project over both target frameworks,
+        # because the minimum counts them together (24 per framework on 2026-12-25: 13 SQS/SNS transport, six
+        # of them the shared broker conformance scenarios, + 3 S3 + 2 Secrets Manager + 1 DataProtection +
+        # 5 SNS push); adding a test means raising this number by two in the same PR.
         # dotnet-coverage wraps the run and returns its exit code, so a test failure still fails the step;
         # the cobertura file feeds the coverage-risk job (ADR-147).
         run: |
           dotnet tool install --global dotnet-coverage --version 18.11.0
           export PATH="$PATH:$HOME/.dotnet/tools"
           dotnet-coverage collect -f cobertura -o coverage.integration-aws.cobertura.xml \
-            "dotnet test Tests/Hosting/MMCA.Common.Aws.LocalStack.Tests/MMCA.Common.Aws.LocalStack.Tests.csproj -c Release --minimum-expected-tests 18"
+            "dotnet test Tests/Hosting/MMCA.Common.Aws.LocalStack.Tests/MMCA.Common.Aws.LocalStack.Tests.csproj -c Release --minimum-expected-tests 48"
 
       - name: Upload integration coverage
         if: always() && needs.changes.outputs.code == 'true'
@@ -1411,16 +1416,17 @@ jobs:
         if: needs.changes.outputs.code == 'true'
         # Deliberately outside MMCA.Common.slnx (it needs Docker, which the fast solution-wide unit
         # loop must not require), so build/run this project directly by path, like
-        # aws-integration. Floor = the exact [Fact] count in the project (3 Cloud Storage + 3
-        # DataProtection key ring + 8 FCM installation registry, 2026-10-25); adding a test means
-        # raising this number in the same PR.
+        # aws-integration. Floor = the exact test case count of the project over both target frameworks,
+        # because the minimum counts them together (14 per framework on 2026-12-25: 3 Cloud Storage + 3
+        # DataProtection key ring + 8 FCM installation registry); adding a test means raising this number
+        # by two in the same PR.
         # dotnet-coverage wraps the run and returns its exit code, so a test failure still fails the step;
         # the cobertura file feeds the coverage-risk job (ADR-147).
         run: |
           dotnet tool install --global dotnet-coverage --version 18.11.0
           export PATH="$PATH:$HOME/.dotnet/tools"
           dotnet-coverage collect -f cobertura -o coverage.integration-gcp.cobertura.xml \
-            "dotnet test Tests/Hosting/MMCA.Common.Gcp.Emulator.Tests/MMCA.Common.Gcp.Emulator.Tests.csproj -c Release --minimum-expected-tests 14"
+            "dotnet test Tests/Hosting/MMCA.Common.Gcp.Emulator.Tests/MMCA.Common.Gcp.Emulator.Tests.csproj -c Release --minimum-expected-tests 28"
 
       - name: Upload integration coverage
         if: always() && needs.changes.outputs.code == 'true'
@@ -1472,15 +1478,17 @@ jobs:
         if: needs.changes.outputs.code == 'true'
         # Deliberately outside MMCA.Common.slnx (it needs Docker, which the fast solution-wide unit
         # loop must not require), so build/run this project directly by path, like
-        # aws-integration. Floor = the exact [Fact] count in the project (6 Service Bus transport,
-        # 2026-11-23); adding a test means raising this number in the same PR.
+        # aws-integration. Floor = the exact test case count of the project over both target frameworks,
+        # because the minimum counts them together (12 per framework on 2026-12-25: the six shared broker
+        # conformance scenarios + 6 Service Bus transport); adding a test means raising this number by two
+        # in the same PR.
         # dotnet-coverage wraps the run and returns its exit code, so a test failure still fails the step;
         # the cobertura file feeds the coverage-risk job (ADR-147).
         run: |
           dotnet tool install --global dotnet-coverage --version 18.11.0
           export PATH="$PATH:$HOME/.dotnet/tools"
           dotnet-coverage collect -f cobertura -o coverage.integration-azure.cobertura.xml \
-            "dotnet test Tests/Hosting/MMCA.Common.Azure.ServiceBusEmulator.Tests/MMCA.Common.Azure.ServiceBusEmulator.Tests.csproj -c Release --minimum-expected-tests 6"
+            "dotnet test Tests/Hosting/MMCA.Common.Azure.ServiceBusEmulator.Tests/MMCA.Common.Azure.ServiceBusEmulator.Tests.csproj -c Release --minimum-expected-tests 24"
 
       - name: Upload integration coverage
         if: always() && needs.changes.outputs.code == 'true'

@@ -231,10 +231,24 @@ public partial class TermsAcceptanceGate : IDisposable
 
     // One navigation, to the login page: the gate sits over whatever page the user is on, and a plain
     // sign-out on a protected one was raced by RedirectToLogin's own navigation (see SignOutNavigator).
-    private Task SignOutAsync()
+    // The gate sits in the layout, outside the page's error boundary, so a sign-out that throws is
+    // caught here and leaves the dialog usable.
+    private async Task SignOutAsync()
     {
         _busy = true;
-        return SignOutNavigator.SignOutAsync("/login");
+        _errorMessage = null;
+        try
+        {
+            await SignOutNavigator.SignOutAsync("/login");
+        }
+#pragma warning disable CA1031 // The sign-out can fail in the token store, the API call or the browser; nothing above the gate catches it
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            Logger.LogError(ex, "Signing out from the terms acceptance dialog failed.");
+            _errorMessage = L["Legal.Gate.SignOutFailed"].Value;
+            _busy = false;
+        }
     }
 
     private void Hide()

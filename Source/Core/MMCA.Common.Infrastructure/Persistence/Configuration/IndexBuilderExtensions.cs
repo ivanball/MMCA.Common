@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Infrastructure.Persistence.DataSources.Engines;
 
 namespace MMCA.Common.Infrastructure.Persistence.Configuration;
 
@@ -29,6 +30,11 @@ public static class IndexBuilderExtensions
         /// from the engine rather than from a SQL-Server-shaped string literal.
         /// </para>
         /// <para>
+        /// A table with no soft-delete column gets no soft-delete predicate, only
+        /// <paramref name="additionalFilter"/> when there is one. An owned type stored in its owner's
+        /// table follows the owner's column; one in a table of its own has no such column.
+        /// </para>
+        /// <para>
         /// <b>Ordering:</b> unlike the convention, which runs at model finalizing, this reads the
         /// column name when it is called, so a <c>HasColumnName</c> on the soft-delete property must
         /// come first. That only matters for a model that renames the column.
@@ -55,14 +61,14 @@ public static class IndexBuilderExtensions
         {
             ArgumentNullException.ThrowIfNull(indexBuilder);
 
-            var filterSql = SoftDeleteFilterSql.Build(engine, indexBuilder.Metadata.DeclaringEntityType);
-            if (filterSql is null)
+            if (!DataSourceEngines.For(engine).Capabilities.IsRelational)
                 return indexBuilder;
 
-            return indexBuilder.HasFilter(
-                string.IsNullOrWhiteSpace(additionalFilter)
-                    ? filterSql
-                    : $"{additionalFilter} AND {filterSql}");
+            var filterSql = SoftDeleteFilterSql.Build(engine, indexBuilder.Metadata.DeclaringEntityType);
+            if (string.IsNullOrWhiteSpace(additionalFilter))
+                return filterSql is null ? indexBuilder : indexBuilder.HasFilter(filterSql);
+
+            return indexBuilder.HasFilter(filterSql is null ? additionalFilter : $"{additionalFilter} AND {filterSql}");
         }
     }
 }

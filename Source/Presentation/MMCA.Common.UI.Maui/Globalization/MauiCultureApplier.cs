@@ -27,20 +27,19 @@ public sealed class MauiCultureApplier(NavigationManager navigation) : ICultureA
         ArgumentException.ThrowIfNullOrWhiteSpace(culture);
 
         // Parity with the web endpoint, which honors only allowlisted cultures and otherwise returns the
-        // user to the same page unchanged. The pseudo locale is never reachable here: the switcher only
+        // user to the return path unchanged. The pseudo locale is never reachable here: the switcher only
         // offers it when IHostEnvironment reports Development, and a MAUI head registers no such service.
-        if (!SupportedCultures.IsSupported(culture))
+        if (SupportedCultures.IsSupported(culture))
         {
-            return Task.CompletedTask;
+            // Order is load-bearing: persist and activate BEFORE the reload, so the new culture is already
+            // the process default when the tree re-renders. ApplyToProcess deliberately sets only the thread
+            // defaults; see its remarks for why assigning CurrentUICulture here would pin the app to its
+            // startup language for the rest of the session.
+            MauiCultureStore.Save(culture);
+            MauiCultureStore.ApplyToProcess(culture);
         }
 
-        // Order is load-bearing: persist and activate BEFORE the reload, so the new culture is already
-        // the process default when the tree re-renders. ApplyToProcess deliberately sets only the thread
-        // defaults; see its remarks for why assigning CurrentUICulture here would pin the app to its
-        // startup language for the rest of the session.
-        MauiCultureStore.Save(culture);
-        MauiCultureStore.ApplyToProcess(culture);
-
+        // Always: the caller (the login page included) leaves the whole navigation to this applier.
         var target = string.IsNullOrWhiteSpace(returnPath) ? "/" : returnPath;
         navigation.NavigateTo(target, forceLoad: true);
 

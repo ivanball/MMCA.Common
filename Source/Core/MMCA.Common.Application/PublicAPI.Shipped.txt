@@ -117,6 +117,7 @@ MMCA.Common.Application.Auth.IRefreshSessionStore.FindByIdUntrackedAsync(System.
 MMCA.Common.Application.Auth.IRefreshSessionStore.FindByTokenHashAsync(string! tokenHash, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Domain.Auth.RefreshSession?>!
 MMCA.Common.Application.Auth.IRefreshSessionStore.GetAllByUserAsync(int userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<MMCA.Common.Domain.Auth.RefreshSession!>!>!
 MMCA.Common.Application.Auth.IRefreshSessionStore.GetRecentSignInsAsync(int userId, int maxSignIns, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<MMCA.Common.Application.Auth.RefreshSessionSignIn!>!>!
+MMCA.Common.Application.Auth.IRefreshSessionStore.GetSignInStartsAsync(int userId, System.Collections.Generic.IReadOnlyCollection<System.Guid>! signInIds, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyDictionary<System.Guid, System.DateTime>!>!
 MMCA.Common.Application.Auth.IRefreshSessionStore.GetUnrevokedByUserAsync(int userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<MMCA.Common.Domain.Auth.RefreshSession!>!>!
 MMCA.Common.Application.Auth.IRefreshSessionStore.GetUserIdsWithLiveSessionsAsync(System.DateTime now, int limit, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<int>!>!
 MMCA.Common.Application.Auth.IRefreshSessionStore.QueryUserIdsWithLiveSessions(System.Type! userEntityType, System.DateTime now) -> System.Linq.IQueryable<int>?
@@ -491,10 +492,6 @@ MMCA.Common.Application.Auth.Validation.SendEmailConfirmationRequestValidator
 MMCA.Common.Application.Auth.Validation.SendEmailConfirmationRequestValidator.SendEmailConfirmationRequestValidator() -> void
 MMCA.Common.Application.Auth.Validation.SendSignInLinkRequestValidator
 MMCA.Common.Application.Auth.Validation.SendSignInLinkRequestValidator.SendSignInLinkRequestValidator() -> void
-MMCA.Common.Application.Auth.Validation.SetRolePermissionsRequestValidator
-MMCA.Common.Application.Auth.Validation.SetRolePermissionsRequestValidator.SetRolePermissionsRequestValidator() -> void
-MMCA.Common.Application.Auth.Validation.SetUserRolesRequestValidator
-MMCA.Common.Application.Auth.Validation.SetUserRolesRequestValidator.SetUserRolesRequestValidator() -> void
 MMCA.Common.Application.Auth.Validation.TwoFactorCodeRequestValidator
 MMCA.Common.Application.Auth.Validation.TwoFactorCodeRequestValidator.TwoFactorCodeRequestValidator() -> void
 MMCA.Common.Application.Auth.ViewAs.IViewAsGrantStore
@@ -1132,6 +1129,7 @@ MMCA.Common.Application.ProcessManagers.IProcessTimeoutCommand<TProcessId>
 MMCA.Common.Application.ProcessManagers.IProcessTimeoutCommand<TProcessId>.ProcessId.get -> TProcessId
 MMCA.Common.Application.ProcessManagers.IProcessTimeoutScheduler
 MMCA.Common.Application.ProcessManagers.IProcessTimeoutScheduler.ArmAsync<TProcessId>(MMCA.Common.Application.ProcessManagers.IProcessTimeoutCommand<TProcessId>! timeout, System.TimeSpan after, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<System.Guid>!>!
+MMCA.Common.Application.ProcessManagers.IProcessTimeoutScheduler.ArmForAsync<TOwner, TProcessId>(MMCA.Common.Application.ProcessManagers.IProcessTimeoutCommand<TProcessId>! timeout, System.TimeSpan after, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<System.Guid>!>!
 MMCA.Common.Application.ProcessManagers.ProcessDomainEventHandlerBase<TDomainEvent, TProcess, TProcessId>
 MMCA.Common.Application.ProcessManagers.ProcessDomainEventHandlerBase<TDomainEvent, TProcess, TProcessId>.HandleAsync(TDomainEvent domainEvent, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Application.ProcessManagers.ProcessDomainEventHandlerBase<TDomainEvent, TProcess, TProcessId>.ProcessDomainEventHandlerBase(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! serviceScopeFactory) -> void

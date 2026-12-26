@@ -10,7 +10,11 @@ namespace MMCA.Common.Application.Services.Filtering;
 /// so no comparison or range operators are provided. Silently returns the unfiltered query if the
 /// value cannot be parsed as a GUID.
 /// </summary>
-internal sealed class GuidFilterStrategy : IFilterStrategy
+/// <param name="nullableColumn">
+/// Whether the column is <see cref="Nullable{T}"/>: the IN list is then built of nullable values,
+/// because <c>Contains</c> needs the list's element type to be the column's own type.
+/// </param>
+internal sealed class GuidFilterStrategy(bool nullableColumn) : IFilterStrategy
 {
     public IReadOnlySet<string> SupportedOperators { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -33,10 +37,14 @@ internal sealed class GuidFilterStrategy : IFilterStrategy
             _ => query
         };
 
-    private static IQueryable<T> ApplyIn<T>(IQueryable<T> query, string property, string value)
+    private IQueryable<T> ApplyIn<T>(IQueryable<T> query, string property, string value)
     {
         var values = FilterValueParser.ParseList(value, ParseGuid);
-        return values.Count == 0 ? query : query.Where(DynamicQueryConfig.Parameterized, $"@0.Contains({property})", values);
+        if (values.Count == 0)
+            return query;
+
+        object list = nullableColumn ? values.ConvertAll(item => (Guid?)item) : values;
+        return query.Where(DynamicQueryConfig.Parameterized, $"@0.Contains({property})", list);
     }
 
     private static Guid? ParseGuid(string s) => Guid.TryParse(s, out var g) ? g : null;

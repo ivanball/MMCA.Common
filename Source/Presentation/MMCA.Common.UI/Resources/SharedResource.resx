@@ -859,6 +859,9 @@
   <data name="Legal.Gate.AcceptFailed" xml:space="preserve">
     <value>We could not record your acceptance. Please try again.</value>
   </data>
+  <data name="Legal.Gate.SignOutFailed" xml:space="preserve">
+    <value>We could not sign you out. Please try again.</value>
+  </data>
   <data name="Http.Status" xml:space="preserve">
     <value>The request failed with HTTP status code {0}.</value>
   </data>
@@ -1251,5 +1254,26 @@
   </data>
   <data name="Auth.TwoFactor.GenericError" xml:space="preserve">
     <value>Something went wrong. Try again.</value>
+  </data>
+  <data name="Address.Line1.Empty" xml:space="preserve">
+    <value>Address Line 1 cannot be empty.</value>
+  </data>
+  <data name="Address.AddressLine1.MaxLength" xml:space="preserve">
+    <value>Address Line 1 cannot be longer than 200 characters</value>
+  </data>
+  <data name="Address.AddressLine2.MaxLength" xml:space="preserve">
+    <value>Address Line 2 cannot be longer than 200 characters</value>
+  </data>
+  <data name="Address.City.MaxLength" xml:space="preserve">
+    <value>City cannot be longer than 100 characters</value>
+  </data>
+  <data name="Address.State.MaxLength" xml:space="preserve">
+    <value>State cannot be longer than 100 characters</value>
+  </data>
+  <data name="Address.ZipCode.MaxLength" xml:space="preserve">
+    <value>Zip Code cannot be longer than 20 characters</value>
+  </data>
+  <data name="Address.Country.MaxLength" xml:space="preserve">
+    <value>Country cannot be longer than 100 characters</value>
   </data>
 </root>

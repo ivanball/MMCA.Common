@@ -26,4 +26,30 @@ public interface IProcessTimeoutScheduler
         TimeSpan after,
         CancellationToken cancellationToken = default)
         where TProcessId : notnull;
+
+    /// <summary>
+    /// Arms a timeout that belongs with <typeparamref name="TOwner"/>: the row is written to the data
+    /// source that owns <typeparamref name="TOwner"/>, in the caller's transaction, so the process change
+    /// and its timeout commit or roll back together. Use it in a host with a database per module, where
+    /// <see cref="ArmAsync"/> writes to the one configured source and so needs a second commit.
+    /// </summary>
+    /// <typeparam name="TOwner">The entity the timeout belongs with, normally the process aggregate.</typeparam>
+    /// <typeparam name="TProcessId">The process aggregate's identifier type.</typeparam>
+    /// <param name="timeout">The timeout command to schedule.</param>
+    /// <param name="after">How long from now the timeout becomes due; strictly positive.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>
+    /// The same results as <see cref="ArmAsync"/>, plus the internal command scheduler's failure for an
+    /// owner no data source is registered for.
+    /// </returns>
+    /// <remarks>
+    /// There is no default implementation: one could only ignore the owner, and the timeout would then
+    /// commit in the wrong database without a word.
+    /// </remarks>
+    Task<Result<Guid>> ArmForAsync<TOwner, TProcessId>(
+        IProcessTimeoutCommand<TProcessId> timeout,
+        TimeSpan after,
+        CancellationToken cancellationToken)
+        where TOwner : class
+        where TProcessId : notnull;
 }

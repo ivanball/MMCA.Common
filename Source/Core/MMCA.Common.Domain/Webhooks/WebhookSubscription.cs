@@ -218,6 +218,22 @@ public sealed class WebhookSubscription : AuditableBaseEntity<Guid>
         LastFailure = text.Length > LastFailureMaxLength ? text[..LastFailureMaxLength] : text;
     }
 
+    /// <summary>
+    /// Checks a definition the way <see cref="Create"/> and <see cref="Update"/> do, so a caller can
+    /// refuse a bad request before the work around them (a count, a name lookup).
+    /// </summary>
+    /// <param name="url">The target URL.</param>
+    /// <param name="description">The optional label.</param>
+    /// <param name="eventTypes">The event types to subscribe to.</param>
+    /// <param name="source">The calling member, recorded on every error.</param>
+    /// <returns>The validation errors, empty for a valid definition.</returns>
+    internal static IReadOnlyList<Error> ValidateDefinition(
+        string url,
+        string? description,
+        IReadOnlyCollection<string> eventTypes,
+        string source) =>
+        ValidateDefinition(url, description, eventTypes, source, out _, out _);
+
     private static List<Error> ValidateDefinition(
         string url,
         string? description,

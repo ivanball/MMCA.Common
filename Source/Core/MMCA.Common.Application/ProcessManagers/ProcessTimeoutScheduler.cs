@@ -5,7 +5,7 @@ namespace MMCA.Common.Application.ProcessManagers;
 
 /// <summary>
 /// Default <see cref="IProcessTimeoutScheduler"/>: one <see cref="IInternalCommandScheduler"/> call
-/// through its <c>runAt</c> overload, at the injected clock's now plus the delay, so the due instant
+/// (owner-less or owner-typed) through its <c>runAt</c> overload, at the injected clock's now plus the delay, so the due instant
 /// comes from the same clock the timeout handler later decides with.
 /// </summary>
 /// <param name="internalCommandScheduler">Writes the internal command row.</param>
@@ -26,15 +26,28 @@ public sealed class ProcessTimeoutScheduler(
     {
         ArgumentNullException.ThrowIfNull(timeout);
 
-        if (after <= TimeSpan.Zero)
-        {
-            return Task.FromResult(Result.Failure<Guid>(Error.Validation(
-                TimeoutNotInFutureCode,
-                "A process timeout must be armed for a strictly positive delay.",
-                nameof(ArmAsync),
-                nameof(after))));
-        }
-
-        return internalCommandScheduler.ScheduleAsync(timeout, timeProvider.GetUtcNow() + after, cancellationToken);
+        return after <= TimeSpan.Zero
+            ? Task.FromResult(NotInFuture(nameof(ArmAsync), nameof(after)))
+            : internalCommandScheduler.ScheduleAsync(timeout, timeProvider.GetUtcNow() + after, cancellationToken);
     }
+
+    /// <inheritdoc />
+    Task<Result<Guid>> IProcessTimeoutScheduler.ArmForAsync<TOwner, TProcessId>(
+        IProcessTimeoutCommand<TProcessId> timeout,
+        TimeSpan after,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(timeout);
+
+        return after <= TimeSpan.Zero
+            ? Task.FromResult(NotInFuture(nameof(IProcessTimeoutScheduler.ArmForAsync), nameof(after)))
+            : internalCommandScheduler.ScheduleForAsync<TOwner>(timeout, timeProvider.GetUtcNow() + after, cancellationToken);
+    }
+
+    private static Result<Guid> NotInFuture(string source, string target) =>
+        Result.Failure<Guid>(Error.Validation(
+            TimeoutNotInFutureCode,
+            "A process timeout must be armed for a strictly positive delay.",
+            source,
+            target));
 }

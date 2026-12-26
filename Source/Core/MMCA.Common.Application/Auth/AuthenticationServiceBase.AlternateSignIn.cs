@@ -78,8 +78,10 @@ public abstract partial class AuthenticationServiceBase<TUser>
     /// <inheritdoc />
     /// <remarks>
     /// <para>
-    /// Runs the app gate a password sign-in runs once the credential is proved
-    /// (<see cref="ValidateLoginCandidateAsync"/>), then mints through the same private issuance a
+    /// Runs the gates a password sign-in runs once the credential is proved, in the same order: the
+    /// app gate (<see cref="ValidateLoginCandidateAsync"/>), then the email confirmation
+    /// (<see cref="CheckEmailConfirmed"/>), since a passkey proves the authenticator and says nothing
+    /// about the mailbox. It then mints through the same private issuance a
     /// password sign-in uses (<c>IssueTokensCoreAsync</c>, the core of <see cref="IssueTokensAsync"/>),
     /// so the session, the cap and the <c>sid</c> claim are exactly a password sign-in's.
     /// </para>
@@ -87,8 +89,7 @@ public abstract partial class AuthenticationServiceBase<TUser>
     /// <b>No second-factor challenge.</b> A passkey is possession of the authenticator plus its own
     /// user verification, so it satisfies the second factor itself: the token carries
     /// <c>mfa=passkey</c>, and <see cref="RefreshTokenAsync"/> carries it across rotations like
-    /// <c>otp</c>. The email-confirmation gate is skipped as well: a passkey can only have been
-    /// registered by a signed-in account that already passed it.
+    /// <c>otp</c>.
     /// </para>
     /// </remarks>
     public async Task<Result<AuthenticationResponse>> SignInWithPasskeyAsync(
@@ -109,6 +110,12 @@ public abstract partial class AuthenticationServiceBase<TUser>
         if (candidateResult.IsFailure)
         {
             return Result.Failure<AuthenticationResponse>(candidateResult.Errors);
+        }
+
+        var confirmationResult = CheckEmailConfirmed(user);
+        if (confirmationResult.IsFailure)
+        {
+            return Result.Failure<AuthenticationResponse>(confirmationResult.Errors);
         }
 
         return await IssueTokensCoreAsync(user, AuthClaimTypes.MultiFactorMethodPasskey, ipAddress, userAgent, cancellationToken)
