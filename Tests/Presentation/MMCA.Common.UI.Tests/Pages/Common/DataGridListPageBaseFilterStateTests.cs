@@ -169,6 +169,22 @@ public sealed class DataGridListPageBaseFilterStateTests : BunitTestBase
         await act.Should().NotThrowAsync();
     }
 
+    // A page of cards at every width has no grid to reload: the menu link back to the bare route
+    // cleared the search box on a desktop and left the old results under it.
+    [Fact]
+    public async Task ASameRouteNavigation_OnADesktopPageWithNoGrid_LoadsTheCardsAgain()
+    {
+        Navigation.NavigateTo(Route + "?f:mode=mine");
+        var cut = Render<FilteredPage>();
+        cut.Instance.Mode.Should().Be("mine");
+        var before = cut.Instance.MobileDataRequests;
+
+        await cut.InvokeAsync(() => Navigation.NavigateTo(Route));
+
+        await cut.WaitForAssertionAsync(() => cut.Instance.MobileDataRequests.Should().Be(before + 1));
+        cut.Instance.Mode.Should().Be("all");
+    }
+
     // Grid column filters (Store Run 4 AI-31): saved to the URL and state, restored onto the grid.
     [Fact]
     public async Task ColumnFilter_TheUserSets_IsWrittenToTheUrlAndTheSavedState()

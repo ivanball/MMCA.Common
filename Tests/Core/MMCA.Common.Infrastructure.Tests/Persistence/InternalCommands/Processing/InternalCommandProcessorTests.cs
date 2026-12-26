@@ -161,6 +161,55 @@ public sealed class InternalCommandProcessorTests : IDisposable
         stored.ClaimedBy.Should().BeNull("an abandoned row must not stay leased");
     }
 
+    // A throttle that says "come back in an hour" is not a transient fault: retrying on the ordinary
+    // backoff spends the whole attempt budget inside the closed window. The wait is honored past the
+    // backoff ceiling (600 s here), and the longest one wins when several errors carry one.
+    [Fact]
+    public async Task Cycle_AFailureCarryingARetryAfter_ParksTheRowForThatLong()
+    {
+        var wait = TimeSpan.FromMinutes(60);
+        _log.Outcome = () => Result.Failure(
+        [
+            Error.TooManyRequests("Test.Throttled", "slow down") with { RetryAfter = TimeSpan.FromMinutes(1) },
+            Error.TooManyRequests("Test.Throttled", "slow down") with { RetryAfter = wait },
+        ]);
+        var row = Seed(new RecordingCommand("throttled"), InternalCommandTestHarness.EpochUtc);
+        var processor = CreateProcessor();
+
+        await processor.ProcessDueCommandsAsync(TestContext.Current.CancellationToken);
+
+        var stored = await ReloadAsync(row.Id);
+        stored.Attempts.Should().Be(1, "a throttled attempt is still an attempt");
+        stored.ClaimedUntil.Should().Be(InternalCommandTestHarness.EpochUtc.Add(wait));
+    }
+
+    [Fact]
+    public async Task Cycle_ARetryAfterShorterThanTheBackoff_KeepsTheBackoff()
+    {
+        _log.Outcome = () => Result.Failure(
+            Error.TooManyRequests("Test.Throttled", "slow down") with { RetryAfter = TimeSpan.FromSeconds(1) });
+        var row = Seed(new RecordingCommand("throttled"), InternalCommandTestHarness.EpochUtc);
+        var processor = CreateProcessor();
+
+        await processor.ProcessDueCommandsAsync(TestContext.Current.CancellationToken);
+
+        (await ReloadAsync(row.Id)).ClaimedUntil.Should().BeOnOrAfter(
+            InternalCommandTestHarness.EpochUtc.AddSeconds(8), "the backoff base is 10 seconds, less at most 20% jitter");
+    }
+
+    [Fact]
+    public async Task Cycle_ARetryAfterBeyondADay_IsCappedAtADay()
+    {
+        _log.Outcome = () => Result.Failure(
+            Error.TooManyRequests("Test.Throttled", "slow down") with { RetryAfter = TimeSpan.FromDays(400) });
+        var row = Seed(new RecordingCommand("throttled"), InternalCommandTestHarness.EpochUtc);
+        var processor = CreateProcessor();
+
+        await processor.ProcessDueCommandsAsync(TestContext.Current.CancellationToken);
+
+        (await ReloadAsync(row.Id)).ClaimedUntil.Should().Be(InternalCommandTestHarness.EpochUtc.AddDays(1));
+    }
+
     [Fact]
     public async Task Cycle_AHandlerThatThrowsOnItsLastAttempt_DeadLettersTheRowWithTheMessage()
     {

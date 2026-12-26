@@ -82,6 +82,23 @@ public sealed class ViewAsEndedMarkerCrossServiceTests
         (await StatusOfAViewAsRequestAsync(sales, grantId)).Should().Be(StatusCodes.Status401Unauthorized, "the marker is still there to be read");
     }
 
+    // ADR-137: the marker is the only evidence that a view was ended, so "cannot read" is not "not
+    // ended".
+    [Fact]
+    public async Task AnyView_IsRefused_WhileTheSharedStoreCannotBeRead()
+    {
+        await using var sales = BuildService("store-sales", Audience);
+        var grantId = Guid.NewGuid();
+        (await StatusOfAViewAsRequestAsync(sales, grantId)).Should().Be(StatusCodes.Status200OK, "a readable store with no marker means a live view");
+
+        _sharedRedis.ReadFault = new RedisTimeoutException(CommandFlags.None, "down", CommandStatus.Unknown);
+
+        (await StatusOfAViewAsRequestAsync(sales, grantId)).Should().Be(StatusCodes.Status401Unauthorized);
+
+        _sharedRedis.ReadFault = null;
+        (await StatusOfAViewAsRequestAsync(sales, grantId)).Should().Be(StatusCodes.Status200OK, "the view works again once the store answers");
+    }
+
     private static async Task<int> StatusOfAViewAsRequestAsync(IServiceProvider service, Guid grantId)
     {
         var context = new DefaultHttpContext
@@ -137,9 +154,12 @@ public sealed class ViewAsEndedMarkerCrossServiceTests
     {
         private readonly ConcurrentDictionary<string, byte[]> _store = new(StringComparer.Ordinal);
 
+        public Exception? ReadFault { get; set; }
+
         public byte[]? Get(string key) => _store.TryGetValue(key, out var value) ? value : null;
 
-        public Task<byte[]?> GetAsync(string key, CancellationToken token = default) => Task.FromResult(Get(key));
+        public Task<byte[]?> GetAsync(string key, CancellationToken token = default) =>
+            ReadFault is null ? Task.FromResult(Get(key)) : Task.FromException<byte[]?>(ReadFault);
 
         public void Refresh(string key)
         {

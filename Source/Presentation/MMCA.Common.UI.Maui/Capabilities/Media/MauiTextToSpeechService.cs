@@ -4,8 +4,8 @@ using MMCA.Common.UI.Services.Capabilities.Media;
 namespace MMCA.Common.UI.Maui.Capabilities.Media;
 
 /// <summary>
-/// MAUI <see cref="ITextToSpeechService"/> over <c>TextToSpeech.Default</c>. Picks the first
-/// installed voice matching the current UI culture (two-letter language match) and falls back
+/// MAUI <see cref="ITextToSpeechService"/> over <c>TextToSpeech.Default</c>. Picks the installed
+/// voice for the current UI culture (<see cref="SpeechVoiceMatch"/>) and falls back
 /// to the platform default voice — devices without an es voice still speak rather than throw.
 /// MAUI exposes no stop API, so <see cref="StopAsync"/> cancels the in-flight utterance's token.
 /// Calls are expected from the renderer dispatcher; two off-dispatcher callers racing a live
@@ -102,8 +102,7 @@ public sealed partial class MauiTextToSpeechService : ITextToSpeechService, IDis
         try
         {
             var locales = await TextToSpeech.Default.GetLocalesAsync().ConfigureAwait(false);
-            return locales.FirstOrDefault(locale =>
-                string.Equals(locale.Language, culture.TwoLetterISOLanguageName, StringComparison.OrdinalIgnoreCase));
+            return SpeechVoiceMatch.Find(locales, static locale => locale.Language, culture);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

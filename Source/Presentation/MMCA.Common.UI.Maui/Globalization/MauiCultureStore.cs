@@ -1,5 +1,6 @@
 using System.Globalization;
 using MMCA.Common.Shared.Globalization;
+using MMCA.Common.UI.Maui.Capabilities.DeviceStorage;
 
 namespace MMCA.Common.UI.Maui.Globalization;
 
@@ -26,7 +27,7 @@ internal static class MauiCultureStore
 
     /// <summary>Persists the user's explicit choice. Best-effort, mirroring the rest of the layer.</summary>
     /// <param name="culture">A culture from <c>SupportedCultures.All</c>.</param>
-    public static void Save(string culture) => Preferences.Default.Set(PreferenceKey, culture);
+    public static void Save(string culture) => DeviceSettings.TrySet(PreferenceKey, culture);
 
     /// <summary>
     /// Resolves the culture to start under, in the same precedence order the web heads get from request

@@ -1,1 +1,3 @@
 #nullable enable
+MMCA.Common.UI.Services.Diagnostics.InAppDiagnosticsOptions.CrashFilePath.get -> string?
+MMCA.Common.UI.Services.Diagnostics.InAppDiagnosticsOptions.CrashFilePath.set -> void

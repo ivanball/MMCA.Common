@@ -331,7 +331,7 @@ public sealed class ViewAsGuardMiddlewareTests
         var context = CreateContext("GET", ViewAsPrincipal(Guid.NewGuid()));
         var services = new ServiceCollection();
         services.AddSingleton(Options.Create(new ViewAsSettings { Enabled = false, HostsGrantStore = false }));
-        services.AddSingleton<ICacheService>(new SharedCache());
+        SharedCache.Register(services, new SharedCache());
         services.AddSingleton<TimeProvider>(_clock);
         await using var provider = services.BuildServiceProvider();
         context.RequestServices = provider;
@@ -437,15 +437,12 @@ public sealed class ViewAsGuardMiddlewareTests
         await sut.InvokeAsync(context, NullLogger<ViewAsGuardMiddleware>.Instance);
     }
 
-    private async Task InvokeNonStoreAsync(HttpContext context, ICacheService? cache, IViewAsService? viewAs = null)
+    private async Task InvokeNonStoreAsync(HttpContext context, SharedCache? cache, IViewAsService? viewAs = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton(Options.Create(new ViewAsSettings { Enabled = true, HostsGrantStore = false }));
         services.AddSingleton<TimeProvider>(_clock);
-        if (cache is not null)
-        {
-            services.AddSingleton(cache);
-        }
+        SharedCache.Register(services, cache);
 
         if (viewAs is not null)
         {
@@ -529,8 +526,17 @@ public sealed class ViewAsGuardMiddlewareTests
         Func<HttpContext, Task> InvokeWithoutLookupService);
 
     /// <summary>A dictionary standing in for the distributed cache every service shares.</summary>
-    private sealed class SharedCache : ICacheService
+    private sealed class SharedCache : ICacheService, ICrossServiceKeyProbe
     {
+        /// <summary>The cache a request's services resolve, or none.</summary>
+        public static void Register(IServiceCollection services, SharedCache? cache)
+        {
+            if (cache is not null)
+            {
+                services.AddSingleton<ICacheService>(cache).AddSingleton<ICrossServiceKeyProbe>(cache);
+            }
+        }
+
         public Dictionary<string, object?> Entries { get; } = new(StringComparer.Ordinal);
 
         public Exception? ReadFault { get; init; }
@@ -551,8 +557,12 @@ public sealed class ViewAsGuardMiddlewareTests
             return (Entries.ContainsKey(key), value);
         }
 
+        // As the real two-level cache: a failing store reads as a miss here, and only the probe reports it.
         public Task<T?> GetFromSharedStoreAsync<T>(string key, CancellationToken cancellationToken = default) =>
-            GetAsync<T>(key, cancellationToken);
+            ReadFault is null ? GetAsync<T>(key, cancellationToken) : Task.FromResult<T?>(default);
+
+        public Task<bool> ExistsAsync(string key, CancellationToken cancellationToken = default) =>
+            ReadFault is null ? Task.FromResult(Entries.ContainsKey(key)) : Task.FromException<bool>(ReadFault);
 
         public async Task<T> GetOrCreateAsync<T>(
             string key,

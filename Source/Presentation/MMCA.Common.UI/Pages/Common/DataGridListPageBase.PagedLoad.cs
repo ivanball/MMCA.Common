@@ -25,22 +25,16 @@ public abstract partial class DataGridListPageBase<TDto>
     /// exception used to be: the localized message goes to the toast, <see cref="LoadFailed"/>
     /// is set, and the grid renders zero rows.
     /// <para>
-    /// Overlapping calls end on the NEWEST call's result: a call superseded by a later one returns
-    /// that later call's rows and total, never its own empty cancelled page.
+    /// A call superseded by a later one returns an empty page, which the grid ignores: it cancels its
+    /// older load itself and drops whatever that load returns.
     /// </para>
     /// </remarks>
     protected Task<GridData<TDto>> LoadServerDataAsync(
         GridState<TDto> state,
         Func<Dictionary<string, (string Operator, string Value)>, int, int, string?, string?, CancellationToken, Task<Result<(IReadOnlyList<TDto> Items, int TotalItems)>>> fetchAsync,
         Action<Dictionary<string, (string Operator, string Value)>>? additionalFilters = null,
-        bool showCancelSnackbar = true)
-    {
-        // Recorded as the newest load BEFORE anything yields: the call's own reset cancels the
-        // previous load, whose continuation must already see this one as its successor.
-        var load = LoadPagedAsync(state, fetchAsync, additionalFilters, showCancelSnackbar);
-        _newestPagedLoad = load;
-        return NewestPagedResultAsync(load);
-    }
+        bool showCancelSnackbar = true) =>
+        LoadPagedAsync(state, fetchAsync, additionalFilters, showCancelSnackbar);
 
     /// <summary>
     /// Awaited by every loader of this base (<see cref="LoadServerDataAsync"/>,
@@ -132,8 +126,8 @@ public abstract partial class DataGridListPageBase<TDto>
         var pageIndex = ResolvePage(state.Page);
         var loadSource = await ResetCancellationTokenAsync();
 
-        // Superseded while the previous load was being cancelled: the newer load owns the grid, and
-        // NewestPagedResultAsync hands this call its result.
+        // Superseded while the previous load was being cancelled: the newer load owns the grid, which
+        // ignores this answer.
         if (!IsCurrentLoad(loadSource))
         {
             return EmptyGridData();
@@ -160,26 +154,6 @@ public abstract partial class DataGridListPageBase<TDto>
         }
 
         return await FetchPagedAsync(loadSource, state, pageIndex, fetchAsync, additionalFilters, showCancelSnackbar, restorePendingAtLoadStart, sortAtLoadStart);
-    }
-
-    /// <summary>
-    /// Awaits <paramref name="load"/>, then answers with the NEWEST paged load's result when a later
-    /// <see cref="LoadServerDataAsync"/> call superseded it. MudDataGrid applies whichever
-    /// <c>ServerData</c> call completes LAST, not the newest one, so a superseded load (its token
-    /// cancelled by the newer call's reset) would otherwise hand back its own empty page and
-    /// overwrite the newer rows. It waits for the newest load when that one is still in flight.
-    /// </summary>
-    /// <param name="load">The load this call started.</param>
-    private async Task<GridData<TDto>> NewestPagedResultAsync(Task<GridData<TDto>> load)
-    {
-        var data = await load;
-        while (_newestPagedLoad is { } newest && !ReferenceEquals(newest, load))
-        {
-            load = newest;
-            data = await newest;
-        }
-
-        return data;
     }
 
     /// <summary>The paged fetch behind <see cref="LoadServerDataAsync"/>, run through <see cref="RunFetchAsync{TResult}"/>.</summary>

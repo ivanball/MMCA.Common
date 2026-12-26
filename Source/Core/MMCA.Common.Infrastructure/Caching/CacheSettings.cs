@@ -45,11 +45,13 @@ public sealed class CacheSettings
     /// (<see cref="DefaultMemoryEntryLimit"/>, 100,000, by default). Past it a new entry is not
     /// stored and the oldest entries are compacted away, so a high-cardinality key set (or the
     /// entries a prefix invalidation leaves unreachable until their TTL) cannot grow the process
-    /// without bound. Ignored by the two-level cache, whose L1 the HybridCache library bounds.
+    /// without bound. Ignored by the two-level cache: its L1 has no entry limit and is kept small only
+    /// by how briefly an entry lives there.
     /// </summary>
     /// <remarks>
     /// The limit applies to a cache instance that store owns; the host's shared
-    /// <c>IMemoryCache</c> stays unlimited for the framework's other writers.
+    /// <c>IMemoryCache</c>, which also holds the L1, stays unlimited for the framework's other writers:
+    /// they set no entry size, and a limited cache throws on such an entry.
     /// </remarks>
     [Range(1, int.MaxValue)]
     public int MemoryEntryLimit { get; init; } = DefaultMemoryEntryLimit;

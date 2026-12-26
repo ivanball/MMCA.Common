@@ -1,1 +1,3 @@
 #nullable enable
+MMCA.Common.Testing.Architecture.IdempotencyConventionTestsBase.ConditionalPutActions_ShouldDeclare_IdempotencyIntent() -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.ConditionalPutActionsDeclareIdempotencyIntent(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void

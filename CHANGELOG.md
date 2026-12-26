@@ -6,6 +6,47 @@ and are the git release tags (see [the published versioning policy](https://ivan
 
 ## [Unreleased]
 
+Fixes for the problems left open by the onboarding check. One interface member changes its signature and one build gate is new; there is no migration. [UPGRADING.md](UPGRADING.md) has the map.
+
+### Breaking
+
+- **Breaking (MMCA.Common.Application):** `IRefreshSessionStore.TryRotateAsync` takes a `rotationReason` before the cancellation token. A custom store must write it.
+- **Breaking (MMCA.Common.Testing.Architecture, build gate):** every PUT action with `[SupportsIfMatch]` must carry `[Idempotent]` or `[NonIdempotent("reason")]` (`IdempotencyConventionTestsBase.ConditionalPutActions_ShouldDeclare_IdempotencyIntent`). A retry of such a PUT whose answer was lost got a conflict for a change that had been saved.
+- **Breaking (MMCA.Common.Testing.Architecture, build gate):** `RequestAuthorizationDeclarationTestsBase` also finds a request that only an abstract handler base names, and `ProtoContractTestsBase` reports a contract file deleted together with its list entry.
+- **Breaking (MMCA.Common.Testing, build gate):** `GracefulShutdownTestsBase` fails when a hosted service ignores the stop signal. It passed before, because `IHost.StopAsync` returns normally for that host.
+- **Breaking (MMCA.Common.API, behavior):** a request with an idempotency key is answered in JSON, the first time and on a replay, whatever its `Accept` header asks for.
+
+### Added
+
+- **`ICrossServiceKeyProbe.ExistsAsync(key, cancellationToken)`** (MMCA.Common.Application) says whether the shared store holds a cross-service key and throws when it cannot be read. `AddInfrastructure` registers it.
+- **`InAppDiagnosticsOptions.CrashFilePath`** (MMCA.Common.UI) keeps the last 20 crash records of the in-app log in a small file on the device, so they are in the log after a restart. Off unless the host names a file.
+- `RefreshSession.ReasonRecovered` and `RefreshSession.IsRotation(reason)` (MMCA.Common.Domain).
+- `EntityBuilderBase.Created(result)` (MMCA.Common.Testing) returns the entity of a successful factory result and throws with the factory's errors otherwise.
+- `ArchitectureRules.ConditionalPutActionsDeclareIdempotencyIntent(map)` (MMCA.Common.Testing.Architecture).
+
+### Changed
+
+- **An internal command waits as long as its error asks** (MMCA.Common.Infrastructure): `Error.RetryAfter` replaces a shorter backoff, up to one day.
+- **List filters send their values as SQL parameters** (MMCA.Common.Application): lists of ids, enumeration members and typed identifiers were written into the SQL text, one query plan per value.
+- **Error answers are JSON for a caller that accepts no JSON** (MMCA.Common.API), where they had an empty body.
+- `GetUserPreferencesQuery` declares `[AuthorizationNotRequired]` (MMCA.Common.Application).
+- The mismatch text of the CQRS contract check names type arguments, such as `Result<Int32>` (MMCA.Common.Application).
+- The unit coverage floor is 88.5 percent (68.3 before). Repository only.
+
+### Fixed
+
+- **A refresh token replaced during a lost-response recovery ends every session when it is presented later** (MMCA.Common.Application).
+- **An import can add an item to an entity that is already stored** (MMCA.Common.Infrastructure). An item with an explicit id was saved as an update of a row that did not exist.
+- **The send of a push notification checks its scope key** (MMCA.Common.Application). The request validator never ran.
+- **Error pages keep their security headers** (MMCA.Common.Aspire).
+- **A malformed name in an Apple sign-in is ignored** (MMCA.Common.API), instead of failing the sign-in.
+- **View-as keeps list filters apart** (MMCA.Common.UI): the saved filters of the tab are dropped when a view starts and when it ends. The countdown of the banner starts when the sign-in state arrives.
+- **A card list reloads when a menu link clears its search** (MMCA.Common.UI).
+- **`?culture=` decides the language of a WebAssembly page** (MMCA.Common.UI), as it does on the server.
+- **Reading aloud finds the voice of the language on iOS, Mac and Windows** (MMCA.Common.UI.Maui), where a voice is named "es-ES" and not "es".
+- **A calendar file goes to the share sheet on an Android phone with no calendar app** (MMCA.Common.UI.Maui).
+- **A device setting, language or theme that cannot be saved is logged** (MMCA.Common.UI.Maui), not thrown. The app lock switch shows what was stored (MMCA.Common.UI).
+
 ## [1.356.0] - 2026-12-25
 
 Fixes for problems found while the onboarding guide was checked against the code. A few contracts change and there is no migration. Five of the breaks are behavior the compiler does not report: [UPGRADING.md](UPGRADING.md) has the full map.

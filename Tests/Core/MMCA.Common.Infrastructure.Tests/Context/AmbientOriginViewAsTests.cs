@@ -38,7 +38,7 @@ public sealed class AmbientOriginViewAsTests
         restored.FindFirst(AuthClaimTypes.ViewAsActor)!.Value.Should().Be(StaffId);
         restored.FindFirst(AuthClaimTypes.ViewAsGrant)!.Value.Should().Be(GrantId);
         restored.HasPermissionClaim(ReportsRead).Should().BeTrue();
-        AmbientOrigin.ParsePermissions(origin.UserPermissions).Should().Equal(ReportsRead);
+        restored.FindAll(AuthClaimTypes.Permission).Should().ContainSingle();
     }
 
     [Fact]
@@ -88,8 +88,8 @@ public sealed class AmbientOriginViewAsTests
     [InlineData("{\"permissions\":[1]}")]
     [InlineData("\"reports:read\"")]
     [InlineData("not json")]
-    public void ParsePermissions_OfAMalformedValue_YieldsNothing(string stored) =>
-        AmbientOrigin.ParsePermissions(stored).Should().BeEmpty();
+    public void Restore_OfAMalformedPermissionsValue_GrantsNone(string stored) =>
+        AmbientOrigin.BuildPrincipal(7, null, stored, "Test")!.FindAll(AuthClaimTypes.Permission).Should().BeEmpty();
 
     private static Claim[] ViewAsClaims() =>
     [

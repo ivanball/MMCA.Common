@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using MMCA.Common.API.Concurrency;
 using MMCA.Common.API.Idempotency;
 using MMCA.Common.Testing.Architecture;
 
@@ -45,8 +46,34 @@ public sealed class IdempotencyFitnessTests
         var act = () => ArchitectureRules.PostActionsDeclareIdempotencyIntent(new IdempotencyTestMap());
 
         act.Should().Throw<Exception>().Which.Message.Should().NotContain(
-            nameof(AbstractFitnessControllerBase),
+            nameof(AbstractUndeclaredFitnessControllerBase),
             "an abstract base is a declaration site; its concrete subclasses are what route");
+    }
+
+    [Fact]
+    public void PutRule_FlagsAVersionedPutThatDeclaresNothing_WhereverTheVersionCheckIsDeclared()
+    {
+        var act = () => ArchitectureRules.ConditionalPutActionsDeclareIdempotencyIntent(new IdempotencyTestMap());
+
+        var message = act.Should().Throw<Exception>().Which.Message;
+        message.Should().Contain($"{nameof(PutFitnessController)}.{nameof(PutFitnessController.UndeclaredAsync)}");
+        message.Should().Contain(
+            $"{nameof(VersionedPutFitnessController)}.{nameof(VersionedPutFitnessController.UndeclaredByClassAsync)}",
+            "[SupportsIfMatch] on the controller guards every action on it");
+    }
+
+    [Fact]
+    public void PutRule_AcceptsADeclaredPut_AndIgnoresOneWithNoVersionCheck()
+    {
+        var act = () => ArchitectureRules.ConditionalPutActionsDeclareIdempotencyIntent(new IdempotencyTestMap());
+
+        var message = act.Should().Throw<Exception>().Which.Message;
+        message.Should().NotContain(nameof(PutFitnessController.DeclaredAsync));
+        message.Should().NotContain(nameof(PutFitnessController.OptedOutAsync));
+        message.Should().NotContain(
+            nameof(PutFitnessController.UnversionedAsync),
+            "a PUT with no version check can run twice with the same outcome");
+        message.Should().NotContain(nameof(UndeclaredFitnessController), "a POST belongs to the other rule");
     }
 
     private sealed class IdempotencyTestMap : ArchitectureMapBase
@@ -75,6 +102,56 @@ public sealed class IdempotencyFitnessTests
         [HttpPost("inherited")]
         [Idempotent]
         public virtual IActionResult CreateInheritedAsync() => Ok();
+    }
+
+    /// <summary>
+    /// Breaks the rule and has no concrete subclass, so only the skip of abstract types keeps it out.
+    /// </summary>
+    public abstract class AbstractUndeclaredFitnessControllerBase : ControllerBase
+    {
+        /// <summary>An undeclared create on a type that never routes.</summary>
+        /// <returns>An empty 200.</returns>
+        [HttpPost]
+        public IActionResult CreateThingAsync() => Ok();
+    }
+
+    /// <summary>PUT actions, with and without the version check and the declaration.</summary>
+    public sealed class PutFitnessController : ControllerBase
+    {
+        /// <summary>The offender: versioned, and nothing declared.</summary>
+        /// <returns>An empty 200.</returns>
+        [HttpPut("a")]
+        [SupportsIfMatch]
+        public IActionResult UndeclaredAsync() => Ok();
+
+        /// <summary>A covered update.</summary>
+        /// <returns>An empty 200.</returns>
+        [HttpPut("b")]
+        [Idempotent]
+        [SupportsIfMatch]
+        public IActionResult DeclaredAsync() => Ok();
+
+        /// <summary>An update that opted out, with a reason.</summary>
+        /// <returns>An empty 200.</returns>
+        [HttpPut("c")]
+        [NonIdempotent("Test data.")]
+        [SupportsIfMatch]
+        public IActionResult OptedOutAsync() => Ok();
+
+        /// <summary>An update with no version check.</summary>
+        /// <returns>An empty 200.</returns>
+        [HttpPut("d")]
+        public IActionResult UnversionedAsync() => Ok();
+    }
+
+    /// <summary>Declares the version check once, for the whole controller.</summary>
+    [SupportsIfMatch]
+    public sealed class VersionedPutFitnessController : ControllerBase
+    {
+        /// <summary>The offender: versioned through its controller, and nothing declared.</summary>
+        /// <returns>An empty 200.</returns>
+        [HttpPut]
+        public IActionResult UndeclaredByClassAsync() => Ok();
     }
 
     /// <summary>Inherits the base action and, with it, the base's declaration.</summary>

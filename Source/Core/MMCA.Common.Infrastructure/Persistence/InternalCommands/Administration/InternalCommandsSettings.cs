@@ -83,7 +83,8 @@ public sealed class InternalCommandsSettings
     /// Gets the ceiling, in seconds, on one retry backoff. Independent of
     /// <see cref="LeaseSeconds"/> (which is what the outbox caps its backoff at), because a job queue
     /// wants a long lease for slow handlers and a short ceiling on how long a transient failure
-    /// parks a command.
+    /// parks a command. A failure that states its own wait (<c>Error.RetryAfter</c>, a throttle for
+    /// example) is not held to it: the row waits that long, up to one day.
     /// </summary>
     [Range(1, 86400)]
     public int MaxRetryBackoffSeconds { get; init; } = 600;

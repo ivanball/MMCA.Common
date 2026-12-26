@@ -32,6 +32,48 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [Unreleased]
+
+No migration.
+
+### What the compiler finds
+
+| Old | New |
+| --- | --- |
+| a custom `IRefreshSessionStore.TryRotateAsync(presented, successor, revokedAt, cancellationToken)` | add `string rotationReason` before the token and store it as `ReasonRevoked` |
+| `reason == RefreshSession.ReasonRotated` in your own code | `RefreshSession.IsRotation(reason)` |
+
+The compiler does not find the second row. A stored session can now carry the reason `Recovered`; code that lists ended
+sessions and knows only `Rotated` would show it as one.
+
+### What nothing reports before it happens
+
+1. **Idempotency keys and formats.** An endpoint that offers XML or CSV answers JSON when the request carries a key.
+2. **Calendar files on Android.** List the calendar type under `<queries>` in the head's `AndroidManifest.xml`.
+   Android 11 and later otherwise hides the calendar apps, and every calendar file goes to the share sheet, which
+   offers none of them:
+
+   ```xml
+   <intent>
+       <action android:name="android.intent.action.VIEW" />
+       <data android:mimeType="text/calendar" />
+   </intent>
+   ```
+
+3. **Internal commands.** A failure with `Error.RetryAfter` waits that long, up to one day, and still uses one attempt.
+
+### Gates that can turn red
+
+- `ConditionalPutActions_ShouldDeclare_IdempotencyIntent` names each PUT with `[SupportsIfMatch]` and no declaration.
+  Add `[Idempotent]`, and make the client send an `Idempotency-Key` that stays the same on a retry.
+- `ReviewedUndeclaredRequests` no longer needs `GetUserPreferencesQuery`: remove the entry.
+- A request handled only by a class derived from one of your own abstract handler bases is now scanned: declare its
+  authorization.
+- `Host_StopsGracefully_FiringLifetimeEventsWithinTimeout` fails for a background service that ignores its stopping
+  token: pass the token on.
+- `ProtoContracts_ShouldNotBreak_ThePublishedContract` names the lines of a deleted contract file: restore it, or name
+  them in `AcceptedBreakingChanges` with the reason.
+
 ## [1.356.0] - 2026-12-25
 
 No migration. The compiler finds the first group. Nothing reports the second one before the host starts or a user
@@ -75,7 +117,9 @@ module's database and outside the caller's transaction.
    `AddressInvariants.*MaxLength`.
 5. **Role permissions.** A caller that sends blank names to `PUT .../{role}/permissions` drops them itself. Send an
    empty list to remove every stored grant.
-6. **Detail pages.** Put `Disabled="IsSaving"` on the Delete button of every page built on `EditableDetailPageBase`,
+6. **Account deletion.** On a lost connection, a 401 or a 404 the delete page warns that the outcome is unknown and asks
+   the person to sign in again to check. A test that expects the "failed" message there needs the new text.
+7. **Detail pages.** Put `Disabled="IsSaving"` on the Delete button of every page built on `EditableDetailPageBase`,
    and do not set `IsSaving` before you call `DeleteRecordAsync`.
 
 ### Gates that can turn red

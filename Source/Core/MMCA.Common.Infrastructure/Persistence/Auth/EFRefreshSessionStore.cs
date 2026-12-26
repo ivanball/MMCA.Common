@@ -209,7 +209,8 @@ internal sealed partial class EFRefreshSessionStore(
         sessions
             .Where(s => s.UserId == userId
                 && s.SignInId == null
-                && (s.ReasonRevoked == null || s.ReasonRevoked != RefreshSession.ReasonRotated))
+                && (s.ReasonRevoked == null
+                    || s.ReasonRevoked != RefreshSession.ReasonRotated && s.ReasonRevoked != RefreshSession.ReasonRecovered))
             .OrderByDescending(s => s.CreatedAt)
             .ThenByDescending(s => s.Id)
             .Take(maxSignIns);
@@ -334,10 +335,12 @@ internal sealed partial class EFRefreshSessionStore(
         RefreshSession presented,
         RefreshSession successor,
         DateTime revokedAt,
+        string rotationReason,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(presented);
         ArgumentNullException.ThrowIfNull(successor);
+        ArgumentException.ThrowIfNullOrWhiteSpace(rotationReason);
 
         // Resolved BEFORE the transaction opens so this session's context is one of the contexts
         // BeginTransaction enlists, rather than a late arrival.
@@ -351,7 +354,7 @@ internal sealed partial class EFRefreshSessionStore(
                     .ExecuteUpdateAsync(
                         set => set
                             .SetProperty(s => s.RevokedAt, revokedAt)
-                            .SetProperty(s => s.ReasonRevoked, RefreshSession.ReasonRotated)
+                            .SetProperty(s => s.ReasonRevoked, rotationReason)
                             .SetProperty(s => s.ReplacedByTokenHash, successor.TokenHash),
                         ct)
                     .ConfigureAwait(false) == 1;
@@ -364,7 +367,7 @@ internal sealed partial class EFRefreshSessionStore(
                 // Mirror the claim onto the tracked instance so callers see a revoked session, then
                 // accept those values as original: without it the next SaveChanges would re-issue
                 // the same UPDATE as a tracked modification.
-                presented.Revoke(revokedAt, RefreshSession.ReasonRotated, successor.TokenHash);
+                presented.Revoke(revokedAt, rotationReason, successor.TokenHash);
                 entry.OriginalValues.SetValues(entry.CurrentValues);
 
                 await Sessions.AddAsync(successor, ct).ConfigureAwait(false);

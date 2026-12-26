@@ -93,6 +93,49 @@ public sealed class PublishedProtoContractTests
         published.Contract.Should().BeEmpty();
     }
 
+    // The file, its ProtoFiles entry and its frozen lines all removed in one change: no list names it.
+    [Fact]
+    public void BuildPublished_AContractFileDeletedWithItsListEntry_IsStillPartOfThePublishedContract()
+    {
+        var repo = Directory.CreateTempSubdirectory("mmca-proto-");
+        try
+        {
+            var protos = Directory.CreateDirectory(Path.Combine(repo.FullName, "Source", "Shop.Contracts", "Protos"));
+            var proto = Path.Combine(protos.FullName, "catalog.proto");
+            File.Copy(Path.Combine(RepoRoot, CatalogProto), proto);
+            Git(repo.FullName, "init", "--quiet");
+            Git(repo.FullName, "add", "--all");
+            Git(repo.FullName, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "base");
+
+            ArchitectureRules.BuildPublishedProtoContract(repo.FullName, [], "HEAD").Contract
+                .Should().BeEmpty("the file is still there, so leaving it off the list is the other check's finding");
+
+            File.Delete(proto);
+            var published = ArchitectureRules.BuildPublishedProtoContract(repo.FullName, [], "HEAD");
+
+            published.IsAvailable.Should().BeTrue(published.UnavailableReason);
+            published.Contract.Should().Equal(FrozenContract);
+        }
+        finally
+        {
+            // Git marks its object files read-only, which blocks a plain delete on Windows.
+            foreach (var file in repo.EnumerateFiles("*", SearchOption.AllDirectories))
+            {
+                file.IsReadOnly = false;
+            }
+
+            repo.Delete(recursive: true);
+        }
+    }
+
+    private static void Git(string directory, params string[] arguments)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo("git", arguments) { WorkingDirectory = directory, UseShellExecute = false };
+        using var process = System.Diagnostics.Process.Start(start)!;
+        process.WaitForExit();
+        process.ExitCode.Should().Be(0);
+    }
+
     [Fact]
     public void FindBreaking_ReportsARemovedLine()
     {

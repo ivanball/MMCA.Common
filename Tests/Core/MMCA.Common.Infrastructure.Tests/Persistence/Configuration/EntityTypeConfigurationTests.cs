@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using MMCA.Common.Domain.Entities;
 using MMCA.Common.Infrastructure.Persistence.Configuration.EntityTypeConfiguration;
 
@@ -31,6 +32,7 @@ public sealed class EntityTypeConfigurationTests : IDisposable
         var entityType = context.Model.FindEntityType(typeof(SqliteTestEntity));
         entityType.Should().NotBeNull();
         entityType!.GetTableName().Should().Be(nameof(SqliteTestEntity));
+        entityType.FindPrimaryKey()!.Properties.Should().ContainSingle().Which.Name.Should().Be(nameof(SqliteTestEntity.Id));
     }
 
     [Fact]
@@ -46,6 +48,7 @@ public sealed class EntityTypeConfigurationTests : IDisposable
         var entityType = context.Model.FindEntityType(typeof(SqliteTestEntity));
         var idProperty = entityType!.FindProperty(nameof(SqliteTestEntity.Id));
         idProperty.Should().NotBeNull();
+        idProperty!.ValueGenerated.Should().Be(ValueGenerated.Never, "EF's own default for an integer key is to let the database number it");
     }
 
     // -- Test entity (no IdValueGenerated attribute, so ValueGeneratedNever) --

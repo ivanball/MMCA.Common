@@ -42,7 +42,7 @@ public sealed partial class AuthSessionIssuer
         }
 
         var alreadyEnded = session.IsRevoked
-            && !string.Equals(session.ReasonRevoked, RefreshSession.ReasonRotated, StringComparison.Ordinal);
+            && !RefreshSession.IsRotation(session.ReasonRevoked);
         if (alreadyEnded
             || !await refreshSessions
                 .RevokeSignInAsync(session, timeProvider.GetUtcNow().UtcDateTime, cancellationToken)

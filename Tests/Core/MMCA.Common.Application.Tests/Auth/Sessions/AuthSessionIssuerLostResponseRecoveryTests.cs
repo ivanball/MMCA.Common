@@ -46,7 +46,7 @@ public sealed class AuthSessionIssuerLostResponseRecoveryTests
 
         result.IsSuccess.Should().BeTrue("the client lost the rotation's response, which is not theft");
         result.Value!.RefreshToken.Should().Be(MintedToken);
-        successor.ReasonRevoked.Should().Be(RefreshSession.ReasonRotated, "the never-presented successor is rotated in place of the old row");
+        successor.ReasonRevoked.Should().Be(RefreshSession.ReasonRecovered, "the never-presented successor is rotated in place of the old row");
         successor.ReplacedByTokenHash.Should().Be(RefreshSession.HashToken(MintedToken));
         old.ReasonRevoked.Should().Be(RefreshSession.ReasonRotated, "the presented row keeps its original revocation");
         otherDevice.IsRevoked.Should().BeFalse("no family revocation runs for a recovered response");
@@ -65,6 +65,37 @@ public sealed class AuthSessionIssuerLostResponseRecoveryTests
 
         result.Errors.Should().ContainSingle(e => e.Code == "Auth.InvalidRefreshToken" && e.Type == ErrorType.Unauthorized);
         grandchild.ReasonRevoked.Should().Be(RefreshSession.ReasonReuseDetected, "two holders advancing one chain is the BR-206 theft signal");
+    }
+
+    // Two holders of one stolen token who take turns: each presentation lands on a token the OTHER
+    // one's recovery replaced. Without a mark on the recovered row this alternates for ever.
+    [Fact]
+    public async Task RotateAsync_WhenARecoveredTokenIsPresentedLater_RevokesTheFamily()
+    {
+        var store = new InMemoryRefreshSessionStore();
+        SeedRotatedPair(store, rotatedMinutesAgo: 10);
+        (await RotateAsync(store, RecoveryOn)).IsSuccess.Should().BeTrue("the first stale presentation is recovered");
+
+        Result<AuthenticationResponse> owner = await RotateAsync(
+            store, RecoveryOn, minted: "third-refresh", presented: SuccessorToken, at: FixedNow.AddMinutes(5));
+
+        owner.Errors.Should().ContainSingle(e => e.Code == "Auth.InvalidRefreshToken" && e.Type == ErrorType.Unauthorized);
+        store.Sessions.Should().OnlyContain(s => s.IsRevoked, "a token no client was given has a second holder");
+        store.Sessions.Should().ContainSingle(s => s.ReasonRevoked == RefreshSession.ReasonReuseDetected);
+    }
+
+    [Fact]
+    public async Task RotateAsync_WhenARecoveredTokenIsPresentedInsideTheRaceGrace_ReturnsConflict_AndKeepsTheFamily()
+    {
+        var store = new InMemoryRefreshSessionStore();
+        SeedRotatedPair(store, rotatedMinutesAgo: 10);
+        (await RotateAsync(store, RecoveryOn)).IsSuccess.Should().BeTrue();
+
+        Result<AuthenticationResponse> sibling = await RotateAsync(
+            store, RecoveryOn, minted: "third-refresh", presented: SuccessorToken, at: FixedNow.AddSeconds(3));
+
+        sibling.Errors.Should().ContainSingle().Which.Type.Should().Be(ErrorType.Conflict);
+        store.Sessions.Should().ContainSingle(s => !s.IsRevoked);
     }
 
     [Fact]
@@ -151,7 +182,9 @@ public sealed class AuthSessionIssuerLostResponseRecoveryTests
     private static Task<Result<AuthenticationResponse>> RotateAsync(
         InMemoryRefreshSessionStore store,
         RefreshSessionSettings settings,
-        string minted = MintedToken)
+        string minted = MintedToken,
+        string presented = OldToken,
+        DateTimeOffset? at = null)
     {
         var tokenService = new Mock<ITokenService>();
         tokenService.Setup(t => t.GenerateRefreshToken()).Returns(minted);
@@ -159,9 +192,9 @@ public sealed class AuthSessionIssuerLostResponseRecoveryTests
             tokenService.Object,
             store,
             Options.Create(settings),
-            new FixedTimeProvider(FixedNow));
+            new FixedTimeProvider(at ?? FixedNow));
 
-        return sut.RotateAsync(UserId, OldToken, _ => "access-1", ipAddress: null, userAgent: null, TestContext.Current.CancellationToken);
+        return sut.RotateAsync(UserId, presented, _ => "access-1", ipAddress: null, userAgent: null, TestContext.Current.CancellationToken);
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider

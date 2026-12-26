@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -10,6 +11,7 @@ using MMCA.Common.API.FeatureManagement;
 using MMCA.Common.API.Idempotency;
 using MMCA.Common.API.Localization;
 using MMCA.Common.API.Middleware;
+using MMCA.Common.API.Middleware.Errors;
 using MMCA.Common.API.Notifications;
 using MMCA.Common.API.Resources;
 using MMCA.Common.API.SessionCookies;
@@ -168,6 +170,7 @@ public static class DependencyInjection
             services.AddProblemDetails(options
                 => options.CustomizeProblemDetails = context
                 => context.ProblemDetails.Extensions.TryAdd("requestId", context.HttpContext.TraceIdentifier));
+            services.TryAddEnumerable(ServiceDescriptor.Singleton<IProblemDetailsWriter, NonJsonAcceptProblemDetailsWriter>());
             services.AddExceptionHandler<OperationCanceledExceptionHandler>();
             services.AddExceptionHandler<DbUpdateExceptionHandler>();
             services.AddExceptionHandler<ValidationExceptionHandler>();

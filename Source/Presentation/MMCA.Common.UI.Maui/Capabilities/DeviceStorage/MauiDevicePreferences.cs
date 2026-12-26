@@ -41,8 +41,9 @@ public sealed class MauiDevicePreferences : IDevicePreferences
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
-        Preferences.Default.Set(KeyPrefix + key, JsonSerializer.Serialize(value));
-        if (string.Equals(key, DevicePreferenceKeys.AppLockEnabled, StringComparison.Ordinal))
+        // The contract swallows a failed save. App lock then stays as it was, here and in the setting.
+        if (DeviceSettings.TrySet(KeyPrefix + key, JsonSerializer.Serialize(value))
+            && string.Equals(key, DevicePreferenceKeys.AppLockEnabled, StringComparison.Ordinal))
         {
             // Snapshot protection follows app lock from this write on, not from the next launch.
             AppSnapshotProtection.SetEnabled(value is true);
@@ -56,8 +57,8 @@ public sealed class MauiDevicePreferences : IDevicePreferences
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
-        Preferences.Default.Remove(KeyPrefix + key);
-        if (string.Equals(key, DevicePreferenceKeys.AppLockEnabled, StringComparison.Ordinal))
+        if (DeviceSettings.TryRemove(KeyPrefix + key)
+            && string.Equals(key, DevicePreferenceKeys.AppLockEnabled, StringComparison.Ordinal))
         {
             AppSnapshotProtection.SetEnabled(false);
         }

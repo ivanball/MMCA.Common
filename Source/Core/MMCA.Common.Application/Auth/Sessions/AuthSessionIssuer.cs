@@ -116,7 +116,14 @@ public sealed partial class AuthSessionIssuer(
             return Result.Failure<AuthenticationResponse>(sessionResult.Errors);
         }
 
-        var rotated = await RotateSessionAsync(session, userId, now, ipAddress, userAgent, cancellationToken)
+        // A session other than the one the token names is the successor a lost-response recovery rotates
+        // in its place. It is marked so: its own token never reached the client, so whoever presents
+        // that token later is a second holder.
+        var rotationReason = string.Equals(session.TokenHash, RefreshSession.HashToken(refreshToken), StringComparison.Ordinal)
+            ? RefreshSession.ReasonRotated
+            : RefreshSession.ReasonRecovered;
+
+        var rotated = await RotateSessionAsync(session, userId, now, rotationReason, ipAddress, userAgent, cancellationToken)
             .ConfigureAwait(false);
         if (!rotated.TryGetValue(out var successor))
         {
@@ -423,6 +430,7 @@ public sealed partial class AuthSessionIssuer(
         RefreshSession session,
         UserIdentifierType userId,
         DateTime now,
+        string rotationReason,
         string? ipAddress,
         string? userAgent,
         CancellationToken cancellationToken)
@@ -443,7 +451,7 @@ public sealed partial class AuthSessionIssuer(
         }
 
         var rotated = await refreshSessions
-            .TryRotateAsync(session, successor, now, cancellationToken)
+            .TryRotateAsync(session, successor, now, rotationReason, cancellationToken)
             .ConfigureAwait(false);
 
         if (!rotated)
@@ -503,7 +511,8 @@ public sealed partial class AuthSessionIssuer(
     /// <summary>
     /// Whether a revoked session was rotated less than
     /// <see cref="RefreshSessionSettings.ReuseGraceSeconds"/> ago, which makes a second presentation of
-    /// its token a rotation race rather than token reuse. Only the <c>Rotated</c> reason qualifies; a
+    /// its token a rotation race rather than token reuse. Only a rotation
+    /// (<see cref="RefreshSession.IsRotation"/>) qualifies; a
     /// row already flagged as reuse, signed out or evicted never reaches this check, because
     /// <see cref="IsReuseSignal"/> fails it alone first, however recent. A revocation
     /// stamped slightly ahead of this clock (another replica's) counts as inside the grace.
@@ -513,7 +522,7 @@ public sealed partial class AuthSessionIssuer(
         var grace = TimeSpan.FromSeconds(refreshSessionSettings.Value.ReuseGraceSeconds);
 
         return grace > TimeSpan.Zero
-            && string.Equals(session.ReasonRevoked, RefreshSession.ReasonRotated, StringComparison.Ordinal)
+            && RefreshSession.IsRotation(session.ReasonRevoked)
             && session.RevokedAt is { } revokedAt
             && now - revokedAt < grace;
     }
@@ -524,7 +533,10 @@ public sealed partial class AuthSessionIssuer(
     /// (<see cref="RefreshSessionSettings.LostResponseRecoveryMinutes"/>), the presented row was
     /// revoked as <c>Rotated</c> inside that window, and its successor belongs to the same user and is
     /// still live: a successor that was ever presented would itself be revoked, and that is exactly the
-    /// two-holders signal that must keep revoking the family. The one exception is a successor rotated
+    /// two-holders signal that must keep revoking the family. For the same reason a presented row revoked
+    /// as <c>Recovered</c> never qualifies: its token was replaced because no client had it, so without
+    /// this two holders who take turns could keep recovering each other's rotations and never be
+    /// detected. The one exception is a successor rotated
     /// within <see cref="RefreshSessionSettings.ReuseGraceSeconds"/>: a sibling request presenting the
     /// same stale token just recovered it, which is a rotation race, reported as superseded.
     /// </summary>

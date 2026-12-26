@@ -127,7 +127,7 @@ public sealed class InMemoryRefreshSessionStore : IRefreshSessionStore
 
         var legacy = own
             .Where(s => s.SignInId is null
-                && !string.Equals(s.ReasonRevoked, RefreshSession.ReasonRotated, StringComparison.Ordinal))
+                && !RefreshSession.IsRotation(s.ReasonRevoked))
             .Select(s => new RefreshSessionSignIn(s.Id, s.CreatedAt, s));
 
         IReadOnlyList<RefreshSessionSignIn> signIns =
@@ -239,17 +239,19 @@ public sealed class InMemoryRefreshSessionStore : IRefreshSessionStore
         RefreshSession presented,
         RefreshSession successor,
         DateTime revokedAt,
+        string rotationReason,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(presented);
         ArgumentNullException.ThrowIfNull(successor);
+        ArgumentException.ThrowIfNullOrWhiteSpace(rotationReason);
 
         if (RotationOutcome is not null && !RotationOutcome())
         {
             return false;
         }
 
-        if (presented.Revoke(revokedAt, RefreshSession.ReasonRotated, successor.TokenHash).IsFailure)
+        if (presented.Revoke(revokedAt, rotationReason, successor.TokenHash).IsFailure)
         {
             return false;
         }

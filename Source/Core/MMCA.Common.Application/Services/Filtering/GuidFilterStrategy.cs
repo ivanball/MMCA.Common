@@ -43,8 +43,9 @@ internal sealed class GuidFilterStrategy(bool nullableColumn) : IFilterStrategy
         if (values.Count == 0)
             return query;
 
-        object list = nullableColumn ? values.ConvertAll(item => (Guid?)item) : values;
-        return query.Where(DynamicQueryConfig.Parameterized, $"@0.Contains({property})", list);
+        return nullableColumn
+            ? query.WhereIn(property, values.ConvertAll(item => (Guid?)item))
+            : query.WhereIn(property, values);
     }
 
     private static Guid? ParseGuid(string s) => Guid.TryParse(s, out var g) ? g : null;

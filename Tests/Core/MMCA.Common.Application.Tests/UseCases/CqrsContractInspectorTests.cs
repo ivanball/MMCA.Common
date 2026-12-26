@@ -29,7 +29,9 @@ public sealed class CqrsContractInspectorTests
 
         mismatch.Describe().Should()
             .Contain("DriftedMarkedCommand").And
-            .Contain("DriftedMarkedCommandHandler");
+            .Contain("DriftedMarkedCommandHandler").And
+            .Contain("declares result type 'Result<Int32>'").And
+            .Contain("returns 'Result<String>'", "the two types differ only in their arguments");
     }
 
     [Fact]

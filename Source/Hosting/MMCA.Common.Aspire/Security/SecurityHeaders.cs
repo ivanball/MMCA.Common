@@ -8,6 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
+using Microsoft.Net.Http.Headers;
 
 namespace MMCA.Common.Aspire.Security;
 
@@ -186,17 +188,27 @@ public sealed class SecurityHeadersMiddleware
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        var headers = context.Response.Headers;
-        headers.XContentTypeOptions = "nosniff";
-        headers.XFrameOptions = _settings.FrameOptions;
-        headers["Referrer-Policy"] = IsCredentialPath(context.Request.Path)
-            ? "no-referrer"
-            : _settings.ReferrerPolicy;
-        headers["Permissions-Policy"] = _settings.PermissionsPolicy;
+        var security = ResolveHeaders(context);
+        foreach (var (name, value) in security)
+        {
+            context.Response.Headers[name] = value;
+        }
+
+        // The exception handler clears every response header before it re-executes to the error page, so
+        // the headers are put back as the response starts. Only the missing ones: a value a component
+        // downstream set on purpose stays.
+        context.Response.OnStarting(
+            static state =>
+            {
+                var (response, values) = ((HttpResponse, List<KeyValuePair<string, StringValues>>))state;
+                ApplyMissing(response.Headers, values);
+                return Task.CompletedTask;
+            },
+            (context.Response, security));
 
         if (IsCredentialPath(context.Request.Path))
         {
-            ApplyCredentialCacheHeaders(headers);
+            ApplyCredentialCacheHeaders(context.Response.Headers);
 
             // A downstream component (the Razor Components endpoint) writes its own, weaker
             // Cache-Control while it renders. Re-applying at response start settles the value last:
@@ -211,9 +223,31 @@ public sealed class SecurityHeadersMiddleware
                 context);
         }
 
+        return _next(context);
+    }
+
+    private static void ApplyMissing(IHeaderDictionary headers, List<KeyValuePair<string, StringValues>> values)
+    {
+        foreach (var (name, value) in values)
+        {
+            headers.TryAdd(name, value);
+        }
+    }
+
+    /// <summary>The headers this response must carry, resolved once per request (the CSP nonce is per request).</summary>
+    private List<KeyValuePair<string, StringValues>> ResolveHeaders(HttpContext context)
+    {
+        List<KeyValuePair<string, StringValues>> headers =
+        [
+            new(HeaderNames.XContentTypeOptions, "nosniff"),
+            new(HeaderNames.XFrameOptions, _settings.FrameOptions),
+            new("Referrer-Policy", IsCredentialPath(context.Request.Path) ? "no-referrer" : _settings.ReferrerPolicy),
+            new("Permissions-Policy", _settings.PermissionsPolicy),
+        ];
+
         if (_enableHsts)
         {
-            headers.StrictTransportSecurity = _settings.HstsValue;
+            headers.Add(new(HeaderNames.StrictTransportSecurity, _settings.HstsValue));
         }
 
         var csp = _cspPolicyProvider.GetPolicy(context);
@@ -230,17 +264,10 @@ public sealed class SecurityHeadersMiddleware
                 value = value.Replace(NoncePlaceholder, $"'nonce-{nonce}'", StringComparison.Ordinal);
             }
 
-            if (csp.Enforce)
-            {
-                headers.ContentSecurityPolicy = value;
-            }
-            else
-            {
-                headers.ContentSecurityPolicyReportOnly = value;
-            }
+            headers.Add(new(csp.Enforce ? HeaderNames.ContentSecurityPolicy : HeaderNames.ContentSecurityPolicyReportOnly, value));
         }
 
-        return _next(context);
+        return headers;
     }
 
     private static void ApplyCredentialCacheHeaders(IHeaderDictionary headers)

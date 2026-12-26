@@ -1,3 +1,5 @@
+using MMCA.Common.Shared.Abstractions;
+
 namespace MMCA.Common.Testing.Builders;
 
 /// <summary>
@@ -15,4 +17,21 @@ public abstract class EntityBuilderBase<TBuilder, TEntity>
     /// </summary>
     /// <returns>The fully constructed entity.</returns>
     public abstract TEntity Build();
+
+    /// <summary>
+    /// Returns the entity of a successful factory result. For a refused one it throws with the
+    /// factory's own errors, so a test with invalid builder values fails where the entity is built.
+    /// </summary>
+    /// <param name="result">What the entity's factory method returned.</param>
+    /// <returns>The created entity.</returns>
+    protected static TEntity Created(Result<TEntity> result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        return result is { IsSuccess: true, Value: { } entity }
+            ? entity
+            : throw new InvalidOperationException(
+                $"The {typeof(TEntity).Name} factory refused the builder's values: "
+                + string.Join("; ", result.Errors.Select(error => $"{error.Code}: {error.Message}")));
+    }
 }

@@ -59,7 +59,13 @@
             return;
         }
 
-        _enabled = enabled;
         await Preferences.SetAsync(DevicePreferenceKeys.AppLockEnabled, enabled);
+
+        // A failed save is swallowed, and the switch must not promise a lock that is not there.
+        _enabled = await Preferences.GetAsync(DevicePreferenceKeys.AppLockEnabled, false);
+        if (_enabled != enabled)
+        {
+            _switchKey++;
+        }
     }
 }

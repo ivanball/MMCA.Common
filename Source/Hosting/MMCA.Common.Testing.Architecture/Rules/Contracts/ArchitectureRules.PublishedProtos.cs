@@ -95,7 +95,9 @@ public static partial class ArchitectureRules
 
     /// <summary>
     /// Builds the contract the given <c>.proto</c> files had at the merge base of
-    /// <paramref name="publishedRef"/> and <c>HEAD</c>, read through <c>git</c>.
+    /// <paramref name="publishedRef"/> and <c>HEAD</c>, read through <c>git</c>. A <c>*.Contracts</c>
+    /// project's <c>.proto</c> that existed there and is gone from the working tree counts too, named or
+    /// not: deleting the file and its list entry together would otherwise hide the removal.
     /// </summary>
     /// <param name="repoRoot">The repository root (the git working tree).</param>
     /// <param name="protoRelativePaths">The pinned <c>.proto</c> files, relative to the repo root.</param>
@@ -130,10 +132,24 @@ public static partial class ArchitectureRules
         }
 
         var commit = mergeBase.Output.Trim();
-        var lines = new List<string>();
-        foreach (var path in protoRelativePaths)
+        var listed = RunGit(repoRoot, "ls-tree", "-r", "--name-only", commit, "--", "Source");
+        if (listed.ExitCode != 0)
         {
-            var normalized = path.Replace('\\', '/');
+            return PublishedProtoContract.Unavailable(
+                publishedRef,
+                $"git could not list the files at {commit} ({listed.Detail()})");
+        }
+
+        // A contract file deleted together with its list entry is named by nobody any more, so the base
+        // is asked for it.
+        var deleted = listed.Output
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(IsContractsProto)
+            .Where(path => !File.Exists(Path.Combine(repoRoot, path)));
+
+        var lines = new List<string>();
+        foreach (var normalized in protoRelativePaths.Select(path => path.Replace('\\', '/')).Union(deleted, StringComparer.Ordinal))
+        {
             var exists = RunGit(repoRoot, "cat-file", "-e", $"{commit}:{normalized}");
             if (exists.ExitCode != 0)
             {

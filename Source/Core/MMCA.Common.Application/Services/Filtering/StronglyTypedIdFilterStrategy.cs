@@ -42,8 +42,8 @@ internal sealed class StronglyTypedIdFilterStrategy<TSelf, TValue>(bool nullable
     public IQueryable<T> Apply<T>(IQueryable<T> query, string property, string op, string value)
         => op switch
         {
-            "EQUALS" when TryParse(value, out var id) => query.Where(DynamicQueryConfig.Parameterized, $"{property} == @0", id),
-            "NOT EQUALS" when TryParse(value, out var id) => query.Where(DynamicQueryConfig.Parameterized, $"{property} != @0", id),
+            "EQUALS" when TryParse(value, out var id) => query.WhereCompared(property, "==", id),
+            "NOT EQUALS" when TryParse(value, out var id) => query.WhereCompared(property, "!=", id),
             "IS EMPTY" => query.Where(DynamicQueryConfig.Parameterized, $"{property} == null"),
             "IS NOT EMPTY" => query.Where(DynamicQueryConfig.Parameterized, $"{property} != null"),
             "IN" => ApplyIn(query, property, value),
@@ -59,8 +59,9 @@ internal sealed class StronglyTypedIdFilterStrategy<TSelf, TValue>(bool nullable
         if (values.Count == 0)
             return query;
 
-        object list = nullableColumn ? values.ConvertAll(item => (TSelf?)item) : values;
-        return query.Where(DynamicQueryConfig.Parameterized, $"@0.Contains({property})", list);
+        return nullableColumn
+            ? query.WhereIn(property, values.ConvertAll(item => (TSelf?)item))
+            : query.WhereIn(property, values);
     }
 
     private static TSelf? ParseIdentifier(string candidate)

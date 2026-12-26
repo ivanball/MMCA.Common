@@ -37,8 +37,10 @@ public sealed class EFRefreshSessionStoreRotationTests
 
     private static readonly DateTime Now = new(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
 
-    [Fact]
-    public async Task TryRotateAsync_WhenTheRowIsStillLive_ClaimsItAndPersistsTheSuccessor()
+    [Theory]
+    [InlineData(RefreshSession.ReasonRotated)]
+    [InlineData(RefreshSession.ReasonRecovered)]
+    public async Task TryRotateAsync_WhenTheRowIsStillLive_ClaimsItAndPersistsTheSuccessor(string rotationReason)
     {
         await using var harness = await RotationHarness.CreateAsync();
         RefreshSession seeded = await harness.SeedAsync("presented");
@@ -47,11 +49,11 @@ public sealed class EFRefreshSessionStoreRotationTests
         RefreshSession presented = (await writer.Store.FindByTokenHashAsync(seeded.TokenHash, CancellationToken.None))!;
         RefreshSession successor = NewSession("successor");
 
-        var claimed = await writer.Store.TryRotateAsync(presented, successor, Now, CancellationToken.None);
+        var claimed = await writer.Store.TryRotateAsync(presented, successor, Now, rotationReason, CancellationToken.None);
 
         claimed.Should().BeTrue();
         presented.IsRevoked.Should().BeTrue("the tracked instance mirrors the row the claim just wrote");
-        presented.ReasonRevoked.Should().Be(RefreshSession.ReasonRotated);
+        presented.ReasonRevoked.Should().Be(rotationReason);
         presented.ReplacedByTokenHash.Should().Be(successor.TokenHash);
         writer.Context.ChangeTracker.HasChanges().Should().BeFalse(
             "the claim was written by the conditional UPDATE, so the tracked row must not be re-issued as a modification");
@@ -79,9 +81,9 @@ public sealed class EFRefreshSessionStoreRotationTests
         RefreshSession losersSuccessor = NewSession("loser-successor");
 
         var winnerClaimed = await winner.Store.TryRotateAsync(
-            winnersCopy, winnersSuccessor, Now, CancellationToken.None);
+            winnersCopy, winnersSuccessor, Now, RefreshSession.ReasonRotated, CancellationToken.None);
         var loserClaimed = await loser.Store.TryRotateAsync(
-            losersCopy, losersSuccessor, Now.AddSeconds(1), CancellationToken.None);
+            losersCopy, losersSuccessor, Now.AddSeconds(1), RefreshSession.ReasonRotated, CancellationToken.None);
 
         winnerClaimed.Should().BeTrue();
         loserClaimed.Should().BeFalse(
@@ -109,7 +111,7 @@ public sealed class EFRefreshSessionStoreRotationTests
         RefreshSession presented = (await writer.Store.FindByTokenHashAsync(seeded.TokenHash, CancellationToken.None))!;
         RefreshSession successor = presented.CreateSuccessor("successor", Now.AddMinutes(15), Now.AddDays(7)).Value!;
 
-        (await writer.Store.TryRotateAsync(presented, successor, Now.AddMinutes(15), CancellationToken.None)).Should().BeTrue();
+        (await writer.Store.TryRotateAsync(presented, successor, Now.AddMinutes(15), RefreshSession.ReasonRotated, CancellationToken.None)).Should().BeTrue();
 
         RefreshSession[] rows = await harness.ReadAllAsync();
         rows.Should().HaveCount(2).And.OnlyContain(r => r.SignInId == seeded.Id);
@@ -152,7 +154,7 @@ public sealed class EFRefreshSessionStoreRotationTests
             Participant device = harness.NewParticipant();
             RefreshSession live = (await device.Store.FindByTokenHashAsync(phone[^1].TokenHash, CancellationToken.None))!;
             RefreshSession successor = live.CreateSuccessor("phone-renewed", Now, Now.AddDays(7)).Value!;
-            (await device.Store.TryRotateAsync(live, successor, Now, CancellationToken.None)).Should().BeTrue();
+            (await device.Store.TryRotateAsync(live, successor, Now, RefreshSession.ReasonRotated, CancellationToken.None)).Should().BeTrue();
         });
         AuthSessionIssuer issuer = NewIssuer(harness.NewParticipant(renewal));
 
@@ -173,8 +175,10 @@ public sealed class EFRefreshSessionStoreRotationTests
         var chain = RotationChain(OwnerId, "owner", Now, rows: 120);
         var legacyRotated = Legacy(OwnerId, "legacy-rotated", Now.AddDays(-3));
         legacyRotated.Revoke(Now.AddDays(-2), RefreshSession.ReasonRotated, RefreshSession.HashToken("legacy-live"));
+        var legacyRecovered = Legacy(OwnerId, "legacy-recovered", Now.AddDays(-4));
+        legacyRecovered.Revoke(Now.AddDays(-3), RefreshSession.ReasonRecovered, RefreshSession.HashToken("legacy-rotated"));
         var legacyLive = Legacy(OwnerId, "legacy-live", Now.AddDays(-2));
-        await harness.SeedAllAsync([.. chain, legacyRotated, legacyLive, .. RotationChain(7, "other", Now, rows: 3)]);
+        await harness.SeedAllAsync([.. chain, legacyRotated, legacyRecovered, legacyLive, .. RotationChain(7, "other", Now, rows: 3)]);
 
         var counter = new QueryCounter();
         Participant reader = harness.NewParticipant(counter);

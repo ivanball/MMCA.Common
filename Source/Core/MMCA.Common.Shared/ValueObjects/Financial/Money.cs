@@ -214,12 +214,6 @@ public sealed record Money : ValueObject, IJsonOnDeserialized
     /// <returns>A zero <see cref="Money"/> in the given currency.</returns>
     public static Money Zero(Currency currency) => new(0, currency);
 
-    /// <summary>
-    /// Creates a <see cref="Money"/> without currency validation, for callers inside this assembly
-    /// only (no <c>InternalsVisibleTo</c> exposes it).
-    /// </summary>
-    internal static Money CreateUnsafe(decimal amount, Currency currency) => new(amount, currency);
-
     /// <summary>Determines whether this money value is zero in its currency.</summary>
     /// <returns><see langword="true"/> if the amount equals zero for this currency.</returns>
     public bool IsZero() => this == Zero(Currency);

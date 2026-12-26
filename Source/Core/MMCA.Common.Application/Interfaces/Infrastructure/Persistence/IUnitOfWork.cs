@@ -46,7 +46,9 @@ public interface IUnitOfWork : IDisposable, IAsyncDisposable
     /// Signals that the next <see cref="SaveChangesAsync"/> may include entities that carry
     /// explicit values for store-generated keys (e.g., rows imported from an external system).
     /// On an engine that refuses such a value unless it is switched on per table, the save
-    /// pipeline does that around those inserts; on every other engine the save runs unchanged.
+    /// pipeline does that around those inserts; on every other engine the inserts need no switch.
+    /// On every engine, such an entity that was never stored is inserted even when it was only added to
+    /// the collection of an already stored parent.
     /// The flag is automatically cleared after the save completes.
     /// </summary>
     void RequestExplicitKeyInsert();

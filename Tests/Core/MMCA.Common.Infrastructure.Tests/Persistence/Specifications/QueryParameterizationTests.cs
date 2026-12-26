@@ -12,6 +12,7 @@ using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.Interceptors;
 using MMCA.Common.Infrastructure.Persistence.Outbox.Processing;
 using MMCA.Common.Infrastructure.Tests.TestDoubles;
+using MMCA.Common.Shared.Identifiers;
 using Moq;
 
 namespace MMCA.Common.Infrastructure.Tests.Persistence.Specifications;
@@ -84,6 +85,62 @@ public sealed class QueryParameterizationTests : IDisposable
         second.Should().Be(first, "distinct filter values must not produce distinct SQL text");
     }
 
+    // A list, an enumeration member and a typed identifier are not primitives, and dynamic LINQ leaves
+    // those as constants even with its parameter flag on.
+    [Theory]
+    [InlineData("Price", "IN", "10,20", "30,40")]
+    [InlineData("Discount", "IN", "10,20", "30,40")]
+    [InlineData("Name", "IN", "Widget,Gadget", "Bolt,Nut")]
+    [InlineData("AddedOn", "IN", "2026-01-01,2026-01-02", "2026-02-01,2026-02-02")]
+    [InlineData("ExternalId", "IN", "11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222")]
+    [InlineData("State", "EQUALS", "Active", "Retired")]
+    [InlineData("State", "NOT EQUALS", "Active", "Retired")]
+    [InlineData("State", "IN", "Active", "Retired")]
+    [InlineData("StateText", "EQUALS", "Active", "Retired")]
+    [InlineData("StateText", "IN", "Active", "Retired")]
+    [InlineData("OptionalState", "EQUALS", "Active", "Retired")]
+    [InlineData("OptionalState", "IN", "Active", "Retired")]
+    [InlineData("SupplierId", "EQUALS", "7", "8")]
+    [InlineData("SupplierId", "IN", "7,8", "9,10")]
+    public void TwoSetsOfValues_ProduceIdenticalSql(string property, string op, string value, string otherValue)
+    {
+        var first = FilteredSql(property, op, value);
+        var second = FilteredSql(property, op, otherValue);
+
+        second.Should().Be(first, "each new value would otherwise make the database build a new plan");
+        first.Should().MatchRegex(@"\B@\w+");
+    }
+
+    // The same filters against rows: the parameter must carry the value, whatever the column's storage.
+    [Theory]
+    [InlineData("Price", "IN", "10,20", "1,2")]
+    [InlineData("Discount", "IN", "5", "1")]
+    [InlineData("Name", "IN", "Widget,Bolt", "1,3")]
+    [InlineData("State", "EQUALS", "active", "1,3")]
+    [InlineData("State", "NOT EQUALS", "Active", "2")]
+    [InlineData("StateText", "EQUALS", "Retired", "2")]
+    [InlineData("StateText", "IN", "Active,Retired", "1,2,3")]
+    [InlineData("OptionalState", "EQUALS", "Retired", "2")]
+    [InlineData("OptionalState", "IN", "Active,Retired", "1,2")]
+    [InlineData("SupplierId", "EQUALS", "7", "1,3")]
+    [InlineData("SupplierId", "IN", "7,8", "1,2,3")]
+    public async Task ParameterizedFilters_ReturnTheMatchingRows(string property, string op, string value, string expectedIds)
+    {
+        _dbContext.Products.AddRange(
+            new Product { Id = 1, Name = "Widget", Price = 10, Discount = 5, State = ProductState.Active, StateText = ProductState.Active, OptionalState = ProductState.Active, SupplierId = new SupplierId(7) },
+            new Product { Id = 2, Name = "Gadget", Price = 20, Discount = null, State = ProductState.Retired, StateText = ProductState.Retired, OptionalState = ProductState.Retired, SupplierId = new SupplierId(8) },
+            new Product { Id = 3, Name = "Bolt", Price = 30, Discount = 9, State = ProductState.Active, StateText = ProductState.Active, OptionalState = null, SupplierId = new SupplierId(7) });
+        await _dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var ids = await QueryFilterService
+            .ApplyFilters(_dbContext.Products.AsNoTracking(), new Dictionary<string, (string, string)> { [property] = (op, value) }, EmptyMap, fieldContract: null)
+            .OrderBy(product => product.Id)
+            .Select(product => product.Id)
+            .ToListAsync(TestContext.Current.CancellationToken);
+
+        string.Join(',', ids).Should().Be(expectedIds);
+    }
+
     [Fact]
     public void Sorting_DoesNotInlineTheSortColumnAsAValue()
     {
@@ -101,6 +158,32 @@ public sealed class QueryParameterizationTests : IDisposable
         public string Name { get; set; } = string.Empty;
 
         public int Price { get; set; }
+
+        public int? Discount { get; set; }
+
+        public DateTime AddedOn { get; set; }
+
+        public Guid ExternalId { get; set; }
+
+        public ProductState State { get; set; }
+
+        public ProductState StateText { get; set; }
+
+        public ProductState? OptionalState { get; set; }
+
+        public SupplierId SupplierId { get; set; }
+    }
+
+    public enum ProductState
+    {
+        None = 0,
+        Active = 1,
+        Retired = 2,
+    }
+
+    public readonly record struct SupplierId(int Value) : IStronglyTypedId<SupplierId, int>
+    {
+        public static SupplierId From(int value) => new(value);
     }
 
     public sealed class QueryShapeTestDbContext : ApplicationDbContext
@@ -140,6 +223,8 @@ public sealed class QueryParameterizationTests : IDisposable
                 e.Property(x => x.Id).ValueGeneratedNever();
                 e.Property(x => x.Name);
                 e.Property(x => x.Price);
+                e.Property(x => x.StateText).HasConversion<string>();
+                e.Property(x => x.SupplierId).HasConversion(id => id.Value, value => new SupplierId(value));
                 e.Property(x => x.RowVersion).IsConcurrencyToken();
             });
     }

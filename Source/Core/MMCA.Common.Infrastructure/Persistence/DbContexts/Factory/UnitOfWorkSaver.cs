@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
+using MMCA.Common.Domain.Interfaces;
 using MMCA.Common.Infrastructure.Persistence.DataSources.Engines;
 using MMCA.Common.Infrastructure.Persistence.Interceptors;
 
@@ -47,6 +48,9 @@ internal sealed class UnitOfWorkSaver(ScopedContextSet contexts, ICurrentUserSer
         {
             saved.Add(context);
 
+            if (explicitKeyInsertRequested)
+                MarkNeverStoredChildrenAsAdded(context);
+
             result += explicitKeyInsertRequested && context.Engine.ExplicitKeyInsert is { } dialect
                 ? await SaveWithExplicitKeyInsertAsync(context, dialect, cancellationToken).ConfigureAwait(false)
                 : await context.SaveChangesAsync(currentUserService.UserId, cancellationToken).ConfigureAwait(false);
@@ -81,6 +85,32 @@ internal sealed class UnitOfWorkSaver(ScopedContextSet contexts, ICurrentUserSer
         foreach (var (_, context) in contexts.SnapshotInWriteOrder())
             result += context.SaveChanges(currentUserService.UserId);
         return result;
+    }
+
+    /// <summary>
+    /// Marks as Added every tracked entity whose store-generated key was set by the import but which no
+    /// store ever wrote.
+    /// </summary>
+    /// <remarks>
+    /// A child added to the collection of an already stored parent is found by change detection, and EF
+    /// reads a set value on a store-generated key as "this row exists": it tracks the child as Modified
+    /// and the save updates zero rows. The row version tells the two apart: every stored row has one, and
+    /// an entity built in memory has none. An engine without a row version (Cosmos) never generates a
+    /// key either, so it has nothing to correct.
+    /// </remarks>
+    /// <param name="context">The context about to be saved.</param>
+    private static void MarkNeverStoredChildrenAsAdded(ApplicationDbContext context)
+    {
+        // Materialized first: changing a state while the tracker is enumerated is not supported.
+        var neverStored = context.ChangeTracker.Entries<IRowVersioned>()
+            .Where(entry => entry.State is EntityState.Modified or EntityState.Unchanged
+                && entry.Entity.RowVersion.Length == 0
+                && entry.Metadata.FindProperty(nameof(IRowVersioned.RowVersion)) is { IsConcurrencyToken: true }
+                && entry.Metadata.FindPrimaryKey() is { Properties: [{ ValueGenerated: ValueGenerated.OnAdd }] })
+            .ToList();
+
+        foreach (var entry in neverStored)
+            entry.State = EntityState.Added;
     }
 
     /// <summary>
