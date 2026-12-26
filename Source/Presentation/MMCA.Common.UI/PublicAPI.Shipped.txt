@@ -1718,6 +1718,8 @@ MMCA.Common.UI.Services.Diagnostics.DependencyInjection.extension(Microsoft.Exte
 MMCA.Common.UI.Services.Diagnostics.InAppDiagnosticsOptions
 MMCA.Common.UI.Services.Diagnostics.InAppDiagnosticsOptions.Capacity.get -> int
 MMCA.Common.UI.Services.Diagnostics.InAppDiagnosticsOptions.Capacity.set -> void
+MMCA.Common.UI.Services.Diagnostics.InAppDiagnosticsOptions.CrashFilePath.get -> string?
+MMCA.Common.UI.Services.Diagnostics.InAppDiagnosticsOptions.CrashFilePath.set -> void
 MMCA.Common.UI.Services.Diagnostics.InAppDiagnosticsOptions.InAppDiagnosticsOptions() -> void
 MMCA.Common.UI.Services.Diagnostics.InAppDiagnosticsOptions.MinimumLevel.get -> Microsoft.Extensions.Logging.LogLevel
 MMCA.Common.UI.Services.Diagnostics.InAppDiagnosticsOptions.MinimumLevel.set -> void

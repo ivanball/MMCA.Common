@@ -183,7 +183,7 @@ MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.SaveCount.get -> int
 MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.Seed(MMCA.Common.Domain.Auth.RefreshSession! session) -> void
 MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.SeedLive(int userId, string! token, System.DateTime createdAt, System.DateTime expiresAt) -> MMCA.Common.Domain.Auth.RefreshSession!
 MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.Sessions.get -> System.Collections.Generic.IReadOnlyList<MMCA.Common.Domain.Auth.RefreshSession!>!
-MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.TryRotateAsync(MMCA.Common.Domain.Auth.RefreshSession! presented, MMCA.Common.Domain.Auth.RefreshSession! successor, System.DateTime revokedAt, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.TryRotateAsync(MMCA.Common.Domain.Auth.RefreshSession! presented, MMCA.Common.Domain.Auth.RefreshSession! successor, System.DateTime revokedAt, string! rotationReason, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 MMCA.Common.Testing.Support.InMemoryViewAsGrantStore
 MMCA.Common.Testing.Support.InMemoryViewAsGrantStore.AddAsync(MMCA.Common.Domain.Auth.ViewAsGrant! grant, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.Testing.Support.InMemoryViewAsGrantStore.DeleteIssuedBeforeAsync(System.DateTime cutoff, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
@@ -261,6 +261,7 @@ override MMCA.Common.Testing.Fixtures.CrossServiceDataSource.GetHashCode() -> in
 override MMCA.Common.Testing.Fixtures.CrossServiceDataSource.ToString() -> string!
 override MMCA.Common.Testing.Fixtures.ProductionHostApplicationFactory<TEntryPoint>.CreateHost(Microsoft.Extensions.Hosting.IHostBuilder! builder) -> Microsoft.Extensions.Hosting.IHost!
 override sealed MMCA.Common.Testing.Fixtures.ServiceHostTestFactory<TProgram>.ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder! builder) -> void
+static MMCA.Common.Testing.Builders.EntityBuilderBase<TBuilder, TEntity>.Created(MMCA.Common.Shared.Abstractions.Result<TEntity>! result) -> TEntity
 static MMCA.Common.Testing.Conformance.OpenApiBreakingChange.operator !=(MMCA.Common.Testing.Conformance.OpenApiBreakingChange? left, MMCA.Common.Testing.Conformance.OpenApiBreakingChange? right) -> bool
 static MMCA.Common.Testing.Conformance.OpenApiBreakingChange.operator ==(MMCA.Common.Testing.Conformance.OpenApiBreakingChange? left, MMCA.Common.Testing.Conformance.OpenApiBreakingChange? right) -> bool
 static MMCA.Common.Testing.Conformance.OpenApiBreakingChangeDetector.Detect(string! baselineJson, string! liveJson) -> System.Collections.Generic.IReadOnlyList<MMCA.Common.Testing.Conformance.OpenApiBreakingChange!>!

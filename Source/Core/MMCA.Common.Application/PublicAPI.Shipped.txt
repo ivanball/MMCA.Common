@@ -123,7 +123,7 @@ MMCA.Common.Application.Auth.IRefreshSessionStore.GetUserIdsWithLiveSessionsAsyn
 MMCA.Common.Application.Auth.IRefreshSessionStore.QueryUserIdsWithLiveSessions(System.Type! userEntityType, System.DateTime now) -> System.Linq.IQueryable<int>?
 MMCA.Common.Application.Auth.IRefreshSessionStore.RevokeSignInAsync(MMCA.Common.Domain.Auth.RefreshSession! session, System.DateTime revokedAt, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 MMCA.Common.Application.Auth.IRefreshSessionStore.SaveChangesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
-MMCA.Common.Application.Auth.IRefreshSessionStore.TryRotateAsync(MMCA.Common.Domain.Auth.RefreshSession! presented, MMCA.Common.Domain.Auth.RefreshSession! successor, System.DateTime revokedAt, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.Application.Auth.IRefreshSessionStore.TryRotateAsync(MMCA.Common.Domain.Auth.RefreshSession! presented, MMCA.Common.Domain.Auth.RefreshSession! successor, System.DateTime revokedAt, string! rotationReason, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 MMCA.Common.Application.Auth.Legal.ILegalAcceptanceService
 MMCA.Common.Application.Auth.Legal.ILegalAcceptanceService.AcceptForCurrentUserAsync(int currentUserId, string! version, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Legal.LegalAcceptanceDTO!>!>!
 MMCA.Common.Application.Auth.Legal.ILegalAcceptanceService.GetForCurrentUserAsync(int currentUserId, string! currentVersion, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Legal.LegalAcceptanceDTO!>!>!
@@ -643,6 +643,8 @@ MMCA.Common.Application.Interfaces.ICounterStore
 MMCA.Common.Application.Interfaces.ICounterStore.GetAsync(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!
 MMCA.Common.Application.Interfaces.ICounterStore.IncrementAsync(string! key, System.TimeSpan window, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!
 MMCA.Common.Application.Interfaces.ICounterStore.ResetAsync(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MMCA.Common.Application.Interfaces.ICrossServiceKeyProbe
+MMCA.Common.Application.Interfaces.ICrossServiceKeyProbe.ExistsAsync(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 MMCA.Common.Application.Interfaces.IDistributedLock
 MMCA.Common.Application.Interfaces.IDistributedLock.TryAcquireAsync(string! key, System.TimeSpan ttl, System.TimeSpan wait, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.IAsyncDisposable?>!
 MMCA.Common.Application.Interfaces.IEntityCacheInvalidator

@@ -4,7 +4,7 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
-## [Unreleased]
+## [1.357.0] - 2026-12-26
 
 Fixes for the problems left open by the onboarding check. One interface member changes its signature and one build gate is new; there is no migration. [UPGRADING.md](UPGRADING.md) has the map.
 

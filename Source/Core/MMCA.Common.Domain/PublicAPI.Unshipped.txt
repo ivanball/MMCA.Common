@@ -1,3 +1,1 @@
 #nullable enable
-const MMCA.Common.Domain.Auth.RefreshSession.ReasonRecovered = "Recovered" -> string!
-static MMCA.Common.Domain.Auth.RefreshSession.IsRotation(string? reasonRevoked) -> bool

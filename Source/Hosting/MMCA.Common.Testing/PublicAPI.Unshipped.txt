@@ -1,4 +1,1 @@
 #nullable enable
-*REMOVED*MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.TryRotateAsync(MMCA.Common.Domain.Auth.RefreshSession! presented, MMCA.Common.Domain.Auth.RefreshSession! successor, System.DateTime revokedAt, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
-MMCA.Common.Testing.Support.InMemoryRefreshSessionStore.TryRotateAsync(MMCA.Common.Domain.Auth.RefreshSession! presented, MMCA.Common.Domain.Auth.RefreshSession! successor, System.DateTime revokedAt, string! rotationReason, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
-static MMCA.Common.Testing.Builders.EntityBuilderBase<TBuilder, TEntity>.Created(MMCA.Common.Shared.Abstractions.Result<TEntity>! result) -> TEntity

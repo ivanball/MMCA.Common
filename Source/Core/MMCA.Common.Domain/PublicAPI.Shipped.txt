@@ -363,6 +363,7 @@ const MMCA.Common.Domain.Auth.PermissionGrant.RoleMaxLength = 64 -> int
 const MMCA.Common.Domain.Auth.RefreshSession.DeviceFieldMaxLength = 256 -> int
 const MMCA.Common.Domain.Auth.RefreshSession.IpAddressMaxLength = 45 -> int
 const MMCA.Common.Domain.Auth.RefreshSession.ReasonAccountDeleted = "AccountDeleted" -> string!
+const MMCA.Common.Domain.Auth.RefreshSession.ReasonRecovered = "Recovered" -> string!
 const MMCA.Common.Domain.Auth.RefreshSession.ReasonReuseDetected = "ReuseDetected" -> string!
 const MMCA.Common.Domain.Auth.RefreshSession.ReasonRevokedMaxLength = 64 -> int
 const MMCA.Common.Domain.Auth.RefreshSession.ReasonRotated = "Rotated" -> string!
@@ -442,6 +443,7 @@ static MMCA.Common.Domain.Auth.PasskeyCredential.IsSignCountAcceptable(long stor
 static MMCA.Common.Domain.Auth.PermissionGrant.Create(string! role, string! permission, System.DateTime grantedAt, string? grantedBy = null) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Domain.Auth.PermissionGrant!>!
 static MMCA.Common.Domain.Auth.RefreshSession.Create(int userId, string! refreshToken, System.DateTime createdAt, System.DateTime expiresAt, string? ipAddress = null, string? userAgent = null) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Domain.Auth.RefreshSession!>!
 static MMCA.Common.Domain.Auth.RefreshSession.HashToken(string! refreshToken) -> string!
+static MMCA.Common.Domain.Auth.RefreshSession.IsRotation(string? reasonRevoked) -> bool
 static MMCA.Common.Domain.Auth.ViewAsGrant.Create(int staffUserId, int targetUserId, string? reason, System.DateTime grantedAt, System.TimeSpan lifetime) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Domain.Auth.ViewAsGrant!>!
 static MMCA.Common.Domain.Auth.ViewAsGrant.Create(int staffUserId, int targetUserId, string? reason, System.DateTime grantedAt, System.TimeSpan lifetime, string? staffDisplay, string? targetDisplay) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Domain.Auth.ViewAsGrant!>!
 static MMCA.Common.Domain.Auth.ViewAsGrant.NormalizeDisplay(string? value) -> string?

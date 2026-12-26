@@ -228,6 +228,7 @@ MMCA.Common.Testing.Architecture.IArchitectureMap.OtherModuleNamespaces(string! 
 MMCA.Common.Testing.Architecture.IArchitectureMap.RepoToken.get -> string!
 MMCA.Common.Testing.Architecture.IArchitectureMap.RootNamespace(string! module, MMCA.Common.Testing.Architecture.Layer layer) -> string!
 MMCA.Common.Testing.Architecture.IdempotencyConventionTestsBase
+MMCA.Common.Testing.Architecture.IdempotencyConventionTestsBase.ConditionalPutActions_ShouldDeclare_IdempotencyIntent() -> void
 MMCA.Common.Testing.Architecture.IdempotencyConventionTestsBase.IdempotencyConventionTestsBase() -> void
 MMCA.Common.Testing.Architecture.IdempotencyConventionTestsBase.PostActions_ShouldDeclare_IdempotencyIntent() -> void
 MMCA.Common.Testing.Architecture.ImmutabilityTestsBase
@@ -673,6 +674,7 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.CommandsHaveCommandOrR
 static MMCA.Common.Testing.Architecture.ArchitectureRules.CommandsHaveValidators(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IReadOnlyCollection<string!>! allowedTypesAndNamespaces) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ComponentsReadTheirTokenThroughLifetimeToken(string! scanRoot, int minimumCodeBehindFiles, bool includeAllCodeFiles = false) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ConditionalActionsDoNotRedeclarePreconditionResponses(System.Collections.Generic.IEnumerable<System.Type!>! controllerTypes) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.ConditionalPutActionsDeclareIdempotencyIntent(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ContractsProtosAreAllPinned(string! repoRoot, System.Collections.Generic.IReadOnlyCollection<string!>! protoRelativePaths) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ControllersAreSealed(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ControllersDoNotDependOnEntityFrameworkCore(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
