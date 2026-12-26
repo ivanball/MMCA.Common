@@ -14,6 +14,7 @@ Fixes for the problems left open by the onboarding check. One interface member c
 - **Breaking (MMCA.Common.Testing.Architecture, build gate):** every PUT action with `[SupportsIfMatch]` must carry `[Idempotent]` or `[NonIdempotent("reason")]` (`IdempotencyConventionTestsBase.ConditionalPutActions_ShouldDeclare_IdempotencyIntent`). A retry of such a PUT whose answer was lost got a conflict for a change that had been saved.
 - **Breaking (MMCA.Common.Testing.Architecture, build gate):** `RequestAuthorizationDeclarationTestsBase` also finds a request that only an abstract handler base names, and `ProtoContractTestsBase` reports a contract file deleted together with its list entry.
 - **Breaking (MMCA.Common.Testing, build gate):** `GracefulShutdownTestsBase` fails when a hosted service ignores the stop signal. It passed before, because `IHost.StopAsync` returns normally for that host.
+- **Breaking (MMCA.Common.API, behavior):** a view-as session is refused while the shared cache cannot be read. The guard could not tell an ended session from an unreadable cache.
 - **Breaking (MMCA.Common.API, behavior):** a request with an idempotency key is answered in JSON, the first time and on a replay, whatever its `Accept` header asks for.
 
 ### Added
