@@ -21,6 +21,16 @@ internal sealed class AzureServiceBusConnection : IAsyncDisposable
         Administration = endpoint.CreateAdministrationClient();
     }
 
+    /// <summary>Initializes a new instance of the <see cref="AzureServiceBusConnection"/> class over a given data-plane client.</summary>
+    /// <param name="endpoint">The resolved endpoint.</param>
+    /// <param name="client">The data-plane client.</param>
+    internal AzureServiceBusConnection(AzureServiceBusEndpoint endpoint, ServiceBusClient client)
+    {
+        Endpoint = endpoint;
+        Client = client;
+        Administration = endpoint.CreateAdministrationClient();
+    }
+
     /// <summary>Gets the resolved endpoint.</summary>
     public AzureServiceBusEndpoint Endpoint { get; }
 

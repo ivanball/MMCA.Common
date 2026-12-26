@@ -17,6 +17,9 @@ internal sealed class FakePostgreSqlMessageStore : IPostgreSqlMessageStore
 
     public int SchemaCalls => Volatile.Read(ref _schemaCalls);
 
+    /// <summary>Gets how many rows no receiver has claimed yet.</summary>
+    public int PendingCount => _pending.Count;
+
     public ConcurrentQueue<(string Queue, string[] Topics)> Subscriptions { get; } = new();
 
     public ConcurrentQueue<OutgoingBrokerMessage> Published { get; } = new();

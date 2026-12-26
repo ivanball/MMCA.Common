@@ -106,6 +106,9 @@ public static partial class DependencyInjection
             services.AddOriginSigning(configuration);
             services.AddOriginSigningNotice();
 
+            // The receiver asks it before it takes its first message.
+            AddBackgroundWorkHold(services, configuration);
+
             // One scoped consumer per subscription, resolved by the receive pipeline from the fresh
             // scope of each attempt.
             foreach (var subscription in topology.Subscriptions)

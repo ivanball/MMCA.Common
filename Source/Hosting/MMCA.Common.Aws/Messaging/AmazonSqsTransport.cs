@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Messaging.Broker;
 using MMCA.Common.Infrastructure.Messaging.Transports;
 
@@ -106,7 +107,9 @@ internal sealed class AmazonSqsTransport : IBrokerTransport
                 LoggerFor<AmazonSqsDeliveryHandler>(sp)),
             sp.GetRequiredService<AmazonSqsTopologyProvisioner>(),
             settings,
-            LoggerFor<AmazonSqsReceiver>(sp)));
+            LoggerFor<AmazonSqsReceiver>(sp),
+            sp.GetService<IBackgroundWorkHold>(),
+            sp.GetRequiredService<TimeProvider>()));
     }
 
     /// <summary>Binds <c>MessageBus:AmazonSqs</c>, or the defaults when the section is absent.</summary>

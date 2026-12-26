@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Messaging.Broker;
 using MMCA.Common.Infrastructure.Messaging.Transports;
 
@@ -101,7 +102,9 @@ internal sealed class AzureServiceBusTransport : IBrokerTransport
                 LoggerFor<AzureServiceBusDeliveryHandler>(sp)),
             sp.GetService<AzureServiceBusTopologyProvisioner>(),
             settings,
-            LoggerFor<AzureServiceBusReceiver>(sp)));
+            LoggerFor<AzureServiceBusReceiver>(sp),
+            sp.GetService<IBackgroundWorkHold>(),
+            sp.GetRequiredService<TimeProvider>()));
     }
 
     /// <summary>

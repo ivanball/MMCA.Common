@@ -65,6 +65,9 @@ public sealed partial class InternalCommandCleanupService(
     protected override IDistributedLock? CycleLock => cycleLock;
 
     /// <inheritdoc />
+    protected override IBackgroundWorkHold? WorkHold => BackgroundWorkGate.FindHold(scopeFactory);
+
+    /// <inheritdoc />
     protected override TimeSpan Interval => TimeSpan.FromHours(_settings.CleanupIntervalHours);
 
     /// <summary>

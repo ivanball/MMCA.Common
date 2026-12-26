@@ -85,6 +85,9 @@ public sealed partial class OutboxCleanupService(
     protected override IDistributedLock? CycleLock => cycleLock;
 
     /// <inheritdoc />
+    protected override IBackgroundWorkHold? WorkHold => BackgroundWorkGate.FindHold(scopeFactory);
+
+    /// <inheritdoc />
     protected override TimeSpan Interval => TimeSpan.FromHours(_settings.CleanupIntervalHours);
 
     /// <summary>

@@ -187,11 +187,8 @@ internal sealed partial class InternalCommandLaneProcessor(
             timeProvider,
             () => GetTargets().Count > 0,
             () => LogNoRelationalSources(logger, lane.Name),
-            async ct =>
-            {
-                var cycle = await ProcessDueCommandsAsync(ct).ConfigureAwait(false);
-                return (cycle.HasMoreDueWork, cycle.EarliestUpcoming);
-            },
+            WaitForTurnAsync,
+            RunCycleAsync,
             ex => LogCycleError(logger, lane.Name, ex),
             _settings.ProcessingDelaySeconds,
             _settings.PollingIntervalSeconds,

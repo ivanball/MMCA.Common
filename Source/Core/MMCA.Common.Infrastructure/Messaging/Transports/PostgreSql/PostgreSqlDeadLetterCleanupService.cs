@@ -28,6 +28,7 @@ internal sealed partial class PostgreSqlDeadLetterCleanupService : PeriodicBackg
     private readonly string _queue;
     private readonly int _retentionDays;
     private readonly IDistributedLock? _cycleLock;
+    private readonly IBackgroundWorkHold? _workHold;
     private readonly ILogger<PostgreSqlDeadLetterCleanupService> _logger;
 
     /// <summary>Initializes a new instance of the <see cref="PostgreSqlDeadLetterCleanupService"/> class.</summary>
@@ -37,13 +38,15 @@ internal sealed partial class PostgreSqlDeadLetterCleanupService : PeriodicBackg
     /// <param name="cycleLock">The lock that runs the sweep on one replica per interval, or <see langword="null"/>.</param>
     /// <param name="timeProvider">The clock for the startup delay and the interval.</param>
     /// <param name="logger">The logger.</param>
+    /// <param name="workHold">The hold that keeps the sweep from running, or <see langword="null"/>.</param>
     public PostgreSqlDeadLetterCleanupService(
         IPostgreSqlMessageStore store,
         string queue,
         int retentionDays,
         IDistributedLock? cycleLock,
         TimeProvider timeProvider,
-        ILogger<PostgreSqlDeadLetterCleanupService> logger)
+        ILogger<PostgreSqlDeadLetterCleanupService> logger,
+        IBackgroundWorkHold? workHold = null)
         : base(timeProvider, logger)
     {
         ArgumentNullException.ThrowIfNull(store);
@@ -53,6 +56,7 @@ internal sealed partial class PostgreSqlDeadLetterCleanupService : PeriodicBackg
         _queue = queue;
         _retentionDays = retentionDays;
         _cycleLock = cycleLock;
+        _workHold = workHold;
         _logger = logger;
     }
 
@@ -61,6 +65,9 @@ internal sealed partial class PostgreSqlDeadLetterCleanupService : PeriodicBackg
 
     /// <inheritdoc />
     protected override IDistributedLock? CycleLock => _cycleLock;
+
+    /// <inheritdoc />
+    protected override IBackgroundWorkHold? WorkHold => _workHold;
 
     /// <inheritdoc />
     protected override async Task ExecuteCycleAsync(CancellationToken stoppingToken)
