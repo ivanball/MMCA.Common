@@ -10,7 +10,7 @@ namespace MMCA.Common.Infrastructure.Messaging.Transports.RabbitMq;
 /// </summary>
 internal sealed class RabbitMqConnectionSource : IAsyncDisposable, IDisposable
 {
-    private readonly ConnectionFactory _factory;
+    private readonly IConnectionFactory _factory;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private IConnection? _connection;
     private bool _disposed;
@@ -18,8 +18,14 @@ internal sealed class RabbitMqConnectionSource : IAsyncDisposable, IDisposable
     /// <summary>Initializes a new instance of the <see cref="RabbitMqConnectionSource"/> class.</summary>
     /// <param name="connectionUri">The AMQP URI, or <see langword="null"/> for the client's default (<c>amqp://guest:guest@localhost:5672</c>).</param>
     /// <param name="clientProvidedName">The connection name shown in the RabbitMQ management UI.</param>
-    public RabbitMqConnectionSource(Uri? connectionUri, string clientProvidedName) =>
-        _factory = CreateFactory(connectionUri, clientProvidedName);
+    public RabbitMqConnectionSource(Uri? connectionUri, string clientProvidedName)
+        : this(CreateFactory(connectionUri, clientProvidedName))
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="RabbitMqConnectionSource"/> class over a given factory.</summary>
+    /// <param name="factory">Opens the connection.</param>
+    internal RabbitMqConnectionSource(IConnectionFactory factory) => _factory = factory;
 
     /// <summary>
     /// Builds the connection factory: automatic connection and topology recovery on, so a broker restart

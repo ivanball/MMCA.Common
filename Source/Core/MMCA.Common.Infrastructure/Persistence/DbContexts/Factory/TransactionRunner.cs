@@ -66,16 +66,18 @@ internal sealed partial class TransactionRunner(ScopedContextSet contexts, UnitO
     }
 
     /// <summary>Opens a transaction on every active context that supports one and has none.</summary>
-    private void BeginTransaction()
+    /// <param name="cancellationToken">Ends the wait for a connection.</param>
+    /// <returns>A task representing the start of every transaction.</returns>
+    private async Task BeginTransactionAsync(CancellationToken cancellationToken)
     {
         contexts.TransactionActive = true;
 
         // Skip contexts that already carry a transaction, symmetrically with commit and rollback.
-        // EF throws InvalidOperationException on a second BeginTransaction for the same connection,
+        // EF throws InvalidOperationException on a second transaction for the same connection,
         // and GetDbContext already enlists late-created contexts, so a context can legitimately be
         // mid-transaction by the time this runs.
         foreach (var context in contexts.Snapshot().Where(ScopedContextSet.SupportsTransactions).Where(c => !ScopedContextSet.HasActiveTransaction(c)).ToArray())
-            context.Database.BeginTransaction();
+            await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -90,9 +92,13 @@ internal sealed partial class TransactionRunner(ScopedContextSet contexts, UnitO
         Func<CancellationToken, Task<TResult>> operation,
         CancellationToken cancellationToken)
     {
-        BeginTransaction();
         try
         {
+            // Inside the try: a start that fails or is cancelled while it waits for a connection must
+            // not leave the scope marked as transactional, or its next unit would join a transaction
+            // that does not exist.
+            await BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
             var result = await operation(cancellationToken).ConfigureAwait(false);
 
             if (result is Result { IsFailure: true })

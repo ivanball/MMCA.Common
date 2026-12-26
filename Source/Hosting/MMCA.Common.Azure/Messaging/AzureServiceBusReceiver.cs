@@ -1,6 +1,8 @@
 using Azure.Messaging.ServiceBus;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Infrastructure.Hosting.Background;
 using MMCA.Common.Infrastructure.Messaging;
 using MMCA.Common.Infrastructure.Messaging.Broker;
 
@@ -14,6 +16,11 @@ namespace MMCA.Common.Azure.Messaging;
 /// <see cref="AzureServiceBusDeliveryHandler"/>. A host that consumes no event creates no queue and
 /// runs no processor. Stopping the host stops the processor, which cancels in-flight messages so they
 /// are abandoned and delivered again after the restart.
+/// <para>
+/// While <see cref="BackgroundWorkKinds.Receivers"/> is held it prepares its queue, so messages sent
+/// meanwhile are kept, and takes none. It asks only before it starts to take messages: a receiver that
+/// already runs goes on until the next start.
+/// </para>
 /// </summary>
 internal sealed partial class AzureServiceBusReceiver : BackgroundService
 {
@@ -43,6 +50,7 @@ internal sealed partial class AzureServiceBusReceiver : BackgroundService
     private readonly AzureServiceBusTopologyProvisioner? _provisioner;
     private readonly MessageBusSettings _settings;
     private readonly ILogger _logger;
+    private readonly BackgroundWorkGate _gate;
 
     /// <summary>Initializes a new instance of the <see cref="AzureServiceBusReceiver"/> class.</summary>
     /// <param name="connection">The shared clients.</param>
@@ -51,13 +59,17 @@ internal sealed partial class AzureServiceBusReceiver : BackgroundService
     /// <param name="provisioner">Creates the topology, or <see langword="null"/> when provisioning is off.</param>
     /// <param name="settings">The bound <c>MessageBus</c> section (backpressure).</param>
     /// <param name="logger">The receiver's logger.</param>
+    /// <param name="workHold">Keeps the receiver from starting while receivers are held, or <see langword="null"/>.</param>
+    /// <param name="timeProvider">Clock of the wait for the end of a hold; the system clock when omitted.</param>
     public AzureServiceBusReceiver(
         AzureServiceBusConnection connection,
         BrokerTopology topology,
         AzureServiceBusDeliveryHandler handler,
         AzureServiceBusTopologyProvisioner? provisioner,
         MessageBusSettings settings,
-        ILogger logger)
+        ILogger logger,
+        IBackgroundWorkHold? workHold = null,
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(topology);
@@ -71,6 +83,8 @@ internal sealed partial class AzureServiceBusReceiver : BackgroundService
         _provisioner = provisioner;
         _settings = settings;
         _logger = logger;
+        _gate = new BackgroundWorkGate(
+            () => workHold, BackgroundWorkKinds.Receivers, nameof(AzureServiceBusReceiver), timeProvider ?? TimeProvider.System, logger);
     }
 
     /// <summary>The processor options for the host's queue: manual settlement and the backpressure knobs.</summary>
@@ -101,6 +115,11 @@ internal sealed partial class AzureServiceBusReceiver : BackgroundService
         var queue = AzureServiceBusEntityNames.Queue(_topology.QueueName);
 
         if (_provisioner is not null && !await ProvisionWithRetryAsync(stoppingToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        if (!await _gate.WaitUntilLiftedAsync(stoppingToken).ConfigureAwait(false))
         {
             return;
         }

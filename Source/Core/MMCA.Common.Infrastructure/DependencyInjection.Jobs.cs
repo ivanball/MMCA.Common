@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Infrastructure.Hosting.Background;
 using MMCA.Common.Infrastructure.Persistence.AuditTrail;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Scheduling;
@@ -139,6 +140,39 @@ public static partial class DependencyInjection
     }
 
     /// <summary>
+    /// Registers the hold on background work: the default <see cref="IBackgroundWorkHold"/> over the
+    /// <c>BackgroundWork</c> section, which holds nothing while the section is absent, and the notice
+    /// that keeps a hold from being forgotten. An application's own hold wins, registered before
+    /// (<c>TryAdd</c>) or after (the last registration is resolved).
+    /// </summary>
+    /// <remarks>
+    /// Called by <c>AddInfrastructure</c> and by <c>AddBrokerMessaging</c>, so a host that wires only
+    /// the broker can hold its receiver too. The second call registers nothing: binding the section
+    /// twice would list every allowed command twice.
+    /// </remarks>
+    /// <param name="services">The collection being configured.</param>
+    /// <param name="configuration">Application configuration for binding the section.</param>
+    private static void AddBackgroundWorkHold(IServiceCollection services, IConfiguration configuration)
+    {
+        if (services.Any(d => d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(BackgroundWorkHoldNoticeService)))
+        {
+            return;
+        }
+
+        // An unknown key fails the start as an unknown value does: "Hold" for "Held" must not read as
+        // no hold.
+        services.AddOptions<BackgroundWorkSettings>()
+            .Bind(configuration.GetSection(BackgroundWorkSettings.SectionName), binder => binder.ErrorOnUnknownConfiguration = true)
+            .Validate(
+                settings => (settings.Held & ~BackgroundWorkKinds.All) == BackgroundWorkKinds.None,
+                "BackgroundWork:Held names an unknown kind. Use None, Outbox, Receivers, InternalCommands, ScheduledJobs, Sweeps or All, separated by commas.")
+            .ValidateOnStart();
+
+        services.TryAddSingleton<IBackgroundWorkHold, ConfiguredBackgroundWorkHold>();
+        services.AddHostedService<BackgroundWorkHoldNoticeService>();
+    }
+
+    /// <summary>
     /// Registers the internal-command job queue: settings, the scheduler, the operator surface,
     /// and (when <c>InternalCommands:Enabled</c>) the processor and its retention sweep.
     /// </summary>
@@ -155,6 +189,9 @@ public static partial class DependencyInjection
         // Origin signing (STRIDE-S-001/T-001), here because every AddInfrastructure host runs this:
         // the outbox and internal-command rows a save adds are signed, and verified before restore.
         Messaging.OriginSigning.OriginSigningRegistration.AddOriginSigning(services, configuration);
+
+        // Here for the same reason: every background service of the framework asks the hold.
+        AddBackgroundWorkHold(services, configuration);
 
         services.AddOptions<Persistence.InternalCommands.Administration.InternalCommandsSettings>()
             .Bind(configuration.GetSection(

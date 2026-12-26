@@ -182,6 +182,52 @@ public sealed class TwoFactorAccountEnrollmentTests : TwoFactorAccountTestsBase
         TwoFactor.Verify(t => t.ConfirmEnrollmentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never());
     }
 
+    // Enter in the field submits the form around it; bUnit submits the form itself, as a browser does.
+    [Fact]
+    public void EnterInTheCodeField_ConfirmsTheCode()
+    {
+        var cut = RenderPage();
+        Begin(cut);
+        var field = CodeField(cut);
+        field.Input("123456");
+
+        field.Closest("form").Should().NotBeNull("Enter does nothing in a field outside of a form");
+        CodeField(cut).Closest("form")!.Submit();
+
+        cut.WaitForAssertion(() => cut.Find("[data-testid='two-factor-recovery-code-list']"));
+        TwoFactor.Verify(t => t.ConfirmEnrollmentAsync("123456", It.IsAny<CancellationToken>()), Times.Once());
+    }
+
+    [Fact]
+    public void OnlyTheConfirmButtonSubmitsTheForm()
+    {
+        var cut = RenderPage();
+        Begin(cut);
+
+        cut.Find("[data-testid='two-factor-enrollment-confirm']").GetAttribute("type").Should().Be("submit");
+        cut.Find("[data-testid='two-factor-enrollment-cancel']").GetAttribute("type").Should().Be("button");
+    }
+
+    [Fact]
+    public void ASecondSubmitWhileTheFirstIsRunning_DoesNothing()
+    {
+        var pending = new TaskCompletionSource<Result<TwoFactorRecoveryCodesResponse>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        TwoFactor
+            .Setup(t => t.ConfirmEnrollmentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(pending.Task);
+        var cut = RenderPage();
+        Begin(cut);
+        CodeField(cut).Input("123456");
+        var form = cut.Find("[data-testid='two-factor-enrollment'] form");
+
+        form.Submit();
+        cut.Find("[data-testid='two-factor-enrollment'] form").Submit();
+
+        TwoFactor.Verify(t => t.ConfirmEnrollmentAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once());
+        pending.SetResult(Result.Success(new TwoFactorRecoveryCodesResponse(Codes)));
+        cut.WaitForAssertion(() => cut.Find("[data-testid='two-factor-recovery-code-list']"));
+    }
+
     [Fact]
     public void ARecentSignInRefusalOnBegin_OffersToSignOutAndSignInAgain()
     {
@@ -239,6 +285,9 @@ public sealed class TwoFactorAccountEnrollmentTests : TwoFactorAccountTestsBase
         cut.WaitForAssertion(() => cut.Find("[data-testid='two-factor-begin']"));
         cut.FindAll("[data-testid='two-factor-retry']").Should().BeEmpty();
     }
+
+    private static AngleSharp.Dom.IElement CodeField(IRenderedComponent<UI.Pages.Auth.TwoFactor.TwoFactorAccount> cut) =>
+        cut.Find("[data-testid='two-factor-enrollment'] input[autocomplete='one-time-code']");
 
     private static int CountOf(string text, string value)
     {

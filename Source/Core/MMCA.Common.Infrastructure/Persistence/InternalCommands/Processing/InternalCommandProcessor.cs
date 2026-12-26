@@ -72,15 +72,6 @@ public sealed partial class InternalCommandProcessor(
     internal InternalCommandsSettings Settings { get; } = options.Value;
     private readonly TimeProvider _timeProvider = timeProvider;
 
-    /// <summary>
-    /// The command type a registered dedicated lane owns, which the fetch and the count exclude; null
-    /// when no lane is registered. Resolved once, on the first cycle (see <see cref="GetExcludedCommandType"/>).
-    /// </summary>
-    private string? _excludedCommandType;
-
-    /// <summary>Whether <see cref="_excludedCommandType"/> has been resolved.</summary>
-    private bool _exclusionResolved;
-
     /// <inheritdoc />
     /// <remarks>The loop, startup delay and smart wait are the shared <see cref="PollingLoop"/>.</remarks>
     protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
@@ -88,11 +79,8 @@ public sealed partial class InternalCommandProcessor(
             _timeProvider,
             () => GetTargets().Count > 0,
             () => LogNoRelationalSources(logger),
-            async ct =>
-            {
-                var cycle = await ProcessDueCommandsAsync(ct).ConfigureAwait(false);
-                return (cycle.HasMoreDueWork, cycle.EarliestUpcoming);
-            },
+            WaitForTurnAsync,
+            RunCycleAsync,
             ex => LogCycleError(logger, ex),
             Settings.ProcessingDelaySeconds,
             Settings.PollingIntervalSeconds,
@@ -114,17 +102,27 @@ public sealed partial class InternalCommandProcessor(
     /// smart wait, and the backlog observed across all sources feeds the depth gauge.
     /// </summary>
     /// <param name="cancellationToken">Cancels the cycle.</param>
+    /// <param name="onlyCommands">
+    /// The command types to drain while the queue is held, or <see langword="null"/> to drain them all.
+    /// No other row is read or written, so the signing of legacy rows waits for the end of the hold.
+    /// </param>
     /// <returns>The aggregated cycle result.</returns>
     /// <remarks>Internal so tests can drive one cycle without advancing the loop's timers.</remarks>
-    internal async Task<InternalCommandCycleResult> ProcessDueCommandsAsync(CancellationToken cancellationToken)
+    internal async Task<InternalCommandCycleResult> ProcessDueCommandsAsync(
+        CancellationToken cancellationToken,
+        IReadOnlyCollection<string>? onlyCommands = null)
     {
-        await SignLegacyRowsOnceAsync(cancellationToken).ConfigureAwait(false);
+        if (onlyCommands is null)
+        {
+            await SignLegacyRowsOnceAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         var (hasMoreDueWork, earliestUpcoming, pendingDepth) = await PollingLoop.DrainAllAsync(
             GetTargets(),
             async (target, ct) =>
             {
                 (InternalCommandCycleResult result, long sourceDepth) =
-                    await ProcessSourceAsync(target, ct).ConfigureAwait(false);
+                    await ProcessSourceAsync(target, onlyCommands, ct).ConfigureAwait(false);
                 return (result.HasMoreDueWork, result.EarliestUpcoming, sourceDepth);
             },
             (sourceName, ex) => LogSourceError(logger, sourceName, ex),
@@ -141,6 +139,7 @@ public sealed partial class InternalCommandProcessor(
     /// </summary>
     private async Task<(InternalCommandCycleResult Cycle, long PendingDepth)> ProcessSourceAsync(
         TenantDataSourceTarget target,
+        IReadOnlyCollection<string>? onlyCommands,
         CancellationToken cancellationToken)
     {
         var sourceName = target.ToString();
@@ -150,13 +149,12 @@ public sealed partial class InternalCommandProcessor(
         var context = scope.ServiceProvider.GetRequiredService<IDbContextFactory>().GetDbContext(target.Source);
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
-        var excluded = GetExcludedCommandType();
         var (candidates, dueCount, earliestUpcoming, pendingDepth) = await ReadDueRowsAsync(
             context,
             sourceName,
             lane: null,
             now,
-            excluded is null ? static rows => rows : rows => rows.Where(c => c.CommandType != excluded),
+            SliceFor(onlyCommands),
             cancellationToken).ConfigureAwait(false);
 
         if (dueCount == 0)
@@ -198,24 +196,6 @@ public sealed partial class InternalCommandProcessor(
                 HasMoreDueWork: dueCount == Settings.BatchSize && progressed,
                 earliestUpcoming),
             pendingDepth);
-    }
-
-    /// <summary>
-    /// The command type a dedicated lane drains instead of this loop, or null when no lane is
-    /// registered (the default, under which the fetch and the count are exactly the pending
-    /// predicate). Read once, on the first cycle, from a scope, so a lane registered before or after
-    /// this processor is seen either way.
-    /// </summary>
-    private string? GetExcludedCommandType()
-    {
-        if (!_exclusionResolved)
-        {
-            using var scope = scopeFactory.CreateScope();
-            _excludedCommandType = scope.ServiceProvider.GetService<InternalCommandLanes>()?.DedicatedCommandType;
-            _exclusionResolved = true;
-        }
-
-        return _excludedCommandType;
     }
 
     /// <summary>

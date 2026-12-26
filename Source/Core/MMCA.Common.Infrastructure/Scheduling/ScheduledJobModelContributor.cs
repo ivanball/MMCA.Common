@@ -32,8 +32,8 @@ internal sealed class ScheduledJobModelContributor(IOptions<SchedulerSettings> s
         {
             entity.ToTable("ScheduledJobs", "dbo");
             entity.HasKey(e => e.JobName);
-            entity.Property(e => e.JobName).HasMaxLength(128).IsUnicode(false);
-            entity.Property(e => e.CronExpression).IsRequired().HasMaxLength(128).IsUnicode(false);
+            entity.Property(e => e.JobName).HasMaxLength(ScheduledJobRunner.MaxJobNameLength).IsUnicode(false);
+            entity.Property(e => e.CronExpression).IsRequired().HasMaxLength(ScheduledJobRunner.MaxCronExpressionLength).IsUnicode(false);
             entity.Property(e => e.LastOutcome).HasMaxLength(32).IsUnicode(false);
             entity.Property(e => e.LastError).HasMaxLength(2048);
 

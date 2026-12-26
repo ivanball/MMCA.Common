@@ -1,6 +1,8 @@
 using System.Globalization;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Infrastructure.Hosting.Background;
 using MMCA.Common.Infrastructure.Messaging.Broker;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
@@ -40,6 +42,7 @@ internal sealed partial class RabbitMqReceiver : BackgroundService
     private readonly ILogger<RabbitMqReceiver> _logger;
     private readonly string _queue;
     private int _inFlight;
+    private bool _mayReceive;
 
     /// <summary>Initializes a new instance of the <see cref="RabbitMqReceiver"/> class.</summary>
     /// <param name="topology">The host topology.</param>
@@ -74,6 +77,13 @@ internal sealed partial class RabbitMqReceiver : BackgroundService
         _logger = logger;
         _queue = RabbitMqNames.Queue(topology.QueueName);
     }
+
+    /// <summary>
+    /// Gets the gate the receiver passes before it takes its first message, or <see langword="null"/>.
+    /// While <see cref="BackgroundWorkKinds.Receivers"/> is held its queue is prepared, so messages sent
+    /// meanwhile are kept, and none is taken. A receiver that already runs goes on until the next start.
+    /// </summary>
+    internal BackgroundWorkGate? StartGate { get; init; }
 
     /// <inheritdoc />
     public override async Task StopAsync(CancellationToken cancellationToken)
@@ -153,6 +163,13 @@ internal sealed partial class RabbitMqReceiver : BackgroundService
             await _operations.EnsureQueueExistsAsync(_queue, stoppingToken).ConfigureAwait(false);
         }
 
+        // Asked once per start: a session that is opened again after a connection loss goes on.
+        _mayReceive = _mayReceive || await WaitWhileHeldAsync(stoppingToken).ConfigureAwait(false);
+        if (!_mayReceive)
+        {
+            return;
+        }
+
         var channel = await connection.CreateChannelAsync(
             new CreateChannelOptions(
                 publisherConfirmationsEnabled: false,
@@ -188,6 +205,10 @@ internal sealed partial class RabbitMqReceiver : BackgroundService
             await CloseQuietlyAsync(channel).ConfigureAwait(false);
         }
     }
+
+    /// <returns><see langword="false"/> when the host stopped first.</returns>
+    private async Task<bool> WaitWhileHeldAsync(CancellationToken stoppingToken) =>
+        StartGate is not { } gate || await gate.WaitUntilLiftedAsync(stoppingToken).ConfigureAwait(false);
 
     private async Task DrainAsync()
     {

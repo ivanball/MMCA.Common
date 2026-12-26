@@ -80,6 +80,11 @@ public sealed partial class TwoFactorEnrollmentPanel : IDisposable
 
     private async Task ConfirmAsync()
     {
+        if (_isBusy)
+        {
+            return;
+        }
+
         _errorMessage = null;
 
         var code = _code?.Trim();

@@ -25,6 +25,11 @@ namespace MMCA.Common.Infrastructure.Hosting.Background;
 /// cycle anyway (fail open): use it only for idempotent work, where a duplicate sweep costs time,
 /// never correctness.
 /// </para>
+/// <para>
+/// <b>Held back on demand (opt-in).</b> A subclass that returns the host's hold from
+/// <see cref="WorkHold"/> starts no cycle while <see cref="BackgroundWorkKinds.Sweeps"/> is held, and goes
+/// on within five seconds of the end of the hold. Return it from every sweep that changes data.
+/// </para>
 /// </summary>
 /// <param name="timeProvider">Clock used for the startup delay and interval waits.</param>
 /// <param name="logger">Logger receiving cycle failures and lifecycle messages.</param>
@@ -61,6 +66,21 @@ public abstract partial class PeriodicBackgroundService(
     /// </summary>
     protected virtual string CycleLockKey =>
         string.Concat("periodic-sweep:", HostName, ":", GetType().FullName);
+
+    /// <summary>
+    /// Gets the hold that keeps the sweep from running while <see cref="BackgroundWorkKinds.Sweeps"/> is
+    /// held, or <see langword="null"/> (the default) when the sweep is never held. See the class remarks.
+    /// </summary>
+    protected virtual IBackgroundWorkHold? WorkHold => null;
+
+    /// <summary>Gets a value indicating whether a hold on sweeps reaches this service.</summary>
+    internal bool HasWorkHold => WorkHold is not null;
+
+    /// <summary>
+    /// Gets a value indicating whether the service runs during a hold on purpose, because it changes no data. The
+    /// notice about services a hold does not reach leaves it out.
+    /// </summary>
+    internal virtual bool RunsDuringHold => false;
 
     private static string HostName =>
         Assembly.GetEntryAssembly()?.GetName().Name ?? AppDomain.CurrentDomain.FriendlyName;
@@ -109,10 +129,12 @@ public abstract partial class PeriodicBackgroundService(
 
     private async Task RunLoopAsync(CycleTurn turn, CancellationToken stoppingToken)
     {
+        var gate = new BackgroundWorkGate(() => WorkHold, BackgroundWorkKinds.Sweeps, GetType().Name, timeProvider, logger);
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
+                await gate.WaitForTurnAsync(mayRunWhileHeld: null, stoppingToken).ConfigureAwait(false);
                 if (await turn.TryTakeAsync(stoppingToken).ConfigureAwait(false))
                 {
                     await ExecuteCycleAsync(stoppingToken).ConfigureAwait(false);

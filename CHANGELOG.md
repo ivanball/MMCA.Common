@@ -4,6 +4,28 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [1.358.0] - 2026-12-26
+
+Seven repairs from the build of a new application, and one new capability: background work can be held back after a restore. No contract breaks and there is no migration. [UPGRADING.md](UPGRADING.md) names two things to look at.
+
+### Added
+
+- **Background work can be held back** (MMCA.Common.Application, MMCA.Common.Infrastructure, MMCA.Common.Aws, MMCA.Common.Azure). After a restore an application has to check its data before events go out again, saved commands run and sweeps delete. The `BackgroundWork` section names the kinds that wait (`Outbox`, `Receivers`, `InternalCommands`, `ScheduledJobs`, `Sweeps` or `All`) and the commands that run meanwhile (`AllowedCommands`). A configuration that reloads lifts the hold without a restart. An application puts its own `IBackgroundWorkHold` in its place, for example one that reads a mark in its database. A held loop touches no row, a hold that cannot be read holds, and a warning at start and every hour keeps a hold from being forgotten. Nothing is held by default.
+- **`PeriodicBackgroundService.WorkHold`** (MMCA.Common.Infrastructure): a sweep of your own that returns the hold waits with the others. The framework's cleanup sweeps do.
+- **`SecondHostCopy<TEntryPoint>`** (MMCA.Common.Testing) stops a second copy of a host in a test when its outbox and internal commands are done, and fails with the names of the work that is still claimed after a timeout.
+
+### Changed
+
+- **The default Content-Security-Policy names `img-src 'self' data:`** (MMCA.Common.Aspire). The framework's own QR code for the authenticator app is a `data:` picture, and a host on the default policy blocked it.
+- The documentation of the reads with includes says that every list is read by a statement of its own, so the parts of one result can be of different moments, and that a projection is one statement (MMCA.Common.Application).
+
+### Fixed
+
+- **A schedule longer than its column stops only its own job** (MMCA.Common.Infrastructure). One cron expression over 128 characters made every cycle of the scheduler fail, so no job of the host ran. Such a job is parked with the reason in its row, and a job whose name is too long is left out; both are logged as errors.
+- **A transaction starts without blocking a thread** (MMCA.Common.Infrastructure), and the wait for a connection can be cancelled. A start that fails no longer leaves the scope marked as transactional. A database first used in the middle of a unit still starts its transaction synchronously.
+- **Enter confirms the code when two-factor sign-in is set up** (MMCA.Common.UI). Only the button did.
+- **Test databases are dropped again after a deadlock** (MMCA.Common.Testing), and one that cannot be dropped does not keep the others. The failure at the end is an `AggregateException` that names what is left.
+
 ## [1.357.0] - 2026-12-26
 
 Fixes for the problems left open by the onboarding check. One interface member changes its signature and one build gate is new; there is no migration. [UPGRADING.md](UPGRADING.md) has the map.

@@ -11,9 +11,18 @@ namespace MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
 /// <typeparam name="TEntity">The entity type.</typeparam>
 /// <typeparam name="TIdentifierType">The entity's primary key type.</typeparam>
 /// <remarks>
+/// <para>
 /// Every <c>ignoreQueryFilters</c> parameter on this interface means "include soft-deleted rows",
 /// nothing more. It drops the named <c>SoftDelete</c> filter and leaves the named <c>Tenant</c>
 /// filter applied.
+/// </para>
+/// <para>
+/// A read whose includes name a list (a collection navigation) is not one statement: every list is read
+/// by a statement of its own, after the entity. Another writer can commit between two of them, so the
+/// parts of one result can be of different moments. A rule that must not see such a mix reads through
+/// <see cref="IEntityQuerier{TEntity, TIdentifierType}.GetProjectedAsync{TResult}"/> with the lists in
+/// the projection, which is one statement.
+/// </para>
 /// </remarks>
 public interface IEntityReader<TEntity, TIdentifierType>
     where TEntity : AuditableBaseEntity<TIdentifierType>
@@ -29,7 +38,7 @@ public interface IEntityReader<TEntity, TIdentifierType>
 
     /// <summary>Retrieves a single entity by its primary key with navigation properties eagerly loaded.</summary>
     /// <param name="id">The primary key.</param>
-    /// <param name="includes">Navigation properties to eager-load.</param>
+    /// <param name="includes">Navigation properties to eager-load. A list among them is read by a statement of its own (see the remarks of this interface).</param>
     /// <param name="asTracking">
     /// Whether to track the entity and everything included with it. It has no default, because the
     /// overload without includes tracks: a caller that changes the entity passes <see langword="true"/>,
@@ -44,9 +53,9 @@ public interface IEntityReader<TEntity, TIdentifierType>
         bool asTracking,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Retrieves multiple entities by their primary keys in a single query.</summary>
+    /// <summary>Retrieves multiple entities by their primary keys in one read instead of one per key.</summary>
     /// <param name="ids">The collection of primary keys to look up.</param>
-    /// <param name="includes">Navigation properties to eager-load.</param>
+    /// <param name="includes">Navigation properties to eager-load. A list among them is read by a statement of its own (see the remarks of this interface).</param>
     /// <param name="asTracking">Whether to track the returned entities for changes.</param>
     /// <param name="ignoreQueryFilters">
     /// Whether to include soft-deleted rows. It drops the <c>SoftDelete</c> global query filter and

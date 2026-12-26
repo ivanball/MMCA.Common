@@ -25,29 +25,32 @@
         <MudAlert Severity="Severity.Error" Class="mb-4" Dense="true" role="alert" data-testid="two-factor-enrollment-error">@_errorMessage</MudAlert>
     }
 
-    <MudTextField T="string" @bind-Value="_code" @ref="_codeField"
-                  Label="@L["Auth.TwoFactor.CodeLabel"]"
-                  InputType="InputType.Text" InputMode="InputMode.numeric"
-                  Immediate="true"
-                  Variant="Variant.Outlined" Class="mb-4"
-                  autocomplete="one-time-code" autocapitalize="none" spellcheck="false"
-                  data-testid="two-factor-enrollment-code" />
+    @* A form, so Enter in the field confirms as the button does. Cancel is a plain button and never submits. *@
+    <form @onsubmit="ConfirmAsync">
+        <MudTextField T="string" @bind-Value="_code" @ref="_codeField"
+                      Label="@L["Auth.TwoFactor.CodeLabel"]"
+                      InputType="InputType.Text" InputMode="InputMode.numeric"
+                      Immediate="true"
+                      Variant="Variant.Outlined" Class="mb-4"
+                      autocomplete="one-time-code" autocapitalize="none" spellcheck="false"
+                      data-testid="two-factor-enrollment-code" />
 
-    <div class="d-flex flex-column mmca-auth-actions">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                   Disabled="@_isBusy" OnClick="ConfirmAsync"
-                   aria-busy="@(_isBusy ? "true" : "false")"
-                   data-testid="two-factor-enrollment-confirm">
-            @if (_isBusy)
-            {
-                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
-            }
-            @L["Auth.TwoFactor.Confirm"]
-        </MudButton>
-        <MudButton Variant="Variant.Text" Color="Color.Primary"
-                   Disabled="@_isBusy" OnClick="OnCancelled"
-                   data-testid="two-factor-enrollment-cancel">
-            @L["Auth.TwoFactor.Cancel"]
-        </MudButton>
-    </div>
+        <div class="d-flex flex-column mmca-auth-actions">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       Disabled="@_isBusy" ButtonType="ButtonType.Submit"
+                       aria-busy="@(_isBusy ? "true" : "false")"
+                       data-testid="two-factor-enrollment-confirm">
+                @if (_isBusy)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                }
+                @L["Auth.TwoFactor.Confirm"]
+            </MudButton>
+            <MudButton Variant="Variant.Text" Color="Color.Primary"
+                       Disabled="@_isBusy" OnClick="OnCancelled"
+                       data-testid="two-factor-enrollment-cancel">
+                @L["Auth.TwoFactor.Cancel"]
+            </MudButton>
+        </div>
+    </form>
 </div>

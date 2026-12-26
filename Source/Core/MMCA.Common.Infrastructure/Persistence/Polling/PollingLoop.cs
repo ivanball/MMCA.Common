@@ -1,3 +1,4 @@
+using MMCA.Common.Infrastructure.Hosting.Background;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
 
 namespace MMCA.Common.Infrastructure.Persistence.Polling;
@@ -34,10 +35,14 @@ internal static class PollingLoop
     /// until <paramref name="stoppingToken"/> is cancelled. A cycle that reports more ready work re-polls
     /// immediately; any other cycle is followed by a wait on the wake-up signal, bounded by
     /// <see cref="ComputeWaitTime"/>. A failed cycle is reported and treated as one with no pending work.
+    /// Before every cycle it passes <paramref name="waitForTurn"/>, which does not return while the
+    /// processor's work is held; a cycle that may only run allowed commands is followed by a wait of at
+    /// most <see cref="BackgroundWorkGate.AskAgainAfter"/>, so the rest goes on soon after the hold ends.
     /// </summary>
     /// <param name="timeProvider">Clock for the startup delay and the smart-wait instant.</param>
     /// <param name="hasTargets">Whether this host owns any relational source; evaluated once, after the startup delay.</param>
     /// <param name="onNoTargets">Reports that the processor is idle because there is nothing to drain.</param>
+    /// <param name="waitForTurn">Waits while the processor's work is held and says what the next cycle may do.</param>
     /// <param name="runCycle">Drains every source once and reports whether more ready work remains and the earliest upcoming instant.</param>
     /// <param name="onCycleError">Reports a cycle that threw.</param>
     /// <param name="processingDelaySeconds">The configured grace period, in seconds.</param>
@@ -49,7 +54,8 @@ internal static class PollingLoop
         TimeProvider timeProvider,
         Func<bool> hasTargets,
         Action onNoTargets,
-        Func<CancellationToken, Task<(bool HasMoreWork, DateTime? EarliestUpcoming)>> runCycle,
+        Func<CancellationToken, Task<BackgroundWorkTurn>> waitForTurn,
+        Func<BackgroundWorkTurn, CancellationToken, Task<(bool HasMoreWork, DateTime? EarliestUpcoming)>> runCycle,
         Action<Exception> onCycleError,
         int processingDelaySeconds,
         int pollingIntervalSeconds,
@@ -67,9 +73,16 @@ internal static class PollingLoop
         while (!stoppingToken.IsCancellationRequested)
         {
             (bool HasMoreWork, DateTime? EarliestUpcoming) cycle = default;
+            var longestWait = TimeSpan.FromSeconds(pollingIntervalSeconds);
             try
             {
-                cycle = await runCycle(stoppingToken).ConfigureAwait(false);
+                var turn = await waitForTurn(stoppingToken).ConfigureAwait(false);
+                if (turn.OnlyCommands is not null && longestWait > BackgroundWorkGate.AskAgainAfter)
+                {
+                    longestWait = BackgroundWorkGate.AskAgainAfter;
+                }
+
+                cycle = await runCycle(turn, stoppingToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -95,7 +108,7 @@ internal static class PollingLoop
                 cycle.EarliestUpcoming,
                 timeProvider.GetUtcNow().UtcDateTime,
                 TimeSpan.FromSeconds(processingDelaySeconds),
-                TimeSpan.FromSeconds(pollingIntervalSeconds));
+                longestWait);
             await waitForSignal(wait, stoppingToken).ConfigureAwait(false);
         }
     }

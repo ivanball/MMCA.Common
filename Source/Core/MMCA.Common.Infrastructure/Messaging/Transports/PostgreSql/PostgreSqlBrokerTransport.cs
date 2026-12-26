@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Infrastructure.Hosting.Background;
 using MMCA.Common.Infrastructure.Messaging.Broker;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using Npgsql;
@@ -94,7 +95,10 @@ internal sealed class PostgreSqlBrokerTransport : IBrokerTransport
             sp.GetRequiredService<IBrokerReceivePipeline>(),
             sp.GetRequiredService<PostgreSqlMessageStore>(),
             options,
-            sp.GetRequiredService<ILogger<PostgreSqlReceiver>>()));
+            sp.GetRequiredService<ILogger<PostgreSqlReceiver>>())
+        {
+            StartGate = BackgroundWorkGate.ForReceiver(sp, nameof(PostgreSqlReceiver), sp.GetRequiredService<ILogger<PostgreSqlReceiver>>()),
+        });
 
         // The host's own dead letters: retention and the depth gauge, on one replica per hour. The lock
         // is resolved, not required, so a broker host that skipped AddInfrastructure still sweeps
@@ -105,7 +109,8 @@ internal sealed class PostgreSqlBrokerTransport : IBrokerTransport
             transportSettings.DeadLetterRetentionDays,
             sp.GetService<IDistributedLock>(),
             sp.GetService<TimeProvider>() ?? TimeProvider.System,
-            sp.GetRequiredService<ILogger<PostgreSqlDeadLetterCleanupService>>()));
+            sp.GetRequiredService<ILogger<PostgreSqlDeadLetterCleanupService>>(),
+            sp.GetService<IBackgroundWorkHold>()));
     }
 
     /// <summary>Binds <c>MessageBus:PostgreSql</c>.</summary>

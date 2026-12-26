@@ -32,6 +32,26 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [1.358.0] - 2026-12-26
+
+No migration, and nothing the compiler finds.
+
+1. **A test that pins the service registrations of a host** needs its list generated again: every host registers the
+   hold on background work, its options and its notice.
+2. **A sweep of your own is not held back by itself.** Return the hold from it, or the notice names it while sweeps
+   are held:
+
+   ```csharp
+   protected override IBackgroundWorkHold? WorkHold => hold;
+   ```
+
+To hold work back after a restore, set `BackgroundWork:Held` to `All` (or to some kinds, separated by commas) before the
+hosts start, and name the commands your check needs in `BackgroundWork:AllowedCommands`. Set it to `None` when the data
+is right. A message receiver asks only when it starts: a hold that is set while the program runs does not stop one that
+already takes messages. A broker transport of your own has to ask by itself.
+
+While commands are held, the queue's depth metric counts only the commands that may run.
+
 ## [1.357.0] - 2026-12-26
 
 No migration.

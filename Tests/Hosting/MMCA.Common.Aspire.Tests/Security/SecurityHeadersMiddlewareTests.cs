@@ -154,11 +154,12 @@ public sealed class SecurityHeadersMiddlewareTests
     // hardened baseline: script-src and style-src ship at exactly the strength Blazor ('wasm-unsafe-eval')
     // and MudBlazor ('unsafe-inline' styles) require, so an HTML host that never registers a provider
     // still gets a functional policy rather than one silently missing both directives (§26, R18).
+    // img-src allows data: because the framework's own QrCodeImage renders a data: picture.
     [Fact]
     public void DefaultSettings_ContentSecurityPolicy_IsHardenedBaseline() =>
         new SecurityHeadersSettings().ContentSecurityPolicy.Should().Be(
             "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
-            "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+            "img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
 
     // == Per-request {nonce} placeholder ==
     private static async Task<(IHeaderDictionary Headers, HttpContext Context)> RunWithContextAsync(CspPolicy? policy)

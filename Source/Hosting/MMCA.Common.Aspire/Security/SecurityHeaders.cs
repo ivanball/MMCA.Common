@@ -56,19 +56,20 @@ public sealed class SecurityHeadersSettings
     /// Static Content-Security-Policy used by the default <see cref="ICspPolicyProvider"/>. Set to
     /// <see langword="null"/>/empty to emit no CSP. The default is a complete hardened baseline:
     /// <code>
-    /// default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+    /// default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
     /// </code>
     /// It ships <c>script-src</c> and <c>style-src</c> at exactly the strength Blazor
     /// (<c>'wasm-unsafe-eval'</c>) and MudBlazor (<c>'unsafe-inline'</c> styles) require, so an HTML host that never registers a
-    /// provider still gets a functional policy instead of one silently missing both directives, while
-    /// the JSON / WebSocket / static responses of API and Gateway hosts are unaffected.
+    /// provider still gets a functional policy instead of one silently missing both directives, and
+    /// <c>img-src</c> allows <c>data:</c> because the framework's own <c>QrCodeImage</c> renders a
+    /// <c>data:</c> picture, while the JSON / WebSocket / static responses of API and Gateway hosts are unaffected.
     /// A host needing a stricter or looser policy configures the <c>"SecurityHeaders"</c> section or
     /// registers its own <see cref="ICspPolicyProvider"/>; the <c>{nonce}</c> placeholder (see
     /// <see cref="CspNonce"/>) is the supported path off <c>'unsafe-inline'</c>.
     /// </summary>
     public string? ContentSecurityPolicy { get; set; } =
         "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
-        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+        "img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
     /// <summary>When <see langword="true"/> the static CSP is enforced; otherwise it is emitted Report-Only.</summary>
     public bool EnforceContentSecurityPolicy { get; set; } = true;

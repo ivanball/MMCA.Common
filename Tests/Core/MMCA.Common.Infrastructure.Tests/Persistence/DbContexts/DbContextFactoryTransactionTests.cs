@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -450,7 +451,10 @@ public sealed class DbContextFactoryTransactionTests : IDisposable
         {
         }
 
-        public static TransactionTestDbContext Create(SqliteConnection connection, IDomainEventDispatcher dispatcher)
+        public static TransactionTestDbContext Create(
+            SqliteConnection connection,
+            IDomainEventDispatcher dispatcher,
+            params IInterceptor[] interceptors)
         {
             var services = new ServiceCollection();
             services.AddSingleton(new AuditSaveChangesInterceptor(TimeProvider.System));
@@ -463,6 +467,7 @@ public sealed class DbContextFactoryTransactionTests : IDisposable
 
             var options = new DbContextOptionsBuilder<TransactionTestDbContext>()
                 .UseSqlite(connection)
+                .AddInterceptors(interceptors)
                 .Options;
 
             var context = new TransactionTestDbContext(options, sp);
