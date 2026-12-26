@@ -187,6 +187,12 @@ MMCA.Common.Infrastructure.DependencyInjection.extension(Microsoft.Extensions.De
 MMCA.Common.Infrastructure.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddStoredPermissionGrants(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Infrastructure.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddStronglyTypedIds(params System.Reflection.Assembly![]! identifierAssemblies) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.Infrastructure.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddTwoFactorAuthentication(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+MMCA.Common.Infrastructure.Hosting.Background.BackgroundWorkSettings
+MMCA.Common.Infrastructure.Hosting.Background.BackgroundWorkSettings.AllowedCommands.get -> System.Collections.Generic.IReadOnlyList<string!>!
+MMCA.Common.Infrastructure.Hosting.Background.BackgroundWorkSettings.AllowedCommands.init -> void
+MMCA.Common.Infrastructure.Hosting.Background.BackgroundWorkSettings.BackgroundWorkSettings() -> void
+MMCA.Common.Infrastructure.Hosting.Background.BackgroundWorkSettings.Held.get -> MMCA.Common.Application.Interfaces.BackgroundWorkKinds
+MMCA.Common.Infrastructure.Hosting.Background.BackgroundWorkSettings.Held.init -> void
 MMCA.Common.Infrastructure.Hosting.Background.PeriodicBackgroundService
 MMCA.Common.Infrastructure.Hosting.Background.PeriodicBackgroundService.PeriodicBackgroundService(System.TimeProvider! timeProvider, Microsoft.Extensions.Logging.ILogger! logger) -> void
 MMCA.Common.Infrastructure.Http.OutboundAddressPolicy
@@ -1283,6 +1289,7 @@ static readonly MMCA.Common.Infrastructure.AssemblyReference.AssemblyName -> str
 static readonly MMCA.Common.Infrastructure.Auth.JwksSettings.SectionName -> string!
 static readonly MMCA.Common.Infrastructure.Auth.JwtSettings.SectionName -> string!
 static readonly MMCA.Common.Infrastructure.Caching.CacheSettings.SectionName -> string!
+static readonly MMCA.Common.Infrastructure.Hosting.Background.BackgroundWorkSettings.SectionName -> string!
 static readonly MMCA.Common.Infrastructure.Mail.SmtpSettings.DefaultSmtpPort -> int
 static readonly MMCA.Common.Infrastructure.Mail.SmtpSettings.SectionName -> string!
 static readonly MMCA.Common.Infrastructure.Messaging.MessageBusSettings.SectionName -> string!
@@ -1301,6 +1308,7 @@ virtual MMCA.Common.Infrastructure.Hosting.Background.PeriodicBackgroundService.
 virtual MMCA.Common.Infrastructure.Hosting.Background.PeriodicBackgroundService.IsEnabled.get -> bool
 virtual MMCA.Common.Infrastructure.Hosting.Background.PeriodicBackgroundService.LogCycleFailure(System.Exception! exception) -> void
 virtual MMCA.Common.Infrastructure.Hosting.Background.PeriodicBackgroundService.StartupDelay.get -> System.TimeSpan
+virtual MMCA.Common.Infrastructure.Hosting.Background.PeriodicBackgroundService.WorkHold.get -> MMCA.Common.Application.Interfaces.IBackgroundWorkHold?
 virtual MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition.EqualityContract.get -> System.Type!
 virtual MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition.Equals(MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition? other) -> bool
 virtual MMCA.Common.Infrastructure.Messaging.Broker.BrokerDisposition.PrintMembers(System.Text.StringBuilder! builder) -> bool

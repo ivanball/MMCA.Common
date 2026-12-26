@@ -134,6 +134,10 @@ MMCA.Common.Testing.Fixtures.IntegrationTestBase<TFixture>.SetBearerToken(string
 MMCA.Common.Testing.Fixtures.ProductionHostApplicationFactory<TEntryPoint>
 MMCA.Common.Testing.Fixtures.ProductionHostApplicationFactory<TEntryPoint>.ProductionHostApplicationFactory() -> void
 MMCA.Common.Testing.Fixtures.ProductionHostApplicationFactory<TEntryPoint>.StartedHost.get -> Microsoft.Extensions.Hosting.IHost?
+MMCA.Common.Testing.Fixtures.SecondHostCopy<TEntryPoint>
+MMCA.Common.Testing.Fixtures.SecondHostCopy<TEntryPoint>.DisposeAsync() -> System.Threading.Tasks.ValueTask
+MMCA.Common.Testing.Fixtures.SecondHostCopy<TEntryPoint>.Factory.get -> Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<TEntryPoint!>!
+MMCA.Common.Testing.Fixtures.SecondHostCopy<TEntryPoint>.SecondHostCopy(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<TEntryPoint!>! factory, System.TimeSpan? timeout = null) -> void
 MMCA.Common.Testing.Fixtures.ServiceHostTestFactory<TProgram>
 MMCA.Common.Testing.Fixtures.ServiceHostTestFactory<TProgram>.ServiceHostTestFactory() -> void
 MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>

@@ -599,6 +599,14 @@ MMCA.Common.Application.FeatureFlags.IFeatureFlagOverrideStore
 MMCA.Common.Application.FeatureFlags.IFeatureFlagOverrideStore.ClearAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
 MMCA.Common.Application.FeatureFlags.IFeatureFlagOverrideStore.GetAllAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.FeatureFlags.FeatureFlagOverrideResponse!>!>!
 MMCA.Common.Application.FeatureFlags.IFeatureFlagOverrideStore.SetAsync(string! name, MMCA.Common.Shared.FeatureFlags.SetFeatureFlagOverrideRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.FeatureFlags.FeatureFlagOverrideResponse!>!>!
+MMCA.Common.Application.Interfaces.BackgroundWorkKinds
+MMCA.Common.Application.Interfaces.BackgroundWorkKinds.All = MMCA.Common.Application.Interfaces.BackgroundWorkKinds.Outbox | MMCA.Common.Application.Interfaces.BackgroundWorkKinds.Receivers | MMCA.Common.Application.Interfaces.BackgroundWorkKinds.InternalCommands | MMCA.Common.Application.Interfaces.BackgroundWorkKinds.ScheduledJobs | MMCA.Common.Application.Interfaces.BackgroundWorkKinds.Sweeps -> MMCA.Common.Application.Interfaces.BackgroundWorkKinds
+MMCA.Common.Application.Interfaces.BackgroundWorkKinds.InternalCommands = 4 -> MMCA.Common.Application.Interfaces.BackgroundWorkKinds
+MMCA.Common.Application.Interfaces.BackgroundWorkKinds.None = 0 -> MMCA.Common.Application.Interfaces.BackgroundWorkKinds
+MMCA.Common.Application.Interfaces.BackgroundWorkKinds.Outbox = 1 -> MMCA.Common.Application.Interfaces.BackgroundWorkKinds
+MMCA.Common.Application.Interfaces.BackgroundWorkKinds.Receivers = 2 -> MMCA.Common.Application.Interfaces.BackgroundWorkKinds
+MMCA.Common.Application.Interfaces.BackgroundWorkKinds.ScheduledJobs = 8 -> MMCA.Common.Application.Interfaces.BackgroundWorkKinds
+MMCA.Common.Application.Interfaces.BackgroundWorkKinds.Sweeps = 16 -> MMCA.Common.Application.Interfaces.BackgroundWorkKinds
 MMCA.Common.Application.Interfaces.CrossServiceCacheKeys
 MMCA.Common.Application.Interfaces.Events.IDomainEventDispatcher
 MMCA.Common.Application.Interfaces.Events.IDomainEventDispatcher.DispatchAsync(System.Collections.Generic.IEnumerable<MMCA.Common.Domain.Interfaces.IDomainEvent!>! domainEvents, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
@@ -628,6 +636,9 @@ MMCA.Common.Application.Interfaces.IAuditTrailReader
 MMCA.Common.Application.Interfaces.IAuditTrailReader.GetForEntityAsync(string! entityType, string! entityKey, int page = 1, int pageSize = 50, MMCA.Common.Shared.Auditing.AuditHistoryOrder order = MMCA.Common.Shared.Auditing.AuditHistoryOrder.NewestFirst, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO!>!>!
 MMCA.Common.Application.Interfaces.IAuditTrailWriter
 MMCA.Common.Application.Interfaces.IAuditTrailWriter.RecordAsync(string! entityType, string! entityKey, string! operation, int? actorId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MMCA.Common.Application.Interfaces.IBackgroundWorkHold
+MMCA.Common.Application.Interfaces.IBackgroundWorkHold.CommandsAllowedWhileHeld.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+MMCA.Common.Application.Interfaces.IBackgroundWorkHold.GetHeldAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<MMCA.Common.Application.Interfaces.BackgroundWorkKinds>
 MMCA.Common.Application.Interfaces.ICacheService
 MMCA.Common.Application.Interfaces.ICacheService.GetAsync<T>(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!
 MMCA.Common.Application.Interfaces.ICacheService.GetFromSharedStoreAsync<T>(string! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T?>!

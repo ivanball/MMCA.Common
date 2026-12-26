@@ -1,12 +1,1 @@
 #nullable enable
-MMCA.Common.Application.Interfaces.BackgroundWorkKinds
-MMCA.Common.Application.Interfaces.BackgroundWorkKinds.All = MMCA.Common.Application.Interfaces.BackgroundWorkKinds.Outbox | MMCA.Common.Application.Interfaces.BackgroundWorkKinds.Receivers | MMCA.Common.Application.Interfaces.BackgroundWorkKinds.InternalCommands | MMCA.Common.Application.Interfaces.BackgroundWorkKinds.ScheduledJobs | MMCA.Common.Application.Interfaces.BackgroundWorkKinds.Sweeps -> MMCA.Common.Application.Interfaces.BackgroundWorkKinds
-MMCA.Common.Application.Interfaces.BackgroundWorkKinds.InternalCommands = 4 -> MMCA.Common.Application.Interfaces.BackgroundWorkKinds
-MMCA.Common.Application.Interfaces.BackgroundWorkKinds.None = 0 -> MMCA.Common.Application.Interfaces.BackgroundWorkKinds
-MMCA.Common.Application.Interfaces.BackgroundWorkKinds.Outbox = 1 -> MMCA.Common.Application.Interfaces.BackgroundWorkKinds
-MMCA.Common.Application.Interfaces.BackgroundWorkKinds.Receivers = 2 -> MMCA.Common.Application.Interfaces.BackgroundWorkKinds
-MMCA.Common.Application.Interfaces.BackgroundWorkKinds.ScheduledJobs = 8 -> MMCA.Common.Application.Interfaces.BackgroundWorkKinds
-MMCA.Common.Application.Interfaces.BackgroundWorkKinds.Sweeps = 16 -> MMCA.Common.Application.Interfaces.BackgroundWorkKinds
-MMCA.Common.Application.Interfaces.IBackgroundWorkHold
-MMCA.Common.Application.Interfaces.IBackgroundWorkHold.CommandsAllowedWhileHeld.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
-MMCA.Common.Application.Interfaces.IBackgroundWorkHold.GetHeldAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<MMCA.Common.Application.Interfaces.BackgroundWorkKinds>
