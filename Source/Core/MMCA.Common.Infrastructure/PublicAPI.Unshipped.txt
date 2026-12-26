@@ -1,1 +1,9 @@
 #nullable enable
+MMCA.Common.Infrastructure.Hosting.Background.BackgroundWorkSettings
+MMCA.Common.Infrastructure.Hosting.Background.BackgroundWorkSettings.AllowedCommands.get -> System.Collections.Generic.IReadOnlyList<string!>!
+MMCA.Common.Infrastructure.Hosting.Background.BackgroundWorkSettings.AllowedCommands.init -> void
+MMCA.Common.Infrastructure.Hosting.Background.BackgroundWorkSettings.BackgroundWorkSettings() -> void
+MMCA.Common.Infrastructure.Hosting.Background.BackgroundWorkSettings.Held.get -> MMCA.Common.Application.Interfaces.BackgroundWorkKinds
+MMCA.Common.Infrastructure.Hosting.Background.BackgroundWorkSettings.Held.init -> void
+static readonly MMCA.Common.Infrastructure.Hosting.Background.BackgroundWorkSettings.SectionName -> string!
+virtual MMCA.Common.Infrastructure.Hosting.Background.PeriodicBackgroundService.WorkHold.get -> MMCA.Common.Application.Interfaces.IBackgroundWorkHold?

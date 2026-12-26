@@ -90,7 +90,7 @@ internal sealed partial class PostgreSqlReceiver : BackgroundService
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!await PrepareAsync(stoppingToken).ConfigureAwait(false))
+        if (!await PrepareAsync(stoppingToken).ConfigureAwait(false) || !await WaitWhileHeldAsync(stoppingToken).ConfigureAwait(false))
         {
             return;
         }

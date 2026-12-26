@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MMCA.Common.Infrastructure.Hosting.Background;
 using MMCA.Common.Infrastructure.Messaging.Broker;
 
 namespace MMCA.Common.Infrastructure.Messaging.Transports.RabbitMq;
@@ -70,7 +71,10 @@ internal sealed class RabbitMqBrokerTransport : IBrokerTransport
             new RabbitMqProvisioner(provisionTopology),
             prefetchCount,
             concurrency,
-            sp.GetRequiredService<ILogger<RabbitMqReceiver>>()));
+            sp.GetRequiredService<ILogger<RabbitMqReceiver>>())
+        {
+            StartGate = BackgroundWorkGate.ForReceiver(sp, nameof(RabbitMqReceiver), sp.GetRequiredService<ILogger<RabbitMqReceiver>>()),
+        });
     }
 
     /// <summary>

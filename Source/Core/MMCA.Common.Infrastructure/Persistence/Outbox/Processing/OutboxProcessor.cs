@@ -3,8 +3,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Application.Interfaces.Events;
 using MMCA.Common.Application.Messaging;
+using MMCA.Common.Infrastructure.Hosting.Background;
 using MMCA.Common.Infrastructure.Persistence.DataSources;
 using MMCA.Common.Infrastructure.Persistence.Outbox.Administration;
 using MMCA.Common.Infrastructure.Persistence.Polling;
@@ -61,6 +63,7 @@ public sealed partial class OutboxProcessor(
 {
     private readonly OutboxSettings _settings = outboxOptions.Value;
     private readonly TimeProvider _timeProvider = timeProvider;
+    private readonly BackgroundWorkGate _gate = new(scopeFactory, BackgroundWorkKinds.Outbox, nameof(OutboxProcessor), timeProvider, logger);
 
     /// <summary>
     /// Name of the per-cycle poll activity wrapping the outbox fetch query. Must stay in sync
@@ -132,7 +135,8 @@ public sealed partial class OutboxProcessor(
             _timeProvider,
             () => GetOutboxTargets().Count > 0,
             () => LogOutboxDisabled(logger),
-            async ct =>
+            ct => _gate.WaitForTurnAsync(mayRunWhileHeld: null, ct),
+            async (_, ct) =>
             {
                 var cycle = await ProcessPendingMessagesAsync(ct).ConfigureAwait(false);
                 return (cycle.HasMoreEligibleWork, cycle.EarliestPendingOccurredOn);

@@ -22,6 +22,10 @@ namespace MMCA.Common.Infrastructure.Persistence.Auth;
 /// Registered only by <c>AddStoredPermissionGrants(configuration)</c>, so a host that never opts in never starts
 /// it and never queries a table its model does not map.
 /// </para>
+/// <para>
+/// It returns no <see cref="PeriodicBackgroundService.WorkHold"/> on purpose: a hold on background work
+/// must not let the permissions of the running requests grow old, and the refresh changes no data.
+/// </para>
 /// </remarks>
 /// <param name="cache">The snapshot to rebuild.</param>
 /// <param name="settings">Bound settings (the rebuild interval).</param>

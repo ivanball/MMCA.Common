@@ -2,6 +2,8 @@ using Amazon.SQS;
 using Amazon.SQS.Model;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Infrastructure.Hosting.Background;
 using MMCA.Common.Infrastructure.Messaging;
 using MMCA.Common.Infrastructure.Messaging.Broker;
 
@@ -15,6 +17,11 @@ namespace MMCA.Common.Aws.Messaging;
 /// A receive never asks for more messages than there are free handler slots, so no received message
 /// waits with its visibility timeout running. A host that consumes no event creates no queue and polls
 /// nothing. Stopping the host cancels in-flight messages, which are released back to the queue.
+/// <para>
+/// While <see cref="BackgroundWorkKinds.Receivers"/> is held it prepares its queue, so messages sent
+/// meanwhile are kept, and takes none. It asks only before it starts to take messages: a receiver that
+/// already runs goes on until the next start.
+/// </para>
 /// </summary>
 internal sealed partial class AmazonSqsReceiver : BackgroundService
 {
@@ -36,6 +43,7 @@ internal sealed partial class AmazonSqsReceiver : BackgroundService
     private readonly AmazonSqsTopologyProvisioner _provisioner;
     private readonly MessageBusSettings _settings;
     private readonly ILogger _logger;
+    private readonly BackgroundWorkGate _gate;
 
     /// <summary>Initializes a new instance of the <see cref="AmazonSqsReceiver"/> class.</summary>
     /// <param name="sqs">The SQS client.</param>
@@ -44,13 +52,17 @@ internal sealed partial class AmazonSqsReceiver : BackgroundService
     /// <param name="provisioner">Resolves (and when provisioning, creates) the queues and subscriptions.</param>
     /// <param name="settings">The bound <c>MessageBus</c> section (backpressure).</param>
     /// <param name="logger">The receiver's logger.</param>
+    /// <param name="workHold">Keeps the receiver from starting while receivers are held, or <see langword="null"/>.</param>
+    /// <param name="timeProvider">Clock of the wait for the end of a hold; the system clock when omitted.</param>
     public AmazonSqsReceiver(
         IAmazonSQS sqs,
         BrokerTopology topology,
         AmazonSqsDeliveryHandler handler,
         AmazonSqsTopologyProvisioner provisioner,
         MessageBusSettings settings,
-        ILogger logger)
+        ILogger logger,
+        IBackgroundWorkHold? workHold = null,
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(sqs);
         ArgumentNullException.ThrowIfNull(topology);
@@ -65,6 +77,8 @@ internal sealed partial class AmazonSqsReceiver : BackgroundService
         _provisioner = provisioner;
         _settings = settings;
         _logger = logger;
+        _gate = new BackgroundWorkGate(
+            () => workHold, BackgroundWorkKinds.Receivers, nameof(AmazonSqsReceiver), timeProvider ?? TimeProvider.System, logger);
     }
 
     /// <summary>How many messages may be in flight at once: <c>MessageBus:ConcurrentMessageLimit</c>, else 16.</summary>
@@ -102,6 +116,11 @@ internal sealed partial class AmazonSqsReceiver : BackgroundService
 
         var queues = await ProvisionWithRetryAsync(stoppingToken).ConfigureAwait(false);
         if (queues is not { } resolved)
+        {
+            return;
+        }
+
+        if (!await _gate.WaitUntilLiftedAsync(stoppingToken).ConfigureAwait(false))
         {
             return;
         }

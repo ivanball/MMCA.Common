@@ -113,7 +113,7 @@ public sealed partial class ScheduledJobRunner(
             DateTime? earliestNextRun = null;
             try
             {
-                earliestNextRun = await RunCycleAsync(stoppingToken).ConfigureAwait(false);
+                earliestNextRun = await RunCycleWhenNotHeldAsync(stoppingToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
