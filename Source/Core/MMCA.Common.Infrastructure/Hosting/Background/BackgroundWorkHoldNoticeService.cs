@@ -96,7 +96,7 @@ internal sealed partial class BackgroundWorkHoldNoticeService(
         [
             .. services.GetServices<IHostedService>()
                 .OfType<PeriodicBackgroundService>()
-                .Where(service => !service.HasWorkHold)
+                .Where(service => !service.HasWorkHold && !service.RunsDuringHold)
                 .Select(service => service.GetType().Name)
                 .Distinct(StringComparer.Ordinal)
                 .Order(StringComparer.Ordinal),

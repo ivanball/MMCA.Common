@@ -76,6 +76,12 @@ public abstract partial class PeriodicBackgroundService(
     /// <summary>Gets a value indicating whether a hold on sweeps reaches this service.</summary>
     internal bool HasWorkHold => WorkHold is not null;
 
+    /// <summary>
+    /// Gets a value indicating whether the service runs during a hold on purpose, because it changes no data. The
+    /// notice about services a hold does not reach leaves it out.
+    /// </summary>
+    internal virtual bool RunsDuringHold => false;
+
     private static string HostName =>
         Assembly.GetEntryAssembly()?.GetName().Name ?? AppDomain.CurrentDomain.FriendlyName;
 

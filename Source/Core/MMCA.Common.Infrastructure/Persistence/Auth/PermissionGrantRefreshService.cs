@@ -44,6 +44,9 @@ internal sealed partial class PermissionGrantRefreshService(
     private readonly PermissionGrantSettings _settings = settings.Value;
 
     /// <inheritdoc />
+    internal override bool RunsDuringHold => true;
+
+    /// <inheritdoc />
     protected override TimeSpan Interval => TimeSpan.FromSeconds(_settings.CacheSeconds);
 
     /// <summary>

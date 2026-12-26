@@ -3,10 +3,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using MMCA.Common.Application.Auth.Permissions;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Infrastructure.Hosting.Background;
+using MMCA.Common.Infrastructure.Persistence.Auth;
 using MMCA.Common.Infrastructure.Tests.TestDoubles;
+using Moq;
 
 namespace MMCA.Common.Infrastructure.Tests.Hosting.Background;
 
@@ -101,6 +105,20 @@ public sealed class BackgroundWorkHoldNoticeServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task WhileSweepsAreHeld_DoesNotNameAServiceThatChangesNoData()
+    {
+        using var refresh = new PermissionGrantRefreshService(
+            Mock.Of<IPermissionGrantCache>(), Options.Create(new PermissionGrantSettings()), NullLogger<PermissionGrantRefreshService>.Instance, _clock);
+        await using var services = new ServiceCollection().AddSingleton<IHostedService>(refresh).BuildServiceProvider();
+
+        using var notice = await StartAsync(new HoldSwitch(BackgroundWorkKinds.Sweeps), services);
+        await notice.StopAsync(Ct);
+
+        _logger.Entries.Should().ContainSingle(e => e.EventName == "LogHeld");
+        _logger.Entries.Should().NotContain(e => e.EventName == "LogSweepsWithoutHold", "the refresh runs on purpose, and nobody has to act on it");
+    }
+
+    [Fact]
     public async Task AHoldThatCannotBeRead_IsReportedOnceWithItsException()
     {
         var hold = new HoldSwitch { Failure = new InvalidOperationException("the mark could not be read") };
@@ -124,10 +142,10 @@ public sealed class BackgroundWorkHoldNoticeServiceTests : IAsyncDisposable
         _logger.Entries.Should().BeEmpty();
     }
 
-    private async Task<BackgroundWorkHoldNoticeService> StartAsync(HoldSwitch hold)
+    private async Task<BackgroundWorkHoldNoticeService> StartAsync(HoldSwitch hold, IServiceProvider? services = null)
     {
         var asked = hold.WhenReadAsync(1);
-        var notice = new BackgroundWorkHoldNoticeService(hold, _services, _logger, _clock);
+        var notice = new BackgroundWorkHoldNoticeService(hold, services ?? _services, _logger, _clock);
         await notice.StartAsync(Ct);
         await SettleAsync(asked);
         return notice;
