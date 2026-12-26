@@ -135,8 +135,6 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
     private GridData<TDto>? _persistedGridData;
     private GridData<TDto>? _lastSuccessfulGridData;
 
-    // The newest paged load; a superseded LoadServerDataAsync call returns this load's result.
-    private Task<GridData<TDto>>? _newestPagedLoad;
     private DotNetObjectReference<DataGridListPageBase<TDto>>? _dotNetRef;
     private double? _pendingScrollRestore;
     private int _savedPage;

@@ -156,7 +156,8 @@ public sealed partial class ViewAsGuardMiddleware(RequestDelegate next)
     /// view back on for this service; and the exposure is the opposite way round: refusing costs one
     /// staff user's support session, while failing open there would cost every user's every request.
     /// The marker is read from the shared store, never a replica's local copy, so an End handled by
-    /// the store host is seen here on the next request.
+    /// the store host is seen here on the next request, and through the one read that reports a fault
+    /// (<see cref="ICrossServiceKeyProbe"/>).
     /// </remarks>
     private static async Task<bool> IsGrantLiveWithoutTheStoreAsync(HttpContext context, ClaimsPrincipal user, ILogger logger)
     {
@@ -173,8 +174,8 @@ public sealed partial class ViewAsGuardMiddleware(RequestDelegate next)
             return false;
         }
 
-        var cache = context.RequestServices.GetService<ICacheService>();
-        if (cache is null)
+        var sharedKeys = context.RequestServices.GetService<ICrossServiceKeyProbe>();
+        if (sharedKeys is null)
         {
             LogNoSharedCache(logger, grantId);
             return false;
@@ -182,10 +183,7 @@ public sealed partial class ViewAsGuardMiddleware(RequestDelegate next)
 
         try
         {
-            var ended = await cache
-                .GetFromSharedStoreAsync<bool?>(ViewAsEndedMarker.KeyFor(grantId), context.RequestAborted)
-                .ConfigureAwait(false);
-            if (ended is true)
+            if (await sharedKeys.ExistsAsync(ViewAsEndedMarker.KeyFor(grantId), context.RequestAborted).ConfigureAwait(false))
             {
                 LogGrantEnded(logger, grantId);
                 return false;
@@ -216,7 +214,7 @@ public sealed partial class ViewAsGuardMiddleware(RequestDelegate next)
     [LoggerMessage(Level = LogLevel.Warning, Message = "View-as request refused: the token of grant {GrantId} has expired")]
     private static partial void LogExpiredToken(ILogger logger, Guid grantId);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "View-as grant {GrantId} could not be checked: this host holds no grant store and registers no ICacheService; the request is refused (fail closed)")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "View-as grant {GrantId} could not be checked: this host holds no grant store and registers no ICrossServiceKeyProbe; the request is refused (fail closed)")]
     private static partial void LogNoSharedCache(ILogger logger, Guid grantId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "View-as request refused: grant {GrantId} was ended")]

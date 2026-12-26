@@ -61,6 +61,11 @@ public sealed class RequestAuthorizationDeclarationTestsBaseTests
             .Should().Throw<Exception>().Which.Message.Should().Contain(nameof(UnmarkedFixtureCommand) + " declares neither");
     }
 
+    // Common ships GetUserPreferencesQuery with an abstract handler base only, so its own run missed it.
+    [Fact]
+    public void Scan_FindsARequestThatOnlyAnAbstractHandlerBaseNames() =>
+        ArchitectureRules.CqrsRequestTypes([typeof(BaseHandledFixtureQuery).Assembly]).Should().Contain(typeof(BaseHandledFixtureQuery));
+
     [Fact]
     public void Base_Fails_WhenNothingWasScanned() =>
         FluentActions.Invoking(new EmptyScanTests().ScannedRequests_MeetTheFloor).Should().Throw<Exception>();

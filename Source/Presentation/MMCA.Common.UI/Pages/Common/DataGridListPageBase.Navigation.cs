@@ -65,8 +65,9 @@ public abstract partial class DataGridListPageBase<TDto>
     /// phone with a card list (<see cref="MobileListRef"/>) that list is the active layout, so it
     /// reloads the way a filter change does (<see cref="ReloadActiveLayoutAsync"/>: save, then reset
     /// from page 1); reloading only the grid left the phone on the cards of the old filters. Otherwise
-    /// the grid takes the URL's page, column filters and sort and reloads, and a phone page without a
-    /// card list reference reloads through <see cref="OnMobileDataRequestedAsync"/>.
+    /// the grid takes the URL's page, column filters and sort and reloads, and a page without a card
+    /// list reference reloads through <see cref="OnMobileDataRequestedAsync"/>: on a phone, and at any
+    /// width when it renders no grid.
     /// </summary>
     /// <param name="urlPage">The 0-based page the URL carries.</param>
     private async Task ReloadActiveLayoutAfterNavigationAsync(int urlPage)
@@ -77,7 +78,8 @@ public abstract partial class DataGridListPageBase<TDto>
             return;
         }
 
-        if (GridRef is { } grid)
+        var grid = GridRef;
+        if (grid is not null)
         {
             // A virtualized grid renders no pager, so there is no CurrentPage to re-apply; the
             // reload alone re-reads the restored sort/filters.
@@ -96,7 +98,8 @@ public abstract partial class DataGridListPageBase<TDto>
             }
         }
 
-        if (IsMobile)
+        // A page with no grid shows its cards at every width.
+        if (IsMobile || grid is null)
         {
             await OnMobileDataRequestedAsync();
         }

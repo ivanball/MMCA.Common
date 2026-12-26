@@ -32,6 +32,7 @@ Microsoft.AspNetCore.Authorization.IAuthorizationHandler [Singleton] type MMCA.C
 Microsoft.Extensions.Options.IConfigureOptions<MMCA.Common.Application.Auth.TwoFactor.MultiFactorAuthorizationSettings> [Transient] factory
 Microsoft.Extensions.Options.IPostConfigureOptions<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions> [Singleton] type MMCA.Common.API.Authorization.MultiFactor.MultiFactorBearerWithholding
 Microsoft.AspNetCore.Authorization.IAuthorizationHandler [Singleton] type MMCA.Common.API.Authorization.Fallback.FallbackAuthorizationHandler
+Microsoft.AspNetCore.Http.IProblemDetailsWriter [Singleton] type MMCA.Common.API.Middleware.Errors.NonJsonAcceptProblemDetailsWriter
 Microsoft.AspNetCore.Diagnostics.IExceptionHandler [Singleton] type MMCA.Common.API.Middleware.OperationCanceledExceptionHandler
 Microsoft.AspNetCore.Diagnostics.IExceptionHandler [Singleton] type MMCA.Common.API.Middleware.DbUpdateExceptionHandler
 Microsoft.AspNetCore.Diagnostics.IExceptionHandler [Singleton] type MMCA.Common.API.Middleware.ValidationExceptionHandler
@@ -80,6 +81,7 @@ Microsoft.Extensions.DependencyInjection.DataAnnotationValidateOptionsRegistrati
 Microsoft.Extensions.DependencyInjection.DataAnnotationValidateOptionsAdapter<MMCA.Common.Application.Settings.QueryCachePipelineSettings> [Singleton] type Microsoft.Extensions.DependencyInjection.DataAnnotationValidateOptionsAdapter<MMCA.Common.Application.Settings.QueryCachePipelineSettings>
 Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.Application.Settings.QueryCachePipelineSettings> [Transient] factory
 MMCA.Common.Application.Interfaces.ICacheService [Singleton] factory
+MMCA.Common.Application.Interfaces.ICrossServiceKeyProbe [Singleton] factory
 MMCA.Common.Application.Interfaces.IDistributedLock [Singleton] factory
 MMCA.Common.Application.Interfaces.ICounterStore [Singleton] factory
 Microsoft.Extensions.Options.IOptionsChangeTokenSource<MMCA.Common.Infrastructure.Persistence.PersistenceSettings> [Singleton] instance Microsoft.Extensions.Options.ConfigurationChangeTokenSource<MMCA.Common.Infrastructure.Persistence.PersistenceSettings>

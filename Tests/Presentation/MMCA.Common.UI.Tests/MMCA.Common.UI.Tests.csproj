@@ -38,6 +38,9 @@
     <!-- Same reason: the device JSON cache, which the offline write queue persists through (MauiLocalCacheStoreTests). -->
     <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\DeviceStorage\MauiLocalCacheStore.cs" Link="Linked\MauiLocalCacheStore.cs" />
     <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\DeviceStorage\ILocalCacheKeyStore.cs" Link="Linked\ILocalCacheKeyStore.cs" />
+    <!-- Same reason: device settings writes that may fail, and the choice of a speech voice. -->
+    <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\DeviceStorage\BestEffortSave.cs" Link="Linked\BestEffortSave.cs" />
+    <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\Media\SpeechVoiceMatch.cs" Link="Linked\SpeechVoiceMatch.cs" />
     <!-- Same reason: the location permission and read decisions (LocationReaderTests). -->
     <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\Geo\ILocationPlatform.cs" Link="Linked\ILocationPlatform.cs" />
     <Compile Include="..\..\..\Source\Presentation\MMCA.Common.UI.Maui\Capabilities\Geo\LocationReader.cs" Link="Linked\LocationReader.cs" />

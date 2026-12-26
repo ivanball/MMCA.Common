@@ -186,7 +186,7 @@ public interface IRefreshSessionStore
 
     /// <summary>
     /// Atomically claims <paramref name="presented"/> for rotation (revoking it as
-    /// <see cref="RefreshSession.ReasonRotated"/> and linking it to
+    /// <paramref name="rotationReason"/> and linking it to
     /// <paramref name="successor"/>), then stages and persists the successor.
     /// <para>
     /// The return value is the whole point: two requests presenting the SAME still-live token both
@@ -208,6 +208,10 @@ public interface IRefreshSessionStore
     /// <param name="presented">The tracked session behind the presented refresh token.</param>
     /// <param name="successor">The freshly minted session to persist in its place.</param>
     /// <param name="revokedAt">The UTC instant to record on the presented session.</param>
+    /// <param name="rotationReason">
+    /// <see cref="RefreshSession.ReasonRotated"/> when the client presented this session's own token, or
+    /// <see cref="RefreshSession.ReasonRecovered"/> when it is rotated in place of its predecessor.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>
     /// <see langword="true"/> when this caller claimed the rotation and the successor is persisted;
@@ -218,6 +222,7 @@ public interface IRefreshSessionStore
         RefreshSession presented,
         RefreshSession successor,
         DateTime revokedAt,
+        string rotationReason,
         CancellationToken cancellationToken = default);
 
     /// <summary>

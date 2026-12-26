@@ -11,6 +11,12 @@ public static partial class ArchitectureRules
     /// <summary>The MVC attribute that makes an action answer POST.</summary>
     private const string HttpPostAttributeName = "HttpPostAttribute";
 
+    /// <summary>The MVC attribute that makes an action answer PUT.</summary>
+    private const string HttpPutAttributeName = "HttpPutAttribute";
+
+    /// <summary>The attribute that makes an action conditional on the version the caller read.</summary>
+    private const string SupportsIfMatchAttributeName = "SupportsIfMatchAttribute";
+
     /// <summary>
     /// Every POST action in the API layer states its idempotency intent: either
     /// <c>[Idempotent]</c> (the <c>Idempotency-Key</c> filter deduplicates retries) or
@@ -61,14 +67,53 @@ public static partial class ArchitectureRules
     }
 
     /// <summary>
+    /// Every PUT action guarded by <c>[SupportsIfMatch]</c>, on itself or on its controller, states its
+    /// idempotency intent the same way a POST does.
+    /// </summary>
+    /// <param name="map">The repo's architecture map.</param>
+    /// <remarks>
+    /// HTTP calls PUT idempotent, and the standard client retries it, but a version check breaks that:
+    /// the first attempt moves the version, so when its answer is lost the retry carries a stale
+    /// <c>If-Match</c> and is answered 412. The user is then told someone else edited the item, though
+    /// their own save landed. <c>[Idempotent]</c> replays the first answer instead, for a client that
+    /// sends an <c>Idempotency-Key</c>. A PUT without the version check can simply run again, so it is
+    /// out of scope. Abstract controllers are skipped, as in
+    /// <see cref="PostActionsDeclareIdempotencyIntent"/>.
+    /// </remarks>
+    public static void ConditionalPutActionsDeclareIdempotencyIntent(IArchitectureMap map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+
+        var violations = map.OfLayer(Layer.Api)
+            .SelectMany(a => a.ConcreteClasses)
+            .Where(t => !IsCompilerGenerated(t))
+            .Where(IsController)
+            .SelectMany(t => UndeclaredActions(t, m =>
+                HasAttributeNamed(m, HttpPutAttributeName)
+                && (HasAttributeNamed(m, SupportsIfMatchAttributeName) || HasAttributeNamed(t, SupportsIfMatchAttributeName))))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+
+        ArchitectureAssert.NoViolations(
+            violations,
+            "every [SupportsIfMatch] PUT must declare its idempotency intent: add [Idempotent] so a retry whose "
+            + "first answer was lost replays that answer instead of failing on the version the first attempt "
+            + "already moved, or [NonIdempotent(\"why\")]; the calling client must send an Idempotency-Key");
+    }
+
+    /// <summary>
     /// The POST actions on one controller type that carry neither attribute, reported as
     /// <c>Type.Method</c>.
     /// </summary>
     private static IEnumerable<string> UndeclaredPostActions(Type controllerType) =>
+        UndeclaredActions(controllerType, m => HasAttributeNamed(m, HttpPostAttributeName));
+
+    /// <summary>The actions in scope on one controller type that carry neither attribute.</summary>
+    private static IEnumerable<string> UndeclaredActions(Type controllerType, Func<MethodInfo, bool> inScope) =>
         controllerType
             .GetMethods(BindingFlags.Public | BindingFlags.Instance)
             .Where(m => !m.IsSpecialName && !IsCompilerGenerated(m))
-            .Where(m => HasAttributeNamed(m, HttpPostAttributeName))
+            .Where(inScope)
             .Where(m => !HasAttributeNamed(m, IdempotentAttributeName)
                 && !HasAttributeNamed(m, NonIdempotentAttributeName))
             .Select(m => $"  - {controllerType.FullName}.{m.Name} must carry [Idempotent] or [NonIdempotent(\"why\")]");

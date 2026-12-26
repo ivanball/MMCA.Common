@@ -105,6 +105,10 @@ public static partial class DependencyInjection
                 return MemoryCacheService.CreateOwned(sp.GetService<IOptions<CacheSettings>>());
             });
 
+            // Decides on the store when it is resolved, so it is right whether or not
+            // AddCommonHybridCache runs, before or after this call.
+            services.TryAddSingleton<ICrossServiceKeyProbe>(CrossServiceKeyProbe.From);
+
             // Cross-replica mutual exclusion, registered alongside the cache because five
             // in-framework callers pair the two: the API idempotency filter guards its execute-then-store
             // window, password-reset token redemption guards its read, compare and remove of one cache

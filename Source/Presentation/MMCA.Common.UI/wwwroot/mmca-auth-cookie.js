@@ -92,7 +92,19 @@ window.mmcaAuthHandoff = {
 // Read-only view-as (ADR-137), web hosts with the same-origin API proxy only. Both calls go from the
 // browser through the proxy, which keeps the view-as token in its HttpOnly overlay cookie: the page
 // never sees it. Both send the proxy's fixed CSRF header and reload the app on the session they leave.
+// The list pages keep their search and filters in this tab's sessionStorage, which outlives that
+// reload, so both calls drop them (the mmca.lps: keys ListPageStateService writes): a view must not
+// open on the staff user's searches, nor leave its own behind.
 window.mmcaViewAs = {
+    forgetListState: function () {
+        try {
+            Object.keys(window.sessionStorage)
+                .filter(key => key.startsWith('mmca.lps:'))
+                .forEach(key => window.sessionStorage.removeItem(key));
+        } catch (e) {
+            console.warn('mmcaViewAs.forgetListState failed', e);
+        }
+    },
     // Starts a view; returns the HTTP status (0 when the request failed) and reloads on success.
     start: async function (url, reason) {
         try {
@@ -103,6 +115,7 @@ window.mmcaViewAs = {
                 body: JSON.stringify({ reason: reason })
             });
             if (response.ok) {
+                window.mmcaViewAs.forgetListState();
                 window.location.assign('/');
             }
             return response.status;
@@ -122,6 +135,7 @@ window.mmcaViewAs = {
         } catch (e) {
             console.warn('mmcaViewAs.end failed', e);
         }
+        window.mmcaViewAs.forgetListState();
         window.location.assign('/');
     }
 };

@@ -56,6 +56,6 @@ internal sealed class StringFilterStrategy : IFilterStrategy
     private static IQueryable<T> ApplyIn<T>(IQueryable<T> query, string property, string value)
     {
         var values = FilterValueParser.ParseStringList(value);
-        return values.Count == 0 ? query : query.Where(DynamicQueryConfig.Parameterized, $"@0.Contains({property})", values);
+        return values.Count == 0 ? query : query.WhereIn(property, values);
     }
 }

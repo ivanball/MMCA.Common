@@ -77,6 +77,7 @@ public sealed class AppleUserNameClaimsTests
     [InlineData("""{"email":"jane@example.com"}""")]
     [InlineData("""{"name":"Jane Appleseed"}""")]
     [InlineData("""{"name":{"firstName":42,"lastName":true}}""")]
+    [InlineData("""{"name":{"firstName":"\ud800","lastName":"Appleseed"}}""")]
     public void AddFromUserField_MalformedOrUnexpectedShape_AddsNothingAndDoesNotThrow(string userJson)
     {
         var identity = NewIdentity();
@@ -85,6 +86,16 @@ public sealed class AppleUserNameClaimsTests
 
         act.Should().NotThrow("a bad name payload must never fail the sign-in");
         identity.Claims.Should().ContainSingle();
+    }
+
+    // A real surrogate half, not the escape; built here because attribute text cannot carry one.
+    [Fact]
+    public void AddFromUserField_BrokenUnicodeText_DoesNotThrow()
+    {
+        var act = () => AppleUserNameClaims.AddFromUserField(
+            NewIdentity(), "{\"name\":{\"firstName\":\"" + (char)0xD800 + "\"}}", Issuer);
+
+        act.Should().NotThrow();
     }
 
     [Fact]

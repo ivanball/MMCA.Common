@@ -51,8 +51,8 @@ internal sealed class EnumFilterStrategy<TEnum>(bool nullableColumn) : IFilterSt
     public IQueryable<T> Apply<T>(IQueryable<T> query, string property, string op, string value)
         => op switch
         {
-            "EQUALS" or "IS" when TryParseName(value, out var member) => query.Where(DynamicQueryConfig.Parameterized, $"{property} == @0", member),
-            "NOT EQUALS" or "IS NOT" when TryParseName(value, out var member) => query.Where(DynamicQueryConfig.Parameterized, $"{property} != @0", member),
+            "EQUALS" or "IS" when TryParseName(value, out var member) => query.WhereCompared(property, "==", member),
+            "NOT EQUALS" or "IS NOT" when TryParseName(value, out var member) => query.WhereCompared(property, "!=", member),
             "IS EMPTY" => query.Where(DynamicQueryConfig.Parameterized, $"{property} == null"),
             "IS NOT EMPTY" => query.Where(DynamicQueryConfig.Parameterized, $"{property} != null"),
             "IN" => ApplyIn(query, property, value),
@@ -65,8 +65,9 @@ internal sealed class EnumFilterStrategy<TEnum>(bool nullableColumn) : IFilterSt
         if (members.Count == 0)
             return query;
 
-        object list = nullableColumn ? members.ConvertAll(member => (TEnum?)member) : members;
-        return query.Where(DynamicQueryConfig.Parameterized, $"@0.Contains({property})", list);
+        return nullableColumn
+            ? query.WhereIn(property, members.ConvertAll(member => (TEnum?)member))
+            : query.WhereIn(property, members);
     }
 
     private static bool TryParseName(string value, out TEnum member) =>

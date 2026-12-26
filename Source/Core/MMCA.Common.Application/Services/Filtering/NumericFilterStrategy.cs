@@ -72,8 +72,9 @@ internal sealed class NumericFilterStrategy<TNumber>(bool nullableColumn) : IFil
         if (values.Count == 0)
             return query;
 
-        object list = nullableColumn ? values.ConvertAll(item => (TNumber?)item) : values;
-        return query.Where(DynamicQueryConfig.Parameterized, $"@0.Contains({property})", list);
+        return nullableColumn
+            ? query.WhereIn(property, values.ConvertAll(item => (TNumber?)item))
+            : query.WhereIn(property, values);
     }
 
     private static IQueryable<T> ApplyBetween<T>(IQueryable<T> query, string property, string value)

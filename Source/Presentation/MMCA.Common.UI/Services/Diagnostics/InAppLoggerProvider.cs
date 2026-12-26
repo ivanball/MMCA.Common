@@ -8,8 +8,8 @@ namespace MMCA.Common.UI.Services.Diagnostics;
 /// An <see cref="ILoggerProvider"/> that records every log entry at or above
 /// <see cref="InAppDiagnosticsOptions.MinimumLevel"/> into the in-memory <see cref="InAppLogBuffer"/>,
 /// so a store build of an app (where the Debug logger is compiled out) still has a log the user can
-/// read, copy and share. Registered by <c>AddInAppDiagnostics</c>; nothing is written to disk or
-/// sent anywhere. Messages are kept as formatted, and an exception is kept as its type and message.
+/// read, copy and share. Registered by <c>AddInAppDiagnostics</c>; nothing is sent
+/// anywhere, and only crash records reach the disk, when the host names a file for them. Messages are kept as formatted, and an exception is kept as its type and message.
 /// </summary>
 public sealed class InAppLoggerProvider : ILoggerProvider
 {

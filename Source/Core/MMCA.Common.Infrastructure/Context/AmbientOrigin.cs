@@ -105,16 +105,6 @@ internal static class AmbientOrigin
     internal static string? FlattenPermissions(ClaimsPrincipal? principal) => OriginClaims.Flatten(principal);
 
     /// <summary>
-    /// Reads back the permission names <see cref="FlattenPermissions"/> wrote. A malformed value
-    /// yields none (the deferred work is then authorized by its roles alone, never by more than was
-    /// captured).
-    /// </summary>
-    /// <param name="userPermissions">The stored value, or null.</param>
-    /// <returns>The permission names.</returns>
-    internal static IReadOnlyList<string> ParsePermissions(string? userPermissions) =>
-        OriginClaims.Parse(userPermissions).Permissions;
-
-    /// <summary>
     /// Rebuilds a captured principal: the user id as the standard <c>sub</c> claim, each stored role
     /// as a role claim and each stored permission as an <see cref="AuthClaimTypes.Permission"/>
     /// claim, which is what <c>ClaimsPrincipalExtensions</c> and both halves of the authorization

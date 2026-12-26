@@ -45,6 +45,30 @@ public sealed class SecurityHeadersCacheControlTests
             "a page a credential arrives on must keep must-revalidate and the full no-store value even after a downstream component wrote its own");
     }
 
+    // UseExceptionHandler("/Error") clears every header the response had before it re-executes, so the
+    // error page used to leave without any of them.
+    [Fact]
+    public async Task HeadersClearedDownstream_AreBackOnTheFinalResponse()
+    {
+        var (context, responseFeature) = CreateContext("/products");
+        var middleware = CreateMiddleware(ctx =>
+        {
+            ctx.Response.Clear();
+            ctx.Response.Headers.XFrameOptions = "SAMEORIGIN";
+            return Task.CompletedTask;
+        });
+
+        await middleware.InvokeAsync(context);
+        await responseFeature.StartAsync();
+
+        var headers = context.Response.Headers;
+        headers.XContentTypeOptions.ToString().Should().Be("nosniff");
+        headers["Referrer-Policy"].ToString().Should().Be("strict-origin-when-cross-origin");
+        headers["Permissions-Policy"].ToString().Should().NotBeEmpty();
+        headers.StrictTransportSecurity.ToString().Should().NotBeEmpty();
+        headers.XFrameOptions.ToString().Should().Be("SAMEORIGIN", "a value the page set itself after the clear is kept");
+    }
+
     [Fact]
     public async Task CredentialPath_DownstreamOverwriteAtResponseStart_FinalResponseKeepsTheFullValue()
     {

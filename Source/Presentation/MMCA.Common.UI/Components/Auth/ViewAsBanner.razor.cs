@@ -72,14 +72,15 @@ public partial class ViewAsBanner : IAsyncDisposable
         var user = AuthenticationState is null ? null : (await AuthenticationState).User;
         _viewAs = user.IsViewAs();
         _viewedName = user?.Identity?.Name ?? user?.FindFirst(ClaimTypes.Name)?.Value ?? string.Empty;
-        _expiresAt = Remaining(user, DateTimeOffset.UtcNow) is { } left ? DateTimeOffset.UtcNow + left : null;
+        _expiresAt = _viewAs && Remaining(user, DateTimeOffset.UtcNow) is { } left ? DateTimeOffset.UtcNow + left : null;
     }
 
     /// <inheritdoc />
     protected override void OnAfterRender(bool firstRender)
     {
-        // The countdown needs an interactive renderer; a prerender shows the starting value only.
-        if (firstRender && _viewAs && _timer is null && RendererInfo.IsInteractive)
+        // The countdown needs an interactive renderer; a prerender shows the starting value only. Not
+        // tied to the first render: on WebAssembly the sign-in state arrives after it.
+        if (_viewAs && _timer is null && RendererInfo.IsInteractive)
         {
             _timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
             _ = TickAsync(_timer);

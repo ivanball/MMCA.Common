@@ -67,8 +67,10 @@ internal static class AppleUserNameClaims
             firstName = ReadString(name, "firstName");
             lastName = ReadString(name, "lastName");
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException)
         {
+            // Not JSON, or JSON whose text is not valid Unicode: a lone surrogate escape parses and only
+            // fails when the string is read.
             return;
         }
 

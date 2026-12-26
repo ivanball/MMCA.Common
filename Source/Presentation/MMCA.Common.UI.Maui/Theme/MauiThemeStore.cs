@@ -1,3 +1,5 @@
+using MMCA.Common.UI.Maui.Capabilities.DeviceStorage;
+
 namespace MMCA.Common.UI.Maui.Theme;
 
 /// <summary>
@@ -25,7 +27,7 @@ internal static class MauiThemeStore
 
     /// <summary>Persists the resolved mode. Best-effort, mirroring the rest of the layer.</summary>
     /// <param name="isDarkMode"><see langword="true"/> for dark, <see langword="false"/> for light.</param>
-    public static void Save(bool isDarkMode) => Preferences.Default.Set(PreferenceKey, isDarkMode ? Dark : Light);
+    public static void Save(bool isDarkMode) => DeviceSettings.TrySet(PreferenceKey, isDarkMode ? Dark : Light);
 
     /// <summary>
     /// Reads the stored mode synchronously.

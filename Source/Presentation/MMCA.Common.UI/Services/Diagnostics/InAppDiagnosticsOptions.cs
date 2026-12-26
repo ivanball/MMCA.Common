@@ -24,4 +24,13 @@ public sealed class InAppDiagnosticsOptions
     /// Debug and Trace never reach the buffer.
     /// </summary>
     public LogLevel MinimumLevel { get; set; } = LogLevel.Information;
+
+    /// <summary>
+    /// Gets or sets the full path of a small file on the device that keeps the last 20
+    /// <see cref="LogLevel.Critical"/> entries, the level the unhandled-exception handlers log at.
+    /// They are back in the log at the next start of the app; clearing the log deletes the file.
+    /// Defaults to <see langword="null"/>: nothing is written. Use a folder the device does not back
+    /// up to the cloud, such as the app's cache folder. Do not set it on a server.
+    /// </summary>
+    public string? CrashFilePath { get; set; }
 }

@@ -22,6 +22,13 @@ export function getCulture() {
     return null;
 }
 
+// The language the address asks for, which the server's request localization puts before the cookie
+// (?ui-culture=, or ?culture= alone, which stands for both there too), or null when it names none.
+export function getQueryCulture() {
+    const query = new URLSearchParams(window.location.search);
+    return query.get('ui-culture') || query.get('culture');
+}
+
 // The browser's preferred languages, most preferred first: the same list the browser turns into the
 // Accept-Language header the server's request localization falls back to when there is no cookie, so
 // the WebAssembly bootstrap can resolve the culture the server prerendered (ADR-027). Matching against

@@ -155,6 +155,52 @@ public sealed class SQLServerPersistenceTests : IAsyncLifetime
         saved.Id.Should().Be(explicitId, "an imported row keeps the key it was given, not one the identity column generated");
     }
 
+    // T1b. Assertion: a child added to an ALREADY STORED parent with an explicit key is inserted under
+    // that key. EF reads a key that is set on a store-generated property as "this row exists", tracks
+    // the discovered child as Modified and updates zero rows. The stored sibling, changed in the same
+    // save, must still be an UPDATE: only the row that was never stored is new.
+    [Fact]
+    public async Task IdentityInsert_ChildAddedToAStoredParent_IsInsertedWithItsExplicitKey()
+    {
+        const int parentId = 515_151;
+        const int storedPartId = 616_161;
+        const int addedPartId = 616_162;
+        var code = NewCode();
+
+        await using (var factory = CreateFactory())
+        {
+            var parent = new SqlThing { Id = parentId, Code = code };
+            parent.Parts.Add(new SqlThingPart { Id = storedPartId, Name = "stored" });
+            factory.GetDbContext(DefaultKey()).Add(parent);
+            factory.RequestExplicitKeyInsert();
+            await factory.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using (var factory = CreateFactory())
+        {
+            var parent = await factory.GetDbContext(DefaultKey()).Set<SqlThing>()
+                .Include(t => t.Parts)
+                .AsTracking()
+                .SingleAsync(t => t.Id == parentId, TestContext.Current.CancellationToken);
+            parent.Parts.Single().Name = "changed";
+            parent.Parts.Add(new SqlThingPart { Id = addedPartId, Name = "added" });
+
+            factory.RequestExplicitKeyInsert();
+            await factory.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var reader = CreateContext();
+        var parts = await reader.Set<SqlThingPart>()
+            .Where(p => p.SqlThingId == parentId)
+            .ToDictionaryAsync(p => p.Id, p => p.Name, TestContext.Current.CancellationToken);
+
+        parts.Should().BeEquivalentTo(new Dictionary<int, string>
+        {
+            [storedPartId] = "changed",
+            [addedPartId] = "added",
+        });
+    }
+
     // T2. Assertion: a second save of a stale entity throws the provider's concurrency exception.
     // Both contexts load the same row version; the first save makes the server issue a new one, so
     // the second UPDATE's WHERE clause no longer matches and EF reports the conflict.
@@ -330,7 +376,17 @@ public sealed class SQLServerPersistenceTests : IAsyncLifetime
 
         public string? Label { get; set; }
 
+        public List<SqlThingPart> Parts { get; } = [];
+
         public void AddShippedEvent() => AddDomainEvent(new SqlThingShipped(Code));
+    }
+
+    [IdValueGenerated]
+    public sealed class SqlThingPart : AuditableBaseEntity<int>
+    {
+        public int SqlThingId { get; set; }
+
+        public string Name { get; set; } = string.Empty;
     }
 
     public sealed record SqlThingShipped(string Code) : BaseDomainEvent, IIntegrationEvent;
@@ -345,6 +401,18 @@ public sealed class SQLServerPersistenceTests : IAsyncLifetime
             builder.Property(p => p.Code).IsRequired().HasMaxLength(80);
             builder.Property(p => p.Label).HasMaxLength(80);
             builder.HasIndex(p => p.Code).IsUnique();
+            builder.HasMany(p => p.Parts).WithOne().HasForeignKey(p => p.SqlThingId);
+        }
+    }
+
+    [UseDatabase("Default")]
+    private sealed class SqlThingPartConfiguration : EntityTypeConfigurationSQLServer<SqlThingPart, int>
+    {
+        public override void Configure(EntityTypeBuilder<SqlThingPart> builder)
+        {
+            base.Configure(builder);
+
+            builder.Property(p => p.Name).IsRequired().HasMaxLength(80);
         }
     }
 }

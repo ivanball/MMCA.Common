@@ -1,17 +1,19 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace MMCA.Common.UI.Services.Diagnostics;
 
 /// <summary>
 /// A bounded, thread-safe, in-memory ring buffer of log entries, filled by
-/// <see cref="InAppLoggerProvider"/> and read by the <c>InAppDiagnosticsLog</c> component. It lives
-/// only in process memory: nothing is written to disk or sent anywhere, and the entries are gone
-/// when the app restarts.
+/// <see cref="InAppLoggerProvider"/> and read by the <c>InAppDiagnosticsLog</c> component. Nothing is
+/// sent anywhere, and the entries are gone when the app restarts, except crash records when
+/// <see cref="InAppDiagnosticsOptions.CrashFilePath"/> names a file to keep them in.
 /// </summary>
 public sealed class InAppLogBuffer
 {
     private readonly Lock _gate = new();
     private readonly InAppLogEntry[] _entries;
+    private readonly CrashLogFile? _crashFile;
     private int _next;
     private int _count;
 
@@ -23,6 +25,15 @@ public sealed class InAppLogBuffer
         var capacity = options.Value.Capacity;
         ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
         _entries = new InAppLogEntry[capacity];
+
+        if (!string.IsNullOrWhiteSpace(options.Value.CrashFilePath))
+        {
+            _crashFile = new CrashLogFile(options.Value.CrashFilePath);
+            foreach (var entry in _crashFile.Read())
+            {
+                Store(entry);
+            }
+        }
     }
 
     /// <summary>Gets the number of entries the buffer keeps before it drops the oldest.</summary>
@@ -48,11 +59,10 @@ public sealed class InAppLogBuffer
 
         lock (_gate)
         {
-            _entries[_next] = entry;
-            _next = (_next + 1) % _entries.Length;
-            if (_count < _entries.Length)
+            Store(entry);
+            if (entry.Level == LogLevel.Critical)
             {
-                _count++;
+                _crashFile?.Append(entry);
             }
         }
     }
@@ -74,7 +84,7 @@ public sealed class InAppLogBuffer
         }
     }
 
-    /// <summary>Removes every entry.</summary>
+    /// <summary>Removes every entry, and the crash file when there is one.</summary>
     public void Clear()
     {
         lock (_gate)
@@ -82,10 +92,21 @@ public sealed class InAppLogBuffer
             Array.Clear(_entries);
             _next = 0;
             _count = 0;
+            _crashFile?.Delete();
         }
     }
 
     /// <summary>Formats the held entries as text, one entry per line, newest last.</summary>
     /// <returns>The log as text, or an empty string when the buffer is empty.</returns>
     public string ToText() => string.Join(Environment.NewLine, Snapshot());
+
+    private void Store(InAppLogEntry entry)
+    {
+        _entries[_next] = entry;
+        _next = (_next + 1) % _entries.Length;
+        if (_count < _entries.Length)
+        {
+            _count++;
+        }
+    }
 }

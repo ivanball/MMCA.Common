@@ -235,6 +235,26 @@ public sealed class HybridCacheServiceRedisTests : IAsyncLifetime
         calls.Should().Be(1);
     }
 
+    // -- The one read that reports an outage --
+    [Fact]
+    public async Task CrossServiceKeyProbe_FindsWhatTheCacheWrote_AndThrowsOnceTheServerIsGone()
+    {
+        var key = $"{CrossServiceCacheKeys.Prefix}marker:{Guid.NewGuid():N}";
+        var cache = CreateSut();
+        var sut = new CrossServiceKeyProbe(cache, CacheKeyNamespace.None, _distributedCache);
+        await cache.SetAsync(key, true, TimeSpan.FromMinutes(5), TestContext.Current.CancellationToken);
+
+        (await sut.ExistsAsync(key, TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await sut.ExistsAsync($"{key}:other", TestContext.Current.CancellationToken)).Should().BeFalse();
+
+        await _redis.StopAsync(TestContext.Current.CancellationToken);
+
+        (await cache.GetFromSharedStoreAsync<bool?>(key, TestContext.Current.CancellationToken)).Should().BeNull(
+            "the ordinary read hides the outage, which is why a caller that must refuse cannot use it");
+        var act = () => sut.ExistsAsync(key, TestContext.Current.CancellationToken);
+        await act.Should().ThrowAsync<RedisException>();
+    }
+
     /// <summary>
     /// Builds the service exactly as <c>AddCommonHybridCache</c> does: its own two-level cache over
     /// the shared Redis, with the multiplexer supplied so prefix invalidation reaches the server. Each call gets an

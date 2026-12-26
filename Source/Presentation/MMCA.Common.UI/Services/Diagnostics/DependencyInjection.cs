@@ -20,7 +20,8 @@ public static class DependencyInjection
         /// <see cref="InAppDiagnosticsOptions.MinimumLevel"/> (Information by default) in memory, and
         /// the <see cref="InAppLogBuffer"/> the <c>InAppDiagnosticsLog</c> component shows. Meant for
         /// MAUI store builds, which otherwise log nowhere; it works on any Blazor head. The log never
-        /// leaves the process unless the user copies or shares it. Idempotent.
+        /// leaves the device unless the user copies or shares it. Set
+        /// <see cref="InAppDiagnosticsOptions.CrashFilePath"/> to keep crash records over a restart. Idempotent.
         /// </summary>
         /// <param name="configure">Optional options callback (capacity, minimum level).</param>
         /// <returns>The service collection for chaining.</returns>

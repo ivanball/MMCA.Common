@@ -21,6 +21,7 @@ public sealed class AppLockSettingCardTests : BunitTestBase
 {
     private readonly Mock<IBiometricAuthenticator> _biometrics = new();
     private readonly Dictionary<string, object?> _stored = new(StringComparer.Ordinal);
+    private bool _savesFail;
 
     public AppLockSettingCardTests()
     {
@@ -33,7 +34,13 @@ public sealed class AppLockSettingCardTests : BunitTestBase
                 _stored.TryGetValue(key, out var value) && value is bool stored ? stored : fallback);
         preferences
             .Setup(p => p.SetAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
-            .Callback((string key, bool value, CancellationToken _) => _stored[key] = value)
+            .Callback((string key, bool value, CancellationToken _) =>
+            {
+                if (!_savesFail)
+                {
+                    _stored[key] = value;
+                }
+            })
             .Returns(Task.CompletedTask);
 
         Services.AddSingleton(_biometrics.Object);
@@ -86,6 +93,18 @@ public sealed class AppLockSettingCardTests : BunitTestBase
             "ADC A-43: the switch flips its own state on the click, so a refused check must recreate it from the real value");
         cut.Find("input[type=checkbox]").HasAttribute("checked").Should().BeFalse(
             "the rendered switch must not show the lock as on when it is off");
+    }
+
+    [Fact]
+    public async Task ASaveThatFailed_RepaintsTheSwitchOff()
+    {
+        _biometrics.Setup(b => b.AuthenticateAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _savesFail = true;
+        var cut = RenderUnderTest<AppLockSettingCard>(_ => { });
+
+        await cut.Find("input[type=checkbox]").ChangeAsync(new ChangeEventArgs { Value = true });
+
+        cut.Find("input[type=checkbox]").HasAttribute("checked").Should().BeFalse("nothing was stored, so the app is not locked");
     }
 
     [Fact]

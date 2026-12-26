@@ -310,7 +310,7 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
         string cacheKey,
         RequestFingerprint fingerprint)
     {
-        var executedContext = await next().ConfigureAwait(false);
+        var executedContext = AnswerInJson(await next().ConfigureAwait(false));
         await TryStoreAsync(context, cache, cacheKey, fingerprint, executedContext).ConfigureAwait(false);
     }
 

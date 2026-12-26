@@ -64,8 +64,9 @@ internal sealed class DateTimeFilterStrategy(bool nullableColumn) : IFilterStrat
         if (values.Count == 0)
             return query;
 
-        object list = nullableColumn ? values.ConvertAll(item => (DateTime?)item) : values;
-        return query.Where(DynamicQueryConfig.Parameterized, $"@0.Contains({property})", list);
+        return nullableColumn
+            ? query.WhereIn(property, values.ConvertAll(item => (DateTime?)item))
+            : query.WhereIn(property, values);
     }
 
     private static IQueryable<T> ApplyBetween<T>(IQueryable<T> query, string property, string value)

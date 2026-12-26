@@ -90,6 +90,10 @@ public static class DependencyInjection
             // Every validator in this assembly (internal types included)
             services.AddValidatorsFromAssemblyContaining<SendPushNotificationRequestValidator>(includeInternalTypes: true);
 
+            // The pipeline looks for a validator of the COMMAND. A module scan adds this link for its own
+            // commands; this assembly is not scanned, so without it the request validator never runs.
+            services.AddCommandRequestValidator<SendPushNotificationCommand, SendPushNotificationRequest>();
+
             // The paged delivery behind every send (ADR-114): registered here, with the other handlers,
             // so the decorators wrap it and the internal-command processor finds it.
             services.TryAddScoped<ICommandHandler<DeliverPushNotificationPageInternalCommand, Result>,

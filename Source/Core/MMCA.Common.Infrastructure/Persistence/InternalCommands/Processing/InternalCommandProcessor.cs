@@ -418,7 +418,8 @@ public sealed partial class InternalCommandProcessor(
             return true;
         }
 
-        await ScheduleRetryAsync(context, row, claimToken, attempts, message, cancellationToken).ConfigureAwait(false);
+        await ScheduleRetryAsync(context, row, claimToken, attempts, ComputeRetryDelay(attempts, result), message, cancellationToken)
+            .ConfigureAwait(false);
         LogAttemptFailed(logger, row.Id, row.CommandType, attempts, message);
         return false;
     }
@@ -497,33 +498,6 @@ public sealed partial class InternalCommandProcessor(
                       .SetProperty(c => c.LastError, (string?)null)
                       .SetProperty(c => c.ClaimedUntil, (DateTime?)null)
                       .SetProperty(c => c.ClaimedBy, (Guid?)null),
-                cancellationToken));
-    }
-
-    /// <summary>
-    /// Re-leases a failed row for its backoff instead of releasing it. The claim is not cleared
-    /// outright because the poll skips leased rows: parking the row under its own lease is what turns
-    /// the backoff into an actual wait rather than an immediate re-attempt on the next signal.
-    /// </summary>
-    private Task<bool> ScheduleRetryAsync(
-        ApplicationDbContext context,
-        InternalCommandMessage row,
-        Guid claimToken,
-        int attempts,
-        string message,
-        CancellationToken cancellationToken)
-    {
-        var retryAt = _timeProvider.GetUtcNow().UtcDateTime.AddSeconds(ComputeRetryBackoffSeconds(attempts));
-        var truncated = ColumnWidth.Truncate(message, MaxErrorLength);
-
-        return StampAsync(
-            context,
-            row.Id,
-            claimToken,
-            guarded => guarded.ExecuteUpdateAsync(
-                s => s.SetProperty(c => c.Attempts, attempts)
-                      .SetProperty(c => c.LastError, truncated)
-                      .SetProperty(c => c.ClaimedUntil, (DateTime?)retryAt),
                 cancellationToken));
     }
 
@@ -657,18 +631,6 @@ public sealed partial class InternalCommandProcessor(
 
         return true;
     }
-
-    /// <summary>
-    /// Exponential backoff for a failed command: <c>base * 2^(attempts - 1)</c>, multiplied by a
-    /// random jitter factor in <c>[0.8, 1.2]</c> and then capped at
-    /// <c>InternalCommands:MaxRetryBackoffSeconds</c>. The jitter is what keeps a batch that failed
-    /// together (one dependency outage fails every row in the same instant) from retrying in lockstep
-    /// and re-hammering that dependency on a single shared schedule.
-    /// </summary>
-    /// <param name="attempts">The attempt number that just failed, counting from one.</param>
-    /// <returns>The wait, in seconds, before the row becomes claimable again.</returns>
-    internal double ComputeRetryBackoffSeconds(int attempts) =>
-        PollingLoop.ComputeRetryBackoffSeconds(attempts, Settings.RetryBackoffBaseSeconds, Settings.MaxRetryBackoffSeconds);
 
     /// <summary>
     /// Renders a failed result's errors for the <c>LastError</c> column. Codes and messages only: the

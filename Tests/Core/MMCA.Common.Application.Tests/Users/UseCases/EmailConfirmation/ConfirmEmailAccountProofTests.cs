@@ -122,6 +122,30 @@ public sealed class ConfirmEmailAccountProofTests
         _user.IsEmailConfirmed.Should().BeTrue();
     }
 
+    // -- A user type with a password nobody can change: a new password claims nothing --
+    [Fact]
+    public async Task NewPassword_OnAUserTypeThatCannotChangeItsPassword_AsksForTheCurrentOne_AndKeepsTheToken()
+    {
+        var (hash, salt) = _hasher.HashPassword(OldPassword);
+        var user = new FixedPasswordUser { Id = AccountId, PasswordHash = hash, PasswordSalt = salt };
+        var repository = new Mock<IRepository<FixedPasswordUser, UserIdentifierType>>();
+        repository.Setup(x => x.GetByIdAsync(AccountId, It.IsAny<CancellationToken>())).ReturnsAsync(user);
+        _unitOfWork.Setup(x => x.GetRepository<FixedPasswordUser, UserIdentifierType>()).Returns(repository.Object);
+        var sut = new FixedPasswordConfirmEmailHandler(
+            _unitOfWork.Object,
+            _tokens,
+            _currentUser.Object,
+            new AccountClaimService(_hasher, _lockout, _sessions, _twoFactor, _clock));
+
+        Result result = await sut.HandleAsync(Command(new ConfirmEmailRequest(Address, Token) { NewPassword = NewPassword }));
+
+        result.Errors.Should().ContainSingle().Which.Code.Should().Be(AuthErrorCodes.EmailConfirmationPasswordRequired);
+        user.IsEmailConfirmed.Should().BeFalse();
+        _tokens.IsRedeemable(Address, Token).Should().BeTrue("the caller can still complete with the current password");
+        _sessions.Sessions.Should().OnlyContain(s => !s.IsRevoked, "nothing was claimed, so nobody is signed out");
+        _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     // -- (b) correct current password --
     [Fact]
     public async Task CorrectCurrentPassword_ConfirmsAndLeavesThePasswordUnchanged()
@@ -425,6 +449,31 @@ public sealed class ConfirmEmailAccountProofTests
             return Result.Success();
         }
     }
+
+    /// <summary>A user that holds a password and offers no way to change it.</summary>
+    public sealed class FixedPasswordUser : AuditableAggregateRootEntity<UserIdentifierType>, IEmailConfirmableUser, IAuthUser
+    {
+        public byte[] PasswordHash { get; set; } = [];
+
+        public byte[] PasswordSalt { get; set; } = [];
+
+        public bool IsEmailConfirmed { get; private set; }
+
+        public Result ConfirmEmail()
+        {
+            IsEmailConfirmed = true;
+            return Result.Success();
+        }
+    }
+
+    /// <summary>The confirm handler of an app with such a user.</summary>
+    public sealed class FixedPasswordConfirmEmailHandler(
+        IUnitOfWork unitOfWork,
+        IEmailConfirmationTokenService tokenService,
+        ICurrentUserService currentUser,
+        IAccountClaimService accountClaims)
+        : ConfirmEmailHandlerBase<FixedPasswordUser, TestConfirmEmailCommand>(
+            unitOfWork, tokenService, NullLogger.Instance, currentUser, accountClaims);
 
     /// <summary>The app's confirm handler over the shared base.</summary>
     public sealed class ProofConfirmEmailHandler(

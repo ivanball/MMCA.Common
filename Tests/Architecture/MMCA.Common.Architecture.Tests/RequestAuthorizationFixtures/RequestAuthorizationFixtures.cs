@@ -38,6 +38,19 @@ internal sealed record BlankReasonFixtureCommand : ICommand<Result>;
 /// <summary>Violation: carries no result-type marker and declares nothing; only its handler names it.</summary>
 internal sealed record UnmarkedFixtureCommand;
 
+/// <summary>Violation: named only by an abstract handler base, which is all a package may ship.</summary>
+internal sealed record BaseHandledFixtureQuery;
+
+/// <summary>The base through which the scan must find <see cref="BaseHandledFixtureQuery"/>.</summary>
+/// <typeparam name="TUser">Open on purpose, like the framework's own handler bases.</typeparam>
+internal abstract class BaseHandledFixtureQueryHandlerBase<TUser> : IQueryHandler<BaseHandledFixtureQuery, Result>
+{
+    public TUser? User { get; init; }
+
+    public Task<Result> HandleAsync(BaseHandledFixtureQuery query, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Success());
+}
+
 /// <summary>The handler through which the scan must find <see cref="UnmarkedFixtureCommand"/>.</summary>
 internal sealed class UnmarkedFixtureCommandHandler : ICommandHandler<UnmarkedFixtureCommand, Result>
 {

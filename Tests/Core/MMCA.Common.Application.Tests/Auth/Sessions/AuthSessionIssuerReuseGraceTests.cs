@@ -343,6 +343,7 @@ public sealed class AuthSessionIssuerReuseGraceTests
             RefreshSession presented,
             RefreshSession successor,
             DateTime revokedAt,
+            string rotationReason,
             CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(presented);
@@ -355,7 +356,7 @@ public sealed class AuthSessionIssuerReuseGraceTests
                 return false;
             }
 
-            presented.Revoke(revokedAt, RefreshSession.ReasonRotated, successor.TokenHash);
+            presented.Revoke(revokedAt, rotationReason, successor.TokenHash);
             await AddAsync(successor, cancellationToken).ConfigureAwait(false);
             return true;
         }

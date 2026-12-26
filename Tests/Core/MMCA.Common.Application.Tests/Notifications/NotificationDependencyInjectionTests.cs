@@ -1,5 +1,7 @@
 using AwesomeAssertions;
+using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces.Infrastructure.Notifications;
 using MMCA.Common.Application.InternalCommands;
@@ -12,9 +14,11 @@ using MMCA.Common.Application.Notifications.UserNotifications.UseCases.GetUnread
 using MMCA.Common.Application.Notifications.UserNotifications.UseCases.MarkAllRead;
 using MMCA.Common.Application.Notifications.UserNotifications.UseCases.MarkRead;
 using MMCA.Common.Application.UseCases.Contracts;
+using MMCA.Common.Application.UseCases.Decorators;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Notifications.PushNotifications;
 using MMCA.Common.Shared.Notifications.UserNotifications;
+using Moq;
 
 namespace MMCA.Common.Application.Tests.Notifications;
 
@@ -48,6 +52,29 @@ public sealed class NotificationDependencyInjectionTests
         services.Should().ContainSingle(d =>
             d.ServiceType == typeof(IInternalCommandDeadLetterHandler<DeliverPushNotificationPageInternalCommand>)
             && d.ImplementationType == typeof(DeliverPushNotificationPageDeadLetterHandler));
+    }
+
+    // The request validator was registered and never ran: the pipeline asks for a validator of the
+    // command. A malformed scope key was then accepted, and no scoped reader ever saw the message.
+    [Fact]
+    public async Task ASendWithAMalformedScopeKey_IsRefusedByTheValidatorsThePipelineResolves()
+    {
+        var services = new ServiceCollection();
+        services.AddNotificationApplicationServices();
+        await using var provider = services.BuildServiceProvider();
+        var handler = new Mock<ICommandHandler<SendPushNotificationCommand, Result<PushNotificationDTO>>>();
+        var sut = new ValidatingCommandDecorator<SendPushNotificationCommand, Result<PushNotificationDTO>>(
+            handler.Object,
+            provider.GetServices<IValidator<SendPushNotificationCommand>>(),
+            NullLogger<ValidatingCommandDecorator<SendPushNotificationCommand, Result<PushNotificationDTO>>>.Instance);
+
+        var result = await sut.HandleAsync(
+            new SendPushNotificationCommand(new SendPushNotificationRequest("Title", "Body") { ScopeKey = "room:1" }, SentByUserId: 1),
+            TestContext.Current.CancellationToken);
+
+        result.IsFailure.Should().BeTrue();
+        result.Errors.Should().ContainSingle().Which.Code.Should().Be("SendPushNotification.ScopeKey.Invalid");
+        handler.VerifyNoOtherCalls();
     }
 
     [Fact]

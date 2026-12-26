@@ -45,10 +45,23 @@ public sealed record CqrsContractMismatch(
         CqrsContractMismatchKind.HandlerKind =>
             $"'{RequestType.Name}' declares the opposite kind of contract to the one '{HandlerType.Name}' handles: an ICommand marker needs an ICommandHandler and an IQuery marker needs an IQueryHandler.",
         CqrsContractMismatchKind.ResultType =>
-            $"'{RequestType.Name}' declares result type '{DeclaredResultType.Name}' but its handler '{HandlerType.Name}' returns '{HandlerResultType.Name}'.",
+            $"'{RequestType.Name}' declares result type '{Readable(DeclaredResultType)}' but its handler '{HandlerType.Name}' returns '{Readable(HandlerResultType)}'.",
         _ =>
             $"'{RequestType.Name}' and its handler '{HandlerType.Name}' disagree.",
     };
+
+    // Type arguments included: Type.Name alone prints Result<int> and Result<string> both as "Result`1".
+    private static string Readable(Type type)
+    {
+        if (!type.IsGenericType)
+        {
+            return type.Name;
+        }
+
+        var name = type.Name.AsSpan();
+        var arity = name.IndexOf('`');
+        return $"{(arity < 0 ? name : name[..arity])}<{string.Join(", ", type.GetGenericArguments().Select(Readable))}>";
+    }
 }
 
 /// <summary>

@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using MMCA.Common.Testing.Fixtures;
 using Xunit;
 
@@ -13,8 +14,10 @@ namespace MMCA.Common.Testing.Conformance;
 /// <para>
 /// The failure this catches is a hosted service (warm-up runner, service discovery, proxy
 /// infrastructure) that refuses to drain. In production that does not announce itself: it silently
-/// wedges a rolling deploy while the platform waits out its termination grace period. Here the
-/// bounded stop token cancels, <see cref="IHost.StopAsync"/> throws, and the test fails instead.
+/// wedges a rolling deploy while the platform waits out its termination grace period.
+/// <see cref="IHost.StopAsync"/> does not announce it either: a <see cref="BackgroundService"/> that
+/// ignores its stop signal is abandoned at the timeout and the call returns as if it had drained. So
+/// the test checks that the stop finished before its own limit ran out.
 /// </para>
 /// <para>
 /// Subclass with the host's entry point and no body; override <see cref="CreateFactory"/> only if
@@ -25,6 +28,8 @@ namespace MMCA.Common.Testing.Conformance;
 public abstract class GracefulShutdownTestsBase<TEntryPoint>
     where TEntryPoint : class
 {
+    private static readonly TimeSpan ServiceStartAllowance = TimeSpan.FromMilliseconds(500);
+
     /// <summary>Seconds allowed for the graceful stop before the test fails it.</summary>
     protected virtual int ShutdownTimeoutSeconds => 20;
 
@@ -50,12 +55,24 @@ public abstract class GracefulShutdownTestsBase<TEntryPoint>
         var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
         lifetime.ApplicationStarted.IsCancellationRequested.Should().BeTrue("the host should have started");
 
-        // A real graceful stop honoring a bounded timeout: if a hosted service refuses to drain, the
-        // token cancels and StopAsync throws, surfacing the non-graceful shutdown as a test failure.
-        // Reaching the assertions below means StopAsync returned cleanly within the timeout.
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(ShutdownTimeoutSeconds));
+        // A background service is started on the thread pool, and one that is stopped before it ran is
+        // simply cancelled: it would pass here without ever showing whether it heeds the signal.
+        await Task.Delay(ServiceStartAllowance).ConfigureAwait(false);
+
+        // The host abandons its services at its own ShutdownTimeout too, so the limit stays below that
+        // one; otherwise a host with a short timeout would return "in time".
+        var limit = TimeSpan.FromSeconds(ShutdownTimeoutSeconds);
+        var hostLimit = host.Services.GetRequiredService<IOptions<HostOptions>>().Value.ShutdownTimeout * 0.9;
+        if (hostLimit > TimeSpan.Zero && hostLimit < limit)
+        {
+            limit = hostLimit;
+        }
+
+        using var timeout = new CancellationTokenSource(limit);
         await host.StopAsync(timeout.Token).ConfigureAwait(false);
 
+        timeout.IsCancellationRequested.Should().BeFalse(
+            "every hosted service must drain before the {0} limit; one that ignores its stop signal is abandoned, not stopped", limit);
         lifetime.ApplicationStopping.IsCancellationRequested.Should().BeTrue(
             "ApplicationStopping must fire during a graceful shutdown");
         lifetime.ApplicationStopped.IsCancellationRequested.Should().BeTrue(

@@ -68,6 +68,14 @@ public sealed class RefreshSession : IAnonymizable
     /// <summary>Reason recorded when a session is revoked because it was rotated on use.</summary>
     public const string ReasonRotated = "Rotated";
 
+    /// <summary>
+    /// Reason recorded when a never-presented session is rotated in place of its predecessor, because
+    /// the client that holds the predecessor lost the response that carried this one. It is a rotation
+    /// (<see cref="IsRotation"/>), but its token must never be presented: one that turns up later has a
+    /// second holder, so it never qualifies for a recovery of its own.
+    /// </summary>
+    public const string ReasonRecovered = "Recovered";
+
     /// <summary>Reason recorded when a session is revoked by an explicit sign-out.</summary>
     public const string ReasonSignedOut = "SignedOut";
 
@@ -79,6 +87,16 @@ public sealed class RefreshSession : IAnonymizable
 
     /// <summary>Reason recorded when a session is revoked because its account was deleted and erased.</summary>
     public const string ReasonAccountDeleted = "AccountDeleted";
+
+    /// <summary>
+    /// Whether a revocation reason means the session was replaced by a successor
+    /// (<see cref="ReasonRotated"/> or <see cref="ReasonRecovered"/>) rather than ended.
+    /// </summary>
+    /// <param name="reasonRevoked">A <see cref="ReasonRevoked"/> value.</param>
+    /// <returns><see langword="true"/> for either rotation reason.</returns>
+    public static bool IsRotation(string? reasonRevoked) =>
+        string.Equals(reasonRevoked, ReasonRotated, StringComparison.Ordinal)
+        || string.Equals(reasonRevoked, ReasonRecovered, StringComparison.Ordinal);
 
     /// <summary>Gets the unique identifier for this session row.</summary>
     public Guid Id { get; init; } = Guid.NewGuid();

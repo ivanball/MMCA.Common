@@ -17,7 +17,7 @@
 531 Source/Core/MMCA.Common.Infrastructure/Persistence/DataSources/DataSourceResolver.cs
 516 Source/Core/MMCA.Common.Infrastructure/Persistence/Interceptors/DomainEventSaveChangesInterceptor.cs
 730 Source/Core/MMCA.Common.Infrastructure/Persistence/InternalCommands/Processing/InternalCommandLaneProcessor.cs
-762 Source/Core/MMCA.Common.Infrastructure/Persistence/InternalCommands/Processing/InternalCommandProcessor.cs
+724 Source/Core/MMCA.Common.Infrastructure/Persistence/InternalCommands/Processing/InternalCommandProcessor.cs
 755 Source/Core/MMCA.Common.Infrastructure/Persistence/Repositories/EFReadRepository.cs
 809 Source/Core/MMCA.Common.Infrastructure/Scheduling/ScheduledJobRunner.cs
 513 Source/Core/MMCA.Common.Shared/Http/ProblemDetailsResultReader.cs

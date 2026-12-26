@@ -82,6 +82,24 @@ public sealed class MmcaCultureBootstrapTests : IDisposable
         CultureInfo.DefaultThreadCurrentUICulture!.Name.Should().Be(SupportedCultures.Default);
     }
 
+    // The server renders ?culture=es in Spanish whatever the cookie says, so the client must too.
+    [Fact]
+    public async Task ACultureInTheAddress_WinsOverTheCookie()
+    {
+        await MmcaCultureBootstrap.SetBrowserCultureAsync(AddressRuntime("es", SupportedCultures.Default));
+
+        CultureInfo.DefaultThreadCurrentUICulture!.Name.Should().Be("es");
+        CultureInfo.DefaultThreadCurrentCulture!.Name.Should().Be("es");
+    }
+
+    [Fact]
+    public async Task AnUnsupportedCultureInTheAddress_LeavesTheCookiesCulture()
+    {
+        await MmcaCultureBootstrap.SetBrowserCultureAsync(AddressRuntime("fr", "es"));
+
+        CultureInfo.DefaultThreadCurrentUICulture!.Name.Should().Be("es");
+    }
+
     [Fact]
     public async Task NoCookie_AndNoSupportedBrowserLanguage_FallsBackToTheDefault()
     {
@@ -143,9 +161,18 @@ public sealed class MmcaCultureBootstrapTests : IDisposable
     private static IJSRuntime CookieRuntime(string? cookieCulture) => BrowserRuntime(cookieCulture);
 
     // A JS runtime whose culture.js module reports the given cookie value and browser languages.
-    private static IJSRuntime BrowserRuntime(string? cookieCulture, params string[] browserLanguages)
+    private static IJSRuntime BrowserRuntime(string? cookieCulture, params string[] browserLanguages) =>
+        Runtime(queryCulture: null, cookieCulture, browserLanguages);
+
+    // A JS runtime for an address that names a culture, beside a cookie that names another.
+    private static IJSRuntime AddressRuntime(string queryCulture, string cookieCulture) =>
+        Runtime(queryCulture, cookieCulture, []);
+
+    private static IJSRuntime Runtime(string? queryCulture, string? cookieCulture, string[] browserLanguages)
     {
         var module = new Mock<IJSObjectReference>();
+        module.Setup(m => m.InvokeAsync<string?>("getQueryCulture", It.IsAny<object?[]?>()))
+            .ReturnsAsync(queryCulture);
         module.Setup(m => m.InvokeAsync<string?>("getCulture", It.IsAny<object?[]?>()))
             .ReturnsAsync(cookieCulture);
         module.Setup(m => m.InvokeAsync<string[]?>("getBrowserLanguages", It.IsAny<object?[]?>()))

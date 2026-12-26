@@ -49,6 +49,33 @@ public sealed class ViewAsComponentTests : BunitTestBase
         JSInterop.VerifyInvoke("mmcaViewAs.end").Arguments.Should().ContainSingle().Which.Should().Be("/api/auth/view-as/end");
     }
 
+    // WebAssembly: the first render happens before the sign-in state is known. The countdown must start
+    // when the state arrives, or it never moves and never ends the view.
+    [Fact]
+    public async Task Banner_WhenTheSignInStateArrivesAfterTheFirstRender_StillCountsDownAndEndsTheView()
+    {
+        SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
+        var state = new TaskCompletionSource<AuthenticationState>();
+        var cut = Render<CascadingValue<Task<AuthenticationState>>>(p => p
+            .Add(c => c.Value, state.Task)
+            .AddChildContent<ViewAsBanner>());
+        cut.FindAll(".mmca-view-as-banner").Should().BeEmpty("nobody is known to be viewing yet");
+
+        var expires = DateTimeOffset.UtcNow.AddSeconds(1).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+        state.SetResult(new AuthenticationState(Principal(
+            new Claim(ClaimTypes.Name, "Target User"),
+            new Claim(AuthClaimTypes.ViewAsActor, "1"),
+            new Claim("exp", expires))));
+
+        // Polled: ending the view renders nothing, and bUnit's own waits look again only after a render.
+        for (var i = 0; i < 100 && JSInterop.Invocations["mmcaViewAs.end"].Count == 0; i++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(100), Xunit.TestContext.Current.CancellationToken);
+        }
+
+        JSInterop.VerifyInvoke("mmcaViewAs.end");
+    }
+
     [Fact]
     public void Button_ForACallerHoldingUsersViewAs_Renders()
     {
