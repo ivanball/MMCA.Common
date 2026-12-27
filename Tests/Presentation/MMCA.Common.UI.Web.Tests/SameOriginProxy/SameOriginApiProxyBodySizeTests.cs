@@ -189,7 +189,12 @@ public sealed class SameOriginApiProxyBodySizeTests : IAsyncLifetime
     private static HttpClient CreateClient(IHost host)
     {
         var address = host.Services.GetRequiredService<IServer>().Features.GetRequiredFeature<IServerAddressesFeature>().Addresses.First();
-        return new HttpClient { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(60) };
+
+        // By default the client waits one second for the server's answer to Expect: 100-continue and then
+        // sends the body anyway. On a loaded machine the 413 can take longer than that; the server closes
+        // while the body is still going out and the test sees a broken pipe instead of the refusal.
+        var handler = new SocketsHttpHandler { Expect100ContinueTimeout = TimeSpan.FromSeconds(60) };
+        return new HttpClient(handler) { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(60) };
     }
 
     /// <summary>

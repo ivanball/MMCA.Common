@@ -34,9 +34,11 @@
   migrations, AppHost) are not judged. MMCA.Common's own projects are governed by
   MMCA.Common.LayerEnforcement.targets and are skipped here.
 
-  Opt a single project out with <MmcaLayerEnforcement>false</MmcaLayerEnforcement> in its csproj,
-  next to a comment saying why. The opt-out is per project on purpose: a global switch would turn
-  the rule off silently for a whole repository.
+  Opt a single project out with <MmcaLayerEnforcement>false</MmcaLayerEnforcement> in its csproj AND
+  an entry with the reason in AllowedLayerEnforcementOptOuts (CrossModuleReferenceTestsBase): that
+  test fails for an opt-out nobody listed, and for one in a shared file such as Directory.Build.props,
+  because a global switch would turn the rule off silently for a whole repository. The error texts
+  below name the entry and not the property, so the fix comes first.
 -->
 <Project>
 
@@ -155,11 +157,11 @@
 
     <Error Condition="@(_MmcaBadProjectRef->Count()) &gt; 0"
            Code="MMCA0001"
-           Text="Layer rule: $(MSBuildProjectName) is a $(_MmcaLayer) project and must not reference project %(_MmcaBadProjectRef.Filename). $(_MmcaAllowedProjectRefs). Expose what it needs through an interface in a .Shared project, or opt this project out with &lt;MmcaLayerEnforcement&gt;false&lt;/MmcaLayerEnforcement&gt; next to a comment saying why. Mirrors MMCA.Common.Testing.Architecture (ArchitectureRules.Modules / .Purity)." />
+           Text="Layer rule: $(MSBuildProjectName) is a $(_MmcaLayer) project and must not reference project %(_MmcaBadProjectRef.Filename). $(_MmcaAllowedProjectRefs). Remove the reference and expose what it needs through an interface in a .Shared project. An exception needs a reviewed entry with its reason in AllowedLayerEnforcementOptOuts, in the architecture tests. Mirrors MMCA.Common.Testing.Architecture (ArchitectureRules.Modules / .Purity)." />
 
     <Error Condition="@(_MmcaBadPackageRef->Count()) &gt; 0"
            Code="MMCA0002"
-           Text="Layer rule: $(MSBuildProjectName) is a $(_MmcaLayer) project and must not reference package %(_MmcaBadPackageRef.Identity). Core layers (Shared, Domain, Application) take no persistence, web or transport framework and no outer-layer MMCA.Common package; Infrastructure takes no presentation package; UI takes no server-side layer. Move the dependency to the layer that owns it, or opt this project out with &lt;MmcaLayerEnforcement&gt;false&lt;/MmcaLayerEnforcement&gt; next to a comment saying why. Mirrors MMCA.Common.Testing.Architecture (ArchitectureRules.Purity / .Transport)." />
+           Text="Layer rule: $(MSBuildProjectName) is a $(_MmcaLayer) project and must not reference package %(_MmcaBadPackageRef.Identity). Core layers (Shared, Domain, Application) take no persistence, web or transport framework and no outer-layer MMCA.Common package; Infrastructure takes no presentation package; UI takes no server-side layer. Move the dependency to the layer that owns it. An exception needs a reviewed entry with its reason in AllowedLayerEnforcementOptOuts, in the architecture tests. Mirrors MMCA.Common.Testing.Architecture (ArchitectureRules.Purity / .Transport)." />
 
   </Target>
 

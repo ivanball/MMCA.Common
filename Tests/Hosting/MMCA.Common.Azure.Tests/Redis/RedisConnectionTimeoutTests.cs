@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.SignalR.StackExchangeRedis;
@@ -96,14 +95,13 @@ public sealed class RedisConnectionTimeoutTests
             .Single(r => r.Name == "redis");
         var check = registration.Factory(provider);
         var context = new HealthCheckContext { Registration = registration };
-        var started = Stopwatch.GetTimestamp();
 
         var result = await check.CheckHealthAsync(context, TestContext.Current.CancellationToken);
 
+        // The library names the timeout it gave up after, so the check needs no clock of its own: an
+        // elapsed-time bound also measures how busy the machine is.
         result.Exception.Should().NotBeNull("nothing listens on the port");
-        Stopwatch.GetElapsedTime(started).Should().BeLessThan(
-            TimeSpan.FromSeconds(5),
-            "connecting takes about half a second and the PING may wait two, not the library's five");
+        result.Exception!.Message.Should().Contain("(2000ms)", "the PING waits the framework's two seconds, not the library's five");
     }
 
     // -- Controls --

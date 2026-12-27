@@ -35,11 +35,17 @@ Dependabot is configured to follow the same style (`deps:` for NuGet, `ci:` for 
 
 ## Before you open a PR
 
+You need the .NET SDK that `global.json` names (the 11.0 line) and the .NET 10 runtime (.NET and ASP.NET Core): the
+packages and their tests build for both frameworks, and the `net10.0` tests run on the .NET 10 runtime.
+Docker is not needed for these two commands.
+
 ```bash
 dotnet build MMCA.Common.slnx -c Release
 dotnet test --solution MMCA.Common.slnx -c Release
 ```
 
+- The tests run in English whatever language your system uses (`Tests/xunit.runner.json`). A test about another language
+  sets it itself. CI runs the two commands above on a Spanish system as well.
 - `TreatWarningsAsErrors` is on globally, with five analyzers at error severity. A clean local
   Release build is the baseline.
 - Layer rules are enforced twice: a compile-time MSBuild guard and the metadata-based fitness tests in `MMCA.Common.Testing.Architecture`.
