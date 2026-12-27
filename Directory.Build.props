@@ -76,6 +76,14 @@
     <NoWarn>$(NoWarn);xUnit1051;SYSLIB0066</NoWarn>
   </PropertyGroup>
 
+  <!-- The tests assert English text and en-US formats, so they state that language instead of taking the
+       contributor's: the runner otherwise follows the system language or DOTNET_CLI_UI_LANGUAGE, and on
+       a Spanish system the components rightly answer in Spanish. A test about another language sets it
+       itself. -->
+  <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+    <None Include="$(MSBuildThisFileDirectory)Tests\xunit.runner.json" Link="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- CA2263 (prefer generic overload): the architecture tests deliberately use
        the non-generic reflection overloads -->
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Architecture.Tests'))">

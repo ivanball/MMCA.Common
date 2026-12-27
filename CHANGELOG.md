@@ -4,6 +4,20 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+### Breaking
+
+- **Breaking (MMCA.Common.Testing.Architecture, build gate):** a project that switches the layer guard off with `MmcaLayerEnforcement` must be listed with a reason in `AllowedLayerEnforcementOptOuts` (`CrossModuleReferenceTestsBase.LayerEnforcementOptOuts_ShouldMatch_TheAllowlist`). An opt-out nobody listed, one in a shared file such as `Directory.Build.props`, an entry without a reason and an entry that is no longer needed all fail. Without the guard, a Domain project could reference Entity Framework Core without using it yet and no test noticed. [UPGRADING.md](UPGRADING.md) has the fix.
+
+### Changed
+
+- **The errors `MMCA0001` and `MMCA0002` name the fix first** (MMCA.Common.Shared). They printed the line that switches the guard off; they now point to the reviewed list.
+
+### Fixed
+
+- **The test suite passes on a computer whose language is not English, and with all test projects running at once.** Tests and contributor notes only; no package changes.
+
 ## [1.358.0] - 2026-12-26
 
 Seven repairs from the build of a new application, and one new capability: background work can be held back after a restore. No contract breaks and there is no migration. [UPGRADING.md](UPGRADING.md) names two things to look at.

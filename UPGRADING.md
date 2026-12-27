@@ -32,6 +32,22 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [Unreleased]
+
+No migration, and nothing the compiler finds.
+
+A project that sets `<MmcaLayerEnforcement>false</MmcaLayerEnforcement>` now fails the architecture tests until it is
+listed. Remove the forbidden reference and the setting; or, when the exception is meant to stay, list the project with the
+reason in your `CrossModuleReferenceTestsBase` subclass:
+
+```csharp
+protected override IReadOnlyDictionary<string, string> AllowedLayerEnforcementOptOuts { get; } =
+    new Dictionary<string, string> { ["MyApp.Billing.Domain"] = "why this project may break the layer rule" };
+```
+
+A setting in a shared file (`Directory.Build.props`, any `.props` or `.targets`) cannot be listed: move it to the
+project it is for. An app without the setting has nothing to do.
+
 ## [1.358.0] - 2026-12-26
 
 No migration, and nothing the compiler finds.

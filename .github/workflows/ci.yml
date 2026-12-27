@@ -200,6 +200,45 @@ jobs:
           path: coverage.unit.${{ matrix.tfm }}.cobertura.xml
           if-no-files-found: warn
 
+  # The two commands CONTRIBUTING.md gives, as written, on a Spanish system: both frameworks, every test
+  # project at once and no coverage tool. The legs above run in English and one project at a time, so
+  # neither a test that needs an English system nor one that fails under load shows up there.
+  # Not a required context: it reports, and the legs above stay the gate.
+  documented-commands-es:
+    name: Documented commands (Spanish system)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      LANG: es_ES.UTF-8
+      LC_ALL: es_ES.UTF-8
+      DOTNET_CLI_UI_LANGUAGE: es
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+          cache: true
+          cache-dependency-path: |
+            **/packages.lock.json
+            Directory.Packages.props
+
+      - name: Build
+        run: dotnet build MMCA.Common.slnx -c Release
+
+      # Same reason as in the framework legs: the test hosts take more file watchers than a runner allows.
+      - name: Raise the inotify instance limit
+        run: sudo sysctl -w fs.inotify.max_user_instances=1024
+
+      - name: Test
+        run: dotnet test --solution MMCA.Common.slnx -c Release
+
   # The gates that need no build (workflow lint, FACTS drift, vulnerability audit, licence scan), beside the
   # framework legs instead of in front of them.
   build-and-test-checks:
