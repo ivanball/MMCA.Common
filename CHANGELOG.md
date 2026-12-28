@@ -18,13 +18,19 @@ and are the git release tags (see [the published versioning policy](https://ivan
 - **`SameOriginApiProxy:ForwardApiRequests`** (MMCA.Common.UI.Web, default `true`). Set to `false`, a website that renders on the server keeps its API private: everything under the proxy's prefix answers 404 and the session handoffs go on working. `MapProviderNotice` and `MapSignInCallback` pass single requests through to the hidden API: a payment provider's notice with its body byte for byte and only the headers you name, and the return from an outside sign-in with its cookies and redirect.
 - **Staff can remove a lost second factor** (MMCA.Common.Application, MMCA.Common.API, MMCA.Common.UI). `POST Admin/Users/{id}/two-factor/remove` requires a note on how the person's identity was checked, keeps it on the account's audit trail with who did it, signs the account out everywhere and tells the person by email. It is refused for one's own account, for an account with more permissions than the caller's, and when the host keeps no audit trail. The endpoint answers 404 until the application registers a service derived from `TwoFactorRemovalServiceBase<TUser>`; `RemoveTwoFactorButton` is the control for the user page. An access token already issued works until it expires.
 - **`WallClock`** (MMCA.Common.Shared) converts between the time on the clock of a time zone and an instant under one rule: a time the clocks show twice means the first of the two, a skipped one moves forward by the gap. `Exists` and `IsRepeated` let a form say so to the person typing. `TimeZoneInfo.ConvertTimeToUtc` takes the second and throws for a skipped time, midnight in some countries included.
+- **`SignIn:OfferPasswordReset`** (MMCA.Common.UI, default `true`). Set to `false`, the shared sign-in page shows neither the "Forgot your password?" link nor the Reset password button of the notice for an address that already has an account. For an app whose API has no password recovery. The page `/forgot-password` itself stays.
+- **`result.FieldErrorMessage(field, localizer)`** (MMCA.Common.UI) gives the messages of a refusal that belong to one form field, or null. It replaces the private helper that edit pages wrote for themselves. A value that is already taken appears beside its field; the conflict of a stale version names no field and never does.
+- **`FindEmail()` and `FindDisplayName()`** on `ClaimsPrincipal` (MMCA.Common.Shared) read the claim in its mapped and its raw spelling. A blank value counts as absent, so the next spelling is tried.
 
 ### Changed
 
+- **A web address of spaces only counts as absent on the server too** (MMCA.Common.Domain, MMCA.Common.Application). `CommonInvariants.EnsureUrlIsWellFormed`, `EnsureUrlIsAbsoluteHttps` and `AbsoluteUrlRules` refused it while the form rule `AbsoluteUrlAttribute` passed it, so a form without an error was refused by the API. The rules store and change nothing: an aggregate that must not keep the spaces turns blank into null itself. [UPGRADING.md](UPGRADING.md) says what to look at.
+- **View-as and passkey registration skip a blank email or name claim** (MMCA.Common.Application, MMCA.Common.API). They took the blank value; the passkey's display name is also read from `unique_name` now.
 - **The errors `MMCA0001` and `MMCA0002` name the fix first** (MMCA.Common.Shared). They printed the line that switches the guard off; they now point to the reviewed list.
 
 ### Fixed
 
+- **A page left while the terms dialog was still loading no longer raises an error** (MMCA.Common.UI). `TermsAcceptanceGate` read the token of a source that was already disposed.
 - **The test suite passes on a computer whose language is not English, and with all test projects running at once.** Tests and contributor notes only; no package changes.
 
 ## [1.358.0] - 2026-12-26
