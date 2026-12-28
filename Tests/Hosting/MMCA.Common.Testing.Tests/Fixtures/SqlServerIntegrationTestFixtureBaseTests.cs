@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Reflection;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -205,6 +206,64 @@ public sealed class SqlServerIntegrationTestFixtureBaseTests : IDisposable
             new SqlConnectionStringBuilder(value).DataSource.Should().Be("ci-sql,1433", "every database lives on the configured server"));
     }
 
+    // A tenant of the host may name connections of its own, and such an entry wins over the source's. Left
+    // alone, that tenant's calls would leave the throwaway database for the developer's local one.
+    [Fact]
+    public void PushTenantDataSourceOverrides_RepointsEverySqlServerEntryOfEveryTenantAtTheTestDatabase()
+    {
+        WriteTenantSettings();
+
+        PushTenantOverrides(ReadOnlyDictionary<string, string>.Empty).Should().BeEquivalentTo(
+            new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["Tenancy__Tenants__acme__DataSources__Default__SQLServerConnectionString"] = TestDatabase,
+                ["Tenancy__Tenants__acme__DataSources__Conference__SQLServerConnectionString"] = TestDatabase,
+                ["Tenancy__Tenants__globex__DataSources__Default__SQLServerConnectionString"] = TestDatabase,
+            },
+            "a PostgreSQL entry and a tenant without connections of its own get no SQL Server one");
+    }
+
+    // Per source: a tenant's Conference rows belong in the Conference database, which is the one that has
+    // the tables. The Default source has none of its own here, so it stays on the fixture's database.
+    [Fact]
+    public void PushTenantDataSourceOverrides_FollowsTheSourcesOwnDatabase_InThePerSourceMode()
+    {
+        WriteTenantSettings();
+        var perSource = SqlServerIntegrationTestFixtureBase<FakeEntryPoint>.PushDataSourceDatabaseOverrides(
+            static (_, _) => { }, "Server=test", "Throwaway_1", BaseDirectory);
+
+        var pushed = PushTenantOverrides(perSource);
+
+        new SqlConnectionStringBuilder(pushed["Tenancy__Tenants__acme__DataSources__Conference__SQLServerConnectionString"])
+            .InitialCatalog.Should().Be("Throwaway_1_Conference");
+        pushed["Tenancy__Tenants__acme__DataSources__Default__SQLServerConnectionString"].Should().Be(TestDatabase);
+        pushed["Tenancy__Tenants__globex__DataSources__Default__SQLServerConnectionString"].Should().Be(TestDatabase);
+        pushed.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public void PushTenantDataSourceOverrides_PushesNothing_ForAHostWithoutTenants()
+    {
+        WriteSettings(BaseDirectory, "appsettings.json",
+            """ { "DataSources": { "Conference": { "SQLServerConnectionString": "Server=localhost;Database=App_Conference" } }, """ +
+            """ "Tenancy": { "Enabled": false } } """);
+
+        PushTenantOverrides(ReadOnlyDictionary<string, string>.Empty).Should().BeEmpty();
+    }
+
+    // The host runs in the Testing environment, so a tenant that only appsettings.Testing.json gives a
+    // connection counts, and one that only the Development file does is never read by the host.
+    [Fact]
+    public void PushTenantDataSourceOverrides_ReadsTheFileOfTheTestEnvironment_AndNoOther()
+    {
+        WriteSettings(BaseDirectory, "appsettings.json", """{ "Tenancy": { "Tenants": { "acme": { } } } }""");
+        WriteSettings(BaseDirectory, "appsettings.Testing.json", TenantWithADefaultConnection("acme"));
+        WriteSettings(BaseDirectory, "appsettings.Development.json", TenantWithADefaultConnection("globex"));
+
+        PushTenantOverrides(ReadOnlyDictionary<string, string>.Empty).Keys
+            .Should().Equal("Tenancy__Tenants__acme__DataSources__Default__SQLServerConnectionString");
+    }
+
     private static void WriteSettings(string directory, string fileName, string json) =>
         File.WriteAllText(Path.Combine(directory, fileName), json);
 
@@ -212,6 +271,33 @@ public sealed class SqlServerIntegrationTestFixtureBaseTests : IDisposable
         File.WriteAllText(
             Path.Combine(BaseDirectory, HostDataSourceDiscovery.MvcTestingManifestFileName),
             JsonSerializer.Serialize(manifest));
+
+    private static string TenantWithADefaultConnection(string tenant) =>
+        $$"""{ "Tenancy": { "Tenants": { "{{tenant}}": { "DataSources": """ +
+        """ { "Default": { "SQLServerConnectionString": "Server=localhost;Database=App" } } } } } } """;
+
+    private void WriteTenantSettings()
+    {
+        WriteManifest(new() { [EntryPointFullName] = ProjectDirectory });
+        WriteSettings(ProjectDirectory, "appsettings.json",
+            """ { "DataSources": { "Conference": { "SQLServerConnectionString": "Server=localhost;Database=App_Conference" } }, """ +
+            """ "Tenancy": { "Tenants": { """ +
+            """ "acme": { "DataSources": { """ +
+            """ "Default": { "SQLServerConnectionString": "Server=localhost;Database=Acme" }, """ +
+            """ "Conference": { "SQLServerConnectionString": "Server=localhost;Database=Acme_Conference" }, """ +
+            """ "Reporting": { "PostgreSQLConnectionString": "Host=localhost;Database=acme_reporting" } } }, """ +
+            """ "globex": { "DataSources": { """ +
+            """ "Default": { "SQLServerConnectionString": "Server=localhost;Database=Globex" } } }, """ +
+            """ "initech": { } } } } """);
+    }
+
+    private Dictionary<string, string?> PushTenantOverrides(IReadOnlyDictionary<string, string> perSource)
+    {
+        var pushed = new Dictionary<string, string?>(StringComparer.Ordinal);
+        SqlServerIntegrationTestFixtureBase<FakeEntryPoint>.PushTenantDataSourceOverrides(
+            (key, value) => pushed[key] = value, TestDatabase, perSource, BaseDirectory);
+        return pushed;
+    }
 
     private sealed class FakeEntryPoint;
 }
