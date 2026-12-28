@@ -1,4 +1,6 @@
 #nullable enable
+MMCA.Common.UI.Common.Settings.SignInSettings.OfferPasswordReset.get -> bool
+MMCA.Common.UI.Common.Settings.SignInSettings.OfferPasswordReset.set -> void
 MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton
 MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.OnRemoved.get -> Microsoft.AspNetCore.Components.EventCallback
 MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.OnRemoved.set -> void

@@ -16,6 +16,14 @@ public sealed class SignInSettings
     public static readonly string SectionName = "SignIn";
 
     /// <summary>
+    /// Gets or sets a value indicating whether the shared pages offer the way to <c>/forgot-password</c>:
+    /// the "Forgot your password?" link of the sign-in page and the "Reset password" button of its
+    /// existing-account notice. Default <see langword="true"/>; turn it off in an app whose API has no
+    /// password-recovery endpoints. It hides the ways there, not the page itself.
+    /// </summary>
+    public bool OfferPasswordReset { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets a value indicating whether the sign-in page offers "Email me a sign-in link"
     /// (ADR-116). Default <see langword="false"/>; turn it on only alongside the server's
     /// <c>Authentication:SignInLinks:Enabled</c>, or the button sends requests the API ignores.
