@@ -20,6 +20,8 @@ override MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest.ToString() -> s
 override MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse.Equals(object? obj) -> bool
 override MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse.GetHashCode() -> int
 override MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse.ToString() -> string!
+static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.FindDisplayName(this System.Security.Claims.ClaimsPrincipal? principal) -> string?
+static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.FindEmail(this System.Security.Claims.ClaimsPrincipal? principal) -> string?
 static MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest.operator !=(MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest? left, MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest? right) -> bool
 static MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest.operator ==(MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest? left, MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest? right) -> bool
 static MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse.operator !=(MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse? left, MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse? right) -> bool

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -96,11 +95,8 @@ public abstract class PasskeysControllerBase : ApiControllerBase
     /// <returns>The account name and the display name.</returns>
     private (string UserName, string DisplayName) DescribeCaller(UserIdentifierType userId)
     {
-        var userName = User.FindFirst(ClaimTypes.Email)?.Value
-            ?? User.FindFirst("email")?.Value
-            ?? userId.ToString(CultureInfo.InvariantCulture);
-        var displayName = User.FindFirst(ClaimTypes.Name)?.Value ?? User.FindFirst("name")?.Value ?? userName;
-        return (userName, displayName);
+        var userName = User.FindEmail() ?? userId.ToString(CultureInfo.InvariantCulture);
+        return (userName, User.FindDisplayName() ?? userName);
     }
 
     /// <summary>Completes a registration with the browser's attestation and stores the passkey.</summary>

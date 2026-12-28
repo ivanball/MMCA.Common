@@ -29,6 +29,28 @@ public static class ClaimsPrincipalExtensions
         ?? principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
     /// <summary>
+    /// Returns the email claim value (the mapped <see cref="ClaimTypes.Email"/>, falling back to the raw
+    /// <c>email</c>), or <see langword="null"/> when the principal carries neither. A blank value counts
+    /// as absent, so the next claim type is tried.
+    /// </summary>
+    /// <param name="principal">The principal to read; a null principal yields null.</param>
+    public static string? FindEmail(this ClaimsPrincipal? principal) =>
+        principal.FindNonBlankValue(ClaimTypes.Email)
+        ?? principal.FindNonBlankValue("email");
+
+    /// <summary>
+    /// Returns the display-name claim value (the mapped <see cref="ClaimTypes.Name"/>, falling back to
+    /// the raw <c>name</c> and then to <c>unique_name</c>, the short form the token writer gives
+    /// <see cref="ClaimTypes.Name"/>), or <see langword="null"/> when the principal carries none of them.
+    /// A blank value counts as absent, so the next claim type is tried.
+    /// </summary>
+    /// <param name="principal">The principal to read; a null principal yields null.</param>
+    public static string? FindDisplayName(this ClaimsPrincipal? principal) =>
+        principal.FindNonBlankValue(ClaimTypes.Name)
+        ?? principal.FindNonBlankValue("name")
+        ?? principal.FindNonBlankValue("unique_name");
+
+    /// <summary>
     /// Returns the user identifier parsed into <c>UserIdentifierType</c>, or <see langword="null"/>
     /// when the claim is absent or unparsable.
     /// </summary>
@@ -258,4 +280,7 @@ public static class ClaimsPrincipalExtensions
             ? DateTimeOffset.FromUnixTimeSeconds(seconds)
             : null;
     }
+
+    private static string? FindNonBlankValue(this ClaimsPrincipal? principal, string claimType) =>
+        principal?.FindFirst(claimType)?.Value is { } value && !string.IsNullOrWhiteSpace(value) ? value : null;
 }
