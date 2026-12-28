@@ -4,10 +4,31 @@ using Respawn;
 
 namespace MMCA.Common.Testing.Fixtures;
 
-// The per-database helpers of the fixture: the per-source database name, the Respawn checkpoint and
+// The per-database helpers of the fixture: the tenants' own connections, the per-source database name, the Respawn checkpoint and
 // reset of one database, and the existence check behind the per-source skip.
 public abstract partial class SqlServerIntegrationTestFixtureBase<TEntryPoint>
 {
+    /// <summary>
+    /// Points every SQL Server connection a tenant of the host declares for itself at the throwaway
+    /// database its source uses: the source's own one in <paramref name="dataSourceConnectionStrings"/>
+    /// (the <see cref="UseDatabasePerDataSource"/> mode), otherwise <paramref name="connectionString"/>.
+    /// Internal so the discovery can be exercised against a scratch content root without booting a host.
+    /// </summary>
+    internal static void PushTenantDataSourceOverrides(
+        Action<string, string?> setEnvironmentVariable,
+        string connectionString,
+        IReadOnlyDictionary<string, string> dataSourceConnectionStrings,
+        string baseDirectory)
+    {
+        var entries = HostDataSourceDiscovery.ReadSqlServerTenantDataSources(ResolveContentRoot(baseDirectory), TestEnvironmentName);
+        foreach (var (tenant, source) in entries)
+        {
+            setEnvironmentVariable(
+                $"Tenancy__Tenants__{tenant}__DataSources__{source}__SQLServerConnectionString",
+                dataSourceConnectionStrings.GetValueOrDefault(source, connectionString));
+        }
+    }
+
     private static string DataSourceDatabaseName(string databaseName, string source) => $"{databaseName}_{source}";
 
     private static async Task<Respawner> CreateRespawnerAsync(string connectionString)
