@@ -242,6 +242,7 @@ public sealed class ClientConfigEndpointTests
             ("Layout:SessionsNavRequiredRole", "Admin"),
             ("Layout:StampColorModeOnDocument", "true"),
             ("Registration:CollectAddress", "false"),
+            ("SignIn:OfferPasswordReset", "false"),
             ("SignIn:OfferSignInLink", "true"),
             ("SignIn:OfferPasskeys", "true"),
             ("SignIn:SignInLinkLandingPath", "/conference"),

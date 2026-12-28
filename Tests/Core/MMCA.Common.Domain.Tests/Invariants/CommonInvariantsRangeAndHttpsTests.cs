@@ -87,6 +87,7 @@ public sealed class CommonInvariantsRangeAndHttpsTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
+    [InlineData(" ")]
     [InlineData("https://cdn.example.com/p.png")]
     public void EnsureUrlIsAbsoluteHttps_AbsentOrAbsoluteHttps_ReturnsSuccess(string? url) =>
         CommonInvariants.EnsureUrlIsAbsoluteHttps(url, "Code", "Message", "Source", "Target")
@@ -97,7 +98,6 @@ public sealed class CommonInvariantsRangeAndHttpsTests
     [InlineData("javascript:alert(1)")]
     [InlineData("data:image/png;base64,AAAA")]
     [InlineData("p.png")]
-    [InlineData(" ")]
     public void EnsureUrlIsAbsoluteHttps_AnythingElse_ReturnsInvariantError(string url)
     {
         Result result = CommonInvariants.EnsureUrlIsAbsoluteHttps(url, "Speaker.ProfilePicture.Invalid", "Message", "Create", "profilePicture");

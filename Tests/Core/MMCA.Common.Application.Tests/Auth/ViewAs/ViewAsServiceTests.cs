@@ -179,12 +179,27 @@ public sealed class ViewAsServiceTests
         grant.TargetDisplay.Should().Be("target@example.com");
     }
 
-    private static ICurrentUserService Caller(UserIdentifierType userId, string emailClaimType, string email)
+    // A blank mapped claim is no email: the raw spelling is read instead.
+    [Fact]
+    public async Task StartAsync_WithABlankMappedEmailClaim_ReadsTheRawOne()
+    {
+        var caller = Caller(StaffUserId, new Claim(ClaimTypes.Email, " "), new Claim("email", "staff@example.com"));
+
+        var result = await CreateSut(caller).StartAsync(StaffUserId, TargetUserId, Reason);
+
+        result.IsSuccess.Should().BeTrue();
+        _grants.Grants.Should().ContainSingle().Which.StaffDisplay.Should().Be("staff@example.com");
+    }
+
+    private static ICurrentUserService Caller(UserIdentifierType userId, string emailClaimType, string email) =>
+        Caller(userId, new Claim(emailClaimType, email));
+
+    private static ICurrentUserService Caller(UserIdentifierType userId, params Claim[] emailClaims)
     {
         var caller = new Mock<ICurrentUserService>();
         caller.Setup(c => c.UserId).Returns(userId);
         caller.Setup(c => c.User).Returns(new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim(AuthClaimTypes.Subject, userId.ToString(System.Globalization.CultureInfo.InvariantCulture)), new Claim(emailClaimType, email)],
+            [new Claim(AuthClaimTypes.Subject, userId.ToString(System.Globalization.CultureInfo.InvariantCulture)), .. emailClaims],
             "Bearer")));
         return caller.Object;
     }
