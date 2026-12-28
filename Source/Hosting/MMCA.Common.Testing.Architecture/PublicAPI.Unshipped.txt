@@ -1,4 +1,39 @@
 #nullable enable
+MMCA.Common.Testing.Architecture.BrowserHostTenantSettingsTestsBase
+MMCA.Common.Testing.Architecture.BrowserHostTenantSettingsTestsBase.BrowserHostTenantSettingsTestsBase() -> void
+MMCA.Common.Testing.Architecture.BrowserHostTenantSettingsTestsBase.Development_NamesEachTenantOfTheApi_ExactlyOnce() -> void
+MMCA.Common.Testing.Architecture.BrowserHostTenantSettingsTestsBase.RetiredTenantSetting_IsHandedOutNowhere() -> void
 MMCA.Common.Testing.Architecture.CrossModuleReferenceTestsBase.LayerEnforcementOptOuts_ShouldMatch_TheAllowlist() -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.<Clone>$() -> MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag!
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Deconstruct(out string! Name, out string! Section, out string! EntityType, out bool InEveryDatabase) -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.DesignTimeFactoryFlag(string! Name, string! Section, string! EntityType, bool InEveryDatabase = false) -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.EntityType.get -> string!
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.EntityType.init -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Equals(MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag? other) -> bool
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.InEveryDatabase.get -> bool
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.InEveryDatabase.init -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Name.get -> string!
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Name.init -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Section.get -> string!
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Section.init -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryHostSettingsTestsBase
+MMCA.Common.Testing.Architecture.DesignTimeFactoryHostSettingsTestsBase.DesignTimeFactoryHostSettingsTestsBase() -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryHostSettingsTestsBase.FactoryFlags_MatchTheHostSettings_InEveryEnvironment() -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryHostSettingsTestsBase.FactoryMaps(string! migrationsProject, MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag! flag) -> bool
+abstract MMCA.Common.Testing.Architecture.BrowserHostTenantSettingsTestsBase.ApiHost.get -> string!
+abstract MMCA.Common.Testing.Architecture.BrowserHostTenantSettingsTestsBase.BrowserHost.get -> string!
+abstract MMCA.Common.Testing.Architecture.BrowserHostTenantSettingsTestsBase.RepoRoot.get -> string!
+abstract MMCA.Common.Testing.Architecture.DesignTimeFactoryHostSettingsTestsBase.MigrationsProjects.get -> System.Collections.Generic.IReadOnlyList<(string! MigrationsProject, string! Host)>!
+abstract MMCA.Common.Testing.Architecture.DesignTimeFactoryHostSettingsTestsBase.RepoRoot.get -> string!
+override MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Equals(object? obj) -> bool
+override MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.GetHashCode() -> int
+override MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.ToString() -> string!
 static MMCA.Common.Testing.Architecture.ArchitectureRules.LayerEnforcementOptOutsMatchAllowlist(string! repoRoot, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! allowedOptOuts) -> void
+static MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.AuditTrail.get -> MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag!
+static MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Scheduler.get -> MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag!
+static MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Webhooks.get -> MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag!
+static MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.operator !=(MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag? left, MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag? right) -> bool
+static MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.operator ==(MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag? left, MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag? right) -> bool
 virtual MMCA.Common.Testing.Architecture.CrossModuleReferenceTestsBase.AllowedLayerEnforcementOptOuts.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+virtual MMCA.Common.Testing.Architecture.DesignTimeFactoryHostSettingsTestsBase.Flags.get -> System.Collections.Generic.IReadOnlyList<MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag!>!

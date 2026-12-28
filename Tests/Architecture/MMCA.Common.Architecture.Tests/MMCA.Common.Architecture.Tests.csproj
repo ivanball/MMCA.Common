@@ -122,5 +122,8 @@
     <!-- PermissionCoverageTests: a fixture MCP tool carries a real [McpToolPermission], and the
          framework's own subclass scans the MCP package for permissioned tools. -->
     <ProjectReference Include="..\..\..\Source\Presentation\MMCA.Common.Mcp\MMCA.Common.Mcp.csproj" />
+    <!-- DesignTimeFactoryHostSettingsTestsBaseTests loads this one from its build output, so the reference only
+         sets the build order, as the base asks of a consumer. -->
+    <ProjectReference Include="..\MMCA.Common.Architecture.Tests.MigrationsSample\MMCA.Common.Architecture.Tests.MigrationsSample.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

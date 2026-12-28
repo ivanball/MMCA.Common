@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
@@ -140,7 +141,9 @@ public abstract class DetailPageLoadStateTestsBase<TPage, TId, TDto> : BunitComp
 
     /// <summary>
     /// The router reuses the page instance when only the route id changes, so a slow response for
-    /// the record the reader left must not land on the page the newer navigation owns.
+    /// the record the reader left must not land on the page the newer navigation owns. The late answer
+    /// may cross the thread pool on its way (a page over a real <c>HttpClient</c>), so the fact watches
+    /// the page for a moment after the release and fails as soon as the superseded record shows.
     /// </summary>
     /// <returns>A task that completes when the fact has run.</returns>
     [Fact]
@@ -155,10 +158,10 @@ public abstract class DetailPageLoadStateTestsBase<TPage, TId, TDto> : BunitComp
         await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain(RecordMarker(OtherId))).ConfigureAwait(true);
 
         await cut.InvokeAsync(() => slow.SetResult(Result.Success(CreateRecord(LoadedId)))).ConfigureAwait(true);
-        await DrainDispatcherAsync(cut).ConfigureAwait(true);
+        var markup = await WatchForAsync(cut, RecordMarker(LoadedId)).ConfigureAwait(true);
 
-        cut.Markup.Should().Contain(RecordMarker(OtherId));
-        cut.Markup.Should().NotContain(RecordMarker(LoadedId), "the superseded response must not overwrite the page");
+        markup.Should().NotContain(RecordMarker(LoadedId), "the superseded response must not overwrite the page");
+        markup.Should().Contain(RecordMarker(OtherId));
     }
 
     /// <summary>Renders <typeparamref name="TPage"/> with <paramref name="id"/> as its route parameter.</summary>
@@ -167,13 +170,28 @@ public abstract class DetailPageLoadStateTestsBase<TPage, TId, TDto> : BunitComp
     protected IRenderedComponent<TPage> RenderPage(TId id)
         => RenderUnderTest<TPage>(p => p.TryAdd(IdParameterName, id));
 
-    // Each await in a page's load path posts one continuation, so a bounded number of round trips is
-    // enough for a superseded response to have done whatever it was going to do before the asserts.
-    private static async Task DrainDispatcherAsync(IRenderedComponent<TPage> cut)
+    // Nothing tells a test that a page has dropped an answer: a page that cancels its first request never
+    // receives it. So the page is watched for a bounded moment. The bound is a time and a number of looks:
+    // every look crosses the timer, the thread pool and the page's dispatcher, as the late answer does, so
+    // on a busy machine that delays the answer the watch gets longer with it.
+    private static async Task<string> WatchForAsync(IRenderedComponent<TPage> cut, string marker)
     {
-        for (var i = 0; i < 10; i++)
+        const int minimumLooks = 12;
+        var minimumTime = TimeSpan.FromMilliseconds(200);
+
+        var markup = string.Empty;
+        var watch = Stopwatch.StartNew();
+        for (var looks = 0; looks < minimumLooks || watch.Elapsed < minimumTime; looks++)
         {
-            await cut.InvokeAsync(() => { }).ConfigureAwait(true);
+            await cut.InvokeAsync(() => { markup = cut.Markup; }).ConfigureAwait(true);
+            if (markup.Contains(marker, StringComparison.Ordinal))
+            {
+                break;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(10)).ConfigureAwait(true);
         }
+
+        return markup;
     }
 }
