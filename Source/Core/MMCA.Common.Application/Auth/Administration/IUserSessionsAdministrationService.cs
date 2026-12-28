@@ -6,9 +6,10 @@ using MMCA.Common.Shared.Auth.Responses;
 namespace MMCA.Common.Application.Auth.Administration;
 
 /// <summary>
-/// The administrator's read-only view of another account's signed-in devices: that user's live
-/// refresh sessions (not revoked, not expired) and its sign-in history
-/// (<see cref="GetSignInsAsync"/>, ended sign-ins included). View only; it never revokes.
+/// The administrator's view of another account's signed-in devices: that user's live refresh sessions
+/// (not revoked, not expired) and its sign-in history (<see cref="GetSignInsAsync"/>, ended sign-ins
+/// included). Every member only reads, except <see cref="SignOutEverywhereAsync"/>, which is for an
+/// administrative workflow that decided who may do it and has no endpoint of its own.
 /// </summary>
 public interface IUserSessionsAdministrationService
 {
@@ -74,4 +75,13 @@ public interface IUserSessionsAdministrationService
     Task<Result<IReadOnlyDictionary<UserIdentifierType, int>>> CountLiveSessionsAsync(
         IReadOnlyCollection<UserIdentifierType> userIds,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ends every session of the account, so no device renews its sign-in. An access token already issued
+    /// works until it expires. Joins the caller's open transaction, and checks nothing about who asks.
+    /// </summary>
+    /// <param name="userId">The account to sign out.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task that completes once the sessions are saved as revoked.</returns>
+    Task SignOutEverywhereAsync(UserIdentifierType userId, CancellationToken cancellationToken = default);
 }

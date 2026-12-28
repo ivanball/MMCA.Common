@@ -21,7 +21,8 @@ namespace MMCA.Common.Infrastructure.Persistence.AuditTrail;
 /// reader make.
 /// </para>
 /// <para>
-/// The row is shaped like the interceptor's summary rows (no property name, no values) and stamped
+/// The row is shaped like the interceptor's summary rows (no property name, no values; with a note, its
+/// name and the note as the new value) and stamped
 /// the same way: the UTC time from <see cref="TimeProvider"/>, the ambient trace id, and the
 /// context's current tenant. It is saved as the actor's save, like
 /// <c>InternalCommandScheduler</c>'s, because the context is the scope's shared one and anything
@@ -47,15 +48,45 @@ internal sealed class AuditTrailWriter(
     /// <summary>Column width of <c>Operation</c> (the model contributor maps it as varchar(16)).</summary>
     internal const int MaxOperationLength = 16;
 
+    /// <summary>Column width of <c>PropertyName</c>, which holds the name of a note.</summary>
+    internal const int MaxNoteNameLength = 128;
+
     private readonly AuditTrailSettings _settings = options.Value;
 
     /// <inheritdoc />
-    public async Task RecordAsync(
+    public Task RecordAsync(
         string entityType,
         string entityKey,
         string operation,
         UserIdentifierType? actorId,
+        CancellationToken cancellationToken = default) =>
+        WriteAsync(entityType, entityKey, operation, actorId, noteName: null, note: null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<bool> RecordWithNoteAsync(
+        string entityType,
+        string entityKey,
+        string operation,
+        UserIdentifierType? actorId,
+        string noteName,
+        string note,
         CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(noteName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(note);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(noteName.Length, MaxNoteNameLength);
+
+        return WriteAsync(entityType, entityKey, operation, actorId, noteName, note, cancellationToken);
+    }
+
+    private async Task<bool> WriteAsync(
+        string entityType,
+        string entityKey,
+        string operation,
+        UserIdentifierType? actorId,
+        string? noteName,
+        string? note,
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(entityType);
         ArgumentNullException.ThrowIfNull(entityKey);
@@ -72,13 +103,13 @@ internal sealed class AuditTrailWriter(
 
         if (!_settings.Enabled)
         {
-            return;
+            return false;
         }
 
         var context = AuditTrailSource.FindContext(entityType, dbContextFactory, dataSourceResolver, entityDataSources, _settings);
         if (context is null)
         {
-            return;
+            return false;
         }
 
         // EF DbSet.Add is intentionally synchronous (in-memory); AddAsync is only for special value generators (EF guidance).
@@ -86,6 +117,8 @@ internal sealed class AuditTrailWriter(
         {
             EntityType = ColumnWidth.Truncate(entityType, AuditTrailSaveChangesInterceptor.MaxEntityTypeLength)!,
             EntityKey = ColumnWidth.Truncate(entityKey, AuditTrailSaveChangesInterceptor.MaxKeyLength)!,
+            PropertyName = noteName,
+            NewValue = note,
             Operation = operation,
             ChangedBy = actorId,
             ChangedOn = timeProvider.GetUtcNow().UtcDateTime,
@@ -94,5 +127,6 @@ internal sealed class AuditTrailWriter(
         });
 
         await context.SaveChangesAsync(actorId, cancellationToken).ConfigureAwait(false);
+        return true;
     }
 }

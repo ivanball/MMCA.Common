@@ -11,7 +11,8 @@ namespace MMCA.Common.Application.Interfaces;
 /// every change to an <c>IAuditedEntity</c> as part of the save. This is the explicit counterpart
 /// for the events a save never sees, and it records the same identifying columns only: entity type,
 /// key, operation, who and when. It carries no property name and no before or after value, so it
-/// can never become a copy of the data it describes.
+/// can never become a copy of the data it describes. <see cref="RecordWithNoteAsync"/> is for an action whose
+/// reason has to be kept beside it, in the words of the person who did it.
 /// </para>
 /// <para>
 /// Always registered by <c>AddInfrastructure</c> and inert until the trail is on: with
@@ -45,5 +46,29 @@ public interface IAuditTrailWriter
         string entityKey,
         string operation,
         UserIdentifierType? actorId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Records one event together with a note of the person who caused it, and says whether it was kept: for an
+    /// action that must not happen unrecorded.
+    /// </summary>
+    /// <param name="entityType">As on <see cref="RecordAsync"/>.</param>
+    /// <param name="entityKey">The invariant string form of the entity's primary key.</param>
+    /// <param name="operation">The event's name, at most 16 characters.</param>
+    /// <param name="actorId">The user who caused the event, or <see langword="null"/> for the system.</param>
+    /// <param name="noteName">What the note is, at most 128 characters; recorded as the row's property name.</param>
+    /// <param name="note">
+    /// The note, recorded as the row's new value. It is shown to whoever may read the history and kept as long
+    /// as it is, so it must hold no secret.
+    /// </param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns><see langword="true"/> when the row was saved, <see langword="false"/> when the trail is off.</returns>
+    Task<bool> RecordWithNoteAsync(
+        string entityType,
+        string entityKey,
+        string operation,
+        UserIdentifierType? actorId,
+        string noteName,
+        string note,
         CancellationToken cancellationToken = default);
 }

@@ -132,6 +132,31 @@ public sealed class UserAdminService<TUserDto>(
             cancellationToken);
     }
 
+    /// <inheritdoc />
+    public Task<Result<TwoFactorRemovalResponse>> RemoveTwoFactorAsync(
+        UserIdentifierType userId,
+        string identityCheck,
+        CancellationToken cancellationToken = default)
+    {
+        var url = string.Create(CultureInfo.InvariantCulture, $"{Endpoint}/{userId}/two-factor/remove");
+
+        return HttpResultExecutor.ExecuteAsync(
+            async () =>
+            {
+                using var httpClient = await CreateAuthenticatedClientAsync();
+
+                // No retry, for the reason PostLockChangeAsync gives.
+                using var response = await httpClient.PostAsJsonAsync(
+                    new Uri(url, UriKind.Relative),
+                    new RemoveTwoFactorRequest(identityCheck),
+                    cancellationToken);
+
+                return await ProblemDetailsResultReader.ReadAsync<TwoFactorRemovalResponse>(
+                    response, cancellationToken: cancellationToken);
+            },
+            cancellationToken);
+    }
+
     private Task<Result> PostLockChangeAsync(
         UserIdentifierType userId,
         string action,

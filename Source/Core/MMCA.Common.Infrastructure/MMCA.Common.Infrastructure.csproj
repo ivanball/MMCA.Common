@@ -23,6 +23,12 @@
          validators (the algorithm lists also with MMCA.Common.Testing), so no site keeps its own copy. -->
     <Compile Include="..\..\Build\Auth\JwtAlgorithms.cs" Link="Auth\JwtAlgorithms.cs" />
     <Compile Include="..\..\Build\Auth\JwtKeyMaterial.cs" Link="Auth\JwtKeyMaterial.cs" />
+    <!-- Keeps the values a database quotes in its errors out of every log, shared between this package and MMCA.Common.Aspire
+         (see the type's remarks for why both call it). -->
+    <Compile Include="..\..\Build\Logging\DatabaseValueText.cs" Link="Logging\DatabaseValueText.cs" />
+    <Compile Include="..\..\Build\Logging\ValuesWithheldException.cs" Link="Logging\ValuesWithheldException.cs" />
+    <Compile Include="..\..\Build\Logging\ValueWithholdingLoggerFactory.cs" Link="Logging\ValueWithholdingLoggerFactory.cs" />
+    <Compile Include="..\..\Build\Logging\ValueWithholdingLogging.cs" Link="Logging\ValueWithholdingLogging.cs" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="MMCA.Common.Infrastructure.Tests" />

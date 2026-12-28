@@ -34,7 +34,29 @@ The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the
 
 ## [Unreleased]
 
-No migration, and nothing the compiler finds.
+No migration.
+
+### What the compiler finds
+
+Only in an app that implements one of these interfaces itself; a mock needs nothing.
+
+| Interface | New member |
+| --- | --- |
+| `IAuditTrailWriter` | `Task<bool> RecordWithNoteAsync(entityType, entityKey, operation, actorId, noteName, note, cancellationToken)`: true when the row was saved |
+| `IUserSessionsAdministrationService` | `Task SignOutEverywhereAsync(userId, cancellationToken)`: revokes every live session of the account |
+| `IUserAdminActionsUIService` | `Task<Result<TwoFactorRemovalResponse>> RemoveTwoFactorAsync(userId, identityCheck, cancellationToken)` |
+
+### What it does not find
+
+1. **An app that mounts `UsersAdminControllerBase` has one more operation**, `POST {userId}/two-factor/remove`: generate
+   its OpenAPI baseline again. It answers 404 until you register an `ITwoFactorRemovalService`, and then needs the audit
+   trail (`AddAuditTrail` with `AuditTrail:Enabled`), because a removal that cannot be recorded is refused.
+2. **A test that pins the service registrations of a host** needs its list generated again: `IConflictRetry` and a second
+   `ILoggerFactory` are registered.
+3. **A log search for a duplicate value finds nothing any more.** The value now reads `(withheld)`; search for the index
+   name.
+
+### The layer guard
 
 A project that sets `<MmcaLayerEnforcement>false</MmcaLayerEnforcement>` now fails the architecture tests until it is
 listed. Remove the forbidden reference and the setting; or, when the exception is meant to stay, list the project with the

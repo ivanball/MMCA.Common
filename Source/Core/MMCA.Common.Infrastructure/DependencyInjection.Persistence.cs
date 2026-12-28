@@ -1,5 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using MMCA.Common.Application.Interfaces.Infrastructure.Persistence;
+using MMCA.Common.Application.Services.Resilience;
+using MMCA.Common.Infrastructure.Concurrency;
+using MMCA.Common.Infrastructure.Persistence;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using Npgsql;
 
@@ -35,5 +39,24 @@ public static partial class DependencyInjection
 
             return services;
         }
+    }
+
+    /// <summary>Registers what tells a save conflict from another failure, and what runs work again after one.</summary>
+    /// <param name="services">The host's services.</param>
+    private static void AddSaveConflictHandling(IServiceCollection services)
+    {
+        // Stateless classifier for a save rejected by a unique index, so a handler that lost an
+        // insert race can answer with its own conflict instead of a raw 500. TryAdd, so a host
+        // on another engine can register its own implementation first and keep it.
+        services.TryAddSingleton<IUniqueConstraintViolationDetector, SqlServerUniqueConstraintViolationDetector>();
+
+        // Sibling classifier for a save rejected by a moved concurrency token, so a handler that
+        // claims work by writing a row can recognise losing that claim without catching an EF
+        // exception type in the Application layer. TryAdd, like the one above.
+        services.TryAddSingleton<IConcurrencyConflictDetector, EfCoreConcurrencyConflictDetector>();
+
+        // Runs work again after a save conflict, for the handlers that ask for it. A singleton, so
+        // the integration event handlers (singletons themselves) can take it.
+        services.TryAddSingleton<IConflictRetry, ConflictRetry>();
     }
 }

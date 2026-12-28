@@ -40,6 +40,21 @@ public sealed class SameOriginApiProxySettings
     public string PathPrefix { get; set; } = "/api";
 
     /// <summary>
+    /// Gets or sets whether the browser's requests under <see cref="PathPrefix"/> are forwarded at all
+    /// (default <see langword="true"/>). A website that renders everything on the server can turn it off to
+    /// keep its API private: every request under the prefix is then answered 404 and nothing of it reaches
+    /// the gateway, while the Blazor Server circuit goes on calling the gateway server-to-server and keeps
+    /// its two session handoff endpoints.
+    /// </summary>
+    /// <remarks>
+    /// Leave it on for a host with a WebAssembly client, or with a page that calls the prefix from the browser
+    /// (the view-as button and banner do). Requests from outside that must still get through, such as a payment
+    /// provider's notice or the return from an outside sign-in, are mapped one by one with
+    /// <c>MapProviderNotice</c> and <c>MapSignInCallback</c>.
+    /// </remarks>
+    public bool ForwardApiRequests { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets the upstream gateway base address. When unset (the default) the proxy uses
     /// <c>Api:ApiEndpoint</c>, the same server-side address the host's session refresher and API
     /// clients already call, so an Aspire service-discovery name such as <c>https+http://gateway</c>

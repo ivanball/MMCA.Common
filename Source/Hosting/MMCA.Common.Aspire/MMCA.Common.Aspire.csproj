@@ -23,6 +23,12 @@
     <Compile Include="..\..\Build\RateLimiting\RetryAfterRejection.cs" Link="RateLimiting\RetryAfterRejection.cs" />
     <!-- The command timeouts of every framework Redis connection, shared with MMCA.Common.Infrastructure. -->
     <Compile Include="..\..\Build\Redis\RedisTimeoutDefaults.cs" Link="Redis\RedisTimeoutDefaults.cs" />
+    <!-- Keeps the values a database quotes in its errors out of every log, shared between this package and MMCA.Common.Infrastructure
+         (see the type's remarks for why both call it). -->
+    <Compile Include="..\..\Build\Logging\DatabaseValueText.cs" Link="Logging\DatabaseValueText.cs" />
+    <Compile Include="..\..\Build\Logging\ValuesWithheldException.cs" Link="Logging\ValuesWithheldException.cs" />
+    <Compile Include="..\..\Build\Logging\ValueWithholdingLoggerFactory.cs" Link="Logging\ValueWithholdingLoggerFactory.cs" />
+    <Compile Include="..\..\Build\Logging\ValueWithholdingLogging.cs" Link="Logging\ValueWithholdingLogging.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Security pin, see Microsoft.Bcl.Cryptography in Directory.Packages.props. -->

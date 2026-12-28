@@ -33,7 +33,7 @@ public sealed class UserAdministrationRules(
         actor.GetUserId() is { } actorId && EqualityComparer<UserIdentifierType>.Default.Equals(actorId, userId)
             ? Result.Failure(Error.Forbidden(
                 "UserAdministration.Self",
-                "You cannot lock, unlock or change the roles of your own account.",
+                "You cannot lock, unlock, change the roles of, or remove the second factor of your own account.",
                 "userId"))
             : Result.Success();
 

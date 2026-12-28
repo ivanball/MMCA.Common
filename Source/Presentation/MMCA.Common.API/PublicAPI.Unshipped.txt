@@ -1,1 +1,2 @@
 #nullable enable
+virtual MMCA.Common.API.Controllers.Administration.UsersAdminControllerBase<TUserDto>.RemoveTwoFactorAsync(int userId, MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest! request, MMCA.Common.Application.Auth.Administration.ITwoFactorRemovalService? removal = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse!>!>!

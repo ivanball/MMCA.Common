@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,7 +24,8 @@ public static class SameOriginApiProxyEndpointExtensions
         /// authorizes the forwarded bearer; the handoffs authenticate through the cookies), carry no
         /// antiforgery requirement (the <c>X-CSRF: 1</c> header is the gate on every unsafe method) and
         /// stay out of the OpenAPI description. Map it after <c>UseAuthorization</c>, alongside the
-        /// host's other endpoints.
+        /// host's other endpoints. With <see cref="SameOriginApiProxySettings.ForwardApiRequests"/> off the
+        /// first of these answers 404 to everything and the handoffs stay.
         /// </summary>
         /// <returns>The endpoint route builder, for chaining.</returns>
         /// <exception cref="InvalidOperationException">
@@ -46,7 +48,7 @@ public static class SameOriginApiProxyEndpointExtensions
             var settings = services.GetRequiredService<IOptions<SameOriginApiProxySettings>>().Value;
             var proxy = services.GetRequiredService<SameOriginApiProxyEndpoint>();
 
-            endpoints.Map(settings.PathPrefix + "/{**path}", proxy.InvokeAsync)
+            endpoints.Map(settings.PathPrefix + "/{**path}", settings.ForwardApiRequests ? proxy.InvokeAsync : AnswerNotFound)
                 .ExcludeFromDescription()
                 .AllowAnonymous()
                 .DisableAntiforgery();
@@ -54,6 +56,21 @@ public static class SameOriginApiProxyEndpointExtensions
             SessionHandoffEndpoints.Map(endpoints);
             return endpoints;
         }
+    }
+
+    /// <summary>
+    /// Mapped rather than left out: without an endpoint of its own the path would fall to the website's page
+    /// for an unknown address, which answers a program with a whole HTML document.
+    /// </summary>
+    private static Task AnswerNotFound(HttpContext context)
+    {
+        if (context.Features.Get<IStatusCodePagesFeature>() is { } statusCodePages)
+        {
+            statusCodePages.Enabled = false;
+        }
+
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return Task.CompletedTask;
     }
 
     /// <summary>

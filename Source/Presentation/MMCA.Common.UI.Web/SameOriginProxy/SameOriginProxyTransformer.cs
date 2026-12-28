@@ -296,7 +296,9 @@ internal sealed class SameOriginProxyTransformer(
     /// Keeps the HttpOnly session cookies on this origin: the upstream gets the bearer, never the cookie
     /// jar's copies of the tokens. Every other cookie passes through.
     /// </summary>
-    private static void RemoveSessionCookies(HttpRequestHeaders headers)
+    /// <summary>Holds this website's own session cookies back; every other cookie goes along.</summary>
+    /// <param name="headers">The headers of the upstream request.</param>
+    internal static void RemoveSessionCookies(HttpRequestHeaders headers)
     {
         if (!headers.TryGetValues(HeaderNames.Cookie, out var values))
         {

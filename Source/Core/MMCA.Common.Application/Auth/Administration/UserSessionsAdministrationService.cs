@@ -52,6 +52,10 @@ public sealed class UserSessionsAdministrationService(
     }
 
     /// <inheritdoc />
+    public Task SignOutEverywhereAsync(UserIdentifierType userId, CancellationToken cancellationToken = default) =>
+        RefreshSessionRevocation.RevokeAllAsync(refreshSessions, timeProvider, userId, cancellationToken);
+
+    /// <inheritdoc />
     /// <remarks>
     /// The same store-aggregated read the account holder's own history uses (<see cref="SignInHistory"/>),
     /// with no current sign-in: an administrator is never on the viewed user's device.

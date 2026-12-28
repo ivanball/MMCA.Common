@@ -66,6 +66,9 @@ public sealed partial class DbContextFactory(
 
     private volatile bool _disposed;
 
+    /// <summary>Gets whether the scope has a transaction open that every context it creates joins.</summary>
+    internal bool IsInTransaction => _contexts.TransactionActive;
+
     private UnitOfWorkSaver Saver => field ??= new(_contexts, _currentUserService);
 
     private TransactionRunner Transactions => field ??= new(_contexts, Saver);

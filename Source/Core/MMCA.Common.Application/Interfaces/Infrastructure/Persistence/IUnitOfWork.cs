@@ -58,7 +58,8 @@ public interface IUnitOfWork : IDisposable, IAsyncDisposable
     /// active execution strategy so that retrying strategies (e.g.
     /// <c>SqlServerRetryingExecutionStrategy</c>) can retry the entire transaction as a
     /// single retriable unit. On success the transaction is committed; on exception it is
-    /// rolled back before the exception propagates.
+    /// rolled back before the exception propagates, and so it is when the operation returns a failed
+    /// <see cref="MMCA.Common.Shared.Abstractions.Result"/>.
     /// <para>
     /// The commit does not save the operation's work: save it before returning. The one exception is
     /// an internal-command row scheduled after the last save, which is saved just before the commit.

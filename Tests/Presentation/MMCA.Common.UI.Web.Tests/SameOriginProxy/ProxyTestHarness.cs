@@ -184,6 +184,12 @@ internal sealed class FakeGateway : IAsyncDisposable
 }
 
 /// <summary>Builds the UI host under test: session cookies, optionally the proxy, client-config.</summary>
+/// <remarks>
+/// <c>upstream</c> replaces the fake gateway as what the proxy's own connection reaches (the session
+/// exchange stays on the fake gateway); <c>afterRouting</c> adds middleware between routing and the
+/// endpoints; <c>mapEndpoints</c> maps the host's own endpoints; <c>kestrel</c> listens on a loopback
+/// port instead of the in-process test server.
+/// </remarks>
 internal static class ProxyHost
 {
     public const string WasmApiEndpoint = "https://gateway.example.com";
@@ -194,7 +200,11 @@ internal static class ProxyHost
         IDictionary<string, string?>? configuration = null,
         Action<IServiceCollection>? beforeOptIn = null,
         Action<IServiceCollection>? afterOptIn = null,
-        Action<IApplicationBuilder>? beforeRouting = null)
+        Action<IApplicationBuilder>? beforeRouting = null,
+        HttpMessageHandler? upstream = null,
+        Action<IApplicationBuilder>? afterRouting = null,
+        Action<IEndpointRouteBuilder>? mapEndpoints = null,
+        bool kestrel = false)
     {
         var settings = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
         {
@@ -208,8 +218,7 @@ internal static class ProxyHost
 
         return new HostBuilder()
             .ConfigureAppConfiguration(config => config.AddInMemoryCollection(settings))
-            .ConfigureWebHost(web => web
-                .UseTestServer()
+            .ConfigureWebHost(web => (kestrel ? web.UseKestrel(options => options.Listen(IPAddress.Loopback, 0)) : web.UseTestServer())
                 .UseEnvironment(Environments.Production)
                 .ConfigureServices((context, services) =>
                 {
@@ -224,7 +233,7 @@ internal static class ProxyHost
                     if (optIn)
                     {
                         services.AddCommonSameOriginApiProxy(context.Configuration);
-                        services.Replace(ServiceDescriptor.Singleton(new SameOriginProxyInvoker(gateway.Server.CreateHandler())));
+                        services.Replace(ServiceDescriptor.Singleton(new SameOriginProxyInvoker(upstream ?? gateway.Server.CreateHandler())));
                     }
 
                     afterOptIn?.Invoke(services);
@@ -234,6 +243,7 @@ internal static class ProxyHost
                 {
                     beforeRouting?.Invoke(app);
                     app.UseRouting();
+                    afterRouting?.Invoke(app);
                     app.UseEndpoints(endpoints =>
                     {
                         if (optIn)
@@ -243,6 +253,7 @@ internal static class ProxyHost
 
                         endpoints.MapSessionCookieEndpoints();
                         endpoints.MapClientConfigEndpoint();
+                        mapEndpoints?.Invoke(endpoints);
                     });
                 }))
             .Build()

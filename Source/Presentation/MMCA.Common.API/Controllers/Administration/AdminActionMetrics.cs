@@ -40,6 +40,9 @@ internal static class AdminActionMetrics
     /// <summary>A view-as grant was started.</summary>
     internal const string ViewAsStart = "view_as_start";
 
+    /// <summary>An account's lost second factor was removed.</summary>
+    internal const string TwoFactorRemove = "two_factor_remove";
+
     private static readonly Meter Meter = new(MeterName);
 
     private static readonly Counter<long> AdminActions = Meter.CreateCounter<long>(
