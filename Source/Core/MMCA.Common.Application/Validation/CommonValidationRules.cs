@@ -145,7 +145,7 @@ public class EmailRules<T> : AbstractValidator<T>
 /// <summary>
 /// Reusable validation rules for an optional absolute URL field: max length plus an absolute
 /// <c>http</c>/<c>https</c> URI check. A <see langword="null"/>, empty or blank value passes
-/// (and is not normalized: the aggregate decides what it keeps). With a <c>codePrefix</c> the rules
+/// the URI check (it is not normalized, and its length still counts). With a <c>codePrefix</c> the rules
 /// answer under <c>{codePrefix}.MaxLength</c> and <c>{codePrefix}.Invalid</c>.
 /// </summary>
 /// <remarks>

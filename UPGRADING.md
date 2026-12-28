@@ -72,10 +72,11 @@ Only in an app that implements one of these interfaces itself; a mock needs noth
    ```csharp
    settings.ContentSecurityPolicy = string.Join("; ", (settings.ContentSecurityPolicy ?? string.Empty)
        .Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-       .Where(directive => !directive.StartsWith("img-src ", StringComparison.OrdinalIgnoreCase))
+       .Where(directive => !directive.StartsWith("img-src", StringComparison.OrdinalIgnoreCase))
        .Append("img-src 'self' data: https:"));
    ```
 
+   `https:` allows a picture from any https address. When you know the hosts of your pictures, name them there instead.
    Do this where you set the policy (the `configure` argument of `AddCommonSecurityHeaders`), and skip it when the policy is
    empty, which means that none is sent. A second `img-src` at the end does not help: a browser reads only the first. The
    Blazor policy of MMCA.Common.UI.Web allows any https picture and is not affected.
