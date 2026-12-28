@@ -1,4 +1,8 @@
 #nullable enable
+MMCA.Common.UI.Web.ApiPassThrough.ApiPassThroughEndpointExtensions
+MMCA.Common.UI.Web.ApiPassThrough.ApiPassThroughEndpointExtensions.extension(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!)
+MMCA.Common.UI.Web.ApiPassThrough.ApiPassThroughEndpointExtensions.extension(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!).MapProviderNotice(string! path, string! apiPath, System.Collections.Generic.IReadOnlyCollection<string!>! forwardedHeaders, long maxRequestBodySize = 262144) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!
+MMCA.Common.UI.Web.ApiPassThrough.ApiPassThroughEndpointExtensions.extension(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!).MapSignInCallback(string! path, string? apiPath = null) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!
 MMCA.Common.UI.Web.ClientConfig.ClientConfigBuilder
 MMCA.Common.UI.Web.ClientConfig.ClientConfigBuilder.Add(string! name, object? value) -> MMCA.Common.UI.Web.ClientConfig.ClientConfigBuilder!
 MMCA.Common.UI.Web.ClientConfig.ClientConfigBuilder.Configuration.get -> Microsoft.Extensions.Configuration.IConfiguration!
@@ -88,6 +92,8 @@ MMCA.Common.UI.Web.SameOriginProxy.SameOriginApiProxyServiceExtensions.extension
 MMCA.Common.UI.Web.SameOriginProxy.SameOriginApiProxyServiceExtensions.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddCommonSameOriginApiProxy(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 MMCA.Common.UI.Web.SameOriginProxy.SameOriginApiProxySettings
 MMCA.Common.UI.Web.SameOriginProxy.SameOriginApiProxySettings.AdditionalTokenIssuingPaths.get -> System.Collections.Generic.IList<string!>!
+MMCA.Common.UI.Web.SameOriginProxy.SameOriginApiProxySettings.ForwardApiRequests.get -> bool
+MMCA.Common.UI.Web.SameOriginProxy.SameOriginApiProxySettings.ForwardApiRequests.set -> void
 MMCA.Common.UI.Web.SameOriginProxy.SameOriginApiProxySettings.GatewayAddress.get -> string?
 MMCA.Common.UI.Web.SameOriginProxy.SameOriginApiProxySettings.GatewayAddress.set -> void
 MMCA.Common.UI.Web.SameOriginProxy.SameOriginApiProxySettings.MaxRequestBodySizeByPath.get -> System.Collections.Generic.IDictionary<string!, long>!
@@ -132,6 +138,7 @@ MMCA.Common.UI.Web.Services.ServerTokenStorageService.UserClaimsChanged -> Syste
 MMCA.Common.UI.Web._Imports
 MMCA.Common.UI.Web._Imports.Execute() -> void
 MMCA.Common.UI.Web._Imports._Imports() -> void
+const MMCA.Common.UI.Web.ApiPassThrough.ApiPassThroughEndpointExtensions.DefaultMaxNoticeSize = 262144 -> long
 const MMCA.Common.UI.Web.ClientConfig.ClientConfigEndpointExtensions.ApiSectionName = "Api" -> string!
 const MMCA.Common.UI.Web.ClientConfig.ClientConfigEndpointExtensions.ClientConfigPath = "/client-config" -> string!
 const MMCA.Common.UI.Web.ClientConfig.ClientConfigEndpointExtensions.ModulesSectionName = "Modules" -> string!
@@ -147,6 +154,8 @@ override MMCA.Common.UI.Web.Components.Pages.Error.OnInitialized() -> void
 override MMCA.Common.UI.Web.Hardening.BoundedCircuitHandler.OnCircuitClosedAsync(Microsoft.AspNetCore.Components.Server.Circuits.Circuit! circuit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Web.Hardening.BoundedCircuitHandler.OnCircuitOpenedAsync(Microsoft.AspNetCore.Components.Server.Circuits.Circuit! circuit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Web.Hardening.BoundedCircuitHandler.Order.get -> int
+static MMCA.Common.UI.Web.ApiPassThrough.ApiPassThroughEndpointExtensions.MapProviderNotice(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! path, string! apiPath, System.Collections.Generic.IReadOnlyCollection<string!>! forwardedHeaders, long maxRequestBodySize = 262144) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!
+static MMCA.Common.UI.Web.ApiPassThrough.ApiPassThroughEndpointExtensions.MapSignInCallback(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! path, string? apiPath = null) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!
 static MMCA.Common.UI.Web.ClientConfig.ClientConfigEndpointExtensions.MapClientConfigEndpoint(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, System.Action<MMCA.Common.UI.Web.ClientConfig.ClientConfigBuilder!>? extras = null) -> Microsoft.AspNetCore.Builder.RouteHandlerBuilder!
 static MMCA.Common.UI.Web.DependencyInjection.AddBrowserOriginForwarding(this Microsoft.Extensions.DependencyInjection.IHttpClientBuilder! builder) -> Microsoft.Extensions.DependencyInjection.IHttpClientBuilder!
 static MMCA.Common.UI.Web.DependencyInjection.AddCommonBlazorCsp(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

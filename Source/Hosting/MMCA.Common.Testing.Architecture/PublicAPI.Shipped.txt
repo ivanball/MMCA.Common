@@ -65,6 +65,10 @@ MMCA.Common.Testing.Architecture.AuditedSecretConventionTestsBase.AuditedSecretC
 MMCA.Common.Testing.Architecture.BrandColorTokenTestsBase
 MMCA.Common.Testing.Architecture.BrandColorTokenTestsBase.BrandColorTokenTestsBase() -> void
 MMCA.Common.Testing.Architecture.BrandColorTokenTestsBase.LandingPageCss_SourcesBrandColorFromToken_NotHardcodedHex() -> void
+MMCA.Common.Testing.Architecture.BrowserHostTenantSettingsTestsBase
+MMCA.Common.Testing.Architecture.BrowserHostTenantSettingsTestsBase.BrowserHostTenantSettingsTestsBase() -> void
+MMCA.Common.Testing.Architecture.BrowserHostTenantSettingsTestsBase.Development_NamesEachTenantOfTheApi_ExactlyOnce() -> void
+MMCA.Common.Testing.Architecture.BrowserHostTenantSettingsTestsBase.RetiredTenantSetting_IsHandedOutNowhere() -> void
 MMCA.Common.Testing.Architecture.CacheInvalidationConventionTestsBase
 MMCA.Common.Testing.Architecture.CacheInvalidationConventionTestsBase.CacheInvalidatingCommands_ShouldUse_EntityKeyedMarker() -> void
 MMCA.Common.Testing.Architecture.CacheInvalidationConventionTestsBase.CacheInvalidationConventionTestsBase() -> void
@@ -118,6 +122,7 @@ MMCA.Common.Testing.Architecture.CqrsContractTestsBase.CqrsContracts_ShouldMatch
 MMCA.Common.Testing.Architecture.CrossModuleReferenceTestsBase
 MMCA.Common.Testing.Architecture.CrossModuleReferenceTestsBase.CrossModuleProjectReferences_ShouldMatch_TheAllowlist() -> void
 MMCA.Common.Testing.Architecture.CrossModuleReferenceTestsBase.CrossModuleReferenceTestsBase() -> void
+MMCA.Common.Testing.Architecture.CrossModuleReferenceTestsBase.LayerEnforcementOptOuts_ShouldMatch_TheAllowlist() -> void
 MMCA.Common.Testing.Architecture.CryptographyUsageTestsBase
 MMCA.Common.Testing.Architecture.CryptographyUsageTestsBase.Cryptographic_primitives_are_referenced_only_by_allowlisted_types() -> void
 MMCA.Common.Testing.Architecture.CryptographyUsageTestsBase.CryptographyUsageTestsBase() -> void
@@ -131,6 +136,23 @@ MMCA.Common.Testing.Architecture.DeleteBehaviorConventionTestsBase.DeleteBehavio
 MMCA.Common.Testing.Architecture.DependencyVersionTestsBase
 MMCA.Common.Testing.Architecture.DependencyVersionTestsBase.DependencyVersionTestsBase() -> void
 MMCA.Common.Testing.Architecture.DependencyVersionTestsBase.MassTransit_MustNotBeReferenced() -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.<Clone>$() -> MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag!
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Deconstruct(out string! Name, out string! Section, out string! EntityType, out bool InEveryDatabase) -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.DesignTimeFactoryFlag(string! Name, string! Section, string! EntityType, bool InEveryDatabase = false) -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.EntityType.get -> string!
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.EntityType.init -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Equals(MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag? other) -> bool
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.InEveryDatabase.get -> bool
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.InEveryDatabase.init -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Name.get -> string!
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Name.init -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Section.get -> string!
+MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Section.init -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryHostSettingsTestsBase
+MMCA.Common.Testing.Architecture.DesignTimeFactoryHostSettingsTestsBase.DesignTimeFactoryHostSettingsTestsBase() -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryHostSettingsTestsBase.FactoryFlags_MatchTheHostSettings_InEveryEnvironment() -> void
+MMCA.Common.Testing.Architecture.DesignTimeFactoryHostSettingsTestsBase.FactoryMaps(string! migrationsProject, MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag! flag) -> bool
 MMCA.Common.Testing.Architecture.DomainEventHandlerSaveTestsBase
 MMCA.Common.Testing.Architecture.DomainEventHandlerSaveTestsBase.DomainEventHandlerSaveTestsBase() -> void
 MMCA.Common.Testing.Architecture.DomainEventHandlerSaveTestsBase.DomainEventHandlers_ShouldNotReach_SaveChanges() -> void
@@ -512,6 +534,9 @@ abstract MMCA.Common.Testing.Architecture.ArchitectureMapCompletenessTestsBase.M
 abstract MMCA.Common.Testing.Architecture.ArchitectureMapCompletenessTestsBase.RepoRoot.get -> string!
 abstract MMCA.Common.Testing.Architecture.AuditedSecretConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.BrandColorTokenTestsBase.EmbeddedCssLogicalNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+abstract MMCA.Common.Testing.Architecture.BrowserHostTenantSettingsTestsBase.ApiHost.get -> string!
+abstract MMCA.Common.Testing.Architecture.BrowserHostTenantSettingsTestsBase.BrowserHost.get -> string!
+abstract MMCA.Common.Testing.Architecture.BrowserHostTenantSettingsTestsBase.RepoRoot.get -> string!
 abstract MMCA.Common.Testing.Architecture.CacheInvalidationConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.CancellationTokenConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.CascadeSoftDeleteConventionTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
@@ -536,6 +561,8 @@ abstract MMCA.Common.Testing.Architecture.CryptographyUsageTestsBase.Map.get -> 
 abstract MMCA.Common.Testing.Architecture.DataResidencyTestsBase.ExtractDeployedRegion(string! repoRoot) -> string!
 abstract MMCA.Common.Testing.Architecture.DataResidencyTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.DeleteBehaviorConventionTestsBase.Model.get -> object!
+abstract MMCA.Common.Testing.Architecture.DesignTimeFactoryHostSettingsTestsBase.MigrationsProjects.get -> System.Collections.Generic.IReadOnlyList<(string! MigrationsProject, string! Host)>!
+abstract MMCA.Common.Testing.Architecture.DesignTimeFactoryHostSettingsTestsBase.RepoRoot.get -> string!
 abstract MMCA.Common.Testing.Architecture.DomainEventHandlerSaveTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.DomainPurityTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
 abstract MMCA.Common.Testing.Architecture.DomainThrowTestsBase.Map.get -> MMCA.Common.Testing.Architecture.IArchitectureMap!
@@ -628,6 +655,9 @@ const MMCA.Common.Testing.Architecture.IntegrationEventContractTestsBase.Snapsho
 const MMCA.Common.Testing.Architecture.MessageBusBackpressureTestsBase.ConcurrentMessageLimitKey = "ConcurrentMessageLimit" -> string!
 const MMCA.Common.Testing.Architecture.MessageBusBackpressureTestsBase.MessageBusSectionName = "MessageBus" -> string!
 const MMCA.Common.Testing.Architecture.MessageBusBackpressureTestsBase.PrefetchCountKey = "PrefetchCount" -> string!
+override MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Equals(object? obj) -> bool
+override MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.GetHashCode() -> int
+override MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.ToString() -> string!
 override MMCA.Common.Testing.Architecture.LayerRef.Equals(object? obj) -> bool
 override MMCA.Common.Testing.Architecture.LayerRef.GetHashCode() -> int
 override MMCA.Common.Testing.Architecture.LayerRef.ToString() -> string!
@@ -747,6 +777,7 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.InternalCommandPayload
 static MMCA.Common.Testing.Architecture.ArchitectureRules.InvariantClassesAreStatic(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.IsRoutableRazorPage(string! razor) -> bool
 static MMCA.Common.Testing.Architecture.ArchitectureRules.LanguageModelSdksStayAtTheModelBoundary(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
+static MMCA.Common.Testing.Architecture.ArchitectureRules.LayerEnforcementOptOutsMatchAllowlist(string! repoRoot, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! allowedOptOuts) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.LayerMapDeclaresLayers(MMCA.Common.Testing.Architecture.IArchitectureMap! map, System.Collections.Generic.IEnumerable<MMCA.Common.Testing.Architecture.Layer>! required) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureRules.LinkedManualCaseCount(string! repoRoot, string! testsRoot, string! suiteFolder) -> int
 static MMCA.Common.Testing.Architecture.ArchitectureRules.LockedBlazorProjectsStateWebAssets(string! repoRoot) -> void
@@ -824,6 +855,11 @@ static MMCA.Common.Testing.Architecture.ArchitectureRules.ValidatorsResideInAppl
 static MMCA.Common.Testing.Architecture.ArchitectureRules.ValueObjectsAreImmutableSealedInShared(MMCA.Common.Testing.Architecture.IArchitectureMap! map) -> void
 static MMCA.Common.Testing.Architecture.ArchitectureTypes.InAssembly(System.Reflection.Assembly! assembly) -> MMCA.Common.Testing.Architecture.ArchitectureTypes!
 static MMCA.Common.Testing.Architecture.DataResidencyTestsBase.ContainsRegionClaim(string! policyText, string! regionClaim) -> bool
+static MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.AuditTrail.get -> MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag!
+static MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Scheduler.get -> MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag!
+static MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.Webhooks.get -> MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag!
+static MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.operator !=(MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag? left, MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag? right) -> bool
+static MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag.operator ==(MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag? left, MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag? right) -> bool
 static MMCA.Common.Testing.Architecture.DomainEventHandlerSaveTestsBase.FrameworkWalkExclusions.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static MMCA.Common.Testing.Architecture.FormsConventionTestsBase.InheritsCreatePageBase(string! razorMarkup, string? codeBehind) -> bool
 static MMCA.Common.Testing.Architecture.FormsConventionTestsBase.MissingMarkers(string! markup, System.Collections.Generic.IEnumerable<string!>! markers) -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -873,8 +909,10 @@ virtual MMCA.Common.Testing.Architecture.ControllerConventionTestsBase.Controlle
 virtual MMCA.Common.Testing.Architecture.CostTagConventionTestsBase.BicepResource.get -> string!
 virtual MMCA.Common.Testing.Architecture.CostTagConventionTestsBase.ResourceAssembly.get -> System.Reflection.Assembly!
 virtual MMCA.Common.Testing.Architecture.CqrsContractTestsBase.MinimumContracts.get -> int
+virtual MMCA.Common.Testing.Architecture.CrossModuleReferenceTestsBase.AllowedLayerEnforcementOptOuts.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
 virtual MMCA.Common.Testing.Architecture.CrossModuleReferenceTestsBase.ModulesFolder.get -> string!
 virtual MMCA.Common.Testing.Architecture.DataResidencyTestsBase.ForbiddenResidencyClaims.get -> System.Collections.Generic.IReadOnlyList<string!>!
+virtual MMCA.Common.Testing.Architecture.DesignTimeFactoryHostSettingsTestsBase.Flags.get -> System.Collections.Generic.IReadOnlyList<MMCA.Common.Testing.Architecture.DesignTimeFactoryFlag!>!
 virtual MMCA.Common.Testing.Architecture.DomainEventHandlerSaveTestsBase.AllowedSavingTypes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 virtual MMCA.Common.Testing.Architecture.DomainEventHandlerSaveTestsBase.MaxCallDepth.get -> int
 virtual MMCA.Common.Testing.Architecture.DomainPurityTestsBase.ExtraForbiddenDomainDependencies.get -> System.Collections.Generic.IEnumerable<string!>!

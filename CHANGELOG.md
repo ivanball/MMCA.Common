@@ -4,7 +4,9 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
-## [Unreleased]
+## [1.359.0] - 2026-12-28
+
+Pieces that several apps wrote for themselves and now share, for the apps and for their tests. One build gate is new and three interfaces gain a member; there is no migration. [UPGRADING.md](UPGRADING.md) has the map.
 
 ### Breaking
 
@@ -21,11 +23,15 @@ and are the git release tags (see [the published versioning policy](https://ivan
 - **`SignIn:OfferPasswordReset`** (MMCA.Common.UI, default `true`). Set to `false`, the shared sign-in page shows neither the "Forgot your password?" link nor the Reset password button of the notice for an address that already has an account. For an app whose API has no password recovery. The page `/forgot-password` itself stays.
 - **`result.FieldErrorMessage(field, localizer)`** (MMCA.Common.UI) gives the messages of a refusal that belong to one form field, or null. It replaces the private helper that edit pages wrote for themselves. A value that is already taken appears beside its field; the conflict of a stale version names no field and never does.
 - **`FindEmail()` and `FindDisplayName()`** on `ClaimsPrincipal` (MMCA.Common.Shared) read the claim in its mapped and its raw spelling. A blank value counts as absent, so the next spelling is tried.
+- **`ConflictRetryStandIn`** (MMCA.Common.Testing) runs the real conflict retry over the service providers a handler test supplies, with ready-made row-version and unique-value conflicts to throw.
+- **`DesignTimeFactoryHostSettingsTestsBase` and `BrowserHostTenantSettingsTestsBase`** (MMCA.Common.Testing.Architecture). The first checks that the framework tables of every migrations project match the settings of its host in every environment; the second that a browser host names exactly the tenants its API declares.
 
 ### Changed
 
 - **A web address of spaces only counts as absent on the server too** (MMCA.Common.Domain, MMCA.Common.Application). `CommonInvariants.EnsureUrlIsWellFormed`, `EnsureUrlIsAbsoluteHttps` and `AbsoluteUrlRules` refused it while the form rule `AbsoluteUrlAttribute` passed it, so a form without an error was refused by the API. The rules store and change nothing: an aggregate that must not keep the spaces turns blank into null itself. [UPGRADING.md](UPGRADING.md) says what to look at.
 - **View-as and passkey registration skip a blank email or name claim** (MMCA.Common.Application, MMCA.Common.API). They took the blank value; the passkey's display name is also read from `unique_name` now.
+- **`SqlServerIntegrationTestFixtureBase` points a tenant's own SQL Server database at the throwaway one too** (MMCA.Common.Testing). It kept the configured database. A value set in `ConfigureTestEnvironment` wins.
+- **`DetailPageLoadStateTestsBase` catches a late answer that arrives through a real `HttpClient`** (MMCA.Common.Testing.UI). It stopped looking too early, so a page that showed the record the reader had left mostly passed. The fact now watches the page for about 200 ms.
 - **The errors `MMCA0001` and `MMCA0002` name the fix first** (MMCA.Common.Shared). They printed the line that switches the guard off; they now point to the reviewed list.
 
 ### Fixed

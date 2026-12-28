@@ -32,7 +32,7 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
-## [Unreleased]
+## [1.359.0] - 2026-12-28
 
 No migration.
 
@@ -80,6 +80,10 @@ Only in an app that implements one of these interfaces itself; a mock needs noth
    Do this where you set the policy (the `configure` argument of `AddCommonSecurityHeaders`), and skip it when the policy is
    empty, which means that none is sent. A second `img-src` at the end does not help: a browser reads only the first. The
    Blazor policy of MMCA.Common.UI.Web allows any https picture and is not affected.
+6. **A detail page can newly fail `WhenTheRouteIdChangesBeforeTheFirstFetchCompletes_TheStaleResultIsDropped`.** The fault is in
+   the page: it shows the record the reader left. Take a result over only when `CompleteLoad` returns true.
+7. **An integration fixture that set `Tenancy__Tenants__{tenant}__DataSources__{source}__SQLServerConnectionString` to its own
+   database** can delete that line: the base does it.
 
 ### The layer guard
 
