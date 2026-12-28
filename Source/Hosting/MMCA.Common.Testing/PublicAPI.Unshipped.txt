@@ -1,1 +1,7 @@
 #nullable enable
+MMCA.Common.Testing.Support.ConflictRetryStandIn
+MMCA.Common.Testing.Support.ConflictRetryStandIn.ConflictRetryStandIn(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopes, MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IConcurrencyConflictDetector? concurrencyConflicts = null, MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUniqueConstraintViolationDetector? uniqueViolations = null) -> void
+MMCA.Common.Testing.Support.ConflictRetryStandIn.RunAsync<TResult>(System.Func<System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.Task<TResult>!>! attempt, MMCA.Common.Application.Services.Resilience.ConflictRetryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<TResult>!
+static MMCA.Common.Testing.Support.ConflictRetryStandIn.Over(params System.IServiceProvider![]! freshScopes) -> MMCA.Common.Testing.Support.ConflictRetryStandIn!
+static MMCA.Common.Testing.Support.ConflictRetryStandIn.RowVersionConflict() -> System.Exception!
+static MMCA.Common.Testing.Support.ConflictRetryStandIn.UniqueViolation() -> System.Exception!

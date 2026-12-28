@@ -52,6 +52,9 @@
     <InternalsVisibleTo Include="MMCA.Common.Aws" />
     <InternalsVisibleTo Include="MMCA.Common.Azure" />
     <InternalsVisibleTo Include="MMCA.Common.Gcp" />
+    <!-- ConflictRetryStandIn runs the real ConflictRetry over the scopes of a handler test, so the test
+         package carries no second copy of its rules (lockstep, as above). -->
+    <InternalsVisibleTo Include="MMCA.Common.Testing" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
