@@ -37,6 +37,13 @@ namespace MMCA.Common.Testing.Fixtures;
 /// top-level string still names <see cref="ConnectionString"/>, and reset and drop cover every database.
 /// </para>
 /// <para>
+/// A tenant's own connection (<c>Tenancy:Tenants:{tenant}:DataSources:{source}</c> with a
+/// <c>SQLServerConnectionString</c>) is re-pointed too, at the throwaway database its source uses in this
+/// fixture. The host migrates it there a second time (a no-op), reset and drop already cover it, and every
+/// tenant shares one set of tables, so only the framework's tenant filter separates their rows. A fixture
+/// that wants a database per tenant sets those values in <see cref="ConfigureTestEnvironment"/>.
+/// </para>
+/// <para>
 /// <b>One fixture at a time.</b> These settings live in the process environment for the fixture's whole
 /// life, so two fixtures alive at once would overwrite each other's. Every fixture of this base and of
 /// <see cref="CrossServiceFixtureBase"/> therefore takes one process-wide gate in
@@ -184,7 +191,8 @@ public abstract partial class SqlServerIntegrationTestFixtureBase<TEntryPoint> :
     /// Pushes additional host settings as process environment variables before the host is built
     /// (test JWT key material, rate-limit lifts, faked cross-service edges, ...). The base has already
     /// set <c>ASPNETCORE_ENVIRONMENT=Testing</c>, the top-level SQL connection string and the host's
-    /// named SQL Server <c>DataSources</c> entries, so a subclass no longer re-points its own entry;
+    /// named SQL Server <c>DataSources</c> entries, its tenants' own ones included, so a subclass no
+    /// longer re-points its own entry;
     /// every variable pushed through <paramref name="setEnvironmentVariable"/> is restored on disposal.
     /// </summary>
     protected virtual void ConfigureTestEnvironment(Action<string, string?> setEnvironmentVariable)
@@ -232,14 +240,11 @@ public abstract partial class SqlServerIntegrationTestFixtureBase<TEntryPoint> :
         return connectionStrings.AsReadOnly();
     }
 
-    private static IReadOnlyList<string> ReadDeclaredSqlServerDataSourceNames(string baseDirectory)
-    {
-        var contentRoot = HostDataSourceDiscovery.ResolveContentRoot(
-            typeof(TEntryPoint).Assembly.FullName ?? string.Empty,
-            baseDirectory);
+    private static IReadOnlyList<string> ReadDeclaredSqlServerDataSourceNames(string baseDirectory) =>
+        HostDataSourceDiscovery.ReadSqlServerDataSourceNames(ResolveContentRoot(baseDirectory), TestEnvironmentName);
 
-        return HostDataSourceDiscovery.ReadSqlServerDataSourceNames(contentRoot, TestEnvironmentName);
-    }
+    private static string ResolveContentRoot(string baseDirectory) =>
+        HostDataSourceDiscovery.ResolveContentRoot(typeof(TEntryPoint).Assembly.FullName ?? string.Empty, baseDirectory);
 
     private async Task InitializeHoldingEnvironmentGateAsync()
     {
@@ -263,6 +268,12 @@ public abstract partial class SqlServerIntegrationTestFixtureBase<TEntryPoint> :
         {
             PushDataSourceOverrides(SetEnvironmentVariable, ConnectionString, AppContext.BaseDirectory);
         }
+
+        PushTenantDataSourceOverrides(
+            SetEnvironmentVariable,
+            ConnectionString,
+            DataSourceConnectionStrings,
+            AppContext.BaseDirectory);
 
         ConfigureTestEnvironment(SetEnvironmentVariable);
 

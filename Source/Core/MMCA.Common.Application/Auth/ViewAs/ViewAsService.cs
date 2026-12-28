@@ -158,8 +158,7 @@ public sealed class ViewAsService(
             return null;
         }
 
-        var user = currentUser.User;
-        return user?.FindFirst(ClaimTypes.Email)?.Value ?? user?.FindFirst("email")?.Value;
+        return currentUser.User.FindEmail();
     }
 
     /// <summary>The refusal for a resolved account, or <see langword="null"/> when it may be viewed.</summary>

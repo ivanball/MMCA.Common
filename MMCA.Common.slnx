@@ -90,5 +90,6 @@
   </Folder>
   <Folder Name="/Tests/8. Architecture/">
     <Project Path="Tests/Architecture/MMCA.Common.Architecture.Tests/MMCA.Common.Architecture.Tests.csproj" />
+    <Project Path="Tests/Architecture/MMCA.Common.Architecture.Tests.MigrationsSample/MMCA.Common.Architecture.Tests.MigrationsSample.csproj" />
   </Folder>
 </Solution>

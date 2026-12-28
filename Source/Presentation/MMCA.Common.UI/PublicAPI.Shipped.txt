@@ -147,6 +147,8 @@ MMCA.Common.UI.Common.Settings.RegistrationSettings.RegistrationSettings() -> vo
 MMCA.Common.UI.Common.Settings.SignInSettings
 MMCA.Common.UI.Common.Settings.SignInSettings.OfferPasskeys.get -> bool
 MMCA.Common.UI.Common.Settings.SignInSettings.OfferPasskeys.set -> void
+MMCA.Common.UI.Common.Settings.SignInSettings.OfferPasswordReset.get -> bool
+MMCA.Common.UI.Common.Settings.SignInSettings.OfferPasswordReset.set -> void
 MMCA.Common.UI.Common.Settings.SignInSettings.OfferSignInLink.get -> bool
 MMCA.Common.UI.Common.Settings.SignInSettings.OfferSignInLink.set -> void
 MMCA.Common.UI.Common.Settings.SignInSettings.SignInLinkLandingPath.get -> string!
@@ -212,6 +214,12 @@ MMCA.Common.UI.Components.Auth.PasskeysPanel.OnChanged.set -> void
 MMCA.Common.UI.Components.Auth.PasskeysPanel.PasskeysPanel() -> void
 MMCA.Common.UI.Components.Auth.RedirectToLogin
 MMCA.Common.UI.Components.Auth.RedirectToLogin.RedirectToLogin() -> void
+MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton
+MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.OnRemoved.get -> Microsoft.AspNetCore.Components.EventCallback
+MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.OnRemoved.set -> void
+MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.RemoveTwoFactorButton() -> void
+MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.UserId.get -> int
+MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.UserId.set -> void
 MMCA.Common.UI.Components.Auth.SignInHistoryTable
 MMCA.Common.UI.Components.Auth.SignInHistoryTable.Dispose() -> void
 MMCA.Common.UI.Components.Auth.SignInHistoryTable.SignInHistoryTable() -> void
@@ -1105,6 +1113,7 @@ MMCA.Common.UI.Services.Administration.IRoleAdminUIService.GetCatalogAsync(Syste
 MMCA.Common.UI.Services.Administration.IRoleAdminUIService.SetStoredPermissionsAsync(string! role, System.Collections.Generic.IReadOnlyList<string!>! permissions, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Auth.Responses.RolePermissionsResponse!>!>!
 MMCA.Common.UI.Services.Administration.IUserAdminActionsUIService
 MMCA.Common.UI.Services.Administration.IUserAdminActionsUIService.LockAsync(int userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
+MMCA.Common.UI.Services.Administration.IUserAdminActionsUIService.RemoveTwoFactorAsync(int userId, string! identityCheck, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse!>!>!
 MMCA.Common.UI.Services.Administration.IUserAdminActionsUIService.SetRoleAsync(int userId, string! role, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
 MMCA.Common.UI.Services.Administration.IUserAdminActionsUIService.SetRolesAsync(int userId, System.Collections.Generic.IReadOnlyList<string!>! roles, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
 MMCA.Common.UI.Services.Administration.IUserAdminActionsUIService.UnlockAsync(int userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
@@ -1132,6 +1141,7 @@ MMCA.Common.UI.Services.Administration.UserAdminService<TUserDto>.GetAsync(int u
 MMCA.Common.UI.Services.Administration.UserAdminService<TUserDto>.GetSessionsAsync(int userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Auth.Responses.RefreshSessionSummaryResponse!>!>!>!
 MMCA.Common.UI.Services.Administration.UserAdminService<TUserDto>.GetSignInsAsync(int userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Auth.Responses.SignInSummaryResponse!>!>!>!
 MMCA.Common.UI.Services.Administration.UserAdminService<TUserDto>.LockAsync(int userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
+MMCA.Common.UI.Services.Administration.UserAdminService<TUserDto>.RemoveTwoFactorAsync(int userId, string! identityCheck, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse!>!>!
 MMCA.Common.UI.Services.Administration.UserAdminService<TUserDto>.SetRoleAsync(int userId, string! role, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
 MMCA.Common.UI.Services.Administration.UserAdminService<TUserDto>.SetRolesAsync(int userId, System.Collections.Generic.IReadOnlyList<string!>! roles, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
 MMCA.Common.UI.Services.Administration.UserAdminService<TUserDto>.UnlockAsync(int userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!
@@ -2089,6 +2099,7 @@ override MMCA.Common.UI.Components.Auth.PasskeySignInButton.OnAfterRenderAsync(b
 override MMCA.Common.UI.Components.Auth.PasskeysPanel.OnAfterRenderAsync(bool firstRender) -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Components.Auth.PasskeysPanel.OnInitializedAsync() -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Components.Auth.RedirectToLogin.OnInitialized() -> void
+override MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.OnParametersSetAsync() -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Components.Auth.SignInHistoryTable.OnAfterRenderAsync(bool firstRender) -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Components.Auth.UserSessionsTable.OnAfterRenderAsync(bool firstRender) -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Components.Auth.ViewAsBanner.OnAfterRender(bool firstRender) -> void
@@ -2207,6 +2218,7 @@ static MMCA.Common.UI.Common.NavItem.operator !=(MMCA.Common.UI.Common.NavItem? 
 static MMCA.Common.UI.Common.NavItem.operator ==(MMCA.Common.UI.Common.NavItem? left, MMCA.Common.UI.Common.NavItem? right) -> bool
 static MMCA.Common.UI.Common.PrerenderStateBudget.TryPersistAsJsonWithinBudget<TValue>(this Microsoft.AspNetCore.Components.PersistentComponentState! state, string! key, TValue instance, int maxJsonBytes = 14336) -> bool
 static MMCA.Common.UI.Common.ResultUiExtensions.ActionErrorMessage(this MMCA.Common.Shared.Abstractions.Result! result, Microsoft.Extensions.Localization.IStringLocalizer? localizer, string! fallback) -> string?
+static MMCA.Common.UI.Common.ResultUiExtensions.FieldErrorMessage(this MMCA.Common.Shared.Abstractions.Result! result, string! field, Microsoft.Extensions.Localization.IStringLocalizer? localizer = null) -> string?
 static MMCA.Common.UI.Common.ResultUiExtensions.HasErrorType(this MMCA.Common.Shared.Abstractions.Result! result, MMCA.Common.Shared.Abstractions.ErrorType errorType) -> bool
 static MMCA.Common.UI.Common.ResultUiExtensions.IsNotFound(this MMCA.Common.Shared.Abstractions.Result! result) -> bool
 static MMCA.Common.UI.Common.ResultUiExtensions.IsUnauthorized(this MMCA.Common.Shared.Abstractions.Result! result) -> bool
@@ -2389,6 +2401,7 @@ virtual MMCA.Common.UI.Services.Api.EntityServiceBase<TEntityDTO, TIdentifierTyp
 ~override MMCA.Common.UI.Components.Auth.PasskeySignInButton.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
 ~override MMCA.Common.UI.Components.Auth.PasskeysPanel.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
 ~override MMCA.Common.UI.Components.Auth.RedirectToLogin.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
+~override MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
 ~override MMCA.Common.UI.Components.Auth.SignInHistoryTable.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
 ~override MMCA.Common.UI.Components.Auth.UserSessionsTable.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
 ~override MMCA.Common.UI.Components.Auth.ViewAsBanner.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void

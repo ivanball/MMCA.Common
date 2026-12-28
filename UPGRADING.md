@@ -32,7 +32,7 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
-## [Unreleased]
+## [1.359.0] - 2026-12-28
 
 No migration.
 
@@ -55,6 +55,35 @@ Only in an app that implements one of these interfaces itself; a mock needs noth
    `ILoggerFactory` are registered.
 3. **A log search for a duplicate value finds nothing any more.** The value now reads `(withheld)`; search for the index
    name.
+4. **A web address of spaces only passes `EnsureUrlIsWellFormed`, `EnsureUrlIsAbsoluteHttps` and `AbsoluteUrlRules`.** They
+   check and do not change the value, so an aggregate that assigns it as it came now stores the spaces. Turn blank into
+   null before you assign it:
+
+   ```csharp
+   Website = string.IsNullOrWhiteSpace(website) ? null : website;
+   ```
+
+   A required address needs its own rule for "not empty", as before. A test that expects a refusal for spaces changes.
+5. **Outside pictures may be missing since 1.358.0.** The default Content-Security-Policy has named
+   `img-src 'self' data:` since that release. Outside pictures were refused before it as well, through `default-src`. But
+   an app that adds its own `img-src` only when the policy names none now adds nothing, and the browser refuses its outside
+   pictures. Replace the directive instead of adding it:
+
+   ```csharp
+   settings.ContentSecurityPolicy = string.Join("; ", (settings.ContentSecurityPolicy ?? string.Empty)
+       .Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+       .Where(directive => !directive.StartsWith("img-src", StringComparison.OrdinalIgnoreCase))
+       .Append("img-src 'self' data: https:"));
+   ```
+
+   `https:` allows a picture from any https address. When you know the hosts of your pictures, name them there instead.
+   Do this where you set the policy (the `configure` argument of `AddCommonSecurityHeaders`), and skip it when the policy is
+   empty, which means that none is sent. A second `img-src` at the end does not help: a browser reads only the first. The
+   Blazor policy of MMCA.Common.UI.Web allows any https picture and is not affected.
+6. **A detail page can newly fail `WhenTheRouteIdChangesBeforeTheFirstFetchCompletes_TheStaleResultIsDropped`.** The fault is in
+   the page: it shows the record the reader left. Take a result over only when `CompleteLoad` returns true.
+7. **An integration fixture that set `Tenancy__Tenants__{tenant}__DataSources__{source}__SQLServerConnectionString` to its own
+   database** can delete that line: the base does it.
 
 ### The layer guard
 

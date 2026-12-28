@@ -396,6 +396,13 @@ MMCA.Common.Shared.Auth.Requests.RegisterRequest.Password.get -> string!
 MMCA.Common.Shared.Auth.Requests.RegisterRequest.Password.init -> void
 MMCA.Common.Shared.Auth.Requests.RegisterRequest.RegisterRequest() -> void
 MMCA.Common.Shared.Auth.Requests.RegisterRequest.RegisterRequest(string! Email, string! Password, string! FirstName, string! LastName, MMCA.Common.Shared.ValueObjects.Contact.Address? Address = null, bool AcceptedTerms = false) -> void
+MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest
+MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest.<Clone>$() -> MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest!
+MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest.Deconstruct(out string? IdentityCheck) -> void
+MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest.Equals(MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest? other) -> bool
+MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest.IdentityCheck.get -> string?
+MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest.IdentityCheck.init -> void
+MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest.RemoveTwoFactorRequest(string? IdentityCheck) -> void
 MMCA.Common.Shared.Auth.Requests.ResetPasswordRequest
 MMCA.Common.Shared.Auth.Requests.ResetPasswordRequest.Deconstruct(out string! Email, out string! Token, out string! NewPassword) -> void
 MMCA.Common.Shared.Auth.Requests.ResetPasswordRequest.Email.get -> string!
@@ -561,6 +568,13 @@ MMCA.Common.Shared.Auth.Responses.TwoFactorRecoveryCodesResponse.Equals(MMCA.Com
 MMCA.Common.Shared.Auth.Responses.TwoFactorRecoveryCodesResponse.RecoveryCodes.get -> System.Collections.Generic.IReadOnlyList<string!>!
 MMCA.Common.Shared.Auth.Responses.TwoFactorRecoveryCodesResponse.RecoveryCodes.init -> void
 MMCA.Common.Shared.Auth.Responses.TwoFactorRecoveryCodesResponse.TwoFactorRecoveryCodesResponse(System.Collections.Generic.IReadOnlyList<string!>! RecoveryCodes) -> void
+MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse
+MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse.<Clone>$() -> MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse!
+MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse.Deconstruct(out bool PersonNotified) -> void
+MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse.Equals(MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse? other) -> bool
+MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse.PersonNotified.get -> bool
+MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse.PersonNotified.init -> void
+MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse.TwoFactorRemovalResponse(bool PersonNotified) -> void
 MMCA.Common.Shared.Auth.Responses.TwoFactorSetupResponse
 MMCA.Common.Shared.Auth.Responses.TwoFactorSetupResponse.Deconstruct(out string! SharedKey, out string! ProvisioningUri) -> void
 MMCA.Common.Shared.Auth.Responses.TwoFactorSetupResponse.Equals(MMCA.Common.Shared.Auth.Responses.TwoFactorSetupResponse other) -> bool
@@ -972,6 +986,7 @@ MMCA.Common.Shared.Serialization.CsvWriter
 MMCA.Common.Shared.Serialization.ResultJsonConverterFactory
 MMCA.Common.Shared.Serialization.ResultJsonConverterFactory.ResultJsonConverterFactory() -> void
 MMCA.Common.Shared.Time.UtcDateTimeExtensions
+MMCA.Common.Shared.Time.WallClock
 MMCA.Common.Shared.ValueObjects.Contact.Address
 MMCA.Common.Shared.ValueObjects.Contact.Address.AddressLine1.get -> string!
 MMCA.Common.Shared.ValueObjects.Contact.Address.AddressLine2.get -> string?
@@ -1244,6 +1259,9 @@ override MMCA.Common.Shared.Auth.Requests.OAuthCodeExchangeRequest.GetHashCode()
 override MMCA.Common.Shared.Auth.Requests.RedeemSignInLinkRequest.GetHashCode() -> int
 override MMCA.Common.Shared.Auth.Requests.RefreshTokenRequest.GetHashCode() -> int
 override MMCA.Common.Shared.Auth.Requests.RegisterRequest.GetHashCode() -> int
+override MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest.Equals(object? obj) -> bool
+override MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest.GetHashCode() -> int
+override MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest.ToString() -> string!
 override MMCA.Common.Shared.Auth.Requests.ResetPasswordRequest.GetHashCode() -> int
 override MMCA.Common.Shared.Auth.Requests.SendEmailConfirmationRequest.GetHashCode() -> int
 override MMCA.Common.Shared.Auth.Requests.SendSignInLinkRequest.GetHashCode() -> int
@@ -1279,6 +1297,9 @@ override MMCA.Common.Shared.Auth.Responses.SignInSummaryResponse.ToString() -> s
 override MMCA.Common.Shared.Auth.Responses.TwoFactorRecoveryCodesResponse.Equals(object? obj) -> bool
 override MMCA.Common.Shared.Auth.Responses.TwoFactorRecoveryCodesResponse.GetHashCode() -> int
 override MMCA.Common.Shared.Auth.Responses.TwoFactorRecoveryCodesResponse.ToString() -> string!
+override MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse.Equals(object? obj) -> bool
+override MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse.GetHashCode() -> int
+override MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse.ToString() -> string!
 override MMCA.Common.Shared.Auth.Responses.TwoFactorSetupResponse.GetHashCode() -> int
 override MMCA.Common.Shared.Auth.Responses.TwoFactorStatusResponse.GetHashCode() -> int
 override MMCA.Common.Shared.Auth.Responses.UserPreferencesResponse.Equals(object? obj) -> bool
@@ -1440,6 +1461,8 @@ static MMCA.Common.Shared.Abstractions.Result<T>.implicit operator MMCA.Common.S
 static MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO.operator !=(MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO? left, MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO? right) -> bool
 static MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO.operator ==(MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO? left, MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO? right) -> bool
 static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.FindAuthTime(this System.Security.Claims.ClaimsPrincipal? principal) -> System.DateTimeOffset?
+static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.FindDisplayName(this System.Security.Claims.ClaimsPrincipal? principal) -> string?
+static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.FindEmail(this System.Security.Claims.ClaimsPrincipal? principal) -> string?
 static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.FindMultiFactorMethod(this System.Security.Claims.ClaimsPrincipal? principal) -> string?
 static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.FindSessionId(this System.Security.Claims.ClaimsPrincipal? principal) -> System.Guid?
 static MMCA.Common.Shared.Auth.ClaimsPrincipalExtensions.FindUserIdValue(this System.Security.Claims.ClaimsPrincipal? principal) -> string?
@@ -1504,6 +1527,8 @@ static MMCA.Common.Shared.Auth.Requests.RefreshTokenRequest.operator !=(MMCA.Com
 static MMCA.Common.Shared.Auth.Requests.RefreshTokenRequest.operator ==(MMCA.Common.Shared.Auth.Requests.RefreshTokenRequest left, MMCA.Common.Shared.Auth.Requests.RefreshTokenRequest right) -> bool
 static MMCA.Common.Shared.Auth.Requests.RegisterRequest.operator !=(MMCA.Common.Shared.Auth.Requests.RegisterRequest left, MMCA.Common.Shared.Auth.Requests.RegisterRequest right) -> bool
 static MMCA.Common.Shared.Auth.Requests.RegisterRequest.operator ==(MMCA.Common.Shared.Auth.Requests.RegisterRequest left, MMCA.Common.Shared.Auth.Requests.RegisterRequest right) -> bool
+static MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest.operator !=(MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest? left, MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest? right) -> bool
+static MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest.operator ==(MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest? left, MMCA.Common.Shared.Auth.Requests.RemoveTwoFactorRequest? right) -> bool
 static MMCA.Common.Shared.Auth.Requests.ResetPasswordRequest.operator !=(MMCA.Common.Shared.Auth.Requests.ResetPasswordRequest left, MMCA.Common.Shared.Auth.Requests.ResetPasswordRequest right) -> bool
 static MMCA.Common.Shared.Auth.Requests.ResetPasswordRequest.operator ==(MMCA.Common.Shared.Auth.Requests.ResetPasswordRequest left, MMCA.Common.Shared.Auth.Requests.ResetPasswordRequest right) -> bool
 static MMCA.Common.Shared.Auth.Requests.SendEmailConfirmationRequest.operator !=(MMCA.Common.Shared.Auth.Requests.SendEmailConfirmationRequest left, MMCA.Common.Shared.Auth.Requests.SendEmailConfirmationRequest right) -> bool
@@ -1536,6 +1561,8 @@ static MMCA.Common.Shared.Auth.Responses.SignInSummaryResponse.operator !=(MMCA.
 static MMCA.Common.Shared.Auth.Responses.SignInSummaryResponse.operator ==(MMCA.Common.Shared.Auth.Responses.SignInSummaryResponse? left, MMCA.Common.Shared.Auth.Responses.SignInSummaryResponse? right) -> bool
 static MMCA.Common.Shared.Auth.Responses.TwoFactorRecoveryCodesResponse.operator !=(MMCA.Common.Shared.Auth.Responses.TwoFactorRecoveryCodesResponse? left, MMCA.Common.Shared.Auth.Responses.TwoFactorRecoveryCodesResponse? right) -> bool
 static MMCA.Common.Shared.Auth.Responses.TwoFactorRecoveryCodesResponse.operator ==(MMCA.Common.Shared.Auth.Responses.TwoFactorRecoveryCodesResponse? left, MMCA.Common.Shared.Auth.Responses.TwoFactorRecoveryCodesResponse? right) -> bool
+static MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse.operator !=(MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse? left, MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse? right) -> bool
+static MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse.operator ==(MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse? left, MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse? right) -> bool
 static MMCA.Common.Shared.Auth.Responses.TwoFactorSetupResponse.operator !=(MMCA.Common.Shared.Auth.Responses.TwoFactorSetupResponse left, MMCA.Common.Shared.Auth.Responses.TwoFactorSetupResponse right) -> bool
 static MMCA.Common.Shared.Auth.Responses.TwoFactorSetupResponse.operator ==(MMCA.Common.Shared.Auth.Responses.TwoFactorSetupResponse left, MMCA.Common.Shared.Auth.Responses.TwoFactorSetupResponse right) -> bool
 static MMCA.Common.Shared.Auth.Responses.TwoFactorStatusResponse.operator !=(MMCA.Common.Shared.Auth.Responses.TwoFactorStatusResponse left, MMCA.Common.Shared.Auth.Responses.TwoFactorStatusResponse right) -> bool
@@ -1669,6 +1696,12 @@ static MMCA.Common.Shared.Serialization.CsvWriter.WriteHeader(System.Collections
 static MMCA.Common.Shared.Serialization.CsvWriter.WriteRow(System.Collections.Generic.IReadOnlyList<object?>! cells, System.IO.TextWriter! writer) -> void
 static MMCA.Common.Shared.Time.UtcDateTimeExtensions.AsUtc(this System.DateTime value) -> System.DateTime
 static MMCA.Common.Shared.Time.UtcDateTimeExtensions.AsUtc(this System.DateTime? value) -> System.DateTime?
+static MMCA.Common.Shared.Time.WallClock.AtInstant(System.DateTimeOffset instant, System.TimeZoneInfo! zone) -> System.DateTime
+static MMCA.Common.Shared.Time.WallClock.DayAt(System.DateTimeOffset instant, System.TimeZoneInfo! zone) -> System.DateOnly
+static MMCA.Common.Shared.Time.WallClock.Exists(System.DateTime wallClock, System.TimeZoneInfo! zone) -> bool
+static MMCA.Common.Shared.Time.WallClock.IsRepeated(System.DateTime wallClock, System.TimeZoneInfo! zone) -> bool
+static MMCA.Common.Shared.Time.WallClock.StartOfDay(System.DateOnly day, System.TimeZoneInfo! zone) -> System.DateTimeOffset
+static MMCA.Common.Shared.Time.WallClock.ToInstant(System.DateTime wallClock, System.TimeZoneInfo! zone) -> System.DateTimeOffset
 static MMCA.Common.Shared.ValueObjects.Contact.Address.Create(string! addressLine1, string? addressLine2, string? city, string? state, string? zipCode, string? country) -> MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.ValueObjects.Contact.Address!>!
 static MMCA.Common.Shared.ValueObjects.Contact.Address.operator !=(MMCA.Common.Shared.ValueObjects.Contact.Address? left, MMCA.Common.Shared.ValueObjects.Contact.Address? right) -> bool
 static MMCA.Common.Shared.ValueObjects.Contact.Address.operator ==(MMCA.Common.Shared.ValueObjects.Contact.Address? left, MMCA.Common.Shared.ValueObjects.Contact.Address? right) -> bool

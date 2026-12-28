@@ -155,7 +155,7 @@ public partial class TermsAcceptanceGate : IDisposable
         Result<LegalAcceptanceDTO> result;
         try
         {
-            result = await LegalAcceptance.GetAsync(_disposalCts.Token);
+            result = await LegalAcceptance.GetAsync(_disposalCts.LifetimeToken());
         }
         catch (OperationCanceledException)
         {
@@ -195,7 +195,7 @@ public partial class TermsAcceptanceGate : IDisposable
         _errorMessage = null;
         try
         {
-            var result = await LegalAcceptance.AcceptAsync(version, _disposalCts.Token);
+            var result = await LegalAcceptance.AcceptAsync(version, _disposalCts.LifetimeToken());
             if (result.IsSuccess)
             {
                 Hide();

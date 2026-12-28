@@ -1,4 +1,1 @@
 #nullable enable
-MMCA.Common.Testing.Architecture.CrossModuleReferenceTestsBase.LayerEnforcementOptOuts_ShouldMatch_TheAllowlist() -> void
-static MMCA.Common.Testing.Architecture.ArchitectureRules.LayerEnforcementOptOutsMatchAllowlist(string! repoRoot, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! allowedOptOuts) -> void
-virtual MMCA.Common.Testing.Architecture.CrossModuleReferenceTestsBase.AllowedLayerEnforcementOptOuts.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!

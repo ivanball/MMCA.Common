@@ -913,6 +913,9 @@
   <data name="Auth.Login.ExistingAccount" xml:space="preserve">
     <value>Ya tiene una cuenta con {0}. Inicie sesión o restablezca su contraseña.</value>
   </data>
+  <data name="Auth.Login.ExistingAccountNoReset" xml:space="preserve">
+    <value>Ya tiene una cuenta con {0}. Inicie sesión.</value>
+  </data>
   <data name="Auth.Login.ResetPassword" xml:space="preserve">
     <value>Restablecer contraseña</value>
   </data>

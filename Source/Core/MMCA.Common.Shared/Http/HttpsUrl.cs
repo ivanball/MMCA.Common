@@ -12,7 +12,7 @@ namespace MMCA.Common.Shared.Http;
 /// <remarks>
 /// A pure predicate: <see langword="null"/> and empty answer <see langword="false"/>. A field that is
 /// optional states that at the call site (<c>string.IsNullOrEmpty(value) || HttpsUrl.IsAbsoluteHttps(value)</c>)
-/// or uses <c>CommonInvariants.EnsureUrlIsAbsoluteHttps</c>, which lets an absent value pass. The
+/// or uses <c>CommonInvariants.EnsureUrlIsAbsoluteHttps</c>, which lets an absent or blank value pass. The
 /// scheme comparison is ordinal because <see cref="Uri.Scheme"/> is always lower case.
 /// </remarks>
 public static class HttpsUrl

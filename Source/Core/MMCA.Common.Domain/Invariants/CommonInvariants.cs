@@ -339,15 +339,15 @@ public static class CommonInvariants
             : Result.Failure(Error.Invariant(code: code, message: message, source: source, target: target));
 
     /// <summary>
-    /// Validates that a URL is absent (a <see langword="null"/> or empty optional field) or an
+    /// Validates that a URL is absent (a <see langword="null"/>, empty or blank optional field) or an
     /// absolute <c>http</c>/<c>https</c> URI.
     /// </summary>
     /// <remarks>
-    /// Bounded-string validation alone lets <c>javascript:</c> and <c>data:</c> values through,
-    /// which reach the browser as executable content once a link or an image renders them.
-    /// Requiring an absolute URI on an http scheme closes that without constraining the host or
-    /// path. Length stays a separate concern: compose with
-    /// <see cref="EnsureOptionalStringMaxLength"/> via <see cref="Result.Combine"/>.
+    /// Bounded-string validation alone lets <c>javascript:</c> and <c>data:</c> values through, which
+    /// run in the browser once a link or an image renders them; an absolute http URI closes that. Text of
+    /// spaces only counts as absent, but nothing is stored or normalized here: an aggregate that must not
+    /// keep spaces turns blank into <see langword="null"/> itself. Length stays a separate concern: compose
+    /// with <see cref="EnsureOptionalStringMaxLength"/> via <see cref="Result.Combine"/>.
     /// </remarks>
     /// <param name="url">The URL to validate.</param>
     /// <param name="code">The error code (e.g., "Sponsor.LogoUrl.Invalid").</param>
@@ -361,19 +361,19 @@ public static class CommonInvariants
         Justification = "The point of the check is to validate an untrusted string BEFORE anything turns it into a Uri; a Uri parameter would have already accepted the javascript:/data: value this rejects.")]
     public static Result EnsureUrlIsWellFormed(
         string? url, string code, string message, string source, string target)
-        => string.IsNullOrEmpty(url) || IsAbsoluteHttpUrl(url)
+        => string.IsNullOrWhiteSpace(url) || IsAbsoluteHttpUrl(url)
             ? Result.Success()
             : Result.Failure(Error.Invariant(code: code, message: message, source: source, target: target));
 
     /// <summary>
-    /// Validates that a URL is absent (a <see langword="null"/> or empty optional field) or an
+    /// Validates that a URL is absent (a <see langword="null"/>, empty or blank optional field) or an
     /// absolute <c>https</c> URI: the stricter sibling of <see cref="EnsureUrlIsWellFormed"/> for a
     /// value every visitor's client fetches (an image, a tracking link), where an <c>http:</c> value
     /// would be mixed content.
     /// </summary>
     /// <remarks>
-    /// The predicate is <see cref="HttpsUrl.IsAbsoluteHttps(string?)"/>. Length stays a separate
-    /// concern: compose with <see cref="EnsureOptionalStringMaxLength"/> via <see cref="Result.Combine"/>.
+    /// The predicate is <see cref="HttpsUrl.IsAbsoluteHttps(string?)"/>. Blank text is not
+    /// normalized and length stays a separate concern, both as in <see cref="EnsureUrlIsWellFormed"/>.
     /// </remarks>
     /// <param name="url">The URL to validate.</param>
     /// <param name="code">The error code (e.g., "Speaker.ProfilePicture.Invalid").</param>
@@ -387,7 +387,7 @@ public static class CommonInvariants
         Justification = "The point of the check is to validate an untrusted string BEFORE anything turns it into a Uri; a Uri parameter would have already accepted the javascript:/data: value this rejects.")]
     public static Result EnsureUrlIsAbsoluteHttps(
         string? url, string code, string message, string source, string target)
-        => string.IsNullOrEmpty(url) || HttpsUrl.IsAbsoluteHttps(url)
+        => string.IsNullOrWhiteSpace(url) || HttpsUrl.IsAbsoluteHttps(url)
             ? Result.Success()
             : Result.Failure(Error.Invariant(code: code, message: message, source: source, target: target));
 

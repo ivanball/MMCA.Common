@@ -152,6 +152,9 @@ MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.Se
 MMCA.Common.Testing.Fixtures.SqlServerIntegrationTestFixtureBase<TEntryPoint>.SqlServerIntegrationTestFixtureBase() -> void
 MMCA.Common.Testing.Registrations.RegistrationGraphSnapshot
 MMCA.Common.Testing.Registrations.ScopedCaptureCheck
+MMCA.Common.Testing.Support.ConflictRetryStandIn
+MMCA.Common.Testing.Support.ConflictRetryStandIn.ConflictRetryStandIn(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopes, MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IConcurrencyConflictDetector? concurrencyConflicts = null, MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUniqueConstraintViolationDetector? uniqueViolations = null) -> void
+MMCA.Common.Testing.Support.ConflictRetryStandIn.RunAsync<TResult>(System.Func<System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.Task<TResult>!>! attempt, MMCA.Common.Application.Services.Resilience.ConflictRetryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<TResult>!
 MMCA.Common.Testing.Support.DependencyInjectionAssert
 MMCA.Common.Testing.Support.EvictOutputCacheAssertions
 MMCA.Common.Testing.Support.HandlerTestBase<THandler>
@@ -280,6 +283,9 @@ static MMCA.Common.Testing.Registrations.RegistrationGraphSnapshot.Capture(Micro
 static MMCA.Common.Testing.Registrations.RegistrationGraphSnapshot.CaptureText(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> string!
 static MMCA.Common.Testing.Registrations.RegistrationGraphSnapshot.TypeName(System.Type! type) -> string!
 static MMCA.Common.Testing.Registrations.ScopedCaptureCheck.Find(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> System.Collections.Generic.IReadOnlyList<string!>!
+static MMCA.Common.Testing.Support.ConflictRetryStandIn.Over(params System.IServiceProvider![]! freshScopes) -> MMCA.Common.Testing.Support.ConflictRetryStandIn!
+static MMCA.Common.Testing.Support.ConflictRetryStandIn.RowVersionConflict() -> System.Exception!
+static MMCA.Common.Testing.Support.ConflictRetryStandIn.UniqueViolation() -> System.Exception!
 static MMCA.Common.Testing.Support.DependencyInjectionAssert.ReturnsSameCollection(System.Func<Microsoft.Extensions.DependencyInjection.IServiceCollection!, Microsoft.Extensions.DependencyInjection.IServiceCollection!>! register) -> void
 static MMCA.Common.Testing.Support.EvictOutputCacheAssertions.EvictedTagsOf<TController>(string! actionName) -> string![]!
 static MMCA.Common.Testing.Support.JwtTokenGenerator.ConfigureInProcessTokenValidation(Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions! options, string! audience) -> void

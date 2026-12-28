@@ -56,13 +56,20 @@
                        status, not an alert: arriving here is the expected path, not a failure. *@
                     <MudAlert Severity="Severity.Info" Class="mb-4" Dense="true" role="status"
                               data-testid="login-existing-account">
-                        @L["Auth.Login.ExistingAccount", _existingAccountEmail]
-                        <div class="d-flex flex-wrap mt-2 mmca-auth-links">
-                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                                       OnClick="OpenPasswordReset" data-testid="login-reset-password">
-                                @L["Auth.Login.ResetPassword"]
-                            </MudButton>
-                        </div>
+                        @if (SignInOptions.Value.OfferPasswordReset)
+                        {
+                            @L["Auth.Login.ExistingAccount", _existingAccountEmail]
+                            <div class="d-flex flex-wrap mt-2 mmca-auth-links">
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                           OnClick="OpenPasswordReset" data-testid="login-reset-password">
+                                    @L["Auth.Login.ResetPassword"]
+                                </MudButton>
+                            </div>
+                        }
+                        else
+                        {
+                            @L["Auth.Login.ExistingAccountNoReset", _existingAccountEmail]
+                        }
                     </MudAlert>
                 }
                 @if (_signInLinkSentTo is not null)
@@ -144,10 +151,13 @@
                         @L["Auth.Login.SecondFactor.StartOver"]
                     </MudButton>
                 }
-                @* Underline.Always: the recovery link must be distinguishable without relying on
-                   colour alone (WCAG 2.1 AA / axe link-in-text-block), same rule as Register.razor. *@
-                <MudLink Href="/forgot-password" Typo="Typo.body2" Underline="Underline.Always"
-                         Class="align-self-center">@L["Auth.Login.ForgotPassword"]</MudLink>
+                @if (SignInOptions.Value.OfferPasswordReset)
+                {
+                    @* Underline.Always: the recovery link must be distinguishable without relying on
+                       colour alone (WCAG 2.1 AA / axe link-in-text-block), same rule as Register.razor. *@
+                    <MudLink Href="/forgot-password" Typo="Typo.body2" Underline="Underline.Always"
+                             Class="align-self-center">@L["Auth.Login.ForgotPassword"]</MudLink>
+                }
                 @* The sign-in link, passkey and external providers are other ways in, hidden while the
                    password has been proved and only the code is missing. *@
                 @if (SignInOptions.Value.OfferSignInLink && !_awaitingSecondFactor)
