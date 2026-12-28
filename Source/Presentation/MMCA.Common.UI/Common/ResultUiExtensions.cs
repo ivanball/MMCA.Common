@@ -72,7 +72,7 @@ namespace MMCA.Common.UI.Common;
 /// }
 /// </code>
 /// </example>
-public static class ResultUiExtensions
+public static partial class ResultUiExtensions
 {
     // Format resource ({0} = the status code) for a synthesized HTTP failure whose status has no
     // Http.{status} resource of its own.
