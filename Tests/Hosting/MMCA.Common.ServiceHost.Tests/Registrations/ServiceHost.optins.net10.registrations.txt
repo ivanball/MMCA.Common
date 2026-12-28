@@ -54,6 +54,7 @@ MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IQueryableExecutor
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IRawSqlQueryExecutor [Scoped] type MMCA.Common.Infrastructure.Persistence.EFRawSqlQueryExecutor
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUniqueConstraintViolationDetector [Singleton] type MMCA.Common.Infrastructure.Persistence.SqlServerUniqueConstraintViolationDetector
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IConcurrencyConflictDetector [Singleton] type MMCA.Common.Infrastructure.Persistence.EfCoreConcurrencyConflictDetector
+MMCA.Common.Application.Services.Resilience.IConflictRetry [Singleton] type MMCA.Common.Infrastructure.Concurrency.ConflictRetry
 MMCA.Common.Infrastructure.Persistence.Repositories.Factory.IRepositoryFactory [Scoped] type MMCA.Common.Infrastructure.Persistence.Repositories.Factory.RepositoryFactory
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork [Scoped] type MMCA.Common.Infrastructure.Persistence.UnitOfWork
 MMCA.Common.Application.Interfaces.IAuditTrailWriter [Scoped] type MMCA.Common.Infrastructure.Persistence.AuditTrail.AuditTrailWriter
@@ -223,3 +224,4 @@ MMCA.Common.Infrastructure.FeatureFlags.FeatureFlagCatalog [Singleton] type MMCA
 MMCA.Common.Application.FeatureFlags.IFeatureFlagOverrideStore [Scoped] type MMCA.Common.Infrastructure.Persistence.FeatureFlags.EFFeatureFlagOverrideStore
 MMCA.Common.Application.FeatureFlags.IFeatureFlagOverrideSnapshot [Singleton] type MMCA.Common.Infrastructure.FeatureFlags.FeatureFlagOverrideSnapshot
 MMCA.Common.Application.FeatureFlags.IFeatureFlagAdministrationService [Scoped] type MMCA.Common.Infrastructure.FeatureFlags.FeatureFlagAdministrationService
+Microsoft.Extensions.Logging.ILoggerFactory [Singleton] key=MMCA.Common.Logging.ValueWithholdingLogging+OriginalFactory type Microsoft.Extensions.Logging.ExtendedLoggerFactory
