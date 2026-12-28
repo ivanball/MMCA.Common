@@ -350,7 +350,7 @@
     <value>La cuenta debe activar la autenticación en dos pasos antes de que se le pueda asignar este rol.</value>
   </data>
   <data name="UserAdministration.Self" xml:space="preserve">
-    <value>No puede bloquear, desbloquear ni cambiar los roles de su propia cuenta.</value>
+    <value>No puede bloquear, desbloquear, cambiar los roles ni quitar el segundo factor de su propia cuenta.</value>
   </data>
   <data name="UserNotification.NotFound" xml:space="preserve">
     <value>Notificación no encontrada.</value>
@@ -786,5 +786,11 @@
   </data>
   <data name="Restore.RowScopeRequired" xml:space="preserve">
     <value>Los registros eliminados no están disponibles: no hay un alcance de filas registrado para estos datos y el controlador no ha optado por servirlos sin alcance.</value>
+  </data>
+  <data name="UserAdministration.IdentityCheckInvalid" xml:space="preserve">
+    <value>Describa cómo se comprobó la identidad de la persona, en 10 a 500 caracteres.</value>
+  </data>
+  <data name="UserAdministration.RemovalNotRecorded" xml:space="preserve">
+    <value>No se quitó el segundo factor, porque este sistema no lleva un registro de auditoría donde anotarlo.</value>
   </data>
 </root>

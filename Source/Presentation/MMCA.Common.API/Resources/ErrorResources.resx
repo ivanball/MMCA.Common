@@ -350,7 +350,7 @@
     <value>The account must turn on two-factor authentication before it can be given this role.</value>
   </data>
   <data name="UserAdministration.Self" xml:space="preserve">
-    <value>You cannot lock, unlock or change the roles of your own account.</value>
+    <value>You cannot lock, unlock, change the roles of, or remove the second factor of your own account.</value>
   </data>
   <data name="UserNotification.NotFound" xml:space="preserve">
     <value>Notification not found.</value>
@@ -786,5 +786,11 @@
   </data>
   <data name="Restore.RowScopeRequired" xml:space="preserve">
     <value>Removed records are not available: no row scope is registered for this data and the controller has not opted in to serve it unscoped.</value>
+  </data>
+  <data name="UserAdministration.IdentityCheckInvalid" xml:space="preserve">
+    <value>Describe how the person's identity was checked, in 10 to 500 characters.</value>
+  </data>
+  <data name="UserAdministration.RemovalNotRecorded" xml:space="preserve">
+    <value>The second factor was not removed, because this system keeps no audit trail to record the removal on.</value>
   </data>
 </root>

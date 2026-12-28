@@ -33,6 +33,7 @@ using MMCA.Common.Infrastructure.Persistence.Outbox.Administration;
 using MMCA.Common.Infrastructure.Persistence.Repositories.Factory;
 using MMCA.Common.Infrastructure.Persistence.Tenancy;
 using MMCA.Common.Infrastructure.Storage;
+using MMCA.Common.Logging;
 using MMCA.Common.Shared.Globalization;
 using MMCA.Common.Shared.Identifiers;
 
@@ -122,15 +123,10 @@ public static partial class DependencyInjection
             // shares the caller's connection and any transaction an ITransactional command opened.
             AddRawSqlQueryExecutor(services, configuration, dataSourcesSettings);
 
-            // Stateless classifier for a save rejected by a unique index, so a handler that lost an
-            // insert race can answer with its own conflict instead of a raw 500. TryAdd, so a host
-            // on another engine can register its own implementation first and keep it.
-            services.TryAddSingleton<IUniqueConstraintViolationDetector, Persistence.SqlServerUniqueConstraintViolationDetector>();
+            AddSaveConflictHandling(services);
 
-            // Sibling classifier for a save rejected by a moved concurrency token, so a handler that
-            // claims work by writing a row can recognise losing that claim without catching an EF
-            // exception type in the Application layer. TryAdd, like the one above.
-            services.TryAddSingleton<IConcurrencyConflictDetector, Persistence.EfCoreConcurrencyConflictDetector>();
+            // Keeps the values a database quotes in its errors out of every log.
+            services.AddValueWithholding();
 
             // No injectable IRepository<,>: only the unit of work knows the data source of an entity.
             services.TryAddScoped<IRepositoryFactory, RepositoryFactory>();

@@ -1276,4 +1276,25 @@
   <data name="Address.Country.MaxLength" xml:space="preserve">
     <value>Country cannot be longer than 100 characters</value>
   </data>
+  <data name="Auth.RemoveTwoFactor.Button" xml:space="preserve">
+    <value>Remove second factor</value>
+  </data>
+  <data name="Auth.RemoveTwoFactor.Explanation" xml:space="preserve">
+    <value>For a person who lost their phone and their recovery codes. Their second factor is removed, they are signed out everywhere, and they are told by email. What you write here is kept on the history of the account.</value>
+  </data>
+  <data name="Auth.RemoveTwoFactor.IdentityCheck" xml:space="preserve">
+    <value>How did you check who is asking? (at least 10 characters)</value>
+  </data>
+  <data name="Auth.RemoveTwoFactor.Confirm" xml:space="preserve">
+    <value>Remove it</value>
+  </data>
+  <data name="Auth.RemoveTwoFactor.Refused" xml:space="preserve">
+    <value>The second factor was not removed.</value>
+  </data>
+  <data name="Auth.RemoveTwoFactor.Removed" xml:space="preserve">
+    <value>The second factor was removed, and the person was told by email.</value>
+  </data>
+  <data name="Auth.RemoveTwoFactor.RemovedNotNotified" xml:space="preserve">
+    <value>The second factor was removed, but the email to the person could not be sent. Tell them yourself.</value>
+  </data>
 </root>

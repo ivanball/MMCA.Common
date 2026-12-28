@@ -2,6 +2,7 @@ using Microsoft.Extensions.Compliance.Redaction;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MMCA.Common.Logging;
 
 namespace MMCA.Common.Aspire.Logging;
 
@@ -27,6 +28,11 @@ namespace MMCA.Common.Aspire.Logging;
 /// passed to an ad-hoc <c>logger.Log*</c> call, destructured by a logging library, interpolated into
 /// the message or serialized by hand carries no classification and is written as it is.
 /// </para>
+/// <para>
+/// <b>Database errors are covered separately.</b> A database quotes the refused value in the text of an
+/// error, which no classification reaches, so the same call also puts the filter in front that withholds
+/// those values (<c>ValueWithholdingLoggerFactory</c>), whoever logs the exception.
+/// </para>
 /// </remarks>
 internal static class LogRedactionExtensions
 {
@@ -40,5 +46,8 @@ internal static class LogRedactionExtensions
     {
         builder.Logging.EnableRedaction();
         builder.Services.AddRedaction(static redaction => redaction.SetFallbackRedactor<ErasingRedactor>());
+
+        // Last: EnableRedaction registers a logger factory of its own, and this wraps the last one.
+        builder.Services.AddValueWithholding();
     }
 }

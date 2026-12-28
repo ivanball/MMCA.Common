@@ -17,7 +17,7 @@ namespace MMCA.Common.API.Controllers.Administration;
 
 /// <summary>
 /// Base controller for the opt-in user-administration endpoints: read one account, list its live
-/// sessions and its sign-in history, start a view-as session, lock and unlock, and replace its roles. The roster itself is the app's generic paged
+/// sessions and its sign-in history, start a view-as session, lock and unlock, replace its roles, and remove a lost second factor. The roster itself is the app's generic paged
 /// entity endpoint, not an action here.
 /// </summary>
 /// <remarks>
@@ -278,13 +278,58 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
         return Completed(result, "set-roles", AdminActionMetrics.RoleChange, userId);
     }
 
+    /// <summary>
+    /// Removes the second factor of an account whose holder lost both their authenticator and their recovery
+    /// codes, signs the account out everywhere and tells the person by email. Refused with 403 for the
+    /// caller's own account.
+    /// </summary>
+    /// <remarks>
+    /// 404 until the app registers an <see cref="ITwoFactorRemovalService"/>, so a host that has not opted in
+    /// serves nothing here. The request must say how the person's identity was checked; that text goes on the
+    /// account's audit trail together with who removed the factor, and the removal is refused when the host
+    /// keeps no trail.
+    /// </remarks>
+    /// <param name="userId">The account.</param>
+    /// <param name="request">How the person's identity was checked.</param>
+    /// <param name="removal">The app's removal service, resolved per action; none when the app has not opted in.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Whether the person was told, or a Problem Details failure.</returns>
+    [HttpPost("{userId}/two-factor/remove")]
+    [NonIdempotent("A second removal finds no second factor and answers 409. A replayed response would report a removal that a person who enrolled again meanwhile has undone.")]
+    [ProducesResponseType(typeof(TwoFactorRemovalResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status403Forbidden, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status409Conflict, Type = typeof(ProblemDetails))]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError, Type = typeof(ProblemDetails))]
+    public virtual async Task<ActionResult<TwoFactorRemovalResponse>> RemoveTwoFactorAsync(
+        UserIdentifierType userId,
+        [FromBody] RemoveTwoFactorRequest request,
+        [FromServices] ITwoFactorRemovalService? removal = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (removal is null)
+        {
+            return NotFound();
+        }
+
+        var result = await removal.RemoveAsync(User, userId, request?.IdentityCheck, cancellationToken).ConfigureAwait(false);
+        if (result.IsFailure)
+        {
+            return HandleFailure(result.Errors);
+        }
+
+        RecordCompleted("remove-two-factor", AdminActionMetrics.TwoFactorRemove, userId);
+        return Ok(result.Value);
+    }
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Administrator {ActorUserId} applied {Action} to user {UserId}")]
     private static partial void LogAdministered(ILogger logger, string action, UserIdentifierType userId, UserIdentifierType? actorUserId);
 
     /// <summary>
-    /// Maps the service result to the response and, on success, logs one line naming the action, the
-    /// target account and the acting administrator, and counts the action once on
-    /// <c>mmca.auth.admin_action</c>.
+    /// Maps the service result to the response and, on success, records the action
+    /// (<see cref="RecordCompleted"/>).
     /// </summary>
     /// <param name="result">The service result.</param>
     /// <param name="action">The action applied.</param>
@@ -298,6 +343,16 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
             return HandleFailure(result.Errors);
         }
 
+        RecordCompleted(action, metricAction, userId);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Logs one line naming the action, the target account and the acting administrator, and counts the action
+    /// once on <c>mmca.auth.admin_action</c>.
+    /// </summary>
+    private void RecordCompleted(string action, string metricAction, UserIdentifierType userId)
+    {
         AdminActionMetrics.Record(metricAction);
 
         if (HttpContext?.RequestServices?.GetService<ILoggerFactory>()?.CreateLogger(GetType()) is { } logger)
@@ -305,7 +360,5 @@ public abstract partial class UsersAdminControllerBase<TUserDto>(
             var actorUserId = User.GetUserId();
             LogAdministered(logger, action, userId, actorUserId);
         }
-
-        return NoContent();
     }
 }

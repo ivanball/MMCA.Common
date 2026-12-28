@@ -49,3 +49,12 @@ public sealed record TwoFactorRecoveryCodesResponse(IReadOnlyList<string> Recove
 /// How many unspent recovery codes the account holds; 0 while two-factor authentication is off.
 /// </param>
 public readonly record struct TwoFactorStatusResponse(bool IsEnabled, int RecoveryCodesRemaining);
+
+/// <summary>
+/// What an administrator gets back after removing an account's lost second factor.
+/// </summary>
+/// <param name="PersonNotified">
+/// Whether the email that tells the person was sent. When it was not, the factor is removed all the same, and
+/// the administrator has to tell them.
+/// </param>
+public sealed record TwoFactorRemovalResponse(bool PersonNotified);

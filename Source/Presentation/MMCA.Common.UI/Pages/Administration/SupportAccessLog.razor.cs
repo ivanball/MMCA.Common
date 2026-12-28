@@ -3,6 +3,7 @@ using Microsoft.Extensions.Localization;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.Auth.Requests;
 using MMCA.Common.Shared.Auth.Responses;
+using MMCA.Common.Shared.Time;
 using MMCA.Common.UI.Common;
 using MMCA.Common.UI.Services.Administration;
 using MMCA.Common.UI.Services.Culture;
@@ -126,20 +127,12 @@ public partial class SupportAccessLog : ComponentBase, IDisposable
     /// <paramref name="addDays"/> whole local days first (so To's exclusive bound is the start of the
     /// NEXT local day, which is not always 24 hours later across a daylight-saving change).
     /// <see cref="ViewerTimeZone.Zone"/> is UTC until the browser answers, which keeps the UTC-day
-    /// behaviour then. <see cref="TimeZoneInfo.GetUtcOffset(DateTime)"/> never throws on a local
-    /// midnight a spring-forward skips: it returns the standard offset, which lands on the first
-    /// instant of that day.
+    /// behaviour then.
     /// </summary>
-    private DateTime? StartOfViewerDayUtc(DateTime? date, int addDays = 0)
-    {
-        if (date is not { } d)
-        {
-            return null;
-        }
-
-        var localMidnight = DateTime.SpecifyKind(d.Date.AddDays(addDays), DateTimeKind.Unspecified);
-        return new DateTimeOffset(localMidnight, ViewerTime.Zone.GetUtcOffset(localMidnight)).UtcDateTime;
-    }
+    private DateTime? StartOfViewerDayUtc(DateTime? date, int addDays = 0) =>
+        date is { } day
+            ? WallClock.StartOfDay(DateOnly.FromDateTime(day).AddDays(addDays), ViewerTime.Zone).UtcDateTime
+            : null;
 
     /// <summary>
     /// Resolves one key: the app's own localizer when it carries the key, otherwise this component's

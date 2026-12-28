@@ -112,4 +112,16 @@
   <data name="SignInLink.Ignore" xml:space="preserve">
     <value>Si no solicitó iniciar sesión, puede ignorar este mensaje: nadie puede iniciar sesión sin el enlace.</value>
   </data>
+  <data name="TwoFactorRemoved.Subject" xml:space="preserve">
+    <value>Se quitó la autenticación en dos pasos de su cuenta</value>
+  </data>
+  <data name="TwoFactorRemoved.Intro" xml:space="preserve">
+    <value>Una persona de nuestro equipo quitó la autenticación en dos pasos de su cuenta y cerró la sesión en todos los dispositivos.</value>
+  </data>
+  <data name="TwoFactorRemoved.Next" xml:space="preserve">
+    <value>Inicie sesión con su contraseña y vuelva a activar la autenticación en dos pasos en la configuración de su cuenta.</value>
+  </data>
+  <data name="TwoFactorRemoved.NotYou" xml:space="preserve">
+    <value>Si usted no lo solicitó, cambie su contraseña ahora y póngase en contacto con nosotros.</value>
+  </data>
 </root>

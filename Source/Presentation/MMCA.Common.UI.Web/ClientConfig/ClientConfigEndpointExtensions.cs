@@ -146,7 +146,7 @@ public static class ClientConfigEndpointExtensions
     /// (<c>AddCommonSameOriginApiProxy</c>) also serves <c>sameOriginApiEndpoint</c>, the proxy's
     /// origin-relative base (for example <c>/api/</c>), which the WASM bootstrap resolves against the
     /// page's own origin; <c>apiEndpoint</c> stays the gateway for full-page navigations. Every other
-    /// host serves the section exactly as before.
+    /// host, one that keeps the proxy from forwarding included, serves the section without it.
     /// </summary>
     private static object BuildApiSection(HttpContext context, string wasmApiEndpoint)
     {
@@ -155,7 +155,9 @@ public static class ClientConfigEndpointExtensions
             return new { ApiEndpoint = wasmApiEndpoint };
         }
 
-        var prefix = context.RequestServices.GetRequiredService<IOptions<SameOriginApiProxySettings>>().Value.PathPrefix;
-        return new { ApiEndpoint = wasmApiEndpoint, SameOriginApiEndpoint = prefix + "/" };
+        var proxy = context.RequestServices.GetRequiredService<IOptions<SameOriginApiProxySettings>>().Value;
+        return proxy.ForwardApiRequests
+            ? new { ApiEndpoint = wasmApiEndpoint, SameOriginApiEndpoint = proxy.PathPrefix + "/" }
+            : new { ApiEndpoint = wasmApiEndpoint };
     }
 }

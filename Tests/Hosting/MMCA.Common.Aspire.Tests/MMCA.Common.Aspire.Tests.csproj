@@ -32,6 +32,8 @@
     <ProjectReference Include="..\..\..\Source\Hosting\MMCA.Common.Aspire\MMCA.Common.Aspire.csproj" />
     <!-- LogRedactionTests log a [Pii]-marked property (PiiAttribute lives in Domain). -->
     <ProjectReference Include="..\..\..\Source\Core\MMCA.Common.Domain\MMCA.Common.Domain.csproj" />
+    <!-- ValueWithholdingServiceDefaultsTests compose AddServiceDefaults with AddInfrastructure, in both orders. -->
+    <ProjectReference Include="..\..\..\Source\Core\MMCA.Common.Infrastructure\MMCA.Common.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Shared fake HTTP handler for the probe-outcome tests (linked by Aspire.Tests and Aspire.Hosting.Tests). -->

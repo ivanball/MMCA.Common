@@ -1,1 +1,10 @@
 #nullable enable
+MMCA.Common.UI.Web.ApiPassThrough.ApiPassThroughEndpointExtensions
+MMCA.Common.UI.Web.ApiPassThrough.ApiPassThroughEndpointExtensions.extension(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!)
+MMCA.Common.UI.Web.ApiPassThrough.ApiPassThroughEndpointExtensions.extension(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!).MapProviderNotice(string! path, string! apiPath, System.Collections.Generic.IReadOnlyCollection<string!>! forwardedHeaders, long maxRequestBodySize = 262144) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!
+MMCA.Common.UI.Web.ApiPassThrough.ApiPassThroughEndpointExtensions.extension(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder!).MapSignInCallback(string! path, string? apiPath = null) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!
+MMCA.Common.UI.Web.SameOriginProxy.SameOriginApiProxySettings.ForwardApiRequests.get -> bool
+MMCA.Common.UI.Web.SameOriginProxy.SameOriginApiProxySettings.ForwardApiRequests.set -> void
+const MMCA.Common.UI.Web.ApiPassThrough.ApiPassThroughEndpointExtensions.DefaultMaxNoticeSize = 262144 -> long
+static MMCA.Common.UI.Web.ApiPassThrough.ApiPassThroughEndpointExtensions.MapProviderNotice(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! path, string! apiPath, System.Collections.Generic.IReadOnlyCollection<string!>! forwardedHeaders, long maxRequestBodySize = 262144) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!
+static MMCA.Common.UI.Web.ApiPassThrough.ApiPassThroughEndpointExtensions.MapSignInCallback(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! path, string? apiPath = null) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!

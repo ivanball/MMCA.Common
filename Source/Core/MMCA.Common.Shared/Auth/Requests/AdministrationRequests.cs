@@ -34,6 +34,15 @@ public sealed record SetRolePermissionsRequest(IReadOnlyList<string> Permissions
 public sealed record StartViewAsRequest(string? Reason);
 
 /// <summary>
+/// Request payload for removing the second factor of an account whose holder lost it.
+/// </summary>
+/// <param name="IdentityCheck">
+/// How the staff member made sure who is asking, in free text (10 to 500 characters). Kept on the account's
+/// audit trail.
+/// </param>
+public sealed record RemoveTwoFactorRequest(string? IdentityCheck);
+
+/// <summary>
 /// One page of the support access log (ADR-137), with its filters. Every filter is optional and they
 /// combine with AND; the rows come newest first.
 /// </summary>

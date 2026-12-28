@@ -1,0 +1,36 @@
+@* "Remove second factor" for an administrator's user page: for a person who lost both their phone and their
+   recovery codes. Renders nothing unless the signed-in principal holds users:manage, is not viewing as
+   someone, and is not the account itself. The endpoint requires the note on how the person was identified
+   (10 to 500 characters) and keeps it on the account's audit trail. *@
+
+@if (_canRemove)
+{
+    @if (_outcome is not null)
+    {
+        <MudAlert Severity="_outcomeSeverity" Dense="true" Class="mb-2" role="status">@_outcome</MudAlert>
+    }
+
+    @if (!_open)
+    {
+        <MudButton Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Outlined.PhonelinkErase"
+                   Class="mmca-remove-two-factor-button" OnClick="Open">@L["Auth.RemoveTwoFactor.Button"]</MudButton>
+    }
+    else
+    {
+        <MudPaper Class="pa-3 mmca-remove-two-factor-form" Elevation="1">
+            <MudText Typo="Typo.body2" Class="mb-2">@L["Auth.RemoveTwoFactor.Explanation"]</MudText>
+            <MudTextField T="string" @bind-Value="_identityCheck" Label="@L["Auth.RemoveTwoFactor.IdentityCheck"]"
+                          Lines="2" MaxLength="500" Counter="500" Immediate="true" Required="true" />
+            @if (_error is not null)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error" Class="mt-2" role="alert">@_error</MudText>
+            }
+
+            <div class="d-flex gap-2 mt-3">
+                <MudButton Variant="Variant.Filled" Color="Color.Warning" Disabled="_removing || !IdentityCheckIsValid"
+                           OnClick="RemoveAsync">@L["Auth.RemoveTwoFactor.Confirm"]</MudButton>
+                <MudButton Variant="Variant.Text" Disabled="_removing" OnClick="Cancel">@L["Common.Button.Cancel"]</MudButton>
+            </div>
+        </MudPaper>
+    }
+}

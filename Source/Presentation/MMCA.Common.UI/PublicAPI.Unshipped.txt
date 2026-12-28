@@ -1,1 +1,11 @@
 #nullable enable
+MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton
+MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.OnRemoved.get -> Microsoft.AspNetCore.Components.EventCallback
+MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.OnRemoved.set -> void
+MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.RemoveTwoFactorButton() -> void
+MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.UserId.get -> int
+MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.UserId.set -> void
+MMCA.Common.UI.Services.Administration.IUserAdminActionsUIService.RemoveTwoFactorAsync(int userId, string! identityCheck, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse!>!>!
+MMCA.Common.UI.Services.Administration.UserAdminService<TUserDto>.RemoveTwoFactorAsync(int userId, string! identityCheck, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse!>!>!
+override MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.OnParametersSetAsync() -> System.Threading.Tasks.Task!
+~override MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void

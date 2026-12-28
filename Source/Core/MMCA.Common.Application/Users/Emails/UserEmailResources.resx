@@ -112,4 +112,16 @@
   <data name="SignInLink.Ignore" xml:space="preserve">
     <value>If you did not ask to sign in, you can ignore this message: nobody can sign in without the link.</value>
   </data>
+  <data name="TwoFactorRemoved.Subject" xml:space="preserve">
+    <value>Two-factor authentication was removed from your account</value>
+  </data>
+  <data name="TwoFactorRemoved.Intro" xml:space="preserve">
+    <value>A member of our staff removed two-factor authentication from your account and signed it out on every device.</value>
+  </data>
+  <data name="TwoFactorRemoved.Next" xml:space="preserve">
+    <value>Sign in with your password, then turn two-factor authentication on again in your account settings.</value>
+  </data>
+  <data name="TwoFactorRemoved.NotYou" xml:space="preserve">
+    <value>If you did not ask for this, change your password now and contact us.</value>
+  </data>
 </root>

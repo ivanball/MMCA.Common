@@ -1,1 +1,37 @@
 #nullable enable
+MMCA.Common.Application.Auth.Administration.ITwoFactorRemovalService
+MMCA.Common.Application.Auth.Administration.ITwoFactorRemovalService.RemoveAsync(System.Security.Claims.ClaimsPrincipal! actor, int userId, string? identityCheck, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse!>!>!
+MMCA.Common.Application.Auth.Administration.IUserSessionsAdministrationService.SignOutEverywhereAsync(int userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MMCA.Common.Application.Auth.Administration.TwoFactorRemovalServiceBase<TUser>
+MMCA.Common.Application.Auth.Administration.TwoFactorRemovalServiceBase<TUser>.RemoveAsync(System.Security.Claims.ClaimsPrincipal! actor, int userId, string? identityCheck, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.Shared.Auth.Responses.TwoFactorRemovalResponse!>!>!
+MMCA.Common.Application.Auth.Administration.TwoFactorRemovalServiceBase<TUser>.TwoFactorRemovalServiceBase(MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IUnitOfWork! unitOfWork, MMCA.Common.Application.Auth.TwoFactor.ITwoFactorStore! twoFactorStore, MMCA.Common.Application.Auth.Administration.IUserSessionsAdministrationService! sessions, MMCA.Common.Application.Interfaces.IAuditTrailWriter! auditTrail, MMCA.Common.Application.Auth.Administration.UserAdministrationRules! rules, MMCA.Common.Application.Interfaces.Infrastructure.Mail.IEmailSender! emailSender, Microsoft.Extensions.Logging.ILogger! logger) -> void
+MMCA.Common.Application.Auth.Administration.UserSessionsAdministrationService.SignOutEverywhereAsync(int userId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+MMCA.Common.Application.Interfaces.IAuditTrailWriter.RecordWithNoteAsync(string! entityType, string! entityKey, string! operation, int? actorId, string! noteName, string! note, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+MMCA.Common.Application.Services.Resilience.ConflictRetryOptions
+MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.<Clone>$() -> MMCA.Common.Application.Services.Resilience.ConflictRetryOptions!
+MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.CallerScope.get -> System.IServiceProvider?
+MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.CallerScope.init -> void
+MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.ConflictRetryOptions() -> void
+MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.Equals(MMCA.Common.Application.Services.Resilience.ConflictRetryOptions? other) -> bool
+MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.MaxAttempts.get -> int
+MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.MaxAttempts.init -> void
+MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.OnRetry.get -> System.Action<int, System.Exception!>?
+MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.OnRetry.init -> void
+MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.RetryUniqueViolations.get -> bool
+MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.RetryUniqueViolations.init -> void
+MMCA.Common.Application.Services.Resilience.IConflictRetry
+MMCA.Common.Application.Services.Resilience.IConflictRetry.RunAsync<TResult>(System.Func<System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.Task<TResult>!>! attempt, MMCA.Common.Application.Services.Resilience.ConflictRetryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<TResult>!
+abstract MMCA.Common.Application.Auth.Administration.TwoFactorRemovalServiceBase<TUser>.GetRole(TUser! user) -> string!
+const MMCA.Common.Application.Auth.Administration.TwoFactorRemovalServiceBase<TUser>.AuditOperation = "TwoFactorRemoved" -> string!
+const MMCA.Common.Application.Auth.Administration.TwoFactorRemovalServiceBase<TUser>.IdentityCheckInvalidCode = "UserAdministration.IdentityCheckInvalid" -> string!
+const MMCA.Common.Application.Auth.Administration.TwoFactorRemovalServiceBase<TUser>.IdentityCheckMaxLength = 500 -> int
+const MMCA.Common.Application.Auth.Administration.TwoFactorRemovalServiceBase<TUser>.IdentityCheckMinLength = 10 -> int
+const MMCA.Common.Application.Auth.Administration.TwoFactorRemovalServiceBase<TUser>.RemovalNotRecordedCode = "UserAdministration.RemovalNotRecorded" -> string!
+const MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.DefaultMaxAttempts = 3 -> int
+override MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.Equals(object? obj) -> bool
+override MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.GetHashCode() -> int
+override MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.ToString() -> string!
+static MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.operator !=(MMCA.Common.Application.Services.Resilience.ConflictRetryOptions? left, MMCA.Common.Application.Services.Resilience.ConflictRetryOptions? right) -> bool
+static MMCA.Common.Application.Services.Resilience.ConflictRetryOptions.operator ==(MMCA.Common.Application.Services.Resilience.ConflictRetryOptions? left, MMCA.Common.Application.Services.Resilience.ConflictRetryOptions? right) -> bool
+virtual MMCA.Common.Application.Auth.Administration.TwoFactorRemovalServiceBase<TUser>.ComposeBody() -> string!
+virtual MMCA.Common.Application.Auth.Administration.TwoFactorRemovalServiceBase<TUser>.ComposeSubject() -> string!
