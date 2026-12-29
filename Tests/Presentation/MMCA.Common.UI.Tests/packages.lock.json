@@ -4,9 +4,9 @@
     "net10.0": {
       "AngleSharp": {
         "type": "Direct",
-        "requested": "[1.11.3, )",
-        "resolved": "1.11.3",
-        "contentHash": "VTXXf7DLTrve51pM1oXc6FyzDc+vR5mQdbQnbDV5KWiO/QzwbdwSrCSdm6TajLH4eSvIb9ss86i/tbBEH9aZcw=="
+        "requested": "[1.11.4, )",
+        "resolved": "1.11.4",
+        "contentHash": "LYU+UxlKjeKNflWAum3Of3gyhvv5hZW8oXftKZhMlriHQ++7iqBS9vJx3rCVfayJWSyXPc3TqJYT0x79zPdT1w=="
       },
       "AwesomeAssertions": {
         "type": "Direct",
@@ -16,22 +16,22 @@
       },
       "bunit": {
         "type": "Direct",
-        "requested": "[2.15.2, )",
-        "resolved": "2.15.2",
-        "contentHash": "Q9DaeZ/dUUiM4+jnr+qqrxB7xIPBbMa+sLatOXvDHAHIseXV52N4cI5JJzaz/hgFnfgJuIh6U70t+J0+6EGd/g==",
+        "requested": "[2.16.3, )",
+        "resolved": "2.16.3",
+        "contentHash": "lrJ4dMz4a9wxmK4DX7fZ8yilo92fuuCrLCFTmsRvZN9L06quvjPe2FzQl77Kzxrc6DEGjKq+nGoMztzv9UuIbg==",
         "dependencies": {
-          "AngleSharp": "1.10.1",
-          "AngleSharp.Css": "1.4.1",
+          "AngleSharp": "1.11.3",
+          "AngleSharp.Css": "1.6.1",
           "AngleSharp.Diffing": "1.1.1",
-          "Microsoft.AspNetCore.Components": "10.0.13",
-          "Microsoft.AspNetCore.Components.Authorization": "10.0.13",
-          "Microsoft.AspNetCore.Components.Web": "10.0.13",
-          "Microsoft.AspNetCore.Components.WebAssembly": "10.0.13",
-          "Microsoft.AspNetCore.Components.WebAssembly.Authentication": "10.0.13",
-          "Microsoft.Extensions.Caching.Memory": "10.0.13",
-          "Microsoft.Extensions.Localization.Abstractions": "10.0.13",
-          "Microsoft.Extensions.Logging": "10.0.13",
-          "Microsoft.Extensions.Logging.Abstractions": "10.0.13"
+          "Microsoft.AspNetCore.Components": "10.0.16",
+          "Microsoft.AspNetCore.Components.Authorization": "10.0.16",
+          "Microsoft.AspNetCore.Components.Web": "10.0.16",
+          "Microsoft.AspNetCore.Components.WebAssembly": "10.0.16",
+          "Microsoft.AspNetCore.Components.WebAssembly.Authentication": "10.0.16",
+          "Microsoft.Extensions.Caching.Memory": "10.0.16",
+          "Microsoft.Extensions.Localization.Abstractions": "10.0.16",
+          "Microsoft.Extensions.Logging": "10.0.16",
+          "Microsoft.Extensions.Logging.Abstractions": "10.0.16"
         }
       },
       "Meziantou.Analyzer": {
@@ -90,10 +90,10 @@
       },
       "AngleSharp.Css": {
         "type": "Transitive",
-        "resolved": "1.4.1",
-        "contentHash": "ZQ8g7jNFeTMSucR7GcqtXH2bzYAI4E2r6TM8kqnb61Yv3ROfbDc1lQG2+p5oCVBe2gQQxSHuJl499R1mmko0wA==",
+        "resolved": "1.6.1",
+        "contentHash": "Msu5W/zry7dwI/otmGvyCm+h+Ol/K9Etyjkf9XFxqyFs8wgvaJ9spF0SvlvPsLC3fLWDVpte3+LLhZUmD6XaCA==",
         "dependencies": {
-          "AngleSharp": "[1.10.0, 2.0.0)"
+          "AngleSharp": "[1.11.0, 2.0.0)"
         }
       },
       "AngleSharp.Diffing": {
@@ -265,23 +265,23 @@
       },
       "Microsoft.AspNetCore.Components.WebAssembly": {
         "type": "Transitive",
-        "resolved": "10.0.13",
-        "contentHash": "w3V2ij4WptDXOLLu78o3/SIqHIVoW6uzCjKZzSr4hTJFKvv8/79YhwRyyGonktM+qP8hrFvBVNCQa51ZpoJ6Cw==",
+        "resolved": "10.0.16",
+        "contentHash": "2SnvLKQBKbFTwkA4vSqlVhrpeFkn9JnrHG7JSQ6o8hGgYtC74rXGaMn/YRM4cTRj217fON6lvX83GuPIUjhwsQ==",
         "dependencies": {
-          "Microsoft.AspNetCore.Components.Web": "10.0.13",
-          "Microsoft.Extensions.Configuration.Binder": "10.0.13",
-          "Microsoft.Extensions.Configuration.Json": "10.0.13",
-          "Microsoft.Extensions.Logging": "10.0.13",
-          "Microsoft.JSInterop.WebAssembly": "10.0.13"
+          "Microsoft.AspNetCore.Components.Web": "10.0.16",
+          "Microsoft.Extensions.Configuration.Binder": "10.0.16",
+          "Microsoft.Extensions.Configuration.Json": "10.0.16",
+          "Microsoft.Extensions.Logging": "10.0.16",
+          "Microsoft.JSInterop.WebAssembly": "10.0.16"
         }
       },
       "Microsoft.AspNetCore.Components.WebAssembly.Authentication": {
         "type": "Transitive",
-        "resolved": "10.0.13",
-        "contentHash": "zS+Mr95eeC5NjVBawlOIWYUelUbcTV/EdudX0eVzYGwdamf1+pU8QIVzwXH7mtEs1I2rCAkmta1QhOcw1EUEsQ==",
+        "resolved": "10.0.16",
+        "contentHash": "fp9EqGL2zT9mVrymQB9vOzXODeDENFIE8MGhU6ff5UInvBIpisOM4VK7jTbrG8UbkorZJwIVy/RuaaT/QRny9g==",
         "dependencies": {
-          "Microsoft.AspNetCore.Components.Authorization": "10.0.13",
-          "Microsoft.AspNetCore.Components.Web": "10.0.13"
+          "Microsoft.AspNetCore.Components.Authorization": "10.0.16",
+          "Microsoft.AspNetCore.Components.Web": "10.0.16"
         }
       },
       "Microsoft.AspNetCore.Connections.Abstractions": {
@@ -842,10 +842,10 @@
       },
       "Microsoft.JSInterop.WebAssembly": {
         "type": "Transitive",
-        "resolved": "10.0.13",
-        "contentHash": "kh68RQ3KmgKSsIpkQetbuHxxLEsIkjaJ+GfJhGn7NQCgrT067JXGmbCzXM42uiPcdXW5dJ8S5AKwJcyRDJFWzQ==",
+        "resolved": "10.0.16",
+        "contentHash": "xrW59tFACPK/yNflE/daEoj9wY8cDj+uLhMETkfgn4I48THLY5KPNfQ03WIjt1xlOn3dsKhoCFbVWSHcVYK+Hg==",
         "dependencies": {
-          "Microsoft.JSInterop": "10.0.13"
+          "Microsoft.JSInterop": "10.0.16"
         }
       },
       "Microsoft.NET.StringTools": {
@@ -1184,12 +1184,12 @@
       "mmca.common.testing.ui": {
         "type": "Project",
         "dependencies": {
-          "AngleSharp": "[1.11.3, )",
+          "AngleSharp": "[1.11.4, )",
           "AwesomeAssertions": "[9.6.0, )",
           "MMCA.Common.UI": "[0.0.0-dev, )",
           "Moq": "[4.21.0, )",
           "MudBlazor": "[9.16.0, )",
-          "bunit": "[2.15.2, )",
+          "bunit": "[2.16.3, )",
           "xunit.v3.extensibility.core": "[4.0.4, )"
         }
       },
@@ -1742,9 +1742,9 @@
     "net11.0": {
       "AngleSharp": {
         "type": "Direct",
-        "requested": "[1.11.3, )",
-        "resolved": "1.11.3",
-        "contentHash": "VTXXf7DLTrve51pM1oXc6FyzDc+vR5mQdbQnbDV5KWiO/QzwbdwSrCSdm6TajLH4eSvIb9ss86i/tbBEH9aZcw=="
+        "requested": "[1.11.4, )",
+        "resolved": "1.11.4",
+        "contentHash": "LYU+UxlKjeKNflWAum3Of3gyhvv5hZW8oXftKZhMlriHQ++7iqBS9vJx3rCVfayJWSyXPc3TqJYT0x79zPdT1w=="
       },
       "AwesomeAssertions": {
         "type": "Direct",
@@ -1754,21 +1754,21 @@
       },
       "bunit": {
         "type": "Direct",
-        "requested": "[2.15.2, )",
-        "resolved": "2.15.2",
-        "contentHash": "Q9DaeZ/dUUiM4+jnr+qqrxB7xIPBbMa+sLatOXvDHAHIseXV52N4cI5JJzaz/hgFnfgJuIh6U70t+J0+6EGd/g==",
+        "requested": "[2.16.3, )",
+        "resolved": "2.16.3",
+        "contentHash": "lrJ4dMz4a9wxmK4DX7fZ8yilo92fuuCrLCFTmsRvZN9L06quvjPe2FzQl77Kzxrc6DEGjKq+nGoMztzv9UuIbg==",
         "dependencies": {
-          "AngleSharp": "1.10.1",
-          "AngleSharp.Css": "1.4.1",
+          "AngleSharp": "1.11.3",
+          "AngleSharp.Css": "1.6.1",
           "AngleSharp.Diffing": "1.1.1",
-          "Microsoft.AspNetCore.Components": "11.0.0",
-          "Microsoft.AspNetCore.Components.Authorization": "11.0.0",
-          "Microsoft.AspNetCore.Components.Web": "11.0.0",
-          "Microsoft.AspNetCore.Components.WebAssembly": "11.0.0",
-          "Microsoft.AspNetCore.Components.WebAssembly.Authentication": "11.0.0",
-          "Microsoft.Extensions.Caching.Memory": "11.0.0",
-          "Microsoft.Extensions.Localization.Abstractions": "11.0.0",
-          "Microsoft.Extensions.Logging": "11.0.0"
+          "Microsoft.AspNetCore.Components": "11.0.1",
+          "Microsoft.AspNetCore.Components.Authorization": "11.0.1",
+          "Microsoft.AspNetCore.Components.Web": "11.0.1",
+          "Microsoft.AspNetCore.Components.WebAssembly": "11.0.1",
+          "Microsoft.AspNetCore.Components.WebAssembly.Authentication": "11.0.1",
+          "Microsoft.Extensions.Caching.Memory": "11.0.1",
+          "Microsoft.Extensions.Localization.Abstractions": "11.0.1",
+          "Microsoft.Extensions.Logging": "11.0.1"
         }
       },
       "Meziantou.Analyzer": {
@@ -1827,10 +1827,10 @@
       },
       "AngleSharp.Css": {
         "type": "Transitive",
-        "resolved": "1.4.1",
-        "contentHash": "ZQ8g7jNFeTMSucR7GcqtXH2bzYAI4E2r6TM8kqnb61Yv3ROfbDc1lQG2+p5oCVBe2gQQxSHuJl499R1mmko0wA==",
+        "resolved": "1.6.1",
+        "contentHash": "Msu5W/zry7dwI/otmGvyCm+h+Ol/K9Etyjkf9XFxqyFs8wgvaJ9spF0SvlvPsLC3fLWDVpte3+LLhZUmD6XaCA==",
         "dependencies": {
-          "AngleSharp": "[1.10.0, 2.0.0)"
+          "AngleSharp": "[1.11.0, 2.0.0)"
         }
       },
       "AngleSharp.Diffing": {
@@ -1993,25 +1993,25 @@
       },
       "Microsoft.AspNetCore.Components.WebAssembly": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "ALx0RdIo5DXIFN/HxSCrcrpSrptaYhBelAMWeh8JJidux3Qjx0Zu+D0bB7XcGgwWk0/UAs7zgzEERNg4WgcgQQ==",
+        "resolved": "11.0.1",
+        "contentHash": "OYvS7GNmeA15VXaXxivSLBN7wyRkScwcTycVRiwYnzbS+3ddFtqTj6F2916JcBr0H99uBvqfhmAx7+N2kpJPLw==",
         "dependencies": {
-          "Microsoft.AspNetCore.Components.Web": "11.0.0",
-          "Microsoft.Extensions.Configuration.Binder": "11.0.0",
-          "Microsoft.Extensions.Configuration.EnvironmentVariables": "11.0.0",
-          "Microsoft.Extensions.Configuration.Json": "11.0.0",
-          "Microsoft.Extensions.Diagnostics": "11.0.0",
-          "Microsoft.Extensions.Logging": "11.0.0",
-          "Microsoft.JSInterop.WebAssembly": "11.0.0"
+          "Microsoft.AspNetCore.Components.Web": "11.0.1",
+          "Microsoft.Extensions.Configuration.Binder": "11.0.1",
+          "Microsoft.Extensions.Configuration.EnvironmentVariables": "11.0.1",
+          "Microsoft.Extensions.Configuration.Json": "11.0.1",
+          "Microsoft.Extensions.Diagnostics": "11.0.1",
+          "Microsoft.Extensions.Logging": "11.0.1",
+          "Microsoft.JSInterop.WebAssembly": "11.0.1"
         }
       },
       "Microsoft.AspNetCore.Components.WebAssembly.Authentication": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "6KBbiQYjaJ1jio/V25V/7MCrg8Y+t7jYlA18lMdtdo8tpXrUACaUYmeCQhQQSDTsveT00jJkwi7ZjlvoBgAZMQ==",
+        "resolved": "11.0.1",
+        "contentHash": "d+6qN/Th51Z/ELh/66eK9N9woNe0WoToQcAyc8gGkk0hOvSyxzUZ+XSC97KmWrrgQ5PWaKBTURjBh8awmNtuPw==",
         "dependencies": {
-          "Microsoft.AspNetCore.Components.Authorization": "11.0.0",
-          "Microsoft.AspNetCore.Components.Web": "11.0.0"
+          "Microsoft.AspNetCore.Components.Authorization": "11.0.1",
+          "Microsoft.AspNetCore.Components.Web": "11.0.1"
         }
       },
       "Microsoft.AspNetCore.Connections.Abstractions": {
@@ -2463,10 +2463,10 @@
       },
       "Microsoft.JSInterop.WebAssembly": {
         "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "bleuot+tja5TWg/MyxxBGZRnM9uaovoYDZpGSpsyZ3COlk4Ltc5NZUcGAYuk09C1YU+Qp/F9Hbdn+cOJg/10tQ==",
+        "resolved": "11.0.1",
+        "contentHash": "lxvG6i8VUWZBA57U4xun4aUm7m+YQnFE+lcebeNxJ5yhetj/PrA0q9X22aivrm17Wc4OVvHj2x8xDXr6AfBGEA==",
         "dependencies": {
-          "Microsoft.JSInterop": "11.0.0"
+          "Microsoft.JSInterop": "11.0.1"
         }
       },
       "Microsoft.Net.Http.Headers": {
@@ -2815,12 +2815,12 @@
       "mmca.common.testing.ui": {
         "type": "Project",
         "dependencies": {
-          "AngleSharp": "[1.11.3, )",
+          "AngleSharp": "[1.11.4, )",
           "AwesomeAssertions": "[9.6.0, )",
           "MMCA.Common.UI": "[0.0.0-dev, )",
           "Moq": "[4.21.0, )",
           "MudBlazor": "[9.16.0, )",
-          "bunit": "[2.15.2, )",
+          "bunit": "[2.16.3, )",
           "xunit.v3.extensibility.core": "[4.0.4, )"
         }
       },
