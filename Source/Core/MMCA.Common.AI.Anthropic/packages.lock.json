@@ -4,18 +4,18 @@
     "net10.0": {
       "Anthropic": {
         "type": "Direct",
-        "requested": "[13.24.0, )",
-        "resolved": "13.24.0",
-        "contentHash": "vcfzilBXjGd5WtvYywosX3X/DlJO5kMsyEzxjhCZQKOtuoQKBu+sVLVsP/hYD8XFwyo3RUikXnaVNzJWB1YTlA==",
+        "requested": "[13.25.0, )",
+        "resolved": "13.25.0",
+        "contentHash": "Yev2OyKE2XROXyEjzpJreXgxS4q1rV13nx8lsKVwdPUqdTZyiQsz57qbDxtoc8UA/1bNY0/sIV+6LHu3iEOtMA==",
         "dependencies": {
           "Microsoft.Extensions.AI.Abstractions": "10.5.1"
         }
       },
       "Meziantou.Analyzer": {
         "type": "Direct",
-        "requested": "[3.0.359, )",
-        "resolved": "3.0.359",
-        "contentHash": "CBaezvN539ze4Sdr357ulqInzj5KpEWLNNDy+OGwLFPD64MWzG0cxylnuHteoTyFZd/97d8o8NB7qsxIfJL6TA=="
+        "requested": "[3.0.367, )",
+        "resolved": "3.0.367",
+        "contentHash": "DJSRffp4TBACMpUWYfzAW0zrztDsCWw563T2QpwH1cQG3mJ7/vSK/9o2fc4AINGBTxOuCAHCj8ymcWvR5/n7ow=="
       },
       "Microsoft.CodeAnalysis.PublicApiAnalyzers": {
         "type": "Direct",
@@ -31,9 +31,9 @@
       },
       "Roslynator.Analyzers": {
         "type": "Direct",
-        "requested": "[5.1.0, )",
-        "resolved": "5.1.0",
-        "contentHash": "hNU0wdJkQpr3VUAYwOboaIReWSLKmKH6kybXggES3dLZ9J9vtfVsZvCRyl7QMaKgsOMgjPwVc9BiUCth+tmefQ=="
+        "requested": "[5.1.1, )",
+        "resolved": "5.1.1",
+        "contentHash": "lFppVWAiTJexpalVIBajH9A1zltVqcmke3cugu59PEGO0DMr4VrfOzW0ZlUs8a8hsFojbgUQF/aqltTzMjnewA=="
       },
       "SonarAnalyzer.CSharp": {
         "type": "Direct",
@@ -106,18 +106,18 @@
     "net11.0": {
       "Anthropic": {
         "type": "Direct",
-        "requested": "[13.24.0, )",
-        "resolved": "13.24.0",
-        "contentHash": "vcfzilBXjGd5WtvYywosX3X/DlJO5kMsyEzxjhCZQKOtuoQKBu+sVLVsP/hYD8XFwyo3RUikXnaVNzJWB1YTlA==",
+        "requested": "[13.25.0, )",
+        "resolved": "13.25.0",
+        "contentHash": "Yev2OyKE2XROXyEjzpJreXgxS4q1rV13nx8lsKVwdPUqdTZyiQsz57qbDxtoc8UA/1bNY0/sIV+6LHu3iEOtMA==",
         "dependencies": {
           "Microsoft.Extensions.AI.Abstractions": "10.5.1"
         }
       },
       "Meziantou.Analyzer": {
         "type": "Direct",
-        "requested": "[3.0.359, )",
-        "resolved": "3.0.359",
-        "contentHash": "CBaezvN539ze4Sdr357ulqInzj5KpEWLNNDy+OGwLFPD64MWzG0cxylnuHteoTyFZd/97d8o8NB7qsxIfJL6TA=="
+        "requested": "[3.0.367, )",
+        "resolved": "3.0.367",
+        "contentHash": "DJSRffp4TBACMpUWYfzAW0zrztDsCWw563T2QpwH1cQG3mJ7/vSK/9o2fc4AINGBTxOuCAHCj8ymcWvR5/n7ow=="
       },
       "Microsoft.CodeAnalysis.PublicApiAnalyzers": {
         "type": "Direct",
@@ -133,9 +133,9 @@
       },
       "Roslynator.Analyzers": {
         "type": "Direct",
-        "requested": "[5.1.0, )",
-        "resolved": "5.1.0",
-        "contentHash": "hNU0wdJkQpr3VUAYwOboaIReWSLKmKH6kybXggES3dLZ9J9vtfVsZvCRyl7QMaKgsOMgjPwVc9BiUCth+tmefQ=="
+        "requested": "[5.1.1, )",
+        "resolved": "5.1.1",
+        "contentHash": "lFppVWAiTJexpalVIBajH9A1zltVqcmke3cugu59PEGO0DMr4VrfOzW0ZlUs8a8hsFojbgUQF/aqltTzMjnewA=="
       },
       "SonarAnalyzer.CSharp": {
         "type": "Direct",
