@@ -4,6 +4,21 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [1.360.0] - 2026-12-29
+
+A dependency release: nine package updates (2026-12-29 NuGet audit), no source change, no public API change and no migration.
+
+### Security
+
+- **AngleSharp 1.11.4** (MMCA.Common.Testing.UI) fixes GHSA-582g-5fmf-jrqw, a flaw in the HTML parser. Only test projects receive it. An app that references bunit itself moves to bunit 2.16.3 in the same step.
+
+### Changed
+
+- MudBlazor 9.17.0, System.IdentityModel.Tokens.Jwt 8.26.0, Anthropic 13.25.0, AWSSDK.Core 4.1.100.4, AWSSDK.SQS 4.1.100.2 and bunit 2.16.3. A central pin of your own for one of these has to be at least as new, or the restore fails with NU1605.
+- **bunit 2.16 generates the markup of a component when a test reads it**, not after every render.
+- **Anthropic 13.25 returns a union from `StopDetails` on beta messages.** The framework does not read it. A library of your own that does has to be rebuilt.
+- Meziantou.Analyzer 3.0.367 and Roslynator.Analyzers 5.1.1, in the build of this repository only.
+
 ## [1.359.0] - 2026-12-28
 
 Pieces that several apps wrote for themselves and now share, for the apps and for their tests. One build gate is new and three interfaces gain a member; there is no migration. [UPGRADING.md](UPGRADING.md) has the map.
