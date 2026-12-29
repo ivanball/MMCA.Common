@@ -10,9 +10,9 @@
       },
       "Meziantou.Analyzer": {
         "type": "Direct",
-        "requested": "[3.0.359, )",
-        "resolved": "3.0.359",
-        "contentHash": "CBaezvN539ze4Sdr357ulqInzj5KpEWLNNDy+OGwLFPD64MWzG0cxylnuHteoTyFZd/97d8o8NB7qsxIfJL6TA=="
+        "requested": "[3.0.366, )",
+        "resolved": "3.0.366",
+        "contentHash": "PpIuZApgYT+mGQAiRukt28OVAP2SYwUNmSezlBqPCXNBdwmdg8FiFVuZPSN0XQN1+bACD+lP6eGDO1gUDuyUjg=="
       },
       "Microsoft.VisualStudio.Threading.Analyzers": {
         "type": "Direct",
@@ -22,9 +22,9 @@
       },
       "Roslynator.Analyzers": {
         "type": "Direct",
-        "requested": "[5.1.0, )",
-        "resolved": "5.1.0",
-        "contentHash": "hNU0wdJkQpr3VUAYwOboaIReWSLKmKH6kybXggES3dLZ9J9vtfVsZvCRyl7QMaKgsOMgjPwVc9BiUCth+tmefQ=="
+        "requested": "[5.1.1, )",
+        "resolved": "5.1.1",
+        "contentHash": "lFppVWAiTJexpalVIBajH9A1zltVqcmke3cugu59PEGO0DMr4VrfOzW0ZlUs8a8hsFojbgUQF/aqltTzMjnewA=="
       },
       "SonarAnalyzer.CSharp": {
         "type": "Direct",
@@ -1472,7 +1472,7 @@
           "Microsoft.Extensions.Http": "[10.0.16, )",
           "Microsoft.Extensions.Localization": "[10.0.16, )",
           "Microsoft.FeatureManagement": "[4.8.0, )",
-          "MudBlazor": "[9.16.0, )",
+          "MudBlazor": "[9.17.0, )",
           "Polly": "[8.9.1, )",
           "QRCoder": "[1.10.0, )",
           "System.IdentityModel.Tokens.Jwt": "[8.25.0, )"
@@ -2185,9 +2185,9 @@
       },
       "MudBlazor": {
         "type": "CentralTransitive",
-        "requested": "[9.16.0, )",
-        "resolved": "9.16.0",
-        "contentHash": "nFXZLEAaVGGhnDqjHP86Z8kiuEzpkGvUD4FPaDxrrsWPGGoctI6KhTQjjdhy4pwcxiv4uXd1BHXzWm2piDDefw==",
+        "requested": "[9.17.0, )",
+        "resolved": "9.17.0",
+        "contentHash": "hFcmF+9KTbREuzF5Pk8rDwNK1jb1npoVmxVR800F26fS5aO+v0hdQLRBN6HgIgguAtKUe2FhnH/Ehu1lsTibqQ==",
         "dependencies": {
           "Microsoft.AspNetCore.Components": "10.0.1",
           "Microsoft.AspNetCore.Components.Web": "10.0.1",
@@ -2426,9 +2426,9 @@
       },
       "Meziantou.Analyzer": {
         "type": "Direct",
-        "requested": "[3.0.359, )",
-        "resolved": "3.0.359",
-        "contentHash": "CBaezvN539ze4Sdr357ulqInzj5KpEWLNNDy+OGwLFPD64MWzG0cxylnuHteoTyFZd/97d8o8NB7qsxIfJL6TA=="
+        "requested": "[3.0.366, )",
+        "resolved": "3.0.366",
+        "contentHash": "PpIuZApgYT+mGQAiRukt28OVAP2SYwUNmSezlBqPCXNBdwmdg8FiFVuZPSN0XQN1+bACD+lP6eGDO1gUDuyUjg=="
       },
       "Microsoft.VisualStudio.Threading.Analyzers": {
         "type": "Direct",
@@ -2438,9 +2438,9 @@
       },
       "Roslynator.Analyzers": {
         "type": "Direct",
-        "requested": "[5.1.0, )",
-        "resolved": "5.1.0",
-        "contentHash": "hNU0wdJkQpr3VUAYwOboaIReWSLKmKH6kybXggES3dLZ9J9vtfVsZvCRyl7QMaKgsOMgjPwVc9BiUCth+tmefQ=="
+        "requested": "[5.1.1, )",
+        "resolved": "5.1.1",
+        "contentHash": "lFppVWAiTJexpalVIBajH9A1zltVqcmke3cugu59PEGO0DMr4VrfOzW0ZlUs8a8hsFojbgUQF/aqltTzMjnewA=="
       },
       "SonarAnalyzer.CSharp": {
         "type": "Direct",
@@ -3752,7 +3752,7 @@
           "Microsoft.Extensions.Http": "[11.0.1, )",
           "Microsoft.Extensions.Localization": "[11.0.1, )",
           "Microsoft.FeatureManagement": "[4.8.0, )",
-          "MudBlazor": "[9.16.0, )",
+          "MudBlazor": "[9.17.0, )",
           "Polly": "[8.9.1, )",
           "QRCoder": "[1.10.0, )",
           "System.IdentityModel.Tokens.Jwt": "[8.25.0, )"
@@ -4379,9 +4379,9 @@
       },
       "MudBlazor": {
         "type": "CentralTransitive",
-        "requested": "[9.16.0, )",
-        "resolved": "9.16.0",
-        "contentHash": "nFXZLEAaVGGhnDqjHP86Z8kiuEzpkGvUD4FPaDxrrsWPGGoctI6KhTQjjdhy4pwcxiv4uXd1BHXzWm2piDDefw==",
+        "requested": "[9.17.0, )",
+        "resolved": "9.17.0",
+        "contentHash": "hFcmF+9KTbREuzF5Pk8rDwNK1jb1npoVmxVR800F26fS5aO+v0hdQLRBN6HgIgguAtKUe2FhnH/Ehu1lsTibqQ==",
         "dependencies": {
           "Microsoft.AspNetCore.Components": "11.0.0",
           "Microsoft.AspNetCore.Components.Web": "11.0.0",
