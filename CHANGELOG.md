@@ -4,7 +4,7 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
-## [Unreleased]
+## [1.361.0] - 2026-12-30
 
 Fewer packages behind the framework, and one fix for lists in a MAUI app. No public API change and no migration. [UPGRADING.md](UPGRADING.md) names two things to look at.
 
