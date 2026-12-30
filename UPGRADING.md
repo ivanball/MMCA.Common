@@ -32,6 +32,13 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [1.361.0] - 2026-12-30
+
+No migration, and nothing to do for most apps.
+
+- **An app that uses a Serilog package it never referenced** has to reference it now: Serilog.AspNetCore (`UseSerilogRequestLogging`, `UseSerilog`), Serilog.Settings.Configuration (`ReadFrom.Configuration`), Serilog.Formatting.Compact or Serilog.Sinks.Debug. They came along with MMCA.Common.Aspire before.
+- **An Android app with a central version of its own for Xamarin.Firebase.Messaging** raises it to 125.0.2 (`net11.0`) or 125.0.0.1 (`net10.0`), or removes the row. A direct reference to Xamarin.GooglePlayServices.Tasks that was there only to avoid IL6001 can go.
+
 ## [1.359.0] - 2026-12-28
 
 No migration.

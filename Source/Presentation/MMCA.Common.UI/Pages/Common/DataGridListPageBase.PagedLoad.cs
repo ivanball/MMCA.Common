@@ -122,7 +122,7 @@ public abstract partial class DataGridListPageBase<TDto>
         // The sort likewise resolves now: a page that awaits a lookup before fetching (an event scope)
         // otherwise reads the pending restored sort after the first-render setup has applied it to the
         // grid (clearing the flag), sends the default sort from this load's copy and writes it to the URL.
-        var sortAtLoadStart = ResolveSortParameters(state.SortDefinitions);
+        var sortAtLoadStart = ResolveSortParameters(AlignInitialSort(state.SortDefinitions));
         var pageIndex = ResolvePage(state.Page);
         var loadSource = await ResetCancellationTokenAsync();
 

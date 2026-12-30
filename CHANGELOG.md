@@ -4,6 +4,20 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [1.361.0] - 2026-12-30
+
+Fewer packages behind the framework, and one fix for lists in a MAUI app. No public API change and no migration. [UPGRADING.md](UPGRADING.md) names two things to look at.
+
+### Changed
+
+- **Serilog.Extensions.Logging replaces Serilog.AspNetCore** (MMCA.Common.Aspire). `AddCommonSerilog` calls nothing else, and the logs stay as they are. A host no longer receives Serilog.AspNetCore, Serilog.Extensions.Hosting, Serilog.Settings.Configuration, Serilog.Formatting.Compact and Serilog.Sinks.Debug through the framework.
+- **Xamarin.Firebase.Messaging 125.0.2 on `net11.0-android` and 125.0.0.1 on `net10.0-android`** (MMCA.Common.UI.Maui), from 124.1.2. The Google Play services Tasks binding that comes with it on `net11.0-android` no longer raises IL6001 in a Release publish.
+- **MMCA.Common.Infrastructure, MMCA.Common.Grpc and MMCA.Common.UI no longer reference Microsoft.Bcl.Cryptography.** System.IdentityModel.Tokens.Jwt 8.26.0 brings a patched version there. MMCA.Common.Aspire and MMCA.Common.Aspire.Hosting keep the security pin.
+
+### Fixed
+
+- **A list whose default sort is descending opens in that order in a MAUI app too** (MMCA.Common.UI, `DataGridListPageBase`). On the MAUI dispatcher MudBlazor turned the column's `InitialDirection` into ascending before the first load, so a "newest first" table opened oldest first. The first load now takes the direction the column declares. The web was right already, and a sort from the address or the saved state still wins.
+
 ## [1.360.0] - 2026-12-29
 
 A dependency release: nine package updates (2026-12-29 NuGet audit), no source change, no public API change and no migration.

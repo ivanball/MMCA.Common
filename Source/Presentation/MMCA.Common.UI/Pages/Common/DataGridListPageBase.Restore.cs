@@ -188,6 +188,9 @@ public abstract partial class DataGridListPageBase<TDto>
             return false;
         }
 
+        // The restored sort is somebody's choice, so a first load that has yet to start keeps it.
+        _initialSortAlignedGrid = grid;
+
         var current = grid.SortDefinitions.Values.FirstOrDefault();
         if (current is not null
             && string.Equals(current.SortBy, _savedSortColumn, StringComparison.Ordinal)

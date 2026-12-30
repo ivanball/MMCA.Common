@@ -201,7 +201,6 @@
         "dependencies": {
           "MMCA.Common.Shared": "[0.0.0-dev, )",
           "Microsoft.AspNetCore.SignalR.Client": "[10.0.16, )",
-          "Microsoft.Bcl.Cryptography": "[10.0.16, )",
           "Microsoft.FeatureManagement": "[4.8.0, )",
           "MudBlazor": "[9.17.0, )",
           "Polly": "[8.9.1, )",
@@ -466,7 +465,6 @@
         "dependencies": {
           "MMCA.Common.Shared": "[0.0.0-dev, )",
           "Microsoft.AspNetCore.SignalR.Client": "[11.0.1, )",
-          "Microsoft.Bcl.Cryptography": "[11.0.1, )",
           "Microsoft.FeatureManagement": "[4.8.0, )",
           "MudBlazor": "[9.17.0, )",
           "Polly": "[8.9.1, )",
@@ -487,8 +485,8 @@
       "Microsoft.Bcl.Cryptography": {
         "type": "CentralTransitive",
         "requested": "[11.0.1, )",
-        "resolved": "11.0.1",
-        "contentHash": "FC0dFwWQH1P+oaCaHLT0pBYqzkHxEK0O7Ad1faVKx480/BFVw1t3a7q5pmWPVH/DqOsV8F+G+/BViy4oisbTAg=="
+        "resolved": "10.0.16",
+        "contentHash": "RwBTKBhOWE9vu8iX9RQPoEooRSaBwGdQMK+fRRjzan21cmjstnitC5d31xmxzdtXnpxXSFVhw1GZFOIo7NTHkA=="
       },
       "Microsoft.FeatureManagement": {
         "type": "CentralTransitive",

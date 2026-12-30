@@ -37,8 +37,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Security pin, see Microsoft.Bcl.Cryptography in Directory.Packages.props. -->
-    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />

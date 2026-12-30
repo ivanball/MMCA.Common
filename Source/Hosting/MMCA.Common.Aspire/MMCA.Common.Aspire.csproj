@@ -71,7 +71,7 @@
          this package rather than MMCA.Common.API because the bootstrap runs on the
          WebApplicationBuilder immediately before AddServiceDefaults, alongside the other host-wiring
          extensions here, and it needs no Application/Infrastructure type. -->
-    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Serilog.Extensions.Logging" />
     <PackageReference Include="Serilog.Sinks.Console" />
     <PackageReference Include="Serilog.Sinks.File" />
   </ItemGroup>

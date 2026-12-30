@@ -37,10 +37,13 @@
                             at 11.0.0, so the .NET 10 line stays on 10.x and only net11.0 takes 11.x.
       MmcaAspNetOAuthVersion
                             AspNet.Security.OAuth.Apple and .GitHub: 11.x ships net11.0 assets only.
-      MmcaSerilogAspNetCoreVersion
-                            Serilog.AspNetCore: 11.x on net10.0 pulls Serilog.Extensions.Hosting 11
-                            and the Microsoft.Extensions.* 11.0.0 packages into the net10.0
-                            closure, so the .NET 10 line stays on 10.x and only net11.0 takes 11.x.
+      MmcaSerilogExtensionsVersion
+                            Serilog.Extensions.Logging: 11.x on net10.0 pulls the
+                            Microsoft.Extensions.* 11.0.0 packages into the net10.0 closure, so the
+                            .NET 10 line stays on 10.x and only net11.0 takes 11.x.
+      MmcaFirebaseMessagingVersion
+                            Xamarin.Firebase.Messaging: the AndroidX versions it pulls have to fit the
+                            ones MAUI resolves, which differ per line (see the hold at the pin).
       MmcaMcpVersion
                             ModelContextProtocol.AspNetCore: 2.5.0 floors Microsoft.Extensions.*
                             11.x on net10.0 as well, so the .NET 10 line stays on 2.4.1.
@@ -52,9 +55,10 @@
     <MmcaMauiVersion>10.0.130</MmcaMauiVersion>
     <MmcaMauiToolkitVersion>16.0.0</MmcaMauiToolkitVersion>
     <MmcaAndroidBiometricVersion>1.1.0.30</MmcaAndroidBiometricVersion>
+    <MmcaFirebaseMessagingVersion>125.0.0.1</MmcaFirebaseMessagingVersion>
     <MmcaExtensionsVersion>10.11.1</MmcaExtensionsVersion>
     <MmcaAspNetOAuthVersion>10.1.0</MmcaAspNetOAuthVersion>
-    <MmcaSerilogAspNetCoreVersion>10.0.0</MmcaSerilogAspNetCoreVersion>
+    <MmcaSerilogExtensionsVersion>10.0.0</MmcaSerilogExtensionsVersion>
     <MmcaMcpVersion>2.4.1</MmcaMcpVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(TargetFramework)' != '' And $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
@@ -64,9 +68,10 @@
     <MmcaMauiVersion>11.0.20</MmcaMauiVersion>
     <MmcaMauiToolkitVersion>18.0.0</MmcaMauiToolkitVersion>
     <MmcaAndroidBiometricVersion>1.1.0.33</MmcaAndroidBiometricVersion>
+    <MmcaFirebaseMessagingVersion>125.0.2</MmcaFirebaseMessagingVersion>
     <MmcaExtensionsVersion>11.1.0</MmcaExtensionsVersion>
     <MmcaAspNetOAuthVersion>11.0.1</MmcaAspNetOAuthVersion>
-    <MmcaSerilogAspNetCoreVersion>11.0.1</MmcaSerilogAspNetCoreVersion>
+    <MmcaSerilogExtensionsVersion>11.0.1</MmcaSerilogExtensionsVersion>
     <MmcaMcpVersion>2.5.0</MmcaMcpVersion>
   </PropertyGroup>
   <!--
@@ -142,10 +147,11 @@
     <PackageVersion Include="Fido2" Version="4.3.3" />
     <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.26.0" />
     <!-- Security pin (GHSA-jhxf-6qff-p2jg, CVE-2026-128145): Microsoft.Bcl.Cryptography arrives transitively
-         through Microsoft.IdentityModel.Tokens (floors 10.0.2) and the Microsoft.Data.SqlClient family
-         (floors 10.0.15), both vulnerable. The projects that reference those packages reference this one
-         directly so the patched version flows to every consumer. Retire it, pin and references, once both
-         parents floor a patched version. -->
+         through Microsoft.Data.SqlClient 8.0.0 and Aspire.Hosting.SqlServer 17.0.2, which both floor the
+         vulnerable 10.0.15. MMCA.Common.Aspire and MMCA.Common.Aspire.Hosting reference this one directly
+         so the patched version flows to every consumer. MMCA.Common.Infrastructure needs no reference:
+         Microsoft.IdentityModel.Tokens 8.26.0 floors the patched 10.0.16 there. Retire it, pin and
+         references, once both parents floor a patched version. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="$(MmcaFrameworkVersion)" />
     <!-- Security pin (GHSA-r5w3-c3gf-w53h, stack exhaustion in recursive node hashing, fixed in 18.1.2):
          YamlDotNet arrives transitively through Aspire.Hosting 17.0.2, which floors the vulnerable
@@ -318,12 +324,15 @@
          (ADR-044). Bindings track the Google Play services train, not the MAUI one, but they pull
          AndroidX packages: verify a restore of the android TFM after any bump (the Biometric pin
          above is the one that reacts first, with NU1608). -->
-    <!-- HELD at 124.1.2 2026-08-28, re-verified 2026-10-25 on MAUI 10.0.120 with 125.1.3: 125.1.1 pulls the newer AndroidX train (Lifecycle 2.11.0.1,
-         Activity 1.13.0.1, Fragment 1.8.9.3, SavedState 1.5.0.1, Collection.Jvm 1.6.0.1) past the
-         .Ktx packages' upper bounds and fails the android restore with NU1608. Re-verified 2026-11-11
-         on MAUI 11.0.10 (the net11.0-android target): 125.1.3 fails the same way (Fragment 1.9.0 and
-         Tracing 2.0.0 past the .Ktx upper bounds), so the hold covers both frameworks. -->
-    <PackageVersion Include="Xamarin.Firebase.Messaging" Version="124.1.2" />
+    <!-- HELD per line (MmcaFirebaseMessagingVersion), verified 2026-12-29 by restoring every version
+         from 125.0.0 to 126.0.2. MAUI 10.0.130 takes 125.0.0.1: from 125.0.1 the newer AndroidX train
+         (Fragment 1.8.9, then Lifecycle 2.10.0.1) is past the .Ktx packages' upper bounds and the
+         restore fails with NU1608. MAUI 11.0.20 takes 125.0.2: 125.1.0 deprecates
+         getToken and onNewToken, which the FCM token provider and messaging service call (CS0618,
+         CS0672), and from 125.1.1.1 the restore fails with NU1608 as well (Fragment 1.9.0, Tracing
+         2.0.0). Going past 125.1.0 means moving to register() and onRegistered(), which need a
+         manifest flag. -->
+    <PackageVersion Include="Xamarin.Firebase.Messaging" Version="$(MmcaFirebaseMessagingVersion)" />
     <!-- BlazorWebView host support for UI.Maui (Wave 5: MainPageBase / NativeThemeSync);
          versions on the MAUI train, bump together with Microsoft.Maui.Controls. -->
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MmcaMauiVersion)" />
@@ -348,7 +357,8 @@
     <!-- bUnit v2 (BunitContext / Render API) is the line compatible with xUnit v3 / Microsoft Testing Platform. -->
     <PackageVersion Include="bunit" Version="2.16.3" />
     <!-- AngleSharp is transitive through bUnit, and both a compatibility hold and a security pin:
-         bUnit 2.16.3 floors it at 1.11.3, one patch below the GHSA-582g-5fmf-jrqw fix (1.11.4). The two
+         bUnit 2.16.3 floors it at 1.11.3, one patch below the GHSA-582g-5fmf-jrqw fix (1.11.4). Only the
+         AngleSharp repo lists that advisory, so the NuGet audit does not fail without the pin. The two
          bUnit-referencing projects keep a direct PackageReference because their test helpers use
          AngleSharp DOM types, and that reference holds it at this central version. AngleSharp and
          bUnit are coupled: 1.8.6 added an IHtmlSelectElement member that bUnit 2.12.5's generated
@@ -395,7 +405,6 @@
     <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
     <!-- Benchmark smoke harness only (Tests/Performance, outside the .slnx) — rubric §12. -->
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="$(MmcaFrameworkVersion)" />
     <!-- FakeTimeProvider for deterministic clock-driven tests (OutboxCleanupService sweep, session-cookie
          expiry); version matches the Microsoft.Extensions dotnet/extensions family (Http.Resilience,
          ServiceDiscovery) above. -->
@@ -473,12 +482,12 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
     <!-- Serilog, for MMCA.Common.Aspire's AddCommonSerilog: the host-logging bootstrap every
-         service host repeated verbatim. Serilog.AspNetCore supplies the ILoggingBuilder.AddSerilog
+         service host repeated verbatim. Serilog.Extensions.Logging supplies the ILoggingBuilder.AddSerilog
          provider registration (never UseSerilog, which would replace the whole ILoggerFactory and
          silence the OpenTelemetry provider AddServiceDefaults adds); the two sink packages are the
-         console and rolling-file sinks the shared configuration writes to. Serilog.AspNetCore follows
-         the target framework (MmcaSerilogAspNetCoreVersion above). -->
-    <PackageVersion Include="Serilog.AspNetCore" Version="$(MmcaSerilogAspNetCoreVersion)" />
+         console and rolling-file sinks the shared configuration writes to. Serilog.Extensions.Logging
+         follows the target framework (MmcaSerilogExtensionsVersion above). -->
+    <PackageVersion Include="Serilog.Extensions.Logging" Version="$(MmcaSerilogExtensionsVersion)" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
     <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
     <!-- Redis client integrations (MMCA.Common.Aspire.Caching.RedisCachingExtensions). Held at the
