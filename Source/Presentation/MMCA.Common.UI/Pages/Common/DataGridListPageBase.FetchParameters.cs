@@ -82,6 +82,40 @@ public abstract partial class DataGridListPageBase<TDto>
     }
 
     /// <summary>
+    /// Gives the first load of a grid the direction its default sort column declares, and puts that
+    /// direction on the grid, so the header shows it too.
+    /// </summary>
+    /// <remarks>
+    /// MudBlazor's header cell queues its <c>InitialDirection</c> on the dispatcher. A web host runs that
+    /// at once; the MAUI dispatcher runs it later, and by then a second render has set the cell's
+    /// direction parameter back to none, which the grid stores as ascending. A list that opens newest
+    /// first then opened oldest first in the app. Only the first load is corrected, since nobody can click
+    /// a header before it, and never once a restored sort is on the grid
+    /// (<see cref="ApplyRestoredSortToGridAsync"/>).
+    /// </remarks>
+    /// <param name="sortDefinitions">The sort the grid handed this load, a copy of its own.</param>
+    /// <returns>The sort this load must use.</returns>
+    private IEnumerable<SortDefinition<TDto>> AlignInitialSort(IEnumerable<SortDefinition<TDto>> sortDefinitions)
+    {
+        if (GridRef is not { } grid || ReferenceEquals(grid, _initialSortAlignedGrid))
+        {
+            return sortDefinitions;
+        }
+
+        _initialSortAlignedGrid = grid;
+        if (sortDefinitions.FirstOrDefault() is not { } sort
+            || FindSortableColumn(grid, sort.SortBy) is not { InitialDirection: not SortDirection.None } column
+            || sort.Descending == (column.InitialDirection == SortDirection.Descending))
+        {
+            return sortDefinitions;
+        }
+
+        var aligned = sort with { Descending = !sort.Descending };
+        grid.SortDefinitions[sort.SortBy] = aligned;
+        return [aligned, .. sortDefinitions.Skip(1)];
+    }
+
+    /// <summary>
     /// The grid's own sort, with a first-fetch override: while a sort restored from the query string
     /// or saved state is still pending (the grid shows its default column sort until the first-render
     /// setup applies it), and whenever MudDataGrid has no SortDefinition yet, the restored sort is used

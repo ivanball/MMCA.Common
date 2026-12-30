@@ -154,6 +154,10 @@ public abstract partial class DataGridListPageBase<TDto> : ComponentBase, IBrows
     // empty on the first fetch; this flag lets the restored sort win until it is applied.
     private bool _restoredSortPending;
 
+    // The grid that already has the sort direction it must open with (see AlignInitialSort).
+    // The grid created on widening is a new one and gets its own correction.
+    private MudDataGrid<TDto>? _initialSortAlignedGrid;
+
     // The grid's own sort when the restored sort began overriding it (see ResolveSortParameters).
     private (string? Column, string? Direction)? _shadowedGridSort;
     // Set when the viewport widens from the phone card list back to the grid: the grid is created anew

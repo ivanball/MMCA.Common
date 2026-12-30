@@ -42,6 +42,7 @@ public abstract partial class DataGridListPageBase<TDto>
 
         // Read before anything yields, as in LoadPagedAsync: the state is a copy taken at load start.
         var restorePendingAtLoadStart = _restoredColumnFiltersPending;
+        var sortDefinitions = AlignInitialSort(state.SortDefinitions);
         var loadSource = await ResetCancellationTokenAsync();
         if (!IsCurrentLoad(loadSource))
         {
@@ -60,7 +61,7 @@ public abstract partial class DataGridListPageBase<TDto>
                 var filters = ExtractGridFilters(columnFilters);
                 ApplyAdditionalFilters(filters, additionalFilters);
 
-                var (sortColumn, sortDirection) = ResolveSortParameters(state.SortDefinitions);
+                var (sortColumn, sortDirection) = ResolveSortParameters(sortDefinitions);
                 var window = ComputeVirtualWindow(state.StartIndex, state.Count);
 
                 var fetched = await fetchAsync(filters, window.FirstPage, window.PageSize, sortColumn, sortDirection, token);
