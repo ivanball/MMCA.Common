@@ -16,6 +16,7 @@ MMCA.Common.Testing.UI.BunitComponentTestBase.MudProviderHandles.Snackbar.init -
 MMCA.Common.Testing.UI.BunitComponentTestBase.RenderAs<TComponent>(System.Security.Claims.ClaimsPrincipal! principal, System.Action<Bunit.ComponentParameterCollectionBuilder<TComponent>!>! parameters) -> Bunit.IRenderedComponent<TComponent>!
 MMCA.Common.Testing.UI.BunitComponentTestBase.RenderMudProviders() -> MMCA.Common.Testing.UI.BunitComponentTestBase.MudProviderHandles!
 MMCA.Common.Testing.UI.BunitComponentTestBase.RenderUnderTest<TComponent>(System.Action<Bunit.ComponentParameterCollectionBuilder<TComponent>!>! parameters) -> Bunit.IRenderedComponent<TComponent>!
+MMCA.Common.Testing.UI.BunitComponentTestBase.SetRendererInfo(Microsoft.AspNetCore.Components.RendererInfo? rendererInfo) -> void
 MMCA.Common.Testing.UI.BunitComponentTestBase.SetUser(System.Security.Claims.ClaimsPrincipal! principal) -> void
 MMCA.Common.Testing.UI.BunitInteractionExtensions
 MMCA.Common.Testing.UI.BunitInteractionExtensions.extension<TComponent>(Bunit.IRenderedComponent<TComponent>!)

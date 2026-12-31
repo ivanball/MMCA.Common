@@ -4,7 +4,7 @@ using MMCA.Common.UI.Theme;
 using MudBlazor;
 using MudBlazor.Utilities;
 
-namespace MMCA.Common.UI.Tests.Theme;
+namespace MMCA.Common.UI.Tests.Theme.Contrast;
 
 /// <summary>
 /// The label of a filled primary control against every fill MudBlazor paints it with (X-02, local

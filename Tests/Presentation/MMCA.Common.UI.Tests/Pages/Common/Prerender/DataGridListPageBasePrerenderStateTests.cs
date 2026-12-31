@@ -12,7 +12,7 @@ using MMCA.Common.UI.Services;
 using Moq;
 using MudBlazor;
 
-namespace MMCA.Common.UI.Tests.Pages.Common;
+namespace MMCA.Common.UI.Tests.Pages.Common.Prerender;
 
 /// <summary>
 /// The prerender state <see cref="DataGridListPageBase{TDto}"/> hands to the interactive pass. On a

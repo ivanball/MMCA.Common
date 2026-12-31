@@ -4,7 +4,7 @@ using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.UI.Pages.Common;
 using MMCA.Common.UI.Services.Api;
 
-namespace MMCA.Common.UI.Tests.Pages.Common;
+namespace MMCA.Common.UI.Tests.Pages.Common.Prerender;
 
 /// <summary>
 /// The server pre-render gives one read five seconds and then answers a timeout; the interactive render

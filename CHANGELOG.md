@@ -4,7 +4,7 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
-## [Unreleased]
+## [1.362.0] - 2026-12-30
 
 Fixes from a full manual test run of the Store, most of them in the shared UI. New API, no breaking change and no migration. [UPGRADING.md](UPGRADING.md) names one line to add to a MAUI app's `index.html`.
 

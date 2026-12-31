@@ -5,7 +5,7 @@ using MMCA.Common.UI.Theme;
 using MudBlazor;
 using MudBlazor.Utilities;
 
-namespace MMCA.Common.UI.Tests.Theme;
+namespace MMCA.Common.UI.Tests.Theme.Contrast;
 
 /// <summary>
 /// Placeholder text and the number beside a sorted column (WCAG 1.4.3). MudBlazor paints the first at

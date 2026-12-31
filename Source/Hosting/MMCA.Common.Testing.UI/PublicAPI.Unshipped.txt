@@ -1,2 +1,1 @@
 #nullable enable
-MMCA.Common.Testing.UI.BunitComponentTestBase.SetRendererInfo(Microsoft.AspNetCore.Components.RendererInfo? rendererInfo) -> void

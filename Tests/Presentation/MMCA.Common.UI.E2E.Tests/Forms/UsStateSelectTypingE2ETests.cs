@@ -4,7 +4,7 @@ using MMCA.Common.UI.E2E.Tests.Infrastructure;
 using Xunit;
 using static Microsoft.Playwright.Assertions;
 
-namespace MMCA.Common.UI.E2E.Tests.Layout;
+namespace MMCA.Common.UI.E2E.Tests.Forms;
 
 /// <summary>
 /// Store run 7 D1: typing a state's name into the State field selected another state ("Texas" gave South

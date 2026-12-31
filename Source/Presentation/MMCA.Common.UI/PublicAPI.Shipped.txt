@@ -169,6 +169,8 @@ MMCA.Common.UI.Components.Auditing.AuditHistoryPanel.AuditHistoryPanel() -> void
 MMCA.Common.UI.Components.Auditing.AuditHistoryPanel.DisplayTimeZone.get -> System.TimeZoneInfo?
 MMCA.Common.UI.Components.Auditing.AuditHistoryPanel.DisplayTimeZone.set -> void
 MMCA.Common.UI.Components.Auditing.AuditHistoryPanel.Dispose() -> void
+MMCA.Common.UI.Components.Auditing.AuditHistoryPanel.EntityVersion.get -> string?
+MMCA.Common.UI.Components.Auditing.AuditHistoryPanel.EntityVersion.set -> void
 MMCA.Common.UI.Components.Auditing.AuditHistoryPanel.FetchPage.get -> System.Func<int, int, System.Threading.CancellationToken, System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<System.Collections.Generic.IReadOnlyList<MMCA.Common.Shared.Auditing.AuditHistoryEntryDTO!>!>!>!>!
 MMCA.Common.UI.Components.Auditing.AuditHistoryPanel.FetchPage.set -> void
 MMCA.Common.UI.Components.Auditing.AuditHistoryPanel.PageSize.get -> int
@@ -215,6 +217,8 @@ MMCA.Common.UI.Components.Auth.PasskeysPanel.PasskeysPanel() -> void
 MMCA.Common.UI.Components.Auth.RedirectToLogin
 MMCA.Common.UI.Components.Auth.RedirectToLogin.RedirectToLogin() -> void
 MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton
+MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.IsTwoFactorEnabled.get -> bool?
+MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.IsTwoFactorEnabled.set -> void
 MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.OnRemoved.get -> Microsoft.AspNetCore.Components.EventCallback
 MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.OnRemoved.set -> void
 MMCA.Common.UI.Components.Auth.RemoveTwoFactorButton.RemoveTwoFactorButton() -> void
@@ -401,6 +405,26 @@ MMCA.Common.UI.Components.Forms.UnsavedChangesGuard.StayButtonText.set -> void
 MMCA.Common.UI.Components.Forms.UnsavedChangesGuard.Title.get -> string?
 MMCA.Common.UI.Components.Forms.UnsavedChangesGuard.Title.set -> void
 MMCA.Common.UI.Components.Forms.UnsavedChangesGuard.UnsavedChangesGuard() -> void
+MMCA.Common.UI.Components.Forms.UsStateSelect
+MMCA.Common.UI.Components.Forms.UsStateSelect.AdditionalAttributes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>?
+MMCA.Common.UI.Components.Forms.UsStateSelect.AdditionalAttributes.set -> void
+MMCA.Common.UI.Components.Forms.UsStateSelect.Class.get -> string?
+MMCA.Common.UI.Components.Forms.UsStateSelect.Class.set -> void
+MMCA.Common.UI.Components.Forms.UsStateSelect.Disabled.get -> bool
+MMCA.Common.UI.Components.Forms.UsStateSelect.Disabled.set -> void
+MMCA.Common.UI.Components.Forms.UsStateSelect.DisposeAsync() -> System.Threading.Tasks.ValueTask
+MMCA.Common.UI.Components.Forms.UsStateSelect.Label.get -> string?
+MMCA.Common.UI.Components.Forms.UsStateSelect.Label.set -> void
+MMCA.Common.UI.Components.Forms.UsStateSelect.OnTypedAsync(string! typed) -> System.Threading.Tasks.Task!
+MMCA.Common.UI.Components.Forms.UsStateSelect.Required.get -> bool
+MMCA.Common.UI.Components.Forms.UsStateSelect.Required.set -> void
+MMCA.Common.UI.Components.Forms.UsStateSelect.RequiredError.get -> string?
+MMCA.Common.UI.Components.Forms.UsStateSelect.RequiredError.set -> void
+MMCA.Common.UI.Components.Forms.UsStateSelect.UsStateSelect() -> void
+MMCA.Common.UI.Components.Forms.UsStateSelect.Value.get -> string?
+MMCA.Common.UI.Components.Forms.UsStateSelect.Value.set -> void
+MMCA.Common.UI.Components.Forms.UsStateSelect.ValueChanged.get -> Microsoft.AspNetCore.Components.EventCallback<string?>
+MMCA.Common.UI.Components.Forms.UsStateSelect.ValueChanged.set -> void
 MMCA.Common.UI.Components.Legal.TermsAcceptanceGate
 MMCA.Common.UI.Components.Legal.TermsAcceptanceGate.Dispose() -> void
 MMCA.Common.UI.Components.Legal.TermsAcceptanceGate.TermsAcceptanceGate() -> void
@@ -1049,6 +1073,7 @@ MMCA.Common.UI.Pages.Common.OfflineFirstPageSnapshot<TItem>.CanServe(int page) -
 MMCA.Common.UI.Pages.Common.OfflineFirstPageSnapshot<TItem>.OfflineFirstPageSnapshot(MMCA.Common.UI.Services.Capabilities.DeviceStorage.ILocalCacheStore! store, MMCA.Common.UI.Services.Capabilities.DeviceStatus.IConnectivityStatusService! connectivity, string! cacheKey, string? userScope = null) -> void
 MMCA.Common.UI.Pages.Common.OfflineFirstPageSnapshot<TItem>.RememberAsync((System.Collections.Generic.IReadOnlyList<TItem>! Items, int TotalItems) fetched, int page, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Pages.Common.OfflineFirstPageSnapshot<TItem>.TryReadAsync(int page, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<(System.Collections.Generic.IReadOnlyList<TItem>! Items, int TotalItems)?>!
+MMCA.Common.UI.Pages.Common.PrerenderReadBudget
 MMCA.Common.UI.Pages.Forbidden
 MMCA.Common.UI.Pages.Forbidden.Forbidden() -> void
 MMCA.Common.UI.Pages.Home
@@ -2095,6 +2120,7 @@ override MMCA.Common.UI.Common.NavItem.GetHashCode() -> int
 override MMCA.Common.UI.Common.NavItem.ToString() -> string!
 override MMCA.Common.UI.Components.Auditing.AuditHistoryPanel.OnInitializedAsync() -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Components.Auditing.AuditHistoryPanel.OnParametersSet() -> void
+override MMCA.Common.UI.Components.Auditing.AuditHistoryPanel.OnParametersSetAsync() -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Components.Auth.PasskeySignInButton.OnAfterRenderAsync(bool firstRender) -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Components.Auth.PasskeysPanel.OnAfterRenderAsync(bool firstRender) -> System.Threading.Tasks.Task!
 override MMCA.Common.UI.Components.Auth.PasskeysPanel.OnInitializedAsync() -> System.Threading.Tasks.Task!
@@ -2266,6 +2292,8 @@ static MMCA.Common.UI.Pages.Common.ErrorMessages.NotFound(string! entityName, ob
 static MMCA.Common.UI.Pages.Common.ErrorMessages.SaveError(string! entityName, System.Exception! ex) -> string!
 static MMCA.Common.UI.Pages.Common.ErrorMessages.ValidationError.get -> string!
 static MMCA.Common.UI.Pages.Common.ListPageActions.DeleteWithConfirmationAsync(MMCA.Common.UI.Components.Forms.DeleteConfirmation! deleteConfirm, string? entityName, System.Func<System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result!>!>! deleteAsync, MMCA.Common.UI.Common.Interfaces.IToastService! toast, string! successMessage, System.Func<MMCA.Common.Shared.Abstractions.Result!, string!>! errorMessage, System.Func<System.Threading.Tasks.Task!>! reloadAsync) -> System.Threading.Tasks.Task!
+static MMCA.Common.UI.Pages.Common.PrerenderReadBudget.RunAsync<T>(bool bounded, System.TimeProvider! timeProvider, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<T>!>!>! read, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<T>!>!
+static MMCA.Common.UI.Pages.Common.PrerenderReadBudget.TimedOut<T>() -> MMCA.Common.Shared.Abstractions.Result<T>!
 static MMCA.Common.UI.Services.Api.ApiFile.operator !=(MMCA.Common.UI.Services.Api.ApiFile? left, MMCA.Common.UI.Services.Api.ApiFile? right) -> bool
 static MMCA.Common.UI.Services.Api.ApiFile.operator ==(MMCA.Common.UI.Services.Api.ApiFile? left, MMCA.Common.UI.Services.Api.ApiFile? right) -> bool
 static MMCA.Common.UI.Services.Api.ApiFileFetcher.GetAsync(System.Net.Http.HttpClient! httpClient, System.Uri! requestUri, MMCA.Common.UI.Services.Auth.Tokens.ITokenStorageService? tokenStorage = null, long maxBytes = 26214400, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.Shared.Abstractions.Result<MMCA.Common.UI.Services.Api.ApiFile!>!>!
@@ -2339,6 +2367,7 @@ static readonly MMCA.Common.UI.Common.Settings.NotificationBellOptions.SectionNa
 static readonly MMCA.Common.UI.Common.Settings.RegistrationSettings.SectionName -> string!
 static readonly MMCA.Common.UI.Common.Settings.SignInSettings.SectionName -> string!
 static readonly MMCA.Common.UI.Components.Notifications.StaleToastSweeper.Grace -> System.TimeSpan
+static readonly MMCA.Common.UI.Pages.Common.PrerenderReadBudget.Budget -> System.TimeSpan
 static readonly MMCA.Common.UI.Services.Api.AuthenticatedServiceBase.RetryPolicy -> Polly.Retry.AsyncRetryPolicy<System.Net.Http.HttpResponseMessage!>!
 static readonly MMCA.Common.UI.Services.Auth.AuthDelegatingHandler.SkipBearer -> System.Net.Http.HttpRequestOptionsKey<bool>
 static readonly MMCA.Common.UI.Services.Auth.Tokens.JwtTokenInfo.DefaultExpirySkew -> System.TimeSpan
