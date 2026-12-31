@@ -1,0 +1,20 @@
+@page "/admin/users"
+@using MMCA.Common.Shared.Abstractions
+@using MMCA.Common.UI.Pages.Administration
+
+@* Hosts the shared UserAdminList component the way an app does, over canned accounts, so the filter
+   box test measures the real roster table. *@
+<UserAdminList TUser="GalleryAccount"
+               DetailHref="@(account => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"/admin/users/{account.Id}"))"
+               FetchPage="FetchAsync" />
+
+@code {
+    private static Task<Result<(IReadOnlyList<GalleryAccount> Items, int TotalItems)>> FetchAsync(
+        Dictionary<string, (string Operator, string Value)> filters,
+        int page,
+        int size,
+        string? sortColumn,
+        string? sortDirection,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(GalleryAccount.Page());
+}

@@ -5,6 +5,7 @@ using MMCA.Common.Shared.Globalization;
 using MMCA.Common.UI;
 using MMCA.Common.UI.Common.Interfaces;
 using MMCA.Common.UI.Gallery.Components;
+using MMCA.Common.UI.Gallery.Pages;
 using MMCA.Common.UI.Gallery.Stubs;
 using MMCA.Common.UI.Services.Administration;
 using MMCA.Common.UI.Services.Auth;
@@ -27,8 +28,8 @@ namespace MMCA.Common.UI.Gallery;
 /// <c>/notifications/inbox</c>, <c>/notifications/send</c>, behind <c>Gallery:NotificationUI</c>) and
 /// the two-factor account page (<c>/profile/two-factor</c>, behind <c>Gallery:TwoFactorUI</c>). Its own
 /// pages add the primitives showcase (<c>/components</c>), the grid galleries (<c>/grid</c>,
-/// <c>/grid/paged</c>) and the role administration hosts (<c>/admin/roles</c>,
-/// <c>/admin/roles/{role}</c>).
+/// <c>/grid/paged</c>) and the administration hosts (<c>/admin/users</c>,
+/// <c>/admin/roles</c>, <c>/admin/roles/{role}</c>).
 /// </para>
 /// <para>
 /// The consumer extension points are stubs (no-op auth, canned notification, two-factor, role and
@@ -132,6 +133,10 @@ public static class GalleryHost
         // Canned role administration (ADR-116) so the gallery's /admin/roles and /admin/roles/{role}
         // hosts render the shared RoleAdminList and RoleAdminEdit components populated for the scan.
         builder.Services.AddScoped<IRoleAdminUIService, StubRoleAdminUIService>();
+
+        // The account roster at /admin/users reads canned rows; only its row actions would call the API,
+        // and no test uses them.
+        builder.Services.AddUserAdministrationUI<GalleryAccount>();
 
         // One empty UI module whose Assembly is the gallery, so the shared Router (Routes.razor)
         // discovers the gallery's own /components page alongside the real Login/Register pages, and

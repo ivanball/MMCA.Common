@@ -209,6 +209,108 @@ public sealed class ApiUserPreferenceWriterTests
         await hungSave.WaitAsync(TimeSpan.FromSeconds(5), ct);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task SaveAsync_TurnedAwayForNow_IsSentOnceMoreAfterTheWaitTheServerAsksFor(HttpStatusCode status)
+    {
+        var (writer, handler, clock) = CreateRefusedSut(_ => Refusal(status, seconds: 40));
+        using var _ = handler;
+
+        // Returning at all is part of the contract: the culture switch reloads the page behind this await.
+        await writer.SaveAsync(culture: null, theme: "dark", TestContext.Current.CancellationToken);
+        clock.Advance(TimeSpan.FromSeconds(39));
+        handler.CallCount.Should().Be(1, "the server asked for 40 seconds");
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await WaitForCallsAsync(handler, 2);
+        handler.LastRequest.Body.Should().Be(handler.Requests[0].Body);
+        handler.LastRequest.Authorization.Should().Be(handler.Requests[0].Authorization);
+
+        clock.Advance(TimeSpan.FromMinutes(5));
+        await LetTheBackgroundRunAsync();
+        handler.CallCount.Should().Be(2, "a save refused twice is given up");
+    }
+
+    [Fact]
+    public async Task SaveAsync_TurnedAwayWithNoWaitNamed_IsNotRepeated()
+    {
+        var (writer, handler, clock) = CreateRefusedSut(_ => new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+        using var _ = handler;
+
+        await writer.SaveAsync(culture: null, theme: "dark", TestContext.Current.CancellationToken);
+        clock.Advance(TimeSpan.FromMinutes(5));
+        await LetTheBackgroundRunAsync();
+
+        handler.CallCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task SaveAsync_ANewerChoice_IsNeverPutBackByTheRetry()
+    {
+        // Both fields are refused, then the user picks another theme, which is saved: the retry may only
+        // carry the culture.
+        var (writer, handler, clock) = CreateRefusedSut(
+            call => call == 1 ? Refusal(HttpStatusCode.TooManyRequests, seconds: 40) : new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var _ = handler;
+
+        await writer.SaveAsync(culture: "es", theme: "dark", TestContext.Current.CancellationToken);
+        await writer.SaveAsync(culture: null, theme: "light", TestContext.Current.CancellationToken);
+        clock.Advance(TimeSpan.FromSeconds(40));
+        await WaitForCallsAsync(handler, 3);
+
+        handler.LastRequest.Body.Should().Contain("es").And.NotContain("dark").And.NotContain("light");
+    }
+
+    [Fact]
+    public async Task SaveAsync_ARefusedChoiceTheUserHasReplaced_IsNotSentAgain()
+    {
+        var (writer, handler, clock) = CreateRefusedSut(
+            call => call == 1 ? Refusal(HttpStatusCode.TooManyRequests, seconds: 40) : new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var _ = handler;
+
+        await writer.SaveAsync(culture: null, theme: "dark", TestContext.Current.CancellationToken);
+        await writer.SaveAsync(culture: null, theme: "light", TestContext.Current.CancellationToken);
+        clock.Advance(TimeSpan.FromMinutes(5));
+        await LetTheBackgroundRunAsync();
+
+        handler.CallCount.Should().Be(2, "the newer theme is already saved");
+    }
+
+    private static HttpResponseMessage Refusal(HttpStatusCode status, int seconds)
+    {
+        var response = new HttpResponseMessage(status);
+        response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(seconds));
+        return response;
+    }
+
+    /// <summary>A signed-in writer on a hand-moved clock; <paramref name="respond"/> gets the 1-based call number.</summary>
+    private static (ApiUserPreferenceWriter Writer, StubHttpMessageHandler Handler, Microsoft.Extensions.Time.Testing.FakeTimeProvider Clock) CreateRefusedSut(
+        Func<int, HttpResponseMessage> respond)
+    {
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.UtcNow);
+        var calls = 0;
+        var handler = new StubHttpMessageHandler(_ => respond(++calls));
+        var storage = new Mock<ITokenStorageService>();
+        storage.Setup(s => s.GetAccessTokenAsync()).ReturnsAsync(FreshJwt());
+        return (new ApiUserPreferenceWriter(new StubHttpClientFactory(handler), storage.Object, clock), handler, clock);
+    }
+
+    /// <summary>Real time, not the test clock: room for a retry that should not happen to reach the handler.</summary>
+    private static Task LetTheBackgroundRunAsync() =>
+        Task.Delay(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
+
+    /// <summary>The retry runs in the background, so wait for its request rather than for a task.</summary>
+    private static async Task WaitForCallsAsync(StubHttpMessageHandler handler, int count)
+    {
+        for (var i = 0; i < 100 && handler.CallCount < count; i++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
+        }
+
+        handler.CallCount.Should().Be(count);
+    }
+
     private static ApiUserPreferenceWriter CreateWriter(HttpMessageHandler handler, TimeSpan? previousSaveWait = null)
     {
         var storage = new Mock<ITokenStorageService>();

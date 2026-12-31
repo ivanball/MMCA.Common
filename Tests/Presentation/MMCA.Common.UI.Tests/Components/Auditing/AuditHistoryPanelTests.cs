@@ -179,6 +179,31 @@ public sealed class AuditHistoryPanelTests : BunitTestBase
         Cells(cut.Find("tbody tr"))[1].Should().Be("System");
     }
 
+    // A save without a user stamps the default id, which names nobody (Store run 7).
+    [Theory]
+    [InlineData("LastModifiedBy")]
+    [InlineData("DeletedBy")]
+    public void DefaultUserIdInAUserColumn_RendersSystemLabel(string property)
+    {
+        var cut = RenderPanel(Serve(
+        [
+            Entry(0, property: property, oldValue: "42", newValue: "0"),
+            Entry(1, property: property, oldValue: "0", newValue: "42"),
+        ]));
+
+        cut.WaitForAssertion(() => cut.FindAll("tbody tr").Should().HaveCount(2));
+        cut.FindAll("tbody tr").Select(r => (Cells(r)[4], Cells(r)[5])).Should().Equal(("42", "System"), ("System", "42"));
+    }
+
+    [Fact]
+    public void ZeroInAnyOtherColumn_IsShownAsRecorded()
+    {
+        var cut = RenderPanel(Serve([Entry(0, property: "StockQuantity", oldValue: "5", newValue: "0")]));
+
+        cut.WaitForAssertion(() => cut.FindAll("tbody tr").Should().ContainSingle());
+        Cells(cut.Find("tbody tr"))[5].Should().Be("0");
+    }
+
     [Fact]
     public void UserLabel_AndPropertyLabel_AreApplied()
     {

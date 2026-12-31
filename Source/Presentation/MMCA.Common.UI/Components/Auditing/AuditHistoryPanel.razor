@@ -26,8 +26,8 @@
                         <td>@WhoText(entry)</td>
                         <td>@L[$"AuditHistory.Operation.{entry.Operation}"]</td>
                         <td>@FieldText(entry)</td>
-                        <td>@entry.OldValue</td>
-                        <td>@entry.NewValue</td>
+                        <td>@ValueText(entry, entry.OldValue)</td>
+                        <td>@ValueText(entry, entry.NewValue)</td>
                     </tr>
                 }
             </tbody>

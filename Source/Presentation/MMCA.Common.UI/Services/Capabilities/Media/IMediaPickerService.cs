@@ -14,8 +14,23 @@ public interface IMediaPickerService
     /// <summary>Opens the photo picker. Returns <see langword="null"/> when cancelled or unavailable.</summary>
     Task<PickedMedia?> PickPhotoAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Opens the camera to capture a photo. Returns <see langword="null"/> when cancelled, denied, or unavailable.</summary>
+    /// <summary>
+    /// Opens the camera to capture a photo, scaled down to the size a profile picture needs (1024
+    /// pixels on the longer edge). Returns <see langword="null"/> when cancelled, denied, or unavailable.
+    /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0027:API with optional parameter(s) should have the most parameters amongst its public overloads", Justification = "The overload that takes a size requires both of its arguments, so no call is ambiguous.")]
     Task<PickedMedia?> CapturePhotoAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Opens the camera to capture a photo, scaled down to <paramref name="maxEdgePixels"/> on the
+    /// longer edge when it is larger. For a photo that is shown bigger than a profile picture, such as
+    /// a product image. Returns <see langword="null"/> when cancelled, denied, or unavailable. An
+    /// implementation without its own version returns the photo at its usual size.
+    /// </summary>
+    /// <param name="maxEdgePixels">The longest edge the caller keeps, in pixels. Must be positive.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The photo, or <see langword="null"/>.</returns>
+    Task<PickedMedia?> CapturePhotoAsync(int maxEdgePixels, CancellationToken cancellationToken) => CapturePhotoAsync(cancellationToken);
 }
 
 /// <summary>
