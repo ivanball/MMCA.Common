@@ -66,8 +66,8 @@
       },
       "Asp.Versioning.Http": {
         "type": "Transitive",
-        "resolved": "10.2.1",
-        "contentHash": "XaVOKS4AV6a6JdFsiuyLkNwU0ilWhUK2U71mBEXJsgi5AGpo24UkfZ4KUhpRGpuMmQNrugS7yxCIscGcnujdFA==",
+        "resolved": "10.2.4",
+        "contentHash": "GLeqjVEzXKUW2gVQ8wwOgWwSDgEMaXg2uQFlMJ8F7tHbEe+Yks6GsXHn1KQlTFssfzkIqnt71Hkh++repKSpZA==",
         "dependencies": {
           "Asp.Versioning.Abstractions": "10.2.1"
         }
@@ -907,8 +907,8 @@
       "mmca.common.api": {
         "type": "Project",
         "dependencies": {
-          "Asp.Versioning.Mvc": "[10.2.1, )",
-          "Asp.Versioning.Mvc.ApiExplorer": "[10.2.1, )",
+          "Asp.Versioning.Mvc": "[10.2.2, )",
+          "Asp.Versioning.Mvc.ApiExplorer": "[10.2.3, )",
           "AspNet.Security.OAuth.Apple": "[10.1.0, )",
           "AspNet.Security.OAuth.GitHub": "[10.1.0, )",
           "MMCA.Common.Application": "[0.0.0-dev, )",
@@ -985,20 +985,20 @@
       },
       "Asp.Versioning.Mvc": {
         "type": "CentralTransitive",
-        "requested": "[10.2.1, )",
-        "resolved": "10.2.1",
-        "contentHash": "fMzUraYZOAobKQn2PffrgPsULbCWFeWroYRYndPasxPsiQl1+i8x5qYRuMYZAbzDrBnymPUMBxT2gZG2PwbkcQ==",
+        "requested": "[10.2.2, )",
+        "resolved": "10.2.2",
+        "contentHash": "NXbWBvoWqPRUBtriZqKAFcsojjmHzwB96SR7hMv7N8L2Ul3aPsr5XvL499+UvxpWxh+FXiGBcG6LlJ+uCiJl1A==",
         "dependencies": {
-          "Asp.Versioning.Http": "10.2.1"
+          "Asp.Versioning.Http": "10.2.4"
         }
       },
       "Asp.Versioning.Mvc.ApiExplorer": {
         "type": "CentralTransitive",
-        "requested": "[10.2.1, )",
-        "resolved": "10.2.1",
-        "contentHash": "Tv1megkpUy+3FN9yfVJKIcYMLXTe5CPs4zftBxGaZhADJe6h9CJZ2Okh5cG4PoE7wzHTef+AK++8IuZta3Ppog==",
+        "requested": "[10.2.3, )",
+        "resolved": "10.2.3",
+        "contentHash": "5muP5xkPj7lu7HKX6oBbfnLa36iUjxv24UPBmEOeVb0VdxwDwqub29jX7IA/uFWiKRwBz8r372JlKAqoTXZu0Q==",
         "dependencies": {
-          "Asp.Versioning.Mvc": "10.2.1"
+          "Asp.Versioning.Mvc": "10.2.2"
         }
       },
       "AspNet.Security.OAuth.Apple": {
@@ -1486,8 +1486,8 @@
       },
       "Asp.Versioning.Http": {
         "type": "Transitive",
-        "resolved": "10.2.1",
-        "contentHash": "XaVOKS4AV6a6JdFsiuyLkNwU0ilWhUK2U71mBEXJsgi5AGpo24UkfZ4KUhpRGpuMmQNrugS7yxCIscGcnujdFA==",
+        "resolved": "10.2.4",
+        "contentHash": "GLeqjVEzXKUW2gVQ8wwOgWwSDgEMaXg2uQFlMJ8F7tHbEe+Yks6GsXHn1KQlTFssfzkIqnt71Hkh++repKSpZA==",
         "dependencies": {
           "Asp.Versioning.Abstractions": "10.2.1"
         }
@@ -2226,8 +2226,8 @@
       "mmca.common.api": {
         "type": "Project",
         "dependencies": {
-          "Asp.Versioning.Mvc": "[10.2.1, )",
-          "Asp.Versioning.Mvc.ApiExplorer": "[10.2.1, )",
+          "Asp.Versioning.Mvc": "[10.2.2, )",
+          "Asp.Versioning.Mvc.ApiExplorer": "[10.2.3, )",
           "AspNet.Security.OAuth.Apple": "[11.0.1, )",
           "AspNet.Security.OAuth.GitHub": "[11.0.1, )",
           "MMCA.Common.Application": "[0.0.0-dev, )",
@@ -2304,20 +2304,20 @@
       },
       "Asp.Versioning.Mvc": {
         "type": "CentralTransitive",
-        "requested": "[10.2.1, )",
-        "resolved": "10.2.1",
-        "contentHash": "fMzUraYZOAobKQn2PffrgPsULbCWFeWroYRYndPasxPsiQl1+i8x5qYRuMYZAbzDrBnymPUMBxT2gZG2PwbkcQ==",
+        "requested": "[10.2.2, )",
+        "resolved": "10.2.2",
+        "contentHash": "NXbWBvoWqPRUBtriZqKAFcsojjmHzwB96SR7hMv7N8L2Ul3aPsr5XvL499+UvxpWxh+FXiGBcG6LlJ+uCiJl1A==",
         "dependencies": {
-          "Asp.Versioning.Http": "10.2.1"
+          "Asp.Versioning.Http": "10.2.4"
         }
       },
       "Asp.Versioning.Mvc.ApiExplorer": {
         "type": "CentralTransitive",
-        "requested": "[10.2.1, )",
-        "resolved": "10.2.1",
-        "contentHash": "Tv1megkpUy+3FN9yfVJKIcYMLXTe5CPs4zftBxGaZhADJe6h9CJZ2Okh5cG4PoE7wzHTef+AK++8IuZta3Ppog==",
+        "requested": "[10.2.3, )",
+        "resolved": "10.2.3",
+        "contentHash": "5muP5xkPj7lu7HKX6oBbfnLa36iUjxv24UPBmEOeVb0VdxwDwqub29jX7IA/uFWiKRwBz8r372JlKAqoTXZu0Q==",
         "dependencies": {
-          "Asp.Versioning.Mvc": "10.2.1"
+          "Asp.Versioning.Mvc": "10.2.2"
         }
       },
       "AspNet.Security.OAuth.Apple": {
