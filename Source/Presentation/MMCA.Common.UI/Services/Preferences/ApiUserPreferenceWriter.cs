@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Runtime.CompilerServices;
+using MMCA.Common.Shared.Resilience;
 using MMCA.Common.UI.Services.Auth;
 using MMCA.Common.UI.Services.Auth.Tokens;
 
@@ -24,6 +26,11 @@ namespace MMCA.Common.UI.Services.Preferences;
 /// keep a signed-out or stale session from spending one 401 per theme or culture toggle, which at low
 /// traffic is enough on its own to trip a failed-request alert rule.
 /// </para>
+/// <para>
+/// A save the API turns away for now (429 or 503 with a <c>Retry-After</c>) is sent once more after the
+/// wait the server asked for. That happens in the background, because the caller may be about to reload
+/// the page. The retry lives in this process: a full page load in a WebAssembly head ends it.
+/// </para>
 /// </summary>
 /// <param name="httpClientFactory">Factory for the named <c>"APIClient"</c>.</param>
 /// <param name="tokenStorageService">Supplies the token this writer decides against.</param>
@@ -44,6 +51,10 @@ public sealed class ApiUserPreferenceWriter(
     /// writing with no reset step and no staleness of its own.
     /// </summary>
     private string? _rejectedToken;
+
+    /// <summary>The newest culture and theme asked for, so a retry never puts an older choice back.</summary>
+    private string? _latestCulture;
+    private string? _latestTheme;
 
     /// <summary>The newest save, which the next one waits on before it sends.</summary>
     private Task _lastSave = Task.CompletedTask;
@@ -66,6 +77,9 @@ public sealed class ApiUserPreferenceWriter(
     {
         lock (_gate)
         {
+            _latestCulture = culture ?? _latestCulture;
+            _latestTheme = theme ?? _latestTheme;
+
             var save = SaveAfterAsync(_lastSave, culture, theme, cancellationToken);
             _lastSave = save;
             return save;
@@ -74,24 +88,68 @@ public sealed class ApiUserPreferenceWriter(
 
     private async Task SaveAfterAsync(Task previous, string? culture, string? theme, CancellationToken cancellationToken)
     {
-        // Best-effort either way: a fault, a timeout or a cancellation of the earlier save only ends the
-        // wait, and this save goes ahead.
-        await previous.WaitAsync(PreviousSaveWait, timeProvider ?? TimeProvider.System, cancellationToken)
-            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        await WaitForAsync(previous, cancellationToken);
 
-        await PutAsync(culture, theme, cancellationToken);
+        var token = await tokenStorageService.GetAccessTokenAsync();
+        if (await PutAsync(token, culture, theme, cancellationToken) is { } wait)
+        {
+            // Not awaited: the culture switch reloads the page as soon as this save returns, and a rate
+            // limit window can be a minute long.
+            _ = RetryOnceAsync(wait, token, culture, theme, cancellationToken);
+        }
     }
 
-    private async Task PutAsync(string? culture, string? theme, CancellationToken cancellationToken)
-    {
-        var token = await tokenStorageService.GetAccessTokenAsync();
+    // Best-effort either way: a fault, a timeout or a cancellation of the earlier save only ends the
+    // wait, and the next save goes ahead.
+    private ConfiguredTaskAwaitable WaitForAsync(Task previous, CancellationToken cancellationToken) =>
+        previous.WaitAsync(PreviousSaveWait, timeProvider ?? TimeProvider.System, cancellationToken)
+            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
 
+    /// <summary>
+    /// Sends a refused save once more after <paramref name="wait"/>, minus whatever a newer save has
+    /// replaced since. It keeps the bearer of the first attempt: the storage may belong to a scope that
+    /// has ended by then, and another user may have signed in on this device.
+    /// </summary>
+    private async Task RetryOnceAsync(TimeSpan wait, string? token, string? culture, string? theme, CancellationToken cancellationToken)
+    {
+        await Task.Delay(wait, timeProvider ?? TimeProvider.System, cancellationToken)
+            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            var currentCulture = string.Equals(culture, _latestCulture, StringComparison.Ordinal) ? culture : null;
+            var currentTheme = string.Equals(theme, _latestTheme, StringComparison.Ordinal) ? theme : null;
+            if (currentCulture is null && currentTheme is null)
+            {
+                return;
+            }
+
+            _lastSave = ResendAsync(_lastSave);
+
+            async Task ResendAsync(Task previous)
+            {
+                await WaitForAsync(previous, cancellationToken);
+                await PutAsync(token, currentCulture, currentTheme, cancellationToken);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Sends one save. Returns the wait the API asked for when it turned the save away for now, and
+    /// <see langword="null"/> in every other case, where sending it again would not help.
+    /// </summary>
+    private async Task<TimeSpan?> PutAsync(string? token, string? culture, string? theme, CancellationToken cancellationToken)
+    {
         // Anonymous users have no profile to persist to, and an expired token cannot acquire one: the
         // cookie is the only channel either way. IsFresh covers null and unreadable tokens too, so this
         // is also the anonymous guard.
         if (!JwtTokenInfo.IsFresh(token, JwtTokenInfo.DefaultExpirySkew, timeProvider ?? TimeProvider.System))
         {
-            return;
+            return null;
         }
 
         // Still current and already refused once. A token can be unexpired and rejected anyway (revoked
@@ -99,7 +157,7 @@ public sealed class ApiUserPreferenceWriter(
         // enough to predict this.
         if (string.Equals(token, _rejectedToken, StringComparison.Ordinal))
         {
-            return;
+            return null;
         }
 
         try
@@ -120,6 +178,12 @@ public sealed class ApiUserPreferenceWriter(
             {
                 _rejectedToken = token;
             }
+
+            if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable
+                && RetryAfterHeader.TryGetDelay(response, timeProvider ?? TimeProvider.System, out var wait))
+            {
+                return wait;
+            }
         }
         catch (HttpRequestException)
         {
@@ -129,5 +193,7 @@ public sealed class ApiUserPreferenceWriter(
         {
             // Navigation/timeout cancelled the persist; the cookie is still set.
         }
+
+        return null;
     }
 }

@@ -366,6 +366,18 @@ h1:focus:not(:focus-visible) {
         content: "An error has occurred."
     }
 
+/* ── Data grid filter box: keep it inside the window ──
+   MudBlazor opens the box at the pointer, 700px wide by inline style (hence the !important), and
+   moves it to the pointer's other side only when that side has room for its whole width. With less
+   than that on both sides it ran off the right edge. One side always has half the window, so a box
+   no wider than that always fits; the 1rem leaves room for the scrollbar. Phones show cards instead
+   of the grid. */
+@media (min-width: 960px) {
+    .filters-panel {
+        width: min(700px, calc(50vw - 1rem)) !important;
+    }
+}
+
 /* ── Snackbar: prevent clipping on narrow viewports ── */
 .mud-snackbar {
     max-width: calc(100vw - 2rem);
@@ -618,15 +630,22 @@ h1:focus:not(:focus-visible) {
 /* ── Full-bleed: break out of parent article padding ──
    Mobile: article padding is 0.5rem each side (MainLayout).
    Desktop: article padding is 2rem left / 1.5rem right.
-   Top: compensates for .content padding-top: 1.1rem. */
+   Top: compensates for .content padding-top: 1.1rem, but only when nothing is above the page. A
+   banner the layout shows first (offline, view-as, a module's content header) already sits in that
+   padding, and an upward margin would pull the page over it. */
 .mmca-full-bleed {
     overflow-x: hidden;
-    margin: -1.1rem -1rem 0;
+    margin: 0 -1rem;
+}
+
+.mmca-full-bleed:first-child {
+    margin-top: -1.1rem;
 }
 
 @media (min-width: 1024px) {
     .mmca-full-bleed {
-        margin: -1.1rem -1.5rem 0 -2rem;
+        margin-right: -1.5rem;
+        margin-left: -2rem;
     }
 }
 

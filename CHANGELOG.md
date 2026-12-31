@@ -4,6 +4,21 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+Smaller faults from the same manual test run of the Store. New API, no breaking change and no migration.
+
+### Added
+
+- **`IMediaPickerService.CapturePhotoAsync(int maxEdgePixels, CancellationToken)`** (MMCA.Common.UI, MMCA.Common.UI.Maui): the caller states the longest edge to keep, for a photo shown bigger than a profile picture. The call without a size keeps 1024 pixels.
+
+### Fixed
+
+- **A theme or language save the API turns away for now is sent once more** (`ApiUserPreferenceWriter`), after the wait its `Retry-After` names. It was dropped, so the next sign-in brought the old choice back. The caller does not wait for it, and a newer choice is never overwritten. The retry does not survive a full page load in a WebAssembly head, so a language change refused there is still lost.
+- **The change history says "System" instead of "0"** in the before and after values of `LastModifiedBy` and `DeletedBy` when no user made the change (`AuditHistoryPanel`). The recorded values stay as they are.
+- **The filter box of a data grid stays inside the window.** With less than 700 pixels on both sides of the filter button it ran off the right edge.
+- **A `.mmca-full-bleed` page no longer covers a banner above it**, such as the offline banner. It moves up into the content area's top padding only when it comes first.
+
 ## [1.362.0] - 2026-12-30
 
 Fixes from a full manual test run of the Store, most of them in the shared UI. New API, no breaking change and no migration. [UPGRADING.md](UPGRADING.md) names one line to add to a MAUI app's `index.html`.

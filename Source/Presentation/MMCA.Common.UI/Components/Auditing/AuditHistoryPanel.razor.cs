@@ -21,6 +21,11 @@ namespace MMCA.Common.UI.Components.Auditing;
 /// </remarks>
 public partial class AuditHistoryPanel : IDisposable
 {
+    /// <summary>
+    /// The value the audit stamps record when a save carried no user: the default identifier.
+    /// </summary>
+    private static readonly string SystemUserValue = string.Create(CultureInfo.InvariantCulture, $"{default(UserIdentifierType)}");
+
     private readonly List<AuditHistoryEntryDTO> _entries = [];
     private CancellationTokenSource? _fetchCts;
     private int _generation;
@@ -233,5 +238,15 @@ public partial class AuditHistoryPanel : IDisposable
         }
 
         return PropertyLabel?.Invoke(name) ?? name;
+    }
+
+    // A save without a user (a background service, the system) stamps the default id, so "0" in a
+    // who-did-it column names nobody: say "System", as the "Changed by" column does. Every other
+    // value is shown as it was recorded.
+    private string? ValueText(AuditHistoryEntryDTO entry, string? value)
+    {
+        var namesUser = string.Equals(entry.PropertyName, "LastModifiedBy", StringComparison.Ordinal)
+            || string.Equals(entry.PropertyName, "DeletedBy", StringComparison.Ordinal);
+        return namesUser && string.Equals(value, SystemUserValue, StringComparison.Ordinal) ? L["AuditHistory.System"] : value;
     }
 }

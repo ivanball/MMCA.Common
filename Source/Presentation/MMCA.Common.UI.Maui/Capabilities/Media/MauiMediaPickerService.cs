@@ -18,6 +18,7 @@ namespace MMCA.Common.UI.Maui.Capabilities.Media;
 /// </summary>
 public sealed class MauiMediaPickerService : IMediaPickerService
 {
+    /// <summary>The longest edge of a photo when the caller names none: enough for a profile picture.</summary>
     private const int MaxPhotoDimension = 1024;
     private const int PhotoQuality = 85;
 
@@ -38,7 +39,7 @@ public sealed class MauiMediaPickerService : IMediaPickerService
 #if ANDROID
         PickOriginalAsync(() => MediaPicker.Default.PickPhotoAsync(), cancellationToken);
 #else
-        PickCoreAsync(() => MediaPicker.Default.PickPhotoAsync(UploadOptions()), cancellationToken);
+        PickCoreAsync(() => MediaPicker.Default.PickPhotoAsync(UploadOptions(MaxPhotoDimension)), cancellationToken);
 #endif
 #pragma warning restore CS0618
 
@@ -48,11 +49,19 @@ public sealed class MauiMediaPickerService : IMediaPickerService
     /// the camera intent also surfaces as <see langword="null"/> rather than a throw.
     /// </remarks>
     public Task<PickedMedia?> CapturePhotoAsync(CancellationToken cancellationToken = default) =>
-        PickCoreAsync(
+        CapturePhotoAsync(MaxPhotoDimension, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<PickedMedia?> CapturePhotoAsync(int maxEdgePixels, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxEdgePixels);
+
+        return PickCoreAsync(
             () => MediaPicker.Default.IsCaptureSupported
-                ? MediaPicker.Default.CapturePhotoAsync(UploadOptions())
+                ? MediaPicker.Default.CapturePhotoAsync(UploadOptions(maxEdgePixels))
                 : Task.FromResult<FileResult?>(null),
             cancellationToken);
+    }
 
     /// <summary>
     /// The platform resize (every capture, and a pick off Android). Rotation is applied to the pixels because the metadata that records the
@@ -60,10 +69,10 @@ public sealed class MauiMediaPickerService : IMediaPickerService
     /// returns the original file when it cannot process one, so a caller with a size limit still
     /// has to check it.
     /// </summary>
-    private static MediaPickerOptions UploadOptions() => new()
+    private static MediaPickerOptions UploadOptions(int maxEdgePixels) => new()
     {
-        MaximumWidth = MaxPhotoDimension,
-        MaximumHeight = MaxPhotoDimension,
+        MaximumWidth = maxEdgePixels,
+        MaximumHeight = maxEdgePixels,
         CompressionQuality = PhotoQuality,
         RotateImage = true,
         PreserveMetaData = false,
