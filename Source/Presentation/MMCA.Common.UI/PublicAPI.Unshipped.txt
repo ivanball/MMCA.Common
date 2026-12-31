@@ -1,2 +1,1 @@
 #nullable enable
-MMCA.Common.UI.Services.Capabilities.Media.IMediaPickerService.CapturePhotoAsync(int maxEdgePixels, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.UI.Services.Capabilities.Media.PickedMedia?>!
