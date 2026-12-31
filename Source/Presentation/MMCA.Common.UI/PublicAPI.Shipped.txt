@@ -1617,6 +1617,7 @@ MMCA.Common.UI.Services.Capabilities.Media.IBarcodeScannerService.ScanAsync(Syst
 MMCA.Common.UI.Services.Capabilities.Media.IBarcodeScannerService.ScanContinuouslyAsync(System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.Task<string?>!>! onScanned, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 MMCA.Common.UI.Services.Capabilities.Media.IMediaPickerService
 MMCA.Common.UI.Services.Capabilities.Media.IMediaPickerService.CapturePhotoAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.UI.Services.Capabilities.Media.PickedMedia?>!
+MMCA.Common.UI.Services.Capabilities.Media.IMediaPickerService.CapturePhotoAsync(int maxEdgePixels, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<MMCA.Common.UI.Services.Capabilities.Media.PickedMedia?>!
 MMCA.Common.UI.Services.Capabilities.Media.IMediaPickerService.IsSupported.get -> bool
 MMCA.Common.UI.Services.Capabilities.Media.IMediaPickerService.PickPhotoAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<MMCA.Common.UI.Services.Capabilities.Media.PickedMedia?>!
 MMCA.Common.UI.Services.Capabilities.Media.ISpeechToTextService
