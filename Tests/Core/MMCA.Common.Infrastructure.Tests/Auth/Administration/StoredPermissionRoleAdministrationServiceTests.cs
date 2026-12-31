@@ -1,7 +1,9 @@
 using AwesomeAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth.Permissions;
 using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Domain.Auth;
 using MMCA.Common.Infrastructure.Auth.Administration;
 using MMCA.Common.Shared.Abstractions;
@@ -27,12 +29,14 @@ public sealed class StoredPermissionRoleAdministrationServiceTests
     private const string Manage = "sessions:manage";
     private const string Read = "sessions:read";
     private const string Export = "reports:export";
+    private const UserIdentifierType OperatorId = 7151;
 
     private readonly FakeGrantStore _store = new();
     private readonly FakeGrantCache _cache = new();
     private readonly Mock<IPermissionGrantCacheInvalidator> _invalidator = new();
     private readonly Mock<IDbContextFactory> _dbContextFactory = new();
     private readonly Mock<IDistributedLock> _lock = new();
+    private readonly Mock<IAuditTrailWriter> _trail = new();
     private int _transactions;
 
     public StoredPermissionRoleAdministrationServiceTests()
@@ -485,6 +489,41 @@ public sealed class StoredPermissionRoleAdministrationServiceTests
         (await _store.GetPermissionsAsync("Auditor")).Should().BeEmpty();
     }
 
+    // Decision 5 of Store run 7: a removed row took its own stamps with it, so nothing said who removed it.
+    [Fact]
+    public async Task SetStoredPermissionsAsync_RecordsEachRemoval_WithTheOperator_AndNoAddition()
+    {
+        await _store.GrantAsync("Member", Read);
+        await _store.GrantAsync("Member", Export);
+        var sut = CreateService(
+            compiled: new PermissionRegistryBuilder().Grant("Manager", Manage, Read, Export),
+            knownRoles: ["Member"]);
+
+        (await sut.SetStoredPermissionsAsync("member", [Manage, Read])).IsSuccess.Should().BeTrue();
+
+        _trail.Verify(
+            trail => trail.RecordWithNoteAsync(
+                typeof(PermissionGrant).FullName!, "Member", "Deleted", OperatorId, "Permission", Export, It.IsAny<CancellationToken>()),
+            Times.Once);
+        _trail.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task SetStoredPermissionsAsync_WhenTheTrailIsOff_StillRemoves()
+    {
+        _trail
+            .Setup(trail => trail.RecordWithNoteAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<UserIdentifierType?>(),
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        await _store.GrantAsync("Auditor", Read);
+        var sut = CreateService(compiled: new PermissionRegistryBuilder().Grant("Manager", Manage, Read));
+
+        (await sut.SetStoredPermissionsAsync("Auditor", [])).IsSuccess.Should().BeTrue();
+
+        (await _store.GetPermissionsAsync("Auditor")).Should().BeEmpty();
+    }
+
     private StoredPermissionRoleAdministrationService CreateService(
         PermissionRegistryBuilder compiled,
         IReadOnlyList<string>? knownRoles = null,
@@ -499,7 +538,12 @@ public sealed class StoredPermissionRoleAdministrationServiceTests
             _cache,
             _invalidator.Object,
             Options.Create(new PermissionGrantSettings { KnownRoles = knownRoles ?? [] }),
-            new PermissionRoleEditUnit(_dbContextFactory.Object, _lock.Object));
+            new PermissionRoleEditUnit(
+                _dbContextFactory.Object,
+                _lock.Object,
+                _trail.Object,
+                Mock.Of<ICurrentUserService>(user => user.UserId == OperatorId),
+                NullLogger<PermissionRoleEditUnit>.Instance));
     }
 
     /// <summary>

@@ -33,6 +33,13 @@ public partial class RemoveTwoFactorButton
     [EditorRequired]
     public UserIdentifierType UserId { get; set; }
 
+    /// <summary>
+    /// Whether the account has a second factor, when the page knows. <see langword="false"/> hides the
+    /// control, which could only be refused; <see langword="null"/> (the default) keeps offering it.
+    /// </summary>
+    [Parameter]
+    public bool? IsTwoFactorEnabled { get; set; }
+
     /// <summary>Raised after the second factor was removed, for a page that shows whether one is on.</summary>
     [Parameter]
     public EventCallback OnRemoved { get; set; }

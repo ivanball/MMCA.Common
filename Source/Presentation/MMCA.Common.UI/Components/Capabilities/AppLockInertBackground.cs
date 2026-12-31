@@ -7,9 +7,9 @@ namespace MMCA.Common.UI.Components.Capabilities;
 /// <summary>
 /// The JS half of <see cref="BiometricGate"/>'s background lock: the
 /// <c>_content/MMCA.Common.UI/app-lock.js</c> module, which sets the <c>inert</c> attribute on every
-/// element outside the overlay while the app is locked and removes it on unlock. Every call is best
-/// effort: a torn-down circuit or a refused call leaves the focus trap as the only boundary, which is
-/// what the gate had before.
+/// element outside the overlay while the app is locked and removes it on unlock. No call throws: a
+/// refused or failed one leaves the focus trap as the only boundary, so <see cref="ApplyAsync"/> says so
+/// and the gate tries again for as long as it is locked.
 /// </summary>
 /// <param name="js">The gate's JS runtime.</param>
 internal sealed class AppLockInertBackground(IJSRuntime js) : IAsyncDisposable
@@ -24,8 +24,11 @@ internal sealed class AppLockInertBackground(IJSRuntime js) : IAsyncDisposable
 
     /// <summary>Makes everything outside <paramref name="lockRoot"/> inert.</summary>
     /// <param name="lockRoot">The element that wraps the overlay.</param>
-    /// <returns>A task that completes when the attempt is over, whatever its outcome.</returns>
-    public async Task ApplyAsync(ElementReference lockRoot)
+    /// <returns>
+    /// The failure when the browser refused the call or the script did not load, so the caller can retry;
+    /// <see langword="null"/> when it was applied or nothing is left to apply it to.
+    /// </returns>
+    public async Task<JSException?> ApplyAsync(ElementReference lockRoot)
     {
         try
         {
@@ -37,10 +40,12 @@ internal sealed class AppLockInertBackground(IJSRuntime js) : IAsyncDisposable
         {
             // Circuit gone; nothing to mark.
         }
-        catch (JSException)
+        catch (JSException ex)
         {
-            // The browser refused the call; the focus trap still holds Tab inside the panel.
+            return ex;
         }
+
+        return null;
     }
 
     /// <summary>Removes the inert attribute this helper set, if it set any.</summary>

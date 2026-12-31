@@ -45,7 +45,8 @@ internal sealed class PostSignInNavigator(
             return;
         }
 
-        navigation.NavigateTo(destination, forceLoad: true);
+        // Replaced, so Back from the first signed-in page does not show the sign-in form again.
+        navigation.NavigateTo(destination, forceLoad: true, replace: true);
     }
 
     private async Task<UserPreferences> ReadAsync()

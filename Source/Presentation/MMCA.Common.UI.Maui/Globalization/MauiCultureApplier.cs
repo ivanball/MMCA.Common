@@ -41,7 +41,8 @@ public sealed class MauiCultureApplier(NavigationManager navigation) : ICultureA
 
         // Always: the caller (the login page included) leaves the whole navigation to this applier.
         var target = string.IsNullOrWhiteSpace(returnPath) ? "/" : returnPath;
-        navigation.NavigateTo(target, forceLoad: true);
+        // Replaced, like the web applier: the entry left behind is the same page or a sign-in page.
+        navigation.NavigateTo(target, forceLoad: true, replace: true);
 
         return Task.CompletedTask;
     }

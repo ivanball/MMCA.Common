@@ -89,6 +89,7 @@ public sealed class LoginFailingPreferenceReadTests : BunitTestBase
     {
         cut.WaitForAssertion(() => new Uri(Navigation.Uri).AbsolutePath.Should().Be("/orders"));
         Navigation.History.First().Options.ForceLoad.Should().BeTrue("every component re-reads the new auth state");
+        Navigation.History.First().Options.ReplaceHistoryEntry.Should().BeTrue("Back must not show the sign-in form again");
         cut.FindAll("[role='alert']").Should().BeEmpty("the user is signed in; preferences are best effort");
     }
 }

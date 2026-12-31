@@ -30,6 +30,7 @@ public partial class AuditHistoryPanel : IDisposable
     private bool _firstPageEmpty;
     private bool _isLoading;
     private bool _disposed;
+    private string? _loadedVersion;
 
     [Inject] private IStringLocalizer<SharedResource> L { get; set; } = default!;
 
@@ -56,6 +57,14 @@ public partial class AuditHistoryPanel : IDisposable
 
     /// <summary>Gets or sets the time zone the change times are shown in; <see langword="null"/> shows UTC.</summary>
     [Parameter] public TimeZoneInfo? DisplayTimeZone { get; set; }
+
+    /// <summary>
+    /// Gets or sets the version of the entity the page shows (its row version as text, for example).
+    /// When it changes while the panel is on screen the history is fetched again, so a change made by
+    /// a button on the same page appears without reopening it. <see langword="null"/> (the default)
+    /// never triggers a fetch, and neither does the same value again, however often the page re-renders.
+    /// </summary>
+    [Parameter] public string? EntityVersion { get; set; }
 
     /// <summary>
     /// Clears the rows, cancels any fetch in flight and fetches page 1 again. A response for the
@@ -108,8 +117,25 @@ public partial class AuditHistoryPanel : IDisposable
 
     /// <inheritdoc />
     /// <remarks>A missing <see cref="FetchPage"/> fetches nothing here; <see cref="OnParametersSet"/> reports it.</remarks>
-    protected override Task OnInitializedAsync() =>
-        RendererInfo.IsInteractive && FetchPage is not null ? LoadPageAsync(1) : Task.CompletedTask;
+    protected override Task OnInitializedAsync()
+    {
+        _loadedVersion = EntityVersion;
+        return RendererInfo.IsInteractive && FetchPage is not null ? LoadPageAsync(1) : Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    protected override Task OnParametersSetAsync()
+    {
+        if (EntityVersion is null || string.Equals(EntityVersion, _loadedVersion, StringComparison.Ordinal))
+        {
+            return Task.CompletedTask;
+        }
+
+        // The first version to arrive after the panel opened is the one page 1 was fetched with.
+        var isChange = _loadedVersion is not null;
+        _loadedVersion = EntityVersion;
+        return isChange && RendererInfo.IsInteractive ? ReloadAsync() : Task.CompletedTask;
+    }
 
     private Task LoadMoreAsync() => LoadPageAsync(_loadedPage + 1);
 

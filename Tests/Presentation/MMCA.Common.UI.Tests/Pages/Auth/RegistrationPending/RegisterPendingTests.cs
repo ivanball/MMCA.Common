@@ -97,6 +97,7 @@ public sealed class RegisterPendingTests : BunitTestBase
         var last = Navigation.History.First();
         new Uri(last.Uri, UriKind.RelativeOrAbsolute).ToString().Should().EndWith("/");
         last.Options.ForceLoad.Should().BeTrue("a real session reloads the app signed in");
+        last.Options.ReplaceHistoryEntry.Should().BeTrue("Back must not show the registration form to a signed-in user");
         cut.FindAll(Pending).Should().BeEmpty();
     }
 

@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.UI.Components.Auth;
@@ -35,5 +36,16 @@ public sealed class RedirectToLoginTests : BunitTestBase
         RenderUnderTest<RedirectToLogin>(_ => { });
 
         nav.Uri.Should().Be("http://localhost/login?returnUrl=" + Uri.EscapeDataString("/events/5"));
+    }
+
+    [Fact]
+    public void TheRefusedPage_LeavesNoHistoryEntry_SoBackDoesNotRedirectAgain()
+    {
+        var nav = (BunitNavigationManager)Services.GetRequiredService<NavigationManager>();
+        nav.NavigateTo("/events/5");
+
+        RenderUnderTest<RedirectToLogin>(_ => { });
+
+        nav.History.First().Options.ReplaceHistoryEntry.Should().BeTrue();
     }
 }

@@ -96,11 +96,15 @@ internal sealed partial class RedisDistributedLock(
         RedisOutageGuard guard,
         RedisKey key,
         RedisValue token,
-        ILogger logger) : IAsyncDisposable
+        ILogger logger) : ILapsingLockHandle
     {
         private int _released;
 
-        public async ValueTask DisposeAsync()
+        public ValueTask DisposeAsync() => ReleaseAsync(expiryExpected: false);
+
+        public ValueTask ReleaseAfterExpectedExpiryAsync() => ReleaseAsync(expiryExpected: true);
+
+        private async ValueTask ReleaseAsync(bool expiryExpected)
         {
             if (Interlocked.Exchange(ref _released, 1) != 0)
             {
@@ -120,7 +124,8 @@ internal sealed partial class RedisDistributedLock(
 
                 // 0 means the key was gone or held by someone else, i.e. this holder's TTL lapsed
                 // mid-section. Nothing to release, but worth surfacing: the section was not exclusive.
-                if ((long)result == 0)
+                // A holder that keeps the lock for its whole TTL on purpose says so and is not reported.
+                if ((long)result == 0 && !expiryExpected)
                 {
                     LogLockAlreadyExpired(logger, key.ToString());
                 }

@@ -64,6 +64,42 @@ public sealed class AuditHistoryPanelTests : BunitTestBase
         cut.WaitForAssertion(() => _calls.Should().Equal((1, 20)));
     }
 
+    // A change made on the same page (Store run 7 D17)
+    [Fact]
+    public async Task AnotherEntityVersion_FetchesTheHistoryAgain()
+    {
+        var cut = RenderPanel(Serve([Entry(1)]), p => p.Add(c => c.EntityVersion, "v1"));
+        await cut.WaitForAssertionAsync(() => _calls.Should().HaveCount(1));
+
+        cut.Render(p => p.Add(c => c.EntityVersion, "v2"));
+
+        await cut.WaitForAssertionAsync(() => _calls.Should().Equal((1, 20), (1, 20)));
+    }
+
+    [Fact]
+    public async Task TheSameEntityVersion_DoesNotFetchAgain()
+    {
+        var cut = RenderPanel(Serve([Entry(1)]), p => p.Add(c => c.EntityVersion, "v1"));
+        await cut.WaitForAssertionAsync(() => _calls.Should().HaveCount(1));
+
+        cut.Render(p => p.Add(c => c.EntityVersion, "v1"));
+
+        _calls.Should().ContainSingle("a page that polls its entity re-renders far more often than the entity changes");
+    }
+
+    [Fact]
+    public async Task TheFirstEntityVersionToArrive_IsTheOneAlreadyFetched()
+    {
+        var cut = RenderPanel(Serve([Entry(1)]));
+        await cut.WaitForAssertionAsync(() => _calls.Should().HaveCount(1));
+
+        cut.Render(p => p.Add(c => c.EntityVersion, "v1"));
+        _calls.Should().ContainSingle();
+
+        cut.Render(p => p.Add(c => c.EntityVersion, "v2"));
+        await cut.WaitForAssertionAsync(() => _calls.Should().HaveCount(2));
+    }
+
     // Rows (rule 6)
     [Fact]
     public void RendersOneRowPerEntryInReceivedOrder()

@@ -62,8 +62,8 @@ export function sessionRemoveByPrefix(prefix) {
 
 // ── History helpers ─────────────────────────────────────────────────────────
 
-// Used by MauiBackNavigationBridge: attempt to go back inside the WebView's
-// own history stack. Resolves { handled, atRoot } so the MAUI host can decide
+// Used by MauiBackNavigationBridge: close what is open on top of the page, or else
+// attempt to go back inside the WebView's own history stack. Resolves { handled, atRoot } so the MAUI host can decide
 // whether to bubble the back gesture (e.g. exit the app on Android root).
 //
 // history.length cannot tell: it counts FORWARD entries too, so after a deep-link
@@ -74,13 +74,17 @@ export function sessionRemoveByPrefix(prefix) {
 // the first entry history.back() does nothing and the wait times out.
 const backTraversalTimeoutMs = 400;
 
-export function tryGoBack() {
+export async function tryGoBack() {
+    if (await closeTopLayer()) {
+        return { handled: true, atRoot: false };
+    }
+
     try {
         if ((window.history.length || 0) <= 1) {
-            return Promise.resolve({ handled: false, atRoot: true });
+            return { handled: false, atRoot: true };
         }
 
-        return new Promise(resolve => {
+        return await new Promise(resolve => {
             let settled = false;
             const finish = result => {
                 if (settled) {
@@ -97,6 +101,94 @@ export function tryGoBack() {
             window.history.back();
         });
     } catch {
-        return Promise.resolve({ handled: false, atRoot: true });
+        return { handled: false, atRoot: true };
     }
+}
+
+// ── Open layers ─────────────────────────────────────────────────────────────
+
+// What the user sees as "the thing on top", topmost kind first. Back closes one of them before it
+// leaves the page, as it does everywhere else on Android; leaving first dropped the page under an open
+// dialog or date picker, and a drawer stayed open over the page Back returned to.
+const layers = [
+    { open: '.mud-popover-open:not(.mud-tooltip)', overlay: '.mud-overlay-popover' },
+    { open: '.mud-dialog-container', overlay: '.mud-overlay-dialog' },
+    { open: '.mud-drawer-temporary.mud-drawer--open, .mud-drawer-overlay--open', overlay: '.mud-overlay-drawer, .mud-drawer-overlay--open' },
+    { open: '.nav-toggler:checked', overlay: '.nav-backdrop' },
+];
+
+const layerCloseTimeoutMs = 300;
+
+async function closeTopLayer() {
+    try {
+        // The app lock is not a layer to close, and nothing behind it may change while it is up.
+        if (document.querySelector('.mmca-app-lock-root')) {
+            return false;
+        }
+
+        for (const layer of layers) {
+            const open = visible(layer.open);
+            if (open.length === 0) {
+                continue;
+            }
+
+            // Escape first, because it hands focus back to the control that opened the layer; then a tap
+            // beside it, for a layer that does not listen to the keyboard. One that closes on neither
+            // (a dialog that insists on an answer) does not hold Back: it goes on to the history.
+            const top = open[open.length - 1];
+            pressEscape(top);
+            if (await hasClosed(layer, open.length)) {
+                return true;
+            }
+
+            tapBeside(layer);
+            return await hasClosed(layer, open.length);
+        }
+    } catch {
+        // Fall through to the history.
+    }
+
+    return false;
+}
+
+function visible(selector) {
+    return Array.from(document.querySelectorAll(selector)).filter(e => e.getClientRects().length > 0);
+}
+
+function pressEscape(layer) {
+    // A select list or a menu opens beside its control, which keeps the focus; a dialog or a drawer
+    // takes it. With the focus somewhere else the layer itself is told.
+    const focused = document.activeElement;
+    const target = focused && focused !== document.body ? focused : (layer.querySelector('.mud-dialog') || layer);
+    for (const type of ['keydown', 'keyup']) {
+        target.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+    }
+}
+
+function tapBeside(layer) {
+    const overlays = visible(layer.overlay);
+    const overlay = overlays[overlays.length - 1];
+    if (!overlay) {
+        return;
+    }
+
+    // A modal overlay listens to its own click. The others let the pointer through and are found by its
+    // position instead, so the corner of the overlay is what gets tapped.
+    const box = overlay.getBoundingClientRect();
+    const at = { clientX: box.left + 1, clientY: box.top + 1, bubbles: true, cancelable: true };
+    overlay.dispatchEvent(new PointerEvent('pointerdown', at));
+    overlay.dispatchEvent(new PointerEvent('pointerup', at));
+    overlay.dispatchEvent(new MouseEvent('click', at));
+}
+
+async function hasClosed(layer, before) {
+    const until = performance.now() + layerCloseTimeoutMs;
+    while (performance.now() < until) {
+        await new Promise(resolve => setTimeout(resolve, 20));
+        if (visible(layer.open).length < before) {
+            return true;
+        }
+    }
+
+    return false;
 }

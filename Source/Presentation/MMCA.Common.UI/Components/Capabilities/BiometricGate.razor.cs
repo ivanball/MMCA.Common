@@ -25,8 +25,13 @@ public partial class BiometricGate
     [Parameter]
     public TimeSpan ReLockAfter { get; set; } = TimeSpan.FromSeconds(30);
 
+    // Short enough that a script the first load missed is tried again before anyone explores the page
+    // behind the overlay, long enough not to hammer a WebView that cannot serve it.
+    private static readonly TimeSpan InertRetryInterval = TimeSpan.FromSeconds(1);
+
     private bool _locked;
     private bool _subscribed;
+    private bool _disposed;
     private MudButton? _unlockButton;
     private ElementReference _lockRoot;
     private AppLockInertBackground? _inertBackground;
@@ -59,7 +64,7 @@ public partial class BiometricGate
         if (_inertPending && _locked)
         {
             _inertPending = false;
-            await InertBackground.ApplyAsync(_lockRoot);
+            await ApplyInertAsync();
 
             // An unlock that landed while the call was in flight found nothing applied to release.
             if (!_locked)
@@ -92,6 +97,7 @@ public partial class BiometricGate
     /// <param name="disposing">Whether managed state is being released.</param>
     protected virtual void Dispose(bool disposing)
     {
+        _disposed = true;
         if (!disposing || !_subscribed)
         {
             return;
@@ -235,6 +241,30 @@ public partial class BiometricGate
 #pragma warning disable BL0012 // UnlockAsync also runs from OnAfterRenderAsync and ReLockAsync, where nothing re-renders automatically
         StateHasChanged();
 #pragma warning restore BL0012
+    }
+
+    /// <summary>
+    /// Makes the page behind the overlay inert, and keeps trying while the app stays locked: until it
+    /// succeeds a screen reader, or a tap beside the panel, still reaches the signed-in page.
+    /// </summary>
+    private async Task ApplyInertAsync()
+    {
+        var reported = false;
+        while (_locked && !_disposed)
+        {
+            if (await InertBackground.ApplyAsync(_lockRoot) is not { } failure)
+            {
+                return;
+            }
+
+            if (!reported)
+            {
+                reported = true;
+                Logger.LogWarning(failure, "The page behind the app lock could not be made inert; retrying while the app is locked.");
+            }
+
+            await Task.Delay(InertRetryInterval, Clock);
+        }
     }
 
     /// <summary>

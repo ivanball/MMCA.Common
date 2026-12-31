@@ -1,6 +1,6 @@
 @* "Remove second factor" for an administrator's user page: for a person who lost both their phone and their
    recovery codes. Renders nothing unless the signed-in principal holds users:manage, is not viewing as
-   someone, and is not the account itself. The endpoint requires the note on how the person was identified
+   someone, and is not the account itself, and not when the page says the account has no second factor. The endpoint requires the note on how the person was identified
    (10 to 500 characters) and keeps it on the account's audit trail. *@
 
 @if (_canRemove)
@@ -10,12 +10,13 @@
         <MudAlert Severity="_outcomeSeverity" Dense="true" Class="mb-2" role="status">@_outcome</MudAlert>
     }
 
-    @if (!_open)
+    @* The outcome above stays readable when the page reloads the account after a removal. *@
+    @if (IsTwoFactorEnabled != false && !_open)
     {
         <MudButton Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Outlined.PhonelinkErase"
                    Class="mmca-remove-two-factor-button" OnClick="Open">@L["Auth.RemoveTwoFactor.Button"]</MudButton>
     }
-    else
+    else if (IsTwoFactorEnabled != false)
     {
         <MudPaper Class="pa-3 mmca-remove-two-factor-form" Elevation="1">
             <MudText Typo="Typo.body2" Class="mb-2">@L["Auth.RemoveTwoFactor.Explanation"]</MudText>

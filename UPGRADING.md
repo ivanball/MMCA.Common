@@ -32,6 +32,15 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [Unreleased]
+
+No migration. Two things to do, both small.
+
+- **A MAUI app adds one script to its `wwwroot/index.html`**, right after `blazor.webview.js`: `<script src="_content/MMCA.Common.UI/start-watchdog.js"></script>`. Without it the app keeps its old behaviour, a loading placeholder that sometimes stays for good.
+- **A state field built on `MudSelect`** moves to `UsStateSelect` (`MMCA.Common.UI.Components.Forms`), with `@bind-Value`, `Label`, `Required` and `RequiredError` as before. Its input now shows the state's name, so a test that read the name from the field's markup reads the input's value.
+
+Tests that assert on the history of a sign-in see one entry less, because it is replaced now.
+
 ## [1.361.0] - 2026-12-30
 
 No migration, and nothing to do for most apps.

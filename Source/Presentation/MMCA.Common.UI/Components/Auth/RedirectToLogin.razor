@@ -15,7 +15,9 @@
         }
 
         var current = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
-        Navigation.NavigateTo(LoginPathFor(current), forceLoad: true);
+        // Replaced: the refused page comes back through returnUrl after the sign-in, and an entry left
+        // here would send Back from the login page straight into this redirect again.
+        Navigation.NavigateTo(LoginPathFor(current), forceLoad: true, replace: true);
     }
 
     /// <summary>

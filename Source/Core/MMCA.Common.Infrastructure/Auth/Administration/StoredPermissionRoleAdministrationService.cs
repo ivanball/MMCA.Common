@@ -61,7 +61,7 @@ namespace MMCA.Common.Infrastructure.Auth.Administration;
 /// <param name="cache">The cached stored grants, subtracted to report the compiled half alone.</param>
 /// <param name="invalidator">Reloads the cached snapshot after an edit.</param>
 /// <param name="settings">Bound settings, supplying the configured role list.</param>
-/// <param name="editUnit">Runs each set exclusively per role and as one transaction.</param>
+/// <param name="editUnit">Runs each set exclusively per role and as one transaction, and records its removals.</param>
 internal sealed class StoredPermissionRoleAdministrationService(
     IPermissionRegistry registry,
     IPermissionCatalog catalog,
@@ -238,6 +238,8 @@ internal sealed class StoredPermissionRoleAdministrationService(
             {
                 return Result.Failure<RolePermissionsResponse>(revoked.Errors);
             }
+
+            await editUnit.RecordRemovalAsync(canonicalRole, permission, cancellationToken).ConfigureAwait(false);
         }
 
         IReadOnlyList<string> stored = [.. desired.Order(StringComparer.Ordinal)];

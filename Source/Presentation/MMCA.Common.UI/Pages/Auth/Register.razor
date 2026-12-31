@@ -60,6 +60,8 @@
         }
         else
         {
+            @* Submit stays disabled until the page is interactive: before that the browser would post the
+               raw form, which no endpoint accepts (HTTP 400). *@
             <EditForm Model="_model" OnValidSubmit="HandleRegisterAsync">
                 <LocalizedDataAnnotationsValidator />
                 <MudCardContent Class="pa-6">
@@ -171,7 +173,7 @@
                 </MudCardContent>
                 <MudCardActions Class="d-flex flex-column pa-6 pt-2 mmca-auth-actions">
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
-                               Disabled="@(_isLoading || (RequiresTerms && !_model.AcceptedTerms))" ButtonType="ButtonType.Submit" Size="Size.Large"
+                               Disabled="@(!RendererInfo.IsInteractive || _isLoading || (RequiresTerms && !_model.AcceptedTerms))" ButtonType="ButtonType.Submit" Size="Size.Large"
                                aria-busy="@(_isLoading ? "true" : "false")">
                         @if (_isLoading)
                         {
@@ -287,8 +289,9 @@
                 return;
             }
 
-            // A session is open: land where sign-in would have (the sanitised return address).
-            Navigation.NavigateTo(SafeReturnUrl, forceLoad: true);
+            // A session is open: land where sign-in would have (the sanitised return address), and
+            // replace this entry so Back does not show the registration form to a signed-in user.
+            Navigation.NavigateTo(SafeReturnUrl, forceLoad: true, replace: true);
         }
         catch (OperationCanceledException) when (_disposed)
         {
