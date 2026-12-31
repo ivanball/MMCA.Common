@@ -48,7 +48,8 @@ public sealed class PermissionGrant
 
     /// <summary>
     /// Gets the UTC instant the grant was created. Kept on the row itself: the grant is not an
-    /// <c>IAuditedEntity</c>, so the change-history trail does not record it.
+    /// <c>IAuditedEntity</c>, so the change-history trail does not record it by itself. Removing a grant
+    /// takes this stamp with it, which is why the role administration records each removal there.
     /// </summary>
     public required DateTime GrantedAt { get; init; }
 

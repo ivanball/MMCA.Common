@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MMCA.Common.Infrastructure.Concurrency;
 using Moq;
@@ -37,6 +38,40 @@ public sealed class RedisDistributedLockTests
             .ReturnsAsync(RedisResult.Create((RedisValue)1));
 
         _sut = new RedisDistributedLock(_multiplexer.Object, NullLogger<RedisDistributedLock>.Instance);
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public async Task Release_OfAnExpiredLock_IsReported_UnlessTheHolderExpectedIt(bool expected, int warnings)
+    {
+        SetupAcquire(true);
+        _database
+            .Setup(x => x.ScriptEvaluateAsync(It.IsAny<string>(), It.IsAny<RedisKey[]>(), It.IsAny<RedisValue[]>(), It.IsAny<CommandFlags>()))
+            .ReturnsAsync(RedisResult.Create((RedisValue)0));
+        var logs = new CountingLogger();
+        var sut = new RedisDistributedLock(_multiplexer.Object, logs);
+        var handle = (ILapsingLockHandle)(await sut.TryAcquireAsync(Key, Ttl, TimeSpan.Zero, TestContext.Current.CancellationToken))!;
+
+        await (expected ? handle.ReleaseAfterExpectedExpiryAsync() : handle.DisposeAsync());
+
+        logs.Count.Should().Be(warnings);
+        _database.Verify(
+            x => x.ScriptEvaluateAsync(It.IsAny<string>(), It.IsAny<RedisKey[]>(), It.IsAny<RedisValue[]>(), It.IsAny<CommandFlags>()),
+            Times.Once,
+            "a turn that has not expired yet is still handed back");
+    }
+
+    private sealed class CountingLogger : ILogger<RedisDistributedLock>
+    {
+        public int Count { get; private set; }
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) => Count++;
     }
 
     private void SetupAcquire(params bool[] results)

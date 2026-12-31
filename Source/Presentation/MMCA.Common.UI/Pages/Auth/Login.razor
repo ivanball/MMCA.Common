@@ -38,6 +38,8 @@
     </div>
 
     <MudCard Elevation="1">
+        @* Submit stays disabled until the page is interactive: before that the browser would post the raw
+           form, which no endpoint accepts (HTTP 400). *@
         <EditForm Model="_model" OnValidSubmit="HandleLoginAsync">
             <LocalizedDataAnnotationsValidator />
             <MudCardContent Class="pa-6">
@@ -134,7 +136,7 @@
                    one of the two this attribute accepts. Same treatment on every submit button in
                    the shared auth pages. *@
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
-                           Disabled="@_isLoading" ButtonType="ButtonType.Submit" Size="Size.Large"
+                           Disabled="@(_isLoading || !RendererInfo.IsInteractive)" ButtonType="ButtonType.Submit" Size="Size.Large"
                            aria-busy="@(_isLoading ? "true" : "false")"
                            aria-label="@(_awaitingSecondFactor ? L["Auth.Login.SecondFactor.Verify"] : L["Auth.Login.SignIn.Aria"])">
                     @if (_isLoading)

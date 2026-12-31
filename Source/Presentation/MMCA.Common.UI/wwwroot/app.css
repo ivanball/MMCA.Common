@@ -71,6 +71,8 @@
     --mmca-primary: #1565C0;
     --mmca-primary-dark: #0D47A1;
     --mmca-primary-light: #42A5F5;
+    /* Placeholder text over the field: 6.0:1 on the light Surface and 6.5:1 on the dark one. */
+    --mmca-placeholder-opacity: .7;
     --mmca-secondary: #00796B;
     --mmca-secondary-dark: #00695C;
 
@@ -202,6 +204,21 @@ html, body {
    under the WCAG AA 4.5:1 floor; it stays as the fallback for a page with no MudThemeProvider. */
 a {
     color: var(--mud-palette-primary, var(--mmca-primary));
+}
+
+/* Placeholder text at MudBlazor's opacity (.42) is about 2.6:1 on the field in both themes, and it is
+   often the only hint of what a search or filter box takes (WCAG 1.4.3 asks 4.5:1). The same rules at
+   a higher opacity: still lighter than typed text, and readable. */
+.mud-input > input.mud-input-root::placeholder,
+.mud-input > textarea.mud-input-root::placeholder,
+div.mud-input-slot.mud-input-root::placeholder {
+    opacity: var(--mmca-placeholder-opacity);
+}
+
+/* The number beside a sorted column's arrow says which column sorts first; MudBlazor paints it in the
+   disabled text colour, which no theme has to keep readable. */
+.mud-sort-index.mud-text-disabled {
+    color: var(--mud-palette-text-secondary);
 }
 
 /* Keyboard focus needs a visible indicator on every link (WCAG 2.4.7). MudBlazor ships

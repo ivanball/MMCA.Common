@@ -1,0 +1,19 @@
+@using MMCA.Common.Shared.ValueObjects.Contact
+
+@* The picker over the USPS regions: it shows the names and binds the two-letter code. The wrapper is where
+   us-state-select.js listens, ahead of MudSelect: MudSelect compares one typed letter at a time with the
+   codes, so typing "Texas" selected South Carolina and nothing said so. Its other keys, the mouse and a
+   tap stay MudSelect's own.
+   ToStringFunc also keeps one input element for the field's whole life: without it MudSelect replaces the
+   input when the first value arrives, which drops the focus after the first typed letter. *@
+<div @ref="_root">
+    <MudSelect T="string" Value="Value" ValueChanged="SelectAsync" Label="@Label" Variant="Variant.Outlined"
+               Required="Required" RequiredError="@RequiredError" Disabled="Disabled" Class="@Class"
+               ToStringFunc="NameOf"
+               AnchorOrigin="Origin.BottomLeft" MaxHeight="320" @attributes="AdditionalAttributes">
+        @foreach (var region in UsPostalRegions.All)
+        {
+            <MudSelectItem T="string" Value="@region.Code">@region.Name</MudSelectItem>
+        }
+    </MudSelect>
+</div>

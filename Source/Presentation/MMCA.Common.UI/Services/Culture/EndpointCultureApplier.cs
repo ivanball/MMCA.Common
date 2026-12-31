@@ -27,7 +27,9 @@ public sealed class EndpointCultureApplier(NavigationManager navigation) : ICult
 
         // The endpoint validates the culture against the allowlist and ignores anything else, so an
         // unsupported value lands the user back on the same page unchanged rather than failing.
-        navigation.NavigateTo(url, forceLoad: true);
+        // Replaced: a switch lands on the page it started from (or leaves a sign-in page), so the old
+        // entry would only make Back appear to do nothing or show the sign-in form again.
+        navigation.NavigateTo(url, forceLoad: true, replace: true);
         return Task.CompletedTask;
     }
 }

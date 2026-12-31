@@ -3,7 +3,7 @@ using MMCA.Common.UI.Theme;
 using MudBlazor;
 using MudBlazor.Utilities;
 
-namespace MMCA.Common.UI.Tests.Theme;
+namespace MMCA.Common.UI.Tests.Theme.Contrast;
 
 /// <summary>
 /// The message text of a text (default-variant) alert in the DARK palette (X-02, local test run 12,

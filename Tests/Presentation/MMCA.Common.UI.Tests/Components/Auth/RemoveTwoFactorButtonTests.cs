@@ -85,6 +85,20 @@ public sealed class RemoveTwoFactorButtonTests : BunitTestBase
         cut.Markup.Trim().Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(null, 1)]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void TheButton_IsNotOfferedForAnAccountKnownToHaveNoSecondFactor(bool? enabled, int buttons)
+    {
+        var cut = RenderAs<RemoveTwoFactorButton>(Staff(), p => p
+            .Add(c => c.UserId, TargetId)
+            .Add(c => c.IsTwoFactorEnabled, enabled));
+
+        cut.FindAll(ButtonSelector).Should().HaveCount(buttons);
+        cut.FindAll(FormSelector).Should().BeEmpty();
+    }
+
     [Fact]
     public void UserId_IsRequired() =>
         typeof(RemoveTwoFactorButton).GetProperty(nameof(RemoveTwoFactorButton.UserId))!

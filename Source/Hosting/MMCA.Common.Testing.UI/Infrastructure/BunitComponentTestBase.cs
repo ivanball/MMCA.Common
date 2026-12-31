@@ -43,6 +43,7 @@ public abstract class BunitComponentTestBase : BunitContext
     protected static readonly ClaimsPrincipal Anonymous = new(new ClaimsIdentity());
 
     private readonly MutableAuthenticationStateProvider _authProvider = new(Anonymous);
+    private bool _rendererInfoSet;
 
     protected BunitComponentTestBase()
     {
@@ -164,12 +165,29 @@ public abstract class BunitComponentTestBase : BunitContext
         where TComponent : IComponent
         => RenderAs(Anonymous, parameters);
 
+    /// <summary>
+    /// Says how the renderer reports itself. A test that never calls it renders as an interactive server
+    /// page, which is what a user acts on; call it (after every <c>Services.Add*</c>, because it freezes the
+    /// service provider) for the pre-rendered page or another renderer.
+    /// </summary>
+    /// <param name="rendererInfo">The renderer's name and whether it is interactive.</param>
+    protected new void SetRendererInfo(RendererInfo? rendererInfo)
+    {
+        _rendererInfoSet = true;
+        base.SetRendererInfo(rendererInfo);
+    }
+
     /// <summary>Renders <typeparamref name="TComponent"/> as <paramref name="principal"/>, driving both the cascading <c>AuthenticationState</c> and the injected provider.</summary>
     protected IRenderedComponent<TComponent> RenderAs<TComponent>(
         ClaimsPrincipal principal,
         Action<ComponentParameterCollectionBuilder<TComponent>> parameters)
         where TComponent : IComponent
     {
+        if (!_rendererInfoSet)
+        {
+            SetRendererInfo(new RendererInfo("Server", isInteractive: true));
+        }
+
         _authProvider.SetPrincipal(principal);
         return Render<TComponent>(p =>
         {

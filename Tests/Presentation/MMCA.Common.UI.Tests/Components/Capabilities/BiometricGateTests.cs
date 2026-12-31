@@ -315,6 +315,32 @@ public sealed class BiometricGateTests : BunitTestBase
         module.Invocations.Should().Contain(i => i.Identifier == "release", "unlocking gives the page back");
     }
 
+    // Store run 7 D6: a script that did not load was never tried again, so the page stayed readable behind the lock.
+    [Fact]
+    public async Task WhenTheInertScriptFails_ItIsTriedAgain_WhileTheAppIsLocked()
+    {
+        Services.AddSingleton<TimeProvider>(_time);
+        var module = JSInterop.SetupModule(AppLockInertBackground.ModulePath);
+        module.SetupVoid("inertOutside", _ => true).SetException(new Microsoft.JSInterop.JSException("script not loaded"));
+        await EnableAppLockAsync();
+        _biometrics.NextResult = false;
+        var cut = RenderUnderTest<BiometricGate>(_ => { });
+        await cut.WaitForAssertionAsync(() => InertCalls(module).Should().Be(1));
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await cut.WaitForAssertionAsync(() => InertCalls(module).Should().Be(2, "the page behind is still reachable"));
+
+        module.SetupVoid("inertOutside", _ => true).SetVoidResult();
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await cut.WaitForAssertionAsync(() => InertCalls(module).Should().Be(3));
+
+        _time.Advance(TimeSpan.FromSeconds(5));
+        InertCalls(module).Should().Be(3, "it worked, so there is nothing left to retry");
+    }
+
+    private static int InertCalls(BunitJSModuleInterop module) =>
+        module.Invocations.Count(i => i.Identifier == "inertOutside");
+
     [Fact]
     public async Task SigningOut_ReleasesTheInertBackground()
     {

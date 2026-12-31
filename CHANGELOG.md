@@ -4,6 +4,32 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [1.362.0] - 2026-12-30
+
+Fixes from a full manual test run of the Store, most of them in the shared UI. New API, no breaking change and no migration. [UPGRADING.md](UPGRADING.md) names one line to add to a MAUI app's `index.html`.
+
+### Added
+
+- **`UsStateSelect`** (MMCA.Common.UI): the state field of a United States address. It lists the regions by name, binds the two-letter code, and takes typing by name or by code. A plain `MudSelect` compares one letter at a time with the codes, so typing "Texas" selected South Carolina.
+- **`start-watchdog.js`** (MMCA.Common.UI): reloads a MAUI app's page once when it stays on its loading placeholder for 15 seconds, which happened in about 1 of 100 full page loads.
+- **`PrerenderReadBudget`** (MMCA.Common.UI): five seconds for a page's read while the server pre-renders it, so a first visit does not wait a minute or more when the API is down.
+- **`AuditHistoryPanel.EntityVersion`**: the history is fetched again when the version of the entity on the page changes, so a change made with a button on that page shows at once.
+- **`RemoveTwoFactorButton.IsTwoFactorEnabled`**: `false` hides the button for an account that has no second factor.
+
+### Changed
+
+- **Back in a MAUI app closes the open layer first**: a list, a menu, a date picker, a dialog, a drawer or the phone menu. The next Back leaves the page.
+- **Sign-in, registration, the redirect to sign-in and a language change replace the history entry** they leave, so Back no longer shows a sign-in form to a signed-in user.
+- **Removing a stored permission from a role is recorded** on the audit trail with the operator, and logged. A removed row took its own stamps with it.
+- **Placeholder text and the number beside a sorted column are darker** and reach 4.5:1 in both themes.
+- **`BunitComponentTestBase` renders as an interactive page by default** (MMCA.Common.Testing.UI). A test that calls `SetRendererInfo` keeps what it asked for.
+
+### Fixed
+
+- **The submit buttons of the account forms are disabled until the page is interactive.** Before that the browser posted the raw form and got HTTP 400.
+- **The app lock tries again when it cannot make the page behind it inert**, for as long as the app is locked, and logs the failure once.
+- **A periodic background service no longer warns at every cycle that its lock had expired.** The turn is meant to lapse between cycles; a cycle that really outlasts it is still reported.
+
 ## [1.361.0] - 2026-12-30
 
 Fewer packages behind the framework, and one fix for lists in a MAUI app. No public API change and no migration. [UPGRADING.md](UPGRADING.md) names two things to look at.

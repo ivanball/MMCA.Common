@@ -5,7 +5,7 @@ using MMCA.Common.UI.Theme;
 using MudBlazor;
 using MudBlazor.Utilities;
 
-namespace MMCA.Common.UI.Tests.Theme;
+namespace MMCA.Common.UI.Tests.Theme.Contrast;
 
 /// <summary>
 /// The global link colour in <c>wwwroot/app.css</c> against each palette (X-02): links, breadcrumbs

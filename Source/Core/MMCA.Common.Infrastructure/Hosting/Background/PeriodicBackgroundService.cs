@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Infrastructure.Concurrency;
 
 namespace MMCA.Common.Infrastructure.Hosting.Background;
 
@@ -152,6 +153,8 @@ public abstract partial class PeriodicBackgroundService(
                 LogCycleFailure(ex);
             }
 
+            turn.EndCycle();
+
             try
             {
                 await Task.Delay(Interval, timeProvider, stoppingToken).ConfigureAwait(false);
@@ -168,10 +171,17 @@ public abstract partial class PeriodicBackgroundService(
     /// cycle with a time-to-live of one <see cref="Interval"/>, so every other replica that wakes
     /// inside that window skips; once it lapses the turn may pass to another replica, and a replica
     /// that dies hands it over within one interval.
+    /// <para>
+    /// The turn is meant to lapse: its time-to-live ends while the service waits for its next cycle.
+    /// Only a cycle that itself ran past the interval was not exclusive for all of it, so only then
+    /// does the release let the lock report an expired turn.
+    /// </para>
     /// </summary>
     private sealed class CycleTurn(PeriodicBackgroundService service)
     {
         private IAsyncDisposable? _held;
+        private long _takenAt;
+        private bool _overran;
 
         /// <summary>Returns whether this replica should run the cycle now.</summary>
         public async Task<bool> TryTakeAsync(CancellationToken stoppingToken)
@@ -182,6 +192,7 @@ public abstract partial class PeriodicBackgroundService(
             }
 
             await ReleaseAsync().ConfigureAwait(false);
+            _overran = false;
             try
             {
                 _held = await cycleLock
@@ -206,8 +217,13 @@ public abstract partial class PeriodicBackgroundService(
                 return false;
             }
 
+            _takenAt = service.Clock.GetTimestamp();
             return true;
         }
+
+        /// <summary>Notes, when a cycle is over, whether it outlasted the turn it ran under.</summary>
+        public void EndCycle() =>
+            _overran = _held is not null && service.Clock.GetElapsedTime(_takenAt) > service.Interval;
 
         /// <summary>Releases the held turn, if any. Never throws: the lock's expiry is the fallback.</summary>
         public async Task ReleaseAsync()
@@ -219,7 +235,14 @@ public abstract partial class PeriodicBackgroundService(
 
             try
             {
-                await held.DisposeAsync().ConfigureAwait(false);
+                if (held is ILapsingLockHandle lapsing && !_overran)
+                {
+                    await lapsing.ReleaseAfterExpectedExpiryAsync().ConfigureAwait(false);
+                }
+                else
+                {
+                    await held.DisposeAsync().ConfigureAwait(false);
+                }
             }
 #pragma warning disable CA1031 // A failed release expires on its own after one interval
             catch (Exception ex)
@@ -231,6 +254,8 @@ public abstract partial class PeriodicBackgroundService(
     }
 
     private ILogger Logger => logger;
+
+    private TimeProvider Clock => timeProvider;
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "{ServiceName} skipped this cycle: another replica holds this interval's turn")]
     private static partial void LogCycleSkipped(ILogger logger, string serviceName);

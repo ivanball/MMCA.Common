@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Infrastructure.Concurrency;
 using MMCA.Common.Infrastructure.Hosting.Background;
 
 namespace MMCA.Common.Infrastructure.Tests.Scheduling;
@@ -117,6 +118,36 @@ public sealed class PeriodicBackgroundServiceTests
         cycleLock.Releases.Should().Be(cycleLock.Attempts, because: "stopping hands the turn over at once");
     }
 
+    // Store run 7 D19: the turn's time-to-live is the interval, so every release found it expired and warned.
+    [Fact]
+    public async Task ExecuteAsync_ATurnThatLapsesBetweenCycles_IsReleasedAsExpected()
+    {
+        var time = new FakeTimeProvider();
+        var cycleLock = new ScriptedLock();
+        using var sut = new CountingSweep(time) { Lock = cycleLock };
+
+        await sut.StartAsync(CancellationToken.None);
+        await AdvanceUntilCyclesAsync(time, sut, expected: 3);
+        await sut.StopAsync(CancellationToken.None);
+
+        cycleLock.Releases.Should().BeGreaterThanOrEqualTo(3);
+        cycleLock.UnexpectedReleases.Should().Be(0, because: "no cycle outlasted its turn");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ACycleThatOutlastsItsTurn_IsStillReported()
+    {
+        var time = new FakeTimeProvider();
+        var cycleLock = new ScriptedLock();
+        using var sut = new CountingSweep(time) { Lock = cycleLock, CycleTakes = SweepInterval + TimeSpan.FromSeconds(1) };
+
+        await sut.StartAsync(CancellationToken.None);
+        await AdvanceUntilCyclesAsync(time, sut, expected: 2);
+        await sut.StopAsync(CancellationToken.None);
+
+        cycleLock.UnexpectedReleases.Should().BeGreaterThanOrEqualTo(1, because: "that cycle was not exclusive for all of it");
+    }
+
     [Fact]
     public async Task ExecuteAsync_WhenTheLockStoreIsUnreachable_RunsTheCycleAnyway()
     {
@@ -174,6 +205,7 @@ public sealed class PeriodicBackgroundServiceTests
     {
         private int _attempts;
         private int _releases;
+        private int _unexpectedReleases;
 
         public bool Grant { get; init; } = true;
 
@@ -183,13 +215,23 @@ public sealed class PeriodicBackgroundServiceTests
 
         public int Releases => Volatile.Read(ref _releases);
 
+        /// <summary>The releases that let the lock report an expired turn.</summary>
+        public int UnexpectedReleases => Volatile.Read(ref _unexpectedReleases);
+
         public string? LastKey { get; private set; }
 
         public TimeSpan LastTtl { get; private set; }
 
         public TimeSpan LastWait { get; private set; }
 
-        private void RecordRelease() => Interlocked.Increment(ref _releases);
+        private void RecordRelease(bool expected)
+        {
+            Interlocked.Increment(ref _releases);
+            if (!expected)
+            {
+                Interlocked.Increment(ref _unexpectedReleases);
+            }
+        }
 
         public Task<IAsyncDisposable?> TryAcquireAsync(string key, TimeSpan ttl, TimeSpan wait, CancellationToken cancellationToken = default)
         {
@@ -203,11 +245,17 @@ public sealed class PeriodicBackgroundServiceTests
             return Task.FromResult<IAsyncDisposable?>(Grant ? new Handle(this) : null);
         }
 
-        private sealed class Handle(ScriptedLock owner) : IAsyncDisposable
+        private sealed class Handle(ScriptedLock owner) : ILapsingLockHandle
         {
             public ValueTask DisposeAsync()
             {
-                owner.RecordRelease();
+                owner.RecordRelease(expected: false);
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask ReleaseAfterExpectedExpiryAsync()
+            {
+                owner.RecordRelease(expected: true);
                 return ValueTask.CompletedTask;
             }
         }
@@ -232,8 +280,8 @@ public sealed class PeriodicBackgroundServiceTests
     }
 
     /// <summary>Test double counting cycles, optionally failing one of them.</summary>
-    private sealed class CountingSweep(FakeTimeProvider time)
-        : PeriodicBackgroundService(time, NullLogger<CountingSweep>.Instance)
+    private sealed class CountingSweep(FakeTimeProvider clock)
+        : PeriodicBackgroundService(clock, NullLogger<CountingSweep>.Instance)
     {
         private int _cycles;
 
@@ -243,6 +291,9 @@ public sealed class PeriodicBackgroundServiceTests
 
         /// <summary>1-based index of a cycle that should throw; 0 = never.</summary>
         public int FailOnCycle { get; init; }
+
+        /// <summary>How far the clock moves while a cycle runs.</summary>
+        public TimeSpan CycleTakes { get; init; }
 
         public int Cycles => Volatile.Read(ref _cycles);
 
@@ -257,6 +308,7 @@ public sealed class PeriodicBackgroundServiceTests
         protected override Task ExecuteCycleAsync(CancellationToken stoppingToken)
         {
             var cycle = Interlocked.Increment(ref _cycles);
+            clock.Advance(CycleTakes);
             return cycle == FailOnCycle
                 ? Task.FromException(new InvalidOperationException("simulated cycle failure"))
                 : Task.CompletedTask;

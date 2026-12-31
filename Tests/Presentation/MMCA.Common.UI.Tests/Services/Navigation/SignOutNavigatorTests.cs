@@ -59,15 +59,11 @@ public sealed class SignOutNavigatorTests : BunitTestBase
         Navigation.NavigateTo("/profile");
         var cut = RenderProtectedPage();
         SignOutFlipsToAnonymousAndRendersTheRedirect(cut);
-        var before = Navigation.History.Count;
 
         await _authService.Object.LogoutAsync();
-        Navigation.NavigateTo("/", forceLoad: true);
 
-        // History is newest first, so the oldest of the new entries is the last of them.
-        var navigations = Navigation.History.Take(Navigation.History.Count - before).ToList();
-        navigations.Should().HaveCount(2);
-        navigations[^1].Uri.Should().Be("/login?returnUrl=" + Uri.EscapeDataString("/profile"));
+        // The caller has not navigated yet, and the browser is already on its way to the login page.
+        Navigation.Uri.Should().Be("http://localhost/login?returnUrl=" + Uri.EscapeDataString("/profile"));
     }
 
     [Fact]

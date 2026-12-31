@@ -44,6 +44,7 @@ public sealed class MauiCultureApplierTests : BunitTestBase
         var landing = Navigation.History.Should().ContainSingle("the caller navigates no further").Which;
         landing.Uri.Should().Be(expected);
         landing.Options.ForceLoad.Should().BeTrue("every component re-reads the state the caller changed");
+        landing.Options.ReplaceHistoryEntry.Should().BeTrue("Back must not show the sign-in form again");
     }
 
     [Fact]

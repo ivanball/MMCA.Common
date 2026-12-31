@@ -1,0 +1,36 @@
+@page "/layers"
+@rendermode InteractiveServer
+@using MMCA.Common.UI.Components.Forms
+
+@* Everything that opens on top of a page, for the Back tests, and the state picker for the typing tests. *@
+<PageTitle>Layers</PageTitle>
+<MudContainer MaxWidth="MaxWidth.Medium" Class="py-4">
+    <MudText Typo="Typo.h4" HtmlTag="h1" Class="mb-4">Layers</MudText>
+    <MudStack Spacing="4">
+        <UsStateSelect Label="State" Required="true" RequiredError="State is required" @bind-Value="_state" autocomplete="address-level1" />
+        <span data-testid="state-code">@_state</span>
+        <MudDatePicker Label="Sample date" @bind-Date="_date" />
+        <MudMenu Label="Sample menu" Variant="Variant.Outlined">
+            <MudMenuItem Label="First menu item" />
+        </MudMenu>
+        <MudTextField @bind-Value="_search" Label="Search" Variant="Variant.Outlined" Placeholder="Name or SKU" />
+        <MudButton Variant="Variant.Outlined" OnClick="ShowDialogAsync">Open dialog</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="@(() => _drawerOpen = true)">Open drawer</MudButton>
+    </MudStack>
+</MudContainer>
+
+<MudDrawer @bind-Open="_drawerOpen" Anchor="Anchor.End" Variant="DrawerVariant.Temporary" Width="300px">
+    <MudText Class="pa-4">Sample drawer</MudText>
+</MudDrawer>
+
+<DeleteConfirmation @ref="_dialog" EntityType="Item" />
+
+@code {
+    private DeleteConfirmation _dialog = null!;
+    private string? _state;
+    private string? _search;
+    private DateTime? _date = new DateTime(2026, 12, 30, 0, 0, 0, DateTimeKind.Unspecified);
+    private bool _drawerOpen;
+
+    private Task ShowDialogAsync() => _dialog.ShowAsync("First item");
+}

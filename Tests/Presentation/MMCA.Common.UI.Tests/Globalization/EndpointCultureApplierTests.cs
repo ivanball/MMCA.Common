@@ -34,7 +34,9 @@ public sealed class EndpointCultureApplierTests : BunitTestBase
 
         await applier.ApplyAsync("es", "/");
 
-        Navigation.History.Should().ContainSingle().Which.Options.ForceLoad.Should().BeTrue();
+        var landing = Navigation.History.Should().ContainSingle().Which;
+        landing.Options.ForceLoad.Should().BeTrue();
+        landing.Options.ReplaceHistoryEntry.Should().BeTrue("the entry left behind is the same page or a sign-in page");
     }
 
     [Fact]
