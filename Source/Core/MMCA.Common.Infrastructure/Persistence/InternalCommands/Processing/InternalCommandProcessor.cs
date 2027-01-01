@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -405,9 +406,9 @@ public sealed partial class InternalCommandProcessor(
     }
 
     /// <summary>
-    /// Executes one command in a FRESH DI scope, with the scheduling principal and tenant restored,
-    /// so it runs exactly as a request would: the same decorators, the same unit of work, the same
-    /// authorization answer, the same audit stamps.
+    /// Executes one command in a FRESH DI scope, with the scheduling principal, tenant and UI culture
+    /// restored, so it runs exactly as a request would: the same decorators, the same unit of work, the
+    /// same authorization answer, the same audit stamps, the same language.
     /// </summary>
     /// <returns>
     /// The handler's result and no exception on a completed call; a null result and no exception when
@@ -437,6 +438,13 @@ public sealed partial class InternalCommandProcessor(
 
         try
         {
+            // The culture flows with the async context, so it ends with this method and never reaches
+            // the next row.
+            if (row.UiCulture is { } culture)
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            }
+
             var result = await InternalCommandDispatcher
                 .ExecuteAsync(executionScope.ServiceProvider, command, cancellationToken)
                 .ConfigureAwait(false);

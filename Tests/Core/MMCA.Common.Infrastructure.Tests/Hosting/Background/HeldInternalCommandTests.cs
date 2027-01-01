@@ -152,7 +152,7 @@ public sealed class HeldInternalCommandTests : IDisposable
     {
         var hold = new HoldSwitch(BackgroundWorkKinds.InternalCommands).Allow(LaneType);
         SeedRow(new RecordingCommand("held"));
-        var processor = CreateSharedLoop(hold, services => services.AddSingleton(new InternalCommandLanes(LaneType)));
+        var processor = CreateSharedLoop(hold, services => services.AddSingleton(new InternalCommandLaneOwnership("probe", LaneType)));
 
         await HeldLoop.StartAndAskAsync(processor, _clock, hold);
         await processor.StopAsync(Ct);

@@ -43,9 +43,9 @@ public sealed class WebhookDeliveryLaneTests
         var services = CreateServices(values);
         using var provider = services.BuildServiceProvider();
 
-        services.Should().ContainSingle(d => d.ServiceType == typeof(InternalCommandLanes))
+        services.Should().ContainSingle(d => d.ServiceType == typeof(InternalCommandLaneOwnership))
             .Which.Lifetime.Should().Be(ServiceLifetime.Singleton);
-        provider.GetRequiredService<InternalCommandLanes>().DedicatedCommandType.Should().Be(DeliverCommandName);
+        provider.GetRequiredService<InternalCommandLaneOwnership>().CommandType.Should().Be(DeliverCommandName);
         CountLaneServices(services, provider).Should().Be(1);
     }
 
@@ -63,8 +63,8 @@ public sealed class WebhookDeliveryLaneTests
         var services = CreateServices(values);
         using var provider = services.BuildServiceProvider();
 
-        services.Should().NotContain(d => d.ServiceType == typeof(InternalCommandLanes));
-        provider.GetService<InternalCommandLanes>().Should().BeNull("with no registry the shared loop excludes nothing (L1.20)");
+        services.Should().NotContain(d => d.ServiceType == typeof(InternalCommandLaneOwnership));
+        provider.GetService<InternalCommandLaneOwnership>().Should().BeNull("with no registry the shared loop excludes nothing (L1.20)");
         CountLaneServices(services, provider).Should().Be(0);
     }
 
@@ -78,7 +78,7 @@ public sealed class WebhookDeliveryLaneTests
         });
         using var provider = services.BuildServiceProvider();
 
-        services.Should().NotContain(d => d.ServiceType == typeof(InternalCommandLanes), "a replica that only writes rows drains nothing");
+        services.Should().NotContain(d => d.ServiceType == typeof(InternalCommandLaneOwnership), "a replica that only writes rows drains nothing");
         CountLaneServices(services, provider).Should().Be(0);
     }
 
@@ -90,7 +90,7 @@ public sealed class WebhookDeliveryLaneTests
             addWebhooksCalls: 2);
         using var provider = services.BuildServiceProvider();
 
-        services.Count(d => d.ServiceType == typeof(InternalCommandLanes)).Should().Be(1, "the registry descriptor is the guard (L1.18)");
+        services.Count(d => d.ServiceType == typeof(InternalCommandLaneOwnership)).Should().Be(1, "the registry descriptor is the guard (L1.18)");
         CountLaneServices(services, provider).Should().Be(1);
     }
 

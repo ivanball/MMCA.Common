@@ -207,8 +207,10 @@ public sealed class ForgotPasswordHandlerBaseTests
     }
 
     [Fact]
-    public async Task HandleAsync_WithoutAStoredCulture_ComposesTheEmailInTheRequestCulture()
+    public async Task HandleAsync_WithoutAStoredCulture_ComposesTheEmailInTheCultureTheCommandRunsIn()
     {
+        // That the queue runs the command in the REQUEST's culture is InternalCommandUiCultureTests'
+        // subject: this test alone could not see it lost between the two (run 26, U-22).
         var (sut, mocks) = CreateSut();
         sut.Found = new TestIdentityUser { Id = 7 };
 

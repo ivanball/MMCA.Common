@@ -3,10 +3,14 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Application.InternalCommands;
 using MMCA.Common.Infrastructure.Hosting.Background;
 using MMCA.Common.Infrastructure.Persistence.AuditTrail;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
+using MMCA.Common.Infrastructure.Persistence.InternalCommands.Administration;
+using MMCA.Common.Infrastructure.Persistence.InternalCommands.Processing;
 using MMCA.Common.Infrastructure.Scheduling;
 
 namespace MMCA.Common.Infrastructure;
@@ -51,6 +55,45 @@ public static partial class DependencyInjection
             // The job table's model contributor (ADR-148): inert until Scheduler:Enabled, and then only
             // on the Default source (jobs are host-scoped).
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IModelContributor, ScheduledJobModelContributor>());
+
+            return services;
+        }
+
+        /// <summary>
+        /// Gives one internal command a lane of its own: its rows are drained by a separate background
+        /// loop, one at a time and oldest first, and the shared loop skips them. Use it for a command that
+        /// is queued in bulk (one mail per invitee), so the burst does not hold up every command
+        /// scheduled after it.
+        /// </summary>
+        /// <typeparam name="TCommand">The internal command the lane drains.</typeparam>
+        /// <param name="configuration">Application configuration, read for <c>InternalCommands:Enabled</c>.</param>
+        /// <param name="laneName">The lane's name, unique in the host; it tags the lane's metrics and logs.</param>
+        /// <returns>The service collection for chaining.</returns>
+        /// <remarks>
+        /// Rows run, retry and dead-letter exactly as in the shared loop, on the same
+        /// <c>InternalCommands</c> settings. Nothing is registered when this host drains no queue
+        /// (<c>InternalCommands:Enabled</c> false), or when the command already has a lane.
+        /// </remarks>
+        /// <exception cref="ArgumentException">Another command already has a lane of this name.</exception>
+        public IServiceCollection AddInternalCommandLane<TCommand>(IConfiguration configuration, string laneName)
+            where TCommand : class, IInternalCommand
+        {
+            ArgumentNullException.ThrowIfNull(configuration);
+            ArgumentException.ThrowIfNullOrWhiteSpace(laneName);
+
+            var commandType = InternalCommandNameResolver.GetStorageName(typeof(TCommand));
+            new InternalCommandLaneOwnership(laneName, commandType).Register(
+                services,
+                configuration,
+                provider => new InternalCommandLane(
+                    laneName,
+                    commandType,
+                    ReceiverCooldown: TimeSpan.Zero,
+                    ReceiverKey: static _ => null,
+                    MaxConcurrency: 1,
+                    // A row that has not started when the batch's lease runs out may be claimed elsewhere.
+                    BatchStartBudget: TimeSpan.FromSeconds(
+                        provider.GetRequiredService<IOptions<InternalCommandsSettings>>().Value.LeaseSeconds)));
 
             return services;
         }

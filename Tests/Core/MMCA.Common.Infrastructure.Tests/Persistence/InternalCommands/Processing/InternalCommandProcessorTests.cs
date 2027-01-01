@@ -675,7 +675,7 @@ public sealed class InternalCommandProcessorTests : IDisposable
     // is the equivalence suite for L1.2 and runs unchanged, with no lane registered.
     // ---------------------------------------------------------------------------------------------
 
-    // L1.2 and the equivalence argument, point 3: with no InternalCommandLanes registered, the fetch
+    // L1.2 and the equivalence argument, point 3: with no InternalCommandLaneOwnership registered, the fetch
     // and the count of a full batch filter on nothing but the pending predicate. The SELECT list
     // projects every column, so it is the WHERE clause that must not mention CommandType.
     // DESIGN-QUESTION: 1(c) says "no statement before the claim mentions CommandType"; read literally
@@ -727,7 +727,7 @@ public sealed class InternalCommandProcessorTests : IDisposable
         var processor = CreateProcessorWith(
             services =>
             {
-                services.AddSingleton(new InternalCommandLanes(DeliveryCommandType));
+                services.AddSingleton(new InternalCommandLaneOwnership("webhooks", DeliveryCommandType));
                 services.AddScoped<ICommandHandler<DeliverWebhookInternalCommand, Result>>(_ => new RecordingDeliveryHandler(deliveries));
             },
             batchSize: 2);
@@ -762,7 +762,7 @@ public sealed class InternalCommandProcessorTests : IDisposable
         }
 
         var processor = CreateProcessorWith(
-            services => services.AddSingleton(new InternalCommandLanes(DeliveryCommandType)),
+            services => services.AddSingleton(new InternalCommandLaneOwnership("webhooks", DeliveryCommandType)),
             batchSize: 2);
         using var meters = new InternalCommandMeterRecorder();
 

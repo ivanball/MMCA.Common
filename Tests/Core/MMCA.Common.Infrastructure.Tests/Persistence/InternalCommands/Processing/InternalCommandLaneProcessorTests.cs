@@ -905,7 +905,7 @@ public sealed class InternalCommandLaneProcessorTests : IDisposable
 
         signal.HasLaneWake.Should().BeTrue("F2: the lane wake exists before the lane's first wait");
         using var waiting = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        var wait = signal.WaitForLaneAsync(TimeSpan.FromHours(1), waiting.Token);
+        var wait = signal.WaitForLaneAsync(InternalCommandLaneTestHarness.LaneName, TimeSpan.FromHours(1), waiting.Token);
         wait.IsCompletedSuccessfully.Should().BeTrue("the signal sent before the first wait is kept for it");
 
         await waiting.CancelAsync();

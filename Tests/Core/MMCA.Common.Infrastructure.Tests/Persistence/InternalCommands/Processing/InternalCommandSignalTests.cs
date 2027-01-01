@@ -30,7 +30,7 @@ public sealed class InternalCommandSignalTests
     public async Task Signal_WakesTheSharedWaiterAndTheLaneWaiter()
     {
         using var signal = new InternalCommandSignal();
-        var lane = signal.WaitForLaneAsync(TimeSpan.FromMinutes(5), Ct);
+        var lane = signal.WaitForLaneAsync("one", TimeSpan.FromMinutes(5), Ct);
         var shared = signal.WaitAsync(TimeSpan.FromMinutes(5), Ct);
 
         signal.HasLaneWake.Should().BeTrue("the first lane wait creates the lane wake");
@@ -42,5 +42,22 @@ public sealed class InternalCommandSignalTests
         await Task.WhenAll(lane, shared).WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Ct);
         lane.IsCompletedSuccessfully.Should().BeTrue("one Signal wakes the lane through its own wake");
         shared.IsCompletedSuccessfully.Should().BeTrue("and the shared loop through the shared wake");
+    }
+
+    [Fact]
+    public async Task Signal_WakesEveryLane()
+    {
+        using var signal = new InternalCommandSignal();
+        signal.EnsureLaneWake("one");
+        signal.EnsureLaneWake("two");
+
+        signal.Signal();
+
+        // Sent before either waits: each lane keeps a permit of its own, so neither takes the other's.
+        var one = signal.WaitForLaneAsync("one", TimeSpan.FromMinutes(5), Ct);
+        var two = signal.WaitForLaneAsync("two", TimeSpan.FromMinutes(5), Ct);
+        await Task.WhenAll(one, two).WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Ct);
+        one.IsCompletedSuccessfully.Should().BeTrue();
+        two.IsCompletedSuccessfully.Should().BeTrue();
     }
 }

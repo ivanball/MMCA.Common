@@ -197,6 +197,7 @@ public abstract partial class ApplicationDbContext
             entity.Property(e => e.UserRoles).HasMaxLength(512).IsUnicode(false);
             entity.Property(e => e.UserPermissions);
             entity.Property(e => e.TenantId).HasMaxLength(TenantIdMaxLength).IsUnicode(false);
+            entity.Property(e => e.UiCulture).HasMaxLength(CultureNameMaxLength).IsUnicode(false);
 
             // Claim path (InternalCommandProcessor): runnable rows, earliest scheduled first. The
             // poll filters on ClaimedUntil and reads Attempts, so both ride along as included columns;
