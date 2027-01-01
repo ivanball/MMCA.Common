@@ -29,6 +29,10 @@ Account state kept in the cache belongs to one tenant. This matters only to an a
 - **`MMCA.Common.API` no longer references `Microsoft.Data.SqlClient` itself**, because nothing in it uses the package. It still arrives at the same version through `MMCA.Common.Infrastructure`.
 - **Machine-client and view-as tokens carry the tenant claim**, as sign-in tokens do, so they resolve to their tenant without the app adding it.
 
+### Fixed
+
+- **Resetting the database between integration tests no longer fails when the host writes at the same moment.** `SqlServerIntegrationTestFixtureBase` (MMCA.Common.Testing) tries the reset again, up to five times, after a foreign key conflict or a deadlock. A reset that keeps failing still fails the test with the same error.
+
 ## [1.364.0] - 2027-01-01
 
 Fixes from a full manual test run of ADC, most of them in the shared UI. New API, no breaking change, and **one migration for every database with the `InternalCommands` table**. [UPGRADING.md](UPGRADING.md) describes it.
