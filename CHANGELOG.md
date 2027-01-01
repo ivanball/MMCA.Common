@@ -4,7 +4,7 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
-## [Unreleased]
+## [1.365.0] - 2027-01-01
 
 Account state kept in the cache belongs to one tenant. This matters only to an app that turns multi-tenancy on; for every other app the keys are the same as before. [UPGRADING.md](UPGRADING.md) describes it.
 
