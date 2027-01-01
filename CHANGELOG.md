@@ -4,7 +4,7 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
-## [Unreleased]
+## [1.364.0] - 2027-01-01
 
 Fixes from a full manual test run of ADC, most of them in the shared UI. New API, no breaking change, and **one migration for every database with the `InternalCommands` table**. [UPGRADING.md](UPGRADING.md) describes it.
 

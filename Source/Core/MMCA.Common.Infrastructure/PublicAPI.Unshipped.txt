@@ -1,5 +1,1 @@
 #nullable enable
-MMCA.Common.Infrastructure.Persistence.InternalCommands.InternalCommandMessage.UiCulture.get -> string?
-MMCA.Common.Infrastructure.Persistence.InternalCommands.InternalCommandMessage.UiCulture.init -> void
-MMCA.Common.Infrastructure.DependencyInjection.extension(Microsoft.Extensions.DependencyInjection.IServiceCollection!).AddInternalCommandLane<TCommand>(Microsoft.Extensions.Configuration.IConfiguration! configuration, string! laneName) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
-static MMCA.Common.Infrastructure.DependencyInjection.AddInternalCommandLane<TCommand>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, string! laneName) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
