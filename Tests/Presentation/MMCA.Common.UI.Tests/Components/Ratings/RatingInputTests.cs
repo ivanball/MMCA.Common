@@ -27,6 +27,20 @@ public sealed class RatingInputTests : BunitTestBase
     }
 
     [Fact]
+    public void TheStars_SitInExactlyOneGroup_TheOneThatTakesTheFocus()
+    {
+        // MudRating is a focusable radiogroup itself. A second group around it is announced twice, and
+        // the caption and the error would name the outer one while the focus is on the inner one.
+        var cut = RenderUnderTest<RatingInput>(p => p.Add(c => c.Label, "How was the session?"));
+
+        var group = cut.FindAll("[role=radiogroup]").Should().ContainSingle().Which;
+
+        group.GetAttribute("tabindex").Should().Be("0");
+        group.GetAttribute("data-testid").Should().Be("rating-input");
+        group.QuerySelectorAll("input[type=radio]").Should().HaveCount(5);
+    }
+
+    [Fact]
     public void Error_IsShownAndLinkedToTheGroup()
     {
         var cut = RenderUnderTest<RatingInput>(p => p

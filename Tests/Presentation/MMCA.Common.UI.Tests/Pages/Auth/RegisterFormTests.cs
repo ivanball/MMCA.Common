@@ -164,6 +164,24 @@ public sealed class RegisterFormTests : BunitTestBase
             "a failed registration leaves the user on the form rather than navigating away");
     }
 
+    [Theory]
+    [InlineData("input[autocomplete='email']", "grace@example.com")]
+    [InlineData("input[autocomplete='given-name']", "Grace")]
+    public void EditingAFieldAfterAFailure_RemovesTheAlert(string field, string value)
+    {
+        // The alert describes the values that were submitted; once one changes it no longer applies.
+        RegistrationReturns(Result.Failure<AuthenticationResponse>(
+            Error.Conflict("Auth.Register.EmailTaken", "That email address is already registered.")));
+        var cut = RenderUnderTest<Register>(_ => { });
+        FillRequiredFields(cut);
+        cut.ClickButtonByText("Create Account");
+        cut.WaitForAssertion(() => cut.FindAll("[role='alert']").Should().ContainSingle());
+
+        cut.Find(field).Input(value);
+
+        cut.WaitForAssertion(() => cut.FindAll("[role='alert']").Should().BeEmpty());
+    }
+
     [Fact]
     public void WhenTheFailureMessageIsAResourceKey_ItIsLocalizedBeforeItIsShown()
     {

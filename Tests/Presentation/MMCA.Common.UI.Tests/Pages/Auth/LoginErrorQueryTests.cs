@@ -4,6 +4,10 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MMCA.Common.Shared.Abstractions;
+using MMCA.Common.Shared.Auth;
+using MMCA.Common.Shared.Auth.Requests;
+using MMCA.Common.Shared.Auth.Responses;
 using MMCA.Common.UI.Common.Settings;
 using MMCA.Common.UI.Pages.Auth;
 using MMCA.Common.UI.Services.Auth;
@@ -23,9 +27,24 @@ namespace MMCA.Common.UI.Tests.Pages.Auth;
 /// </summary>
 public sealed class LoginErrorQueryTests : BunitTestBase
 {
+    private const string ConfirmEmailLink = "[role='alert'] a[href='/confirm-email']";
+
+    private const string RefusedEnglish =
+        "We could not complete sign-in with that account. Please try again or use another sign-in method.";
+
+    private const string RefusedSpanish =
+        "No pudimos completar el inicio de sesión con esa cuenta. Inténtalo de nuevo o usa otro método de inicio de sesión.";
+
+    private const string AccountLockedEnglish =
+        "This account has been locked by an administrator. Contact the organizers.";
+
+    private static readonly string[] ProviderNames = ["Google", "Microsoft", "Facebook", "GitHub", "Apple", "LinkedIn", "Twitter"];
+
+    private readonly Mock<IAuthUIService> _auth = new();
+
     public LoginErrorQueryTests()
     {
-        Services.AddSingleton(new Mock<IAuthUIService>().Object);
+        Services.AddSingleton(_auth.Object);
         Services.AddSingleton(new OAuthFlowStateStore(new Mock<ILocalCacheStore>().Object));
         Services.AddSingleton(new Mock<IOAuthUISettings>().Object);
         Services.AddSingleton(Options.Create(new ApiSettings()));
@@ -61,22 +80,11 @@ public sealed class LoginErrorQueryTests : BunitTestBase
         cut.FindAll("[role='alert']").Should().BeEmpty("nothing failed");
     }
 
-    // ── Specific refusal codes (U-15 / O-53, ADC local test run 6) ──
+    // Specific refusal codes (U-15 / O-53, ADC local test run 6).
     // The completion endpoint forwards the first domain error code, and a few of those codes carry
     // a recovery path the user needs (who to contact, which sign-in to use). Collapsing them into
     // the generic refusal left a locked or already-linked user retrying a sign-in that can never
     // succeed. Each known code has its own localized wording; an unknown code keeps the generic one.
-    private const string RefusedEnglish =
-        "We could not complete sign-in with that account. Please try again or use another sign-in method.";
-
-    private const string RefusedSpanish =
-        "No pudimos completar el inicio de sesión con esa cuenta. Inténtalo de nuevo o usa otro método de inicio de sesión.";
-
-    private const string AccountLockedEnglish =
-        "This account has been locked by an administrator. Contact the organizers.";
-
-    private static readonly string[] ProviderNames = ["Google", "Microsoft", "Facebook", "GitHub", "Apple", "LinkedIn", "Twitter"];
-
     [Fact]
     public void AccountLocked_ShowsTheLockedMessage_NotTheGenericRefusal()
     {
@@ -150,6 +158,7 @@ public sealed class LoginErrorQueryTests : BunitTestBase
     [InlineData("Auth.AccountLocked")]
     [InlineData("Auth.ExternalProviderAlreadyLinked")]
     [InlineData("Auth.ExternalEmailNotVerified")]
+    [InlineData(AuthErrorCodes.EmailNotConfirmed)]
     public void InSpanish_EachSpecificCode_ShowsItsOwnSpanishMessage(string errorCode)
     {
         var englishText = AlertTextFor(errorCode);
@@ -167,6 +176,50 @@ public sealed class LoginErrorQueryTests : BunitTestBase
         {
             CultureInfo.CurrentUICulture = previous;
         }
+    }
+
+    // An account that must confirm its address is refused at every provider sign-in until it does, so
+    // the generic "try again" sends the user in circles. The page receives only the code, never the
+    // address, so it links to /confirm-email, which asks for it.
+    [Fact]
+    public void EmailNotConfirmed_SaysToConfirm_AndLinksToTheConfirmationPage()
+    {
+        var cut = RenderWithError(AuthErrorCodes.EmailNotConfirmed);
+
+        cut.Find("[role='alert']").TextContent.Should().Contain("Confirm your email address before signing in.");
+        cut.FindAll(ConfirmEmailLink).Should().ContainSingle()
+            .Which.TextContent.Trim().Should().NotBeEmpty("the link needs a name");
+    }
+
+    [Theory]
+    [InlineData("Auth.AccountLocked")]
+    [InlineData("Some.Unknown.Code")]
+    public void AnyOtherCode_ShowsNoConfirmationLink(string errorCode) =>
+        RenderWithError(errorCode).FindAll(ConfirmEmailLink).Should().BeEmpty();
+
+    [Fact]
+    public void APasswordSignIn_RemovesTheConfirmationLink()
+    {
+        _auth
+            .Setup(x => x.LoginAsync(It.IsAny<LoginRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<AuthenticationResponse>(
+                Error.Unauthorized("Auth.InvalidCredentials", "Invalid email or password.", "LoginAsync")));
+        var cut = RenderWithError(AuthErrorCodes.EmailNotConfirmed);
+
+        cut.Find("input[autocomplete='email']").Input("ada@example.com");
+        cut.Find("input[autocomplete='current-password']").Input("Str0ng!Passw0rd");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() =>
+            cut.Find("[role='alert']").TextContent.Should().Contain("Invalid email or password."));
+        cut.FindAll(ConfirmEmailLink).Should().BeEmpty("the link belongs to the provider refusal it answered");
+    }
+
+    private IRenderedComponent<Login> RenderWithError(string errorCode)
+    {
+        Services.GetRequiredService<NavigationManager>()
+            .NavigateTo("/login?error=" + Uri.EscapeDataString(errorCode));
+        return RenderUnderTest<Login>(_ => { });
     }
 
     private string AlertTextFor(string errorCode)

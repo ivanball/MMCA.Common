@@ -56,7 +56,11 @@ public sealed class AuthFormValidationMessageTests : BunitTestBase
                 AssertLocalizedMessages<ForgotPassword>(trigger, "Email is required");
                 break;
             case nameof(Login):
-                AssertLocalizedMessages<Login>(trigger, "Email is required", "Password is required");
+                // The sign-in password reports "required" on submit only: see LoginPassword_LeftEmpty.
+                string[] expected = trigger == nameof(Submit)
+                    ? ["Email is required", "Password is required"]
+                    : ["Email is required"];
+                AssertLocalizedMessages<Login>(trigger, expected);
                 break;
             case nameof(Register):
                 AssertLocalizedMessages<Register>(trigger, "Email is required", "Password is required");
@@ -64,6 +68,21 @@ public sealed class AuthFormValidationMessageTests : BunitTestBase
             default:
                 throw new ArgumentOutOfRangeException(nameof(form), form, "Unknown form.");
         }
+    }
+
+    // Passing through the password field (on the way to a sign-in link, a passkey or a provider) is not
+    // a mistake, so the field stays quiet until something was typed or the form is submitted.
+    [Fact]
+    public void LoginPassword_LeftEmpty_ShowsNoErrorUntilTypedOrSubmitted()
+    {
+        var cut = RenderUnderTest<Login>(_ => { });
+
+        cut.Find("input[autocomplete='current-password']").Blur();
+        cut.Markup.Should().NotContain("Password is required");
+
+        cut.Find("input[autocomplete='current-password']").Input("x");
+        cut.Find("input[autocomplete='current-password']").Input(string.Empty);
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Password is required"));
     }
 
     // Run 19 N1: type=email makes the browser refuse an internationalized local part before the form

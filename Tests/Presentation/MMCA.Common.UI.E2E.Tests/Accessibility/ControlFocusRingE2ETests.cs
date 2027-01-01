@@ -8,7 +8,8 @@ namespace MMCA.Common.UI.E2E.Tests.Accessibility;
 
 /// <summary>
 /// WCAG 2.4.7 and 1.4.11 on the controls whose keyboard focus MudBlazor shows only as a hover tint of
-/// about 1.1 to 1.2:1: checkbox, switch, radio, list item and menu item. Each is reached by keyboard and
+/// about 1.1 to 1.2:1 or not at all: checkbox, switch, radio, star rating, list item, menu item and the
+/// pager's "Rows per page" select. Each is reached by keyboard and
 /// must show a ring of at least 2px at 3:1 against what surrounds it, in both themes, that no scrolling
 /// or clipping ancestor cuts off. A mouse click shows no ring.
 /// </summary>
@@ -32,6 +33,8 @@ public sealed class ControlFocusRingE2ETests : GalleryAxeTestBase
     [InlineData("focus-switch", "dark")]
     [InlineData("focus-radio", "light")]
     [InlineData("focus-radio", "dark")]
+    [InlineData("focus-rating", "light")]
+    [InlineData("focus-rating", "dark")]
     [InlineData("focus-list", "light")]
     [InlineData("focus-list", "dark")]
     public async Task AControlFocusedByKeyboard_ShowsAVisibleRing(string testId, string theme)
@@ -42,6 +45,20 @@ public sealed class ControlFocusRingE2ETests : GalleryAxeTestBase
         await TabIntoAsync(control);
 
         await AssertRingAsync(control, testId);
+    }
+
+    [Theory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task ThePagerSelectFocusedByKeyboard_ShowsAVisibleRing(string theme)
+    {
+        await OpenAsync(theme, "/grid/paged");
+        var select = Page.Locator(".mud-table-pagination-select").First;
+        await Expect(select).ToBeVisibleAsync();
+
+        await TabIntoAsync(select);
+
+        await AssertRingAsync(select, "rows per page");
     }
 
     [Theory]
@@ -65,6 +82,7 @@ public sealed class ControlFocusRingE2ETests : GalleryAxeTestBase
     [InlineData("focus-checkbox", "input")]
     [InlineData("focus-switch", "input")]
     [InlineData("focus-radio", "input")]
+    [InlineData("focus-rating", ".mud-rating-item")]
     [InlineData("focus-list", ".mud-list-item")]
     public async Task AControlFocusedByMouse_ShowsNoRing(string testId, string target)
     {
@@ -84,10 +102,10 @@ public sealed class ControlFocusRingE2ETests : GalleryAxeTestBase
         Assert.True(problem.Length == 0, $"{name}: {problem}.");
     }
 
-    private async Task OpenAsync(string theme)
+    private async Task OpenAsync(string theme, string path = "/interaction")
     {
         await Page.Context.AddCookiesAsync([new Cookie { Name = "mmca_theme", Value = theme, Url = BaseUrl }]);
-        await Page.GotoAndWaitForBlazorAsync("/interaction");
+        await Page.GotoAndWaitForBlazorAsync(path);
 
         // The toggle names the other mode once the stored one is applied.
         var toggle = string.Equals(theme, "dark", StringComparison.Ordinal) ? "Switch to light mode" : "Switch to dark mode";

@@ -4,7 +4,7 @@ using MudBlazor;
 namespace MMCA.Common.UI.Components.Ratings;
 
 /// <summary>
-/// An editable star rating: <see cref="MudRating"/> inside a <c>role="radiogroup"</c> named by the
+/// An editable star rating: a <see cref="MudRating"/>, whose <c>role="radiogroup"</c> is named by the
 /// visible <see cref="Label"/>, with <see cref="ErrorText"/> linked through <c>aria-describedby</c>
 /// while it is shown (WCAG 1.3.1 and 3.3.1). The read-only twin is <see cref="RatingStars"/>.
 /// Bind it with <c>@bind-Value</c>; 0 means no star selected.

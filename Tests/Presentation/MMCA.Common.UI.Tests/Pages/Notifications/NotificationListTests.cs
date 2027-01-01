@@ -122,6 +122,10 @@ public sealed class NotificationListTests : BunitTestBase
         PhoneLines(rows[2]).Should().Equal("Phones: failed");
         PhoneCell(rows[3]).TextContent.Trim().Should().Be("-");
 
+        // Run 26 O-15: at phone width the cell is a flex row, so lines placed straight into it sit side
+        // by side and push the table out of the screen. One container keeps them stacked.
+        PhoneCell(rows[0]).Children.Should().ContainSingle();
+
         static AngleSharp.Dom.IElement PhoneCell(AngleSharp.Dom.IElement row) =>
             row.QuerySelector("td[data-label='Phone delivery']")!;
 

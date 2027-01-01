@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Shared.Abstractions;
+using MMCA.Common.Shared.Auth;
 using MMCA.Common.Shared.Auth.Requests;
 using MMCA.Common.UI.Common;
 using MMCA.Common.UI.Services.Auth;
@@ -65,6 +66,26 @@ public partial class Login : IDisposable
 
     /// <summary>The address sign-in refused as unconfirmed, for the resend prompt.</summary>
     private string? _unconfirmedEmail;
+
+    /// <summary>
+    /// Whether the alert links to <c>/confirm-email</c>: the shown error is an external sign-in refused
+    /// because the account's address is unconfirmed.
+    /// </summary>
+    private bool _offersEmailConfirmation;
+
+    /// <summary>
+    /// Gets or sets the text of the error alert. Every change of it drops the confirm-email link, which
+    /// belongs to the one refusal <see cref="ShowExternalSignInError"/> shows it for.
+    /// </summary>
+    private string? ErrorMessage
+    {
+        get;
+        set
+        {
+            field = value;
+            _offersEmailConfirmation = false;
+        }
+    }
 
     /// <summary>
     /// Gets or sets why another page sent the visitor here: <c>two-factor-enabled</c> (enrollment ended
@@ -156,7 +177,7 @@ public partial class Login : IDisposable
 
         if (string.IsNullOrWhiteSpace(_model.TwoFactorCode))
         {
-            _errorMessage = L["Auth.Login.SecondFactor.CodeRequired"].Value;
+            ErrorMessage = L["Auth.Login.SecondFactor.CodeRequired"].Value;
             _focusCode = true;
             return null;
         }
@@ -171,7 +192,7 @@ public partial class Login : IDisposable
         _focusCode = false;
         _model.TwoFactorCode = null;
         _model.Password = string.Empty;
-        _errorMessage = null;
+        ErrorMessage = null;
         _unconfirmedEmail = null;
     }
 
@@ -218,13 +239,13 @@ public partial class Login : IDisposable
     /// </summary>
     private async Task SendSignInLinkAsync()
     {
-        _errorMessage = null;
+        ErrorMessage = null;
         _signInLinkSentTo = null;
 
         var email = _model.Email?.Trim();
         if (string.IsNullOrWhiteSpace(email))
         {
-            _errorMessage = L["Auth.Login.EmailMeLink.EnterEmail"].Value;
+            ErrorMessage = L["Auth.Login.EmailMeLink.EnterEmail"].Value;
             return;
         }
 
@@ -232,7 +253,7 @@ public partial class Login : IDisposable
         // the button does not have to register the client at all.
         if (Services.GetService<ISignInLinkUIService>() is not { } signInLinks)
         {
-            _errorMessage = L["Auth.Login.GenericError"].Value;
+            ErrorMessage = L["Auth.Login.GenericError"].Value;
             return;
         }
 
@@ -246,7 +267,7 @@ public partial class Login : IDisposable
                 return;
             }
 
-            _errorMessage = result.LocalizedErrorMessage(L) ?? L["Auth.Login.GenericError"].Value;
+            ErrorMessage = result.LocalizedErrorMessage(L) ?? L["Auth.Login.GenericError"].Value;
         }
         catch (OperationCanceledException) when (_disposed)
         {
@@ -273,12 +294,12 @@ public partial class Login : IDisposable
     /// </summary>
     private async Task SignInWithOrganizationAsync()
     {
-        _errorMessage = null;
+        ErrorMessage = null;
 
         var email = _model.Email?.Trim();
         if (string.IsNullOrWhiteSpace(email))
         {
-            _errorMessage = L["Auth.Login.SignInWithOrganization.EnterEmail"].Value;
+            ErrorMessage = L["Auth.Login.SignInWithOrganization.EnterEmail"].Value;
             return;
         }
 
@@ -286,7 +307,7 @@ public partial class Login : IDisposable
         // never offers the step does not have to register it.
         if (Services.GetService<IOidcDiscoveryUIService>() is not { } discovery)
         {
-            _errorMessage = L["Auth.Login.GenericError"].Value;
+            ErrorMessage = L["Auth.Login.GenericError"].Value;
             return;
         }
 
@@ -296,7 +317,7 @@ public partial class Login : IDisposable
             var match = await discovery.DiscoverAsync(email, _cts.LifetimeToken());
             if (match is null)
             {
-                _errorMessage = L["Auth.Login.SignInWithOrganization.NotFound"].Value;
+                ErrorMessage = L["Auth.Login.SignInWithOrganization.NotFound"].Value;
                 return;
             }
 
@@ -308,7 +329,7 @@ public partial class Login : IDisposable
         }
         catch (HttpRequestException)
         {
-            _errorMessage = L["Auth.Login.GenericError"].Value;
+            ErrorMessage = L["Auth.Login.GenericError"].Value;
         }
         finally
         {
@@ -317,10 +338,21 @@ public partial class Login : IDisposable
     }
 
     /// <summary>
+    /// Shows the words for a refused external sign-in, with the link to the confirmation page when the
+    /// refusal is an unconfirmed address. No code clears the alert.
+    /// </summary>
+    /// <param name="errorCode">The code from the query string or the broker, or null when there is none.</param>
+    private void ShowExternalSignInError(string? errorCode)
+    {
+        ErrorMessage = ExternalSignInErrorMessage(errorCode);
+        _offersEmailConfirmation = string.Equals(errorCode, AuthErrorCodes.EmailNotConfirmed, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Maps the machine error code to words; the raw code is never shown. Any code other than the
     /// three transport-level ones is a domain refusal of the account. A refusal whose code carries a
     /// recovery path of its own (a locked account, an email already linked to another sign-in, an
-    /// unverified provider email) has a resource <c>Auth.Login.ExternalError.{code}</c>; every other
+    /// unverified provider email, an unconfirmed account address) has a resource <c>Auth.Login.ExternalError.{code}</c>; every other
     /// code (for example an invalid name) falls back to the generic refusal.
     /// </summary>
     /// <param name="errorCode">The code from the query string, or null when there is none.</param>
@@ -388,7 +420,7 @@ public partial class Login : IDisposable
         catch (InvalidOperationException)
         {
             _externalSignInUnavailable = true;
-            _errorMessage = L["Auth.Login.ExternalSignInStorageUnavailable"].Value;
+            ErrorMessage = L["Auth.Login.ExternalSignInStorageUnavailable"].Value;
             return;
         }
 

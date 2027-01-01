@@ -80,6 +80,9 @@ public partial class Register : IDisposable
         _focusPending = true;
     }
 
+    /// <summary>Drops the alert once the form is edited: it describes the values that were submitted.</summary>
+    private void ClearError() => _errorMessage = null;
+
     /// <summary>
     /// Opens the sign-in page with the registered address filled in (history state, never the URL)
     /// and the return address still carried.

@@ -103,12 +103,15 @@ else if (_canManage == true)
                     }
                     else
                     {
-                        @foreach (var line in phoneLines)
-                        {
-                            <div>
-                                <MudChip T="string" Color="@line.Color" Icon="@line.Icon" Size="Size.Small" Variant="Variant.Outlined">@line.Text</MudChip>
-                            </div>
-                        }
+                        @* One container: at phone width the cell is a flex row, which would set the lines side by side. *@
+                        <div>
+                            @foreach (var line in phoneLines)
+                            {
+                                <div>
+                                    <MudChip T="string" Color="@line.Color" Icon="@line.Icon" Size="Size.Small" Variant="Variant.Outlined">@line.Text</MudChip>
+                                </div>
+                            }
+                        </div>
                     }
                 </MudTd>
                 <MudTd DataLabel="@L["Notif.List.Col.Sent"]">@ViewerTime.Format(context.CreatedOn)</MudTd>

@@ -27,6 +27,7 @@ internal sealed class StubPushNotificationUIService : IPushNotificationUIService
             {
                 Id = 1, Title = "Welcome to MMCA", Body = "Your account is ready.", SentByUserId = 1,
                 RecipientCount = 128, Status = "Sent", CreatedOn = new DateTime(2026, 1, 2, 9, 0, 0, DateTimeKind.Utc),
+                NativeDeliveryUnit = "Batch", AndroidSent = 1, AndroidFailed = 0, AppleSent = 2, AppleFailed = 1,
             },
             new()
             {
