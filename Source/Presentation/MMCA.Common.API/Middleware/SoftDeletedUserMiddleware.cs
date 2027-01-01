@@ -1,9 +1,12 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
+using MMCA.Common.Infrastructure.Persistence.Tenancy;
+using MMCA.Common.Shared.Auth;
 
 namespace MMCA.Common.API.Middleware;
 
@@ -40,6 +43,8 @@ namespace MMCA.Common.API.Middleware;
 /// </remarks>
 public sealed partial class SoftDeletedUserMiddleware(RequestDelegate next)
 {
+    private static readonly string DefaultTenantClaimType = new TenancySettings().ClaimType;
+
     /// <summary>
     /// Checks if the authenticated user has been soft-deleted and rejects the request if so.
     /// </summary>
@@ -83,30 +88,8 @@ public sealed partial class SoftDeletedUserMiddleware(RequestDelegate next)
             return;
         }
 
-        var cacheKey = SoftDeletedUserCache.KeyFor(userId.Value);
-
-        bool? cachedResult;
-        var cacheReachable = true;
-        try
-        {
-            // Read from the shared store, never from this replica's L1 copy: the marker is written by
-            // whichever replica handled the delete, and a local read could miss it for up to the
-            // local cache duration.
-            cachedResult = await cacheService
-                .GetFromSharedStoreAsync<bool?>(cacheKey, context.RequestAborted)
-                .ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // Fail open onto the validator query (when this host has one): a cache outage must not
-            // take down every authenticated request. The write is skipped too, since the same store
-            // is down.
-            LogCacheReadFailed(logger, cacheKey, ex);
-            cachedResult = null;
-            cacheReachable = false;
-        }
-
-        if (cachedResult is true)
+        var (isMarked, cacheReachable) = await ReadMarkerAsync(context, userId.Value, cacheService, logger).ConfigureAwait(false);
+        if (isMarked)
         {
             // The marker is honored on every host, including one that does not host Identity: the
             // module that deleted or locked the user wrote it to the shared cache, and it outlives any
@@ -148,6 +131,9 @@ public sealed partial class SoftDeletedUserMiddleware(RequestDelegate next)
         {
             if (cacheReachable)
             {
+                // The database just read is the one of this scope's tenant when it has its own.
+                var cacheKey = SoftDeletedUserCache.KeyFor(
+                    userId.Value, context.RequestServices.GetService<IAccountDatabaseTenant>()?.TenantId);
                 try
                 {
                     // The deleted-user marker must outlive the access token.
@@ -169,6 +155,64 @@ public sealed partial class SoftDeletedUserMiddleware(RequestDelegate next)
 
         await next(context).ConfigureAwait(false);
     }
+
+    private static async Task<(bool IsMarked, bool CacheReachable)> ReadMarkerAsync(
+        HttpContext context,
+        UserIdentifierType userId,
+        ICacheService cacheService,
+        ILogger logger)
+    {
+        var cacheReachable = true;
+        foreach (var cacheKey in MarkerKeys(context, userId))
+        {
+            try
+            {
+                // Read from the shared store, never from this replica's L1 copy: the marker is written by
+                // whichever replica handled the delete, and a local read could miss it for up to the
+                // local cache duration.
+                if (await cacheService.GetFromSharedStoreAsync<bool?>(cacheKey, context.RequestAborted).ConfigureAwait(false) is true)
+                {
+                    return (true, cacheReachable);
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Fail open onto the validator query (when this host has one): a cache outage must not
+                // take down every authenticated request. The write is skipped too, since the same store
+                // is down.
+                LogCacheReadFailed(logger, cacheKey, ex);
+                cacheReachable = false;
+            }
+        }
+
+        return (false, cacheReachable);
+    }
+
+    /// <summary>
+    /// The markers that can name this token's account. A token that says its account is in a tenant's own
+    /// database (<see cref="AuthClaimTypes.AccountTenant"/>) has that one only: the marker without a tenant
+    /// is about another person with the same id. A token that does not say so is checked against the
+    /// marker without a tenant and, when its tenant is known, that tenant's too. The second covers a token
+    /// issued before the claim existed or minted by the app itself; without it a deleted user would pass.
+    /// </summary>
+    private static string[] MarkerKeys(HttpContext context, UserIdentifierType userId)
+    {
+        if (ClaimValue(context, AuthClaimTypes.AccountTenant) is { } owner)
+        {
+            return [SoftDeletedUserCache.KeyFor(userId, owner)];
+        }
+
+        // The claim first: it is signed with the user id, and a service that does not resolve tenants
+        // still receives it.
+        var claimType = context.RequestServices.GetService<IOptions<TenancySettings>>()?.Value.ClaimType ?? DefaultTenantClaimType;
+        var tenantId = ClaimValue(context, claimType) ?? context.RequestServices.GetService<ITenantContext>()?.TenantId;
+        return tenantId is null
+            ? [SoftDeletedUserCache.KeyFor(userId)]
+            : [SoftDeletedUserCache.KeyFor(userId), SoftDeletedUserCache.KeyFor(userId, tenantId)];
+    }
+
+    private static string? ClaimValue(HttpContext context, string claimType) =>
+        context.User.FindFirst(claimType)?.Value is { } value && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
 
     /// <summary>
     /// The marker lifetime on this host: the access-token lifetime plus the bearer clock skew, never

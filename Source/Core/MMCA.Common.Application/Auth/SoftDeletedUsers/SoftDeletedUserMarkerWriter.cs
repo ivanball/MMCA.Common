@@ -10,17 +10,25 @@ namespace MMCA.Common.Application.Auth.SoftDeletedUsers;
 /// </summary>
 /// <param name="cache">The shared cache the marker is written to.</param>
 /// <param name="tokenService">Supplies the host's access-token lifetime.</param>
-public sealed class SoftDeletedUserMarkerWriter(ICacheService cache, ITokenService tokenService) : ISoftDeletedUserMarkerWriter
+/// <param name="accountTenant">
+/// Names the tenant in the marker when the accounts are in that tenant's own database, where ids repeat
+/// across tenants; null when the host has no such tenants.
+/// </param>
+public sealed class SoftDeletedUserMarkerWriter(
+    ICacheService cache,
+    ITokenService tokenService,
+    IAccountDatabaseTenant? accountTenant = null) : ISoftDeletedUserMarkerWriter
 {
     /// <inheritdoc />
     public Task MarkDeletedAsync(UserIdentifierType userId, CancellationToken cancellationToken) =>
         SoftDeletedUserCache.MarkDeletedForAsync(
             cache,
             userId,
+            accountTenant?.TenantId,
             SoftDeletedUserCache.MarkerDurationFor(tokenService.AccessTokenLifetime),
             cancellationToken);
 
     /// <inheritdoc />
     public Task ClearMarkerAsync(UserIdentifierType userId, CancellationToken cancellationToken) =>
-        SoftDeletedUserCache.ClearMarkerAsync(cache, userId, cancellationToken);
+        SoftDeletedUserCache.ClearMarkerAsync(cache, userId, accountTenant?.TenantId, cancellationToken);
 }

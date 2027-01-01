@@ -49,6 +49,7 @@ Microsoft.Extensions.Options.IOptionsChangeTokenSource<MMCA.Common.Infrastructur
 Microsoft.Extensions.Options.IConfigureOptions<MMCA.Common.Infrastructure.Mail.SmtpSettings> [Singleton] instance Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<MMCA.Common.Infrastructure.Mail.SmtpSettings>
 Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.Infrastructure.Mail.SmtpSettings> [Singleton] instance Microsoft.Extensions.Options.DataAnnotationValidateOptions<MMCA.Common.Infrastructure.Mail.SmtpSettings>
 MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.IDbContextFactory [Scoped] type MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.DbContextFactory
+MMCA.Common.Application.Interfaces.Infrastructure.Auth.IAccountDatabaseTenant [Scoped] type MMCA.Common.Infrastructure.Persistence.Tenancy.AccountDatabaseTenant
 MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.IPhysicalDbContextFactory [Singleton] type MMCA.Common.Infrastructure.Persistence.DbContexts.Factory.PhysicalDbContextFactory
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IQueryableExecutor [Singleton] type MMCA.Common.Infrastructure.Persistence.EFQueryableExecutor
 MMCA.Common.Application.Interfaces.Infrastructure.Persistence.IRawSqlQueryExecutor [Scoped] type MMCA.Common.Infrastructure.Persistence.EFRawSqlQueryExecutor
@@ -102,7 +103,7 @@ Microsoft.Extensions.Options.IOptionsChangeTokenSource<MMCA.Common.Application.A
 Microsoft.Extensions.Options.IConfigureOptions<MMCA.Common.Application.Auth.ViewAs.ViewAsSettings> [Singleton] instance Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<MMCA.Common.Application.Auth.ViewAs.ViewAsSettings>
 Microsoft.Extensions.Options.IValidateOptions<MMCA.Common.Application.Auth.ViewAs.ViewAsSettings> [Singleton] instance Microsoft.Extensions.Options.DataAnnotationValidateOptions<MMCA.Common.Application.Auth.ViewAs.ViewAsSettings>
 MMCA.Common.Application.Auth.ViewAs.IViewAsGrantStore [Scoped] type MMCA.Common.Infrastructure.Persistence.Auth.EFViewAsGrantStore
-MMCA.Common.Application.Auth.ViewAs.IViewAsService [Scoped] type MMCA.Common.Application.Auth.ViewAs.ViewAsService
+MMCA.Common.Application.Auth.ViewAs.IViewAsService [Scoped] factory
 MMCA.Common.Infrastructure.Persistence.DbContexts.IModelContributor [Singleton] type MMCA.Common.Infrastructure.Persistence.Auth.ViewAsGrantModelContributor
 MMCA.Common.Application.Auth.Passkeys.IPasskeyCredentialStore [Scoped] type MMCA.Common.Infrastructure.Persistence.Auth.EFPasskeyCredentialStore
 MMCA.Common.Infrastructure.Persistence.DbContexts.IModelContributor [Singleton] type MMCA.Common.Infrastructure.Persistence.Auth.PasskeyCredentialModelContributor

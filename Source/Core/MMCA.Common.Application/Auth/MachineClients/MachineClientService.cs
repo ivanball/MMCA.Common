@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using Microsoft.Extensions.Options;
-using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Application.Auth.SoftDeletedUsers;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Domain.Auth.MachineClients;
 using MMCA.Common.Shared.Abstractions;
@@ -16,7 +16,9 @@ namespace MMCA.Common.Application.Auth.MachineClients;
 /// <b>Minted by the token service directly.</b> The injected <see cref="ITokenService"/> is the raw
 /// signer, not the session-stamping wrapper the sign-in workflow mints through (the view-as
 /// precedent), so a machine token carries no <c>sid</c>, no <c>mfa</c> and no <c>auth_time</c>, and no
-/// refresh session is opened for it. It carries the service account's standard claims and its role's
+/// refresh session is opened for it. Under multi-tenancy the signer adds the tenant of the request, so
+/// the token resolves to its tenant and a revocation finds it.
+/// It carries the service account's standard claims and its role's
 /// permissions exactly as a person's token does, plus <c>client_id</c> and <c>token_use=machine</c>.
 /// </para>
 /// <para>
@@ -35,7 +37,7 @@ namespace MMCA.Common.Application.Auth.MachineClients;
 /// <param name="provisioner">The consumer's service-account reader and creator.</param>
 /// <param name="tokenService">The raw token signer.</param>
 /// <param name="permissions">The host's permission registry, read for the role guardrail.</param>
-/// <param name="cache">The shared cache the revocation marker is written to.</param>
+/// <param name="markerWriter">Writes the marker that refuses a revoked client's issued tokens.</param>
 /// <param name="settings">The machine-client settings.</param>
 /// <param name="timeProvider">The clock.</param>
 public sealed class MachineClientService(
@@ -43,7 +45,7 @@ public sealed class MachineClientService(
     IServiceAccountProvisioner provisioner,
     ITokenService tokenService,
     IPermissionRegistry permissions,
-    ICacheService cache,
+    ISoftDeletedUserMarkerWriter markerWriter,
     IOptions<MachineClientSettings> settings,
     TimeProvider timeProvider) : IMachineClientService
 {
@@ -256,11 +258,8 @@ public sealed class MachineClientService(
         client.Revoke(UtcNow);
         await store.SaveAsync(client, cancellationToken).ConfigureAwait(false);
 
-        // Assumes the default bearer clock skew: this layer cannot read the host's JwtBearerOptions.
-        var tokenLifetime = TimeSpan.FromMinutes(settings.Value.AccessTokenMinutes);
-        var markerDuration = SoftDeletedUserCache.MarkerDurationFor(
-            tokenLifetime > tokenService.AccessTokenLifetime ? tokenLifetime : tokenService.AccessTokenLifetime);
-        await SoftDeletedUserCache.MarkDeletedForAsync(cache, client.ServiceAccountUserId, markerDuration, cancellationToken).ConfigureAwait(false);
+        // The marker's 20-minute floor covers a machine token, whose lifetime settings cap at 15.
+        await markerWriter.MarkDeletedAsync(client.ServiceAccountUserId, cancellationToken).ConfigureAwait(false);
 
         return Result.Success(ToResponse(client));
     }
