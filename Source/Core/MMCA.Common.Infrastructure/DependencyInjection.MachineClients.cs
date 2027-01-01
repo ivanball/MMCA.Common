@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth.MachineClients;
+using MMCA.Common.Application.Auth.SoftDeletedUsers;
 using MMCA.Common.Infrastructure.Auth.MachineClients;
 using MMCA.Common.Infrastructure.Persistence.DbContexts;
 using MMCA.Common.Infrastructure.Persistence.MachineClients;
@@ -51,7 +52,11 @@ public static partial class DependencyInjection
 
             // Scoped, sharing the request's Identity context with the provisioner the app registers.
             services.TryAddScoped<IMachineClientStore, EFMachineClientStore>();
-            services.TryAddScoped<IMachineClientService, MachineClientService>();
+            // Revocation writes the marker through it. AddApplication registers the same one.
+            services.TryAddScoped<ISoftDeletedUserMarkerWriter>(
+                static provider => ActivatorUtilities.CreateInstance<SoftDeletedUserMarkerWriter>(provider));
+            services.TryAddScoped<IMachineClientService>(
+                Persistence.Tenancy.TenantStampingTokenService.Create<MachineClientService>);
             services.TryAddSingleton(TimeProvider.System);
 
             return services;

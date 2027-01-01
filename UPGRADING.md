@@ -32,6 +32,22 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [Unreleased]
+
+No migration, and nothing to do for an app without tenants that uses the framework's registrations. In an app with tenants:
+
+- **Links that were mailed before the upgrade stop working**: password reset, email confirmation, sign-in and invitation links. The user asks for a new one; a pending invitation is sent again. Failed sign-in counts and lockouts start from zero once.
+- **A link has to open at an address that resolves to the tenant that sent it.** One address for all tenants in `ResetUrl`, `ConfirmationUrl` or `SignInUrl` worked before when the request then ran in another tenant, and is refused now. Compose the link per tenant: override `ComposeResetLink` and `ComposeConfirmationLink`. The sign-in mail has one `SignInUrl`, so there override `ComposeBody` and put the tenant's address into the link it receives.
+- **Code that constructs one of the four services itself** passes the scope's `ITenantContext` as the last argument. Without it the keys carry no tenant.
+- **Code that constructs `MachineClientService` itself**, with or without tenants, passes the `ISoftDeletedUserMarkerWriter` where it passed the `ICacheService`. `AddMachineClients` needs no change.
+- **A cache key of your own that names an account** by email address or user id goes through `TenantCacheKey.Scope`.
+
+When a tenant also has its **own accounts database** (`Tenancy:Tenants:{id}:DataSources` overrides the source the `User` entity is in):
+
+- **Upgrade the other services before Identity.** Identity starts to write the marker of a deleted or locked account with the tenant in it, which a service on the old version does not read: until that service is upgraded, such an account's access token works there until it expires.
+- **An app that mints access tokens from `ITokenService` itself** adds the tenant claim (`Tenancy:ClaimType`) and `AuthClaimTypes.AccountTenant`, both with the tenant. The sign-in, view-as and machine-client tokens of the framework have them.
+- **The `User` entity implements `IAuthUser`, `IEmailIdentifiedUser` or `IErasableUser`**, as every shared account workflow but user administration already requires. An entity with none of them is not recognized as the account, and its markers stay without a tenant.
+
 ## [1.364.0] - 2027-01-01
 
 One migration, and nothing that breaks.

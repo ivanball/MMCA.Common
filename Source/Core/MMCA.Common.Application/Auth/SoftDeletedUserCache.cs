@@ -77,6 +77,21 @@ public static class SoftDeletedUserCache
         string.Create(CultureInfo.InvariantCulture, $"{CrossServiceCacheKeys.Prefix}user:deleted:{userId}");
 
     /// <summary>
+    /// Builds the cache key holding the marker of a user whose account is in a tenant's own database,
+    /// where another tenant's database holds a different person under the same id.
+    /// </summary>
+    /// <param name="userId">The user identifier.</param>
+    /// <param name="tenantId">
+    /// The tenant whose own database holds the account (<c>IAccountDatabaseTenant</c>), or null for an
+    /// account in the shared database, which answers the same key as <see cref="KeyFor(UserIdentifierType)"/>.
+    /// </param>
+    /// <returns>The cache key for that user's marker.</returns>
+    public static string KeyFor(UserIdentifierType userId, string? tenantId) =>
+        tenantId is null
+            ? KeyFor(userId)
+            : string.Create(CultureInfo.InvariantCulture, $"{CrossServiceCacheKeys.Prefix}user:deleted:t:{tenantId}:{userId}");
+
+    /// <summary>
     /// Writes the deleted-or-locked marker for a user with an explicit lifetime (size it with
     /// <see cref="MarkerDurationFor"/> from the host's access-token lifetime), so authenticated requests
     /// bearing an already-issued token are rejected without waiting for a database lookup.
@@ -97,15 +112,24 @@ public static class SoftDeletedUserCache
     /// read-back a lock or erasure during a shared-store fault would look written while every
     /// already-issued token kept working. The exception lets the caller surface it.
     /// </remarks>
-    public static async Task MarkDeletedForAsync(
+    public static Task MarkDeletedForAsync(
         ICacheService cache,
         UserIdentifierType userId,
         TimeSpan duration,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        MarkDeletedForAsync(cache, userId, tenantId: null, duration, cancellationToken);
+
+    /// <summary>The write above, for an account in the own database of <paramref name="tenantId"/> when one is given.</summary>
+    internal static async Task MarkDeletedForAsync(
+        ICacheService cache,
+        UserIdentifierType userId,
+        string? tenantId,
+        TimeSpan duration,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(cache);
 
-        var key = KeyFor(userId);
+        var key = KeyFor(userId, tenantId);
         for (var attempt = 0; attempt < 2; attempt++)
         {
             await cache.SetAsync(key, true, duration, cancellationToken).ConfigureAwait(false);
@@ -137,10 +161,18 @@ public static class SoftDeletedUserCache
     public static Task ClearMarkerAsync(
         ICacheService cache,
         UserIdentifierType userId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ClearMarkerAsync(cache, userId, tenantId: null, cancellationToken);
+
+    /// <summary>The removal above, for an account in the own database of <paramref name="tenantId"/> when one is given.</summary>
+    internal static Task ClearMarkerAsync(
+        ICacheService cache,
+        UserIdentifierType userId,
+        string? tenantId,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(cache);
 
-        return cache.RemoveAsync(KeyFor(userId), cancellationToken);
+        return cache.RemoveAsync(KeyFor(userId, tenantId), cancellationToken);
     }
 }

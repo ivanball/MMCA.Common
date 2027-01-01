@@ -155,16 +155,8 @@ public sealed partial class DbContextFactory(
     {
         if (tenantContext.TenantId is not { } tenantId
             || tenancySettings.Value is not { } settings
-            || !settings.Tenants.TryGetValue(tenantId, out var tenant)
-            || !tenant.DataSources.TryGetValue(dataSourceKey.Name, out var over))
+            || settings.OverrideFor(tenantId, dataSourceKey) is not var (over, connectionString))
         {
-            return null;
-        }
-
-        var connectionString = TenancySettingsValidator.ConnectionStringFor(dataSourceKey.Engine, over);
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            // The tenant overrides this source on a different engine only; this one stays shared.
             return null;
         }
 

@@ -4,6 +4,31 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+Account state kept in the cache belongs to one tenant. This matters only to an app that turns multi-tenancy on; for every other app the keys are the same as before. [UPGRADING.md](UPGRADING.md) describes it.
+
+### Security
+
+- **Password reset, email confirmation, sign-in and invitation links work only in the tenant that sent them.** Their cache keys now carry the tenant. An app with tenants should take this version.
+- **Failed sign-ins, failed second-factor codes and lockouts count per tenant**, and so does the last accepted second-factor code. The registration limit per network stays one count for the whole host.
+- **The `Idempotency-Key` record of a request belongs to its tenant.**
+- **Deleting, locking or unlocking an account affects that account only.** Where a tenant has its own accounts database, user ids repeat between tenants, and the marker every service checks now names the tenant. Accounts in a shared database keep the marker they had, which every tenant reads.
+
+### Added
+
+- **`TenantCacheKey.Scope(tenantContext, key)`** (MMCA.Common.Application) is public. Use it for a key of your own that names an account by email address or user id and goes straight to `ICacheService` or `ICounterStore`, which add no tenant themselves.
+- **`IAccountDatabaseTenant`** (MMCA.Common.Application) answers the tenant whose own database holds the accounts, or null when they are in the shared one. **`SoftDeletedUserCache.KeyFor(userId, tenantId)`** builds the marker key for it.
+- **`AuthClaimTypes.AccountTenant`** (`acct_tenant`, MMCA.Common.Shared): a token of an account in a tenant's own database carries it, so a service that does not know where the accounts are checks the right marker.
+
+### Changed
+
+- `PasswordResetTokenService`, `EmailConfirmationTokenService`, `SignInLinkTokenService` and `LoginProtectionService` (MMCA.Common.Infrastructure) take an optional `ITenantContext` as their last constructor parameter. The container supplies it. Code that constructs one itself in an app with tenants passes it.
+- `SoftDeletedUserMarkerWriter` (MMCA.Common.Application) takes an optional `IAccountDatabaseTenant` as its last constructor parameter, which the container supplies.
+- **Breaking for code that constructs it:** `MachineClientService` (MMCA.Common.Application) takes `ISoftDeletedUserMarkerWriter` in place of `ICacheService`. `AddMachineClients` needs no change.
+- **`MMCA.Common.API` no longer references `Microsoft.Data.SqlClient` itself**, because nothing in it uses the package. It still arrives at the same version through `MMCA.Common.Infrastructure`.
+- **Machine-client and view-as tokens carry the tenant claim**, as sign-in tokens do, so they resolve to their tenant without the app adding it.
+
 ## [1.364.0] - 2027-01-01
 
 Fixes from a full manual test run of ADC, most of them in the shared UI. New API, no breaking change, and **one migration for every database with the `InternalCommands` table**. [UPGRADING.md](UPGRADING.md) describes it.

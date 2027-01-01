@@ -5,6 +5,7 @@ using System.Text;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth.SignInLinks;
 using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Application.UseCases.Decorators;
 using MMCA.Common.Shared.Abstractions;
 
 namespace MMCA.Common.Infrastructure.Auth.SignInLinks;
@@ -42,11 +43,13 @@ namespace MMCA.Common.Infrastructure.Auth.SignInLinks;
 /// <param name="counterStore">The store the per-address request throttle counts in.</param>
 /// <param name="settings">The bound sign-in-link settings.</param>
 /// <param name="timeProvider">Clock for the record expiry stamp and the remaining-lifetime check.</param>
+/// <param name="tenantContext">The scope's tenant, added to every key so that an entry of one tenant is never read in another; null when tenancy is not registered.</param>
 public sealed class SignInLinkTokenService(
     ICacheService cacheService,
     ICounterStore counterStore,
     IOptions<SignInLinkSettings> settings,
-    TimeProvider timeProvider) : ISignInLinkTokenService
+    TimeProvider timeProvider,
+    ITenantContext? tenantContext = null) : ISignInLinkTokenService
 {
     private const int TokenByteLength = 32;
 
@@ -163,10 +166,13 @@ public sealed class SignInLinkTokenService(
     /// Normalizes the supplied address the same way the other token services do before it is used in
     /// a key, so <c>User@x.com</c> and <c>user@x.com</c> share one token and one request counter.
     /// </summary>
-    private static string TokenKey(string email, SignInLinkPurpose purpose) =>
-        $"signinlink:token:{((int)purpose).ToString(CultureInfo.InvariantCulture)}:{EmailIdentity.KeySegment(email)}";
+    private string TokenKey(string email, SignInLinkPurpose purpose) =>
+        TenantCacheKey.Scope(
+            tenantContext,
+            $"signinlink:token:{((int)purpose).ToString(CultureInfo.InvariantCulture)}:{EmailIdentity.KeySegment(email)}");
 
-    private static string RequestKey(string email) => $"signinlink:req:{EmailIdentity.KeySegment(email)}";
+    private string RequestKey(string email) =>
+        TenantCacheKey.Scope(tenantContext, $"signinlink:req:{EmailIdentity.KeySegment(email)}");
 
     private static byte[] HashToken(string token) =>
         SHA256.HashData(Encoding.UTF8.GetBytes(token));

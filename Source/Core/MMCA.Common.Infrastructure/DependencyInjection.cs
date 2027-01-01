@@ -114,6 +114,7 @@ public static partial class DependencyInjection
             // each context instance carries per-source constructor state (PhysicalDataSource) that
             // pooling would silently reuse across databases.
             services.TryAddScoped<IDbContextFactory, DbContextFactory>();
+            services.TryAddScoped<IAccountDatabaseTenant, Persistence.Tenancy.AccountDatabaseTenant>();
             services.TryAddSingleton<IPhysicalDbContextFactory, PhysicalDbContextFactory>();
 
             services.TryAddSingleton<IQueryableExecutor, EFQueryableExecutor>();
@@ -220,7 +221,8 @@ public static partial class DependencyInjection
                 .ValidateDataAnnotations()
                 .ValidateOnStart();
             services.TryAddScoped<Application.Auth.ViewAs.IViewAsGrantStore, Persistence.Auth.EFViewAsGrantStore>();
-            services.TryAddScoped<Application.Auth.ViewAs.IViewAsService, Application.Auth.ViewAs.ViewAsService>();
+            services.TryAddScoped<Application.Auth.ViewAs.IViewAsService>(
+                Persistence.Tenancy.TenantStampingTokenService.Create<Application.Auth.ViewAs.ViewAsService>);
             services.TryAddEnumerable(
                 ServiceDescriptor.Singleton<Persistence.DbContexts.IModelContributor, Persistence.Auth.ViewAsGrantModelContributor>());
 

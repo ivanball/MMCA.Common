@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging;
+using MMCA.Common.Application.UseCases.Decorators;
 using MMCA.Common.RateLimiting;
 using MMCA.Common.Shared.Abstractions;
 
@@ -289,10 +290,10 @@ public sealed partial class LoginProtectionService
         var suffix = network is null ? string.Empty : string.Concat(":net:", network);
         return new LockoutScope(
             NetworkScopeName,
-            Attempts: $"login:attempts:{account}{suffix}",
-            Lockout: $"login:lockout:{account}{suffix}",
-            LockoutUntil: $"login:lockout-until:{account}{suffix}",
-            Marker: $"login:lockout-mark:{account}{suffix}",
+            Attempts: TenantCacheKey.Scope(tenantContext, $"login:attempts:{account}{suffix}"),
+            Lockout: TenantCacheKey.Scope(tenantContext, $"login:lockout:{account}{suffix}"),
+            LockoutUntil: TenantCacheKey.Scope(tenantContext, $"login:lockout-until:{account}{suffix}"),
+            Marker: TenantCacheKey.Scope(tenantContext, $"login:lockout-mark:{account}{suffix}"),
             Threshold: _settings.MaxFailedAttempts);
     }
 
@@ -302,10 +303,10 @@ public sealed partial class LoginProtectionService
         var account = EmailIdentity.KeySegment(email);
         return new LockoutScope(
             AccountScopeName,
-            Attempts: $"login:account-attempts:{account}",
-            Lockout: $"login:account-lockout:{account}",
-            LockoutUntil: $"login:account-lockout-until:{account}",
-            Marker: $"login:account-lockout-mark:{account}",
+            Attempts: TenantCacheKey.Scope(tenantContext, $"login:account-attempts:{account}"),
+            Lockout: TenantCacheKey.Scope(tenantContext, $"login:account-lockout:{account}"),
+            LockoutUntil: TenantCacheKey.Scope(tenantContext, $"login:account-lockout-until:{account}"),
+            Marker: TenantCacheKey.Scope(tenantContext, $"login:account-lockout-mark:{account}"),
             Threshold: _settings.MaxFailedAttemptsPerAccount);
     }
 

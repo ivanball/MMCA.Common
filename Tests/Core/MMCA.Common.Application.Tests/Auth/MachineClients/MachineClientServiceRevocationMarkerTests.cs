@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Auth.MachineClients;
+using MMCA.Common.Application.Auth.SoftDeletedUsers;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Domain.Auth.MachineClients;
@@ -66,7 +67,7 @@ public sealed class MachineClientServiceRevocationMarkerTests
         Mock.Of<IServiceAccountProvisioner>(),
         _tokens.Object,
         Mock.Of<IPermissionRegistry>(),
-        _cache.Object,
+        new SoftDeletedUserMarkerWriter(_cache.Object, _tokens.Object),
         Options.Create(new MachineClientSettings { Enabled = true }),
         _clock);
 }

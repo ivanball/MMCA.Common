@@ -642,7 +642,6 @@
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.16, )",
           "Microsoft.AspNetCore.Authentication.OpenIdConnect": "[10.0.16, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.16, )",
-          "Microsoft.Data.SqlClient": "[8.0.0, )",
           "Microsoft.FeatureManagement.AspNetCore": "[4.8.0, )",
           "MiniProfiler.AspNetCore.Mvc": "[4.5.4, )",
           "System.IdentityModel.Tokens.Jwt": "[8.26.0, )"
@@ -1918,7 +1917,6 @@
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[11.0.1, )",
           "Microsoft.AspNetCore.Authentication.OpenIdConnect": "[11.0.1, )",
           "Microsoft.AspNetCore.OpenApi": "[11.0.1, )",
-          "Microsoft.Data.SqlClient": "[8.0.0, )",
           "Microsoft.FeatureManagement.AspNetCore": "[4.8.0, )",
           "MiniProfiler.AspNetCore.Mvc": "[4.5.4, )",
           "System.IdentityModel.Tokens.Jwt": "[8.26.0, )"

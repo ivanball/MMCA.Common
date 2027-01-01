@@ -129,6 +129,13 @@ public static class AuthClaimTypes
     public const string ViewAsGrant = "vag";
 
     /// <summary>
+    /// The tenant whose own database holds the token's account. Only a token of such an account carries it:
+    /// ids start again in each tenant's database, so the deleted-or-locked marker of this user id means
+    /// this account only together with the tenant.
+    /// </summary>
+    public const string AccountTenant = "acct_tenant";
+
+    /// <summary>
     /// The OAuth <c>client_id</c> claim (RFC 9068): the machine client a token was issued to through the
     /// client credentials grant (ADR-140). The token's <c>sub</c> is the client's service-account user.
     /// </summary>

@@ -320,6 +320,25 @@ public sealed class IdempotencyFilterTests
     }
 
     [Fact]
+    public async Task CacheKey_DiffersPerTenant_ForTheSameUserIdAndClientKey()
+    {
+        // User ids repeat when each tenant has its own database, so the id alone names two people.
+        const string clientKey = "shared-client-key";
+        var (acme, acmeCache) = CreateContext(clientKey, userId: "1", routeTemplate: "Orders", configureServices: InTenant("acme"));
+        var (globex, globexCache) = CreateContext(clientKey, userId: "1", routeTemplate: "Orders", configureServices: InTenant("globex"));
+        var (none, noneCache) = CreateContext(clientKey, userId: "1", routeTemplate: "Orders");
+
+        var acmeKey = await CaptureCacheKeyAsync(acme, acmeCache);
+        var globexKey = await CaptureCacheKeyAsync(globex, globexCache);
+
+        acmeKey.Should().NotBe(globexKey, "one tenant's response must never be replayed in another");
+        (await CaptureCacheKeyAsync(none, noneCache)).Should().StartWith("idempotency:", "a host without tenants keeps its keys");
+
+        static Action<IServiceCollection> InTenant(string tenantId) => services =>
+            services.AddSingleton(Mock.Of<ITenantContext>(t => t.TenantId == tenantId && t.IsResolved));
+    }
+
+    [Fact]
     public async Task CacheKey_IsStable_ForTheSameCallerEndpointAndClientKey()
     {
         const string clientKey = "retry-key";

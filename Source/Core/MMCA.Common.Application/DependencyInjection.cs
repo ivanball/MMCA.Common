@@ -64,8 +64,7 @@ public static partial class DependencyInjection
             // A factory: a Development host validates type registrations at build, and a host that
             // issues no tokens (and never resolves this) must still start.
             services.TryAddScoped<ISoftDeletedUserMarkerWriter>(sp => new SoftDeletedUserMarkerWriter(
-                sp.GetRequiredService<ICacheService>(),
-                sp.GetRequiredService<ITokenService>()));
+                sp.GetRequiredService<ICacheService>(), sp.GetRequiredService<ITokenService>(), sp.GetService<IAccountDatabaseTenant>()));
             services.TryAddScoped<UserAdministrationRules>();
 
             // Register validators defined in MMCA.Common.Application (e.g. LoginRequestValidator,
