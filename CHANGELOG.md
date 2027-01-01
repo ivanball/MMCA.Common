@@ -4,7 +4,7 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
-## [Unreleased]
+## [1.365.0] - 2027-01-01
 
 Account state kept in the cache belongs to one tenant. This matters only to an app that turns multi-tenancy on; for every other app the keys are the same as before. [UPGRADING.md](UPGRADING.md) describes it.
 
@@ -28,6 +28,10 @@ Account state kept in the cache belongs to one tenant. This matters only to an a
 - **Breaking for code that constructs it:** `MachineClientService` (MMCA.Common.Application) takes `ISoftDeletedUserMarkerWriter` in place of `ICacheService`. `AddMachineClients` needs no change.
 - **`MMCA.Common.API` no longer references `Microsoft.Data.SqlClient` itself**, because nothing in it uses the package. It still arrives at the same version through `MMCA.Common.Infrastructure`.
 - **Machine-client and view-as tokens carry the tenant claim**, as sign-in tokens do, so they resolve to their tenant without the app adding it.
+
+### Fixed
+
+- **Resetting the database between integration tests no longer fails when the host writes at the same moment.** `SqlServerIntegrationTestFixtureBase` (MMCA.Common.Testing) tries the reset again, up to five times, after a foreign key conflict or a deadlock. A reset that keeps failing still fails the test with the same error.
 
 ## [1.364.0] - 2027-01-01
 

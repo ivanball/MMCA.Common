@@ -39,6 +39,22 @@ public sealed class SqlServerIntegrationTestFixtureBaseSqlServerTests(FixturePro
             return [own];
         });
 
+    // A host's background work can write between two of the reset's deletes, and SQL Server then refuses the
+    // second one (error 547). Here the first two resets are refused that way, and the third one empties the table.
+    [Fact]
+    public Task AResetRefusedByAForeignKey_IsTriedAgain_AndEmptiesTheDatabase() =>
+        RunAsync(new FixtureProofFixture(perSource: false, sourcesToCreate: null), async fixture =>
+        {
+            await server.InsertRowAsync(fixture.ConnectionString);
+            await server.RefuseTheFirstTwoDeletesAsync(fixture.ConnectionString);
+
+            await fixture.ResetDatabaseAsync();
+
+            (await server.CountRowsAsync(fixture.ConnectionString)).Should().Be(0);
+            (await server.CountDeletesAsync(fixture.ConnectionString)).Should().Be(3, "two were refused and the third went through");
+            return [Catalog(fixture.ConnectionString)];
+        });
+
     // Per-source mode: the fixture's own database and one per declared source, under the documented
     // names, each reachable through DataSourceConnectionStrings, each reset and each dropped.
     [Fact]
@@ -228,6 +244,36 @@ public sealed class FixtureProofSqlServer : IAsyncLifetime
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT COUNT(*) FROM " + FixtureProofDatabaseCreator.TableName;
         return (int)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+    }
+
+    /// <summary>
+    /// Makes the next two deletes of the table fail with a foreign key conflict. The count is a sequence,
+    /// because a sequence keeps its value when the refused delete rolls back.
+    /// </summary>
+    public async Task RefuseTheFirstTwoDeletesAsync(string connectionString)
+    {
+        await using var connection = await OpenAsync(Catalog(connectionString));
+        await using var tables = connection.CreateCommand();
+        tables.CommandText =
+            "CREATE SEQUENCE dbo.ProofDeletes AS int START WITH 1; " +
+            "CREATE TABLE dbo.ProofChildRows (ParentId int NOT NULL REFERENCES " + FixtureProofDatabaseCreator.TableName + " (Id))";
+        await tables.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+
+        await using var trigger = connection.CreateCommand();
+        trigger.CommandText =
+            "CREATE TRIGGER dbo.ProofRefuseDelete ON " + FixtureProofDatabaseCreator.TableName + " AFTER DELETE AS BEGIN " +
+            "DECLARE @delete int = NEXT VALUE FOR dbo.ProofDeletes; " +
+            "IF @delete <= 2 INSERT INTO dbo.ProofChildRows (ParentId) VALUES (-1); END";
+        await trigger.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>How many deletes of the table ran since <see cref="RefuseTheFirstTwoDeletesAsync"/>.</summary>
+    public async Task<int> CountDeletesAsync(string connectionString)
+    {
+        await using var connection = await OpenAsync(Catalog(connectionString));
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT CAST(current_value AS int) FROM sys.sequences WHERE name = N'ProofDeletes'";
+        return (int)await command.ExecuteScalarAsync(TestContext.Current.CancellationToken);
     }
 
     private static string Catalog(string connectionString) =>

@@ -45,7 +45,10 @@ public abstract partial class SqlServerIntegrationTestFixtureBase<TEntryPoint>
         }
     }
 
-    private static async Task ResetAsync(string connectionString, Respawner respawner)
+    private static Task ResetAsync(string connectionString, Respawner respawner) =>
+        TestDatabaseCleanup.ResetAsync(() => ResetOnceAsync(connectionString, respawner), Task.Delay);
+
+    private static async Task ResetOnceAsync(string connectionString, Respawner respawner)
     {
         var connection = new SqlConnection(connectionString);
         await using (connection.ConfigureAwait(false))

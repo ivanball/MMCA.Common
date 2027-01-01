@@ -1091,6 +1091,7 @@ MMCA.Common.Shared.Webhooks.WebhookSubscriptionSecretResponse.Subscription.init 
 MMCA.Common.Shared.Webhooks.WebhookSubscriptionSecretResponse.WebhookSubscriptionSecretResponse(MMCA.Common.Shared.Webhooks.WebhookSubscriptionResponse! Subscription, string! Secret) -> void
 abstract MMCA.Common.Shared.ValueObjects.ValueObject.<Clone>$() -> MMCA.Common.Shared.ValueObjects.ValueObject!
 const MMCA.Common.Shared.Abstractions.KeysetPageRequest.MaxPageSize = 1000 -> int
+const MMCA.Common.Shared.Auth.AuthClaimTypes.AccountTenant = "acct_tenant" -> string!
 const MMCA.Common.Shared.Auth.AuthClaimTypes.AuthTime = "auth_time" -> string!
 const MMCA.Common.Shared.Auth.AuthClaimTypes.ClientId = "client_id" -> string!
 const MMCA.Common.Shared.Auth.AuthClaimTypes.MultiFactor = "mfa" -> string!

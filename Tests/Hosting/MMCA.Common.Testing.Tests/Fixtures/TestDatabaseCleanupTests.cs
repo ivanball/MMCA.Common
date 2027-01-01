@@ -8,12 +8,15 @@ namespace MMCA.Common.Testing.Tests.Fixtures;
 
 /// <summary>
 /// Dropping the throwaway databases of a fixture: a drop SQL Server picks as a deadlock victim is tried
-/// again, and one database that stays does not keep the others.
+/// again, and one database that stays does not keep the others. Emptying one between tests: a reset that
+/// meets a background write is tried again, and any other failure is not.
 /// </summary>
 public sealed class TestDatabaseCleanupTests
 {
     private const int DeadlockVictim = 1205;
     private const int CannotDrop = 3702;
+    private const int ConstraintConflict = 547;
+    private const int InvalidObjectName = 208;
 
     private readonly List<string> _attempts = [];
     private readonly List<TimeSpan> _waits = [];
@@ -51,6 +54,60 @@ public sealed class TestDatabaseCleanupTests
         _attempts.Should().Equal(["one", "two", "three"], "only a deadlock is worth another try");
         _waits.Should().BeEmpty();
     }
+
+    [Theory]
+    [InlineData(ConstraintConflict)]
+    [InlineData(DeadlockVictim)]
+    public async Task AResetThatMeetsABackgroundWrite_IsTriedAgain(int error)
+    {
+        var failures = new Queue<Exception>([SqlError(error), SqlError(error)]);
+
+        await ResetAsync(() => failures.TryDequeue(out var failure) ? failure : null);
+
+        _attempts.Should().HaveCount(3);
+        _waits.Should().HaveCount(2).And.BeInAscendingOrder();
+    }
+
+    [Fact]
+    public async Task AResetThatFailsEveryTime_IsTriedFiveTimes_ThenThrowsTheFailure()
+    {
+        var act = () => ResetAsync(() => SqlError(ConstraintConflict));
+
+        (await act.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(ConstraintConflict);
+        _attempts.Should().HaveCount(5);
+    }
+
+    [Fact]
+    public async Task AResetThatFailsForAnotherReason_IsNotTriedAgain()
+    {
+        var act = () => ResetAsync(() => SqlError(InvalidObjectName));
+
+        (await act.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(InvalidObjectName);
+        _attempts.Should().ContainSingle();
+        _waits.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ADropRefusedByAConstraint_IsNotTriedAgain()
+    {
+        var act = () => DropAsync(["one"], _ => SqlError(ConstraintConflict));
+
+        await act.Should().ThrowAsync<AggregateException>();
+        _attempts.Should().ContainSingle("only a reset can meet a background write");
+    }
+
+    private Task ResetAsync(Func<Exception?> failureOf) =>
+        TestDatabaseCleanup.ResetAsync(
+            () =>
+            {
+                _attempts.Add("reset");
+                return failureOf() is { } failure ? Task.FromException(failure) : Task.CompletedTask;
+            },
+            wait =>
+            {
+                _waits.Add(wait);
+                return Task.CompletedTask;
+            });
 
     private Task DropAsync(string[] names, Func<string, Exception?> failureOf) =>
         TestDatabaseCleanup.DropAllAsync(
