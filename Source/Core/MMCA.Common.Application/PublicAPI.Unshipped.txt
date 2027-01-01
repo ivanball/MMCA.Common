@@ -1,1 +1,3 @@
 #nullable enable
+MMCA.Common.Application.UseCases.Decorators.TenantCacheKey
+static MMCA.Common.Application.UseCases.Decorators.TenantCacheKey.Scope(MMCA.Common.Application.Interfaces.ITenantContext? tenantContext, string! key) -> string!

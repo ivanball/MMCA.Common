@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth.TwoFactor;
 using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Application.UseCases.Decorators;
 using MMCA.Common.Shared.Abstractions;
 
 namespace MMCA.Common.Infrastructure.Auth.TwoFactor;
@@ -40,13 +41,15 @@ namespace MMCA.Common.Infrastructure.Auth.TwoFactor;
 /// <param name="cache">Remembers the last accepted time step per account.</param>
 /// <param name="settings">The bound two-factor settings (period and window size).</param>
 /// <param name="distributedLock">Serializes acceptance of a time step per account.</param>
+/// <param name="tenantContext">The scope's tenant, added to every key so that a user id of one tenant never names a user of another; null when tenancy is not registered.</param>
 internal sealed class TwoFactorAuthenticator(
     ITwoFactorService twoFactorService,
     ITwoFactorStore store,
     ITwoFactorSecretProtector secretProtector,
     ICacheService cache,
     IOptions<TwoFactorSettings> settings,
-    IDistributedLock distributedLock) : ITwoFactorAuthenticator
+    IDistributedLock distributedLock,
+    ITenantContext? tenantContext = null) : ITwoFactorAuthenticator
 {
     private static readonly TimeSpan StepLockTimeToLive = TimeSpan.FromSeconds(10);
 
@@ -153,8 +156,8 @@ internal sealed class TwoFactorAuthenticator(
     /// <summary>The per-account key the last accepted time step lives under; its lock serializes both paths.</summary>
     /// <param name="userId">The account.</param>
     /// <returns>The cache key.</returns>
-    private static string StepKey(UserIdentifierType userId) =>
-        string.Create(CultureInfo.InvariantCulture, $"twofactor:laststep:{userId}");
+    private string StepKey(UserIdentifierType userId) =>
+        TenantCacheKey.Scope(tenantContext, string.Create(CultureInfo.InvariantCulture, $"twofactor:laststep:{userId}"));
 
     /// <summary>
     /// Accepts a matched time step only when it is newer than the last one accepted for the account,

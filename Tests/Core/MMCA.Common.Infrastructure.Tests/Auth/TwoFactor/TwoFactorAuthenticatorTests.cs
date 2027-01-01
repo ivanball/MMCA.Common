@@ -250,6 +250,19 @@ public sealed class TwoFactorAuthenticatorTests
         verified.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task ChallengeAsync_AcceptsACode_WhateverAnotherTenantsUserWithTheSameIdEntered()
+    {
+        // User ids repeat when each tenant has its own database, and both tenants share one cache.
+        var cache = new FakeCacheService();
+        var (acme, _, acmeSecret) = CreateSut(enabled: true, cache: cache, tenantId: "acme");
+        var (globex, _, globexSecret) = CreateSut(enabled: true, cache: cache, tenantId: "globex");
+
+        (await acme.ChallengeAsync(TestUserId, CodeAt(acmeSecret))).IsSuccess.Should().BeTrue();
+
+        (await globex.ChallengeAsync(TestUserId, CodeAt(globexSecret))).IsSuccess.Should().BeTrue();
+    }
+
     // ── Helpers ──
     private static readonly string StepLockKey =
         string.Create(CultureInfo.InvariantCulture, $"lock:twofactor:laststep:{TestUserId}");
@@ -259,7 +272,8 @@ public sealed class TwoFactorAuthenticatorTests
         bool stateExists = true,
         int recoveryCodeCount = 0,
         ICacheService? cache = null,
-        IDistributedLock? distributedLock = null)
+        IDistributedLock? distributedLock = null,
+        string? tenantId = null)
     {
         var settings = Options.Create(new TwoFactorSettings { RecoveryCodeCount = Math.Max(recoveryCodeCount, 1) });
         var service = new TotpTwoFactorService(settings, TimeProvider.System);
@@ -281,7 +295,8 @@ public sealed class TwoFactorAuthenticatorTests
                 protector,
                 cache ?? new FakeCacheService(),
                 settings,
-                distributedLock ?? new FreeLock()),
+                distributedLock ?? new FreeLock(),
+                tenantId is null ? null : Mock.Of<ITenantContext>(t => t.TenantId == tenantId && t.IsResolved)),
             store,
             secret);
     }

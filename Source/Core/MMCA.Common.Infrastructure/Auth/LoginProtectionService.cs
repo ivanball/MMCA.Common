@@ -42,13 +42,20 @@ namespace MMCA.Common.Infrastructure.Auth;
 /// is locked, so a flag written before the expiry key existed still reads as locked, just without a
 /// retry hint.
 /// </para>
+/// <para>
+/// <b>Lockouts are per tenant.</b> Under multi-tenancy every lockout key carries the tenant, so a
+/// successful sign-in in one tenant never clears the failures counted against an account of another,
+/// and a lockout in one never locks the other. The registration limit counts an address of the network,
+/// not an account, and stays one count for the whole host.
+/// </para>
 /// </summary>
 public sealed partial class LoginProtectionService(
     ICacheService cacheService,
     ICounterStore counterStore,
     IOptions<LoginProtectionSettings> settings,
     ILogger<LoginProtectionService>? logger = null,
-    TimeProvider? timeProvider = null) : ILoginProtectionService
+    TimeProvider? timeProvider = null,
+    ITenantContext? tenantContext = null) : ILoginProtectionService
 {
     /// <summary>How many hex characters of the key's hash a lockout log line carries (48 bits).</summary>
     private const int LogKeyHashLength = 12;

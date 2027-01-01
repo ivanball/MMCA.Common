@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth.EmailConfirmation;
 using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Application.UseCases.Decorators;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.ValueObjects.Contact;
 
@@ -39,11 +40,13 @@ namespace MMCA.Common.Infrastructure.Auth;
 /// <param name="counterStore">The store the per-address request throttle counts in.</param>
 /// <param name="settings">The bound email-confirmation settings.</param>
 /// <param name="timeProvider">Clock for the record expiry stamp and the remaining-lifetime check.</param>
+/// <param name="tenantContext">The scope's tenant, added to every key so that an entry of one tenant is never read in another; null when tenancy is not registered.</param>
 public sealed class EmailConfirmationTokenService(
     ICacheService cacheService,
     ICounterStore counterStore,
     IOptions<EmailConfirmationSettings> settings,
-    TimeProvider timeProvider) : IEmailConfirmationTokenService
+    TimeProvider timeProvider,
+    ITenantContext? tenantContext = null) : IEmailConfirmationTokenService
 {
     private const int TokenByteLength = 32;
 
@@ -165,9 +168,11 @@ public sealed class EmailConfirmationTokenService(
     /// </summary>
     /// <param name="email">The raw address from the request.</param>
     /// <returns>The key for that address.</returns>
-    private static string TokenKey(string email) => $"emailconfirm:token:{EmailIdentity.KeySegment(email)}";
+    private string TokenKey(string email) =>
+        TenantCacheKey.Scope(tenantContext, $"emailconfirm:token:{EmailIdentity.KeySegment(email)}");
 
-    private static string RequestKey(string email) => $"emailconfirm:req:{EmailIdentity.KeySegment(email)}";
+    private string RequestKey(string email) =>
+        TenantCacheKey.Scope(tenantContext, $"emailconfirm:req:{EmailIdentity.KeySegment(email)}");
 
     private static byte[] HashToken(string token) =>
         SHA256.HashData(Encoding.UTF8.GetBytes(token));

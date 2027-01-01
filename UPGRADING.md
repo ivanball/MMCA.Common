@@ -32,6 +32,15 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [Unreleased]
+
+No migration, and nothing to do for an app without tenants. In an app with tenants:
+
+- **Links that were mailed before the upgrade stop working**: password reset, email confirmation, sign-in and invitation links. The user asks for a new one; a pending invitation is sent again. Failed sign-in counts and lockouts start from zero once.
+- **A link has to open at an address that resolves to the tenant that sent it.** One address for all tenants in `ResetUrl`, `ConfirmationUrl` or `SignInUrl` worked before when the request then ran in another tenant, and is refused now. Compose the link per tenant: override `ComposeResetLink` and `ComposeConfirmationLink`. The sign-in mail has one `SignInUrl`, so there override `ComposeBody` and put the tenant's address into the link it receives.
+- **Code that constructs one of the four services itself** passes the scope's `ITenantContext` as the last argument. Without it the keys carry no tenant.
+- **A cache key of your own that names an account** by email address or user id goes through `TenantCacheKey.Scope`.
+
 ## [1.364.0] - 2027-01-01
 
 One migration, and nothing that breaks.

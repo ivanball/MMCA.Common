@@ -9,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Interfaces;
-using MMCA.Common.Shared.Auth;
 using MMCA.Common.Shared.Concurrency;
 using MMCA.Common.Shared.Http;
 
@@ -65,7 +64,8 @@ namespace MMCA.Common.API.Idempotency;
 /// template in addition to the client-supplied key, so a key value is only ever replayed to the
 /// caller that produced it, on the same endpoint. Keying on the bare client value would let two
 /// callers who happen to choose the same key share an entry, replaying one user's serialized
-/// response body to another.
+/// response body to another. Under multi-tenancy the key also carries the tenant, because a user id
+/// names a different person in each tenant that has its own database.
 /// </para>
 /// </remarks>
 public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
@@ -75,8 +75,6 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
     /// Gets the name of the HTTP header that carries the client-provided idempotency key.
     /// </summary>
     public static string IdempotencyKeyHeader => IdempotencyHeaders.IdempotencyKey;
-
-    private static string CacheKeyPrefix => "idempotency:";
 
     /// <summary>
     /// Default cache expiration when <see cref="IdempotencySettings"/> is not registered.
@@ -535,29 +533,6 @@ public sealed partial class IdempotencyFilter(ILogger<IdempotencyFilter> logger)
     /// <param name="BodyHash">Lowercase hex SHA-256 of the request body.</param>
     /// <param name="TargetHash">Lowercase hex SHA-256 of the request path plus query string.</param>
     private readonly record struct RequestFingerprint(string BodyHash, string TargetHash);
-
-    /// <summary>
-    /// Derives the cache key from the caller's identity, the HTTP method, the route template and
-    /// the client-supplied key, hashed so the key length stays bounded regardless of what the
-    /// client sends. Scoping to the caller stops one user's cached response from being replayed to
-    /// another; scoping to method plus route stops the same key from colliding across endpoints
-    /// (which, with services sharing one cache instance, would otherwise reach across services).
-    /// </summary>
-    private static string BuildCacheKey(ActionExecutingContext context, string idempotencyKey)
-    {
-        var subject = context.HttpContext.User.FindUserIdValue()
-            ?? string.Concat("anon:", context.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown");
-
-        var route = context.ActionDescriptor.AttributeRouteInfo?.Template
-            ?? context.HttpContext.Request.Path.Value
-            ?? string.Empty;
-
-        // \n is not valid in any component, so it cannot be used to forge a different tuple.
-        var material = string.Join('\n', subject, context.HttpContext.Request.Method, route, idempotencyKey);
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(material));
-
-        return string.Concat(CacheKeyPrefix, Convert.ToHexStringLower(hash));
-    }
 
     [LoggerMessage(
         Level = LogLevel.Information,

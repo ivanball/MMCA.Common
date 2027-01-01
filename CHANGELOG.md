@@ -4,6 +4,24 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+Account state kept in the cache belongs to one tenant. This matters only to an app that turns multi-tenancy on; for every other app the keys are the same as before. [UPGRADING.md](UPGRADING.md) describes it.
+
+### Security
+
+- **Password reset, email confirmation, sign-in and invitation links work only in the tenant that sent them.** Their cache keys now carry the tenant. An app with tenants should take this version.
+- **Failed sign-ins, failed second-factor codes and lockouts count per tenant**, and so does the last accepted second-factor code. The registration limit per network stays one count for the whole host.
+- **The `Idempotency-Key` record of a request belongs to its tenant.**
+
+### Added
+
+- **`TenantCacheKey.Scope(tenantContext, key)`** (MMCA.Common.Application) is public. Use it for a key of your own that names an account by email address or user id and goes straight to `ICacheService` or `ICounterStore`, which add no tenant themselves.
+
+### Changed
+
+- `PasswordResetTokenService`, `EmailConfirmationTokenService`, `SignInLinkTokenService` and `LoginProtectionService` (MMCA.Common.Infrastructure) take an optional `ITenantContext` as their last constructor parameter. The container supplies it. Code that constructs one itself in an app with tenants passes it.
+
 ## [1.364.0] - 2027-01-01
 
 Fixes from a full manual test run of ADC, most of them in the shared UI. New API, no breaking change, and **one migration for every database with the `InternalCommands` table**. [UPGRADING.md](UPGRADING.md) describes it.

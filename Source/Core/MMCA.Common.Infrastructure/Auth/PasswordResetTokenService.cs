@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.Extensions.Options;
 using MMCA.Common.Application.Auth;
 using MMCA.Common.Application.Interfaces;
+using MMCA.Common.Application.UseCases.Decorators;
 using MMCA.Common.Shared.Abstractions;
 using MMCA.Common.Shared.ValueObjects.Contact;
 
@@ -24,6 +25,9 @@ namespace MMCA.Common.Infrastructure.Auth;
 ///   <item><b>Single redemption</b>: the read, compare and remove run under an
 ///     <see cref="IDistributedLock"/> on the token key, so two concurrent redemptions of one token
 ///     cannot both succeed; a redemption that cannot take the lock is answered as invalid.</item>
+///   <item><b>Bound to its tenant</b>: under multi-tenancy every key carries the tenant, so a token
+///     issued in one tenant is unknown in another. The record holds a user id, and ids repeat when each
+///     tenant has its own database.</item>
 /// </list>
 /// </summary>
 /// <param name="cacheService">Holds the hashed token record.</param>
@@ -31,12 +35,14 @@ namespace MMCA.Common.Infrastructure.Auth;
 /// <param name="settings">The bound password-reset settings.</param>
 /// <param name="distributedLock">Serializes redemptions of one token.</param>
 /// <param name="timeProvider">Clock for the record expiry stamp and the remaining-lifetime check.</param>
+/// <param name="tenantContext">The scope's tenant, added to every key so that an entry of one tenant is never read in another; null when tenancy is not registered.</param>
 public sealed class PasswordResetTokenService(
     ICacheService cacheService,
     ICounterStore counterStore,
     IOptions<PasswordResetSettings> settings,
     IDistributedLock distributedLock,
-    TimeProvider timeProvider) : IPasswordResetTokenService
+    TimeProvider timeProvider,
+    ITenantContext? tenantContext = null) : IPasswordResetTokenService
 {
     private const int TokenByteLength = 32;
 
@@ -52,9 +58,11 @@ public sealed class PasswordResetTokenService(
     /// request input would give <c>User@x.com</c> and <c>user@x.com</c> independent tokens and
     /// independent request counters while resolving to one account.
     /// </summary>
-    private static string TokenKey(string email) => $"pwdreset:token:{EmailIdentity.KeySegment(email)}";
+    private string TokenKey(string email) =>
+        TenantCacheKey.Scope(tenantContext, $"pwdreset:token:{EmailIdentity.KeySegment(email)}");
 
-    private static string RequestKey(string email) => $"pwdreset:req:{EmailIdentity.KeySegment(email)}";
+    private string RequestKey(string email) =>
+        TenantCacheKey.Scope(tenantContext, $"pwdreset:req:{EmailIdentity.KeySegment(email)}");
 
     private static byte[] HashToken(string token) =>
         SHA256.HashData(Encoding.UTF8.GetBytes(token));
