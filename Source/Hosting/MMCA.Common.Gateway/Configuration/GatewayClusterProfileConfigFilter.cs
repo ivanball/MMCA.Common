@@ -20,13 +20,21 @@ namespace MMCA.Common.Gateway.Configuration;
 /// per-cluster decision expressed in its own profile, so the resolved values reach the forwarder
 /// exactly as configuration declares them.
 /// </para>
+/// <para>
+/// Every cluster also sends request headers as UTF-8 (unless its own <c>HttpClient</c> block names an
+/// encoding), because that is what Kestrel accepts on the way in. The client's own default is ASCII,
+/// under which a header Kestrel let through (a name with an accent) could not be forwarded and the
+/// caller got a 502.
+/// </para>
 /// </summary>
 /// <param name="options">The bound gateway settings.</param>
 public sealed class GatewayClusterProfileConfigFilter(IOptions<GatewaySettings> options) : IProxyConfigFilter
 {
+    private const string HeaderEncoding = "utf-8";
+
     private readonly GatewaySettings _settings = options?.Value ?? throw new ArgumentNullException(nameof(options));
 
-    /// <summary>Applies the resolved request profile to <paramref name="cluster"/>.</summary>
+    /// <summary>Applies the resolved request profile and the header encoding to <paramref name="cluster"/>.</summary>
     /// <param name="cluster">The cluster as loaded from configuration.</param>
     /// <param name="cancel">The cancellation token.</param>
     /// <returns>The cluster to use.</returns>
@@ -35,11 +43,20 @@ public sealed class GatewayClusterProfileConfigFilter(IOptions<GatewaySettings> 
         ArgumentNullException.ThrowIfNull(cluster);
 
         var resolved = Resolve(cluster);
+        if (!IsSameAs(cluster.HttpRequest, resolved))
+        {
+            cluster = cluster with { HttpRequest = resolved };
+        }
 
-        return ValueTask.FromResult(
-            IsSameAs(cluster.HttpRequest, resolved)
-                ? cluster
-                : cluster with { HttpRequest = resolved });
+        if (string.IsNullOrEmpty(cluster.HttpClient?.RequestHeaderEncoding))
+        {
+            cluster = cluster with
+            {
+                HttpClient = (cluster.HttpClient ?? HttpClientConfig.Empty) with { RequestHeaderEncoding = HeaderEncoding },
+            };
+        }
+
+        return ValueTask.FromResult(cluster);
     }
 
     /// <summary>Routes carry no request profile; only clusters do.</summary>

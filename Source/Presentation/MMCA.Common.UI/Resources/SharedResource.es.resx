@@ -523,6 +523,12 @@
   <data name="Auth.Login.ExternalError.Auth.ExternalEmailNotVerified" xml:space="preserve">
     <value>El proveedor no confirmó que este correo electrónico esté verificado. Inicia sesión con tu correo electrónico y tu contraseña.</value>
   </data>
+  <data name="Auth.Login.ExternalError.Authentication.EmailNotConfirmed" xml:space="preserve">
+    <value>Confirma tu correo electrónico antes de iniciar sesión. Abre el enlace que te enviamos por correo o solicita uno nuevo.</value>
+  </data>
+  <data name="Auth.Login.ConfirmEmail" xml:space="preserve">
+    <value>Confirma tu correo electrónico</value>
+  </data>
   <data name="Auth.Login.ForgotPassword" xml:space="preserve">
     <value>¿Olvidó su contraseña?</value>
   </data>

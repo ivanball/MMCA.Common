@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using MMCA.Common.Infrastructure.Persistence.Polling;
 
 namespace MMCA.Common.Infrastructure.Persistence.InternalCommands.Processing;
@@ -7,25 +8,31 @@ namespace MMCA.Common.Infrastructure.Persistence.InternalCommands.Processing;
 /// <see cref="InternalCommandProcessor"/> waits on between cycles. The semaphore, capped at one permit so a burst
 /// of signals costs one extra cycle rather than one per signal, is the shared <see cref="WakeUpSignal"/>.
 /// <para>
-/// A dedicated delivery lane (<see cref="InternalCommandLaneProcessor"/>) waits on a second wake of its
-/// own, created when the lane is constructed, so one <see cref="Signal"/> wakes the shared loop and the
-/// lane without either stealing the other's permit, and a signal sent before the lane's first wait is kept
-/// for it. Without a lane that wake never exists.
+/// Each dedicated lane (<see cref="InternalCommandLaneProcessor"/>) waits on a wake of its own, created
+/// when the lane is constructed, so one <see cref="Signal"/> wakes the shared loop and every lane without
+/// any of them stealing another's permit, and a signal sent before a lane's first wait is kept for it.
+/// Without a lane there is no such wake.
 /// </para>
 /// </summary>
 public sealed class InternalCommandSignal : IInternalCommandSignal, IDisposable
 {
     private readonly WakeUpSignal _signal = new();
-    private WakeUpSignal? _laneWake;
+    private readonly Lock _laneWakesLock = new();
 
-    /// <summary>Gets a value indicating whether a lane has created the lane wake (test hook).</summary>
-    internal bool HasLaneWake => Volatile.Read(ref _laneWake) is not null;
+    /// <summary>The lanes' wakes by lane name; replaced, never changed, so <see cref="Signal"/> reads it without the lock.</summary>
+    private ImmutableDictionary<string, WakeUpSignal> _laneWakes = ImmutableDictionary.Create<string, WakeUpSignal>(StringComparer.Ordinal);
+
+    /// <summary>Gets a value indicating whether any lane has created its wake (test hook).</summary>
+    internal bool HasLaneWake => !Volatile.Read(ref _laneWakes).IsEmpty;
 
     /// <inheritdoc />
     public void Signal()
     {
         _signal.Signal();
-        Volatile.Read(ref _laneWake)?.Signal();
+        foreach (var wake in Volatile.Read(ref _laneWakes).Values)
+        {
+            wake.Signal();
+        }
     }
 
     /// <inheritdoc />
@@ -36,40 +43,42 @@ public sealed class InternalCommandSignal : IInternalCommandSignal, IDisposable
     /// Creates the lane's own wake if it does not exist yet. A lane calls this when it is constructed, so
     /// a <see cref="Signal"/> sent between its start and its first wait is not lost.
     /// </summary>
-    internal void EnsureLaneWake() => _ = GetOrCreateLaneWake();
+    /// <param name="laneName">The lane's name.</param>
+    internal void EnsureLaneWake(string laneName) => _ = GetOrCreateLaneWake(laneName);
 
     /// <summary>
     /// Waits on the lane's own wake for a signal or the timeout, whichever comes first; the wake is
-    /// created if no lane has created it yet.
+    /// created if the lane has not created it yet.
     /// </summary>
+    /// <param name="laneName">The lane's name.</param>
     /// <param name="timeout">The longest time to wait.</param>
     /// <param name="cancellationToken">Cancels the wait; the cancellation propagates.</param>
     /// <returns>A task that completes on a wake-up or the timeout.</returns>
-    internal Task WaitForLaneAsync(TimeSpan timeout, CancellationToken cancellationToken) =>
-        GetOrCreateLaneWake().WaitAsync(timeout, cancellationToken);
+    internal Task WaitForLaneAsync(string laneName, TimeSpan timeout, CancellationToken cancellationToken) =>
+        GetOrCreateLaneWake(laneName).WaitAsync(timeout, cancellationToken);
 
     /// <inheritdoc />
     public void Dispose()
     {
         _signal.Dispose();
-        Volatile.Read(ref _laneWake)?.Dispose();
+        foreach (var wake in Volatile.Read(ref _laneWakes).Values)
+        {
+            wake.Dispose();
+        }
     }
 
-    private WakeUpSignal GetOrCreateLaneWake()
+    private WakeUpSignal GetOrCreateLaneWake(string laneName)
     {
-        if (Volatile.Read(ref _laneWake) is { } existing)
+        lock (_laneWakesLock)
         {
-            return existing;
-        }
+            if (_laneWakes.TryGetValue(laneName, out var existing))
+            {
+                return existing;
+            }
 
-        var created = new WakeUpSignal();
-        var winner = Interlocked.CompareExchange(ref _laneWake, created, null);
-        if (winner is null)
-        {
+            var created = new WakeUpSignal();
+            Volatile.Write(ref _laneWakes, _laneWakes.Add(laneName, created));
             return created;
         }
-
-        created.Dispose();
-        return winner;
     }
 }

@@ -195,4 +195,7 @@ public abstract partial class ApplicationDbContext(
 
     /// <summary>Column width of <c>TenantId</c>, matching the claim/header values it is fed from.</summary>
     internal const int TenantIdMaxLength = 64;
+
+    /// <summary>Column width of a culture name: the longest name .NET accepts (<c>LOCALE_NAME_MAX_LENGTH</c>).</summary>
+    internal const int CultureNameMaxLength = 85;
 }

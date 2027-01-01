@@ -2,8 +2,8 @@ namespace MMCA.Common.Infrastructure.Persistence.InternalCommands;
 
 /// <summary>
 /// The ambient context captured on the row at schedule time and restored around the deferred
-/// execution: who asked for the work, which tenant they were acting in, and which request it belongs
-/// to. Without it a scheduled command would run as an anonymous, tenant-less system call, which is
+/// execution: who asked for the work, which tenant they were acting in, which request it belongs
+/// to and in which language. Without it a scheduled command would run as an anonymous, tenant-less system call, which is
 /// both an authorization hole (an <c>IRequiresPermission</c> command would be denied) and an audit
 /// hole (its writes would be stamped with the system sentinel).
 /// </summary>
@@ -18,6 +18,7 @@ namespace MMCA.Common.Infrastructure.Persistence.InternalCommands;
 /// The W3C trace flags current at schedule time (the scheduling request's sampling decision), or
 /// null when no activity was current.
 /// </param>
+/// <param name="UiCulture">The UI culture of the scheduling request, or null when it has none.</param>
 internal readonly record struct InternalCommandOrigin(
     UserIdentifierType? UserId,
     string? UserRoles,
@@ -26,4 +27,5 @@ internal readonly record struct InternalCommandOrigin(
     string? CorrelationId,
     string? TraceId,
     string? SpanId,
-    byte? TraceFlags);
+    byte? TraceFlags,
+    string? UiCulture = null);

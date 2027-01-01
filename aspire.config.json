@@ -1,5 +1,8 @@
 {
   "appHost": {
     "path": "Tests/Hosting/MMCA.Common.Testing.Aspire.AppHostTests.SampleAppHost/MMCA.Common.Testing.Aspire.AppHostTests.SampleAppHost.csproj"
+  },
+  "sdk": {
+    "version": "17.0.2"
   }
 }

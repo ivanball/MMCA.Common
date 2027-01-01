@@ -15,11 +15,12 @@ namespace MMCA.Common.UI.Validation;
 /// <see cref="RequiredAttribute"/> is the caller's decision when the field is mandatory.
 /// </para>
 /// <para>
-/// <see cref="ValidationAttribute.ErrorMessage"/> is emitted unchanged rather than formatted, which
-/// is what lets a model declare a localization resource key
+/// A plain <see cref="ValidationAttribute.ErrorMessage"/> is emitted unchanged, which is what lets a model declare a localization resource key
 /// (<c>ErrorMessage = "Auth.Field.Email.Invalid"</c>): <c>DataAnnotationsModelValidator</c> resolves
 /// every message it receives against the page's <c>IStringLocalizer</c> and passes an unknown key
-/// through untouched, so a plain-English message renders exactly as written.
+/// through untouched, so a plain-English message renders exactly as written. A message named by
+/// <see cref="ValidationAttribute.ErrorMessageResourceType"/> and
+/// <see cref="ValidationAttribute.ErrorMessageResourceName"/> is read from that resource.
 /// </para>
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, AllowMultiple = false)]
@@ -47,7 +48,7 @@ public sealed class OptionalEmailAttribute : ValidationAttribute
         }
 
         string[]? members = validationContext.MemberName is { } member ? [member] : null;
-        return new ValidationResult(ErrorMessage, members);
+        return new ValidationResult(FormatErrorMessage(validationContext.DisplayName), members);
     }
 
     /// <summary>

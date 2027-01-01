@@ -1,16 +1,16 @@
-@* An editable star rating with the group semantics MudRating leaves out. MudRating renders one radio
-   per star but no group around them, so a caption beside it is not their label and an error under
-   it is not linked to them. This wraps the stars in role="radiogroup", names the group with the
-   visible caption (aria-labelledby) and, only while an error is shown, links the message with
-   aria-describedby so it is read out with the control (WCAG 1.3.1 and 3.3.1). The radiogroup role
-   is what consumer E2E page objects locate the control by. *@
+@* An editable star rating with the labels MudRating leaves out. MudRating is itself the focusable
+   role="radiogroup" around its stars, under a generic name, so a caption beside it is not its label and
+   an error under it is not linked to it. This names that group with the visible caption
+   (aria-labelledby, which outranks MudRating's own aria-label) and, only while an error is shown, links
+   the message with aria-describedby so it is read out with the control (WCAG 1.3.1 and 3.3.1). No group
+   of its own around it: a screen reader would announce both. The radiogroup role is what consumer E2E
+   page objects locate the control by. *@
 <MudText Typo="@LabelTypo" id="@_labelId">@Label</MudText>
-<div role="radiogroup"
-     aria-labelledby="@_labelId"
-     aria-describedby="@(HasError ? _errorId : null)"
-     class="@Class"
-     data-testid="rating-input">
-    <MudRating SelectedValue="Value"
+<div class="@Class">
+    <MudRating aria-labelledby="@_labelId"
+               aria-describedby="@(HasError ? _errorId : null)"
+               data-testid="rating-input"
+               SelectedValue="Value"
                SelectedValueChanged="OnSelectedValueChangedAsync"
                MaxValue="MaxValue"
                Size="Size"

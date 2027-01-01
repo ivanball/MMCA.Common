@@ -23,6 +23,7 @@ public sealed partial class ButtonFocusIndicatorTests
     [Theory]
     [InlineData(".mud-button-root")]
     [InlineData(".mud-menu-activator")]
+    [InlineData(".mud-rating-root")]
     public void AppCss_GivesMudButtonsAVisibleKeyboardFocusIndicator(string buttonSelector)
     {
         var css = CssComment.Replace(ReadEmbedded("app.css"), string.Empty);
@@ -56,6 +57,26 @@ public sealed partial class ButtonFocusIndicatorTests
             body => DrawsAVisibleOutline(body),
             "WCAG 2.4.7: app.css must draw an outline of at least 2px on the control whose hidden input has the keyboard "
             + "focus, for example `.mud-icon-button:has(:focus-visible)`; MudBlazor only tints it, about 1.1-1.2:1");
+    }
+
+    /// <summary>
+    /// The "Rows per page" select of a table or grid pager: the focused element sits inside the drawn
+    /// input, and MudBlazor removes its outline without drawing another indicator.
+    /// </summary>
+    [Fact]
+    public void AppCss_GivesThePagerSelectAVisibleKeyboardFocusIndicator()
+    {
+        var css = CssComment.Replace(ReadEmbedded("app.css"), string.Empty);
+
+        var bodies = RuleBodies(
+            css,
+            selector => selector.Contains(".mud-table-pagination-select", StringComparison.Ordinal)
+                && selector.EndsWith(":has(:focus-visible)", StringComparison.Ordinal));
+
+        bodies.Should().Contain(
+            body => DrawsAVisibleOutline(body),
+            "WCAG 2.4.7: app.css must draw an outline of at least 2px on the pager's \"Rows per page\" select while it has "
+            + "the keyboard focus");
     }
 
     [Theory]

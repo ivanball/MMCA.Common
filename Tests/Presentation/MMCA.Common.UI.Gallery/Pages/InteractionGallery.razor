@@ -30,6 +30,9 @@
                 <MudRadio Value="2" Color="Color.Primary">Second choice</MudRadio>
             </MudRadioGroup>
         </div>
+        <div data-testid="focus-rating">
+            <RatingInput Label="Sample rating" @bind-Value="_rating" />
+        </div>
     </MudPaper>
 
     <MudText Typo="Typo.h5" HtmlTag="h2" Class="mt-6 mb-2">List and menu</MudText>
@@ -53,6 +56,7 @@
     private bool _checked;
     private bool _switched;
     private int _choice = 1;
+    private int _rating;
     private int _actionsRun;
 
     private void ShowActionToast() =>

@@ -3,7 +3,7 @@ namespace MMCA.Common.Infrastructure.Persistence.InternalCommands.Processing;
 /// <summary>
 /// Lets the scheduler (and the administration requeue path) wake the
 /// <see cref="InternalCommandProcessor"/>, and through the framework <c>InternalCommandSignal</c>
-/// any dedicated lane, as soon as a due row has been saved, instead of leaving it to the next
+/// every dedicated lane, as soon as a due row has been saved, instead of leaving it to the next
 /// polling cycle. It mirrors the outbox's <c>IOutboxSignal</c> with a separate instance, so a burst
 /// of scheduled commands does not consume the outbox's one pending wake-up and vice versa.
 /// </summary>

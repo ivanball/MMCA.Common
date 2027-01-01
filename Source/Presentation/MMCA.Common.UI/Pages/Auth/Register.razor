@@ -62,7 +62,8 @@
         {
             @* Submit stays disabled until the page is interactive: before that the browser would post the
                raw form, which no endpoint accepts (HTTP 400). *@
-            <EditForm Model="_model" OnValidSubmit="HandleRegisterAsync">
+            @* oninput bubbles up from every field, the address block and the terms box included. *@
+            <EditForm Model="_model" OnValidSubmit="HandleRegisterAsync" @oninput="ClearError">
                 <LocalizedDataAnnotationsValidator />
                 <MudCardContent Class="pa-6">
                     @if (!string.IsNullOrWhiteSpace(_errorMessage))

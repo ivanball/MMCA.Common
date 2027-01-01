@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Playwright;
 using MMCA.Common.Testing.E2E.Infrastructure;
 using MMCA.Common.UI.E2E.Tests.Infrastructure;
@@ -29,6 +30,21 @@ public sealed class NotificationPagesE2ETests : GalleryAxeTestBase
         // The history pages through MudPagination, which renders no "rows per page" select, so the page
         // is held to the full rule set with no pager-combobox exception.
         await Page.AssertNoAccessibilityViolationsAsync(AxeOptions.Wcag21Aa);
+    }
+
+    // Run 26 O-15: the first row lists two phone platforms, whose labels once sat side by side and pushed
+    // every value of the table off a phone screen.
+    [Fact]
+    public async Task NotificationHistory_AtPhoneWidth_KeepsEveryValueOnTheScreen()
+    {
+        await SeedSignedInCookieAsync();
+        await Page.SetViewportSizeAsync(412, 915);
+        await Page.GotoAndWaitForBlazorAsync("/notifications");
+        await Expect(Page.GetByText("iPhone: partly failed (2 of 3 batches)")).ToBeVisibleAsync();
+
+        var overflow = await Page.Locator(".mud-table-container").EvaluateAsync<int>("e => e.scrollWidth - e.clientWidth");
+
+        Assert.True(overflow <= 0, string.Create(CultureInfo.InvariantCulture, $"The table is {overflow}px wider than its box."));
     }
 
     [Fact]

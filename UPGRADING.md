@@ -32,6 +32,13 @@ grep -rl --include='*.cs' --include='*.razor' 'using MMCA.Common.Application.Use
 The first-party consumers (MMCA.ADC, MMCA.Store, MMCA.Helpdesk) are swept by the workspace script
 `Tools/Scripts/move-namespace.ps1` in the same release, which does exactly the three steps above.
 
+## [1.364.0] - 2027-01-01
+
+One migration, and nothing that breaks.
+
+- **Every database with the `InternalCommands` table gets one new column**: `UiCulture`, `varchar(85)`, nullable. Add one migration per service database (`dotnet ef migrations add AddInternalCommandUiCulture`). It only adds, so the old version keeps running against the new schema while the app is deployed. Apply it before the new version starts, because that version reads and writes the column. Rows without a value run as they did before.
+- **`MmcaThemeProviders` no longer wraps the snackbar provider in an element of its own.** A test that looked for that wrapper's `role="status"` finds MudBlazor's own region instead.
+
 ## [1.362.0] - 2026-12-30
 
 No migration. Two things to do, both small.

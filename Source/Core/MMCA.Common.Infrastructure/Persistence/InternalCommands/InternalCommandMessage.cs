@@ -153,6 +153,14 @@ public sealed class InternalCommandMessage
     public string? TenantId { get; init; }
 
     /// <summary>
+    /// Gets the UI culture of the request that scheduled the command (<c>es</c>), set again while the
+    /// command runs, so text it composes for that caller (an account email) is in their language. Null
+    /// when the scheduling flow had none (background work, or a row written before this column existed):
+    /// the command then runs in the processor's own culture.
+    /// </summary>
+    public string? UiCulture { get; init; }
+
+    /// <summary>
     /// Creates a row from a command, serializing it as JSON under its stored identity.
     /// </summary>
     /// <param name="command">The command to persist.</param>
@@ -183,6 +191,7 @@ public sealed class InternalCommandMessage
             UserRoles = context.UserRoles,
             UserPermissions = context.UserPermissions,
             TenantId = context.TenantId,
+            UiCulture = context.UiCulture,
         };
     }
 

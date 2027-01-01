@@ -16,7 +16,7 @@ namespace MMCA.Common.Infrastructure.Persistence.InternalCommands.Processing;
 /// <summary>
 /// Background service that drains ONE dedicated lane of the <c>InternalCommands</c> tables: the rows of
 /// <see cref="InternalCommandLane.CommandType"/>, which the shared <see cref="InternalCommandProcessor"/>
-/// excludes while the lane is registered (<see cref="InternalCommandLanes"/>), so a slow or failing
+/// excludes while the lane is registered (<see cref="InternalCommandLaneOwnership"/>), so a slow or failing
 /// receiver never delays the shared queue.
 /// <para>
 /// It polls with the shared pending predicate, order, batch size, grace period and loop, and claims,
@@ -81,7 +81,7 @@ internal sealed partial class InternalCommandLaneProcessor(
     /// sent between start and the lane's first wait is kept for that wait. Null for any other signal
     /// implementation (the signal is a host singleton the lane does not own).
     /// </summary>
-    private readonly Func<TimeSpan, CancellationToken, Task>? _waitForLaneWake = PrepareLaneWake(signal);
+    private readonly Func<TimeSpan, CancellationToken, Task>? _waitForLaneWake = PrepareLaneWake(signal, lane.Name);
 
     /// <summary>
     /// The cooldown the lane actually applies:
@@ -165,7 +165,8 @@ internal sealed partial class InternalCommandLaneProcessor(
                 _effectiveCooldown.TotalSeconds);
         }
 
-        if (_shortestRetrySpan > TimeSpan.Zero && _shortestRetrySpan - lane.BatchStartBudget - OneSecond < OneSecond)
+        // Without a cooldown every row gets its real attempts, whatever the retry span.
+        if (_effectiveCooldown > TimeSpan.Zero && _shortestRetrySpan - lane.BatchStartBudget - OneSecond < OneSecond)
         {
             LogRetrySpanTooShort(logger, lane.Name, _shortestRetrySpan.TotalSeconds, lane.BatchStartBudget.TotalSeconds);
         }
@@ -196,15 +197,15 @@ internal sealed partial class InternalCommandLaneProcessor(
             stoppingToken);
     }
 
-    private static Func<TimeSpan, CancellationToken, Task>? PrepareLaneWake(IInternalCommandSignal signal)
+    private static Func<TimeSpan, CancellationToken, Task>? PrepareLaneWake(IInternalCommandSignal signal, string laneName)
     {
         if (signal is not InternalCommandSignal frameworkSignal)
         {
             return null;
         }
 
-        frameworkSignal.EnsureLaneWake();
-        return frameworkSignal.WaitForLaneAsync;
+        frameworkSignal.EnsureLaneWake(laneName);
+        return (timeout, cancellationToken) => frameworkSignal.WaitForLaneAsync(laneName, timeout, cancellationToken);
     }
 
     /// <summary>The shortest possible span from a row's first attempt to its last (the jitter floor on every backoff).</summary>

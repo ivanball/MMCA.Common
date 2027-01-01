@@ -51,6 +51,10 @@ public sealed class StartWatchdogE2ETests : GalleryAxeTestBase
         await Task.Delay(1000, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, loads());
+
+        // Loaded with the page, because the back script has to see the touch that starts a swipe.
+        Assert.True(await Page.EvaluateAsync<bool>(
+            "() => performance.getEntriesByType('resource').some(r => r.name.endsWith('/_content/MMCA.Common.UI/nav-interop.js'))"));
     }
 
     /// <summary>Serves the host page, counting its loads; the given load (and later ones) render the app.</summary>

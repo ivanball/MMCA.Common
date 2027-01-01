@@ -82,11 +82,22 @@
                         @L["Auth.Login.SignInLinkSent", _signInLinkSentTo]
                     </MudAlert>
                 }
-                @if (!string.IsNullOrWhiteSpace(_errorMessage))
+                @if (!string.IsNullOrWhiteSpace(ErrorMessage))
                 {
                     @* role="alert": the alert only enters the DOM after a failed submit, so nothing
                        announces it unless it arrives as a live region. *@
-                    <MudAlert Severity="Severity.Error" Class="mb-4" Dense="true" role="alert">@_errorMessage</MudAlert>
+                    <MudAlert Severity="Severity.Error" Class="mb-4" Dense="true" role="alert">
+                        @ErrorMessage
+                        @if (_offersEmailConfirmation)
+                        {
+                            @* The redirect carries the code but not the address, so the link goes to the page
+                               that asks for it; the resend prompt below needs an address. *@
+                            <div class="mt-2">
+                                <MudLink Href="/confirm-email" Typo="Typo.body2" Color="Color.Inherit" Underline="Underline.Always"
+                                         data-testid="login-confirm-email">@L["Auth.Login.ConfirmEmail"]</MudLink>
+                            </div>
+                        }
+                    </MudAlert>
                 }
                 @if (_unconfirmedEmail is not null)
                 {
@@ -112,7 +123,7 @@
                               autocapitalize="none" spellcheck="false"
                               autocomplete="@(_offersPasskeys ? "email webauthn" : "email")" />
                 <MudTextField @bind-Value="_model.Password" For="@(() => _model.Password)" Label="@L["Auth.Field.Password"]" InputType="InputType.Password"
-                              Immediate="true" ReadOnly="@_awaitingSecondFactor"
+                              Immediate="true" ReadOnly="@_awaitingSecondFactor" OnlyValidateIfDirty="true"
                               Variant="Variant.Outlined" Class="mb-2"
                               Adornment="Adornment.Start"
                               AdornmentIcon="@Icons.Material.Filled.Key"
@@ -306,7 +317,6 @@
     public string? ReturnUrl { get; set; }
 
     private readonly LoginModel _model = new();
-    private string? _errorMessage;
     private bool _isLoading;
     private bool _hasExternalProviders;
     private string _apiBase = string.Empty;
@@ -319,7 +329,7 @@
             || _oidcProviders.Count > 0;
         _apiBase = ApiSettingsOptions.Value.ApiEndpoint?.TrimEnd('/') ?? string.Empty;
         _offersPasskeys = OffersPasskeys();
-        _errorMessage = ExternalSignInErrorMessage(Error);
+        ShowExternalSignInError(Error);
         ApplyHandedOverEmail();
     }
 
@@ -343,7 +353,7 @@
 
     private async Task SignInWithBrokerAsync(string provider)
     {
-        _errorMessage = null;
+        ErrorMessage = null;
 
         // On success the broker hands off to the shared completion page, which finishes the
         // sign-in. A refusal the server named (an unverified provider email, a locked account) shows
@@ -352,14 +362,15 @@
         var result = await ExternalAuthBroker.SignInAsync(provider);
         if (!result.Succeeded)
         {
-            _errorMessage = ExternalSignInErrorMessage(result.ErrorCode) ?? L["Auth.Login.ExternalSignInFailed"].Value;
+            ShowExternalSignInError(result.ErrorCode);
+            ErrorMessage ??= L["Auth.Login.ExternalSignInFailed"].Value;
             StateHasChanged();
         }
     }
 
     private async Task HandleLoginAsync()
     {
-        _errorMessage = null;
+        ErrorMessage = null;
         if (BuildLoginRequest() is not { } request)
         {
             return;
@@ -374,7 +385,7 @@
             var result = await AuthService.LoginAsync(request, _cts.LifetimeToken());
             if (result.IsFailure)
             {
-                _errorMessage = HandleRefusalStep(result) ? null : PasswordLoginErrorMessage(result);
+                ErrorMessage = HandleRefusalStep(result) ? null : LoginRefusals.Describe(result, L, "Auth.Login.InvalidCredentials");
                 return;
             }
 
@@ -386,7 +397,7 @@
         }
         catch
         {
-            _errorMessage = L["Auth.Login.GenericError"];
+            ErrorMessage = L["Auth.Login.GenericError"];
         }
         finally
         {

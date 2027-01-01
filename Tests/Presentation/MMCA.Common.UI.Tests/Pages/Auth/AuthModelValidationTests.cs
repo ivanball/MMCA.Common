@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using AwesomeAssertions;
 using MMCA.Common.UI.Pages.Auth;
+using MMCA.Common.UI.Resources;
 
 namespace MMCA.Common.UI.Tests.Pages.Auth;
 
@@ -39,6 +40,17 @@ public sealed class AuthModelValidationTests
         };
 
         Validate(model).SelectMany(r => r.MemberNames).Should().NotContain("Email");
+    }
+
+    // The server refuses an address without a dotted domain, so the form must refuse it too, with its
+    // own localized message rather than the server's.
+    [Fact]
+    public void RegisterModel_EmailWithoutADottedDomain_FailsWithTheLocalizedMessage()
+    {
+        var failure = Validate(new RegisterModel { Email = "a@b" })
+            .Should().ContainSingle(r => r.MemberNames.Contains(nameof(RegisterModel.Email))).Which;
+
+        failure.ErrorMessage.Should().Be(AuthFieldMessages.EmailInvalid);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using MMCA.Common.Shared.Auth;
 using MMCA.Common.UI.Resources;
+using MMCA.Common.UI.Validation;
 
 namespace MMCA.Common.UI.Pages.Auth;
 
@@ -22,7 +23,7 @@ public sealed class RegisterModel
     public string LastName { get; set; } = string.Empty;
 
     [Required(ErrorMessageResourceType = typeof(AuthFieldMessages), ErrorMessageResourceName = nameof(AuthFieldMessages.EmailRequired))]
-    [EmailAddress(ErrorMessageResourceType = typeof(AuthFieldMessages), ErrorMessageResourceName = nameof(AuthFieldMessages.EmailInvalid))]
+    [OptionalEmail(ErrorMessageResourceType = typeof(AuthFieldMessages), ErrorMessageResourceName = nameof(AuthFieldMessages.EmailInvalid))]
     public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessageResourceType = typeof(AuthFieldMessages), ErrorMessageResourceName = nameof(AuthFieldMessages.PasswordRequired))]

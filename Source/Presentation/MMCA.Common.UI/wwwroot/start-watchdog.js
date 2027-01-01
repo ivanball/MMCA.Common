@@ -6,8 +6,15 @@
 //
 // Once per stuck start: the mark set before the reload is cleared by the first start that renders, so a
 // page that can never start does not reload for ever. Include it after blazor.webview.js.
+//
+// It also loads nav-interop.js with the page. Blazor imports that module on the first Back, which is too
+// late for it to see the touch that started the swipe.
 (function () {
     'use strict';
+
+    import('./nav-interop.js').catch(function () {
+        // Back then works as it does without the module's touch listener.
+    });
 
     var markKey = 'mmca.start-watchdog';
     var script = document.currentScript;

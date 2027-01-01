@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using MMCA.Common.Application.Interfaces;
 using MMCA.Common.Application.Interfaces.Infrastructure.Auth;
 using MMCA.Common.Infrastructure.Context;
@@ -7,8 +8,8 @@ namespace MMCA.Common.Infrastructure.Persistence.InternalCommands;
 
 /// <summary>
 /// Snapshots the ambient request context a scheduled command must carry onto its row: the scheduling
-/// principal, the tenant and the correlation and trace identifiers, which the
-/// <c>InternalCommandProcessor</c> restores around the deferred execution.
+/// principal, the tenant, the correlation and trace identifiers and the UI culture (none for the
+/// invariant culture), which the <c>InternalCommandProcessor</c> restores around the deferred execution.
 /// </summary>
 /// <remarks>
 /// Scoped, like the three request-scoped services it reads: the snapshot must describe THIS request's
@@ -37,6 +38,7 @@ internal sealed class InternalCommandOriginCapture(
             correlationContext.CorrelationId,
             activity?.TraceId.ToString(),
             activity?.SpanId.ToString(),
-            activity is null ? null : (byte)activity.ActivityTraceFlags);
+            activity is null ? null : (byte)activity.ActivityTraceFlags,
+            CultureInfo.CurrentUICulture.Name is { Length: > 0 } culture ? culture : null);
     }
 }
