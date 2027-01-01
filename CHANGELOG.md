@@ -15,7 +15,7 @@ Fixes from a full manual test run of ADC, most of them in the shared UI. New API
 ### Fixed
 
 - **A password reset or sign-in link mail is in the language of the visitor who asked for it** when the account has no stored language. The mail is written later by the command queue, which had no record of that language. An internal command now stores the UI culture of its request (`InternalCommandMessage.UiCulture`) and runs in it.
-- **Back in an Android app really closes the open layer first.** The web view's own handler went back in the history before the app was asked, whenever there was a history, so the behaviour announced in 1.362.0 did not happen on a phone.
+- **Back in an Android app really closes the open layer first.** The web view's own handler went back in the history before the app was asked, whenever there was a history, so the behaviour announced in 1.362.0 did not happen on a phone. An edge swipe counts the list or menu that its first touch already closed. This part needs the `start-watchdog.js` line of 1.362.0 in the app's `index.html`.
 - **The Gateway forwards a request header with a UTF-8 value.** It answered 502. A cluster that names a `RequestHeaderEncoding` of its own keeps it.
 - **The sign-in page offers a link to confirm the email address** when a sign-in with an outside provider is refused because the address is not confirmed.
 - **The password field of the sign-in form shows its error only after something was typed in it**, and the registration form refuses an address such as `a@b` itself. Its error message goes away with the next edit.
