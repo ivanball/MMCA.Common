@@ -385,7 +385,7 @@
             var result = await AuthService.LoginAsync(request, _cts.LifetimeToken());
             if (result.IsFailure)
             {
-                ErrorMessage = HandleRefusalStep(result) ? null : PasswordLoginErrorMessage(result);
+                ErrorMessage = HandleRefusalStep(result) ? null : LoginRefusals.Describe(result, L, "Auth.Login.InvalidCredentials");
                 return;
             }
 

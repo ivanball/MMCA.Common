@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MMCA.Common.Shared.Abstractions;
-using MMCA.Common.Shared.Auth;
 using MMCA.Common.Shared.Auth.Requests;
 using MMCA.Common.UI.Common;
 using MMCA.Common.UI.Services.Auth;
@@ -15,7 +14,7 @@ namespace MMCA.Common.UI.Pages.Auth;
 
 /// <summary>
 /// Code-behind for the <c>/login</c> page: the external sign-in refusal it is sent back with, the
-/// words for a refused password sign-in, and the page lifetime that cancels an in-flight sign-in.
+/// step a refused password sign-in asks for, and the page lifetime that cancels an in-flight sign-in.
 /// </summary>
 public partial class Login : IDisposable
 {
@@ -344,55 +343,8 @@ public partial class Login : IDisposable
     /// <param name="errorCode">The code from the query string or the broker, or null when there is none.</param>
     private void ShowExternalSignInError(string? errorCode)
     {
-        ErrorMessage = ExternalSignInErrorMessage(errorCode);
-        _offersEmailConfirmation = string.Equals(errorCode, AuthErrorCodes.EmailNotConfirmed, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// Maps the machine error code to words; the raw code is never shown. Any code other than the
-    /// three transport-level ones is a domain refusal of the account. A refusal whose code carries a
-    /// recovery path of its own (a locked account, an email already linked to another sign-in, an
-    /// unverified provider email, an unconfirmed account address) has a resource <c>Auth.Login.ExternalError.{code}</c>; every other
-    /// code (for example an invalid name) falls back to the generic refusal.
-    /// </summary>
-    /// <param name="errorCode">The code from the query string, or null when there is none.</param>
-    /// <returns>The localized message, or null when nothing failed.</returns>
-    private string? ExternalSignInErrorMessage(string? errorCode) => errorCode switch
-    {
-        null or "" => null,
-        "oauth_failed" => L["Auth.Login.ExternalError.Failed"].Value,
-        "missing_claims" => L["Auth.Login.ExternalError.MissingClaims"].Value,
-        "oauth_throttled" => L["Auth.Login.ExternalError.Throttled"].Value,
-        _ => RefusalMessage(errorCode),
-    };
-
-    private string RefusalMessage(string errorCode)
-    {
-        var specific = L["Auth.Login.ExternalError." + errorCode];
-        return specific.ResourceNotFound ? L["Auth.Login.ExternalError.Refused"].Value : specific.Value;
-    }
-
-    /// <summary>
-    /// Words for a refused password sign-in. The API's message is an English sentence, not a resource
-    /// key, so a refusal whose error code has a resource of its own (<c>Auth.InvalidCredentials</c>,
-    /// <c>Auth.AccountLocked</c>) is shown in the active culture by that code. Any other refusal keeps
-    /// the previous chain: the API's message, localized when it can be, then the generic
-    /// invalid-credentials wording when the failure carried nothing renderable.
-    /// </summary>
-    /// <param name="result">The failed sign-in result.</param>
-    /// <returns>The message for the alert.</returns>
-    private string PasswordLoginErrorMessage(Result result)
-    {
-        if (result.Errors is [var error] && !string.IsNullOrEmpty(error.Code))
-        {
-            var byCode = L[error.Code];
-            if (!byCode.ResourceNotFound)
-            {
-                return byCode.Value;
-            }
-        }
-
-        return result.LocalizedErrorMessage(L) ?? L["Auth.Login.InvalidCredentials"].Value;
+        ErrorMessage = ExternalSignInRefusals.Describe(errorCode, L);
+        _offersEmailConfirmation = ExternalSignInRefusals.OffersEmailConfirmation(errorCode);
     }
 
     /// <summary>
