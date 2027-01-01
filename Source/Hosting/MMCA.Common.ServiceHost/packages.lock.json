@@ -74,6 +74,11 @@
         "resolved": "12.2.0",
         "contentHash": "DR3lFbdnKucaaj1/8zMNOACMz/64igzox1yVZSFVsLxYB5mxAB+wFP1WZ8fjwrZnbU1KA1DoMzHKYKxUfuZ4wQ=="
       },
+      "Google.Protobuf": {
+        "type": "Transitive",
+        "resolved": "3.36.2",
+        "contentHash": "Ci1q1iJg74qAE5riTA2FbMS0wPbpruPQI/JQ9DrAsRo2VsSxgt1e/pmxGxgrci+pXJEgrSYg2vPl8rrStZkclQ=="
+      },
       "Grpc.AspNetCore.Server": {
         "type": "Transitive",
         "resolved": "2.85.0",
@@ -120,6 +125,11 @@
           "Google.Protobuf": "3.36.2",
           "Grpc.Core.Api": "2.85.0"
         }
+      },
+      "Grpc.Tools": {
+        "type": "Transitive",
+        "resolved": "2.85.0",
+        "contentHash": "JpACpJuD56v9MBlgJEakwBLbbDifYwE3fpktbsKMPOI3yvs/VFFQVGnmWatu6mgZSNo7gzFe+TDmda9SOKg+NQ=="
       },
       "MessagePack": {
         "type": "Transitive",
@@ -463,7 +473,6 @@
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.16, )",
           "Microsoft.AspNetCore.Authentication.OpenIdConnect": "[10.0.16, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.16, )",
-          "Microsoft.Data.SqlClient": "[8.0.0, )",
           "Microsoft.FeatureManagement.AspNetCore": "[4.8.0, )",
           "MiniProfiler.AspNetCore.Mvc": "[4.5.4, )",
           "System.IdentityModel.Tokens.Jwt": "[8.26.0, )"
@@ -626,12 +635,6 @@
           "FluentValidation": "12.2.0"
         }
       },
-      "Google.Protobuf": {
-        "type": "CentralTransitive",
-        "requested": "[3.37.1, )",
-        "resolved": "3.36.2",
-        "contentHash": "Ci1q1iJg74qAE5riTA2FbMS0wPbpruPQI/JQ9DrAsRo2VsSxgt1e/pmxGxgrci+pXJEgrSYg2vPl8rrStZkclQ=="
-      },
       "Grpc.AspNetCore": {
         "type": "CentralTransitive",
         "requested": "[2.85.0, )",
@@ -662,12 +665,6 @@
         "dependencies": {
           "Grpc.Net.Client": "2.85.0"
         }
-      },
-      "Grpc.Tools": {
-        "type": "CentralTransitive",
-        "requested": "[2.86.0, )",
-        "resolved": "2.85.0",
-        "contentHash": "JpACpJuD56v9MBlgJEakwBLbbDifYwE3fpktbsKMPOI3yvs/VFFQVGnmWatu6mgZSNo7gzFe+TDmda9SOKg+NQ=="
       },
       "Microsoft.AspNetCore.Authentication.Google": {
         "type": "CentralTransitive",
@@ -1097,6 +1094,11 @@
         "resolved": "12.2.0",
         "contentHash": "DR3lFbdnKucaaj1/8zMNOACMz/64igzox1yVZSFVsLxYB5mxAB+wFP1WZ8fjwrZnbU1KA1DoMzHKYKxUfuZ4wQ=="
       },
+      "Google.Protobuf": {
+        "type": "Transitive",
+        "resolved": "3.36.2",
+        "contentHash": "Ci1q1iJg74qAE5riTA2FbMS0wPbpruPQI/JQ9DrAsRo2VsSxgt1e/pmxGxgrci+pXJEgrSYg2vPl8rrStZkclQ=="
+      },
       "Grpc.AspNetCore.Server": {
         "type": "Transitive",
         "resolved": "2.85.0",
@@ -1143,6 +1145,11 @@
           "Google.Protobuf": "3.36.2",
           "Grpc.Core.Api": "2.85.0"
         }
+      },
+      "Grpc.Tools": {
+        "type": "Transitive",
+        "resolved": "2.85.0",
+        "contentHash": "JpACpJuD56v9MBlgJEakwBLbbDifYwE3fpktbsKMPOI3yvs/VFFQVGnmWatu6mgZSNo7gzFe+TDmda9SOKg+NQ=="
       },
       "MessagePack": {
         "type": "Transitive",
@@ -1485,7 +1492,6 @@
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[11.0.1, )",
           "Microsoft.AspNetCore.Authentication.OpenIdConnect": "[11.0.1, )",
           "Microsoft.AspNetCore.OpenApi": "[11.0.1, )",
-          "Microsoft.Data.SqlClient": "[8.0.0, )",
           "Microsoft.FeatureManagement.AspNetCore": "[4.8.0, )",
           "MiniProfiler.AspNetCore.Mvc": "[4.5.4, )",
           "System.IdentityModel.Tokens.Jwt": "[8.26.0, )"
@@ -1649,12 +1655,6 @@
           "FluentValidation": "12.2.0"
         }
       },
-      "Google.Protobuf": {
-        "type": "CentralTransitive",
-        "requested": "[3.37.1, )",
-        "resolved": "3.36.2",
-        "contentHash": "Ci1q1iJg74qAE5riTA2FbMS0wPbpruPQI/JQ9DrAsRo2VsSxgt1e/pmxGxgrci+pXJEgrSYg2vPl8rrStZkclQ=="
-      },
       "Grpc.AspNetCore": {
         "type": "CentralTransitive",
         "requested": "[2.85.0, )",
@@ -1685,12 +1685,6 @@
         "dependencies": {
           "Grpc.Net.Client": "2.85.0"
         }
-      },
-      "Grpc.Tools": {
-        "type": "CentralTransitive",
-        "requested": "[2.86.0, )",
-        "resolved": "2.85.0",
-        "contentHash": "JpACpJuD56v9MBlgJEakwBLbbDifYwE3fpktbsKMPOI3yvs/VFFQVGnmWatu6mgZSNo7gzFe+TDmda9SOKg+NQ=="
       },
       "Microsoft.AspNetCore.Authentication.Google": {
         "type": "CentralTransitive",

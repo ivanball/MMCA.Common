@@ -26,6 +26,7 @@ Account state kept in the cache belongs to one tenant. This matters only to an a
 - `PasswordResetTokenService`, `EmailConfirmationTokenService`, `SignInLinkTokenService` and `LoginProtectionService` (MMCA.Common.Infrastructure) take an optional `ITenantContext` as their last constructor parameter. The container supplies it. Code that constructs one itself in an app with tenants passes it.
 - `SoftDeletedUserMarkerWriter` (MMCA.Common.Application) takes an optional `IAccountDatabaseTenant` as its last constructor parameter, which the container supplies.
 - **Breaking for code that constructs it:** `MachineClientService` (MMCA.Common.Application) takes `ISoftDeletedUserMarkerWriter` in place of `ICacheService`. `AddMachineClients` needs no change.
+- **`MMCA.Common.API` no longer references `Microsoft.Data.SqlClient` itself**, because nothing in it uses the package. It still arrives at the same version through `MMCA.Common.Infrastructure`.
 - **Machine-client and view-as tokens carry the tenant claim**, as sign-in tokens do, so they resolve to their tenant without the app adding it.
 
 ## [1.364.0] - 2027-01-01

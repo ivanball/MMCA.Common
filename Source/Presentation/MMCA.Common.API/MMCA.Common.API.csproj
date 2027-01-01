@@ -14,7 +14,6 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.Google" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
-    <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="Microsoft.FeatureManagement.AspNetCore" />
     <!-- The profiler UI + middleware live here (MiniProfilerExtensions). MMCA.Common.Application
          deliberately references only MiniProfiler.Shared, so this reference is direct, not inherited. -->
