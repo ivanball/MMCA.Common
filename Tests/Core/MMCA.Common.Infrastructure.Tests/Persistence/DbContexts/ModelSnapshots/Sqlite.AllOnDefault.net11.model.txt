@@ -391,6 +391,10 @@ Model:
         Annotations: 
           MaxLength: 64
           Unicode: False
+      UiCulture (string) MaxLength(85) ANSI
+        Annotations: 
+          MaxLength: 85
+          Unicode: False
       UserId (int?)
       UserPermissions (string)
       UserRoles (string) MaxLength(512) ANSI
@@ -597,6 +601,7 @@ RelationalModel:
       TenantId (TEXT) Nullable)
       TraceFlags (INTEGER) Nullable)
       TraceId (TEXT) Nullable)
+      UiCulture (TEXT) Nullable)
       UserId (INTEGER) Nullable)
       UserPermissions (TEXT) Nullable)
       UserRoles (TEXT) Nullable)

@@ -135,15 +135,31 @@ public sealed class GatewayClusterProfileConfigFilterTests
     }
 
     [Fact]
-    public async Task ClusterWithNoProfileAnywhere_IsReturnedUntouched()
+    public async Task ClusterThatLacksNothing_IsReturnedUntouched()
     {
-        var cluster = Cluster("identity");
+        var cluster = Cluster("identity") with { HttpClient = new HttpClientConfig { RequestHeaderEncoding = "utf-8" } };
         var filter = Filter(new GatewaySettings());
 
         var result = await filter.ConfigureClusterAsync(cluster, CancellationToken.None);
 
         result.Should().BeSameAs(cluster);
         result.HttpRequest.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(null, "utf-8")]
+    [InlineData("latin1", "latin1")]
+    public async Task HeaderEncoding_IsUtf8UnlessTheClusterNamesItsOwn(string? declared, string expected)
+    {
+        var cluster = Cluster("identity") with
+        {
+            HttpClient = new HttpClientConfig { RequestHeaderEncoding = declared, MaxConnectionsPerServer = 7 },
+        };
+
+        var result = await Filter(new GatewaySettings()).ConfigureClusterAsync(cluster, CancellationToken.None);
+
+        result.HttpClient!.RequestHeaderEncoding.Should().Be(expected);
+        result.HttpClient.MaxConnectionsPerServer.Should().Be(7, "the rest of the cluster's client block stays");
     }
 
     [Fact]
