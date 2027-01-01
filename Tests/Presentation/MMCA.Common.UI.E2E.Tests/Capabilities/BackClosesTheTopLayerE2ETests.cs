@@ -62,6 +62,57 @@ public sealed class BackClosesTheTopLayerE2ETests : GalleryAxeTestBase
         await Expect(Page.Locator(".mud-drawer-temporary.mud-drawer--open")).ToHaveCountAsync(0);
     }
 
+    // ADC run 26 A-75: an edge swipe touches the page before Android takes it over and sends Back. MudBlazor
+    // closes a list or a menu on that touch, so Back found nothing open and left the page.
+    [Theory]
+    [InlineData("list", ".mud-popover-open .mud-list-item")]
+    [InlineData("menu", ".mud-popover-open .mud-menu-item")]
+    public async Task ABackSwipeWhoseTouchClosedTheLayer_StaysOnThePage_AndTheNextOneLeaves(string layer, string openSelector)
+    {
+        await OpenLayersAsync();
+        await OpenAsync(layer);
+        await Expect(Page.Locator(openSelector).First).ToBeVisibleAsync();
+
+        await TouchAsync(x: 2, endsWith: "pointercancel");
+        await Expect(Page.Locator(openSelector)).ToHaveCountAsync(0);
+
+        Assert.Equal("true|/layers", await Page.EvaluateAsync<string>(GoBack));
+        await TouchAsync(x: 2, endsWith: "pointercancel");
+        await Page.EvaluateAsync("() => { import('/_content/MMCA.Common.UI/nav-interop.js').then(n => n.tryGoBack()); }");
+        await Page.WaitForURLAsync("**/login");
+    }
+
+    // A list closed by a tap, or by the start of a scroll, is done with: the Back after it is a new wish.
+    [Theory]
+    [InlineData(2, "pointerup")]
+    [InlineData(400, "pointercancel")]
+    public async Task AListClosedByAnotherTouch_DoesNotHoldTheNextBack(int x, string endsWith)
+    {
+        await OpenLayersAsync();
+        await OpenAsync("list");
+        await Expect(Page.Locator(".mud-popover-open .mud-list-item").First).ToBeVisibleAsync();
+
+        await TouchAsync(x, endsWith);
+        await Expect(Page.Locator(".mud-popover-open .mud-list-item")).ToHaveCountAsync(0);
+
+        await Page.EvaluateAsync("() => { import('/_content/MMCA.Common.UI/nav-interop.js').then(n => n.tryGoBack()); }");
+        await Page.WaitForURLAsync("**/login");
+    }
+
+    // The script is loaded at start in an app (start-watchdog.js), so it sees the touch.
+    private async Task OpenLayersAsync()
+    {
+        await Page.GotoAndWaitForBlazorAsync("/login");
+        await Page.GotoAndWaitForBlazorAsync("/layers");
+        await Page.EvaluateAsync("() => import('/_content/MMCA.Common.UI/nav-interop.js').then(() => true)");
+    }
+
+    private Task<bool> TouchAsync(int x, string endsWith) => Page.EvaluateAsync<bool>(
+        "([x, endsWith]) => { const y = window.innerHeight - 5; const at = { clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true }; "
+        + "const on = document.elementFromPoint(x, y) || document.body; "
+        + "on.dispatchEvent(new PointerEvent('pointerdown', at)); on.dispatchEvent(new PointerEvent(endsWith, at)); return true; }",
+        new object[] { x, endsWith });
+
     private Task OpenAsync(string layer) => layer switch
     {
         "dialog" => Page.GetByRole(AriaRole.Button, new() { Name = "Open dialog" }).ClickAsync(),

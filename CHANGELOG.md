@@ -4,6 +4,25 @@ All notable changes to the MMCA.Common packages are documented here. The format 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/)
 and are the git release tags (see [the published versioning policy](https://ivanball.github.io/docs/guides/common-VERSIONING.html)).
 
+## [Unreleased]
+
+Fixes from a full manual test run of ADC, most of them in the shared UI. New API, no breaking change, and **one migration for every database with the `InternalCommands` table**. [UPGRADING.md](UPGRADING.md) describes it.
+
+### Added
+
+- **`AddInternalCommandLane<TCommand>(configuration, laneName)`** (MMCA.Common.Infrastructure): gives one internal command a background loop of its own, and the shared loop skips its rows. Use it for a command that is queued in bulk, such as one mail per invitee, so a password reset asked for afterwards does not wait behind all of them. A host can have several lanes beside the webhook lane.
+
+### Fixed
+
+- **A password reset or sign-in link mail is in the language of the visitor who asked for it** when the account has no stored language. The mail is written later by the command queue, which had no record of that language. An internal command now stores the UI culture of its request (`InternalCommandMessage.UiCulture`) and runs in it.
+- **Back in an Android app really closes the open layer first.** The web view's own handler went back in the history before the app was asked, whenever there was a history, so the behaviour announced in 1.362.0 did not happen on a phone.
+- **The Gateway forwards a request header with a UTF-8 value.** It answered 502. A cluster that names a `RequestHeaderEncoding` of its own keeps it.
+- **The sign-in page offers a link to confirm the email address** when a sign-in with an outside provider is refused because the address is not confirmed.
+- **The password field of the sign-in form shows its error only after something was typed in it**, and the registration form refuses an address such as `a@b` itself. Its error message goes away with the next edit.
+- **The notification history is readable on a phone** when an entry lists more than one platform.
+- **The star rating and the "Rows per page" list show a focus ring**, and the rating is one radio group instead of two nested ones.
+- **A screen reader gets each message once.** The snackbar area had two nested status regions.
+
 ## [1.363.0] - 2026-12-31
 
 Smaller faults from the same manual test run of the Store. New API, no breaking change and no migration.

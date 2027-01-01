@@ -75,7 +75,7 @@ export function sessionRemoveByPrefix(prefix) {
 const backTraversalTimeoutMs = 400;
 
 export async function tryGoBack() {
-    if (await closeTopLayer()) {
+    if (edgeTouchClosedALayer() || await closeTopLayer()) {
         return { handled: true, atRoot: false };
     }
 
@@ -118,6 +118,43 @@ const layers = [
 ];
 
 const layerCloseTimeoutMs = 300;
+
+// Android's back swipe starts as a touch on the page's edge, which the system then takes over
+// (pointercancel) before it sends Back. MudBlazor closes a list or a menu on that touch, so by then
+// nothing is open and Back would leave the page (ADC run 26 A-75). A Back right after such a touch has
+// done its work. The edge tells the swipe from a scroll, which ends in the same event.
+const swipeEdgePx = 48;
+const swipeToBackMs = 3000;
+let edgeTouch = null;
+
+document.addEventListener('pointerdown', e => {
+    edgeTouch = null;
+    if (e.clientX > swipeEdgePx && e.clientX < window.innerWidth - swipeEdgePx) {
+        return;
+    }
+
+    const layer = layers.find(l => visible(l.open).length > 0);
+    if (layer) {
+        edgeTouch = { layer, open: visible(layer.open).length, takenOverAt: null };
+    }
+}, { capture: true, passive: true });
+
+document.addEventListener('pointerup', () => { edgeTouch = null; }, { capture: true, passive: true });
+
+document.addEventListener('pointercancel', () => {
+    if (edgeTouch) {
+        edgeTouch.takenOverAt = performance.now();
+    }
+}, { capture: true, passive: true });
+
+function edgeTouchClosedALayer() {
+    const touch = edgeTouch;
+    edgeTouch = null;
+    return touch !== null
+        && touch.takenOverAt !== null
+        && performance.now() - touch.takenOverAt < swipeToBackMs
+        && visible(touch.layer.open).length < touch.open;
+}
 
 async function closeTopLayer() {
     try {

@@ -18,6 +18,10 @@ namespace MMCA.Common.UI.Maui;
 /// <see cref="HostWebView"/> override returning the <c>x:Name</c>d control.
 /// </para>
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Design",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "The Android back callback belongs to the activity's dispatcher, which drops it with the activity; MAUI never disposes a page.")]
 public abstract class MainPageBase : ContentPage
 {
     /// <summary>
@@ -70,6 +74,7 @@ public abstract class MainPageBase : ContentPage
 
     private bool _statusBarHookAttached;
     private bool _statusBarAppearanceHooked;
+    private BackPressedCallback? _backPressedCallback;
 
     /// <inheritdoc />
     /// <remarks>
@@ -165,11 +170,13 @@ public abstract class MainPageBase : ContentPage
     /// <c>max(env(safe-area-inset-top), var(--mmca-status-bar-fallback, 0px))</c>. The other platforms
     /// report the inset reliably, so only Android sends it. The navigation bar takes the same route
     /// (<c>MmcaNavigationBar/&lt;css px&gt;</c>, <c>--mmca-navigation-bar-fallback</c>): the system
-    /// resolves its height for the active mode, three-button or gesture. It also turns on pinch-zoom.
+    /// resolves its height for the active mode, three-button or gesture. It also turns on pinch-zoom and
+    /// takes the back press over from the web view's handler (<see cref="BackPressedCallback"/>).
     /// </summary>
-    private static void OnHostWebViewInitialized(object? sender, Microsoft.AspNetCore.Components.WebView.BlazorWebViewInitializedEventArgs e)
+    private void OnHostWebViewInitialized(object? sender, Microsoft.AspNetCore.Components.WebView.BlazorWebViewInitializedEventArgs e)
     {
         var webView = e.WebView;
+        InterceptBack(webView);
 
         // Pinch-zoom (WCAG 1.4.4). The page's viewport meta allows zoom, but the Android web view zooms
         // only when its settings support it; the built-in controls carry the gesture, and their
@@ -191,6 +198,48 @@ public abstract class MainPageBase : ContentPage
         if (tokens.Length > 0)
         {
             webView.Settings.UserAgentString = webView.Settings.UserAgentString + tokens;
+        }
+    }
+
+    /// <summary>
+    /// Registers <see cref="BackPressedCallback"/> for this web view. The web view's handler has added its
+    /// own callback by now and the last one added is asked first. Both are tied to the activity's
+    /// lifecycle, so they keep that order when the app returns from the background.
+    /// </summary>
+    private void InterceptBack(Android.Webkit.WebView webView)
+    {
+        _backPressedCallback?.Remove();
+        _backPressedCallback = null;
+        if (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is AndroidX.Activity.ComponentActivity activity)
+        {
+            _backPressedCallback = new BackPressedCallback(this, webView, activity.OnBackPressedDispatcher);
+            activity.OnBackPressedDispatcher.AddCallback(activity, _backPressedCallback);
+        }
+    }
+
+    /// <summary>
+    /// Sends Back to <see cref="OnBackButtonPressed"/>, which closes an open menu, list or dialog before it
+    /// leaves the page. The web view handler's own callback goes straight back in the history whenever
+    /// there is one, so without this the page left from under what was open on it (ADC run 26, A-75).
+    /// </summary>
+    private sealed class BackPressedCallback(
+        MainPageBase page,
+        Android.Webkit.WebView webView,
+        AndroidX.Activity.OnBackPressedDispatcher dispatcher) : AndroidX.Activity.OnBackPressedCallback(enabled: true)
+    {
+        /// <inheritdoc />
+        public override void HandleOnBackPressed()
+        {
+            if (webView.IsAttachedToWindow && webView.HasWindowFocus)
+            {
+                _ = page.OnBackButtonPressed();
+                return;
+            }
+
+            // Something native is in front of the web view: this press is not the page's.
+            Enabled = false;
+            dispatcher.OnBackPressed();
+            Enabled = true;
         }
     }
 
